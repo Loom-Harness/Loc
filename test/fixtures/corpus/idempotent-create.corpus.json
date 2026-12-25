@@ -1,0 +1,13 @@
+{
+  "title": "An idempotent create: every branch of a final `if let … else` or `match` returns a plain value and reads its own lets",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

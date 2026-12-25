@@ -49,10 +49,7 @@ import type {
  *
  *    - abstract bases own no repository and emit no table (`ensureHistoryFind`
  *      skips them);
- *    - the audit target — the same "at least one audited public command"
- *      question `aggHasAuditedTarget` asks, read off the AST flags the lowerer
- *      resolves (`aggregate X audited` marks every public command; a `private
- *      operation` is never audited — the opt-out);
+ *    - the audit target — the three change observers (`isChangeAudited`);
  *    - at least one diffable field, so the timeline could say something.  The
  *      declared non-`internal`/`secret`/`managed`/`token` properties are a
  *      SUBSET of the IR's `historyDiffFields` (which also counts derived +
@@ -64,7 +61,7 @@ import type {
  *      picks the declared find up through the repository walk instead.) */
 export function aggregateServesHistory(agg: Aggregate): boolean {
   if (agg.isAbstract) return false;
-  if (!aggregateHasAuditedCommand(agg) && !aggregateIsChangeAudited(agg)) return false;
+  if (!aggregateIsChangeAudited(agg)) return false;
   if (!agg.members.some(isHistoryDiffProperty)) return false;
   return true;
 }
@@ -115,18 +112,6 @@ function namesHost(agg: Aggregate, e: AstNode): boolean {
     call.args.length === 1 &&
     call.args[0]!.value.$type === "ThisRef"
   );
-}
-
-/** AST mirror of `aggHasAuditedTarget` — at least one audited PUBLIC command
- *  action (`operation` / `create` / `destroy`).  The aggregate-header `audited`
- *  is the aggregate-wide form the lowerer resolves into the per-command flags
- *  (`lowerAggregate`), so it counts only when such a command exists. */
-function aggregateHasAuditedCommand(agg: Aggregate): boolean {
-  return agg.members.some((m) => {
-    if (m.$type === "Operation") return !m.private && (m.audited || agg.audited);
-    if (m.$type === "Create" || m.$type === "Destroy") return m.audited || agg.audited;
-    return false;
-  });
 }
 
 /** A declared property that could carry a per-entry field change: the API-read

@@ -1,4 +1,4 @@
-// Multi-tenancy — an app-level org hierarchy beside flat data visibility,
+// Multi-tenancy — an app-level tenant hierarchy beside flat data visibility,
 // driven at RUNTIME over a booted backend (docs/tenancy.md → "The tenant
 // registry" + "The policy {} block").  Sibling of tenancy-owned.ddd (which
 // proves the tenant floor on its own); this fixture proves a `parent` field on
@@ -8,8 +8,8 @@
 //     `signUpChild` is the signUp-style create factory (load the parent via
 //     repo-let → create the child with its `parent` field), compiled +
 //     exercised through every backend's workflow emitter.
-//   - `Account` and `Entry` carry no rule → the own-org floor (the default):
-//     a parent org does NOT see its child orgs' rows, and a child does not see
+//   - `Account` and `Entry` carry no rule → the own-tenant floor (the default):
+//     a parent tenant does NOT see its child tenants' rows, and a child does not see
 //     its parent's.
 //   - `Memo`    carries `policy allow local` → the same floor, spelled out.
 //   - `Note`    carries `policy deny write`  → read-only (every mutation 404s).
@@ -25,28 +25,28 @@ system TenantHierarchy {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      // The own-org floor (no rule) — a parent org never sees a child's rows.
-      aggregate Account is tenantOwned has crud {
+      // The own-tenant floor (no rule) — a parent tenant never sees a child's rows.
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
         label: string
         amount: int
         operation touch() { amount := amount + 1 }
       }
-      // The own-org floor (no rule).
-      aggregate Entry is tenantOwned has crud {
+      // The own-tenant floor (no rule).
+      aggregate Entry is tenantOwned, optimisticallyConcurrent has crud {
         label: string
       }
       // `allow local` — the floor, spelled out.
-      aggregate Memo is tenantOwned has crud {
+      aggregate Memo is tenantOwned, optimisticallyConcurrent has crud {
         label: string
       }
       // deny write — readable, never mutated.
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         label: string
         hits: int
         operation touch() { hits := hits + 1 }
       }
       // The tenant registry; `parent` is an ordinary optional field.
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
         parent: Org id?
       }
@@ -56,20 +56,20 @@ system TenantHierarchy {
       workflow touchAccounts {
         create() {
           let rows = Account.all(AnyAccount, sort: [label asc], page: { offset: 0, limit: 100 })
-          for a in rows { send TouchAccountCommand { id: a.id } }
+          for a in rows { send TouchAccount { id: a.id } }
         }
       }
       workflow touchNotes transactional {
         create() {
           let rows = Note.all(AnyNote, page: { offset: 0, limit: 100 })
-          for n in rows { send TouchNoteCommand { id: n.id } }
+          for n in rows { send TouchNote { id: n.id } }
         }
       }
       policy {
         allow local on Memo
         deny write on Note
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
   }

@@ -1,8 +1,8 @@
 
 system S {
   subdomain Work {
-    context Work {
-      aggregate Event has crud {
+    context Work has handlers {
+      aggregate Event is optimisticallyConcurrent, has crud {
         title: string
         done: bool
       }

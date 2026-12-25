@@ -5,14 +5,14 @@
 system MixedDurabilitySys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string = "Draft"
         create() { }
         operation place() { emit OrderPlaced { order: id } }
         operation archive() { emit OrderArchived { order: id } }
       }
-      aggregate Note { orderRef: string }
-      event OrderPlaced { order: Order id }
+      aggregate Note is optimisticallyConcurrent { orderRef: string }
+      published event OrderPlaced { order: Order id }
       event OrderArchived { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Store { carries: OrderArchived  delivery: queue  retention: work }

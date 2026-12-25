@@ -1,8 +1,8 @@
 
 system Sys {
   subdomain Sales {
-    context Orders {
-      aggregate Order { name: string  derived display: string = name }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { name: string  derived display: string = name }
     }
   }
   storage primary { type: postgres }

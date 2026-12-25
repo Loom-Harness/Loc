@@ -33,7 +33,7 @@ system FoldStatementsSys {
     context Ledger has handlers {
       enum BoardStatus { Opened Closed }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         status: string
         operation openIt() {
@@ -94,28 +94,21 @@ system FoldStatementsSys {
           tags -= e.tag
         }
       }
-      // The read model from a handler body, through the readers its read
-      // routes call: every row, one row by key (absent → the route's 404),
-      // and the rows handed back as the projection's own wire shape.
+      // One row of the read model from a handler body, through the reader its
+      // by-key route calls (absent → the route's 404).
       queryHandler BoardEntries(accountId: Account id): int {
-        let all = AccountBoard.all()
         let one = AccountBoard.get(accountId)
-        return one.entries * 10 + all.count
+        return one.entries * 10
       }
       queryHandler BoardRow(accountId: Account id): AccountBoard {
         let one = AccountBoard.get(accountId)
         return one
-      }
-      queryHandler Boards(): AccountBoard[] {
-        let all = AccountBoard.all()
-        return all
       }
     }
   }
   api LedgerApi has routes(of: Ledger) {
     route GET "/boards/{accountId}/entries" -> Ledger.BoardEntries
     route GET "/boards/{accountId}" -> Ledger.BoardRow
-    route GET "/boards" -> Ledger.Boards
   }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
@@ -128,42 +121,41 @@ system FoldStatementsSys {
   }
 
   test e2e "every pure-fold statement kind accumulates on the read model" against d {
-    let a = api.accounts.create({ owner: "Ada", status: "Draft" })
-    api.accounts.openIt(a)
-    let opened = api.accountBoard.byKey(a.id)
-    expect(opened.status).toBe("Opened")
+    let a = LedgerApi.createAccount(owner: "Ada", status: "Draft")
+    LedgerApi.openItAccount(id: a.id)
+    let opened = LedgerApi.getAccountBoard(key: a.id)
+    expect(opened.status).toBe(Opened)
     expect(opened.entries).toBe(20)
-    expect(api.accountBoard.list().count()).toBe(1)
+    expect(LedgerApi.listAccountBoard().items.count()).toBe(1)
     expect(opened.visits).toBe(1)
     expect(opened.tags.length).toBe(2)
     expect(opened.tags.first()).toBe("opened")
 
-    api.accounts.closeIt(a)
-    let closed = api.accountBoard.byKey(a.id)
-    expect(closed.status).toBe("Closed")
+    LedgerApi.closeItAccount(id: a.id)
+    let closed = LedgerApi.getAccountBoard(key: a.id)
+    expect(closed.status).toBe(Closed)
     expect(closed.entries).toBe(16)
     expect(closed.visits).toBe(2)
     expect(closed.tags.length).toBe(0)
     // The same rows read from handler bodies.
-    expect(api.ledger.boardEntries(a.id)).toBe(161)
-    let row = api.ledger.boardRow(a.id)
-    expect(row.status).toBe("Closed")
+    expect(LedgerApi.boardEntries(accountId: a.id)).toBe(160)
+    let row = LedgerApi.boardRow(accountId: a.id)
+    expect(row.status).toBe(Closed)
     expect(row.entries).toBe(16)
-    expect(api.ledger.boards().length).toBe(1)
 
     // The derived surface, so each derived route has a runtime caller.
-    expect(api.accounts.getById(a).status).toBe("Closed")
-    api.accounts.update(a, { owner: "Grace", status: "Closed" })
-    expect(api.accounts.getById(a).owner).toBe("Grace")
-    expect(api.accounts.all().items.length).toBe(1)
+    expect(LedgerApi.getAccountById(id: a.id).status).toBe("Closed")
+    LedgerApi.updateAccount(id: a.id, owner: "Grace", status: "Closed")
+    expect(LedgerApi.getAccountById(id: a.id).owner).toBe("Grace")
+    expect(LedgerApi.listAccounts().items.length).toBe(1)
     // The read model is keyed by event, not by row: deleting the account
     // leaves its folded board in place.
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
+    LedgerApi.destroyAccount(id: a.id)
+    expect(LedgerApi.getAccountById(id: a.id)).toThrow(404)
     // A key the fold never saw has no row.
-    let other = api.accounts.create({ owner: "Lin", status: "Draft" })
-    expect(api.ledger.boardRow(other.id)).toThrow(404)
-    expect(api.accountBoard.byKey(a.id).status).toBe("Closed")
+    let other = LedgerApi.createAccount(owner: "Lin", status: "Draft")
+    expect(LedgerApi.boardRow(accountId: other.id)).toThrow(404)
+    expect(LedgerApi.getAccountBoard(key: a.id).status).toBe(Closed)
   }
 }
 

@@ -15,7 +15,7 @@ const BASE = `
 system RealtimeSvelteShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order { customerId: string  status: string  total: int }
+    aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
 
     published event OrderPlaced { order: Order id, at: datetime }
 
@@ -29,7 +29,6 @@ system RealtimeSvelteShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     framework: svelte
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -45,7 +44,7 @@ system RealtimeSvelteShop {
     platform: web
     design: shadcnSvelte
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
   }
 }
@@ -83,9 +82,9 @@ describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {
     const out = await generateSystemFiles(src);
     const handlers = out.get("web_app/src/lib/components/RealtimeHandlers.svelte") ?? "";
     expect(handlers).toContain('import { useQueryClient } from "@tanstack/svelte-query";');
-    expect(handlers).toContain("const qc = useQueryClient();");
+    expect(handlers).toContain("const queryClient = useQueryClient();");
     expect(handlers).toContain('case "OrderPlaced":');
-    expect(handlers).toContain('qc.invalidateQueries({ queryKey: ["orders"] });');
+    expect(handlers).toContain('queryClient.invalidateQueries({ queryKey: ["orders"] });');
   });
 
   it("emits the client but no handlers component when the ui declares no `on` members", async () => {

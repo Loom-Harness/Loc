@@ -8,7 +8,7 @@
 system ResourceMailerSendgrid {
   subdomain D {
     context Billing has handlers {
-      aggregate Invoice has crud { email: string }
+      aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
       // workflow leg
       workflow issue {
         create(email: string) {
@@ -38,16 +38,16 @@ system ResourceMailerSendgrid {
   }
 
   test e2e "the mailer reaches its provider from a workflow and a handler" against d {
-    api.issue.run({ email: "ada@rm.test" })
-    expect(api.billing.remind("bo@rm.test")).toBe(1)
+    A.startIssue(email: "ada@rm.test")
+    expect(A.remind(email: "bo@rm.test")).toBe(1)
     // The aggregate only routes the context's mailer; its CRUD round trip keeps
     // every derived route called.
-    let i = api.invoices.create({ email: "cy@rm.test" })
-    api.invoices.update(i, { email: "dy@rm.test" })
-    expect(api.invoices.getById(i).email).toBe("dy@rm.test")
-    expect(api.invoices.all().items.length).toBe(1)
-    api.invoices.destroy(i)
-    expect(api.invoices.getById(i)).toThrow(404)
+    let i = A.createInvoice(email: "cy@rm.test")
+    A.updateInvoice(id: i.id, email: "dy@rm.test")
+    expect(A.getInvoiceById(id: i.id).email).toBe("dy@rm.test")
+    expect(A.listInvoices().items.length).toBe(1)
+    A.destroyInvoice(id: i.id)
+    expect(A.getInvoiceById(id: i.id)).toThrow(404)
   }
 }
 

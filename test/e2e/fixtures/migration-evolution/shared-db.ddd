@@ -14,7 +14,7 @@
 system SharedDb {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         operation retire() { emit ProductRetired { product: id } }
       }
@@ -28,7 +28,7 @@ system SharedDb {
   }
   subdomain Billing {
     context Billing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         ref: string
         operation void() { emit InvoiceVoided { invoice: id } }
       }

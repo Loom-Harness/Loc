@@ -75,7 +75,7 @@ import { generateSystemFiles, loadExample } from "../_helpers/index.js";
  *  drizzle's `ne`, which is not in the always-seeded `eq/and/inArray` set. */
 const PROJECTION_NE = `
 system BindNe {
-  context C {
+  context C has handlers {
     enum Status { Open, Closed }
     aggregate Ticket {
       status: Status
@@ -103,8 +103,8 @@ system BindNe {
  *  explicitly assumed it would never name. */
 const MONEY_DEFAULT = `
 system BindMoney {
-  context C {
-    aggregate Item has crud {
+  context C has handlers {
+    aggregate Item is optimisticallyConcurrent, has crud {
       label:  string
       weight: money = money("0.00")
       derived display: string = label
@@ -123,7 +123,7 @@ system BindMoney {
  *  now find in the body on its own). */
 const COMBINED = `
 system BindBoth {
-  context C has pagedHandler(of: OpenPage) {
+  context C has pagedHandler(of: OpenPage), handlers {
     enum Status { Open, Closed }
     aggregate Ticket has crud {
       status: Status
@@ -160,7 +160,7 @@ system BindBoth {
  *  not show in the other. */
 const PROJECTION_NE_EMBEDDED = `
 system BindNeEmbedded {
-  context C {
+  context C has handlers {
     enum Status { Open, Closed }
     aggregate Ticket {
       status: Status
@@ -190,7 +190,7 @@ system BindPayloadMoney {
       valueObject Cash { amount: money currency: string }
       payload Ok { n: int paid: Cash? }
       error Bad { resource: string }
-      aggregate X has crud {
+      aggregate X is optimisticallyConcurrent, has crud {
         n: int
         derived display: string = "x"
         operation go(): Ok or Bad { return Ok { n: 1 } }
@@ -211,7 +211,7 @@ system BindFoldedMoney {
     context C has handlers {
       valueObject Cash { amount: money currency: string }
       event E { h: H id f: Cash? }
-      aggregate H has crud { f: Cash? operation go() { emit E { h: id, f: f } } }
+      aggregate H is optimisticallyConcurrent, has crud { f: Cash? operation go() { emit E { h: id, f: f } } }
       projection Pj keyed by h { h: H id f: Cash? on(e: E) { f := e.f } }
     }
   }

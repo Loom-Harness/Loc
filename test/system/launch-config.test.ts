@@ -25,21 +25,21 @@ const THREE_BACKEND_SOURCE = `
 system Debug {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
       }
     }
   }
   subdomain Finance {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         code: string
       }
     }
   }
   subdomain Logistics {
     context Shipping has handlers {
-      aggregate Parcel {
+      aggregate Parcel is optimisticallyConcurrent {
         code: string
       }
     }
@@ -61,14 +61,14 @@ const NO_DEBUGGABLE_BACKEND_SOURCE = `
 system Debug2 {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
       }
     }
   }
   subdomain Finance {
     context Billing has handlers {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         code: string
       }
     }
@@ -77,12 +77,12 @@ system Debug2 {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
   api OrdersApi has routes(of: Sales)
+  api BillingApi has routes(of: Finance)
   ui SalesUi has scaffold(subdomains: [Sales], api: [OrdersApi]) { }
-  ui FinanceUi has scaffold(subdomains: [Finance], api: [OrdersApi]) { }
+  ui FinanceUi has scaffold(subdomains: [Finance], api: [BillingApi]) { }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000   serves: none
-}
-  deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi port: 3001 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi { BillingApi: phoenixApi } port: 4000 serves: BillingApi }
+  deployable webApp     { platform: web design: mantine targets: pyApi ui: SalesUi { OrdersApi: pyApi } port: 3001 }
 }
 `;
 

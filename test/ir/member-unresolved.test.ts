@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 // `loom.member-unresolved` — the IR backstop for an invented member the
 // language layer never typed (`src/ir/validate/checks/member-resolution-checks.ts`).
@@ -12,7 +13,8 @@ import { validate } from "../../src/api/index.js";
 // first; the backstop still fires behind it, and stays the net for whatever
 // the pass leaves `unknown`.
 
-const wrap = (ops: string): string => `
+const wrap = (ops: string): string =>
+  bindUiApis(`
 system Tasks {
   subdomain P {
     context T has handlers {
@@ -30,7 +32,7 @@ ${ops}
   resource st { for: T, kind: state, use: primary }
   deployable api { platform: node contexts: [T] dataSources: [st] serves: TA port: 4000 }
 }
-`;
+`);
 
 async function codes(src: string): Promise<{ code?: string; message: string }[]> {
   const r = await validate(src);
@@ -98,15 +100,14 @@ describe("loom.member-unresolved", () => {
     const src = `
 system X {
   subdomain S { context C has handlers {
-    aggregate Order has crud { total: int  derived display: string = "x" }
+    aggregate Order is optimisticallyConcurrent, has crud { total: int  derived display: string = "x" }
   } }
   api OrderApi has routes(of: S)
   ui Web has scaffold(subdomains: [S], api: [OrderApi]) {
     framework: react
-    api S: OrderApi
     page Bad(id: Order id) {
       route: "/bad/:id"
-      body: QueryView { of: S.Order.byId(id), single: true,
+      body: QueryView { of: OrderApi.Order.byId(id), single: true,
         loading: Loader { }, empty: Empty { "none" },
         data: o => Stack { KeyValueRow { "Total", o.totl } } }
     }
@@ -114,7 +115,7 @@ system X {
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], serves: OrderApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: Web { S: api }, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: Web { OrderApi: api }, port: 3001 }
 }
 `;
     const errs = await codes(src);

@@ -22,12 +22,13 @@ import elixirPlatform from "../../src/platform/elixir.js";
 import honoPlatform from "../../src/platform/hono/v5/index.js";
 import type { PlatformSurface } from "../../src/platform/surface.js";
 import { parseValid } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order {
         name: string
         invariant name.length > 0
@@ -48,7 +49,7 @@ system Sys {
 
 async function emitInputs(platform: string) {
   const loom = enrichLoomModel(lowerModel(await parseValid(SRC(platform))));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const deployable = sys.deployables[0]!;
   const all: EnrichedBoundedContextIR[] = sys.subdomains.flatMap((s) => s.contexts);
   const contexts = all.filter((c) => deployable.contextNames.includes(c.name));

@@ -1,5 +1,5 @@
 {
-  "title": "the tenancy registry stored `shape: document`: the switch gate admits an org by the registry's own read scope",
+  "title": "the tenancy registry stored `shape: document`: the switch gate admits a tenant by the registry's own read scope",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -13,6 +13,24 @@
   "authzGate": {
     "//": "The registry's and the note's reads keep the tenancy predicates both harness identities share; the e2e block drives the refused caller.",
     "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/memos": "sharedTenancyIdentity",
+    "getById GET /api/memos/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/memos/{id}": "sharedTenancyIdentity",
+    "operation POST /api/memos/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/memos": "sharedTenancyIdentity",
+    "explicitHandler GET /api/memos/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/memos/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/memos/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/memos": "sharedTenancyIdentity",
+    "create POST /api/slips": "sharedTenancyIdentity",
+    "getById GET /api/slips/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/slips/{id}": "sharedTenancyIdentity",
+    "operation POST /api/slips/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/slips": "sharedTenancyIdentity",
+    "explicitHandler GET /api/slips/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/slips/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/slips/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/slips": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "create POST /api/notes": "sharedTenancyIdentity",

@@ -1,20 +1,22 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
+import { type TsDeclaration, tsLocal, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../ir/plan/effect-key.js";
-import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { sendEffectStep, sendsIn } from "../../../ir/plan/workflow-sends.js";
-import { variantTag } from "../../../ir/stdlib/unions.js";
+import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import type {
+  BoundedContextIR,
   ExprIR,
   FieldIR,
   PayloadIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
+import { sentLocal } from "./handler-reads.js";
+import { needsRevival, reviveTs } from "./json-revive.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` → Hono.
@@ -38,12 +40,33 @@ export interface SentRecord {
   /** The database the record's context keeps its state in, on a deployable
    *  with several; absent with one. */
   readonly database?: string;
+  /** A query: it commits nothing, so one to another database needs no effect
+   *  key (its dispatch takes its own database's handle, `onDatabase`). */
+  readonly query?: boolean;
   /** \`<Context>.<Record>\`, when a test makes sends fail (\`fail send\`): the send
    *  asks the fault switch first. */
   readonly fault?: string;
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
+  /** The result in domain form, as a function of what the dispatch answers;
+   *  absent when the two are one value.  A dispatch answers the wire form, the
+   *  one its route sends, and the body that bound it computes on domain values:
+   *  a money amount is a `Decimal`, an instant a `Date`. */
+  readonly revive?: string;
+  /** The start counts its requests (`rateLimited`): the route that starts it
+   *  says it is the entry, a `send` does not. */
+  readonly counted?: boolean;
+}
+
+/** The {@link SentRecord.revive} of a handler that answers `t`. */
+export function resultRevival(
+  t: TypeIR | undefined,
+  contexts: readonly BoundedContextIR[],
+): { revive?: string } {
+  return t && needsRevival(t, contexts)
+    ? { revive: `(json: unknown) => (json == null ? json : ${reviveTs(t, "json", contexts)})` }
+    : {};
 }
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own
@@ -56,19 +79,38 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
       ? `{ ${rec.fields.map((f) => `${f.name}: ${structuralResultTs(f.type, records)}`).join("; ")} }`
       : undefined;
   };
-  if (t.kind === "union")
-    return `(${t.variants
-      .map((v) => {
-        const tag = JSON.stringify(variantTag(v));
-        if (v.kind === "none") return `{ type: "none" }`;
-        const inline = own(v);
-        if (inline) return `({ type: ${tag} } & ${inline})`;
-        if (v.kind === "entity" || v.kind === "valueobject")
-          return `({ type: ${tag} } & ${renderTsType(v)})`;
-        return `{ type: ${tag}; value: ${renderTsType(v)} }`;
-      })
-      .join(" | ")})`;
-  return own(t) ?? renderTsType(t);
+  switch (t.kind) {
+    case "optional":
+      return `${structuralResultTs(t.inner, records)} | null`;
+    case "array":
+      return `(${structuralResultTs(t.element, records)})[]`;
+    case "union":
+      return `(${t.variants
+        .map((v) => {
+          const tag = JSON.stringify(variantTag(v));
+          if (v.kind === "none") return `{ type: "none" }`;
+          const inline = own(v);
+          if (inline) return `({ type: ${tag} } & ${inline})`;
+          return isScalarVariant(v)
+            ? `{ type: ${tag}; value: ${renderModuleType(v)} }`
+            : `({ type: ${tag} } & ${renderModuleType(v)})`;
+        })
+        .join(" | ")})`;
+    case "primitive":
+    case "id":
+    case "enum":
+    case "valueobject":
+    case "entity":
+    case "genericInstance":
+    case "none":
+    case "slot":
+    case "action":
+      return own(t) ?? renderModuleType(t);
+    default: {
+      const unreachable: never = t;
+      return unreachable;
+    }
+  }
 }
 
 /** A handle and the dispatcher that buffers or delivers its events. */
@@ -85,6 +127,9 @@ export interface SendRendering {
   /** The database the body runs on, on a deployable with several: a send to a
    *  record of another database is an `own-database` send (`sendDelivery`). */
   readonly database?: string;
+  /** The result the body answers whole: its serialized form is bound beside it
+   *  (`sentLocal`), and the domain form only when the body reads it. */
+  readonly answered?: { readonly name: string; readonly read: boolean };
 }
 
 /** True when `sent`, sent from a body running on `database`, is a send to
@@ -94,6 +139,7 @@ export function crossesDatabase(
   sent: SentRecord | undefined,
   database: string | undefined,
 ): boolean {
+  if (sent?.query) return false;
   return sent?.database !== undefined && database !== undefined && sent.database !== database;
 }
 
@@ -114,29 +160,24 @@ export function sendKeyLines(
     : [];
 }
 
-/** `sendOnDatabase`: one send to another database of the deployable, as one
- *  transaction there.  It first claims its effect key in the database's
- *  `sendResult` table: a key already there answers the stored result and runs
- *  nothing; otherwise the handler runs on the transaction and its result is
- *  stored under the key before it commits.  The handler's events go out once
- *  it has committed. */
-export function sendOnDatabaseLines(tables: SystemTables): string[] {
-  const t = tables.ref("sendResult");
+const SEND_ON_DATABASE = "sendOnDatabase";
+
+/** `sendOnDatabase`: one send to another database of the deployable, run once
+ *  under its effect key (`sendOnce`, `send-result-store-builder.ts`).  The
+ *  handler's events go out once its transaction there has committed; a key that
+ *  answers a stored result raises none. */
+export const sendOnDatabaseDecl = (): TsDeclaration => ({
+  name: SEND_ON_DATABASE,
+  lines: sendOnDatabaseLines(),
+});
+
+function sendOnDatabaseLines(): string[] {
   return [
     `/** Run one send on database \`database\` under its effect key \`key\`, or answer the`,
     ` *  result a run under the same key stored. */`,
-    `async function sendOnDatabase<T>(database: ${TT.DatabaseName}, key: string, events: DomainEventDispatcher, send: (tx: NodePgDatabase<typeof schema>, events: DomainEventDispatcher) => Promise<T>): Promise<T> {`,
-    `  const deferred = deferredDispatcher(events);`,
-    `  const done = await ${T.databaseHandle}(database).transaction(async (tx) => {`,
-    `    const claimed = await tx.execute(${T.sql}\`insert into ${t} (key) values (\${key}) on conflict do nothing returning key\`);`,
-    `    if (claimed.rows.length === 0) {`,
-    `      const stored = await tx.execute(${T.sql}\`select result from ${t} where key = \${key}\`);`,
-    `      return { ran: false, result: (stored.rows[0]?.result ?? undefined) as T };`,
-    `    }`,
-    `    const result = await send(tx as unknown as NodePgDatabase<typeof schema>, deferred);`,
-    `    await tx.execute(${T.sql}\`update ${t} set result = \${JSON.stringify(result ?? null)}::jsonb where key = \${key}\`);`,
-    `    return { ran: true, result };`,
-    `  });`,
+    `async function ${SEND_ON_DATABASE}<T>(database: ${TT.DatabaseName}, key: string, events: ${TT.DomainEventDispatcher}, send: (tx: ${TT.NodePgDatabase}<typeof ${TT.schema}>, events: ${TT.DomainEventDispatcher}) => Promise<T>): Promise<T> {`,
+    `  const deferred = ${T.deferredDispatcher}(events);`,
+    `  const done = await ${T.sendOnce}(${T.databaseHandle}(database), key, (tx) => send(tx as unknown as ${TT.NodePgDatabase}<typeof ${TT.schema}>, deferred));`,
     `  if (done.ran) await deferred.flush();`,
     `  return done.result;`,
     `}`,
@@ -161,6 +202,28 @@ export function honoSendLeaf(
     return `{ ${parts.join(", ")} }`;
   };
 
+  /** What a `let r = send …` binds: the answer of `run` in domain form. */
+  const inDomain = (type: TypeIR, sent: SentRecord, run: string): string =>
+    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderModuleType(type)}`;
+
+  const bound = (
+    result: { name: string; type: TypeIR },
+    sent: SentRecord,
+    run: string,
+    indent: string,
+  ): string[] => {
+    const name = DOMAIN_NAMES.ts.binding(result.name);
+    if (cx.answered?.name !== result.name)
+      return [`${indent}const ${name} = ${inDomain(result.type, sent, run)};`];
+    const wire = sentLocal(name);
+    return [
+      `${indent}const ${wire} = ${run};`,
+      ...(cx.answered.read
+        ? [`${indent}const ${name} = ${inDomain(result.type, sent, wire)};`]
+        : []),
+    ];
+  };
+
   let seq = 0;
   return {
     send: (st, indent) => {
@@ -182,18 +245,14 @@ export function honoSendLeaf(
         const sep = JSON.stringify(
           `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
         );
-        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
+        const run = `await ${ref(tsLocal(SEND_ON_DATABASE))}(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
-        const name = DOMAIN_NAMES.ts.binding(st.result.name);
-        const typed = sent.resultTs ?? renderTsType(st.result.type);
-        return [...gate, keyLine, `${indent}const ${name} = (${run}) as unknown as ${typed};`];
+        return [...gate, keyLine, ...bound(st.result, sent, run, indent)];
       }
       const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
       if (!st.result) return [...gate, `${indent}${call};`];
-      const name = DOMAIN_NAMES.ts.binding(st.result.name);
-      const value = `(${call}) as unknown as ${sent.resultTs ?? renderTsType(st.result.type)}`;
-      return [...gate, `${indent}const ${name} = ${value};`];
+      return [...gate, ...bound(st.result, sent, call, indent)];
     },
   };
 }

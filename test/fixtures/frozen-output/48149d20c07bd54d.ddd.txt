@@ -9,10 +9,10 @@
 system RefCollectionService {
   subdomain Matching {
     context Matching has handlers {
-      aggregate Speciality has crud {
+      aggregate Speciality is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         specialities: Speciality id[]
       }
@@ -26,7 +26,7 @@ system RefCollectionService {
         }
       }
 
-      aggregate Match {
+      aggregate Match is optimisticallyConcurrent {
         provider: Provider id
         matched: int
         offersFirst: bool
@@ -57,34 +57,6 @@ system RefCollectionService {
     dataSources: [matchingState]
     serves: MatchingApi
     port: 4000
-  }
-
-  test e2e "a loaded reference collection reaches a domain service as ids" against d {
-    let cardio = api.specialities.create({ name: "cardio" })
-    let neuro = api.specialities.create({ name: "neuro" })
-    let derm = api.specialities.create({ name: "derm" })
-    let p = api.providers.create({ name: "p", specialities: [cardio.id, derm.id] })
-
-    let both = api.matches.getById(api.matchProvider.run({ provider: p.id, first: cardio.id, second: derm.id }))
-    expect(both.matched).toBe(2)
-    expect(both.offersFirst).toBe(true)
-
-    let one = api.matches.getById(api.matchProvider.run({ provider: p.id, first: neuro.id, second: derm.id }))
-    expect(one.matched).toBe(1)
-    expect(one.offersFirst).toBe(false)
-
-    expect(api.specialities.getById(neuro.id).name).toBe("neuro")
-    api.specialities.update(neuro.id, { name: "neurology" })
-    expect(api.providers.getById(p.id).specialities.count()).toBe(2)
-    api.providers.update(p.id, { name: "p", specialities: [neuro.id] })
-    expect(api.matches.all().total).toBe(2)
-    let spare = api.providers.create({ name: "spare", specialities: [] })
-    expect(api.providers.all().total).toBe(2)
-    api.providers.destroy(spare.id)
-    let gone = api.specialities.create({ name: "gone" })
-    expect(api.specialities.all().total).toBe(4)
-    api.specialities.destroy(gone.id)
-    expect(api.specialities.getById(gone.id)).toThrow(404)
   }
 }
 language Domain {

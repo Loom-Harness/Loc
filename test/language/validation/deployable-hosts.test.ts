@@ -18,7 +18,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
   it("a react deployable satisfies the UI-presence rule via hosts: (no missing-ui error)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui WebApp { framework: react }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -34,7 +34,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
   it("rejects hosts: on a platform that doesn't mount a UI (hono)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui WebApp { framework: react }
         deployable api { platform: node, contexts: [C], hosts: WebApp, port: 3000, serves: none
 }
@@ -49,7 +49,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
   it("runs the host-compatibility check on a hosted ui — rejects LiveView on a dotnet host", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui Admin { framework: phoenixLiveView }
         deployable app { platform: dotnet design: coreComponents, contexts: [C], hosts: Admin, port: 8080, serves: none
 }
@@ -64,7 +64,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
   it("accepts a react ui embedded via hosts: in a dotnet host (static-asset host)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui WebApp { framework: react }
         deployable app { platform: dotnet design: mantine, contexts: [C], hosts: WebApp, port: 8080, serves: none
 }
@@ -79,7 +79,7 @@ describe("validator: deployable hosts: clause (D-PHOENIX-SURFACE)", () => {
   it("checks every entry of a multi-host clause (one bad framework among several)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui Web { framework: react }
         ui Admin { framework: phoenixLiveView }
         deployable app { platform: dotnet design: mantine, contexts: [C], hosts: [Web, Admin], port: 8080, serves: none

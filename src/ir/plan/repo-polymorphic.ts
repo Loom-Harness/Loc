@@ -1,14 +1,12 @@
 // The routed polymorphic base read — `GET /api/<bases>`.
 
-import { carriesFieldMask } from "../enrich/mask-taint.js";
+import { carriesFieldMask } from "../enrich/mask-members.js";
 import { type PolymorphicRead, polymorphicReadFor } from "../enrich/read-scope.js";
-import type { AggregateIR, BoundedContextIR, ExprIR, FindIR } from "../types/loom-ir.js";
-import {
-  type ApiOperationIR,
-  apiStatusContext,
-  deriveContextOperations,
-  derivePolymorphicReadOperations,
-} from "../util/api-surface.js";
+import type { AggregateIR, BoundedContextIR, ExprIR, FindIR, RouteIR } from "../types/loom-ir.js";
+import { type ApiOperationIR, apiStatusContext } from "../util/api-surface.js";
+import { deriveContextOperations } from "../util/derived-operations.js";
+import { derivePolymorphicReadOperations } from "../util/operation-shape.js";
+import { routedApiOperations } from "../util/routed-api-operations.js";
 
 /** One concrete's list-read gate, as the base read evaluates it. */
 export interface PolymorphicReadGate {
@@ -99,6 +97,18 @@ export function polymorphicReadOperations(
 export function contextOperations(ctx: BoundedContextIR): ApiOperationIR[] {
   return [
     ...deriveContextOperations(ctx),
+    ...ctx.aggregates.filter((a) => a.isAbstract).flatMap((a) => polymorphicReadOperations(a, ctx)),
+  ];
+}
+
+/** Every aggregate operation a context's written routes serve: each
+ *  aggregate's own, then each abstract base's routed polymorphic reads. */
+export function routedContextOperations(
+  routes: readonly RouteIR[],
+  ctx: BoundedContextIR,
+): ApiOperationIR[] {
+  return [
+    ...routedApiOperations(routes, ctx),
     ...ctx.aggregates.filter((a) => a.isAbstract).flatMap((a) => polymorphicReadOperations(a, ctx)),
   ];
 }

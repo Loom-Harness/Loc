@@ -16,12 +16,12 @@ const FIXTURE = `system AcmeDel {
   subdomain Ops {
     context Ops has handlers {
       // crud injects a canonical create + destroy + update.
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         label: string
         size: int
       }
       // Plain aggregate — no lifecycle actions, so no DELETE route.
-      aggregate Gadget {
+      aggregate Gadget is optimisticallyConcurrent {
         name: string
       }
     }
@@ -59,8 +59,8 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(routes).toContain('operationId: "destroyWidget"');
     // 404 guard then hard delete.
     expect(dispatch).toContain("await widgets.getById(cmd.id);");
-    expect(dispatch).toContain("await widgets.delete(o.id, o.rowVersion);");
-    expect(routes).toContain("return httpCtx.body(null, 204);");
+    expect(dispatch).toContain("await widgets.delete(widget.id, widget.rowVersion);");
+    expect(routes).toContain("return answerEmpty(c, 204);");
     // Still-referenced → 409 (the shared error ladder maps ReferencedInUseError).
     // The SQLSTATE is `restrict_violation` (23001), not `foreign_key_violation`
     // (23503): the FK is emitted `ON DELETE RESTRICT`, and a RESTRICT check raises
@@ -77,7 +77,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(repo).toContain(
       "async delete(id: Ids.WidgetId, expectedVersion?: number): Promise<void>",
     );
-    expect(repo).toContain("this.db.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
+    expect(repo).toContain("tx.delete(schema.widgets).where(and(eq(schema.widgets.id, id), ");
   });
 
   it("does NOT emit a DELETE route or delete() for a plain aggregate (gating)", async () => {

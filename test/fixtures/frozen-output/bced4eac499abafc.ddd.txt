@@ -4,7 +4,7 @@ system Fixture {
   subdomain Fixture {
 
   context Sales has handlers {
-    aggregate Customer {
+    aggregate Customer is optimisticallyConcurrent {
       active: bool
       region: string
       name: string

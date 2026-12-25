@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { WorkflowIR } from "../../src/ir/types/loom-ir.js";
 import { frontendRequestNames } from "../../src/ir/util/request-names.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -20,21 +21,22 @@ const SYS = (opts: {
   design?: string;
   /** Add a hand-written page hosting `WorkflowForm(runs: replicatePolicies)`. */
   page?: boolean;
-}) => `
-  system R { subdomain S { context A {
+}) =>
+  bindUiApis(`
+  system R { subdomain S { context A has handlers {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
-    ${opts.withCommand ? "workflow Cmd { create(n: string) { send CreateP { name: n } } }" : ""}
-    command CreateP { name: string }
-    commandHandler CreateP(cmd: CreateP) { let p = P.create(name: cmd.name) }
-    command CreateR2 { p: P id }
-    commandHandler CreateR2(cmd: CreateR2): R2 id {
+    ${opts.withCommand ? "workflow Cmd { create(n: string) { send AddP { name: n } } }" : ""}
+    command AddP { name: string }
+    commandHandler AddPHandler(cmd: AddP) { let p = P.create(name: cmd.name) }
+    command AddR2 { p: P id }
+    commandHandler AddR2Handler(cmd: AddR2): R2 id {
       let o = R2.create(p: cmd.p)
       return o.id
     }
 
-    workflow replicatePolicies { p: P id  create(e: Went) by e.p { send CreateR2 { p: e.p } } }
+    workflow replicatePolicies { p: P id  create(e: Went) by e.p { send AddR2 { p: e.p } } }
   } }
     ui W has scaffold(subdomains: [S]) {
       ${WEB_FRAMEWORKS.has(opts.target) ? `framework: ${opts.target}` : ""}
@@ -42,14 +44,15 @@ const SYS = (opts: {
     }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
+    api SApi has routes(of: S)
     ${
       opts.target === "elixir"
-        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W, serves: none }"
-        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: none }
+        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W, serves: SApi }"
+        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
     deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : designClauseFor(WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target)} }`
     }
   }
-`;
+`);
 
 /** The four static-bundle frontends emit a `workflows.ts` API module. */
 const MODULE_FRONTENDS = [

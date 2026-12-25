@@ -9,6 +9,7 @@ import {
   canonicalDestroy,
   emitsRestCreate,
 } from "../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../ir/util/command-audited.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { plural } from "../../util/naming.js";
 import {
@@ -100,8 +101,8 @@ export function emitCqrs(
   // rows while the OPERATION handlers kept staging them — the two halves
   // disagreed, and the operation half didn't even compile.
   const auditedCreateAction = esCreate ?? canonicalCreate(agg) ?? null;
-  const auditCreate = !!auditedCreateAction?.audited;
-  const auditDestroy = !!canonicalDestroy(agg)?.audited;
+  const auditCreate = commandAudited(auditedCreateAction);
+  const auditDestroy = commandAudited(canonicalDestroy(agg));
   if (aggHasCreate) {
     emitCreateCommandAndHandler(agg, requiredFields, ns, aggFolder, out, {
       emitValidator: !esCreate,

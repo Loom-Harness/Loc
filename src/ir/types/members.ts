@@ -2,6 +2,7 @@ import type { ExprIR } from "./expr.js";
 import type { Messaged, StmtIR } from "./stmt.js";
 import type { SensitivityTags, Sourced, TypeIR } from "./types.js";
 import type { StateFieldIR } from "./ui.js";
+import type { RateLimitIR } from "./workflow.js";
 
 /** A param's default seeds the scaffolded operation / workflow form's input
  *  (a default the target UI can't evaluate falls back to the type-zero seed);
@@ -18,15 +19,6 @@ export interface ParamIR extends Defaulted {
  *  events / views, which never lower one). */
 export interface Defaulted {
   default?: ExprIR;
-}
-
-/** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
- *  `currentUser`-only bool (+ constants, never the row, like a `requires`
- *  gate).  The field's wire value is REDACTED (null) UNLESS it holds; every
- *  wire consumer that redacts reads it, and the reference OpenAPI document
- *  types the field nullable.  Absent = the field is always visible. */
-export interface Masked {
-  maskUnless?: ExprIR;
 }
 
 /** A declared `: T` return type (exception-less.md) — an `or`-union or a
@@ -56,7 +48,7 @@ export type FieldAccess = "editable" | "immutable" | "managed" | "token" | "inte
 
 /** A field's `default` is consumed when synthesising a create for an
  *  aggregate with no explicit one. */
-export interface FieldIR extends Sourced, Defaulted, Masked {
+export interface FieldIR extends Sourced, Defaulted {
   name: string;
   type: TypeIR;
   optional: boolean;
@@ -75,6 +67,10 @@ export interface FieldIR extends Sourced, Defaulted, Masked {
    * redacted synthesized `inspect`; the wire is redacted by `mask unless`
    * (D-SENSITIVE-INSPECT-ONLY). */
   sensitivity?: SensitivityTags;
+  /** `sensitive(…) of <field>`: the `X id` field of the same row that names
+   *  whose data the value is; absent for `of this`, the row itself.  Read
+   *  through `dataSubject` (`src/ir/plan/disclosures.ts`). */
+  subjectField?: string;
   /** Resolved access role.  Populated by `enrichLoomModel`; lowering
    * leaves this undefined when the source declared no modifier so
    * enrichment can apply its precedence (declared > default).
@@ -228,12 +224,10 @@ export interface InvariantIR extends Messaged {
  *  rule — no two rows may share the `columns` tuple.  The compiler DERIVES
  *  its enforcement (never runs it in the per-instance invariant floor): a DB
  *  unique index (partial under `softDeletable`) named deterministically so a
- *  23505 violation can be mapped back to a field → 409.  `columns` are
- *  aggregate field names, validated to exist. */
+ *  23505 violation can be mapped back to a field → 409.  The fields an index
+ *  covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`); the key as
+ *  written is off this type (`types/lowered.ts`). */
 export interface UniqueKeyIR {
-  /** The fields as written; the index columns are `uniqueKeyFields`
-   *  (`src/ir/plan/unique-key.ts`). */
-  columns: string[];
   source: string;
   /** `unique (…) ignoring <capability>` — the capability whose scope the key
    *  does not take (only `tenantOwned` is valid). */
@@ -263,7 +257,14 @@ export interface FunctionIR {
 export type OperationKind = "create" | "mutate" | "destroy";
 
 export interface OperationIR extends Sourced, Returns {
+  /** The `rateLimited(…)` clause of its header, or its aggregate's (then one
+   *  bucket shared by the aggregate's operations).  The key reads the caller
+   *  only. */
+  rateLimit?: RateLimitIR;
   name: string;
+  /** The body says `patch(…)` (`src/language/patch-stmt.ts`): the parameters
+   *  it names are a partial update, any of which a request may leave out. */
+  patch?: true;
   /** Lifecycle kind discriminator.  `"mutate"` for the `operation`
    * keyword.  `agg.operations` only ever holds `"mutate"` actions; `"create"` /
    * `"destroy"` actions live in `agg.creates` / `agg.destroys`. */
@@ -292,15 +293,6 @@ export interface OperationIR extends Sourced, Returns {
    * itself does NOT get a method body for an extern operation;
    * the user owns the business decision. */
   extern: boolean;
-  /** When true, every HTTP invocation of this operation appends an
-   * audit record (who/what/when + before/after wire snapshot) to the
-   * generated Hono project's in-memory audit sink.  Inert on private
-   * operations (no route).  Emission is implemented on the Hono (`node`)
-   * backend only — hosting an `audited` operation on another backend is
-   * rejected at validate time (`loom.audited-backend-unsupported`,
-   * `validateAuditedOperationSupport`) rather than silently recording
-   * nothing.  See `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/audit-and-logging.md`. */
-  audited: boolean;
   /** The `when Expr` canCommand state gate (criterion.md, use site 2):
    * a pure predicate over the aggregate's own state, evaluated against
    * the loaded instance before the body runs.  False → 409 Disallowed
@@ -353,8 +345,7 @@ export interface EntityPartIR {
  * wire shape.  See `src/ir/enrich/enrichments.ts`. */
 export type WireFieldSource = "id" | "property" | "containment" | "derived";
 
-/** A `property` wire field carries its originating `FieldIR.maskUnless`. */
-export interface WireField extends Masked {
+export interface WireField {
   /** JSON key on the wire.  Stays as the user wrote it in the
    * `.ddd` source — backends that prefer PascalCase / camelCase
    * decide their own casing rule. */

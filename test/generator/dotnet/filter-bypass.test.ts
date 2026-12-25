@@ -16,9 +16,9 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       workflow Sweep {
@@ -94,7 +94,7 @@ describe("dotnet ignoring filter-bypass emission", () => {
     expect(repo).not.toContain("string[]? ignoreFilters");
     // Adapter-side: `bypass.All` → IgnoreQueryFilters(); a named capability is
     // translated to its EF filter name via the generated (cap → filter) map.
-    expect(repo).toContain("if (bypass.All) __q = __q.IgnoreQueryFilters();");
+    expect(repo).toContain("if (bypass.All) query = query.IgnoreQueryFilters();");
     expect(repo).toContain(
       'new (string Capability, string Filter)[] { ("softDeletable", "IsDeletedFilter") }',
     );

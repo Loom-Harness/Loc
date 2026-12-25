@@ -208,10 +208,11 @@ export function useWorkspace({ viewOnly = false }: UseWorkspaceOptions = {}): Wo
       channel: WorkspaceTabChannel | null;
       store: GitStore | null;
     } = { lock: null, channel: null, store: null };
-    let torn = false;
+    // Runs again when a resource arrives after the effect was cleaned up, so
+    // it releases whatever is held now and is safe to repeat.  A one-shot
+    // guard would leave a late writer lock held for good, and the next mount
+    // of this workspace read-only.
     const teardown = (): void => {
-      if (torn) return;
-      torn = true;
       held.store?.setTabPublisher(null);
       held.channel?.close();
       held.lock?.release();

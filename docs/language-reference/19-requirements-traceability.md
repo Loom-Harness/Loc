@@ -22,7 +22,7 @@ requirement AC-001 parent US-001 {
 system Shop {
   subdomain Identity {
     context Auth has handlers {
-      aggregate LoginSession {
+      aggregate LoginSession is optimisticallyConcurrent {
         reference: string
         attempts: int
         operation start() { attempts := attempts + 1 }
@@ -231,8 +231,8 @@ type Targetable = Subdomain | BoundedContext | Aggregate | EntityPart | ValueObj
                 | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
                 | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
                 | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
-                | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
-                | LayoutNamedSlot | Capability | UserField;
+                | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction
+                | Capability | UserField;
 ```
 
 Both `entitles` and `covers` take **qualified cross-references** to any named declaration of the model — a subdomain, a context, an aggregate, a field, a named invariant or precondition, a policy, a handler, a projection, a workflow, a deployable, a page. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. A rename rewrites the one segment of each qualified reference that spells the renamed declaration. The qualified name is the path of named ancestors and **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); what sits directly in `system` — deployables, apis, uis, storage — resolves by its bare name (`apiNode`), a page by its ui and area (`Admin.Home`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable.
@@ -269,7 +269,7 @@ TestE2E:   'test' 'e2e' name=STRING 'against' deployable=[Deployable:LooseName] 
 An executable `test` (inside an aggregate / value object / domain service / context, or hoisted with `for`) — or a top-level `test e2e` — back-links to a test case with `verifies`. This is the edge that turns *coverage* ("a test case exists") into *verification* ("its test ran and passed").
 
 ```ddd
-aggregate LoginSession {
+aggregate LoginSession is optimisticallyConcurrent {
   attempts: int
   operation start() { attempts := attempts + 1 }
   test "successful login" verifies TC-001 {
@@ -386,6 +386,8 @@ Coverage says a requirement *has* a test; **verification** says that test *passe
 ```bash
 ddd verify <file.ddd> --results <results.json> [--out <dir>] [--require-all] [--min <pct>] [--json]
 ```
+
+`--from-conform <gate.json>` adds a `ddd conform --json` report: a failing probe marks `FAILING` the requirements it covers, and a passing probe never makes a requirement `VERIFIED` — only its tests do ([`../verify.md`](../verify.md#promises)).
 
 `results.json` is your runner's report normalised to `{ "version": 1, "results": [{ "name", "status": "pass"|"fail"|"skip", "suite" }] }` (vitest `--reporter=json`, `dotnet test` trx, Playwright JSON). The join is by `(suite, name)`: each executable test's name is the DSL string emitted verbatim as `it("…")` / `[Fact(DisplayName="…")]` / `test("…")`, and its `suite` is the aggregate name (unit) or `"<System> e2e"` (e2e). A `suite`-less result is attributed only when its bare `name` is unambiguous; of several runs of one test the most pessimistic wins (`fail > skip > pass`). Each test case rolls up to a status and each requirement to a verdict:
 

@@ -1,0 +1,135 @@
+// One transaction around a keyed request, so the stored answer commits with the
+// effect it answers for.  The routes and repositories keep the `db` and the
+// event dispatcher they were built with; both are wrapped here, and this module
+// is the only reader of what a running request set.  While a transaction is
+// open, the wrapped `db` is that transaction and the wrapped dispatcher holds
+// each event until it has committed.
+//
+// A nested transaction cannot set an isolation level: the database takes it as
+// a savepoint and drops the option.  So the outer transaction opens at the level
+// the route declares (`atIsolation`), and the wrapped `db` refuses any nested
+// level but that one.
+//
+// Interim: it stands until route stores are opened per request with an explicit
+// handle, which replaces the wrapping.
+import { AsyncLocalStorage } from "node:async_hooks";
+
+/** The part of an event dispatcher that is held back.  Everything else on it,
+ *  the durable capture included, runs inside the transaction. */
+interface Dispatcher<E> {
+  dispatch(event: E): Promise<void>;
+}
+
+const LEVEL = Symbol("isolationLevel");
+
+/** The route middleware that declares the level a route's transaction runs at.
+ *  It does nothing itself: whoever opens the transaction reads it. */
+export function atIsolation(
+  level: string,
+): (context: unknown, next: () => Promise<void>) => Promise<void> {
+  const declares = (_context: unknown, next: () => Promise<void>): Promise<void> => next();
+  return Object.assign(declares, { [LEVEL]: level });
+}
+
+/** The level a route declares, among the handlers registered for it. */
+export function declaredIsolation(handlers: readonly unknown[]): string | undefined {
+  for (const handler of handlers) {
+    const level = (handler as { [LEVEL]?: string })[LEVEL];
+    if (level !== undefined) return level;
+  }
+  return undefined;
+}
+
+interface Open {
+  readonly tx: object;
+  /** The level the outer transaction was opened at, when it has one. */
+  readonly level: string | undefined;
+  /** Held dispatches, each in the async context that raised it. */
+  readonly held: (() => Promise<void>)[];
+}
+
+export interface RequestTransaction {
+  /** `base`, or the open transaction while one is running. */
+  db<D extends object>(base: D): D;
+  /** `base`, holding each dispatch until the open transaction commits. */
+  events<E, D extends Dispatcher<E>>(base: D): D;
+  /** Run `work` with `tx`, opened at `level`, as the request's handle.  The returned `flush`
+   *  dispatches what `work` raised: call it after the commit, never on a
+   *  rollback. */
+  run<T>(
+    tx: object,
+    work: () => Promise<T>,
+    level?: string,
+  ): Promise<{ value: T; flush: () => Promise<void> }>;
+}
+
+export function requestTransaction(): RequestTransaction {
+  const storage = new AsyncLocalStorage<Open>();
+
+  /** A view of `base` that reads each member off `current()`. */
+  const view = <O extends object>(base: O, current: () => object): O =>
+    new Proxy(base, {
+      get(_target, property) {
+        const on = current();
+        const value = Reflect.get(on, property, on);
+        return typeof value === "function" ? value.bind(on) : value;
+      },
+    });
+
+  /** `nest`, the open handle's own transaction call, without a level of its
+   *  own: the outer transaction already runs at it. */
+  const nested =
+    (nest: (...args: unknown[]) => unknown, level: string | undefined) =>
+    (body: unknown, options?: { isolationLevel?: unknown }): unknown => {
+      const asked = options?.isolationLevel;
+      if (asked !== undefined && asked !== level)
+        throw new Error(
+          `a transaction at ${String(asked)} cannot open inside the request's transaction (${level ?? "default level"})`,
+        );
+      return nest(body);
+    };
+
+  return {
+    db: <D extends object>(base: D): D => {
+      const open = view(base, () => storage.getStore()?.tx ?? base);
+      return new Proxy(open, {
+        get(target, property) {
+          const value = Reflect.get(target, property);
+          const held = storage.getStore();
+          return held && (property === "transaction" || property === "transactional")
+            ? nested(value as (...args: unknown[]) => unknown, held.level)
+            : value;
+        },
+      });
+    },
+    events<E, D extends Dispatcher<E>>(base: D): D {
+      const holding = {
+        dispatch(event: E): Promise<void> {
+          const open = storage.getStore();
+          if (!open) return base.dispatch(event);
+          const inContext = AsyncLocalStorage.snapshot();
+          // Outside the storage: a flushed dispatch sees the base handle.
+          open.held.push(() => inContext(() => storage.exit(() => base.dispatch(event))));
+          return Promise.resolve();
+        },
+      };
+      return new Proxy(base, {
+        get(target, property) {
+          if (property === "dispatch") return holding.dispatch;
+          const value = Reflect.get(target, property, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
+    async run(tx, work, level) {
+      const open: Open = { tx, level, held: [] };
+      const value = await storage.run(open, work);
+      return {
+        value,
+        flush: async () => {
+          for (const send of open.held.splice(0)) await send();
+        },
+      };
+    },
+  };
+}

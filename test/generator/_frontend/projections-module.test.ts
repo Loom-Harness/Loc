@@ -39,6 +39,7 @@ import {
 import type { BoundedContextIR } from "../../../src/ir/types/loom-ir.js";
 import { isQueryTimeProjection, isSingletonProjection } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 // One context, five projections — every flavour the predicate must sort:
 //
@@ -52,7 +53,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -102,7 +103,7 @@ interface Fixture {
 
 async function fixture(): Promise<Fixture> {
   const model = await buildLoomModel(SRC);
-  const sys = model.systems[0]!;
+  const sys = theSystem(model);
   const ctx = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === "Orders");
   if (!ctx) throw new Error("fixture emitted no Orders context");
   const contract = buildFrontendContract(model, sys);
@@ -194,7 +195,7 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
   it("parses the response at the boundary, per hook", async () => {
     const module = await ordersModule();
     for (const name of ["SalesTotals", "SalesByStatus", "BigOrders"]) {
-      expect(module).toContain(`return ${name}Response.parse(r);`);
+      expect(module).toContain(`return ${name}Response.parse(response);`);
     }
   });
 
@@ -241,5 +242,46 @@ describe("buildProjectionsApiModule — one hook per readable projection", () =>
         .replace(/^ {2}\}\)\);$/gm, "  });")
         .replace(/from "\.\.?\/[\w./]*schemas"/g, 'from "SCHEMAS"');
     expect(normalize(svelte)).toBe(normalize(react));
+  });
+});
+
+describe("buildProjectionsApiModule — the schemas its rows name", () => {
+  const primitive = (name: "string" | "decimal") => ({ kind: "primitive", name }) as const;
+  const line = { kind: "valueobject", name: "Line" } as const;
+  const row: ContractProjection = {
+    name: "Lines",
+    context: "Orders",
+    many: true,
+    fields: [{ name: "lines", type: { kind: "array", element: line }, optional: false }],
+  } as unknown as ContractProjection;
+  const kind = { name: "Kind", values: ["A", "B"] };
+  const unused = { name: "Unused", fields: [], invariants: [] };
+  const lineVo = {
+    name: "Line",
+    fields: [
+      { name: "kind", type: { kind: "enum", name: "Kind" } },
+      { name: "qty", type: primitive("decimal") },
+    ],
+    invariants: [],
+  };
+  const scope = (valueObjects: unknown[]): ProjectionsModuleScope =>
+    ({ enums: [kind], valueObjects, usesMoney: false }) as unknown as ProjectionsModuleScope;
+
+  it("are declared before the rows, dependencies first, and no others", () => {
+    const src = buildProjectionsApiModule([row], scope([unused, lineVo]));
+    const at = (text: string): number => {
+      expect(src).toContain(text);
+      return src.indexOf(text);
+    };
+    expect(at("const KindSchema = ")).toBeLessThan(at("const LineSchema = "));
+    expect(at("const LineSchema = ")).toBeLessThan(at("export const LinesRow = "));
+    expect(src).toContain('import { formNumber } from "../lib/form-text";');
+    expect(src).not.toContain("UnusedSchema");
+  });
+
+  it("fail generation when nothing declares one", () => {
+    expect(() => buildProjectionsApiModule([row], scope([]))).toThrow(
+      "src/api/projections.ts uses 'LineSchema', which comes from 'Line' in your model",
+    );
   });
 });

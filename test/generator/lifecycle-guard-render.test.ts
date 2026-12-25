@@ -85,39 +85,35 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
     create: {
       region: {
         file: "warehouse/dispatch.ts",
-        from: "export async function dispatchCreateShipmentCommand(",
+        from: "export async function dispatchCreateShipment(",
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["const o = Shipment.create(", "await shipments.save(o);"],
+      before: ["const shipment = Shipment.create(", "await shipments.save(shipment);"],
     },
     destroy: {
       region: {
         file: "warehouse/dispatch.ts",
-        from: "export async function dispatchDestroyShipmentCommand(",
+        from: "export async function dispatchDestroyShipment(",
         to: "\n}\n",
       },
-      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && o.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["const o = await shipments.getById(cmd.id);"],
-      before: ["await shipments.delete(o.id, o.rowVersion);"],
+      gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage") && shipment.quantity === 0))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      after: ["const shipment = await shipments.getById(cmd.id);"],
+      before: ["await shipments.delete(shipment.id, shipment.rowVersion);"],
     },
     ungatedCreate: {
       file: "warehouse/dispatch.ts",
-      from: "export async function dispatchCreateCrateCommand(",
+      from: "export async function dispatchCreateCrate(",
       to: "\n}\n",
     },
     principalOnlyDestroy: {
       region: {
         file: "warehouse/dispatch.ts",
-        from: "export async function dispatchDestroyCrateCommand(",
+        from: "export async function dispatchDestroyCrate(",
         to: "\n}\n",
       },
       gate: 'if (!((!currentUser.isSystem) && ((currentUser.permissions).includes("ops.manage")))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: [
-        "await crates.getById(cmd.id);",
-        "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(o.id, o.rowVersion);",
-      ],
+      before: ["await crates.getById(cmd.id);", "await crates.delete(crate.id, crate.rowVersion);"],
     },
   },
   dotnet: {
@@ -133,7 +129,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         'if (!((currentUser.Permissions).Contains("ops.manage")))\n' +
         "        {\n" +
         '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["var aggregate = Shipment.Create(", "await _repo.SaveAsync(aggregate"],
+      before: ["var shipment = Shipment.Create(", "await _shipments.SaveAsync(shipment"],
     },
     destroy: {
       region: {
@@ -142,13 +138,13 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n    }",
       },
       gate:
-        'if (!((currentUser.Permissions).Contains("ops.manage") && aggregate.Quantity == 0))\n' +
+        'if (!((currentUser.Permissions).Contains("ops.manage") && shipment.Quantity == 0))\n' +
         "        {\n" +
         '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)"],
+      after: ["var shipment = await _shipments.GetByIdAsync(command.Id, cancellationToken)"],
       // The seeded defect #2450's gate could not see: the deny moved BELOW the
       // delete, which denies a deletion that already happened.
-      before: ["await _repo.DeleteAsync(aggregate, cancellationToken);"],
+      before: ["await _shipments.DeleteAsync(shipment, cancellationToken);"],
     },
     ungatedCreate: {
       file: "Crates/Commands/CreateCrateHandler.cs",
@@ -166,9 +162,9 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         "        {\n" +
         '            throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [
-        "var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)",
+        "var crate = await _crates.GetByIdAsync(command.Id, cancellationToken)",
         "_audit.Stage(new AuditRecord",
-        "await _repo.DeleteAsync(aggregate, cancellationToken);",
+        "await _crates.DeleteAsync(crate, cancellationToken);",
       ],
     },
   },
@@ -191,9 +187,9 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       region: { file: "lib/d/warehouse.ex", from: "def delete_shipment(", to: "\n  end" },
       gate:
         "with :ok <- ensure(not is_nil(current_user) and " +
-        '(Enum.member?(current_user.permissions, "ops.manage") and record.quantity == 0), ' +
+        '(Enum.member?(current_user.permissions, "ops.manage") and shipment.quantity == 0), ' +
         '{:forbidden, "Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0"}) do',
-      before: ["delete_shipment_unguarded(record)"],
+      before: ["delete_shipment_unguarded(shipment)"],
     },
     ungatedCreate: { file: "lib/d/warehouse.ex", from: "create_crate(", to: "\n  defdelegate" },
     principalOnlyDestroy: {
@@ -202,7 +198,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         "with :ok <- ensure(not is_nil(current_user) and " +
         '(Enum.member?(current_user.permissions, "ops.manage")), ' +
         '{:forbidden, "Forbidden: currentUser.permissions.contains(permissions.manage)"}) do',
-      before: ["delete_crate_unguarded(record)"],
+      before: ["delete_crate_unguarded(crate)"],
     },
     extra: (files) => {
       const ctx = read(files, "lib/d/warehouse.ex");
@@ -216,20 +212,20 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
       expect(ctx).not.toMatch(/defdelegate create_shipment\(/);
       expect(ctx).not.toMatch(/defdelegate delete_shipment\(/);
       expect(ctx).toContain("def create_shipment(attrs, current_user \\\\ nil) do");
-      expect(ctx).toContain("def delete_shipment(record, current_user \\\\ nil) do");
+      expect(ctx).toContain("def delete_shipment(shipment, current_user \\\\ nil) do");
       // The DestroyForm seam (`destroy_<agg>!/2`) gates too, and raises on
       // denial — a bang function's contract, and the same fail-closed answer its
       // existing missing-row path gives.
       const bang = region(ctx, "def destroy_shipment!(", "\n  end");
       expect(bang).toContain("{:error, {:forbidden, detail}} -> raise detail");
       expect(indexOfOrThrow(bang, "ensure(")).toBeLessThan(
-        indexOfOrThrow(bang, "D.Repo.delete!(record)"),
+        indexOfOrThrow(bang, "D.Repo.delete!(shipment)"),
       );
       // The CONTROLLER's job is now to thread the principal and answer the typed
       // denial — not to hold the gate.
       const controller = read(files, "/shipment_controller.ex");
       expect(controller).toContain("Warehouse.create_shipment(params, current_user)");
-      expect(controller).toContain("Warehouse.delete_shipment(record, current_user)");
+      expect(controller).toContain("Warehouse.delete_shipment(shipment, current_user)");
       expect(controller).toContain("{:error, {:forbidden, detail}} ->");
       // An UNGATED create keeps its delegate byte-for-byte — the control that
       // catches "make every write a guarded function".
@@ -249,7 +245,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         "defdelegate create_shipment_unguarded(attrs), to: D.Warehouse.ShipmentRepository, as: :insert",
       );
       expect(ctx).toContain(
-        "defdelegate delete_shipment_unguarded(record), to: D.Warehouse.ShipmentRepository, as: :delete",
+        "defdelegate delete_shipment_unguarded(shipment), to: D.Warehouse.ShipmentRepository, as: :delete",
       );
       // The guarded function delegates THROUGH the unguarded one, so there is
       // exactly one write path and the gate cannot be skipped by editing one.
@@ -340,7 +336,7 @@ system P {
   user { id: string  role: string }
   subdomain D {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         quantity: int
         function isEmpty(): bool { return quantity == 0 }

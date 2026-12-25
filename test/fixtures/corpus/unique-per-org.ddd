@@ -1,8 +1,8 @@
-// Unique keys are per org (docs/tenancy.md → "Unique keys are per org").
+// Unique keys are per tenant (docs/tenancy.md → "Unique keys are per tenant").
 //
-// `Item.sku` is unique inside each org: its index leads with `tenant_id`, so
-// two orgs may each hold sku "A-1" while one org cannot hold it twice.
-// `Item.serial` says `ignoring tenantOwned`: no two orgs may share a serial.
+// `Item.sku` is unique inside each tenant: its index leads with `tenant_id`, so
+// two tenants may each hold sku "A-1" while one tenant cannot hold it twice.
+// `Item.serial` says `ignoring tenantOwned`: no two tenants may share a serial.
 // The deployable platform is substituted per leg.
 system UniquePerOrg {
   user { id: string  tenantId: string  role: string }
@@ -10,53 +10,56 @@ system UniquePerOrg {
 
   subdomain Core {
     tenancy using Org
-    context Stock has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Item is tenantOwned has crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Stock has handlers, multitenancy {
+      aggregate Item is optimisticallyConcurrent has crud {
         sku: string
         serial: string
         unique (sku)
         unique (serial) ignoring tenantOwned
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == admin }
     }
   }
   api StockApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource stockState { for: Stock, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Stock]
-    dataSources: [stockState]
+    contexts: [Directory, Stock]
+    dataSources: [directoryState, stockState]
     serves: StockApi
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "a sku is unique inside an org; a serial across every org" against d {
+  test e2e "a sku is unique inside a tenant; a serial across every tenant" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let a1 = api.items.create({ sku: "A-1", serial: "S-1" })
-    // The same sku twice in one org is a conflict.
-    expect(api.items.create({ sku: "A-1", serial: "S-2" })).toThrow(409)
+    let a1 = StockApi.createItem(sku: "A-1", serial: "S-1")
+    // The same sku twice in one tenant is a conflict.
+    expect(StockApi.createItem(sku: "A-1", serial: "S-2")).toThrow(409)
 
-    // Another org may hold the same sku.
+    // Another tenant may hold the same sku.
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    let g1 = api.items.create({ sku: "A-1", serial: "S-3" })
-    expect(api.items.getById(g1).sku).toBe("A-1")
-    expect(api.items.all().total).toBe(1)
-    // A serial is unique across every org.
-    expect(api.items.create({ sku: "B-1", serial: "S-1" })).toThrow(409)
+    let g1 = StockApi.createItem(sku: "A-1", serial: "S-3")
+    expect(StockApi.getItemById(id: g1.id).sku).toBe("A-1")
+    expect(StockApi.listItems().total).toBe(1)
+    // A serial is unique across every tenant.
+    expect(StockApi.createItem(sku: "B-1", serial: "S-1")).toThrow(409)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.items.getById(a1).serial).toBe("S-1")
-    api.items.update(a1, { sku: "A-2", serial: "S-1" })
-    expect(api.items.getById(g1)).toThrow(404)
-    api.items.destroy(a1)
-    expect(api.items.getById(a1)).toThrow(404)
+    expect(StockApi.getItemById(id: a1.id).serial).toBe("S-1")
+    StockApi.updateItem(id: a1.id, sku: "A-2", serial: "S-1")
+    expect(StockApi.getItemById(id: g1.id)).toThrow(404)
+    StockApi.destroyItem(id: a1.id)
+    expect(StockApi.getItemById(id: a1.id)).toThrow(404)
   }
 }
 

@@ -8,8 +8,6 @@
 // clean `ddd parse`, byte-identical generated output with and without the
 // clause, and a runtime that quietly does the opposite of what the source says:
 //
-//   `timerSource … in: "America/New_York"`  → the cron fires in UTC.
-//   `timerSource … overlap: allow`         → overlapping runs are still skipped.
 //   `storage pg { connection: secret(dbUrl) }`
 //                                          → the emitted compose/k8s wiring is
 //                                            derived HEURISTICALLY from the
@@ -34,7 +32,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** One parse-but-no-emit surface.  `probe` returns the declared spelling of the
@@ -43,44 +41,16 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 export interface ReservedSurface {
   /** Stable id — what a reader greps for, and what the completeness test pins. */
   readonly id: string;
-  /** The clause as an author writes it (`in:`, `overlap:`, `connection:`). */
+  /** The clause as an author writes it (`connection:`). */
   readonly clause: string;
   /** What the runtime actually does instead — the honest consequence. */
   readonly consequence: string;
   /** Every declaration in `sys` that spells the clause, as
    *  `{ source, spelling }` pairs. */
-  readonly probe: (sys: SystemIR) => { source: string; spelling: string }[];
+  readonly probe: (sys: DeclaredSystemIR) => { source: string; spelling: string }[];
 }
 
 export const RESERVED_SURFACES: readonly ReservedSurface[] = [
-  {
-    id: "timer-source-timezone",
-    clause: "in:",
-    consequence:
-      "the cron expression is handed to each backend's scheduler with no timezone, so the " +
-      "timer fires on the scheduler's own clock (UTC in every generated compose stack)",
-    probe: (sys) =>
-      sys.timerSources
-        .filter((t) => t.timezone !== undefined)
-        .map((t) => ({
-          source: `${sys.name}/timerSource/${t.name}`,
-          spelling: `in: ${JSON.stringify(t.timezone)}`,
-        })),
-  },
-  {
-    id: "timer-source-overlap",
-    clause: "overlap:",
-    consequence:
-      "every backend still wraps the tick in its skip-on-contention advisory lock, so a run " +
-      "that overlaps the previous one is dropped rather than allowed",
-    probe: (sys) =>
-      sys.timerSources
-        .filter((t) => t.overlap !== undefined)
-        .map((t) => ({
-          source: `${sys.name}/timerSource/${t.name}`,
-          spelling: "overlap: allow",
-        })),
-  },
   {
     id: "storage-connection",
     clause: "connection:",
@@ -112,7 +82,9 @@ export const RESERVED_SURFACES: readonly ReservedSurface[] = [
   },
 ];
 
-function connectionSpelling(c: NonNullable<SystemIR["storages"][number]["connection"]>): string {
+function connectionSpelling(
+  c: NonNullable<DeclaredSystemIR["storages"][number]["connection"]>,
+): string {
   switch (c.kind) {
     case "service":
       return `service(${c.service})`;
@@ -127,7 +99,7 @@ function connectionSpelling(c: NonNullable<SystemIR["storages"][number]["connect
 
 /** Refuse once per (surface, declaration) every reserved clause the system
  *  spells.  Registry-driven so a new inert surface is one row, not a gate. */
-export function validateReservedSurfaces(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateReservedSurfaces(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const surface of RESERVED_SURFACES) {
     for (const hit of surface.probe(sys)) {
       diags.push({

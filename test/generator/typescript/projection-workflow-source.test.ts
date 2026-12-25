@@ -10,7 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
   system S {
     subdomain D { context C has handlers {
-      aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
+      aggregate Order is optimisticallyConcurrent { total: int  operation place() { emit OrderPlaced { order: id } } }
       event OrderPlaced { order: Order id }
       event Paid { order: Order id }
       workflow Fulfil {
@@ -53,11 +53,13 @@ describe("node/Hono projection `from <Workflow>` emission", () => {
 
   it("imports the Drizzle operator the `where` needs", async () => {
     const r = await routes();
-    expect(r).toContain('import { gt } from "drizzle-orm";');
+    expect(r).toMatch(/import \{[^}]*\bgt,[^}]*\} from "drizzle-orm";/);
   });
 
   it("projects instance fields off each row", async () => {
-    const r = await routes();
+    await routes();
+    const r = [...cache!].find(([k]) => k.endsWith("host/query-projections.wire.ts"))![1];
+    expect(r).toContain("r: typeof schema.fulfils.$inferSelect");
     expect(r).toContain("orderId: r.orderId");
     expect(r).toContain("attempts: r.attempts");
   });

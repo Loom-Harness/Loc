@@ -5,7 +5,7 @@ system R {
   subdomain S {
     permissions { readClinical }
     context C has handlers {
-      aggregate Patient has crud {
+      aggregate Patient is optimisticallyConcurrent, has crud {
         fullName: string
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
         derived card: string = fullName + " / " + insuranceNo
@@ -15,8 +15,8 @@ system R {
   api A has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W has scaffold(subdomains: [S]) { api S: A }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W { S: api } }
+  ui W has scaffold(subdomains: [S]) { }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W }
 }
 
 language Domain {

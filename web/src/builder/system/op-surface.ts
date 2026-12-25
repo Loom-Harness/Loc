@@ -23,7 +23,7 @@ import { IDENTIFIER } from "./rename";
 // ---------------------------------------------------------------------------
 // Operation HEADER editing — the signature surface around a body:
 // parameters, return type, the `requires` / `when` gates, and the `private` /
-// `extern` / `audited` modifiers.  `body.ts` owns everything INSIDE the
+// `extern` modifiers.  `body.ts` owns everything INSIDE the
 // braces; this module owns everything before them.
 //
 // Same discipline as `fields.ts`: parse → locate → splice
@@ -34,7 +34,7 @@ import { IDENTIFIER } from "./rename";
 //
 // The grammar order of the header is fixed:
 //
-//   [private] operation name(params) [: T] [extern] [audited] [requires e] [when e] { … }
+//   [private] operation name(params) [: T] [extern] [requires e] [when e] { … }
 //
 // so adding a clause is an insertion at the END of the last preceding element
 // (never "somewhere after the parens"), and removing one deletes from that same
@@ -151,7 +151,6 @@ export interface OpSurface {
   when: string | null;
   private: boolean;
   extern: boolean;
-  audited: boolean;
 }
 
 export function opSurface(ast: Model, agg: string, op: string): OpSurface | null {
@@ -166,7 +165,6 @@ export function opSurface(ast: Model, agg: string, op: string): OpSurface | null
     when: node.when?.$cstNode?.text.trim() ?? null,
     private: node.private === true,
     extern: node.extern === true,
-    audited: node.audited === true,
   };
 }
 
@@ -275,7 +273,7 @@ export function freshOpParamName(ast: Model, agg: string, op: string): string {
  *  removed clause deletes (so the separating space goes with it). */
 function anchorBefore(
   op: Operation,
-  stop: "returnType" | "extern" | "audited" | "requires" | "when",
+  stop: "returnType" | "extern" | "requires" | "when",
 ): number | null {
   const tokens = ownTokens(op);
   const close = lastToken(tokens, ")");
@@ -286,9 +284,6 @@ function anchorBefore(
   if (stop === "extern") return at;
   const extern = op.extern ? firstToken(tokens, "extern") : undefined;
   if (extern) at = extern.end;
-  if (stop === "audited") return at;
-  const audited = op.audited ? firstToken(tokens, "audited") : undefined;
-  if (audited) at = audited.end;
   if (stop === "requires") return at;
   for (const g of op.gates) if (g.$cstNode) at = g.$cstNode.end;
   return at;
@@ -352,10 +347,10 @@ export function setOpGate(
   return ifParses(applyEdits(source, [{ offset: at, end: at, newText: ` ${gate} ${text}` }]));
 }
 
-export type OpModifier = "private" | "extern" | "audited";
+export type OpModifier = "private" | "extern";
 
 /** Toggle one keyword modifier in its grammar position — `private` before
- *  `operation`, `extern` then `audited` after the whole signature (parameter
+ *  `operation`, `extern` after the whole signature (parameter
  *  list, then return type). */
 export function setOpModifier(
   source: string,
@@ -367,8 +362,7 @@ export function setOpModifier(
   const node = locateOp(source, agg, op);
   if (!node) return null;
   const tokens = ownTokens(node);
-  const already =
-    modifier === "private" ? node.private : modifier === "extern" ? node.extern : node.audited;
+  const already = modifier === "private" ? node.private : node.extern;
   if (already === on) return source;
 
   if (modifier === "private") {
@@ -385,7 +379,7 @@ export function setOpModifier(
     return ifParses(applyEdits(source, [{ offset: tok.offset, end: keyword.offset, newText: "" }]));
   }
 
-  // Both modifiers follow the return type, `extern` first.
+  // `extern` follows the return type.
   const at = anchorBefore(node, modifier);
   if (at === null) return null;
   if (!on) {

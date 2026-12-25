@@ -95,7 +95,7 @@ function visitVerified(model: LoomModel, visit: (n: Node) => boolean): boolean {
 }
 
 /** Ui surfaces the verifier does not walk: menus, page metadata, layouts. */
-const UI_UNVERIFIED = new Set(["menu", "menuMeta", "metadata", "layout", "notifications"]);
+const UI_UNVERIFIED = new Set(["menu", "menuMeta", "metadata", "layout"]);
 
 /** Every page / component / store body. */
 function visitUi(model: LoomModel, visit: (n: Node) => boolean): boolean {

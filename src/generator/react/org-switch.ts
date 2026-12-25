@@ -8,15 +8,15 @@
 //   - `src/api/client.ts`          the kit client with those headers added to
 //                                  every request (`withTenantHeaders`).
 //
-// The plan (which routes, which fields) is `src/ir/plan/org-switch.ts`, carried
+// The plan (which routes, which fields) is `src/ir/plan/tenant-switch.ts`, carried
 // by the frontend contract.  Pack-independent: the controls are native ones.
 
 import type { OrgSwitchFacts } from "../../ir/plan/org-switch.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import {
   ACCESS_REASON_HEADER,
+  CURRENT_TENANT_HEADER,
   LINK_TENANT_PARAM,
-  ORG_CONTEXT_HEADER,
 } from "../../util/principal.js";
 import { routeHookName } from "../_frontend/routes-module.js";
 
@@ -40,6 +40,7 @@ export interface TenantChoice {
 
 // Per tab: sessionStorage is not shared between tabs and ends with the tab.
 const KEY = "tab-tenant";
+const USER_KEY = "tab-tenant-user";
 
 function read(): TenantChoice | null {
   try {
@@ -62,6 +63,18 @@ export function chooseTenant(choice: TenantChoice | null): void {
     // A browser that refuses storage keeps the choice for this page load.
   }
   for (const l of listeners) l();
+}
+
+/** Drop the choice when someone else signed in on this tab.  A signed-out tab
+ *  keeps it, so the same person comes back to the tenant they left. */
+export function keepTenantFor(user: string): void {
+  try {
+    const before = sessionStorage.getItem(USER_KEY);
+    sessionStorage.setItem(USER_KEY, user);
+    if (before !== null && before !== user) chooseTenant(null);
+  } catch {
+    // Without storage the choice did not outlive the page load.
+  }
 }
 
 function subscribe(l: () => void): () => void {
@@ -89,7 +102,7 @@ export function tenantHeaders(path: string): Record<string, string> {
   const bare = path.split("?")[0] ?? path;
   if (!current || bare.startsWith("/auth/") || TENANTLESS.includes(bare)) return {};
   return {
-    ${JSON.stringify(ORG_CONTEXT_HEADER)}: current.tenant,
+    ${JSON.stringify(CURRENT_TENANT_HEADER)}: current.tenant,
     ...(current.reason ? { ${JSON.stringify(ACCESS_REASON_HEADER)}: current.reason } : {}),
   };
 }
@@ -133,7 +146,7 @@ import { chooseTenant, type TenantChoice, useTenantChoice } from "../lib/tenant"
 
 const BUTTON = "block w-full rounded px-2 py-1 text-left hover:bg-accent";
 
-/** The tenant switcher.  "Your orgs" enters with no reason; "Support access"
+/** The tenant switcher.  "Your tenants" enters with no reason; "Support access"
  *  lists tenants the caller can read but holds no membership in, asks why, and
  *  the reason is sent with every request until the tab leaves that tenant.
  *  Renders nothing for a caller with one tenant and no other to enter. */
@@ -148,7 +161,7 @@ export function OrgSwitch() {
   const everyone = ${others}();
   const found = ${others}(search || undefined);
   const rows = memberships.data ?? [];
-  const mineIds = new Set(rows.map((m) => String(m.org)));
+  const mineIds = new Set(rows.map((m) => String(m.tenant)));
   const support = (found.data?.items ?? []).filter((o) => !mineIds.has(String(o.id)));
   // A tenant outside \`mine\`: the registry answers more rows than memberships.
   const hasSupport = (everyone.data?.total ?? 0) > mineIds.size;
@@ -181,17 +194,17 @@ export function OrgSwitch() {
           className="absolute right-0 z-50 mt-1 w-72 rounded border bg-background p-2 shadow"
           data-testid="org-switch-panel"
         >
-          <p className="font-medium">${text("yourTenants", "Your orgs")}</p>
+          <p className="font-medium">${text("yourTenants", "Your tenants")}</p>
           {rows.map((m) => (
             <button
-              key={String(m.org)}
+              key={String(m.tenant)}
               type="button"
               className={BUTTON}
               data-testid="org-switch-mine"
-              aria-current={choice?.tenant === String(m.org) ? "true" : undefined}
-              onClick={() => enter({ tenant: String(m.org), label: m.name ?? String(m.org) })}
+              aria-current={choice?.tenant === String(m.tenant) ? "true" : undefined}
+              onClick={() => enter({ tenant: String(m.tenant), label: m.name ?? String(m.tenant) })}
             >
-              {m.name ?? String(m.org)} <span className="opacity-60">{m.role}</span>
+              {m.name ?? String(m.tenant)} <span className="opacity-60">{m.role}</span>
             </button>
           ))}
           {hasSupport ? (

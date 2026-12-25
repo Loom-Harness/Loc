@@ -29,7 +29,7 @@ describe("a workflow has no `handle` member", () => {
 
   it("`handle` is an ordinary field name", async () => {
     const src = `system S { subdomain D { context C {
-      aggregate Order { handle: string }
+      aggregate Order is optimisticallyConcurrent { handle: string }
     } } }`;
     expect((await parseString(src)).errors).toEqual([]);
   });

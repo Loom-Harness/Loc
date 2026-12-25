@@ -67,8 +67,8 @@ function project(name: string, files: Record<string, string>): string {
 const PATCH_DDL = `
   system Shop {
     subdomain Sales {
-      context Orders {
-        aggregate Order {
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent {
           total: int
           operation bump() { total := total + 1 }
         }
@@ -137,8 +137,8 @@ describe("ddd patch — a failed target teaches the address that works", () => {
 const TRACE_DDL = `
   system Shop {
     subdomain Sales {
-      context Orders {
-        aggregate Order {
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent {
           customerName: string
           label: string
           operation confirm() {
@@ -292,8 +292,8 @@ describe("ddd new — the pack list is the registry", () => {
 const I18N_DDL = `
   system Shop {
     subdomain Sales {
-      context Orders {
-        aggregate Order { label: string }
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent { label: string }
       }
     }
     ui Web {
@@ -357,7 +357,7 @@ describe("ddd i18n — model-relative defaults", () => {
 // ---------------------------------------------------------------------------
 
 const SHARED_DDL = `
-  context Orders {
+  context Orders has handlers {
     aggregate Order {
       total: int
       operation bump() { total := total + 1 }
@@ -439,8 +439,8 @@ describe("multi-file projects — verify / snapshot follow `import`", () => {
 const MONEY_DDL = `
   system Shop {
     subdomain Sales {
-      context Orders {
-        aggregate Order {
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent {
           subtotal: money
           derived fee: money = money("1.50")
         }
@@ -550,7 +550,7 @@ const VERIFY_JSON_DDL = `
 
   system Shop {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order {
           total: int
           operation bump() { total := total + 1 }

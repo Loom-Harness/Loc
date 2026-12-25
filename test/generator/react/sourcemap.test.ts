@@ -17,7 +17,7 @@ const SOURCE = `
   system Shop {
     subdomain Sales {
       context Orders has handlers {
-        aggregate Widget {
+        aggregate Widget is optimisticallyConcurrent {
           name: string
         }
       }
@@ -31,7 +31,7 @@ const SOURCE = `
       }
     }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
   }
 `;
 

@@ -41,10 +41,10 @@ describe("typescript generator — reified criteria (repository reads)", () => {
 
     // Parameterless + parameterised criterion reads reify.
     expect(repo).toMatch(
-      /async runFindAllByActiveCustomer\([\s\S]*?\.where\(activeCustomerCriterion\(\)\)/,
+      /async findActiveCustomer\([\s\S]*?\.where\(activeCustomerCriterion\(\)\)/,
     );
     expect(repo).toMatch(
-      /async runFindAllByInRegion\(rgn: string[\s\S]*?\.where\(inRegionCriterion\(rgn\)\)/,
+      /async findInRegion\(rgn: string[\s\S]*?\.where\(inRegionCriterion\(rgn\)\)/,
     );
 
     // A composed criterion reifies to one fn that inlines its parts.
@@ -52,7 +52,7 @@ describe("typescript generator — reified criteria (repository reads)", () => {
       "const customersActiveInRegionCriterion = (r: string) => and(eq(schema.customers.active, true), eq(schema.customers.region, r));",
     );
     expect(repo).toMatch(
-      /async runFindAllByCustomersActiveInRegion\(r: string[\s\S]*?\.where\(customersActiveInRegionCriterion\(r\)\)/,
+      /async findActiveInRegion\(r: string[\s\S]*?\.where\(customersActiveInRegionCriterion\(r\)\)/,
     );
   });
 
@@ -65,7 +65,7 @@ describe("typescript generator — reified criteria (repository reads)", () => {
     const decls = repo.match(/const inRegionCriterion = /g) ?? [];
     expect(decls.length).toBe(1);
     expect(repo).toMatch(
-      /async runByRegion\(rgn: string[\s\S]*?\.where\(inRegionCriterion\(rgn\)\)/,
+      /async findByRegion\(rgn: string[\s\S]*?\.where\(inRegionCriterion\(rgn\)\)/,
     );
   });
 });

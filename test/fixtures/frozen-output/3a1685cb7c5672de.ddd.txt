@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         qty: int
         total: decimal
@@ -10,7 +10,7 @@ system Shop {
       }
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
-          send CreateOrderCommand { ref: ref, qty: qty, total: unitTotal, rush: rush }
+          send CreateOrder { ref: ref, qty: qty, total: unitTotal, rush: rush }
         }
       }
       workflow SweepOrders {
@@ -20,12 +20,10 @@ system Shop {
   }
   api OrderingApi has routes(of: Sales)
   ui Live {
-    api Ordering: OrderingApi
     page NewOrder { route: "/orders/new" title: "New" body: WorkflowForm { runs: PlaceOrder, testid: "place-order" } }
     page Sweep { route: "/orders/sweep" title: "Sweep" body: WorkflowForm { runs: SweepOrders, testid: "sweep" } }
   }
   ui Web {
-    api Ordering: OrderingApi
     page NewOrder { route: "/orders/new" title: "New" body: WorkflowForm { runs: PlaceOrder, testid: "place-order" } }
   }
   storage primary { type: postgres }
@@ -36,10 +34,10 @@ system Shop {
     contexts: [Ordering]
     dataSources: [orderingState]
     serves: OrderingApi
-    ui: Live { Ordering: api }
+    ui: Live
     port: 4000
   }
-  deployable web { platform: web design: mantine, ui: Web { Ordering: api }, targets: api, port: 3000 }
+  deployable web { platform: web design: mantine, ui: Web, targets: api, port: 3000 }
 }
 
 language Domain {

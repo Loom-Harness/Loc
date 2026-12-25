@@ -20,10 +20,10 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `system S { subdomain D { context Community has handlers {
-  aggregate Member { handle: string  derived display: string = handle }
-  aggregate Post { author: Member id  title: string  derived display: string = title }
-  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
+  aggregate Member is optimisticallyConcurrent { handle: string  derived display: string = handle }
+  aggregate Post is optimisticallyConcurrent { author: Member id  title: string  derived display: string = title }
+  aggregate Follow is optimisticallyConcurrent { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note is optimisticallyConcurrent { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished  retention: ephemeral }
@@ -69,10 +69,10 @@ describe("phoenix reactor: `for x in xs` over a repo-run bind", () => {
 // case `bodyUsesThis` used to miss (it had no `for-each` arm), and any
 // top-level `state` reference would mask it.
 const RICH = `system S { subdomain D { context Community has handlers {
-  aggregate Member { handle: string  derived display: string = handle }
-  aggregate Post { author: Member id  title: string  derived display: string = title }
-  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
+  aggregate Member is optimisticallyConcurrent { handle: string  derived display: string = handle }
+  aggregate Post is optimisticallyConcurrent { author: Member id  title: string  derived display: string = title }
+  aggregate Follow is optimisticallyConcurrent { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note is optimisticallyConcurrent { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }

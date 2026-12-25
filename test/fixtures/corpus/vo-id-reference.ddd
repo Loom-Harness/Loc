@@ -36,7 +36,7 @@
 system Ports {
   subdomain Harbour {
     context Docking has handlers {
-      aggregate Ship has crud {
+      aggregate Ship is optimisticallyConcurrent, has crud {
         name: string
       }
 
@@ -49,7 +49,7 @@ system Ports {
         invariant berthPositionStartsAt: position > 0
       }
 
-      aggregate Dock has crud {
+      aggregate Dock is optimisticallyConcurrent, has crud {
         name: string
         // A required embedded VO — the flattened-column path.
         berth: Berth
@@ -85,30 +85,30 @@ system Ports {
   }
 
   test e2e "a value object's Ship id survives both the embedded and the collection path" against d {
-    let maru = api.ships.create({ name: "Maru" })
-    let vega = api.ships.create({ name: "Vega" })
-    let dock = api.docks.create({ name: "North", berth: { ship: vega.id, position: 1 }, berths: [{ ship: maru.id, position: 2 }, { ship: vega.id, position: 3 }] })
-    let read = api.docks.getById(dock)
+    let maru = DockingApi.createShip(name: "Maru")
+    let vega = DockingApi.createShip(name: "Vega")
+    let dock = DockingApi.createDock(name: "North", berth: { ship: vega.id, position: 1 }, berths: [{ ship: maru.id, position: 2 }, { ship: vega.id, position: 3 }])
+    let read = DockingApi.getDockById(id: dock.id)
     expect(read.berth.ship).toBe(vega.id)
     expect(read.berth.position).toBe(1)
     expect(read.berths.count()).toBe(2)
     expect(read.berths.first().ship).toBe(maru.id)
     expect(read.berths.first().position).toBe(2)
-    expect(api.docks.create({ name: "Bad", berth: { ship: maru.id, position: 0 }, berths: [] })).toThrow(422)
-    expect(api.docks.create({ name: "Bad", berth: { ship: maru.id, position: 1 }, berths: [{ ship: vega.id, position: 0 }] })).toThrow(422)
-    api.docks.update(dock, { name: "North", berth: { ship: maru.id, position: 5 }, berths: [{ ship: vega.id, position: 6 }] })
-    let moved = api.docks.getById(dock)
+    expect(DockingApi.createDock(name: "Bad", berth: { ship: maru.id, position: 0 }, berths: [])).toThrow(422)
+    expect(DockingApi.createDock(name: "Bad", berth: { ship: maru.id, position: 1 }, berths: [{ ship: vega.id, position: 0 }])).toThrow(422)
+    DockingApi.updateDock(id: dock.id, name: "North", berth: { ship: maru.id, position: 5 }, berths: [{ ship: vega.id, position: 6 }])
+    let moved = DockingApi.getDockById(id: dock.id)
     expect(moved.berth.ship).toBe(maru.id)
     expect(moved.berths.count()).toBe(1)
     expect(moved.berths.first().ship).toBe(vega.id)
-    expect(api.docks.all().total).toBe(1)
-    expect(api.ships.all().total).toBe(2)
-    expect(api.ships.getById(maru).name).toBe("Maru")
-    api.ships.update(maru, { name: "Maru II" })
-    api.docks.destroy(dock)
-    api.ships.destroy(vega)
-    api.ships.destroy(maru)
-    expect(api.docks.getById(dock)).toThrow(404)
+    expect(DockingApi.listDocks().total).toBe(1)
+    expect(DockingApi.listShips().total).toBe(2)
+    expect(DockingApi.getShipById(id: maru.id).name).toBe("Maru")
+    DockingApi.updateShip(id: maru.id, name: "Maru II")
+    DockingApi.destroyDock(id: dock.id)
+    DockingApi.destroyShip(id: vega.id)
+    DockingApi.destroyShip(id: maru.id)
+    expect(DockingApi.getDockById(id: dock.id)).toThrow(404)
   }
 }
 

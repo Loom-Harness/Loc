@@ -8,6 +8,11 @@
 // and the door coalesces it: the body's value when sent, else the default
 // evaluated for this request.
 //
+// A handler route binds a record field by field, off the query string, a header
+// or a form as well as the body, and fills every declared default at the door,
+// a constant included; only the derived request component applies its constants
+// in its own schema.
+//
 // Every door that binds a create request reads this one fact — the derived
 // create route's factory arguments and a handler route's materialised command
 // record alike — so a request answers the same whichever door it comes through.

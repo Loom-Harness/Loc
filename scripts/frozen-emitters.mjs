@@ -6,9 +6,11 @@
 // generator, platform surface and design-pack files are hashed into
 // `test/system/frozen-emitters.lock.json`; a change to any of them fails
 // `test/system/frozen-emitter-census.test.ts` until it is declared in
-// `test/system/frozen-emitters.ledger.json` as one of those three kinds, with
-// the hash it declares and a review date.  The ledger is folded into the lock
-// by `--fold`, so a declaration covers one content of one file and expires.
+// `test/system/frozen-emitters.ledger/` as one of those three kinds, with the
+// hash it declares and a review date.  The ledger holds one declaration file per
+// declared source file, at that file's path plus `.json`, so declarations of
+// different files never conflict.  `--fold` moves the ledger into the lock, so
+// a declaration covers one content of one file and expires.
 //
 //   node scripts/frozen-emitters.mjs                       list undeclared changes
 //   node scripts/frozen-emitters.mjs --declare <kind> "<why>"
@@ -62,7 +64,7 @@ export const FROZEN_SOURCES = {
 };
 
 export const LOCK_PATH = "test/system/frozen-emitters.lock.json";
-export const LEDGER_PATH = "test/system/frozen-emitters.ledger.json";
+export const LEDGER_DIR = "test/system/frozen-emitters.ledger";
 export const KINDS = ["byte-identical", "flow-through", "refusal"];
 /** How long a declaration may stand before it is folded into the lock. */
 export const MAX_REVIEW_DAYS = 30;
@@ -100,18 +102,34 @@ export function readJson(rel, fallback) {
 }
 
 function writeJson(rel, value) {
-  fs.writeFileSync(path.join(repoRoot, rel), `${JSON.stringify(value, null, 2)}\n`);
+  const abs = path.join(repoRoot, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** The declarations under `dir`, one per file.  The declared source path is the
+ *  file's own path below `dir` without `.json`, so no two files can declare the
+ *  same source; a file that is not `.json` comes back with `path` null. */
+export function readLedger(dir = LEDGER_DIR) {
+  const files = [];
+  walk(dir, files);
+  return files.sort().map((file) => {
+    const named = file.endsWith(".json");
+    return {
+      file,
+      path: named ? file.slice(dir.length + 1, -".json".length) : null,
+      ...(named ? readJson(file, {}) : {}),
+    };
+  });
 }
 
 /** The hash each path is allowed to have: the lock's, unless a declaration
  *  names a newer one (`null` = the file is declared deleted). */
 export function declaredHashes(lock, ledger) {
   const allowed = new Map(Object.entries(lock).map(([f, h]) => [f, new Set([h])]));
-  for (const entry of ledger) {
-    for (const [f, h] of Object.entries(entry.files)) {
-      if (!allowed.has(f)) allowed.set(f, new Set());
-      allowed.get(f).add(h);
-    }
+  for (const { path: f, hash: h } of ledger) {
+    if (!allowed.has(f)) allowed.set(f, new Set());
+    allowed.get(f).add(h);
   }
   return allowed;
 }
@@ -138,10 +156,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   const current = hashFrozenSources();
   const lock = readJson(LOCK_PATH, {});
-  const ledger = readJson(LEDGER_PATH, []);
+  const ledger = readLedger();
   if (args[0] === "--fold") {
     writeJson(LOCK_PATH, current);
-    writeJson(LEDGER_PATH, []);
+    fs.rmSync(path.join(repoRoot, LEDGER_DIR), { recursive: true, force: true });
     console.log(`locked ${Object.keys(current).length} frozen source files; ledger cleared`);
   } else if (args[0] === "--declare") {
     const [kind, why] = args.slice(1);
@@ -154,13 +172,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log("no undeclared change to a frozen target");
     } else {
       const reviewUntil = new Date(Date.now() + MAX_REVIEW_DAYS * 86400000);
-      ledger.push({
-        kind,
-        why,
-        reviewUntil: isoDay(reviewUntil),
-        files: Object.fromEntries(changes.map((c) => [c.path, c.hash])),
-      });
-      writeJson(LEDGER_PATH, ledger);
+      for (const c of changes) {
+        writeJson(`${LEDGER_DIR}/${c.path}.json`, {
+          kind,
+          why,
+          reviewUntil: isoDay(reviewUntil),
+          hash: c.hash,
+        });
+      }
       console.log(`declared ${changes.length} file(s) as ${kind}`);
     }
   } else {

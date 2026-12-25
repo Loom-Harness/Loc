@@ -1,0 +1,44 @@
+// The `internal` / `secret` fields of a value object stay off every answer of
+// the value: the read routes, an operation's and a query's answer and a payload
+// record holding it.
+system LeakValueObjectHidden {
+  roles { staff }
+  user { id: guid  role: string }
+
+  subdomain Core {
+    context Work has handlers {
+      valueObject Pin { code: string secret }
+      valueObject Contact { city: string  phone: string secret  pin: Pin  fee: money }
+      valueObject Seal { note: string  serverRef: string internal }
+      payload Box { contact: Contact }
+      error Refused { why: string }
+
+      aggregate Account is optimisticallyConcurrent, has crud {
+        label: string
+        contact: Contact
+        other: Contact?
+        seal: Seal managed = Seal { note: "new", serverRef: "none" }
+        operation sealIt(x: string) { seal := Seal { note: "sealed", serverRef: x } }
+        operation card(): Contact { return contact }
+        operation boxed(): Box or Refused { return Box { contact: contact } }
+      }
+
+      queryHandler One(account: Account id): Contact { let a = Account.get(account) return a.contact }
+      queryHandler Boxed(account: Account id): Box { let a = Account.get(account) return Box { contact: a.contact } }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+    route GET "/exits/one/{account}" -> Work.One
+    route GET "/exits/boxed/{account}" -> Work.Boxed
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+  }
+}

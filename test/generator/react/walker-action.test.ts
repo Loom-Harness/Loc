@@ -15,7 +15,7 @@ const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
@@ -25,7 +25,6 @@ const SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-      api Sales: SalesApi
       component OrderPanel(order: Order) {
         body: Toolbar {
           Action { order.confirm, then: navigate(OrderHome, { customerId: order.customerId }) },
@@ -46,7 +45,7 @@ const SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3001
     }
   }

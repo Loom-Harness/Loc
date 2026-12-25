@@ -10,7 +10,7 @@
 // system (`withBackendSystem`), matching the other fixtures in this suite.
 context Logistics {
 
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
     contains shipments: Shipment[]
 

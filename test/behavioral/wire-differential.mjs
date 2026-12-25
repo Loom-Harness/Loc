@@ -49,6 +49,9 @@ import {
 
 export { GOLDEN_OPT_OUT, goldenPath, requiredGoldenCases, sharedSystemGoldenCases };
 
+/** The legs of the frozen backends. */
+const FROZEN_LEGS = new Set(["dotnet", "dapper", "java", "python", "elixir"]);
+
 export const WIRE_OFF = process.env.LOOM_WIRE_OFF === "1";
 export const WIRE_UPDATE = process.env.LOOM_WIRE_UPDATE === "1";
 
@@ -156,7 +159,10 @@ export async function gateWireRecording({ backend, caseName, entries, effects, w
     };
   }
 
-  const divergences = core.diffRecording(golden.entries, entries);
+  const oracle = FROZEN_LEGS.has(backend)
+    ? core.goldenForFrozenLists(golden.entries, entries)
+    : golden.entries;
+  const divergences = core.diffRecording(oracle, entries);
   const split = core.applyWaivers(divergences, backend, caseName, core.WIRE_WAIVERS);
   const fx = gateEffects(backend, caseName, golden.effects, effects);
   return {
@@ -413,11 +419,11 @@ const __record = (dispatch) => {
         // A request made under a test's \`as { … }\` principal carries other
         // dev claims than the runner's own; the ladder and the probes keep
         // authenticating as the runner's principal, so its claims stand in.
-        // A test's \`in { org, reason }\` switch is the test's own, not a
-        // credential: the ladder and the probes operate in the home org.
+        // A test's \`in { tenant, reason }\` switch is the test's own, not a
+        // credential: the ladder and the probes operate in the home tenant.
         for (const [k, v] of Object.entries(req.headers ?? {})) {
           if (/^content-(type|length)$/i.test(k)) continue;
-          if (/^x-(org-context|access-reason)$/i.test(k)) continue;
+          if (/^x-(tenant-context|access-reason)$/i.test(k)) continue;
           __authHeaders[k] =
             /^x-dev-claims$/i.test(k) && typeof DEV_CLAIMS === "string"
               ? Buffer.from(DEV_CLAIMS).toString("base64")
@@ -575,7 +581,7 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
   // not). Every golden was green throughout, because none reached the route.
   //
   // \`opts.files\` — whether this case's deployable mounts the pair at all,
-  // decided by the runner via \`mountsFileRoutes\` (cases.mjs), the same shape as
+  // decided by the runner via \`fileProbesOf\` (cases.mjs), the same shape as
   // \`opts.auth\` above. Without the gate this would fire on the ~48 cases that
   // mount no such route and freeze 48 copies of the framework miss
   // \`/__loom_no_such_path\` already pins.
@@ -583,7 +589,8 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
   // Fired LAST in this function, after the auth probe, so it can only APPEND a
   // trailing ordinal — never shift one an existing golden aligns on.
   if (opts.files) {
-    await dispatch({ method: "GET", url: origin + "/files/__loom_absent", headers: { ...__authHeaders } });
+    const files = origin + (opts.filesBase ?? "") + "/files";
+    await dispatch({ method: "GET", url: files + "/__loom_absent", headers: { ...__authHeaders } });
     // The upload with no \`file\` part: a multipart POST carrying only another
     // field.  Like the absent read, no \`test e2e\` step can send it (the DSL
     // speaks \`api.<agg>.<op>\`, JSON only), so it rides the probe tier and is
@@ -591,13 +598,83 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
     // RFC 9457 400 \`problem.malformed-body\`.
     await dispatch({
       method: "POST",
-      url: origin + "/files",
+      url: files,
       headers: { ...__authHeaders, "content-type": "multipart/form-data; boundary=loomb" },
       body: '--loomb\\r\\nContent-Disposition: form-data; name="other"\\r\\n\\r\\nx\\r\\n--loomb--\\r\\n',
     });
   }
   await __emptyCommandBodyProbes(dispatch);
   await __twoWriterProbe(dispatch);
+  if (opts.files?.collection) await __fileRoundTripProbe(origin, { ...opts.files, files: (opts.filesBase ?? "") + "/files" });
+};
+
+// ── the stored-file probe ──────────────────────────────────────────────────
+// A row may only name a file its writer uploaded or may read, and the
+// \`test e2e\` DSL cannot upload one, so no emitted suite stores a \`File\`.
+// This uploads one through \`POST /files\`, stores the FileRef the server
+// answered on a row, and reads it back by id, in the list, through the
+// projection and as bytes: a reference column that is written or read as text
+// answers a string, a null or a 500 here.
+//
+// \`target\` names the routes (registers.mjs \`FILE_ROUND_TRIPS\`).  Off the
+// recorder: a minted key is random, and the subject is what comes back, not
+// how a stranger's golden spells it.
+const __fileRoundTripProbe = async (origin, target) => {
+  const problems = [];
+  const send = async (method, path, body, contentType = "application/json") => {
+    const headers = { ...__authHeaders, ...(body === undefined ? {} : { "content-type": contentType }) };
+    const r = await __rawDispatch({ method, url: origin + path, headers, body });
+    const text = r?.response?.body ?? "";
+    let json;
+    try { json = JSON.parse(text); } catch { json = undefined; }
+    return { status: r?.response?.status ?? 0, text, json };
+  };
+  const upload = async (content) => {
+    const r = await send("POST", target.files,
+      '--loomb\\r\\nContent-Disposition: form-data; name="file"; filename="spec.txt"\\r\\nContent-Type: text/plain\\r\\n\\r\\n' + content + "\\r\\n--loomb--\\r\\n",
+      "multipart/form-data; boundary=loomb");
+    if (r.status !== 201 || typeof r.json?.key !== "string") problems.push("upload answered " + r.status + " " + r.text);
+    return r.json;
+  };
+  // Key order is not part of the contract: a JSONB column does not keep it.
+  const same = (a, b) => {
+    const flat = (v) => JSON.stringify(Object.entries(v ?? {}).sort(([x], [y]) => (x < y ? -1 : 1)));
+    return typeof a === "object" && a !== null && flat(a) === flat(b);
+  };
+  const readsBack = async (id, ref, content, when) => {
+    const rowsOf = (j) => (Array.isArray(j) ? j : (j?.items ?? []));
+    const byId = await send("GET", target.collection + "/" + id);
+    const list = await send("GET", target.collection);
+    const projection = await send("GET", target.projection);
+    for (const [where, r, row] of [
+      ["by id", byId, byId.json],
+      ["in the list", list, rowsOf(list.json).find((x) => x.id === id)],
+      ["through the projection", projection, rowsOf(projection.json).find((x) => x[target.label] === when)],
+    ]) {
+      if (!same(row?.[target.field], ref)) problems.push(when + ": read " + where + " answered " + r.status + " " + r.text);
+    }
+    const bytes = await send("GET", target.files + "/" + ref.key);
+    if (bytes.status !== 200 || bytes.text !== content) problems.push(when + ": the bytes answered " + bytes.status + " " + bytes.text);
+  };
+  const first = await upload("first file");
+  const second = await upload("second file");
+  if (problems.length === 0) {
+    const made = await send("POST", target.collection, JSON.stringify({ [target.label]: "created", [target.field]: first }));
+    const id = made.json?.id;
+    if (made.status !== 201 || !id) problems.push("create answered " + made.status + " " + made.text);
+    else {
+      await readsBack(id, first, "first file", "created");
+      const changed = await send("POST", target.collection + "/" + id + "/update", JSON.stringify({ [target.label]: "replaced", [target.field]: second }));
+      if (changed.status >= 300) problems.push("update answered " + changed.status + " " + changed.text);
+      await readsBack(id, second, "second file", "replaced");
+    }
+  }
+  __probeResults.push({
+    tier: "probe",
+    name: "an uploaded File is stored on a row and read back by id, in the list, through a projection and as bytes",
+    status: problems.length === 0 ? "pass" : "fail",
+    ...(problems.length === 0 ? {} : { error: problems.join("; ") }),
+  });
 };
 
 // ── the two-writer probe (the \`checksVersion\` concurrency contract) ─────────

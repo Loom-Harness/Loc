@@ -14,7 +14,7 @@ describe("validator: top-level composition members get per-System checks", () =>
   it("flags a top-level react deployable missing `ui:` — the same as nested", async () => {
     const { errors } = await parse(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
       }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -29,7 +29,7 @@ describe("validator: top-level composition members get per-System checks", () =>
   it("errors identically for the nested form (control)", async () => {
     const { errors } = await parse(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
@@ -45,8 +45,8 @@ describe("validator: top-level composition members get per-System checks", () =>
     const { errors } = await parse(`
       system S {
         subdomain M {
-          context C {
-            aggregate A { name: string  derived display: string = name }
+          context C has handlers {
+            aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }
       }

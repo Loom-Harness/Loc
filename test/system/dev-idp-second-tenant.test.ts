@@ -23,7 +23,7 @@ system Shop {
   deployable api { platform: ${platform} contexts: [Accounts, Sales] dataSources: [a, s] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
   test e2e "reads as another tenant" against api {
     as ${claims}
-    expect(api.orders.all().total).toBe(0)
+    expect(CoreApi.listOrders().total).toBe(0)
   }
 }
 language D { term Organization { plural: Organizations } term Order { plural: Orders } }
@@ -47,13 +47,13 @@ describe("the dev stack's second demo tenant", () => {
     const files = await generateSystemFiles(SRC("node", other));
     expect(realmUsers(files)).toContain("demo-other");
     expect(seeds(files)).toContain(DEMO_OTHER_TENANT_ID);
-    expect(suite(files)).toMatch(/__PRINCIPAL_USERS[^\n]*"username":"demo-other"/);
+    expect(suite(files)).toMatch(/PRINCIPAL_USERS[^\n]*"username":"demo-other"/);
   });
 
   it("names the claims and the realm's users when no user carries them", async () => {
     const out = suite(await generateSystemFiles(SRC("node", '{ tenantId: "nobody" }')));
     expect(out).toContain(
-      "const __PRINCIPAL_USERS: Record<string, { username: string; password: string }> = {};",
+      "const PRINCIPAL_USERS: Record<string, { username: string; password: string }> = {};",
     );
     expect(out).toContain("no dev-realm user carries those claims");
     expect(out).toContain("demo-other {");
@@ -63,6 +63,6 @@ describe("the dev stack's second demo tenant", () => {
     const files = await generateSystemFiles(SRC("java", other));
     expect(realmUsers(files)).not.toContain("demo-other");
     expect(seeds(files)).not.toContain(DEMO_OTHER_TENANT_ID);
-    expect(suite(files)).not.toContain("__PRINCIPAL_USERS");
+    expect(suite(files)).not.toContain("PRINCIPAL_USERS");
   });
 });

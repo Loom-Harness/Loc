@@ -28,6 +28,8 @@
 // / problem-details files stay byte-identical.
 // ---------------------------------------------------------------------------
 
+import { T } from "./ts-symbols.js";
+
 /** The expression a router's `DomainError` arm answers with: the value-object
  *  problem when the error is one, else the plain domain-floor `problem(...)`
  *  call it already had.  Returns `fallback` unchanged when the gate is off. */
@@ -38,5 +40,5 @@ export function domainFloorAnswer(
   fallback: string,
 ): string {
   if (!gate) return fallback;
-  return `domainFloorProblem(c, err, ${status}, ${JSON.stringify(title)}) ?? ${fallback}`;
+  return `${T.domainFloorProblem}(c, err, ${status}, ${JSON.stringify(title)}) ?? ${fallback}`;
 }

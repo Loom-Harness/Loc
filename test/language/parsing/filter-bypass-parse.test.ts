@@ -74,8 +74,10 @@ describe("ignoring filter-bypass clause parses", () => {
   });
 
   it("single-row read: comma-separated capability list", async () => {
-    const read = await letRead(sweep("R.find(BigOrders()) ignoring softDeletable, auditable"));
-    expect(read.bypass).toEqual(["softDeletable", "auditable"]);
+    const read = await letRead(
+      sweep("R.find(BigOrders()) ignoring softDeletable, timestamped, attributed"),
+    );
+    expect(read.bypass).toEqual(["softDeletable", "timestamped", "attributed"]);
   });
 
   it("inline read: `Repo.findAll(...) ignoring <Cap>` is a PostfixChain bypass", async () => {
@@ -127,7 +129,7 @@ describe("ignoring filter-bypass clause parses", () => {
   it("`ignoring` stays a soft keyword — a field named `ignoring` still parses", async () => {
     expect(
       parseErrorsOf(`system S { subdomain D { context C {
-        aggregate Order { ignoring: bool }
+        aggregate Order is optimisticallyConcurrent { ignoring: bool }
       }}}`),
     ).toEqual([]);
   });

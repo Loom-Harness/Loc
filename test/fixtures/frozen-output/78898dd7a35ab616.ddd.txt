@@ -2,13 +2,12 @@
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { status: string }
+        aggregate Order is optimisticallyConcurrent, has crud { status: string }
       }
     }
     api SalesApi has routes(of: Sales)
     ui Web {
       framework: vue
-      api Sales: SalesApi
       component Banner() { body: Heading { "Shop Banner" } }
       page Home { route: "/" state { status: string = "" } body: Banner() }
     }
@@ -21,7 +20,7 @@
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web design: vuetify targets: api ui: Web { Sales: api } port: 3100 }
+    deployable web { platform: web design: vuetify targets: api ui: Web port: 3100 }
   }
 
 language Domain {

@@ -53,7 +53,7 @@ const names = (): string[] => allMacros().map((m) => m.name);
 // The first three `registerMacro(...)` calls in `src/macros/stdlib/index.ts`,
 // in source order.  Asserted as a PREFIX rather than the whole list so adding
 // a stdlib macro doesn't churn this test — reordering the head still fails.
-const STDLIB_HEAD = ["softDelete", "softDeleteByDefault", "crud"];
+const STDLIB_HEAD = ["softDelete", "softDelete", "crud"];
 
 describe("macro registry", () => {
   it("keeps registration order in `allMacros()`", () => {
@@ -80,26 +80,27 @@ describe("macro registry", () => {
     expect(names()).toContain("__unitTest_freshArray");
   });
 
-  it("refuses a duplicate name, naming the existing AND the offending target", () => {
+  it("refuses a second definition of a name for the same target, and allows another target", () => {
     const existing = ensure(macro("__unitTest_duplicate", "aggregate"));
     expect(existing.target).toBe("aggregate");
 
     // A project-local macro colliding with a shipped one: it must be told which
-    // macro it collided with and what each side targets, not silently win.
+    // macro it collided with and on what target, not silently win.
     let thrown: Error | undefined;
     try {
-      registerMacro(macro("__unitTest_duplicate", "ui"));
+      registerMacro(macro("__unitTest_duplicate", "aggregate"));
     } catch (err) {
       thrown = err as Error;
     }
     expect(thrown).toBeInstanceOf(Error);
     expect(thrown?.message).toContain("__unitTest_duplicate");
     expect(thrown?.message).toContain("target=aggregate"); // the incumbent
-    expect(thrown?.message).toContain("target=ui"); // the rejected one
 
     // The incumbent is untouched — a refused registration is not a partial one.
     expect(lookupMacro("__unitTest_duplicate")).toBe(existing);
     expect(names().filter((n) => n === "__unitTest_duplicate")).toHaveLength(1);
+    expect(() => registerMacro(macro("__unitTest_duplicate", "ui"))).not.toThrow();
+    expect(lookupMacro("__unitTest_duplicate", "ui")?.target).toBe("ui");
   });
 
   it("`lookupMacro` returns undefined for an unknown name — the validator contract", () => {

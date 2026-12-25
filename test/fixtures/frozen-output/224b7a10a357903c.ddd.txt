@@ -2,8 +2,8 @@
 system Shop {
   subdomain Sales {
     context Fleet has handlers {
-      aggregate A has crud { name: string }
-      aggregate Route has crud { name: string }
+      aggregate A is optimisticallyConcurrent, has crud { name: string }
+      aggregate Route is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api FleetApi has routes(of: Sales)

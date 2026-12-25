@@ -12,7 +12,7 @@ system SvelteShop {
 
             valueObject ContactTag { label: string  weight: int }
 
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
                 name: string
                 email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
                 // The MONEY-PRIMITIVE form witness (M-T1.23 / audit F18).
@@ -31,7 +31,7 @@ system SvelteShop {
                 derived display: string = name
             }
 
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
                 status: OrderStatus
                 placedAt: datetime
@@ -93,7 +93,6 @@ system SvelteShop {
 
     ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: svelte
-        api Sales: SalesApi
         on Orders.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
 
         component WelcomeCard(name: string) {
@@ -138,7 +137,7 @@ system SvelteShop {
                 // must not apply collection semantics to it.  `Money { … }`
                 // wraps the decimal figure, which is a Decimal client-side.
                 QueryView {
-                    of: Sales.RevenueSnapshot,
+                    of: SalesApi.RevenueSnapshot,
                     loading: Loader { },
                     error: Alert { "Could not load revenue" },
                     empty: Text { "No confirmed orders yet" },
@@ -164,7 +163,7 @@ system SvelteShop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3002
     }
 

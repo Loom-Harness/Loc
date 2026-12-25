@@ -5,7 +5,7 @@
 // The shape is ordinary DDD: a board page lists orders and wants a confirm
 // dialog per row.
 //
-//   QueryView { of: Sales.Order.all, data: rows =>
+//   QueryView { of: SalesApi.Order.all, data: rows =>
 //     For { each: rows, o => Modal { OperationForm { o.confirm }, trigger: … } } }
 //
 // It cannot be rendered, and the reason is architectural rather than a missing
@@ -42,10 +42,12 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const rowModalSystem = (framework: string): string => `
+const rowModalSystem = (framework: string): string =>
+  bindUiApis(`
   system Boards {
     subdomain Sales {
       context Sales has handlers {
@@ -64,11 +66,10 @@ const rowModalSystem = (framework: string): string => `
     api SalesApi has routes(of: Sales)
     ui Web {
       framework: ${framework}
-      api Sales: SalesApi
       page Board {
         route: "/board"
         body: QueryView {
-          of: Sales.Order.all,
+          of: SalesApi.Order.all,
           data: rows => For {
             each: rows,
             o => Modal {
@@ -86,9 +87,9 @@ const rowModalSystem = (framework: string): string => `
       platform: node, contexts: [Sales], dataSources: [salesState],
       serves: SalesApi, port: 4400
     }
-    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { Sales: api } }
+    deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web }
   }
-`;
+`);
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
 function allFiles(files: Map<string, string>): string {
@@ -137,7 +138,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
     system Details {
       subdomain Sales {
         context Sales has handlers {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             code: string
             confirmed: bool
             operation confirm(note: string) { confirmed := true }
@@ -147,11 +148,10 @@ describe("the sibling shape that MUST keep working — a single-record data bind
       }
       api SalesApi has routes(of: Sales)
       ui Web {
-        api Sales: SalesApi
         page Detail {
           route: "/orders/:id"
           body: QueryView {
-            of: Sales.Order.byId(id),
+            of: SalesApi.Order.byId(id),
             single: true,
             data: p => Modal {
               title: "Confirm order",
@@ -167,7 +167,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
         platform: node, contexts: [Sales], dataSources: [salesState],
         serves: SalesApi, port: 4401
       }
-      deployable web { platform: web design: mantine, targets: api, ui: Web { Sales: api } }
+      deployable web { platform: web design: mantine, targets: api, ui: Web { SalesApi: api } }
     }
   `;
 

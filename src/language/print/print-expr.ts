@@ -14,9 +14,8 @@ import { isCallSuffix, isMemberSuffix } from "../generated/ast.js";
 // re-emits an expression sub-tree as source.  Because the input AST came from
 // the parser, its nesting already reflects operator precedence and explicit
 // `ParenExpr` nodes capture any grouping the author wrote — so flat structural
-// printing re-parses to the identical tree.  The one lexer hazard is the
-// `TRACE_ID` terminal (`x-1` lexes as one token), so binary operators are
-// always surrounded by spaces.
+// printing re-parses to the identical tree.  Binary operators are
+// always surrounded by spaces, the house style.
 //
 // Statements (lambda block bodies) are printed by `print-stmt.ts`, which this
 // module imports lazily through a setter to avoid an import cycle.
@@ -199,7 +198,7 @@ export function printExpr(node: Expression): string {
     case "MatchExpr":
       return printMatch(node);
     case "CanExpr":
-      return `can ${printExpr(node.receiver)}.${node.op}(${node.args.map((a) => printExpr(a)).join(", ")})`;
+      return printCall(`can ${printExpr(node.receiver)}.${node.op}`, node.args);
     case "ExistsExpr":
       return `exists ${node.aggregate.$refText}${node.forWrite ? " for write" : ""} as ${node.binding} where ${printExpr(node.where)}`;
     case "PrimitiveConversion":

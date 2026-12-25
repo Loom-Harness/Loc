@@ -56,7 +56,7 @@ export function firstNonUiGateNode(e: ExprIR): UiGateReject | null {
     case "literal":
       return CLIENT_LITERALS.has(e.lit) ? null : { kind: "literal", text: printGateExpr(e) };
     case "member": {
-      // Claim access — `currentUser.role`, `currentUser.org.tier`.  When the
+      // Claim access — `currentUser.role`, `currentUser.tenant.tier`.  When the
       // ROOT of the chain is what's unbound, quote the whole chain: the author
       // wrote `permissions.manage`, and a diagnostic naming only `permissions`
       // sends them looking for a reference they never spelled on its own.

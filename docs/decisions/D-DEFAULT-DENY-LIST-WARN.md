@@ -1,4 +1,6 @@
-# D-DEFAULT-DENY-LIST-WARN — under `denyByDefault` an ungated list read is a warning; a cross-context policy call is a named error
+# D-DEFAULT-DENY-LIST-WARN — under `denyByDefault` an ungated list read is an error; a cross-context policy call is a named error
+
+**Reference:** [ch 17 § `requires` — the authorization gate (HTTP 403)](../language-reference/17-auth.md#requires--the-authorization-gate-http-403), [ch 17 § Named `policy` functions](../language-reference/17-auth.md#named-policy-functions)
 
 **Status:** ruled by the owner (eval closure review 2026-09-28, rulings D5 and
 D9; items 22 and 39).
@@ -13,13 +15,13 @@ than the by-id one, because the author can write
 `find all(): T[] requires <expr>`, and all five backends enforce it
 (`src/ir/util/read-gates.ts`).
 
-The ruling is a **warning**, `loom.default-deny-list-ungated`, at the same
-tier as `loom.default-deny-by-id-ungated`. Existing models keep building, and
-the message names the line that silences the warning. An author-declared
-`find all` with no gate gets the same warning. The declared-find error arm
-still skips `all`, so leaving it out would bring back the silent case.
-Promoting the warning to an error is left to the runtime-gating mission
-(M-T3.19 / #3109).
+`loom.default-deny-list-ungated` is at the same tier as
+`loom.default-deny-by-id-ungated`, and both are **errors**: the reads fail
+closed at runtime, so a model that leaves one unstated does not build. The
+message names the line to write (`requires false` keeps the read closed). On a
+built-in aggregate both stay warnings, because a built-in is refused until a
+`policy` line gates it under every enforcement. The declared-find error arm
+skips `all`, so this code is the one that reports the list read.
 
 **D9: cross-context policy calls.** Function-form policies are
 context-local. Before this ruling, a `requires P()` naming a policy declared

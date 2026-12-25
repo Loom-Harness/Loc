@@ -43,7 +43,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -51,13 +51,12 @@ system Shop {
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     area Ops {
       page Dashboard { route: "/ops/dashboard" body: Heading { "Ops" } }
     }
     page Secret { route: "/secret" body: Heading { "Secret" } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
 }
 
 language Domain { term Order { plural: Orders } }
@@ -97,7 +96,7 @@ describe("pageEmitPath — lowering's path is authoritative", () => {
     expect(pageEmitPath(dash, ".dart")).toBe("src/pages/ops/dashboard.dart");
   });
 
-  it("falls back to `src/pages/<snake>.tsx` only for a page lowering left unplaced", () => {
+  it("falls back to `src/pages/<dashed>.tsx` only for a page lowering left unplaced", () => {
     // No `emitPath`: the fallback is the ONLY place a path is reconstructed,
     // and it applies to a top-level page (where `name` IS unique).
     const orphan = {
@@ -108,8 +107,8 @@ describe("pageEmitPath — lowering's path is authoritative", () => {
       actions: [],
       area: [],
     } as PageIR;
-    expect(pageEmitPath(orphan)).toBe("src/pages/audit_log.tsx");
-    expect(pageEmitPath(orphan, ".vue")).toBe("src/pages/audit_log.vue");
+    expect(pageEmitPath(orphan)).toBe("src/pages/audit-log.tsx");
+    expect(pageEmitPath(orphan, ".vue")).toBe("src/pages/audit-log.vue");
   });
 });
 

@@ -131,11 +131,7 @@ describe("the spliced gate reaches the generated routes", () => {
       platform: "node",
       file: "api/projects/dispatch.ts",
       gate: 'if (!((!currentUser.isSystem) && (currentUser.role === "manager"))) throw new ForbiddenError("Forbidden: Manager()");',
-      markers: [
-        "dispatchCreateProjectCommand",
-        "dispatchUpdateProjectCommand",
-        "dispatchDestroyProjectCommand",
-      ],
+      markers: ["dispatchCreateProject", "dispatchUpdateProject", "dispatchDestroyProject"],
     },
     {
       platform: "java",
@@ -252,7 +248,7 @@ system Demo {
     expect(hits).toBe(2);
   });
 
-  it("softDeleteByDefault forwards the gate to every aggregate in the context", async () => {
+  it("softDelete forwards the gate to every aggregate in the context", async () => {
     const errs = await denyErrors(`
 system Demo {
   roles { manager }
@@ -263,7 +259,7 @@ system Demo {
   user { id: string role: string }
 
   subdomain Core {
-    context Projects has handlers, softDeleteByDefault(requires: Manager) {
+    context Projects has handlers, softDelete(requires: Manager) {
       ${MANAGER}
       aggregate Project { name: string }
       aggregate Note { text: string }

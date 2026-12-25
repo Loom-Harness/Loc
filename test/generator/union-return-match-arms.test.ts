@@ -21,7 +21,7 @@ const FIXTURE = readFileSync("test/fixtures/corpus/union-match-arms.ddd", "utf8"
 
 /** The fixture plus a domain service answering per arm. */
 const SERVICE = FIXTURE.replace(
-  "      aggregate Ticket has crud {",
+  "      aggregate Ticket is optimisticallyConcurrent, has crud {",
   `      domainService Triage {
         operation triage(kind: string, notes: string): Repaired or Rejected {
           if kind == "reject" {
@@ -32,14 +32,14 @@ const SERVICE = FIXTURE.replace(
         }
       }
 
-      aggregate Ticket has crud {`,
+      aggregate Ticket is optimisticallyConcurrent, has crud {`,
 );
 
 /** The fixture plus a variant-form `return match` over a sibling op's union
  *  (elixir refuses the `let`-bound op call, `loom.vanilla-op-call-position`). */
 const VARIANT = FIXTURE.replace(
-  "      aggregate Ticket has crud {",
-  `      aggregate Ticket has crud {
+  "      aggregate Ticket is optimisticallyConcurrent, has crud {",
+  `      aggregate Ticket is optimisticallyConcurrent, has crud {
         operation swap(kind: string, notes: string): Repaired or Replaced {
           let r = resolve(kind, notes)
           return match r {
@@ -117,7 +117,7 @@ describe("return match — every backend answers the arm's own variant", () => {
 
   it("domain services answer each arm's own variant", async () => {
     const node = find(await files("node", SERVICE), "desk/services.ts");
-    expect(body(node, "triage(")).toContain(
+    expect(body(node, "Triage(")).toContain(
       'return { type: "Rejected", ...(({ reason: notes })) };',
     );
     const elixir = find(await files("elixir", SERVICE), "/domain/services/triage.ex");

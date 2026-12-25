@@ -313,7 +313,7 @@
         "detail": "Plan {id} not found",
         "instance": "/api/plans/{id}",
         "params": {
-          "type": "Billing.Plan"
+          "type": "Plans.Plan"
         },
         "status": 404,
         "title": "Not Found",

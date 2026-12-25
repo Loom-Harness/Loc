@@ -60,6 +60,7 @@ export function renderAppShell(
         usesNavigate: boolean;
         /** The frame renders a gated `NavLink`: the wrapper binds `currentUser`. */
         usesCurrentUser?: boolean;
+        storeDecls?: string;
         routes: import("./preparers/app-shell.js").ExtraPageRoute[];
         frameJsx?: string;
         subframesJsx?: string;
@@ -99,7 +100,13 @@ export function renderAppShell(
   localeSwitchable = false,
   /** The ui's own `frame:`, walked: it replaces the default shell. */
   uiFrame:
-    | { jsx: string; notFoundJsx: string; usesNavigate: boolean; usesCurrentUser: boolean }
+    | {
+        jsx: string;
+        notFoundJsx: string;
+        usesNavigate: boolean;
+        usesCurrentUser: boolean;
+        storeDecls: string;
+      }
     | undefined = undefined,
   /** The ui's `subframe:` layouts and the route trees mounted inside the default
    *  shell / the ui's frame and outside every frame. */
@@ -111,6 +118,7 @@ export function renderAppShell(
           jsx: string;
           usesNavigate: boolean;
           usesCurrentUser: boolean;
+          storeDecls: string;
         }>;
         routes: ReadonlyArray<import("./preparers/app-shell.js").ExtraPageRoute>;
         shellRoutesJsx: string;
@@ -159,6 +167,7 @@ export function renderAppShell(
     uiFrameNotFoundJsx: uiFrame?.notFoundJsx ?? "",
     uiFrameUsesNavigate: uiFrame?.usesNavigate ?? false,
     uiFrameUsesSession: uiFrame?.usesCurrentUser ?? false,
+    uiFrameStoreDecls: uiFrame?.storeDecls ?? "",
     // `useSession` is imported once, for whichever of the sidebar, the ui frame
     // and the layouts binds the session user.
     importsUseSession:
@@ -190,11 +199,17 @@ export function renderAppShell(
  *  `basename` bakes the router basename fallback for sub-path hosts
  *  (Phoenix `/app`); omitted → the runtime `__APP_BASENAME__` hook
  *  still falls back to `undefined` (root), byte-identical. */
-export function renderMain(pack: LoadedPack, basename?: string, authUi = false): string {
+export function renderMain(
+  pack: LoadedPack,
+  basename?: string,
+  authUi = false,
+  routeReads = false,
+): string {
   return pack.render("main", {
     routerPackage: ROUTER_PACKAGE,
     basename,
     authUi,
+    routeReads,
   });
 }
 

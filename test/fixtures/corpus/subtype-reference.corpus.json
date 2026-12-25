@@ -1,0 +1,47 @@
+{
+  "title": "a reference to a subtype refuses the id of a sibling subtype on the shared table",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation shares its name with a type, which is refused on .NET; behind it, a reference to a subtype admits a sibling's id"
+      },
+      "dapper": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation shares its name with a type, which is refused on .NET; behind it, a reference to a subtype admits a sibling's id"
+      },
+      "java": {
+        "issue": "#8533",
+        "expect": "fail",
+        "tests": {
+          "a reference to a subtype refuses a sibling's id": "expected the call to reject, but it resolved"
+        },
+        "reason": "a reference to a subtype admits a sibling's id"
+      },
+      "python": {
+        "issue": "#8533",
+        "expect": "fail",
+        "tests": {
+          "a reference to a subtype refuses a sibling's id": "expected the call to reject, but it resolved"
+        },
+        "reason": "a reference to a subtype admits a sibling's id"
+      },
+      "elixir": {
+        "issue": "#8533",
+        "expect": "fail",
+        "tests": {
+          "a reference to a subtype refuses a sibling's id": "expected the call to reject, but it resolved"
+        },
+        "reason": "a reference to a subtype admits a sibling's id"
+      }
+    }
+  }
+}

@@ -52,14 +52,14 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     // and runs the body via _init.
     expect(domain).toContain("static create(input: { owner: string }): Account {");
     expect(domain).toMatch(
-      /const inst = new Account\(\{ id: Ids\.newAccountId\(\) \} as unknown as .+\);/,
+      /const inst = new Account\(\{ id: Ids\.newAccountId\(\), owner: "", balance: 0 \} as unknown as .+\);/,
     );
     expect(domain).toContain("inst._init(input.owner);");
     expect(domain).toContain("return inst;");
     // _init runs the emit-only body: record-and-fold the creation event.
     expect(domain).toContain("private _init(owner: string): void {");
     expect(domain).toMatch(
-      /const __ev: Events\.DomainEvent = \{ type: "Opened", account: this\._id, owner: owner \};\s*this\._events\.push\(__ev\);\s*this\._apply\(__ev\);/,
+      /const event: Events\.DomainEvent = \{ type: "Opened", account: this\._id, owner: owner \};\s*this\._events\.push\(event\);\s*this\._apply\(event\);/,
     );
     // No field-based state-writing create factory.
     expect(domain).not.toContain("static create(input: { owner: string; balance: number })");
@@ -72,7 +72,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     // ONCE after `_init` emits-and-folds the creation event.  Order:
     //   new shell (trust) -> _init (emit+fold) -> _assertInvariants -> return
     expect(domain).toMatch(
-      /const inst = new Account\(\{ id: Ids\.newAccountId\(\) \} as unknown as .+, true\);\s*inst\._init\(input\.owner\);\s*inst\._assertInvariants\(\);\s*return inst;/,
+      /const inst = new Account\(\{ id: Ids\.newAccountId\(\), owner: "", balance: 0 \} as unknown as .+, true\);\s*inst\._init\(input\.owner\);\s*inst\._assertInvariants\(\);\s*return inst;/,
     );
     // Sanity: the invariant IS enforced (just after the fold, not before).
     expect(domain).toContain("_assertInvariants(): void {");
@@ -88,8 +88,8 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
       /CreateAccountRequest = z\.object\(\{\s*owner: z\.string\(\)[^\n]*,\s*\}\)/,
     );
     // Handler calls the factory with the command params, then saves (append).
-    expect(dispatch).toContain("const o = Account.create({ owner: cmd.owner });");
-    expect(dispatch).toContain("await accounts.save(o);");
+    expect(dispatch).toContain("const account = Account.create({ owner: cmd.owner });");
+    expect(dispatch).toContain("await accounts.save(account);");
   });
 
   it("flags an event-sourced aggregate with more than one create", async () => {

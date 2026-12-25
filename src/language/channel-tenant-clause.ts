@@ -5,8 +5,8 @@
 //     channel Orders { carries: OrderPlaced  tenant: user.tenantId  retention: ephemeral }
 //
 // A channel is a topic: transport only, never a recipient, and it names no
-// tenant.  An event's org is per-message metadata, taken from the frame that
-// emits it; raising an event in another org is `with organizationContext.org
+// tenant.  An event's tenant is per-message metadata, taken from the frame that
+// emits it; raising an event in another tenant is `with currentTenant
 // = x { emit … }`.  The grammar has no such clause, so chevrotain reports the
 // word against the closing brace ("Expecting token of type '}' but found
 // `tenant`"), or the reserved-name rewrite calls `tenant` a keyword to rename.
@@ -34,7 +34,7 @@ export interface ChannelTenantClause {
 }
 
 /** `tenant: …` written in a `channel` block — say a channel names no tenant
- *  and how an event reaches another org.  `undefined` otherwise. */
+ *  and how an event reaches another tenant.  `undefined` otherwise. */
 export function channelTenantClause(
   err: IRecognitionException,
   text: string,

@@ -40,7 +40,7 @@ system PackWire {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: Admin
+    ui: Admin { SalesApi: phoenixApp }
     port: 4000
   }
 }
@@ -50,7 +50,7 @@ const API_ONLY = `
 system PackWireApi {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }

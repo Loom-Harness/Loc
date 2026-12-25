@@ -11,9 +11,9 @@ const SRC = `
     enum PatientStatus { Active, Discharged }
     aggregate Patient {
       name:      string
-      email:     string sensitive(pii)
-      diagnosis: string sensitive(phi)
-      cardNo:    string sensitive(pii, cred)
+      email:     string sensitive(pii) of this
+      diagnosis: string sensitive(phi) of this
+      cardNo:    string sensitive(pii, cred) of this
       status:    PatientStatus
     }
   }

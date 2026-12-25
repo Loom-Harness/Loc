@@ -39,6 +39,7 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "foreign-id-check",
   "tenancy-owned",
   "tenant-links-sharing",
   "tenancy-gated",
@@ -47,6 +48,8 @@ const FIXTURES = [
   "projection-abstract-base",
   "shareable",
   "tenant-membership",
+  "ref-in-process-held",
+  "ref-in-process-target",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -65,16 +68,20 @@ const LEGS: readonly { backend: Backend; persistence?: string }[] = [
 const snake = (n: string): string => n.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 const lowerFirst = (n: string): string => n.charAt(0).toLowerCase() + n.slice(1);
 
-/** Each backend's repository file for an aggregate, and the probe it spells. */
+/** Each backend's aggregate, and the probe it spells. */
 const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> = {
   node: {
     file: (a) => new RegExp(`/${lowerFirst(a)}\\.repository\\.ts$`),
-    probe: "throw referenceNotAdmitted()",
+    probe: "throw danglingReferenceError()",
   },
-  dotnet: { file: (a) => new RegExp(`/${a}Repository\\.cs$`), probe: "__admit0Found" },
+  dotnet: {
+    file: (a) => new RegExp(`/${a}Repository\\.cs$`),
+    probe: "knownCount != admitted.Count",
+  },
   java: {
     file: (a) => new RegExp(`/${a}RepositoryImpl\\.java$`),
-    probe: "_admitReferences(aggregate)",
+    // The call at the start of a statement, not the method's declaration.
+    probe: "\n        admitReferences(",
   },
   python: {
     file: (a) => new RegExp(`/${snake(a)}_repository\\.py$`),
@@ -82,7 +89,7 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
   },
   vanilla: {
     file: (a) => new RegExp(`/${snake(a)}_repository\\.ex$`),
-    probe: "__admit_references()",
+    probe: "admit_references()",
   },
 };
 
@@ -104,7 +111,7 @@ describe("reference admission census — every admitting save probes", () => {
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ddd"))) {
       const id = f.replace(/\.ddd$/, "");
       if (!fs.readFileSync(path.join(dir, f), "utf8").includes("__PLATFORM__")) continue;
-      if (!/tenantOwned/.test(fs.readFileSync(path.join(dir, f), "utf8"))) continue;
+      if (!/tenantOwned|multitenancy/.test(fs.readFileSync(path.join(dir, f), "utf8"))) continue;
       if ((await admittingAggregates(id)).length > 0) found.push(id);
     }
     expect(found.sort()).toEqual([...FIXTURES].sort());
@@ -117,8 +124,13 @@ describe("reference admission census — every admitting save probes", () => {
       const { backend, persistence } = leg;
       const label = persistence ? `${backend}/${persistence}` : backend;
       // A backend the fixture's sidecar does not list does not generate the
-      // model (a refusal), so there is no repository to read.
-      const unlisted = !(corpusFeature(fixture)?.backends.includes(backend) ?? true);
+      // model (a refusal), so there is no repository to read.  node's mikroorm
+      // save renders no observer, so it refuses a change-audited aggregate
+      // (`loom.observe-persistence-unsupported`).
+      const unlisted =
+        !(corpusFeature(fixture)?.backends.includes(backend) ?? true) ||
+        (persistence === "mikroorm" &&
+          corpusSourceFor(fixture, backend).includes("is changeAudited"));
       it.skipIf(unlisted)(
         `${fixture} × ${label}: each admitting repository spells the probe`,
         async () => {
@@ -132,7 +144,7 @@ describe("reference admission census — every admitting save probes", () => {
             const hits = [...files.entries()].filter(([p]) =>
               PROBE[backend].file(agg).test(`/${p}`),
             );
-            expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+            expect(hits.length, `${label}: no `).toBe(1);
             expect(hits[0]![1], `${label}: ${agg}'s save does not probe its references`).toContain(
               PROBE[backend].probe,
             );
@@ -150,6 +162,12 @@ const FOREIGN_FIXTURES = [
   "unchecked-reference",
   "foreign-id-check",
   "sibling-read-policy",
+  "ref-in-process-held",
+  "ref-in-process-target",
+  "seed-cross-context-order",
+  "tenancy-gated",
+  "tenancy-owned",
+  "tenant-links",
 ] as const;
 
 /** The corpus fixtures whose node deployable asks a read port. */
@@ -210,9 +228,9 @@ describe("reference admission census — a reached foreign reference is probed o
         const files = await generateSystemFiles(corpusSourceFor(fixture, "node", persistence));
         for (const agg of aggs) {
           const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
-          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
+          expect(hits.length, `${label}: no `).toBe(1);
           expect(hits[0]![1], `${label}: ${agg}'s save does not ask the port`).toMatch(
-            /ReadPort\.(?:admits|exists)\w+\(.*throw referenceNotAdmitted\(\)/,
+            /ReadPort\.(?:admits|exists)\w+\(.*throw danglingReferenceError\(\)/,
           );
         }
       }, 120_000);
@@ -221,19 +239,29 @@ describe("reference admission census — a reached foreign reference is probed o
   for (const fixture of FOREIGN_FIXTURES) {
     for (const persistence of [undefined, "mikroorm"]) {
       const label = persistence ? `node/${persistence}` : "node";
-      it(`${fixture} × ${label}: each checking repository spells the foreign probe`, async () => {
-        const aggs = await foreignCheckingAggregates(fixture);
-        expectReach(`${fixture} checking aggregates`, aggs.length, 1);
-        const files = await generateSystemFiles(
-          withPlurals(corpusSourceFor(fixture, "node", persistence)),
-        );
-        for (const agg of aggs) {
-          const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
-          expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);
-          expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toContain("admitForeign0");
-          expect(hits[0]![1]).toContain(PROBE.node.probe);
-        }
-      }, 120_000);
+      // node's mikroorm save renders no observer, so it refuses the model
+      // (`loom.observe-persistence-unsupported`).
+      const refused =
+        persistence === "mikroorm" && /^\s*observe /m.test(corpusSourceFor(fixture, "node"));
+      it.skipIf(refused)(
+        `${fixture} × ${label}: each checking repository spells the foreign probe`,
+        async () => {
+          const aggs = await foreignCheckingAggregates(fixture);
+          expectReach(`${fixture} checking aggregates`, aggs.length, 1);
+          const files = await generateSystemFiles(
+            withPlurals(corpusSourceFor(fixture, "node", persistence)),
+          );
+          for (const agg of aggs) {
+            const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
+            expect(hits.length, `${label}: no `).toBe(1);
+            expect(hits[0]![1], `${label}: ${agg}'s save does not probe`).toMatch(
+              /if \(\w+Ids\.length > 0\) \{/,
+            );
+            expect(hits[0]![1]).toContain(PROBE.node.probe);
+          }
+        },
+        120_000,
+      );
     }
   }
 });

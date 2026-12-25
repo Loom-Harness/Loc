@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // What a routed body may answer of a `mask unless` field
 // (`src/ir/plan/mask-answers.ts`): every way a masked value reaches a result
 // is refused, and every way that keeps it from the caller is admitted.  A
@@ -85,6 +86,10 @@ describe("a result computed from a masked field is refused", () => {
     [
       "the masked field of a record",
       query("int?", "let c = Card { pay: e.pay, name: e.name }  return c.pay"),
+    ],
+    [
+      "a record that one branch builds from it",
+      query("Card?", "return e.rate > 1 ? Card { pay: e.pay, name: e.name } : null"),
     ],
     [
       "a value chosen by it",
@@ -243,9 +248,88 @@ describe("an argument a rule names in its refusal", () => {
   });
 });
 
+describe("a value object whose rule names its values in its refusal", () => {
+  const cash = `valueObject Cash {
+    amount: int
+    derived twice: int = amount * 2
+    invariant RULE
+  }`;
+  const cut = (value: string, gate = "") =>
+    `operation cut(by: int): int ${gate} { let c = Cash { amount: ${value} }  return 1 }`;
+  const named = "notNegative: amount >= 0";
+
+  it.each([
+    ["read directly", named],
+    ["read through its derived", "twicePositive: twice >= 0"],
+  ])("is refused when it is built from a masked field, %s", async (_, rule) => {
+    const hits = await found(cash.replace("RULE", rule), cut("pay - by"));
+    // The operation, and the generated handler that calls it.
+    expect(hits).toEqual(
+      ["Emp.cut", "CutEmp"].map((unit) => ({
+        source: `Work/${unit}`,
+        message: diagMessage("loom.mask-flow#echoed", { unit, via: "Emp.pay" }),
+      })),
+    );
+  });
+
+  it.each([
+    ["the value is the caller's own", named, cut("by")],
+    ["the rule is unnamed, so its refusal has no `params`", "amount >= 0", cut("pay - by")],
+    ["the caller is held to the mask", named, cut("pay - by", `requires ${HR}`)],
+    ["the value is accepted", named, cut("exposed(pay - by)")],
+  ])("is admitted when %s", async (_, rule, op) => {
+    expect(await found(cash.replace("RULE", rule), op)).toEqual([]);
+  });
+});
+
 it("`exposed(…)` accepts the one answer it is written in", async () => {
   expect(await found(query("bool", "return exposed(e.pay > 1)"))).toEqual([]);
   expect(
     await found(query("Card", "return Card { pay: exposed(e.pay), name: e.badge }")),
   ).toHaveLength(1);
+});
+
+describe("a masked column of a projection's row", () => {
+  // No aggregate here carries a mask: the column's own is enough.
+  const context = `aggregate Desk has crud { name: string  operation use() { emit Used { desk: id, n: 1 } } }
+    event Used { desk: Desk id  n: int }
+    projection Board keyed by desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
+      on(u: Used) { uses := uses + 1  cost := cost + u.n } }`;
+  const refusals = async (handler: string) => {
+    const source = `system S {
+      roles { hr staff }  user { id: guid  role: string }
+      subdomain Core { context Work has handlers { ${context} ${handler} } }
+      api WorkApi has routes(of: Core)
+      storage pg { type: postgres }  resource state { for: Work, kind: state, use: pg }
+      deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+    }`;
+    const { model: ast, errors } = await parseString(source);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast)).flatMap((d) =>
+      d.code === "loom.mask-flow" ? [d.message] : [],
+    );
+  };
+  const one = (type: string, answer: string, gate = "") =>
+    `queryHandler Q(desk: Desk id): ${type} ${gate} { let b = Board.get(desk)  return ${answer} }`;
+
+  it.each([
+    ["taken off the row", one("int", "b.cost")],
+    ["compared", one("bool", "b.cost > 5")],
+    [
+      "taken off a list",
+      "queryHandler Q(): int { let rows = Board.all()  return rows.sum(b => b.cost) }",
+    ],
+  ])("is refused %s", async (_, handler) => {
+    expect(await refusals(handler)).toEqual([
+      diagMessage("loom.mask-flow#result", { unit: "Q", via: "Board.cost" }),
+    ]);
+  });
+
+  it.each([
+    ["the row itself, which its serializer redacts", one("Board", "b")],
+    ["another column", one("int", "b.uses")],
+    ["a caller held to the mask", one("int", "b.cost", `requires ${HR}`)],
+  ])("admits %s", async (_, handler) => {
+    expect(await refusals(handler)).toEqual([]);
+  });
 });

@@ -28,11 +28,6 @@ import type {
   I18nBlock,
   Invariant,
   LanguageDecl,
-  Layout,
-  LayoutNamedSlot,
-  MenuBlock,
-  MenuLink,
-  MenuSection,
   OnDecl,
   Operation,
   Page,
@@ -40,7 +35,6 @@ import type {
   Parameter,
   PermissionsBlock,
   Property,
-  Repository,
   Requirement,
   RolesBlock,
   Solution,
@@ -51,12 +45,11 @@ import type {
   TestBlock,
   TestCase,
   TestE2E,
-  TestOrgContext,
   TestPrincipal,
   TestStatement,
+  TestTenantContext,
   ThemeBlock,
   Ui,
-  UiApiParam,
   UserBlock,
   ValueObject,
   Workflow,
@@ -204,8 +197,6 @@ export function printStructural(node: AstNode): string {
     }
     case "AuthBlock":
       return printAuthBlock(node as AuthBlock);
-    case "TenancyDecl":
-      return printTenancyDecl(node as import("../generated/ast.js").TenancyDecl);
     case "TenancyBlock":
       return printTenancyBlock(node as import("../generated/ast.js").TenancyBlock);
     case "TestE2E":
@@ -222,8 +213,6 @@ export function printStructural(node: AstNode): string {
       return printAdapterParam(node as import("../generated/ast.js").AdapterParam);
     case "Resource":
       return printDataSource(node as import("../generated/ast.js").Resource);
-    case "Layout":
-      return printLayout(node as Layout);
     case "Capability":
       return printCapability(node as import("../generated/ast.js").Capability);
     case "BoundedContext":
@@ -244,8 +233,6 @@ export function printStructural(node: AstNode): string {
       return printChannelSource(node as import("../generated/ast.js").ChannelSource);
     case "TimerSource":
       return printTimerSource(node as import("../generated/ast.js").TimerSource);
-    case "Repository":
-      return printRepository(node as Repository);
     case "Workflow":
       return printWorkflow(node as Workflow);
     case "Projection":
@@ -296,8 +283,6 @@ export function printStructural(node: AstNode): string {
       return printSavePrecondition(node as import("../generated/ast.js").SavePrecondition);
     case "ObserveDecl":
       return printObserveDecl(node as import("../generated/ast.js").ObserveDecl);
-    case "ImplementsDecl":
-      return printImplementsDecl(node as import("../generated/ast.js").ImplementsDecl);
     case "Page":
       return printPage(node as Page);
     case "Component":
@@ -308,8 +293,6 @@ export function printStructural(node: AstNode): string {
       return printArea(node as import("../generated/ast.js").Area);
     case "StateBlock":
       return printStateBlock(node as StateBlock);
-    case "MenuBlock":
-      return printMenuBlock(node as MenuBlock);
     case "SubframeClause":
       return `subframe: ${printExpr((node as import("../generated/ast.js").SubframeClause).value)}`;
     case "FrameClause":
@@ -318,10 +301,8 @@ export function printStructural(node: AstNode): string {
       return printPermissionsBlock(node as PermissionsBlock);
     case "RolesBlock":
       return printRolesBlock(node as RolesBlock);
-    case "UiApiParam":
-      return printUiApiParam(node as UiApiParam);
-    case "UiChannelParam":
-      return printUiChannelParam(node as import("../generated/ast.js").UiChannelParam);
+    case "UiReadModelUpdate":
+      return printUiReadModelUpdate(node as import("../generated/ast.js").UiReadModelUpdate);
     case "UiNotification":
       return printUiNotification(node as import("../generated/ast.js").UiNotification);
     case "UiFunction":
@@ -430,33 +411,10 @@ function printAuthBlock(node: AuthBlock): string {
   return block("auth", () => items);
 }
 
-function printTenancyDecl(node: import("../generated/ast.js").TenancyDecl): string {
-  // `tenancy by user.<claim> of <registry>` — the `user.` prefix is fixed
-  // surface syntax (multi-tenancy).  Both slots are cross-references
-  // (1b.1); print the source text like every other cross-ref printer arm.
-  return `tenancy by user.${node.claim.$refText} of ${node.registry.$refText}`;
-}
-
 function printTenancyBlock(node: import("../generated/ast.js").TenancyBlock): string {
   const head = `tenancy using ${node.registry.$refText}`;
   if (node.entries.length === 0) return head;
   return block(head, () => node.entries.map((e) => `${e.kind} using ${printMacroCall(e.binding)}`));
-}
-
-function printLayout(node: Layout): string {
-  // Layout slots emit one block per non-main slot + a single bare
-  // `main` keyword.  Slot bodies route through printExpr (same as
-  // page body printing).
-  const items: string[] = [];
-  for (const slot of node.slots) {
-    if (slot.$type === "LayoutMainSlot") {
-      items.push("main");
-    } else {
-      const named = slot as LayoutNamedSlot;
-      items.push(block(named.name, () => [printExpr(named.body)]));
-    }
-  }
-  return block(`layout ${node.name}`, () => items);
 }
 
 function printStorage(node: Storage): string {
@@ -491,7 +449,6 @@ function printDataSource(node: import("../generated/ast.js").Resource): string {
   if (node.ttl) items.push(`ttl: ${node.ttl}`);
   if (node.isolationLevel) items.push(`isolationLevel: ${node.isolationLevel}`);
   if (node.readonly) items.push(`readonly: true`);
-  if (node.legacyShape) items.push(`shape: ${node.legacyShape}`);
   if (node.shapes.length > 0) {
     items.push(`shape: { ${node.shapes.map((e) => `${e.aggregate}: ${e.shape}`).join(", ")} }`);
   }
@@ -529,10 +486,7 @@ function printConnectionSource(node: import("../generated/ast.js").ConnectionSou
 }
 
 function printApi(node: Api): string {
-  // `from <Subdomain>` still parses (the validator refuses it with
-  // `loom.api-from-removed`), so a source that carries it prints back unchanged.
-  const from = node.source ? ` from ${node.source.$refText}` : "";
-  const head = `api ${node.name}${printHeader(node.header)}${from}`;
+  const head = `api ${node.name}${printHeader(node.header)}`;
   const items: string[] = [];
   if (node.urlStyle) items.push(`urlStyle: ${node.urlStyle}`);
   for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
@@ -613,7 +567,7 @@ function printDeployable(node: Deployable): string {
   if (node.uiSugar) {
     items.push(`ui: ${node.uiSugar.ref.$refText}`);
   } else if (node.uiCompose) {
-    const binds = node.uiCompose.bindings.map((b) => `${b.name}: ${b.source.$refText}`);
+    const binds = node.uiCompose.bindings.map((b) => `${b.api.$refText}: ${b.source.$refText}`);
     items.push(commaBlock(`ui: ${node.uiCompose.ref.$refText}`, () => binds));
   }
   if (node.port !== undefined) items.push(`port: ${node.port}`);
@@ -654,14 +608,6 @@ function printArea(node: import("../generated/ast.js").Area): string {
   return declBlock(`area ${node.name}`, () => node.members.map(printStructural));
 }
 
-function printUiApiParam(node: UiApiParam): string {
-  return `api ${node.name}: ${node.apiRef.$refText}`;
-}
-
-function printUiChannelParam(node: import("../generated/ast.js").UiChannelParam): string {
-  return `channel ${node.name}: ${node.context}.${node.channel}`;
-}
-
 function printUiFunction(node: import("../generated/ast.js").UiFunction): string {
   const params = node.params.map(printParameter).join(", ");
   return `function ${node.name}(${params}): ${printTypeRef(node.returnType)} extern from ${quote(node.externPath)}`;
@@ -673,15 +619,19 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
   );
 }
 
+function printUiReadModelUpdate(node: import("../generated/ast.js").UiReadModelUpdate): string {
+  return block(`on ${node.source.$refText}.updated(${node.bind})`, () => node.body.map(printStmt));
+}
+
 function printPage(node: Page): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
-  // The menu metadata the scaffold macros synthesise has no source spelling
-  // (`menu { … }` is a removed form), so an ejected page carries none.
-  const written = node.props.filter((p) => !(p.$type === "PageMenuMeta" && !p.legacySpelling));
+  // The menu metadata the scaffold macros synthesise has no source spelling, so
+  // an ejected page carries none.
+  const written = node.props.filter((p) => p.$type !== "PageMenuMeta");
   return block(`page ${node.name}${params}`, () => written.map(printPageProp));
 }
 
-function printPageProp(node: PageProp): string {
+function printPageProp(node: Exclude<PageProp, { $type: "PageMenuMeta" }>): string {
   switch (node.$type) {
     case "RouteProp":
       return `route: ${quote(node.value)}`;
@@ -693,10 +643,6 @@ function printPageProp(node: PageProp): string {
       return `body: ${printExpr(node.expr)}`;
     case "StateBlock":
       return printStateBlock(node);
-    case "PageMenuMeta":
-      return commaBlock("menu", () => node.entries.map((e) => `${e.name}: ${printExpr(e.value)}`));
-    case "LayoutProp":
-      return `layout: ${node.value}`;
     case "DescriptionProp":
       return `description: ${quote(node.value)}`;
     case "OgImageProp":
@@ -780,25 +726,6 @@ function printStateBlock(node: StateBlock): string {
   );
 }
 
-function printMenuBlock(node: MenuBlock): string {
-  return block("menu", () => node.sections.map(printMenuSection));
-}
-
-function printMenuSection(node: MenuSection): string {
-  if (node.links.length === 0) return `section ${quote(node.label)} {}`;
-  return `section ${quote(node.label)} {\n${indent(node.links.map(printMenuLink).join(",\n"))}\n}`;
-}
-
-function printMenuLink(node: MenuLink): string {
-  if (node.externalUrl) {
-    return `link ${quote(node.externalLabel!)} -> ${quote(node.externalUrl)}`;
-  }
-  const head = `link ${node.page!.$refText}`;
-  if (node.props.length === 0) return head;
-  const props = node.props.map((p) => `${p.name}: ${printExpr(p.value)}`).join(", ");
-  return `${head} { ${props} }`;
-}
-
 // ---------------------------------------------------------------------------
 // Bounded context + domain members
 // ---------------------------------------------------------------------------
@@ -809,7 +736,7 @@ function printBoundedContext(node: BoundedContext): string {
     () =>
       // a synthesized repository (no source text) is not part of the written model
       node.members
-        .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
+        .filter((m) => !(m.$type === "Repository"))
         .filter((m) => !isAppliedCapability(m))
         .map((m) => printContextMember(m)),
   );
@@ -843,14 +770,10 @@ function printSavePrecondition(node: import("../generated/ast.js").SavePrecondit
 /** `observe <event>, … [when <expr>] { ... }` — the observe lifecycle verb. */
 function printObserveDecl(node: import("../generated/ast.js").ObserveDecl): string {
   const guard = node.guard ? ` when ${printExpr(node.guard)}` : "";
-  return block(`observe ${node.events.join(", ")}${guard}`, () =>
+  const tags = node.tags.length > 0 ? `(${node.tags.join(", ")})` : "";
+  return block(`observe ${node.events.join(", ")}${tags}${guard}`, () =>
     (node.body ?? []).map((st) => printStmt(st)),
   );
-}
-
-/** `implements <Cap>` (typed capability application) */
-function printImplementsDecl(node: import("../generated/ast.js").ImplementsDecl): string {
-  return `implements ${node.cap}`;
 }
 
 /** `seed [dataset] [raw] { <Agg> { … } … }` (database-seeding.md) */
@@ -886,10 +809,8 @@ function printPolicyDecl(node: import("../generated/ast.js").PolicyDecl): string
         const as = r.binding ? ` as ${r.binding}` : "";
         return `allow ${verb}${r.level} on ${r.target}${as}${when}${row}`;
       }
-      const across = r.crossTenant ? "crossTenant " : "";
-      if (r.row)
-        return `allow ${across}${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
-      return `allow ${across}${verb}on ${r.target}${when}`;
+      if (r.row) return `allow ${verb}on ${r.target} as ${r.binding} where ${printExpr(r.row)}`;
+      return `allow ${verb}on ${r.target}${when}`;
     }),
   );
 }
@@ -916,42 +837,23 @@ function printValueObject(node: ValueObject): string {
 }
 
 function printAggregate(node: Aggregate): string {
-  // Header modifiers in grammar order (ddd.langium `Aggregate`, M-T5.17
-  // + the sort-by-meaning amendment):
-  //   [abstract] aggregate <name> [extends <Base>]
-  //   [persistedAs: …] [crossTenant] [audited] [with …]
+  // Header modifiers in grammar order (ddd.langium `Aggregate`):
+  //   [abstract] aggregate <name> [extends <Base>] [persistedAs: …] [rateLimited …] [is …] [has …]
   const abstract = node.isAbstract ? "abstract " : "";
   const ext = node.superType ? ` extends ${node.superType.$refText}` : "";
-  // Enum-axis modifiers emit the canonical colon form (M-T5.17 finding #1),
-  // matching every other enum-value pick in Loom (`type:`, `kind:`, `platform:`).
   const persistedAs = node.persistedAs ? ` persistedAs: ${node.persistedAs}` : "";
-  // The removed `shape:` / `inheritanceUsing:` header spellings still print, so
-  // a printed source keeps the error the validator raises on them.
-  const shape = node.legacyShape ? ` shape: ${node.legacyShape}` : "";
-  const inheritanceUsing = node.legacyInheritanceUsing
-    ? ` inheritanceUsing: ${node.legacyInheritanceUsing}`
-    : "";
-  // `crossTenant` (multi-tenancy) is a realization modifier, so it
-  // prints in the header region beside the enum axes rather than in the prefix
-  // slot.  The group is order-independent; we emit it last for a stable,
-  // diff-friendly canonical form.
-  const crossTenant = node.crossTenant ? " crossTenant" : "";
-  // `audited` — the aggregate-wide command-audit flag, same header region and
-  // same category as `crossTenant` (participation in a compiler-owned facility).
-  const audited = node.audited ? " audited" : "";
   return declBlock(
-    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printHeader(node.header, appliedCapabilities(node))}`,
+    `${abstract}aggregate ${node.name}${ext}${persistedAs}${printLimits(node.limits)}${printHeader(node.header, appliedCapabilities(node))}`,
     () => node.members.filter((m) => !isAppliedCapability(m)).map(printStructural),
   );
 }
 
 /** The canonical header: one `is` list, then one `has` list, each word once,
- *  items in source order.  The removed `with` words print last, as written. */
-/** A capability a macro applied to its host: an `ImplementsDecl` member with no
- *  source text (one the author wrote is the removed `implements` and prints as
- *  written). */
-function isAppliedCapability(m: { $type: string; $cstNode?: unknown }): boolean {
-  return m.$type === "ImplementsDecl" && !m.$cstNode;
+ *  items in source order. */
+/** A capability a macro applied to its host (`applyCapability`): it prints as an
+ *  `is` item of the header. */
+function isAppliedCapability(m: { $type: string }): boolean {
+  return m.$type === "AppliedCapability";
 }
 
 /** The registry marker: only the `tenancy using <Registry>` block writes it, and
@@ -1017,10 +919,8 @@ function printEntityPart(node: EntityPart): string {
 }
 
 function printEventDecl(node: EventDecl): string {
-  const across = node.crossTenant ? " crossTenant" : "";
-  return commaBlock(
-    `${publishedPrefix(node)}event ${node.name}${across}${printHeader(node.header)}`,
-    () => node.fields.map(printProperty),
+  return commaBlock(`${publishedPrefix(node)}event ${node.name}${printHeader(node.header)}`, () =>
+    node.fields.map(printProperty),
   );
 }
 
@@ -1057,20 +957,14 @@ function printChannelSource(node: import("../generated/ast.js").ChannelSource): 
 
 function printTimerSource(node: import("../generated/ast.js").TimerSource): string {
   const items: string[] = [`for: ${node.event?.$refText ?? ""}`];
-  // STRING props (cron / timezone) had their delimiters stripped by Langium —
+  // STRING props (cron) had their delimiters stripped by Langium —
   // re-quote on emission.  `every` is a DURATION token, printed verbatim.
   if (node.cron) items.push(`cron: ${JSON.stringify(node.cron)}`);
   if (node.every) items.push(`every: ${node.every}`);
-  if (node.timezone) items.push(`in: ${JSON.stringify(node.timezone)}`);
-  if (node.overlap) items.push(`overlap: allow`);
   return block(`timerSource ${node.name}`, () => items);
 }
 
 /** A repository declares no reads of its own, so it prints as its header. */
-function printRepository(node: Repository): string {
-  return `repository ${node.name} for ${node.aggregate.$refText}`;
-}
-
 /** ` ignoring *` / ` ignoring A, B` — the trailing filter-bypass clause shared
  *  by inline-read printing (named-filter-bypass.md §11).  Returns
  *  "" when the read bypasses nothing, so it spreads cleanly onto the tail. */
@@ -1277,7 +1171,7 @@ function printProperty(node: Property): string {
   const provenanced = `${node.provenanced ? " provenanced" : ""}${node.unchecked ? " unchecked" : ""}`;
   const sensitivity =
     node.sensitivity && node.sensitivity.tags.length > 0
-      ? ` sensitive(${node.sensitivity.tags.join(", ")})`
+      ? ` sensitive(${node.sensitivity.tags.join(", ")})${node.sensitivity.subject ? ` of ${node.sensitivity.subject}` : ""}`
       : "";
   const access = node.access ? ` ${node.access}` : "";
   // `= <expr>` default clause — grammar places it after the access modifier
@@ -1345,13 +1239,24 @@ function callableSig(node: { extern?: boolean; audited?: boolean }): string {
   return `${node.extern ? " extern" : ""}${node.audited ? " audited" : ""}`;
 }
 
+function printLimits(limits: readonly import("../generated/ast.js").RateLimit[]): string {
+  return limits
+    .map(
+      (l) =>
+        ` rateLimited(${l.args.map((a) => `${a.name ? `${a.name}: ` : ""}${printExpr(a.value)}`).join(", ")})`,
+    )
+    .join("");
+}
+
 function callableGates(node: {
   gates: readonly import("../generated/ast.js").Expression[];
   when?: import("../generated/ast.js").Expression;
+  limits: readonly import("../generated/ast.js").RateLimit[];
 }): string {
   const gate = node.gates.map((g) => ` requires ${printExpr(g)}`).join("");
   const when = node.when ? ` when ${printExpr(node.when)}` : "";
-  return `${gate}${when}`;
+  const limits = printLimits(node.limits);
+  return `${gate}${when}${limits}`;
 }
 
 function printFunctionDecl(node: FunctionDecl): string {
@@ -1464,8 +1369,8 @@ function printTestStatement(node: TestStatement): string {
       return `expect ${printExpr(node.expr)}`;
     case "TestPrincipal":
       return printTestPrincipal(node).trimStart();
-    case "TestOrgContext":
-      return printTestOrgContext(node);
+    case "TestTenantContext":
+      return printTestTenantContext(node);
     case "TestFailSend": {
       const context = node.target.context ? `${node.target.context.$refText}.` : "";
       return `${node.verb} send ${context}${node.target.record}`;
@@ -1479,8 +1384,8 @@ function printTestStatement(node: TestStatement): string {
   }
 }
 
-/** A test body's `in { org: acme, reason: "…" }` operating-context line. */
-function printTestOrgContext(node: TestOrgContext): string {
+/** A test body's `in { tenant: acme, reason: "…" }` operating-context line. */
+function printTestTenantContext(node: TestTenantContext): string {
   const entries = node.entries.map((e) => `${e.key}: ${e.orgName ?? quote(e.text ?? "")}`);
   return `in { ${entries.join(", ")} }`;
 }

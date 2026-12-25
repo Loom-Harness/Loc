@@ -12,7 +12,7 @@ system ExternSys {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: OrderStatus
         riskScore: int

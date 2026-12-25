@@ -7,18 +7,12 @@
 // so it must share the same sink and live alongside the form emitters.
 
 import { formResultPlanOf } from "../../../ir/plan/form-result.js";
+import { wordChoices } from "../../../ir/plan/wire-invariants.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
-import {
-  escapeTsIdent,
-  humanize,
-  lowerFirst,
-  plural,
-  snake,
-  upperFirst,
-} from "../../../util/naming.js";
+import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { typeParsesFormText } from "../../_frontend/api-module.js";
+import { formStateDiffers } from "../../_frontend/api-module.js";
 import {
   clientPrefillSource,
   clockInputJs,
@@ -37,9 +31,15 @@ import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
-import { opDialogChrome, sentenceChromeName } from "../i18n-chrome.js";
+import {
+  opDialogChrome,
+  operationToastName,
+  opGateReasonName,
+  sentenceChromeName,
+} from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
   localizedNamedText,
@@ -66,7 +66,6 @@ import {
   renderPrimitive,
 } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   lambdaArg,
   namedArgValue,
@@ -78,6 +77,7 @@ import {
   emitExpr,
   emitStmt,
   extendLambdaParams,
+  handlerLocal,
   propagateChildFlags,
   testidAttr,
   walk,
@@ -104,7 +104,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => typeParsesFormText(f.type, home)) ? `${action}FormState` : undefined;
+  return fields.some((f) => formStateDiffers(f.type, home)) ? `${action}FormState` : undefined;
 }
 
 export function emitCreateForm(
@@ -314,7 +314,7 @@ export function emitWorkflowForm(
  *  This used to sit inline in `emitFormOfOperation` only, so the by-name shape
  *  (`OperationForm(of:, op:)`) still emitted a component referencing
  *  un-imported `modals`/`notifications`/`Button`/`Group` — a Svelte page that
- *  called `createForm` / declared `LoomForm<…>` / called `toast.*` with none of
+ *  called `createForm` / declared `AppForm<…>` / called `toast.*` with none of
  *  the three imported.  A no-op for packs that ship no `primitive-modal` key;
  *  idempotent when a Modal registers it too. */
 function registerOperationFormChrome(ctx: WalkContext): void {
@@ -341,7 +341,10 @@ function opDialogChromeLabels(
   return {
     cancelLabel: localizedPageChromeText(ctx, chrome.dismiss),
     closeLabelExpr: localizedPageChromeValue(ctx, chrome.close),
-    successMessage: localizedPageChromeValue(ctx, sentenceChromeName("operationSucceeded", opName)),
+    successMessage: localizedPageChromeValue(
+      ctx,
+      operationToastName(ctx.pack.manifest.sentenceChrome, opName),
+    ),
   };
 }
 
@@ -364,11 +367,12 @@ function routeIdExpr(ctx: WalkContext): string {
  *  authored trigger; so returning the default trigger here reaches only the
  *  un-wrapped shape, which previously returned `""` and rendered NOTHING — the
  *  page-shell emitted the opener + form component and no call site ever reached
- *  them (React), or `{@render <op>OpModal(<op>Form)}` was never emitted at all
+ *  them (React), or `{@render <op>Modal(<op>Form)}` was never emitted at all
  *  (Svelte).  Label/emphasis are the same defaults the state carries. */
 function renderBareOperationFormTrigger(
   ctx: WalkContext,
   aggOpLabel: string,
+  aggregateName: string,
   opName: string,
   gate: OpGateState | undefined,
 ) {
@@ -386,6 +390,7 @@ function renderBareOperationFormTrigger(
   return renderPrimitive(ctx, "primitive-modal", {
     label: aggOpLabel,
     emphasisPrimary: true,
+    aggregateName,
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: "",
@@ -441,6 +446,9 @@ function emitFormOfOperationByName(
     testidNamespace,
     undefined,
     (name) => paramLabelOwner(agg, name),
+    undefined,
+    false,
+    wordChoices(op.invariants),
   );
   // Only the reference pack's op module reads the `onResult:` arms; any other pack would drop
   // them without a trace.
@@ -495,7 +503,13 @@ function emitFormOfOperationByName(
   // An enclosing `Modal` discards this and renders its own authored trigger; a
   // BARE by-name form keeps it, so the shell-emitted opener/component is
   // actually reachable.
-  return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+  return renderBareOperationFormTrigger(
+    ctx,
+    opLabel?.markup ?? humanize(op.name),
+    agg.name,
+    op.name,
+    gate,
+  );
 }
 
 /** The statements an `OperationForm`'s `onResult:` arms run (`ir/plan/form-result.ts`): the
@@ -505,7 +519,7 @@ function emitFormOfOperationByName(
 function renderFormResult(
   ctx: WalkContext,
   onResult: ExprIR | undefined,
-): { onResultSuccessJs?: string; onResultCatchJs?: string } {
+): { onResultSuccessJs?: string; onResultCatchJs?: string; onResultReadsResponse?: boolean } {
   const plan = onResult ? formResultPlanOf(onResult) : undefined;
   if (!plan) return {};
   const run = (arm: (typeof plan.arms)[number]): string => {
@@ -517,6 +531,7 @@ function renderFormResult(
         ? ctx
         : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
     const message = emitExpr(effect.message, armCtx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);
@@ -530,6 +545,8 @@ function renderFormResult(
   return {
     ...(success
       ? {
+          // The `Ok` arm reads no response: there is none.
+          ...(success.ok ? {} : { onResultReadsResponse: true }),
           onResultSuccessJs: `${success.binding ? `const ${success.binding} = result; ` : ""}${run(success)}\n                setOpen(false);`,
         }
       : {}),
@@ -567,11 +584,17 @@ interface FieldArraySpec {
  *  `X id` targets / `Controller` need / RHF default-values literal,
  *  prepares each field's view-model (driving its `field-input-*`
  *  template), and registers the universal RHF imports, the per-idTarget
- *  `useAll<X>` imports, the per-field template imports, and the per-field
+ *  `use<X>List` imports, the per-field template imports, and the per-field
  *  testids.  Import insertion order is irrelevant (the import block is
  *  sorted on render), so callers register their variant-specific
  *  request/hook import separately; the per-field testids are added here
  *  because that ordering is identical across variants. */
+/** Whether this target's enum inputs start with nothing chosen (the reference
+ *  frontend and pack; a frozen one keeps its pre-selected first value). */
+function blanksEnums(ctx: WalkContext): boolean {
+  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
+}
+
 function prepareFormFields(
   ctx: WalkContext,
   fields: { name: string; type: TypeIR }[],
@@ -589,10 +612,19 @@ function prepareFormFields(
   /** The fields are an aggregate's create request (`FieldInput.createInput`):
    *  a default the server would fill is computed when the form opens. */
   createInput = false,
+  /** The inputs that take one word of a fixed list (`wordChoices`). */
+  choices: ReadonlyMap<string, readonly string[]> = new Map(),
 ): PreparedForm {
   const aggregatesByNameMut = new Map(ctx.aggregatesByName);
   const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
-  const idTargets = idTargetsInFields(fieldsForHelpers, home, aggregatesByNameMut, payloadFields);
+  // React declares an option query only for a field that reads it.
+  const idTargets = idTargetsInFields(
+    fieldsForHelpers,
+    home,
+    aggregatesByNameMut,
+    payloadFields,
+    ctx.target.framework === "react",
+  );
   const useController = needsController(fieldsForHelpers, home, aggregatesByNameMut, payloadFields);
   // A `this.<field>` op-param default seeds as `<seedRecordVar>.<field>` only
   // when the caller passes a record var in scope at the seed site (op forms on
@@ -605,9 +637,10 @@ function prepareFormFields(
       { recordVar: seedRecordVar },
       createInput ? clientSeedsJs(ctx, home, fieldsForHelpers) : undefined,
       payloadFields,
+      blanksEnums(ctx),
     );
-  const fieldVMs = fields.map((f) =>
-    prepareFormFieldVM(
+  const fieldVMs = fields.map((f) => {
+    const vm = prepareFormFieldVM(
       f.name,
       f.type,
       home,
@@ -615,8 +648,15 @@ function prepareFormFields(
       aggregatesByNameMut,
       ctx.model,
       labelOwnerOf(f.name),
-    ),
-  );
+      blanksEnums(ctx),
+    );
+    const words = choices.get(f.name);
+    // A choice of words renders as the pack's select on the reference frontend
+    // and pack; a frozen one keeps the text input.
+    return words && blanksEnums(ctx)
+      ? { ...vm, template: "field-input-enum-select", enumValuesJson: JSON.stringify(words) }
+      : vm;
+  });
   // RHF + zodResolver are universal across all React packs; the
   // per-idTarget hook paths are dynamic per-aggregate.  Per-field input
   // components come from each `field-input-*` template's import
@@ -637,7 +677,7 @@ function prepareFormFields(
     for (const n of imp.named) addImport(ctx, imp.from, n);
   }
   for (const t of idTargets) {
-    addImport(ctx, `../api/${lowerFirst(t.name)}`, `use${plural(t.name)}Options`);
+    addImport(ctx, `../api/${lowerFirst(t.name)}`, `use${t.name}Options`);
   }
   for (const vm of fieldVMs) registerFormFieldImports(ctx, vm);
   // Pack chrome the field templates share (M-T1.11): the id/enum picker's
@@ -714,7 +754,7 @@ function clientSeedsJs(
 }
 
 /** Walk an optional `onSubmit:` lambda into the handler-body string,
- *  rebinding its source param to `vals` and exposing the form's
+ *  rebinding its source param to `values` and exposing the form's
  *  shell-locals (the mutation hook + RHF handles + per-idTarget query
  *  hooks) so refs resolve.  Returns null when there's no `onSubmit:`
  *  (callers then emit the pack's default submit body). */
@@ -728,13 +768,12 @@ function emitFormOnSubmit(
   // handler the page-shell emits from `page.actions` (named-actions-and-
   // stores.md, Proposal A Stage 1): the submit body is a single call to it.
   // A nullary action (a Form `into:` two-way binding) is called with no arg;
-  // a single-payload action receives the form's `vals`.  The validator
+  // a single-payload action receives the form's `values`.  The validator
   // (`loom.action-payload-mismatch`) gates that arity at the IR level.
   const onSubmitAction = actionRefArg(call, "onSubmit");
   if (onSubmitAction) {
-    ctx.usedActions?.add(onSubmitAction.actionName);
-    const arg = onSubmitAction.paramType ? "vals" : "";
-    return `{ ${actionHandlerName(onSubmitAction.actionName, ctx.target)}(${arg}); }`;
+    const arg = onSubmitAction.paramType ? "values" : "";
+    return `{ ${handlerLocal(onSubmitAction, ctx)}(${arg}); }`;
   }
   const onSubmit = lambdaArg(call, "onSubmit");
   if (!onSubmit) return null;
@@ -748,7 +787,7 @@ function emitFormOnSubmit(
   ]);
   const childCtx: WalkContext = {
     ...ctx,
-    lambdaParams: extendLambdaParams(ctx, onSubmit.param, "vals"),
+    lambdaParams: extendLambdaParams(ctx, onSubmit.param, "values"),
     shellLocals,
   };
   let onSubmitJs: string | null = null;
@@ -878,6 +917,7 @@ function emitFormOfAggregate(
     () => agg.name,
     undefined,
     true,
+    wordChoices(ctx.model.createInvariants(home, agg)),
   );
   addImport(
     ctx,
@@ -912,13 +952,21 @@ function emitFormOfAggregate(
     onSubmitJs,
   });
   const slug = routeSegmentFor(agg.name);
+  // `then:` replaces the default of opening the new record.
+  const thenArg = namedArgValue(call, "then");
+  const redirectStmt =
+    thenArg && onSubmitJs === null
+      ? emitActionThen(thenArg, ctx)
+      : `navigate(\`/${slug}/\${created.id}\`)`;
   return renderFormOfPrimitive(ctx, call, depth, testidNamespace, prepared.fieldHtmls, onSubmitJs, {
-    mutationCall: "const out = await create.mutateAsync(vals);",
+    mutationCall: thenArg
+      ? "await create.mutateAsync(values);"
+      : "const created = await create.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("created", agg.name))
         : "",
-    redirectStmt: `navigate(\`/${slug}/\${out.id}\`)`,
+    redirectStmt,
     submitPendingExpr: "create.isPending",
     submitLabel: opModelText(ctx, home, agg.name, "create")?.markup ?? "Create",
   });
@@ -1009,14 +1057,14 @@ function emitFormRuns(
     // A run that answers the created record's id opens it; otherwise the
     // workflows index.
     mutationCall: resultSegment
-      ? "const out = await run.mutateAsync(vals);"
-      : "await run.mutateAsync(vals);",
+      ? "const result = await run.mutateAsync(values);"
+      : "await run.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
         ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
         : "",
     redirectStmt: resultSegment
-      ? `navigate(\`/${resultSegment}/\${out}\`)`
+      ? `navigate(\`/${resultSegment}/\${result}\`)`
       : `navigate("/workflows")`,
     submitPendingExpr: "run.isPending",
     submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
@@ -1123,6 +1171,8 @@ function emitFormOfOperation(
     seedRecordVar,
     (name) => paramLabelOwner(agg, name),
     formSeedTs(spec, home, { recordVar: seedRecordVar }, ctx.model.formSpecEnv(home).payloadFields),
+    false,
+    wordChoices(op.invariants),
   );
   const opLabel = opModelText(ctx, home, agg.name, op.name);
   addImport(
@@ -1192,7 +1242,13 @@ function emitFormOfOperation(
   // An enclosing Modal discards this and renders its own authored trigger; a
   // BARE instance-qualified form keeps it, so the shell-emitted opener + form
   // component is reachable instead of dead module-scope code.
-  return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+  return renderBareOperationFormTrigger(
+    ctx,
+    opLabel?.markup ?? humanize(op.name),
+    agg.name,
+    op.name,
+    gate,
+  );
 }
 
 /** Whether a param default reads `this` (so it seeds from the loaded record) —
@@ -1422,7 +1478,7 @@ export function emitModal(
       break;
     }
   }
-  // A trigger that states its own `disabled:` (`!can SalesApi.shipOrder(id)`)
+  // A trigger that states its own `disabled:` (`!can SalesApi.shipOrder(id: id)`)
   // is gated by it, in place of the op's own probe.
   const disabledArg = namedArgValue(triggerArg, "disabled");
   const triggerDisabled =
@@ -1433,6 +1489,7 @@ export function emitModal(
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
+    aggregateName: opState?.kind === "operation" ? opState.agg.name : "",
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: testidAttr(triggerArg, ctx),
@@ -1442,7 +1499,7 @@ export function emitModal(
     gateDisabled: triggerDisabled ?? gate?.disabledExpr,
     gateReason:
       triggerDisabled !== undefined
-        ? localizedPageChromeValue(ctx, "opNotAllowed")
+        ? localizedPageChromeValue(ctx, opGateReasonName(ctx.pack.manifest.sentenceChrome))
         : gate?.reasonExpr,
   });
   // The `when` gate above DISABLES the trigger (the state may change); a

@@ -51,13 +51,30 @@ read on the quantified aggregate. See
 
 A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntries.all(DisclosuresOf(id))`).
 
+## Optional filters
+
+A part of a query condition that reads only parameters (`kind == null`, a `bool`
+parameter) is decided for each call, to true or false, and combines with `&&`,
+`||` and `!` as usual. That makes a filter optional:
+
+```ddd
+criterion ItemBy(kind: string?, tag: string?) of Item =
+  (kind == null || this.kind == kind) && (tag == null || this.tag == tag)
+```
+
+An absent `kind` admits every row; a present one narrows. A column compared
+with an absent parameter keeps its meaning (`this.kind == kind` with no `kind`
+matches rows whose `kind` is null). It reads the same in a query and where the
+criterion is checked in memory. Node only: a frozen target refuses it
+(`loom.target-frozen-unsupported`).
+
 ## Declaration
 
 ```ddd
 context Sales {
   enum OrderStatus { Draft, Confirmed, Closed }
-  aggregate Customer { active: bool, region: string }
-  aggregate Order { status: OrderStatus }
+  aggregate Customer is optimisticallyConcurrent { active: bool, region: string }
+  aggregate Order is optimisticallyConcurrent { status: OrderStatus }
 
   // Single-line form. `of Customer` names the candidate; inside the
   // body, bare field names (and `this`) resolve against the candidate
@@ -172,7 +189,7 @@ retrieval ByName(needle: string) of Customer { where NamedLike(needle) sort: [na
 |---|---|
 | .NET / EF | a `Criterion<Customer>` (with `IsSatisfiedBy` + a query-side `ToExpression()`), fed into the retrieval's Ardalis `Specification<Customer>` bundle (and into a `find`'s `.Where(crit.ToExpression())`) |
 | .NET / Dapper | a parameterised SQL `WHERE` fragment inlined into the retrieval's `Run<Name>Async` / the find method (Dapper emits SQL, not a reified object) |
-| Hono / Drizzle | a module-level predicate function `const namedLikeCriterion = (needle) => eq(schema.customers.name, needle)`, called by `run<Name>` and the matching `find` |
+| Hono / Drizzle | a module-level predicate function `const namedLikeCriterion = (needle) => eq(schema.customers.name, needle)`, called by the retrieval's method and the matching `find` |
 | Phoenix / Ecto | a shared query fragment `def named_like_criterion(needle), do: dynamic([c], c.name == ^needle)` the read filters by |
 | Java / JPA | a `Specification<T>` factory on `<Agg>Criteria`, consumed via `JpaSpecificationExecutor` (the first backend to consume `CriterionIR` directly) |
 | Python / SQLAlchemy | inlines the predicate at the call site (non-reifying) |

@@ -25,11 +25,11 @@ import type {
   BoundedContextIR,
   DataSourceIR,
   DataSourceKind,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   IsolationLevel,
   ManualIndexIR,
   SavingShape,
-  SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
@@ -66,7 +66,7 @@ export function aggregateIsEventSourced(agg: AggregateIR): boolean {
 export function resolveDataSourceForAggregate(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): DataSourceIR | undefined {
   // Guard: the aggregate must actually belong to the passed context.
   // The orchestrator threads (agg, ctx) pairs from its own loop, but
@@ -108,7 +108,7 @@ export interface ResolvedDataSource {
 export function resolveDataSourceConfig(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): ResolvedDataSource | undefined {
   const ds = resolveDataSourceForAggregate(agg, ctx, sys);
   if (!ds) return undefined;
@@ -136,7 +136,7 @@ export function resolveDataSourceConfig(
  *  Shared by the migrations builder and every backend's schema emitter so
  *  the migration DDL and each ORM mapping agree on the qualifier (a
  *  divergence here is a boot break, not a compile error). */
-export function resolveContextSchema(ctx: BoundedContextIR, sys: SystemIR): string {
+export function resolveContextSchema(ctx: BoundedContextIR, sys: DeclaredSystemIR): string {
   const forCtx = sys.dataSources.filter((d) => d.contextName === ctx.name);
   const ds = forCtx.find((d) => d.kind === "state") ?? forCtx[0];
   return ds?.schema ?? snake(ctx.name);
@@ -162,7 +162,7 @@ export function effectiveSavingShape(
 export function layoutOrigin<T>(
   agg: AggregateIR,
   ctx: BoundedContextIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   clause: "shape" | "inheritanceUsing",
   fallback: T,
 ): OriginRef | T {
@@ -212,7 +212,7 @@ export function isEmbeddedShaped(
 export function resolveWorkflowIsolation(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
-  sys: Pick<SystemIR, "dataSources">,
+  sys: Pick<DeclaredSystemIR, "dataSources">,
 ): IsolationLevel | undefined {
   return wf.isolation ?? stateIsolationLevel(ctx, sys);
 }
@@ -221,7 +221,7 @@ export function resolveWorkflowIsolation(
  *  `transactional` workflow or a command handler that names none. */
 export function stateIsolationLevel(
   ctx: BoundedContextIR,
-  sys: Pick<SystemIR, "dataSources">,
+  sys: Pick<DeclaredSystemIR, "dataSources">,
 ): IsolationLevel | undefined {
   return sys.dataSources.find((d) => d.contextName === ctx.name && d.kind === "state")
     ?.isolationLevel;

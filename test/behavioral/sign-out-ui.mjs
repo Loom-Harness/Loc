@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 // The `signOut()` probe — `sign-out-ui.ddd` on the BUILT app, in a browser.
 //
 // What the generated markup cannot show: that the frame banner's button runs
@@ -39,6 +41,42 @@ export async function signOutProbe(page, origin) {
     if (!r.ok()) throw new Error(`status ${r.status()}`);
   });
 
+  // A page on another port is the same site, so SameSite=Lax lets its form
+  // send the session cookies; the api has to refuse the request itself.
+  await check("a form on another origin's page cannot use the session cookie", async () => {
+    const refreshUrl = meUrl.replace(ME, "/auth/refresh");
+    const attacker = createServer((_req, res) => {
+      res.setHeader("content-type", "text/html");
+      res.end(
+        `<form id="f" method="post" enctype="text/plain" action="${refreshUrl}"></form><script>f.submit()</script>`,
+      );
+    });
+    await new Promise((resolve) => attacker.listen(0, "127.0.0.1", resolve));
+    const other = await page.context().newPage();
+    try {
+      const answer = other.waitForResponse((r) => r.url() === refreshUrl);
+      await other.goto(`http://${new URL(origin).hostname}:${attacker.address().port}/`, { waitUntil: "commit" });
+      const r = await answer;
+      const sent = (await r.request().allHeaders()).cookie ?? "";
+      if (!/(^|; )refresh=/.test(sent)) throw new Error("the browser sent no cookie, so nothing was proven");
+      if (r.status() !== 403) throw new Error(`status ${r.status()}`);
+    } finally {
+      // `other` stays open until the context closes: closing a page whose
+      // navigation has just been answered can take the whole browser down.
+      attacker.close();
+      attacker.closeAllConnections();
+    }
+    const own = await page.evaluate((u) => fetch(u, { method: "POST", credentials: "include" }).then((r) => r.status), refreshUrl);
+    if (own !== 200) throw new Error(`the app's own renewal answers ${own}`);
+  });
+
+  // Opened while signed in; the sign-out below happens in the first tab.
+  const tab = await page.context().newPage();
+  await check("a second tab opens signed in", async () => {
+    await tab.goto(`${origin}/`);
+    await tab.getByRole("banner").getByRole("button", { name: "Sign out", exact: true }).waitFor({ timeout: 30000 });
+  });
+
   await check("the Sign out button ends the session", async () => {
     await signOutButton.click();
     let status = 0;
@@ -49,10 +87,19 @@ export async function signOutProbe(page, origin) {
     }
     throw new Error(`/auth/me still answers ${status} after sign-out`);
   });
+  await check("sign-out passes the provider and comes back to the app", () =>
+    page.waitForURL((u) => u.origin === new URL(origin).origin, { timeout: 10000 }),
+  );
   await check("signed out: the app shows its Sign in screen, not the banner button", async () => {
     await page.goto(`${origin}/`);
     await page.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 30000 });
     if ((await signOutButton.count()) !== 0) throw new Error("Sign out button still rendered");
+  });
+  await check("the other tab goes to the Sign in screen at its next read", async () => {
+    // A read is fresh for 5 seconds; coming back to the tab re-reads a stale one.
+    await tab.waitForTimeout(5500);
+    await tab.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await tab.getByRole("button", { name: "Sign in", exact: true }).waitFor({ timeout: 10000 });
   });
   return why;
 }

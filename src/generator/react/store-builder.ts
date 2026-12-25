@@ -40,6 +40,7 @@ import { defaultInitForJs, storeHookName } from "../_walker/js-target-helpers.js
 import type { LiveWalkerTarget, StateRef } from "../_walker/target.js";
 import { emitStmt, type WalkContext } from "../_walker/walker-core.js";
 import { emptyWalkerModel } from "../_walker/walker-model.js";
+import { type StateTypes, stateType } from "./state-type.js";
 import { tsxTarget } from "./walker/tsx-target.js";
 
 export { storeHookName };
@@ -48,33 +49,7 @@ export { storeHookName };
  *  interface).  Mirrors page-shell's `stateTypeAsTsString` (kept local so the
  *  store builder doesn't import upward into the page shell). */
 function storeFieldTsType(type: TypeIR): string {
-  switch (type.kind) {
-    case "primitive":
-      switch (type.name) {
-        case "int":
-        case "long":
-        case "decimal":
-          return "number";
-        case "money":
-          return "Decimal";
-        case "bool":
-          return "boolean";
-        default:
-          return "string";
-      }
-    case "id":
-    case "enum":
-      return "string";
-    case "entity":
-    case "valueobject":
-      return type.name;
-    case "array":
-      return `${storeFieldTsType(type.element)}[]`;
-    case "optional":
-      return `${storeFieldTsType(type.inner)} | undefined`;
-    default:
-      return "any";
-  }
+  return stateType(type, { opaque: "string", named: (name) => name, absent: " | undefined" });
 }
 
 /** Initial value for a store field — its declared `= init` literal, else the
@@ -264,21 +239,30 @@ function encodeFieldToParam(field: StateFieldIR): string {
  *   - `url` → a router-agnostic bidirectional sync: seed from the query string
  *     via a typed untrusted-input decoder, and mirror every change back with
  *     `history.replaceState`, re-decoding on `popstate`. */
-export function renderZustandStoreModule(store: StoreIR, namespace: string): string {
+export function renderZustandStoreModule(
+  store: StoreIR,
+  namespace: string,
+  /** The cell types of a live design pack; a frozen one spells its own. */
+  cells?: StateTypes,
+): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
   const hook = storeHookName(store.name);
-  const needsDecimal = moneyFieldNames(store).length > 0;
   const moneyKeys = moneyFieldNames(store);
 
   const interfaceLines = [
-    ...store.state.map((f) => `  ${f.name}: ${storeFieldTsType(f.type)};`),
+    ...store.state.map((f) => `  ${f.name}: ${cells?.cell(f) ?? storeFieldTsType(f.type)};`),
     ...store.actions.map((a) => {
       const param = a.params[0];
-      const paramSig = param ? `${param.name}: ${storeFieldTsType(param.type)}` : "";
+      const paramSig = param
+        ? `${param.name}: ${cells?.value(param.type) ?? storeFieldTsType(param.type)}`
+        : "";
       return `  ${a.name}: (${paramSig}) => void;`;
     }),
   ];
+  const revivesMoney = moneyKeys.length > 0;
+  const needsDecimal = revivesMoney || cells?.decimal === true;
+  const recordImports = cells?.imports("../").trimEnd() || undefined;
   const actionEntries = store.actions.map((a) => `  ${renderStoreAction(a, fieldNames)},`);
 
   if (store.lifetime === "url") {
@@ -287,6 +271,7 @@ export function renderZustandStoreModule(store: StoreIR, namespace: string): str
       stateType,
       hook,
       needsDecimal,
+      recordImports,
       interfaceLines,
       actionEntries,
     );
@@ -300,7 +285,7 @@ export function renderZustandStoreModule(store: StoreIR, namespace: string): str
     // Money fields serialise to strings in JSON; a keyed reviver reconstructs
     // the `Decimal` on load (top-level money fields — nested money is a
     // documented v1 limitation of the persisted tier).
-    const storageArg = needsDecimal
+    const storageArg = revivesMoney
       ? [
           `      storage: createJSONStorage(() => ${backing}, {`,
           `        reviver: (key, value) =>`,
@@ -314,6 +299,7 @@ export function renderZustandStoreModule(store: StoreIR, namespace: string): str
       `import { create } from "zustand";`,
       `import { persist, createJSONStorage } from "zustand/middleware";`,
       needsDecimal ? `import Decimal from "decimal.js";` : undefined,
+      recordImports,
       "",
       `// Shared client-side state container generated from \`store ${store.name}\`.`,
       `// Persisted to ${backing} (\`persist: ${store.lifetime === "persistLocal" ? "local" : "session"}\`) — survives ${store.lifetime === "persistLocal" ? "a browser restart" : "reload, cleared with the tab"}.`,
@@ -339,6 +325,7 @@ export function renderZustandStoreModule(store: StoreIR, namespace: string): str
   return lines(
     `import { create } from "zustand";`,
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
+    recordImports,
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
     `// In-memory (\`persist: memory\`, the default) — survives navigation, dies on reload.`,
@@ -360,6 +347,7 @@ function renderUrlStoreModule(
   stateType: string,
   hook: string,
   needsDecimal: boolean,
+  recordImports: string | undefined,
   interfaceLines: string[],
   actionEntries: string[],
 ): string {
@@ -368,6 +356,7 @@ function renderUrlStoreModule(
   return lines(
     `import { create } from "zustand";`,
     needsDecimal ? `import Decimal from "decimal.js";` : undefined,
+    recordImports,
     "",
     `// Shared client-side state container generated from \`store ${store.name}\`.`,
     `// Synced to the URL query string (\`persist: url\`) — shareable, deep-linkable,`,

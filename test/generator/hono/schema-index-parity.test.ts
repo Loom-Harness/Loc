@@ -10,13 +10,14 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const SRC = `
 system Acme {
   subdomain People {
     context Staff has handlers {
-      aggregate Team { name: string }
-      aggregate Employee {
+      aggregate Team is optimisticallyConcurrent { name: string }
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         kind: string
         badge: string
@@ -48,7 +49,7 @@ function migrationIndexNames(files: Map<string, string>): Set<string> {
   for (const [path, body] of files) {
     if (path.endsWith("/schema.ts")) continue;
     for (const m of body.matchAll(
-      /CREATE (?:UNIQUE )?INDEX (?:IF NOT EXISTS )?"?([a-z0-9_]+)"?/g,
+      /CREATE (?:UNIQUE )?INDEX (?:CONCURRENTLY )?(?:IF NOT EXISTS )?"?([a-z0-9_]+)"?/g,
     )) {
       out.add(m[1]!);
     }
@@ -95,8 +96,8 @@ const SRC_EXTRA = `
 system Acme {
   subdomain People {
     context Staff has handlers {
-      aggregate Team { name: string }
-      aggregate Order {
+      aggregate Team is optimisticallyConcurrent { name: string }
+      aggregate Order is optimisticallyConcurrent {
         status: string
         placedAt: datetime
         contains lines: Line[]
@@ -136,5 +137,86 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
     for (const n of ["lines_team_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
       expect(declared.has(n), n).toBe(true);
     }
+  });
+});
+
+// The tables that carry the tenant column: a relational root, an embedded one
+// and one with a single row per tenant.
+const SRC_TENANT = `
+system Acme {
+  user { id: string  tenantId: string }
+  subdomain People {
+    tenancy using Org
+    context Directory has handlers { aggregate Org is optimisticallyConcurrent { name: string } }
+    context Staff has handlers {
+      aggregate Desk is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
+      aggregate Room is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
+      aggregate Setting is tenantOwned, optimisticallyConcurrent { theme: string  create(theme: string) { theme := theme }  unique (tenantId) }
+      aggregate Shared is optimisticallyConcurrent { label: string  create(label: string) { label := label } }
+    }
+  }
+  api PeopleApi has routes(of: People)
+  storage primarySql { type: postgres }
+  resource dState { for: Directory, kind: state, use: primarySql }
+  resource sState { for: Staff, kind: state, use: primarySql, shape: { Room: embedded } }
+  deployable api {
+    platform: node
+    contexts: [Directory, Staff]
+    dataSources: [dState, sState]
+    serves: PeopleApi
+    port: 3001
+    auth: required
+    tenant: user.tenantId
+  }
+}
+`;
+
+describe("hono drizzle schema — tenant read index", () => {
+  it("declares exactly the migration's index set", async () => {
+    const files = await generateSystemFiles(withPlurals(SRC_TENANT));
+    const migrated = migrationIndexNames(files);
+    const declared = new Set(
+      [...files]
+        .filter(([path]) => path.endsWith("/schema.ts"))
+        .flatMap(([, body]) => [...body.matchAll(/\b(?:index|uniqueIndex)\("([a-z0-9_]+)"\)/g)])
+        .map((m) => m[1]!),
+    );
+    expect([...migrated].filter((n) => !declared.has(n))).toEqual([]);
+    expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
+    expect(declared).toContain("desks_tenant_id_id_idx");
+    expect(declared).toContain("rooms_tenant_id_id_idx");
+    // One row per tenant needs no ordered index, and shared data has no tenant.
+    expect(declared).toContain("settings_tenant_id_uq");
+    expect([...declared].filter((n) => /^(settings|shareds)_tenant_id_id/.test(n))).toEqual([]);
+  });
+});
+
+// One corpus fixture per source of an index: the outbox's partial indexes, an
+// event log's cursor, a built-in's own, an `unchecked` reference (none), a
+// value object's `X id` leaf, a shared table's `X id`, and the tenant read
+// index on each saving shape.
+const CORPUS_SHAPES = [
+  "channels-broker",
+  "event-sourcing",
+  "access-record",
+  "audit-entry-store",
+  "foreign-id-field",
+  "foreign-value-home-ids",
+  "vo-id-reference",
+  "projection-abstract-base",
+  "tenancy-registry-document",
+];
+
+describe("hono drizzle schema — every corpus shape of index", () => {
+  it.each(CORPUS_SHAPES)("%s: the schema and the migrations name the same set", async (name) => {
+    const files = await generateSystemFiles(corpusSourceFor(name, "node"));
+    const migrated = migrationIndexNames(files);
+    const declared = new Set(
+      [...files]
+        .filter(([path]) => path.endsWith("schema.ts"))
+        .flatMap(([, text]) => [...text.matchAll(/(?:index|uniqueIndex)\("([^"]+)"\)/g)])
+        .map((m) => m[1]!),
+    );
+    expect([...migrated].sort()).toEqual([...declared].sort());
   });
 });

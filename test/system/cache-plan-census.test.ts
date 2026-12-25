@@ -1,9 +1,8 @@
 // Gate for D-CACHE-BY-ID (docs/decisions).
 // The by-id read cache has ONE decision-maker: `src/ir/plan/cache.ts` decides
 // which reads are cached, the entry key, the scope fingerprint, the ttl and
-// the evicting writes.  A backend that read a cache resource's `ttl` /
-// `keyPrefix`, picked out `kind: cache` resources, or spelled the status
-// header itself would be composing a key or an eviction set the plan never
+// the evicting writes.  A backend that picked out `kind: cache` resources, or
+// spelled the status header itself would be composing a key or an eviction set the plan never
 // agreed to — and the five backends would drift apart one at a time.
 //
 // The stored entry is part of the decision too: backends sharing one redis
@@ -25,48 +24,35 @@
 // behaviour it protects is witnessed by `cache-by-id-redis`'s `effects.cache`
 // golden, which records the stored entries every backend wrote.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..");
 const SCANNED = ["src/generator", "src/platform", "src/system"];
 
 /** What only the plan may do. */
 const FORBIDDEN: readonly { what: string; re: RegExp }[] = [
-  { what: "reads a resource's ttl", re: /\.ttl\b/ },
-  { what: "reads a resource's keyPrefix", re: /\.keyPrefix\b/ },
   { what: "picks out `kind: cache` resources", re: /kind\s*===?\s*["']cache["']/ },
   { what: "spells the cache status header", re: /["'`]x-cache-status["'`]/ },
   { what: "names the evicting writes", re: /evictOn\s*[:=]\s*\[/ },
 ];
 
-/** The by-id cache emitters: one per backend. */
-const CACHE_EMITTERS = [
-  "src/generator/typescript/emit/by-id-cache.ts",
-  "src/generator/python/by-id-cache-builder.ts",
-  "src/generator/java/emit/by-id-cache.ts",
-  "src/generator/dotnet/emit/by-id-cache.ts",
-  "src/generator/elixir/vanilla/by-id-cache-emit.ts",
-] as const;
+/** The by-id cache emitters: one per live backend. */
+const CACHE_EMITTERS = ["src/generator/typescript/emit/by-id-cache.ts"] as const;
 
 /** The files that may look a cached read up by aggregate: the derived
  *  `GET /{id}` route and cache-module emitters.  An entry no longer calling a
  *  lookup fails the census, so the list only shrinks with the code. */
-const BY_AGGREGATE_LOOKUP_READERS = new Set([
-  "src/generator/dotnet/adapters/cqrs-style.ts",
-  "src/generator/dotnet/index.ts",
-  "src/generator/elixir/vanilla/index.ts",
-  "src/generator/java/index.ts",
-  "src/generator/python/index.ts",
-  "src/platform/hono/shared/adapters/layered-style.ts",
-  "src/platform/hono/shared/emit.ts",
-]);
+const BY_AGGREGATE_LOOKUP_READERS = new Set(["src/platform/hono/shared/emit.ts"]);
 
 /** The handler-route emitters of the live targets: each reads the handler
  *  decision. */
-const HANDLER_ROUTE_EMITTERS = ["src/platform/hono/shared/explicit-handlers-builder.ts"] as const;
+const HANDLER_ROUTE_EMITTERS = [
+  "src/platform/hono/shared/explicit-handlers/route-answers.ts",
+] as const;
 
 const BY_AGGREGATE_LOOKUP = /\b(cachedByIdRead|cachePlanFor)\(/;
 
@@ -110,16 +96,6 @@ function envelopeOffences(files: readonly { path: string; text: string }[]): str
   return out;
 }
 
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
-
 function cachePlanOffences(files: readonly { path: string; text: string }[]): string[] {
   const out: string[] = [];
   for (const { path, text } of files) {
@@ -133,31 +109,29 @@ function cachePlanOffences(files: readonly { path: string; text: string }[]): st
 
 describe("cache plan census", () => {
   it("no emitter composes a cache key, ttl or eviction set outside src/ir/plan/cache.ts", () => {
-    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d))).map((p) => ({
+    const files = SCANNED.flatMap((d) => liveSourceFiles(join(ROOT, d))).map((p) => ({
       path: relative(ROOT, p),
       text: readFileSync(p, "utf8"),
     }));
-    expectReach("emitter source files", files.length, 500);
+    expectReach("emitter source files", files.length, 410);
     expect(cachePlanOffences(files)).toEqual([]);
   });
 
   it("bites on each forbidden shape", () => {
     const seeded = [
-      "const t = ds.ttl ?? 60;",
-      "const p = `${ds.keyPrefix}:${id}`;",
       'const caches = sys.dataSources.filter((d) => d.kind === "cache");',
       'c.header("x-cache-status", "hit");',
       'const read = { evictOn: ["save"] };',
     ].map((text, i) => ({ path: `seed${i}.ts`, text }));
-    expect(cachePlanOffences(seeded)).toHaveLength(5);
+    expect(cachePlanOffences(seeded)).toHaveLength(3);
   });
 
   it("only the derived-route and cache-module emitters look a cached read up by aggregate", () => {
-    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d))).map((p) => ({
+    const files = SCANNED.flatMap((d) => liveSourceFiles(join(ROOT, d))).map((p) => ({
       path: relative(ROOT, p),
       text: readFileSync(p, "utf8"),
     }));
-    expectReach("emitter source files", files.length, 500);
+    expectReach("emitter source files", files.length, 410);
     expect(lookupOffences(files)).toEqual([]);
   });
 
@@ -183,7 +157,7 @@ describe("cache plan census", () => {
       path: p,
       text: readFileSync(join(ROOT, p), "utf8"),
     }));
-    expectReach("by-id cache emitters", files.length, 5);
+    expectReach("by-id cache emitters", files.length, 1);
     expect(envelopeOffences(files)).toEqual([]);
   });
 

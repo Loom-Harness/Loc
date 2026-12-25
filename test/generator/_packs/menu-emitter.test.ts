@@ -38,7 +38,7 @@ describe("menu emitter", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp has scaffold(aggregates: [Order]) { }
@@ -64,7 +64,7 @@ describe("menu emitter", () => {
         system S {
           subdomain M {
             context C {
-              aggregate Order { x: int }
+              aggregate Order is optimisticallyConcurrent { x: int }
             }
           }
           ui WebApp has scaffold(aggregates: [Order]) {
@@ -87,7 +87,7 @@ describe("menu emitter", () => {
         system S {
           subdomain M {
             context C {
-              aggregate Order { x: int }
+              aggregate Order is optimisticallyConcurrent { x: int }
             }
           }
           ui WebApp has scaffold(aggregates: [Order]) {

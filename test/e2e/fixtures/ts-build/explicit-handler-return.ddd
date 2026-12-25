@@ -10,7 +10,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: Money
         contains lines: Line[]

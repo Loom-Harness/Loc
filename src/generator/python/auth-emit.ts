@@ -1,10 +1,10 @@
 import type { AuthIR, AuthValueIR, FieldIR, TypeIR, UserIR } from "../../ir/types/loom-ir.js";
-import type { OrgContextPlan } from "../../ir/util/org-context.js";
+import type { TenantContextPlan } from "../../ir/util/current-tenant.js";
 import { wireCode } from "../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { snake } from "../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
   RETURN_TO_COOKIE,
@@ -55,18 +55,18 @@ export function emitPyAuthFiles(
   out: Map<string, string>,
   auth?: AuthIR,
   tenantClaim?: string,
-  /** The operating-scope facts this deployable emits from (`orgContextPlan`). */
-  plan: OrgContextPlan = { gate: false },
+  /** The operating-scope facts this deployable emits from (`tenantContextPlan`). */
+  plan: TenantContextPlan = { gate: false },
 ): void {
-  // The operating-scope switch gate (`organizationContext`) exists only under
-  // tenancy and only where something reads the operating org.
-  const orgContext = !!tenantClaim && plan.gate;
+  // The operating-scope switch gate (`currentTenant`) exists only under
+  // tenancy and only where something reads the operating tenant.
+  const tenantContext = !!tenantClaim && plan.gate;
   out.set(PY_FILES.authInit, "");
-  out.set(authFile("user"), renderUserModule(user, tenantClaim, orgContext));
+  out.set(authFile("user"), renderUserModule(user, tenantClaim, tenantContext));
   out.set(authFile("verifier"), VERIFIER_PY);
   out.set(
     PY_FILES.authMiddleware,
-    renderAuthMiddleware(user, !!auth, tenantClaim, orgContext, plan),
+    renderAuthMiddleware(user, !!auth, tenantClaim, tenantContext, plan),
   );
   // /auth/me is emitted whenever a backend has auth — the frontend `auth: ui`
   // guard probes it, and it works for both the OIDC verifier and the dev stub.
@@ -134,26 +134,26 @@ function stubValueForType(t: TypeIR): string {
   }
 }
 
-function renderUserModule(user: UserIR, tenantClaim?: string, orgContext = false): string {
+function renderUserModule(user: UserIR, tenantClaim?: string, tenantContext = false): string {
   const fields = user.fields.map((f) => {
     const t = renderPyType(f.optional ? { kind: "optional", inner: f.type } : f.type);
     return `    ${snake(f.name)}: ${t}`;
   });
-  // `currentUser.operatingOrg` — the request's OPERATING org id, present only
+  // `currentUser.operatingTenant` — the request's OPERATING tenant id, present only
   // when the switch gate is emitted.  A bare class attribute (NOT a dataclass
   // field, so `asdict()` and the `/auth/me` wire skip it) that the auth
   // middleware sets once per request via `object.__setattr__` (this dataclass
   // is frozen); the system principal sets it to its event tenant.
-  const operatingOrgAttr = orgContext
+  const operatingTenantAttr = tenantContext
     ? [
         "",
-        "    # The request's OPERATING org id (`organizationContext.org`): the home",
-        `    # org (the tenancy claim), or the org an \`${ORG_CONTEXT_HEADER}\` header names`,
+        "    # The request's OPERATING org id (`currentTenant`): the home",
+        `    # org (the tenancy claim), or the tenant an \`${CURRENT_TENANT_HEADER}\` header names`,
         "    # when the caller can read that registry row.  Set once per request by",
         "    # the auth middleware's fail-closed switch gate (never read off the",
         "    # token); a bare class attribute, so asdict()/the /auth/me wire never",
         "    # carries it.",
-        '    operating_org = ""',
+        '    operating_tenant = ""',
       ]
     : [];
   // `User.guid_claim(name)` — the parse-to-None coercion the registry
@@ -216,7 +216,7 @@ function renderUserModule(user: UserIR, tenantClaim?: string, orgContext = false
     "    # The originating user's id on the system principal — audit and logs",
     "    # only, never read by a gate.",
     "    caused_by: str | None = None",
-    ...operatingOrgAttr,
+    ...operatingTenantAttr,
     ...guidClaimMethod,
     "",
     "",
@@ -241,7 +241,7 @@ function renderUserModule(user: UserIR, tenantClaim?: string, orgContext = false
     "    if user is None:",
     '        raise PermissionError("unauthorized")',
     "    return user",
-    ...renderPySystemPrincipal(user, tenantClaim, orgContext),
+    ...renderPySystemPrincipal(user, tenantClaim, tenantContext),
     "",
   );
 }
@@ -249,7 +249,7 @@ function renderUserModule(user: UserIR, tenantClaim?: string, orgContext = false
 /** `system_principal()` — the principal an event reactor runs as (ruling D1,
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim EMPTY (never
  *  the dev stub's `"admin"`), `is_system=True`, the tenancy claim (and, under
- *  the switch gate, the operating org) taken from the EVENT ORIGIN — the
+ *  the switch gate, the operating tenant) taken from the EVENT ORIGIN — the
  *  ambient principal's `{tenant, causedBy}` snapshot, which in-process
  *  is the request that raised the event, and on the outbox relay / a channel
  *  consumer the origin the row / envelope carried (`event_origin_frame`).
@@ -258,7 +258,7 @@ function renderUserModule(user: UserIR, tenantClaim?: string, orgContext = false
 function renderPySystemPrincipal(
   user: UserIR,
   tenantClaim: string | undefined,
-  orgContext: boolean,
+  tenantContext: boolean,
 ): string[] {
   const idField = user.fields.find((f) => f.name === "id") ?? user.fields[0];
   const empty = (f: FieldIR): string => {
@@ -278,7 +278,7 @@ function renderPySystemPrincipal(
       : `        ${snake(f.name)}=${empty(f)} if tenant is None else ${rebuilt},`;
   });
   const claim = tenantClaim ? snake(tenantClaim) : undefined;
-  const setsOperatingOrg = !!tenantClaim && orgContext;
+  const setsOperatingTenant = !!tenantClaim && tenantContext;
   return [
     "",
     "",
@@ -293,9 +293,9 @@ function renderPySystemPrincipal(
     "    if user is None:",
     "        return None",
     "    return {",
-    // The event's tenant is the OPERATING org of the raising request.
-    setsOperatingOrg
-      ? '        "tenant": user.operating_org or None,'
+    // The event's tenant is the OPERATING tenant of the raising request.
+    setsOperatingTenant
+      ? '        "tenant": user.operating_tenant or None,'
       : claim
         ? `        "tenant": None if user.${claim} is None or str(user.${claim}) == "" else str(user.${claim}),`
         : '        "tenant": None,',
@@ -309,20 +309,20 @@ function renderPySystemPrincipal(
     '    """The system principal of an event origin: no claims, `is_system`, the',
     "    origin's tenant, `caused_by` for audit.  Gates are evaluated against it",
     '    normally — one that admits it says `currentUser.isSystem || …`."""',
-    ...(kwargsReadTenant || setsOperatingOrg
+    ...(kwargsReadTenant || setsOperatingTenant
       ? [
           '    raw_tenant = None if origin is None else origin.get("tenant")',
           "    tenant = raw_tenant if isinstance(raw_tenant, str) else None",
         ]
       : []),
     '    raw_caused_by = None if origin is None else origin.get("causedBy")',
-    `    ${setsOperatingOrg ? "user =" : "return"} User(`,
+    `    ${setsOperatingTenant ? "user =" : "return"} User(`,
     ...kwargs,
     "        is_system=True,",
     "        caused_by=raw_caused_by if isinstance(raw_caused_by, str) else None,",
     "    )",
-    ...(setsOperatingOrg
-      ? ['    object.__setattr__(user, "operating_org", tenant or "")', "    return user"]
+    ...(setsOperatingTenant
+      ? ['    object.__setattr__(user, "operating_tenant", tenant or "")', "    return user"]
       : []),
     "",
     "",
@@ -353,7 +353,7 @@ function renderPySystemPrincipal(
     "def row_tenant_frame(tenant: object) -> Iterator[None]:",
     '    """The event origin of a tenant-owned ROW for the block: the outbox',
     "    capture, the channel envelope and a tenant-scoped fold read the ambient",
-    "    origin, so an event raised on a row of another org (a write share) is",
+    "    origin, so an event raised on a row of another tenant (a write share) is",
     '    dispatched in the row tenant\'s frame.  Same tenant: the request\'s own."""',
     "    origin = current_event_origin()",
     '    if tenant is None or (origin is not None and origin.get("tenant") == str(tenant)):',
@@ -440,32 +440,32 @@ function renderAuthMiddleware(
   user: UserIR,
   oidc: boolean,
   tenantClaim: string | undefined,
-  orgContext: boolean,
-  plan: OrgContextPlan,
+  tenantContext: boolean,
+  plan: TenantContextPlan,
 ): string {
   const idAttr = actorIdAttr(user);
-  // On the deployable that hosts the registry, a requested org other than the
-  // home org is admitted when the caller can read that registry row through
-  // the registry's read scope; elsewhere only the home org is admitted.
-  const registryRow = orgContext && plan.registry ? `${plan.registry.name}Row` : undefined;
+  // On the deployable that hosts the registry, a requested tenant other than the
+  // home tenant is admitted when the caller can read that registry row through
+  // the registry's read scope; elsewhere only the home tenant is admitted.
+  const registryRow = tenantContext && plan.registry ? `${plan.registry.name}Row` : undefined;
   const sessionFactory = pyRef(PYM.dbEngine, "session_factory");
   const rowRef = registryRow ? pyRef(vRow(registryRow), registryRow) : "";
   const registrySeam = registryRow
     ? [
         "",
-        `_ORG_ID = ${PY.re}.compile(r"${UUID_PATTERN}", ${PY.re}.IGNORECASE)`,
+        `_TENANT_ID = ${PY.re}.compile(r"${UUID_PATTERN}", ${PY.re}.IGNORECASE)`,
         "",
         "",
-        `async def _can_read_org(home: ${pyRef(authModule("user"), "User")}, org: str) -> bool:`,
+        `async def _can_read_tenant(home: ${pyRef(authModule("user"), "User")}, tenant: str) -> bool:`,
         '    """True when the caller (its HOME principal) can read the registry row',
-        "    `org` through the registry's read scope — the switch gate's admission",
+        "    `tenant` through the registry's read scope — the switch gate's admission",
         '    rule.  A value that is not a uuid names no registry row."""',
-        "    if not _ORG_ID.match(org):",
+        "    if not _TENANT_ID.match(tenant):",
         "        return False",
         "    token = current_user_var.set(home)",
         "    try:",
         `        async with ${sessionFactory}() as session:`,
-        `            found = await session.scalar(${pyRef("sqlalchemy", "select")}(${rowRef}.id).where(${rowRef}.id == org))`,
+        `            found = await session.scalar(${pyRef("sqlalchemy", "select")}(${rowRef}.id).where(${rowRef}.id == tenant))`,
         "            return found is not None",
         "    finally:",
         "        current_user_var.reset(token)",
@@ -549,27 +549,27 @@ function renderAuthMiddleware(
     '                media_type="application/problem+json",',
     '                headers={"WWW-Authenticate": \'Bearer realm="api", error="invalid_token"\'},',
     "            )",
-    // The operating-scope switch gate (`organizationContext`): after the
-    // principal is verified, before it is attached.  The home org is the
-    // tenancy claim; an absent / empty header operates in the home org, a
-    // header equal to the home org is admitted, and any other org — or any org
-    // at all when the caller has no home org — is a 403: no handler runs,
+    // The operating-scope switch gate (`currentTenant`): after the
+    // principal is verified, before it is attached.  The home tenant is the
+    // tenancy claim; an absent / empty header operates in the home tenant, a
+    // header equal to the home tenant is admitted, and any other tenant — or any tenant
+    // at all when the caller has no home tenant — is a 403: no handler runs,
     // nothing is written.
-    ...(orgContext && claimAttr
+    ...(tenantContext && claimAttr
       ? [
-          `        home_org = "" if user.${claimAttr} is None else str(user.${claimAttr})`,
-          `        requested_org_context = request.headers.get("${ORG_CONTEXT_HEADER}", "")`,
-          '        object.__setattr__(user, "operating_org", home_org)',
-          "        operating_org = home_org",
-          "        if requested_org_context and requested_org_context != home_org:",
+          `        home_tenant = "" if user.${claimAttr} is None else str(user.${claimAttr})`,
+          `        requested_tenant = request.headers.get("${CURRENT_TENANT_HEADER}", "")`,
+          '        object.__setattr__(user, "operating_tenant", home_tenant)',
+          "        operating_tenant = home_tenant",
+          "        if requested_tenant and requested_tenant != home_tenant:",
           registryRow
-            ? "            if not home_org or not await _can_read_org(user, requested_org_context):"
-            : "            if requested_org_context != operating_org:  # registry not hosted here: home org only",
+            ? "            if not home_tenant or not await _can_read_tenant(user, requested_tenant):"
+            : "            if requested_tenant != operating_tenant:  # registry not hosted here: home tenant only",
           `                ${PY.log}(`,
-          `                    "${LogEvents.orgContextDenied.level}",`,
-          `                    "${LogEvents.orgContextDenied.event}",`,
-          "                    org_context=requested_org_context,",
-          '                    reason="no_principal_scope" if not home_org else "outside_scope",',
+          `                    "${LogEvents.tenantContextDenied.level}",`,
+          `                    "${LogEvents.tenantContextDenied.event}",`,
+          "                    tenant_context=requested_tenant,",
+          '                    reason="no_principal_scope" if not home_tenant else "outside_scope",',
           "                    status=403,",
           "                )",
           "                return JSONResponse(",
@@ -577,15 +577,15 @@ function renderAuthMiddleware(
           '                        "type": "about:blank",',
           '                        "title": "Forbidden",',
           '                        "status": 403,',
-          '                        "detail": "the requested organization context is outside the caller\'s organization scope",',
+          '                        "detail": "the requested tenant context is outside the caller\'s tenant scope",',
           '                        "instance": request.url.path,',
           `                        "code": ${JSON.stringify(wireCode("forbidden"))},`,
           "                    },",
           "                    status_code=403,",
           '                    media_type="application/problem+json",',
           "                )",
-          "            operating_org = requested_org_context",
-          '        object.__setattr__(user, "operating_org", operating_org)',
+          "            operating_tenant = requested_tenant",
+          '        object.__setattr__(user, "operating_tenant", operating_tenant)',
         ]
       : []),
     "        request.state.current_user = user",
@@ -617,7 +617,7 @@ function renderAuthMiddleware(
  *  `tenantId` would reach the wire as `tenant_id` while the other four backends
  *  answer the declared name.  `/auth/me` is the one endpoint the
  *  frontends' `auth: ui` guard reads, so its keys are a wire contract like any
- *  other; the per-request operating org (`operating_org`) stays off it for the
+ *  other; the per-request operating tenant (`operating_tenant`) stays off it for the
  *  same reason it does on the other backends — it is scoping state, not part of
  *  the declared principal. */
 function renderRoutesPy(user: UserIR): string {

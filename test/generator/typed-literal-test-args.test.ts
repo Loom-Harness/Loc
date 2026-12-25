@@ -24,10 +24,10 @@ const FIXTURE = `
 system TypedLits {
   subdomain D {
     context Fulfilment has handlers {
-      aggregate Owner has crud {
+      aggregate Owner is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         code: string
         ownerId: Owner id?
         scheduledAt: datetime?

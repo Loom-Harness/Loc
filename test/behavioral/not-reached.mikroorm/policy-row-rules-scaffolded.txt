@@ -1,0 +1,2 @@
+d DELETE /api/ledgers/{id} (no row)
+d POST /api/ledgers/{id}/update (no row)

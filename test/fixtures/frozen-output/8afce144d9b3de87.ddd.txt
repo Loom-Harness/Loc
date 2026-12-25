@@ -10,7 +10,7 @@
           origin: UnLocode
           destination: UnLocode
         }
-        aggregate Shipment has crud {
+        aggregate Shipment is optimisticallyConcurrent, has crud {
           reference: string
           route: Outer
         }

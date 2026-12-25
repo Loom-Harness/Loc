@@ -1,0 +1,9 @@
+system S {
+  subdomain Sub { context C has handlers {
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      send C { text: cmd.text } ignoring timestamped
+      return 1
+    }
+  } }
+}

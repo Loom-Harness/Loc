@@ -21,6 +21,7 @@ import { httpSweepHost, mergedDocument, notSweepable } from "../../src/conforman
 import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
 
@@ -31,9 +32,9 @@ system Fake {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Emp is tenantOwned {
+      aggregate Emp is tenantOwned, optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { }
@@ -58,7 +59,7 @@ system Fake {
 
 async function facts(model = MODEL) {
   const loom = await buildLoomModel(withPlurals(model));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   return sweepFacts(
     sys,
     sys.deployables[0]!,
@@ -89,6 +90,9 @@ const KEYS = {
   uuid: (n: number) => `0000000${n % 10}-0000-4000-9000-${String(n).padStart(12, "0")}`,
   opaque: (n: number) => `Tenant~Part~File:${n}.end`,
 };
+
+/** What a sweep with no database says it left out. */
+const NO_SHARED_KEYS = "a request key two callers share, because nothing is put back after a write";
 
 /** `POST /files`, `GET /files/{key}` and `POST /emps`, with no database. */
 function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
@@ -157,7 +161,8 @@ type Leak =
   | "ungated rename"
   | "ungated delete"
   | "refused but written"
-  | "foreign update";
+  | "foreign update"
+  | "unscoped for an unknown tenant";
 
 /** `GET/POST /emps`, `GET/DELETE /emps/{id}`, `POST /emps/{id}/rename`. */
 function fakeApp(leak?: Leak): SweepHost {
@@ -213,7 +218,10 @@ function fakeApp(leak?: Leak): SweepHost {
     if (!rowId) {
       if (req.method === "GET") {
         const seen = [...emps.values()].filter(
-          (e) => leak === "unscoped list" || e.tenant_id === tenant,
+          (e) =>
+            leak === "unscoped list" ||
+            (leak === "unscoped for an unknown tenant" && !orgs.has(tenant)) ||
+            e.tenant_id === tenant,
         );
         return json(
           200,
@@ -301,6 +309,41 @@ function fakeApp(leak?: Leak): SweepHost {
   };
 }
 
+describe("what the sweep asks about gated rows", () => {
+  const asked = async (criterion: string, org = "", params = "()") =>
+    (
+      await facts(
+        MODEL.replace(
+          "policy { write Org requires currentUser.role == hr }",
+          `policy { write Org requires currentUser.role == hr  read Emp requires currentUser.role == hr }
+          criterion C${params} of Org = ${criterion}`,
+        ).replace("has crud { name: string }", `has crud { name: string  ${org} }`),
+      )
+    ).asks;
+  const ROW = "exists Emp as e where e.name == this.name && e.salary > 3";
+
+  it("the columns the two rows must share", async () => {
+    const equal = [{ asked: "name", about: "name" }];
+    expect(await asked(`name != "" && !(${ROW})`)).toEqual([
+      { asked: "Emp", about: "Org", equal, sent: [] },
+    ]);
+  });
+
+  it("the columns compared with what the caller sends", async () => {
+    const own = "exists Emp as e where p == e.name && e.salary > 3";
+    expect(await asked(own, "", "(p: string)")).toEqual([
+      { asked: "Emp", about: "Org", equal: [], sent: ["name"] },
+    ]);
+  });
+
+  it.each([
+    ["a row the author publishes", `exposed(${ROW})`, ""],
+    ["a row that decides which rows a caller has", ROW, `filter ${ROW}`],
+  ])("nothing about %s", async (_, criterion, org) => {
+    expect(await asked(criterion, org)).toEqual([]);
+  });
+});
+
 describe("the attack sweep", () => {
   it("finds nothing on an app that keeps every rule, and reaches every route", async () => {
     const r = await runSweep(await facts(), fakeApp());
@@ -308,7 +351,7 @@ describe("the attack sweep", () => {
     expect(r.notReached).toEqual([]);
     expect(r.unmarked).toEqual([]);
     expect(r.unlisted).toEqual(["GET /events"]);
-    expect(r.callers).toHaveLength(5);
+    expect(r.callers).toHaveLength(6);
   });
 
   const PLANTS: readonly [Leak, string][] = [
@@ -322,6 +365,7 @@ describe("the attack sweep", () => {
     ["ungated delete", "gate write Emp DELETE /emps/{id}"],
     ["refused but written", "gate write Emp POST /emps/{id}/rename"],
     ["foreign update", "tenancy write Emp POST /emps/{id}/rename"],
+    ["unscoped for an unknown tenant", "tenancy read Emp GET /emps"],
   ];
   for (const [leak, key] of PLANTS) {
     it(`finds a planted leak: ${leak}`, async () => {
@@ -350,8 +394,8 @@ describe("the attack sweep", () => {
   for (const [rule, keys] of ROW_RULES) {
     it(`finds a row rule nobody keeps: ${rule}`, async () => {
       const model = MODEL.replace("policy {", `policy {\n        ${rule}\n`).replace(
-        "Emp is tenantOwned {",
-        "Emp is tenantOwned, auditable {",
+        "Emp is tenantOwned, optimisticallyConcurrent {",
+        "Emp is tenantOwned, timestamped, attributed, optimisticallyConcurrent {",
       );
       const f = await facts(model);
       const r = await runSweep(f, fakeApp());
@@ -359,6 +403,100 @@ describe("the attack sweep", () => {
         expect.arrayContaining([...keys]),
       );
       expect(r.findings.filter((x) => x.rule !== "row" && x.rule !== "gate")).toEqual([]);
+    });
+  }
+
+  /** The app with a request-key store: a key is one caller's for a day, and a
+   *  repeat of it answers what the first request did. */
+  type KeyLeak = "a replay for anybody" | "a result kept by the key alone";
+  function keyedApp(leak?: KeyLeak): SweepHost {
+    const app = fakeApp();
+    let keys = new Map<string, Row>();
+    const results = new Map<string, SweepAnswer>();
+    return {
+      ...app,
+      async send(caller, req) {
+        const key = req.headers?.["idempotency-key"];
+        if (!key || !caller.claims) return app.send(caller, req);
+        const scope = JSON.stringify(caller.claims);
+        const held = keys.get(key);
+        if (held && Date.now() - Date.parse(String(held.created_at)) < 24 * 3_600_000) {
+          return held.scope === scope || leak === "a replay for anybody"
+            ? (held.answer as SweepAnswer)
+            : { status: 403, headers: {}, body: "" };
+        }
+        const by = leak === "a result kept by the key alone" ? key : `${key} ${scope}`;
+        const answer = results.get(by) ?? (await app.send(caller, req));
+        results.set(by, answer);
+        keys.set(key, { key, scope, created_at: new Date().toISOString(), answer });
+        return answer;
+      },
+      snapshot: async (asker) =>
+        new Map([...(await app.snapshot(asker)), ["work._idempotency_key", new Map(keys)]]),
+      db: {
+        ...app.db!,
+        async restore(to) {
+          keys = new Map(to.get("work._idempotency_key"));
+          await app.db!.restore(to);
+        },
+      },
+    };
+  }
+
+  it("finds nothing where a request key is one caller's", async () => {
+    expect((await runSweep(await facts(), keyedApp())).findings).toEqual([]);
+  });
+
+  it.each([
+    "a replay for anybody",
+    "a result kept by the key alone",
+  ] as const)("finds what a request key opens to another caller: %s", async (leak) => {
+    const r = await runSweep(await facts(), keyedApp(leak));
+    expect(r.findings.map(findingKey)).toEqual(["tenancy read Emp POST /emps"]);
+  });
+
+  /** The app with a trail of its rows, which `auditor` may read. */
+  const TRAIL_MODEL = MODEL.replace("roles { hr staff }", "roles { hr staff auditor }")
+    .replace("Emp is tenantOwned", "Emp is changeAudited, tenantOwned")
+    .replace(
+      "policy { write Org",
+      "policy { read AuditEntry requires currentUser.role == auditor  write Org",
+    );
+  type TrailLeak = "open to everyone" | "a masked field beside it" | "another tenant's";
+  function trailApp(leak?: TrailLeak): SweepHost {
+    const app = fakeApp();
+    return {
+      ...app,
+      openapi: { paths: { ...app.openapi.paths, "/trail": { get: {} } } } as OpenApiDoc,
+      async send(caller, req) {
+        if (req.path !== "/trail" || !caller.claims) return app.send(caller, req);
+        if (caller.claims.role !== "auditor" && leak !== "open to everyone")
+          return { status: 403, headers: {}, body: "" };
+        const rows = [...(await app.snapshot({} as never)).get("work.emps")!.values()]
+          .filter((e) => leak === "another tenant's" || e.tenant_id === caller.claims!.tenantId)
+          .map((e) => ({
+            changes: [{ field: "salary", before: null, after: e.salary }],
+            ...(leak === "a masked field beside it" ? { salary: e.salary } : {}),
+          }));
+        return { status: 200, headers: {}, body: JSON.stringify(rows) };
+      },
+    };
+  }
+
+  it("lets whoever may read the trail read a masked value as recorded", async () => {
+    const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp());
+    expect(findings).toEqual([]);
+  });
+
+  for (const [leak, rule] of [
+    ["open to everyone", "mask"],
+    ["a masked field beside it", "mask"],
+    ["another tenant's", "tenancy"],
+  ] as const) {
+    it(`finds a planted leak of the trail: ${leak}`, async () => {
+      const { findings } = await runSweep(await facts(TRAIL_MODEL), trailApp(leak));
+      expect(findings.map((f) => f.route)).toContain("GET /trail");
+      expect(findings.map((f) => f.rule)).toContain(rule);
     });
   }
 
@@ -427,7 +565,7 @@ describe("the attack sweep", () => {
         const r = await runSweep(await facts(FILE_MODEL), fakeFiles(leak, keyOf));
         expect(r.findings.map(findingKey)).toEqual(keys);
         expect(r.notReached).toEqual([]);
-        expect(r.notJudged).toEqual([]);
+        expect(r.notJudged).toEqual([NO_SHARED_KEYS]);
         expect(r.unlisted).toEqual(["GET /files/{key}"]);
       });
     }
@@ -440,10 +578,10 @@ describe("the attack sweep", () => {
         user { id: string  permissions: string[] }
         subdomain D {
           permissions { manage }
-          context C {
+          context C has handlers {
             event Done { at: datetime }
-            aggregate Log { n: int  create(n: int) requires currentUser.isSystem { n := n } }
-            aggregate Kept { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
+            aggregate Log is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.isSystem { n := n } }
+            aggregate Kept is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }
             command Write { n: int }
             commandHandler DoWrite(c: Write) { let l = Log.create(n: c.n) }
             command Relay { n: int }
@@ -476,6 +614,7 @@ describe("the attack sweep", () => {
     const r = await runSweep(await facts(FILE_MODEL), fakeFiles("no upload"));
     expect(r.notJudged).toEqual([
       "POST /emps /scan: the server took no upload, so no file is asked for",
+      NO_SHARED_KEYS,
     ]);
   });
 
@@ -598,15 +737,18 @@ describe("the attack sweep", () => {
   // The booted run fails on a finding outside the list and on an entry that no
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
-  it("the known-leaks list may only shrink, and every leak in it names its issue", () => {
-    const known = JSON.parse(readFileSync(join(BEHAVIORAL, "known-leaks.json"), "utf8")) as {
+  it.each([
+    { list: "known-leaks.json", leaks: 0, declared: 27 },
+    { list: "known-leaks.mikroorm.json", leaks: 0, declared: 19 },
+  ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
+    const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
       leaks: { app: string; finding: string; issue: string }[];
       declared: { app: string; finding: string; why: string }[];
       refused: { model: string; code: string }[];
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(0);
-    expect(known.declared.length).toBe(8);
+    expect(known.leaks.length).toBe(ceiling.leaks);
+    expect(known.declared.length).toBe(ceiling.declared);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);

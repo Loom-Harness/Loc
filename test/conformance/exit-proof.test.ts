@@ -10,7 +10,7 @@
 // gate again, and restores the file.
 //
 // The second model (`member-model.ts`) proves the member probes: on a
-// membership tenancy the gate founds each org, the founder invites the
+// membership tenancy the gate founds each tenant, the founder invites the
 // principals, and the gates that read the membership row are probed.
 //
 // Opt-in: it needs a Postgres the generated server can migrate and network

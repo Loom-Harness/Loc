@@ -1,0 +1,109 @@
+// A query-time projection read over ANOTHER read model's stored row: a folded
+// projection (`RecentRatings` over `RatingBoard`) and a workflow's instances
+// (`OpenReviews` over `Review`).  Neither source has a repository, so the read
+// takes the row as the store holds it, where a `decimal` and a `money` are text
+// and a `datetime` is a date object.  Each has to leave in the form the
+// projection declares: a number, a fixed-scale string, an ISO string.
+//
+// `RatingBoard` starts empty for a field no event has written yet, so
+// `RecentRatings` also answers an optional enum and date as null.
+system StoredRows {
+  subdomain Shop {
+    context Shop has handlers {
+      enum Verdict { Good Bad }
+
+      aggregate Product has crud {
+        name: string
+        operation rate(score: decimal, fee: money) { emit Rated { product: id, score: score, fee: fee, at: now() } }
+        operation judge() { emit Judged { product: id, verdict: Good } }
+      }
+
+      event Rated { product: Product id, score: decimal, fee: money, at: datetime }
+      event Judged { product: Product id, verdict: Verdict }
+
+      projection RatingBoard keyed by product {
+        product: Product id
+        score: decimal
+        fee: money
+        verdict: Verdict?
+        at: datetime?
+        on(e: Rated) { score := e.score  fee := e.fee  at := e.at }
+        on(e: Judged) { verdict := e.verdict }
+      }
+
+      projection RecentRatings {
+        product: Product id
+        score: decimal
+        fee: money
+        verdict: Verdict?
+        rated: datetime?
+        from RatingBoard as b
+        select product = b.product, score = b.score, fee = b.fee, verdict = b.verdict, rated = b.at
+      }
+
+      workflow Review {
+        product: Product id
+        verdict: Verdict?
+        opened: datetime
+        rounds: int
+        create(e: Rated) by e.product { opened := e.at  rounds := 1 }
+        on(e: Judged) by e.product { verdict := e.verdict }
+      }
+
+      projection OpenReviews {
+        product: Product id
+        verdict: Verdict?
+        opened: datetime
+        rounds: int
+        from Review as r
+        select product = r.product, verdict = r.verdict, opened = r.opened, rounds = r.rounds
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a read over a stored row answers each field in its declared form" against d {
+    let p = ShopApi.createProduct(name: "Lamp")
+    ShopApi.rateProduct(id: p.id, score: 4.5, fee: money("2.50"))
+    let first = ShopApi.listRecentRatings().items.first()
+    expect(first.product).toBe(p.id)
+    expect(first.score).toBe(4.5)
+    expect(first.fee).toBe("2.5000")
+    expect(first.verdict).toBeNull()
+    expect(first.rated).not.toBeNull()
+    let opened = ShopApi.listOpenReviews().items.first()
+    expect(opened.verdict).toBeNull()
+    expect(opened.rounds).toBe(1)
+    ShopApi.judgeProduct(id: p.id)
+    expect(ShopApi.listRecentRatings().items.first().verdict).toBe(Good)
+    expect(ShopApi.listOpenReviews().items.first().verdict).toBe(Good)
+
+    expect(ShopApi.listRatingBoard().items.count()).toBe(1)
+    expect(ShopApi.getRatingBoard(key: p.id).score).toBe(4.5)
+    expect(ShopApi.listReviewInstances().items.count()).toBe(1)
+    expect(ShopApi.getReviewInstance(id: p.id).verdict).toBe(Good)
+    ShopApi.updateProduct(id: p.id, name: "Desk lamp")
+    expect(ShopApi.getProductById(id: p.id).name).toBe("Desk lamp")
+    expect(ShopApi.listProducts().total).toBe(1)
+    ShopApi.destroyProduct(id: p.id)
+    expect(ShopApi.getProductById(id: p.id)).toThrow(404)
+    expect(ShopApi.listRecentRatings().items.count()).toBe(1)
+  }
+}
+
+language Domain {
+  term Product { plural: Products }
+  term RatingBoard { plural: RatingBoards }
+  term RecentRatings { plural: RecentRatings }
+  term Review { plural: Reviews }
+  term OpenReviews { plural: OpenReviews }
+}

@@ -147,7 +147,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
       type: "json",
       optional: false,
       column: "payload",
-      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit",
+      doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it)",
       // The delivery row's origin snapshot (`DELIVERY_ENVELOPE.originKey`):
       // the relay's, not the event's.
       hiddenKeys: ["__origin"],
@@ -196,7 +196,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
 };
 
 /** The audit store: one row per audit line — a change to a row, a read of one,
- *  a disclosure of one — in the context's own `audit_entries` table.  Rows are
+ *  a disclosure of one, an entry into another tenant — in the context's own `audit_entries` table.  Rows are
  *  written once (`appendOnly`) and by the machinery only.  `before`, `after`
  *  and `actor` are the wire JSON the line recorded; `fields` is the list of
  *  changed field names. */
@@ -205,7 +205,13 @@ export const AUDIT_STORE: BuiltinAggregate = {
   repository: AUDIT_ENTRIES,
   response: AUDIT_ENTRY_RESPONSE,
   seenBy: "a context that names `AuditEntry` or `AuditEntries`",
-  store: { kind: "context", indexes: [["targetType", "targetId"]] },
+  store: {
+    kind: "context",
+    indexes: [
+      ["targetType", "targetId"],
+      ["subjectType", "subjectId"],
+    ],
+  },
   capabilities: ["appendOnly"],
   fields: [
     {
@@ -214,7 +220,7 @@ export const AUDIT_STORE: BuiltinAggregate = {
       enumName: AUDIT_KIND,
       optional: false,
       column: "kind",
-      doc: "what the line records: a change, a read or a disclosure",
+      doc: "what the line records: a change, a read, a disclosure or an override",
     },
     {
       name: "targetType",
@@ -263,7 +269,21 @@ export const AUDIT_STORE: BuiltinAggregate = {
       type: "json",
       optional: true,
       column: "fields",
-      doc: "the names of the fields the change touched, as a JSON list",
+      doc: "the names of the fields the change touched, or the read served, as a JSON list",
+    },
+    {
+      name: "subjectType",
+      type: "string",
+      optional: true,
+      column: "subject_type",
+      doc: "the aggregate of the row whose data was disclosed; on a disclosure only",
+    },
+    {
+      name: "subjectId",
+      type: "string",
+      optional: true,
+      column: "subject_id",
+      doc: "the row whose data was disclosed; on a disclosure only",
     },
     {
       name: "actor",
@@ -273,11 +293,18 @@ export const AUDIT_STORE: BuiltinAggregate = {
       doc: "the principal as recorded at command time",
     },
     {
-      name: "operatingOrg",
+      name: "operatingTenant",
       type: "string",
       optional: true,
-      column: "operating_org",
-      doc: "the org the actor operated in",
+      column: "operating_tenant",
+      doc: "the tenant the actor operated in",
+    },
+    {
+      name: "correlationId",
+      type: "string",
+      optional: true,
+      column: "correlation_id",
+      doc: "the request the line was written in, as the logs name it",
     },
     {
       name: "at",
@@ -290,8 +317,8 @@ export const AUDIT_STORE: BuiltinAggregate = {
   operations: [],
 };
 
-/** The access record: what a switch of the operating org into an org other
- *  than the caller's home org leaves behind, in the operating org's own
+/** The access record: what a switch of the operating tenant into a tenant other
+ *  than the caller's home tenant leaves behind, in the operating tenant's own
  *  `access_records` table.  One row per actor, reason and UTC day: the switch
  *  gate inserts the day's first row and moves `lastSeen` and `count` on every
  *  repeat. */
@@ -300,7 +327,7 @@ export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
   repository: ACCESS_RECORDS,
   response: ACCESS_RECORD_RESPONSE,
   seenBy:
-    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org",
+    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant",
   store: { kind: "context", indexes: [["actor", "reason"]] },
   capabilities: [],
   fields: [
@@ -360,6 +387,16 @@ export function runtimeTableStore(
   return store?.kind === "outbox" ? store : undefined;
 }
 
+/** The field of `agg` that holds a stored event's wire (a dead letter's
+ *  `payload`): what it answers is the event's fields, not one value. */
+export function storedEventField(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): string | undefined {
+  if (!keepsRowsInRuntimeTable(agg)) return undefined;
+  return builtinAggregate(agg.name)?.fields.find((f) => f.type === "json")?.name;
+}
+
 /** Whether `agg` keeps its rows in a runtime table (a built-in over the
  *  outbox): it derives no table of its own.  The migration builder and the
  *  persisted-table check both ask this, so they list the same tables. */
@@ -382,4 +419,16 @@ export function builtinDescriptor(name: string): BuiltinAggregate {
   const b = builtinAggregate(name);
   if (!b) throw new Error(`'${name}' is marked built-in but no built-in aggregate is named so`);
   return b;
+}
+
+/** The indexes a built-in aggregate with a table of its own declares, as the
+ *  manual indexes of an authored one: the migration creates them and an ORM
+ *  schema declares them. */
+export function builtinIndexesOf(agg: {
+  readonly name: string;
+  readonly builtin?: unknown;
+}): { entity: string; columns: readonly string[] }[] {
+  const store = agg.builtin ? builtinAggregate(agg.name)?.store : undefined;
+  if (store?.kind !== "context") return [];
+  return store.indexes.map((columns) => ({ entity: agg.name, columns }));
 }

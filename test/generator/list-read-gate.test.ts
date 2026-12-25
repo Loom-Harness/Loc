@@ -72,7 +72,7 @@ const BACKENDS = [
     file: "Queries/AllHandler.cs",
     guard: (): string =>
       'if (!(currentUser.Role == "admin")) throw new ForbiddenException("Forbidden: find all");',
-    read: "_repo.",
+    read: "_orders.",
   },
   {
     name: "java",

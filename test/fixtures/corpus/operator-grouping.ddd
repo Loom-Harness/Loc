@@ -23,7 +23,7 @@
 system OperatorGrouping {
   subdomain Ops {
     context Ops has handlers {
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         a: int
         b: int
         c: bool
@@ -66,29 +66,29 @@ system OperatorGrouping {
   }
 
   test e2e "operator grouping survives every synthesized operator node" against d {
-    let t = api.things.create({ a: 1, b: 2, c: true, d: false })
-    let read = api.things.getById(t)
+    let t = OpsApi.createThing(a: 1, b: 2, c: true, d: false)
+    let read = OpsApi.getThingById(id: t.id)
     expect(read.chained).toBe(true)
     expect(read.equalChain).toBe(true)
 
     // The list route serializes the same derived values a second time.
-    let all = api.things.all()
+    let all = OpsApi.listThings()
     expect(all.items.length).toBe(1)
 
     // Re-derived after a write: (3 < 2) == false and (3 == 2) == false.
-    api.things.update(t, { a: 3, b: 2, c: false, d: false })
-    let updated = api.things.getById(t)
+    OpsApi.updateThing(id: t.id, a: 3, b: 2, c: false, d: false)
+    let updated = OpsApi.getThingById(id: t.id)
     expect(updated.chained).toBe(true)
     expect(updated.equalChain).toBe(true)
 
-    let spare = api.things.create({ a: 0, b: 0, c: false, d: false })
-    api.things.destroy(spare)
+    let spare = OpsApi.createThing(a: 0, b: 0, c: false, d: false)
+    OpsApi.destroyThing(id: spare.id)
 
-    api.tally.run({ thingId: t.id })
-    let tally = api.tally.instance(t)
+    OpsApi.startTally(thingId: t.id)
+    let tally = OpsApi.getTallyInstance(id: t.id)
     expect(tally.attempts).toBe(8)
     expect(tally.bonus).toBe(-4)
-    expect(api.tally.instances().count()).toBe(1)
+    expect(OpsApi.listTallyInstances().items.count()).toBe(1)
   }
 }
 

@@ -41,7 +41,7 @@
 system DecimalExact {
   subdomain Lab {
     context Lab has handlers {
-      aggregate Sample {
+      aggregate Sample is optimisticallyConcurrent {
         a: decimal
         b: decimal
         c: decimal
@@ -120,31 +120,6 @@ system DecimalExact {
     dataSources: [labState]
     serves: LabApi
     port: 4000
-  }
-
-  test e2e "decimal arithmetic is exact on the wire and in storage" against d {
-    let s = api.samples.create({ a: 0.1, b: 0.2, c: 1.1, d: 0.3, tie: 1.015, total: 0.1 })
-    let read = api.samples.getById(s)
-    expect(read.sum).toBe(0.3)
-    expect(read.cube).toBe(1.331)
-    expect(read.ratio).toBe(3)
-    expect(read.mixed).toBe(0.6)
-    expect(read.thirds).toBe(0.1)
-    expect(read.rounded).toBe(1.02)
-
-    // The list route runs the collection serializer over the same derived
-    // values — its golden entry carries every row above a second time.
-    let all = api.samples.all()
-    expect(all.items.length).toBe(1)
-
-    // An operation's computed value is WRITTEN to a stored column and read
-    // back — the storage half of the ruling.
-    api.samples.accumulate(s, { x: 0.2 })
-    api.samples.addPart(s, { w: 0.1 })
-    api.samples.addPart(s, { w: 0.2 })
-    let after = api.samples.getById(s)
-    expect(after.total).toBe(0.3)
-    expect(after.partsWeight).toBe(0.3)
   }
 }
 language Domain {

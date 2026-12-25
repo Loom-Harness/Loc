@@ -5,8 +5,8 @@ system RW {
       enum Kind { case, plain }
       valueObject Span { double: int  char: string }
       event Switched { case: string  do: int }
-      aggregate Owner has crud { label: string }
-      aggregate Ticket has crud {
+      aggregate Owner is optimisticallyConcurrent, has crud { label: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         case: string
         do: int
         final: bool

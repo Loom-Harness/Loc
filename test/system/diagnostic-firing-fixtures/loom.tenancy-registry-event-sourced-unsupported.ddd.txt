@@ -1,0 +1,7 @@
+system T {
+  user { id: string  tenantId: string }
+  subdomain R { tenancy using Org context Reg has handlers {
+    aggregate Org persistedAs: eventLog { name: string  apply(e: OrgOpened) { name := e.name } }
+    event OrgOpened { a: Org id, name: string }
+  } }
+}

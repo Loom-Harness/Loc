@@ -126,8 +126,8 @@ const EXPECTED: Record<
     port: 4105,
     exts: ["_controller.ex"],
     needles: [
-      "fk_error in Ecto.ConstraintError",
-      "fk_error.type == :foreign_key",
+      "error in Ecto.ConstraintError",
+      "error.type == :foreign_key",
       '"Project is still referenced and cannot be deleted."',
     ],
   },
@@ -174,7 +174,7 @@ describe("a still-referenced delete resolves to ReferencedInUse on all five back
 system Plain {
   subdomain M {
     context C has handlers {
-      aggregate Note has crud { body: string }
+      aggregate Note is optimisticallyConcurrent, has crud { body: string }
     }
   }
   api PlainApi has routes(of: M)

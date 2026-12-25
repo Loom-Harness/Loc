@@ -28,6 +28,7 @@
 // systems that appear in a shared behavioural system.
 
 import { describe, expect, it } from "vitest";
+import { calledText } from "../_helpers/called-files.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -116,7 +117,7 @@ const DISALLOWED_DETAIL_EMBEDDED = JSON.stringify(DISALLOWED_DETAIL).slice(1, -1
 
 async function emit(platform: string): Promise<string> {
   const files = await generateSystemFiles(SOURCE(platform));
-  return [...files.values()].join("\n");
+  return calledText(files);
 }
 
 describe("RS-15 — domain-floor denials are 422 with an occurrence-specific detail", () => {
@@ -226,7 +227,7 @@ describe("RS-15 — the raise path carries the rule text too (M-T6.20 path 2)", 
   for (const platform of ["node", "dotnet", "java", "python", "elixir"]) {
     it(`${platform}: a function precondition's rule text reaches the thrown fault`, async () => {
       const files = await generateSystemFiles(RAISE_SOURCE(platform));
-      const out = [...files.values()].join("\n");
+      const out = calledText(files);
       expect(out).toContain(FUNCTION_AUTHORED_DETAIL);
       expect(out, "derived detail emitted despite an rule text").not.toContain(
         "Precondition failed: amount > 0",
@@ -265,7 +266,7 @@ system Denials3 {
       workflow move {
         create(fromOrder: Order id, toOrder: Order id) {
           precondition moveSameOrder: fromOrder != toOrder
-          send BumpOrderCommand { id: fromOrder }
+          send BumpOrder { id: fromOrder }
         }
       }
 
@@ -291,7 +292,7 @@ system Denials3 {
 /** The coded domain-error surface each backend emits only when the
  *  domain-floor gate is on. */
 const CODED_ERROR_SURFACE: Record<string, string> = {
-  node: 'constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: Record<string, unknown>, problemCode: string = "problem.domain-floor")',
+  node: 'constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: ProblemParams, problemCode: string = "problem.domain-floor")',
   dotnet: "public string? RuleCode { get; }",
   java: "public DomainException(String message, Kind kind, String ruleCode, String pointer)",
   python: "        code: str | None = None,",
@@ -315,7 +316,7 @@ describe("B-02 — a workflow / commandHandler precondition keeps its rule text"
   for (const platform of ["node", "dotnet", "java", "python", "elixir"]) {
     it(`${platform}: authored detail + msg code at the throw, and a catalog entry`, async () => {
       const files = await generateSystemFiles(ORCHESTRATION_SOURCE(platform));
-      const out = [...files.values()].join("\n");
+      const out = calledText(files);
       const catalog = [...files.entries()].find(([p]) => p.endsWith("contracts/messages.en.json"));
       expect(catalog, "no contracts/messages.en.json emitted").toBeDefined();
       for (const c of cases) {

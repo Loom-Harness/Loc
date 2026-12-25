@@ -22,13 +22,13 @@ function findAggregate(model: Model, name: string): Aggregate {
   throw new Error(`aggregate ${name} not found`);
 }
 
-describe("auditable stdlib macro", () => {
+describe("audit-column capabilities", () => {
   it("adds 4 audit fields to the aggregate", async () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order is auditable {
+            aggregate Order is timestamped, attributed, optimisticallyConcurrent {
               subject: string
             }
           }
@@ -43,7 +43,7 @@ describe("auditable stdlib macro", () => {
     );
   });
 
-  it("`is auditable` (capability) adds both create + update stamps to the aggregate", async () => {
+  it("`is timestamped, attributed` (capability) adds both create + update stamps to the aggregate", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability collapses
     // the former `auditable` (fields) + `audit` (stamps) macro pair, so the
     // stamps are spliced directly onto the aggregate (co-located), not the
@@ -52,7 +52,7 @@ describe("auditable stdlib macro", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order is auditable {
+            aggregate Order is timestamped, attributed, optimisticallyConcurrent {
               subject: string
             }
           }
@@ -61,16 +61,21 @@ describe("auditable stdlib macro", () => {
     );
     const agg = findAggregate(model, "Order");
     const stamps = (agg.members ?? []).filter((m) => m.$type === "StampDecl");
-    expect(stamps.length).toBe(2);
-    expect(stamps.flatMap((m) => (m as any).events).sort()).toEqual(["onCreate", "onUpdate"]);
+    expect(stamps.length).toBe(4);
+    expect(stamps.flatMap((m) => (m as any).events).sort()).toEqual([
+      "onCreate",
+      "onCreate",
+      "onUpdate",
+      "onUpdate",
+    ]);
   });
 
-  it("composes auditable + softDeletable (capabilities) with softDelete (ops macro)", async () => {
+  it("composes timestamped, attributed + softDeletable (capabilities) with softDelete (ops macro)", async () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order is auditable, softDeletable has softDelete {
+            aggregate Order is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
               subject: string
             }
           }
@@ -96,7 +101,7 @@ describe("auditable stdlib macro", () => {
     const opNames = (agg.members ?? []).filter(isOperation).map((o) => o.name);
     expect(opNames).toEqual(expect.arrayContaining(["softDelete", "restore"]));
     const aggStamps = (agg.members ?? []).filter((m) => m.$type === "StampDecl");
-    expect(aggStamps.length).toBe(2);
+    expect(aggStamps.length).toBe(4);
     const aggFilters = (agg.members ?? []).filter((m) => m.$type === "FilterDecl");
     expect(aggFilters.length).toBe(1);
   });
@@ -107,7 +112,7 @@ describe("softDeletable — fixed field names", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Doc is softDeletable {
+          aggregate Doc is softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -125,7 +130,7 @@ describe("macro expander diagnostics", () => {
     const { errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has nonexistent {
+          aggregate Order is optimisticallyConcurrent, has nonexistent {
             subject: string
           }
         }}
@@ -161,7 +166,7 @@ describe("override-by-name", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent {
             createdAt: datetime
             subject: string
           }

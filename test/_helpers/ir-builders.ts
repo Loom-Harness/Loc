@@ -125,7 +125,6 @@ export const deployableIR = (over: Partial<DeployableIR> = {}): DeployableIR => 
   channelSourceNames: [],
   hostedUiNames: [],
   serves: [],
-  uiBindings: [],
   origins: [],
   port: 3000,
   ...over,
@@ -144,5 +143,7 @@ export const systemIR = (over: Partial<SystemIR> = {}): SystemIR => ({
   dataSources: [],
   channelSources: [],
   timerSources: [],
+  tenancies: over.tenancy ? [over.tenancy] : [],
+  tenancy: undefined,
   ...over,
 });

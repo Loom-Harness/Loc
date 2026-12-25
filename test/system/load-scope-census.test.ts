@@ -1,34 +1,25 @@
 // Load-scope census: the row scope a body's by-id load reads through is ONE
 // plan fact, `byIdLoadScope` (`src/ir/plan/load-scope.ts`).
 //
-// A query handler's `let o = Repo.get(id)` reads through the read scope, as the
-// derived by-id route does; a body that may write loads through the write
-// scope.  The Hono workflow-statement target renders every handler, workflow
+// A `let o = Repo.get(id)` whose row the body only reads goes through the read
+// scope, as the derived by-id route does; one whose row the body changes goes
+// through the write scope.  The Hono workflow-statement target renders every handler, workflow
 // and reaction body, so each of its construction sites hands it the scope the
 // plan answers for that body — never a literal, which is a body choosing its
-// own scope.  A site that passes `"write"` for a query handler answers 404 for
+// own scope.  A site that passes `"write"` for a row the body reads answers 404 for
 // a row the derived route serves (`policy-row-rules-scaffolded`).
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const SCANNED = ["src/generator", "src/platform"];
 const TARGET = "honoWorkflowStmtTarget";
 /** The target's load-scope parameter, counted from zero. */
 const LOAD_SCOPE_ARG = 3;
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with line and block comments blanked, so prose naming the
  *  target is not a call of it. */
@@ -66,7 +57,7 @@ interface Site {
   readonly loadScope: string | undefined;
 }
 
-const SITES: Site[] = SCANNED.flatMap(sourceFiles).flatMap((file) => {
+const SITES: Site[] = SCANNED.flatMap(liveSourceFiles).flatMap((file) => {
   const src = code(file);
   const out: Site[] = [];
   const call = new RegExp(`(?<!function )\\b${TARGET}\\s*\\(`, "g");
@@ -88,7 +79,7 @@ describe("load-scope census: a body's by-id load scope comes from byIdLoadScope"
     );
     expect(
       offenders,
-      "pass `byIdLoadScope(<body kind>)` (src/ir/plan/load-scope.ts) as the target's load scope",
+      "pass `byIdLoadScope(<body>, ctx)` (src/ir/plan/load-scope.ts) as the target's load scope",
     ).toEqual([]);
   });
 });

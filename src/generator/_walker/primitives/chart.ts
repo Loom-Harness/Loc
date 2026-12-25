@@ -33,7 +33,10 @@
 // (`loom.chart-of-not-grouped` / `-kind-invalid` / `-accessor-not-field`)
 // make the fallbacks below unreachable from valid input.
 
+import { PAGED_MAX_PAGE_SIZE } from "../../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { routedProjectionName } from "../../../ir/util/projection-read.js";
+import { isPagedQuery } from "../paged-query.js";
 import { addImport } from "../render-primitive.js";
 import { lambdaArg, namedArgValue, stringNamed } from "../shared/args.js";
 import type { ChartDataSpec } from "../target.js";
@@ -76,14 +79,24 @@ const BAR_ONLY_COMPONENTS: ReadonlySet<string> = new Set(["BarChart", "Bar"]);
  *  `dataset` element type even when the plotted series is clean (the second
  *  chart on a page hit exactly that).  Projecting also keeps the emitted data
  *  to what the chart actually reads. */
-function jsChartData({ queryExpr, dataKey, seriesField }: ChartDataSpec): string {
+function jsChartData({ rowsExpr, dataKey, seriesField }: ChartDataSpec): string {
   const seriesCoerced = `${seriesField}: Number(r.${seriesField})`;
   // A chart keyed and seriesed on the SAME field would repeat the key in the
   // object literal — a duplicate-key lint failure in the generated project —
   // so the coerced one stands alone.
   const rowLiteral =
     dataKey === seriesField ? seriesCoerced : `${dataKey}: r.${dataKey}, ${seriesCoerced}`;
-  return `(${queryExpr}.data ?? []).map((r) => ({ ${rowLiteral} }))`;
+  return `(${rowsExpr}).map((r) => ({ ${rowLiteral} }))`;
+}
+
+/** `of` asking for the largest page a route answers, where it reads a page and
+ *  names no size: a chart has no pager, so it plots what one read brings. */
+function wholePage(of: ExprIR, ctx: WalkContext): ExprIR {
+  if (of.kind !== "call" || !isPagedQuery(of, ctx)) return of;
+  const names = of.argNames ?? of.args.map(() => undefined);
+  if (names.includes("pageSize")) return of;
+  const size: ExprIR = { kind: "literal", lit: "int", value: String(PAGED_MAX_PAGE_SIZE) };
+  return { ...of, args: [...of.args, size], argNames: [...names, "pageSize"] };
 }
 
 export function emitChart(
@@ -104,7 +117,10 @@ export function emitChart(
   // loading/empty arms — and the LIST response is undefined until the read
   // resolves.
   const ofArg = namedArgValue(call, "of");
-  const queryExpr = ofArg ? emitExpr(ofArg, ctx) : "undefined";
+  const read = ofArg && wholePage(ofArg, ctx);
+  const queryExpr = read ? emitExpr(read, ctx) : "undefined";
+  const rowsExpr =
+    read && isPagedQuery(read, ctx) ? `${queryExpr}.data?.items ?? []` : `${queryExpr}.data ?? []`;
 
   // `x:`/`y:` unwrap to accessor field strings (`r => r.status` → "status") —
   // the same simple-accessor rule as a DataGrid `Column`, and the shape the
@@ -125,6 +141,7 @@ export function emitChart(
   // stays byte-identical.
   const dataExpr = (ctx.target.renderChartData ?? jsChartData)({
     queryExpr,
+    rowsExpr,
     dataKey,
     seriesField,
   });
@@ -132,7 +149,8 @@ export function emitChart(
   // A chart is an image of data (a11y contract `role="img"` + `needsName`), so
   // the wrapper carries a derived accessible name — the projection + series,
   // mirroring DataGrid's hand-authored aria-labels.
-  const projName = ofArg?.kind === "member" ? ofArg.member : "projection";
+  const projName =
+    ofArg?.kind === "member" ? ofArg.member : (routedProjectionName(ofArg) ?? "projection");
   const ariaLabel = `${isLine ? "Line" : "Bar"} chart of ${projName}: ${seriesField} by ${dataKey}`;
 
   // The pack manifest declares BOTH kinds' components for `primitive-chart`
@@ -171,7 +189,7 @@ export function emitChart(
     hasIntegerAxis: ctx.target.renderChartData === undefined,
     integerAxisExpr:
       ctx.target.renderChartData === undefined
-        ? `(${queryExpr}.data ?? []).every((r) => Number.isInteger(Number(r.${seriesField})))`
+        ? `(${rowsExpr}).every((r) => Number.isInteger(Number(r.${seriesField})))`
         : undefined,
     testidAttr: testidAttr(call, ctx),
   });

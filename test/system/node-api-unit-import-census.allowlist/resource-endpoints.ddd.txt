@@ -1,0 +1,7 @@
+resource-endpoints.ddd d/a/invoice.routes.ts repository billing/invoice.repository
+resource-endpoints.ddd d/a/order.routes.ts repository sales/order.repository
+resource-endpoints.ddd d/a/routes.ts host-schema host/schema
+resource-endpoints.ddd d/a/routes.ts repository billing/invoice.repository
+resource-endpoints.ddd d/a/routes.ts repository sales/order.repository
+resource-endpoints.ddd d/a/routes.ts repository support/ticket.repository
+resource-endpoints.ddd d/a/ticket.routes.ts repository support/ticket.repository

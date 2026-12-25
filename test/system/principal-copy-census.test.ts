@@ -3,7 +3,7 @@
 // fixed shape, and no live emitter spells one of its own.
 //
 // What it checks, and why each is the strongest available tier:
-//   1. The copy's field list is spelled only by the plan: `homeOrg` — the one
+//   1. The copy's field list is spelled only by the plan: `homeTenant` — the one
 //      copy field no principal carries — appears nowhere else under `src/`
 //      except the node auth middleware's own local of that name.  An emitter
 //      that hand-built the copy would have to spell it.
@@ -32,13 +32,13 @@ function tsFiles(dir: string): string[] {
   });
 }
 
-/** Files allowed to spell `homeOrg`, each with why. */
-const HOME_ORG_SPELLERS: Record<string, string> = {
+/** Files allowed to spell `homeTenant`, each with why. */
+const HOME_TENANT_SPELLERS: Record<string, string> = {
   "ir/plan/principal-copy.ts": "the fact itself",
   "platform/hono/shared/auth-emit.ts":
     "the switch gate's local for the caller's home org (no copy is built there)",
-  "generator/java/emit/auth.ts": "the frozen switch gate's local for the home org",
-  "generator/dotnet/auth-emit.ts": "the frozen switch gate's local for the home org",
+  "platform/hono/shared/auth-callers.ts":
+    "a cause's home org, read off the stored copy to ask the registry again (no copy is built there)",
   "generator/typescript/emit/history-actors.ts":
     "the history read's lookup of a stored copy's home org (no copy is built there)",
 };
@@ -50,19 +50,19 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == admin }
-      aggregate Note audited is tenantOwned, auditable {
+      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         create(body: string) { body := body }
         operation file() { emit NoteFiled { note: id } }
         destroy { }
       }
       event NoteFiled is tenantOwned { note: Note id }
-      aggregate Receipt is tenantOwned has crud { n: int }
+      aggregate Receipt is tenantOwned, optimisticallyConcurrent has crud { n: int }
       workflow ack {
         note: Note id
-        create(e: NoteFiled) by e.note { send CreateReceiptCommand { n: 1 } }
+        create(e: NoteFiled) by e.note { send CreateReceipt { n: 1 } }
       }
     }
   }
@@ -78,9 +78,9 @@ describe("principalCopy census", () => {
     const files = tsFiles(SRC_DIR);
     expectReach("src/ TypeScript files", files.length, 1000);
     const spellers = files
-      .filter((f) => /\bhomeOrg\b/.test(fs.readFileSync(f, "utf8")))
+      .filter((f) => /\bhomeTenant\b/.test(fs.readFileSync(f, "utf8")))
       .map((f) => path.relative(SRC_DIR, f).split(path.sep).join("/"));
-    expect(spellers.sort()).toEqual(Object.keys(HOME_ORG_SPELLERS).sort());
+    expect(spellers.sort()).toEqual(Object.keys(HOME_TENANT_SPELLERS).sort());
   });
 
   it("renders the plan's copy on node, and the actor and the origin read it", async () => {
@@ -91,25 +91,8 @@ describe("principalCopy census", () => {
       [...m[1]!.matchAll(/^\s*(\w+):/gm)].map((k) => k[1]),
     );
     expect(objects).toEqual([[...PRINCIPAL_COPY_FIELDS], [...PRINCIPAL_COPY_FIELDS]]);
-    expect(files.get("api/platform/audit/actor.ts")).toMatch(/principalCopy\(user\)/);
     expect(files.get("api/platform/auth/middleware.ts")).toMatch(/actor: principalCopy\(/);
-    for (const p of ["api/platform/auth/principal-copy.ts", "api/platform/audit/actor.ts"])
+    for (const p of ["api/platform/auth/principal-copy.ts"])
       expect(files.get(p), p).not.toMatch(/nickname/);
-  });
-
-  // Wiring no booted tier observes: `tenant_id` / `operating_org` are not on
-  // any wire, so this pins that every node audit insert fills both (ruling 249).
-  it("fills tenant_id and operating_org on every node audit insert", async () => {
-    const files = await generateSystemFiles(MODEL);
-    const inserts = [...files.entries()].flatMap(([p, src]) =>
-      p.startsWith("api/") && !p.startsWith("api/platform/")
-        ? (src.match(/auditId: [^,]+,[\s\S]*?parentId:/g) ?? [])
-        : [],
-    );
-    expectReach("audit inserts", inserts.length, 3);
-    for (const ins of inserts) {
-      expect(ins).toMatch(/tenantId: \((\w+)\.tenantId \|\| auditOperatingOrg\(\)\) \?\? null,/);
-      expect(ins).toContain("operatingOrg: auditOperatingOrg(),");
-    }
   });
 });

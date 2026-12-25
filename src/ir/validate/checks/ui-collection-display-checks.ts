@@ -33,6 +33,7 @@ import {
   rowSetLambdaParam,
 } from "../../util/collection-op-site.js";
 import { richTextMessage } from "../../util/icu-message.js";
+import { routedProjectionName } from "../../util/projection-read.js";
 import { typeLabel } from "../../util/type-label.js";
 import {
   walkExprChildren,
@@ -251,18 +252,14 @@ function walkRenderedPrimitives(
 // `walkBody` core — all six declare the `renderFilteredRows` +
 // `renderFilterInput` seams — and, since wave C2 packet 2m, on HEEx too: the
 // table renderer (`elixir/heex-table.ts` `renderTable`) emits the bound
-// `<.input type="search">` plus `LoomTable.filter_rows/2` around the bound
+// `<.input type="search">` plus `DataTable.filter_rows/2` around the bound
 // rows.  So the per-framework arm below is now a LATENT seam for a new
 // frontend, and what still bites is the second clause:
 //
 //   * A SERVER-PAGED table's rows are one server window, so a client filter
 //     would narrow that page rather than the result set — `table.ts` gates it
-//     off (`!serverPaged`) and drops the arg.  This is the common case, not the
-//     exotic one: `auto-paged-table.ts` REWRITES the simplest hand-written
-//     `QueryView { of: X.all, data: rows => Table { rows: rows, filter: q } }`
-//     into the server-paged shape, so the natural spelling loses its filter
-//     with `ddd parse` reporting `0 error(s), 0 warning(s)` and the bound state
-//     field left as a dead `useState`.
+//     off (`!serverPaged`) and drops the arg.  A table over a paged read that
+//     declares no pager never reaches here: `loom.table-paged-read` refuses it.
 //
 // Rendering it is a real slice on both sides (a `filter` param threaded into
 // the generated `list/4` + a `handle_event` on LiveView; a server-side filter
@@ -295,7 +292,7 @@ function tableFilterRef(e: Extract<ExprIR, { kind: "call" }>): string | undefine
 }
 
 /** True when the call declares `serverPaged: true` — the flag `emitTable` reads
- *  and `auto-paged-table.ts` stamps on the rewritten hand-written table. */
+ *  and a server-paged table writes. */
 
 function tableIsServerPaged(e: Extract<ExprIR, { kind: "call" }>): boolean {
   const i = (e.argNames ?? []).indexOf("serverPaged");
@@ -405,6 +402,39 @@ export function checkControlledModalOpForm(
         }),
         source: where,
         origin: host.origin,
+      });
+    });
+  }
+}
+
+/** `OperationForm` reads one of three shapes: `of: <Agg>, op: <operation>`,
+ *  `<record>.<operation>` or `<Api>.<operation>`.  Any other (`of:
+ *  Order.update`) renders no form on any frontend, so it is refused. */
+export function checkOperationFormShape(
+  host: PageIR | ComponentIR,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  for (const root of walkerRenderedExprs(host)) {
+    walkRenderedPrimitives(root, (e) => {
+      if (e.name !== "OperationForm") return;
+      const named = (name: string): ExprIR | undefined => e.args[(e.argNames ?? []).indexOf(name)];
+      const target = positionalArgsOf(e)[0];
+      const byName = named("of")?.kind === "ref" && named("op")?.kind === "ref";
+      const byRecord = target?.kind === "member" && target.receiver.kind === "ref";
+      const byApi =
+        target?.kind === "call" && target.callKind === "page-api-op" && !!target.pageApiOp.bare;
+      if (byName || byRecord || byApi) return;
+      diags.push({
+        severity: "error",
+        code: "loom.page-primitive-arg-invalid",
+        message: diagMessage("loom.page-primitive-arg-invalid", {
+          name: e.name,
+          expected:
+            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or `<Api>.<operation>`",
+        }),
+        source: where,
+        origin: e.origin ?? host.origin,
       });
     });
   }
@@ -593,7 +623,28 @@ export function checkPrimitiveNamedArgValues(
         const accepted = walkerPrimitiveArgValues(e.name, argName);
         if (accepted === undefined) continue;
         const arg = e.args[i];
-        // Only a STRING LITERAL is checkable.  A dynamic value (a state read,
+        // A bare word (`variant: primary`) names nothing, and the walker reads
+        // string literals only, so it would render as the default.  `format:
+        // locale` (`Money`) is the one bare spelling an emitter reads.
+        if (arg?.kind === "ref" && arg.refKind === "unknown" && argName !== "format") {
+          const key = `${e.name}.${argName}.${arg.name}`;
+          if (flagged.has(key)) continue;
+          flagged.add(key);
+          diags.push({
+            severity: "error",
+            code: "loom.page-primitive-unknown-arg-value",
+            message: diagMessage("loom.page-primitive-unknown-arg-value#bare-word", {
+              name: e.name,
+              arg: argName,
+              value: arg.name,
+              known: accepted.map((v) => `\`"${v}"\``).join(", "),
+            }),
+            source: where,
+            origin: host.origin,
+          });
+          continue;
+        }
+        // Only a STRING LITERAL is checkable otherwise.  A dynamic value (a state read,
         // a ternary) is the caller's to get right, and refusing it here would
         // reject a legal page over an expression this layer cannot evaluate.
         if (arg === undefined || arg.kind !== "literal" || arg.lit !== "string") continue;
@@ -858,15 +909,15 @@ export function checkChartArgs(
         source: where,
       });
     }
-    // `of:` must be `<ApiHandle>.<Projection>` naming a readable GROUPED
-    // projection — the LIST-shaped read the chart plots one point/bar per row
+    // `of:` must name a readable GROUPED projection, as `<ApiHandle>.<Projection>`
+    // or as the api's read of it (`SalesApi.list<Projection>()`) — the LIST-shaped read the chart plots one point/bar per row
     // of.  A singleton returns ONE object (nothing to plot); a keyed/folded
     // projection has no frontend client at all (F3 above).
     const of = namedArg(e, "of");
     const projName =
       of?.kind === "member" && of.receiver.kind === "ref" && handles.has(of.receiver.name)
         ? of.member
-        : undefined;
+        : routedProjectionName(of);
     const proj = projName !== undefined ? projections.get(projName) : undefined;
     const grouped = projName !== undefined && groupedReadable.has(projName);
     if (!grouped) {

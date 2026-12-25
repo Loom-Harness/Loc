@@ -34,8 +34,18 @@ const WRITE_PATH_EMITTERS = [
   "src/platform/hono/shared/routes-builder.ts",
   "src/platform/hono/shared/emit.ts",
   "src/platform/hono/shared/workflow-builder.ts",
+  "src/platform/hono/shared/workflow/reactors.ts",
+  "src/platform/hono/shared/workflow/route.ts",
+  "src/platform/hono/shared/workflow/state.ts",
+  "src/platform/hono/shared/workflow/statements.ts",
   "src/platform/hono/shared/workflow-eventsourced-builder.ts",
   "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/dispatch.ts",
+  "src/platform/hono/shared/explicit-handlers/route.ts",
+  "src/platform/hono/shared/explicit-handlers/route-answers.ts",
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
   "src/generator/typescript/repository-builder.ts",
   "src/generator/typescript/repository-save-builder.ts",
   "src/generator/typescript/repository-document-builder.ts",
@@ -64,21 +74,23 @@ describe("node checksVersion census — source", () => {
       read(rel)
         .split("\n")
         .map((line, i) => ({ rel, line: i + 1, text: line }))
-        .filter((l) => l.text.includes('c.req.header("if-match")')),
+        .filter((l) => l.text.includes('req.header("if-match")')),
     );
-    expect(sites.map((s) => s.rel)).toEqual(["src/platform/hono/shared/routes-builder.ts"]);
-    const routes = read("src/platform/hono/shared/routes-builder.ts");
-    const helper = routes.slice(routes.indexOf("function expectedVersionLines("));
-    expect(helper.indexOf('c.req.header("if-match")')).toBeLessThan(helper.indexOf("\n}\n"));
+    expect(sites.map((s) => s.rel)).toEqual([
+      "src/platform/hono/shared/explicit-handlers/route-body.ts",
+    ]);
+    // Fact-driven: the read is taken only where the concurrency plan says the
+    // handler reads the header.
+    expect(sites[0]!.text).toContain("routeCc?.readsIfMatch");
   });
 });
 
 const NODE_CASES = CORPUS.filter((f) => f.backends.includes("node")).map((f) => f.id);
 
-/** The handler block of each `app.openapi(` route, keyed by its operationId. */
+/** The handler block of each `serve(app, …)` route, keyed by its operationId. */
 function routeBlocks(src: string): Map<string, string> {
   const out = new Map<string, string>();
-  const parts = src.split(/\n\s*app\.openapi\(/);
+  const parts = src.split(/\n\s*serve\(app,/);
   for (const part of parts.slice(1)) {
     const id = /operationId: "(\w+)"/.exec(part)?.[1];
     if (id) out.set(id, part);
@@ -108,7 +120,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
       .map(([, t]) => t)
       .join("\n");
     const dispatchFn = (opId: string): string | undefined => {
-      const name = `dispatch${opId[0]!.toUpperCase()}${opId.slice(1)}Command(`;
+      const name = `dispatch${opId[0]!.toUpperCase()}${opId.slice(1)}(`;
       const at = dispatchSrc.indexOf(`export async function ${name}`);
       return at < 0 ? undefined : dispatchSrc.slice(at, dispatchSrc.indexOf("\n}\n", at));
     };
@@ -116,11 +128,9 @@ describe("node checksVersion census — emitted routes and saves", () => {
       const block = blocks.get(opId);
       const fn = dispatchFn(opId);
       if (!block || !fn) return false;
-      expect(block.includes('httpCtx.req.header("if-match")'), `${label} reads If-Match`).toBe(
-        wants,
-      );
+      expect(block.includes('c.req.header("if-match")'), `${label} reads If-Match`).toBe(wants);
       expect(
-        /parseIfMatch\(__cc\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
+        /parseIfMatch\(concurrency\.ifMatch, \w+\.rowVersion\)/.test(fn) &&
           /!== \w+\.rowVersion\) throw new ConcurrencyError\(/.test(fn),
         `${label} refuses a stale tag`,
       ).toBe(wants);

@@ -55,7 +55,7 @@ const GATEWAY = "http://localhost:8088";
 const FIXTURE = `
 system Gw {
   subdomain Catalog { context Catalog has handlers {
-    aggregate Product has crud { sku: string }
+    aggregate Product is optimisticallyConcurrent, has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
@@ -67,12 +67,12 @@ system Gw {
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
-  deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
-  deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }
-  deployable ops { platform: web design: angularMaterial targets: admin ui: Ops port: 3004 }
-  deployable fz { platform: feliz design: corporate targets: admin ui: Fz port: 3005 }
-  deployable mob { platform: flutter targets: admin ui: Mob port: 3006 }
+  deployable back { platform: web design: mantine targets: admin ui: Back { CatalogApi: admin } port: 3001 }
+  deployable shop { platform: web design: vuetify targets: admin ui: Shop { CatalogApi: admin } port: 3002 }
+  deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk { CatalogApi: admin } port: 3003 }
+  deployable ops { platform: web design: angularMaterial targets: admin ui: Ops { CatalogApi: admin } port: 3004 }
+  deployable fz { platform: feliz design: corporate targets: admin ui: Fz { CatalogApi: admin } port: 3005 }
+  deployable mob { platform: flutter targets: admin ui: Mob { CatalogApi: admin } port: 3006 }
   deployable site {
     platform: gateway
     port: 8088

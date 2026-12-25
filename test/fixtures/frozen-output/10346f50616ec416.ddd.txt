@@ -3,14 +3,13 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product { name: string }
+      aggregate Product is optimisticallyConcurrent { name: string }
     }
   }
   storage db { type: postgres }
   resource s { for: Cat, kind: state, use: db }
   ui WebApp {
     framework: flutter
-    api Shop: ShopApi
     page Home {
       route: "/"
       state { archiveOpen: bool = false }
@@ -18,7 +17,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: WebApp { Shop: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: WebApp port: 3006 }
 }
 
 language Domain {

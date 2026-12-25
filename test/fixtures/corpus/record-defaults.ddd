@@ -1,0 +1,82 @@
+// A construction that leaves a field out holds the field's declared default, in
+// a value object, an entity part, a payload and a command alike.  A `command`
+// keeps an omitted optional field absent, and the body reads it as `null`.
+system RecordDefaults {
+  subdomain Shop {
+    context Sales has handlers {
+      enum Size { small, large }
+      valueObject Box { width: int  size: Size = large  price: money = 5  note: string? = "std" }
+      error Closed { }
+      payload Label { text: string = "none"  copies: int = 2  memo: string? }
+
+      aggregate Parcel has crud {
+        name: string
+        box: Box
+        contains items: Line[]
+        entity Line { sku: string  qty: int = 3 }
+        operation repack(large: string) {
+          box := Box { width: 1 }
+          items += Line { sku: large }
+        }
+        operation summarize(): Label or Closed { return Label { memo: name } }
+      }
+
+      command Omit { n: int }
+      command Give { n: int }
+      command Draft { n: int = 4  note: string?  at: datetime? }
+      commandHandler Omitted(c: Omit): string {
+        let d = Draft { }
+        return d.note == null && null == d.at && d.n == 4 ? d.note ?? "absent" : "present"
+      }
+      commandHandler Given(c: Give): string {
+        let d = Draft { n: c.n, note: "here" }
+        return d.note != null && d.n == c.n ? d.note ?? "absent" : "absent"
+      }
+      queryHandler Blank(): Label { return Label { } }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/omitted" -> Sales.Omitted
+    route POST "/given" -> Sales.Given
+    route GET "/blank" -> Sales.Blank
+    httpStatus Closed -> 409
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a construction holds the declared default of a field it leaves out" against d {
+    let p = ShopApi.createParcel(name: "p", box: { width: 9, size: small, price: "1.00", note: "n" })
+    ShopApi.repackParcel(id: p.id, large: "sku-1")
+    let read = ShopApi.getParcelById(id: p.id)
+    expect(read.box.width).toBe(1)
+    expect(read.box.size).toBe(large)
+    expect(read.box.price).toBe("5.0000")
+    expect(read.box.note).toBe("std")
+    expect(read.items.first().sku).toBe("sku-1")
+    expect(read.items.first().qty).toBe(3)
+    let l = ShopApi.summarizeParcel(id: p.id)
+    expect(l.text).toBe("none")
+    expect(l.copies).toBe(2)
+    expect(l.memo).toBe("p")
+    ShopApi.updateParcel(id: p.id, name: "q", box: { width: 2, size: small, price: "1.00", note: "n" })
+    expect(ShopApi.getParcelById(id: p.id).box.note).toBe("n")
+    expect(ShopApi.listParcels().total).toBe(1)
+    ShopApi.destroyParcel(id: p.id)
+    expect(ShopApi.blank().copies).toBe(2)
+    expect(ShopApi.blank().memo).toBe(null)
+  }
+
+  test e2e "a field a constructed command leaves out reads as null" against d {
+    expect(ShopApi.omitted(n: 1)).toBe("absent")
+    expect(ShopApi.given(n: 1)).toBe("here")
+  }
+}
+
+language Domain { term Parcel { plural: Parcels } }

@@ -15,14 +15,13 @@
 //
 // Under a system with a tenancy the aggregate is tenant-owned, exactly as
 // `is tenantOwned` would make it: an internal `tenantId` (the row's tenant)
-// and the tenant floor `this.tenantId == organizationContext.org`.
+// and the tenant floor `this.tenantId == currentTenant`.
 //
 // None of this is Loom source.  The operations' bodies are empty because their
 // effect is the runtime's, and the rows are the relay's: nothing here can be
 // unfolded, and Loom code never writes one (`loom.builtin-readonly`).
 
 import type { AstNode, Reference } from "langium";
-import { AstUtils } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
 import {
   aggregate,
@@ -40,17 +39,17 @@ import {
 import { appendOnlyMembers } from "../macros/prelude.js";
 import type { BuiltinAggregate, BuiltinField } from "../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { wire } from "./builtin-parse.js";
+import { projectSystemMembers } from "./composed-roots.js";
 import {
   type Aggregate,
   type BoundedContext,
   isChannel,
-  isSubdomain,
-  isSystem,
   type Repository,
   type TypeRef,
 } from "./generated/ast.js";
+import { tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 
 /** The capability a tenant-owned built-in mirrors. */
 const TENANT_OWNED = "tenantOwned";
@@ -64,10 +63,9 @@ export function declaresDurableChannel(ctx: BoundedContext): boolean {
   return ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work"));
 }
 
-/** Does the system around `ctx` declare a `tenancy using` block? */
+/** Does `ctx` belong to a tenancy?  With one in the project every context does. */
 export function underTenancy(ctx: BoundedContext): boolean {
-  const sys = AstUtils.getContainerOfType(ctx, isSystem);
-  return !!sys?.members.some((m) => isSubdomain(m) && m.tenancies.length > 0);
+  return tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx))) !== undefined;
 }
 
 function typeOf(f: BuiltinField): TypeRef {
@@ -83,11 +81,7 @@ export function builtinAggregateMembers(b: BuiltinAggregate, tenant: boolean): A
   if (tenant) {
     members.unshift(field(TENANT_ID, primType("string"), { access: "internal" }));
     const filter = contextFilter(
-      binaryExpr(
-        memberAccess(thisRef(), TENANT_ID),
-        "==",
-        memberAccess(nameRef(ORG_CONTEXT_ACCESSOR), ORG_CONTEXT_ORG),
-      ),
+      binaryExpr(memberAccess(thisRef(), TENANT_ID), "==", nameRef(CURRENT_TENANT_ACCESSOR)),
     );
     (filter as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = TENANT_OWNED;
     members.push(filter);

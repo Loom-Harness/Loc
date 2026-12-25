@@ -10,7 +10,58 @@
     "python",
     "vanilla"
   ],
-  "apiCaller": {
-    "//": "The workflow run and the entity-history read are not-lifted route classes (workflow route, audit history)."
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#7277",
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
+      },
+      "dapper": {
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#7277",
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
+      },
+      "java": {
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#5226",
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
+      },
+      "python": {
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#5226",
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
+      },
+      "elixir": {
+        "//": "Refused at generate time: a frozen backend renders no audited call inside a loop or a branch of a command handler.",
+        "issue": "#7277",
+        "expect": "error",
+        "reason": "an audited call in a branch of a command handler renders on node only",
+        "match": "loom\\.target-frozen-unsupported"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/counters/{id}/history": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "history GET /api/counters/{id}/history": "trailGate"
   }
 }

@@ -1,5 +1,0 @@
-{
-  "test/language/parsing/parse-error-reporting.test.ts#5d3d4b1c8d :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/parsing/parse-error-reporting.test.ts#5d3d4b1c8d :: nobody-knows": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/parsing/parse-error-reporting.test.ts#5d3d4b1c8d :: unknown{unresolved-type}": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

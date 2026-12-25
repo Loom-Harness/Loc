@@ -1,0 +1,98 @@
+{
+  "title": "`rateLimited(n, per:, by:)` on command and query handlers (hand-written ones too), workflow command creates and aggregate operations: 429 past the limit, counted once, after the gates",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The counter is the deployable's `__rate_limit` table.  The frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:rateLimited@entry`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "seed": [
+      {
+        "path": "/api/notes",
+        "body": {
+          "text": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "counted handler",
+        "method": "POST",
+        "path": "/api/desk/import",
+        "body": {
+          "key": "ladder",
+          "n": 1
+        }
+      },
+      {
+        "label": "counted hand-written handler",
+        "method": "POST",
+        "path": "/api/desk/stamp",
+        "body": {
+          "key": "ladder"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "counted workflow start",
+        "method": "POST",
+        "path": "/api/workflows/submit",
+        "body": {
+          "key": "ladder"
+        }
+      },
+      {
+        "label": "workflow that sends to the counted handler",
+        "method": "POST",
+        "path": "/api/workflows/bulk",
+        "body": {
+          "key": "ladder"
+        }
+      },
+      {
+        "label": "counted operation, aggregate quota",
+        "method": "POST",
+        "path": "/api/reports/{id}/rename",
+        "body": {
+          "to": "x"
+        },
+        "seed": {
+          "path": "/api/reports",
+          "body": {
+            "title": "ladder"
+          }
+        }
+      },
+      {
+        "label": "counted operation, own quota",
+        "method": "POST",
+        "path": "/api/reports/{id}/close",
+        "body": {
+          "final": "x"
+        },
+        "seed": {
+          "path": "/api/reports",
+          "body": {
+            "title": "ladder"
+          }
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 204
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

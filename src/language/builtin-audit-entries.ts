@@ -3,11 +3,13 @@
 // `audit_entries` table of its own and sees, built from `AUDIT_ENTRY_STORE`
 // (`src/util/builtin-aggregates.ts`):
 //
-//   enum AuditKind { change, read, disclosure }
+//   enum AuditKind { change, read, disclosure, override }
 //   aggregate AuditEntry is appendOnly {
 //     kind: AuditKind  targetType: string  targetId: string  action: string
 //     commandId: string  before: json?  after: json?  fields: json?
-//     actor: json?  operatingOrg: string?  at: datetime
+//     subjectType: string?  subjectId: string?
+//     actor: json?  operatingTenant: string?
+//     correlationId: string?  at: datetime
 //   }
 //   repository AuditEntries for AuditEntry
 //   response AuditEntryResponse { …the same fields… }
@@ -15,7 +17,8 @@
 // Under a system with a tenancy the aggregate is tenant-owned, as for the
 // dead-letter library.  Rows are written once (`appendOnly`: every update and
 // delete is refused).  The one write Loom code makes is an observer's append
-// (`AuditEntry.create(…)` in an `observe` body, as `changeAudited` does);
+// (`AuditEntry.create(…)` in an `observe` body, as `changeAudited` does); the
+// runtime itself writes the `override` entry of a `with currentTenant` block;
 // every other write is refused (`loom.builtin-readonly`).
 
 import { type AstNode, AstUtils } from "langium";

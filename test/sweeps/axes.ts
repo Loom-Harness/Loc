@@ -1,4 +1,4 @@
-// The axes of the compile sweeps, and the model each cell is.
+import { bindUiApis } from "../_helpers/bind-ui-apis.js"; // The axes of the compile sweeps, and the model each cell is.
 //
 // A cell is the smallest model that puts one thing in one place: a type in a
 // position, a name on a binding, `currentUser` in an expression, a return kind
@@ -49,9 +49,15 @@ export interface Point {
   /** A by-id read cache over the context. */
   readonly cached?: boolean;
   readonly ui?: boolean;
+  /** Pages and components written by hand, in place of the scaffold. */
+  readonly pages?: string;
   readonly user?: boolean;
   /** A second context, `C2`, hosted by the same deployable. */
   readonly other?: string;
+  /** Adapters, each for a port of `C`: `<name> for C.<port>`. */
+  readonly adapters?: readonly string[];
+  /** Plurals the model declares: term → plural. */
+  readonly plurals?: Readonly<Record<string, string>>;
 }
 
 /** The enum, value objects and aggregate `text` names, and only those. */
@@ -68,8 +74,8 @@ function vocabulary(text: string, ui: boolean): string {
   if (uses("Ref"))
     out.push(
       ui
-        ? "aggregate Ref has crud { label: string derived display: string = label }"
-        : "aggregate Ref { label: string }",
+        ? "aggregate Ref is optimisticallyConcurrent has crud { label: string derived display: string = label }"
+        : "aggregate Ref is optimisticallyConcurrent { label: string }",
     );
   return out.join("\n    ");
 }
@@ -83,7 +89,7 @@ export function system(p: Point): string {
     ...(p.cached ? ["ch"] : []),
     ...(files ? ["fs"] : []),
   ];
-  return `system M {
+  return bindUiApis(`system M {
   ${p.user ? "user { id: guid name: string permissions: string[] }" : ""}
   subdomain D { ${p.user ? "permissions { manage }" : ""} context C has handlers {
     ${vocabulary(p.body, p.ui ?? false)}
@@ -92,85 +98,95 @@ export function system(p: Point): string {
   ${p.other ? `context C2 has handlers { ${p.other} }` : ""}
   }
   api A has routes(of: D) { ${p.routes ?? ""} }
-  ${p.ui ? "ui W has scaffold(subdomains: [D], api: [A]) { }" : ""}
+  ${p.pages ? `ui W { ${p.pages} }` : p.ui ? "ui W has scaffold(subdomains: [D], api: [A]) { }" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${p.resource ? `, ${p.resource}` : ""} }
   ${p.other ? "resource st2 { for: C2, kind: state, use: pg }" : ""}
   ${p.eventLog ? "resource ev { for: C, kind: eventLog, use: pg }" : ""}
   ${p.cached ? "storage hot { type: inMemory } resource ch { for: C, kind: cache, use: hot, ttl: 5m }" : ""}
   ${files ? "storage up { type: localDisk } resource fs { for: C, kind: objectStore, use: up }" : ""}
-  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] serves: A port: 4000 ${p.user ? "auth: required" : ""} }
+  ${(p.adapters ?? []).map((a) => `adapter ${a}`).join("\n  ")}
+  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] ${p.adapters ? `adapters: [${p.adapters.map((a) => a.split(" ")[0]).join(", ")}]` : ""} serves: A port: 4000 ${p.user ? "auth: required" : ""} }
   ${p.ui ? "deployable web { platform: web targets: d ui: W design: shadcn port: 3000 }" : ""}
 }
-`;
+${
+  p.plurals
+    ? `language Words { ${Object.entries(p.plurals)
+        .map(([t, n]) => `term ${t} { plural: ${n} }`)
+        .join(" ")} }`
+    : ""
+}
+`);
 }
 
 /** Each position a type can stand in on a backend. */
 const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
-  aggregateField: (t) => ({ body: `aggregate H has crud { f: ${t} }` }),
+  aggregateField: (t) => ({ body: `aggregate H is optimisticallyConcurrent has crud { f: ${t} }` }),
   partField: (t) => ({
-    body: `aggregate H { name: string contains lines: Line[] entity Line { f: ${t} } create(name: string) { name := name } operation add(f: ${t}) { lines += Line { f: f } } }`,
+    body: `aggregate H is optimisticallyConcurrent { name: string contains lines: Line[] entity Line { f: ${t} } create(name: string) { name := name } operation add(f: ${t}) { lines += Line { f: f } } }`,
   }),
   valueObjectField: (t) => ({
-    body: `valueObject V { f: ${t} } aggregate H has crud { v: V }`,
+    body: `valueObject V { f: ${t} } aggregate H is optimisticallyConcurrent has crud { v: V }`,
   }),
   payloadField: (t) => ({
-    body: `payload P { f: ${t} } aggregate H { f: ${t} } queryHandler Q(h: H id): P { let x = H.get(h) return P { f: x.f } }`,
+    body: `payload P { f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} } queryHandler Q(h: H id): P { let x = H.get(h) return P { f: x.f } }`,
     routes: 'route GET "/q/{h}" -> C.Q',
   }),
   unionPayloadField: (t) => ({
-    body: `payload Ok { f: ${t} } error Bad { why: string } aggregate H { f: ${t} operation go(): Ok or Bad { return Ok { f: f } } }`,
+    body: `payload Ok { f: ${t} } error Bad { why: string } aggregate H is optimisticallyConcurrent { f: ${t} operation go(): Ok or Bad { return Ok { f: f } } }`,
   }),
   eventField: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H { f: ${t} operation go() { emit E { h: id, f: f } } }`,
+    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } }`,
   }),
   operationParam: (t) => ({
-    body: `aggregate H { f: ${t} operation set(v: ${t}) { f := v } }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } }`,
   }),
   operationReturn: (t) => ({
-    body: `aggregate H { f: ${t} operation peek(): ${t} { return f } }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation peek(): ${t} { return f } }`,
   }),
-  createParam: (t) => ({ body: `aggregate H { f: ${t} create(f: ${t}) { f := f } }` }),
+  createParam: (t) => ({
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} create(f: ${t}) { f := f } }`,
+  }),
   domainService: (t) => ({
-    body: `aggregate H { f: ${t} operation set(v: ${t}) { f := v } } domainService S { operation run(v: ${t}): ${t} { return v } } commandHandler Go(h: H id) { let o = H.get(h) let r = S.run(o.f) o.set(r) }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } domainService S { operation run(v: ${t}): ${t} { return v } } commandHandler Go(h: H id) { let o = H.get(h) let r = S.run(o.f) o.set(r) }`,
     routes: 'route POST "/go/{h}" -> C.Go',
   }),
   functionAndDerived: (t) => ({
-    body: `aggregate H { f: ${t} function same(v: ${t}): ${t} = v derived d: ${t} = same(f) }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} function same(v: ${t}): ${t} = v derived d: ${t} = same(f) }`,
   }),
   workflowParam: (t) => ({
-    body: `aggregate H { f: ${t} create(f: ${t}) { f := f } } command Mk { f: ${t} } commandHandler MkH(c: Mk) { let o = H.create(f: c.f) } workflow W { create(v: ${t}) { send Mk { f: v } } }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} create(f: ${t}) { f := f } } command Mk { f: ${t} } commandHandler MkH(c: Mk) { let o = H.create(f: c.f) } workflow W { create(v: ${t}) { send Mk { f: v } } }`,
   }),
   workflowReturn: (t) => ({
-    body: `aggregate H { f: ${t} } workflow W { create(h: H id): ${t} { let o = H.get(h) return o.f } }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} } workflow W { create(h: H id): ${t} { let o = H.get(h) return o.f } }`,
   }),
   commandField: (t) => ({
-    body: `aggregate H { f: ${t} operation set(v: ${t}) { f := v } } command Do { h: H id v: ${t} } commandHandler DoH(cmd: Do) { let o = H.get(cmd.h) o.set(cmd.v) }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } command Do { h: H id v: ${t} } commandHandler DoH(cmd: Do) { let o = H.get(cmd.h) o.set(cmd.v) }`,
     routes: 'route POST "/do" -> C.DoH',
   }),
   queryField: (t) => ({
-    body: `aggregate H { name: string } query Ask { v: ${t} } queryHandler AskH(q: Ask): int { return 1 }`,
+    body: `aggregate H is optimisticallyConcurrent { name: string } query Ask { v: ${t} } queryHandler AskH(q: Ask): int { return 1 }`,
     routes: 'route GET "/ask" -> C.AskH',
   }),
   handlerParam: (t) => ({
-    body: `aggregate H { f: ${t} operation set(v: ${t}) { f := v } } commandHandler G(h: H id, v: ${t}) { let o = H.get(h) o.set(v) }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } commandHandler G(h: H id, v: ${t}) { let o = H.get(h) o.set(v) }`,
     routes: 'route POST "/g/{h}" -> C.G',
   }),
   handlerReturn: (t) => ({
-    body: `aggregate H { f: ${t} } queryHandler R(h: H id): ${t} { let o = H.get(h) return o.f }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} } queryHandler R(h: H id): ${t} { let o = H.get(h) return o.f }`,
     routes: 'route GET "/r/{h}" -> C.R',
   }),
   foldedProjection: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj keyed by h { h: H id f: ${t} on(e: E) { f := e.f } }`,
+    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj keyed by h { h: H id f: ${t} on(e: E) { f := e.f } }`,
   }),
   queryProjection: (t) => ({
-    body: `aggregate H { f: ${t} } projection Pq { f: ${t} from H as x select f = x.f }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} } projection Pq { f: ${t} from H as x select f = x.f }`,
   }),
   workflowState: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f } }`,
+    body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f } }`,
   }),
   criterionParam: (t) => ({
-    body: `aggregate H { f: ${t} } criterion By(v: ${t}) of H = f == v queryHandler L(v: ${t}): H[] { let r = H.all(By(v)) return r }`,
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} } criterion By(v: ${t}) of H = f == v queryHandler L(v: ${t}): H[] { let r = H.all(By(v)) return r }`,
     routes: 'route GET "/l" -> C.L',
   }),
 };
@@ -195,7 +211,10 @@ const withCrud = (p: Point): Point => ({
   ui: true,
   body: p.body
     .replace(/ create\(\w+: [^)]*\) \{ \w+ := \w+ \}/, "")
-    .replace(/aggregate H \{/, "aggregate H has crud {"),
+    .replace(
+      /aggregate H is optimisticallyConcurrent \{/,
+      "aggregate H is optimisticallyConcurrent has crud {",
+    ),
 });
 
 /** A type stored under each non-relational shape and by the other ORM. */
@@ -209,7 +228,7 @@ const STORAGE: Readonly<Record<string, (t: string) => Point>> = {
   }),
 };
 const holder = (t: string): string =>
-  `aggregate H has crud { f: ${t} contains lines: Line[] entity Line { label: string } }`;
+  `aggregate H is optimisticallyConcurrent has crud { f: ${t} contains lines: Line[] entity Line { label: string } }`;
 
 /** Entries that answer, and every kind of answer the language lets one give. */
 interface Answer {
@@ -273,16 +292,15 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     list: ["H[]", 'H.all(Named("x"))'],
     paged: ["H paged", 'H.all(Named("x"))'],
     projectionRow: ["Board", "Board.get(h)"],
-    projectionRows: ["Board[]", "Board.all()"],
-    queryRows: ["Rows[]", "Rows.all()"],
-    // A workflow's row has no type an author can name.
+    projectionRows: ["Board paged", "Board.all()"],
+    queryRows: ["Rows paged", "Rows.all()"],
     instance: ["int", "Saga.instance(h)", "r.n"],
-    instances: ["int", "Saga.instances()", "r.count"],
-    history: ["AuditEntry[]", "H.history(h)"],
+    instances: ["SagaInstance paged", "Saga.instances()"],
+    history: ["AuditEntry paged", "H.history(h)"],
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {
-      body: `event E { h: H id n: int } aggregate H { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) audited { name := v } } criterion Named(v: string) of H = name == v projection Board keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } queryHandler R(h: H id): ${type} { let r = ${read} return ${answer ?? "r"} }`,
+      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Board keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } queryHandler R(h: H id): ${type} { let r = ${read} return ${answer ?? "r"} }`,
       routes: 'route GET "/r/{h}" -> C.R',
       cached: kind === "byIdCached",
     },
@@ -291,31 +309,32 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
 
 /** One bare name declared by two contexts of a deployable, each serving it. */
 const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> = {
-  valueObject: (f) => `valueObject Same { ${f} } aggregate @ has crud { v: Same }`,
+  valueObject: (f) =>
+    `valueObject Same { ${f} } aggregate @ is optimisticallyConcurrent has crud { v: Same }`,
   enum: (f) =>
-    `enum Same { Red, ${f.split(":")[0]!.toUpperCase()} } aggregate @ has crud { v: Same }`,
-  aggregate: (f) => `aggregate Same has crud { ${f} }`,
+    `enum Same { Red, ${f.split(":")[0]!.toUpperCase()} } aggregate @ is optimisticallyConcurrent has crud { v: Same }`,
+  aggregate: (f) => `aggregate Same is optimisticallyConcurrent has crud { ${f} }`,
   entityPart: (f) =>
-    `aggregate @ { name: string contains lines: Same[] entity Same { ${f} } create(name: string) { name := name } }`,
+    `aggregate @ is optimisticallyConcurrent { name: string contains lines: Same[] entity Same { ${f} } create(name: string) { name := name } }`,
   event: (f) =>
-    `event Same { ${f} } aggregate @ { n: int operation go() { emit Same { ${f.split(":")[0]}: n } } }`,
+    `event Same { ${f} } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit Same { ${f.split(":")[0]}: n } } }`,
   payload: (f) =>
-    `aggregate @ { n: int } payload Same { ${f} } queryHandler Q@(): Same { return Same { ${f.split(":")[0]}: 1 } }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } payload Same { ${f} } queryHandler Q@(): Same { return Same { ${f.split(":")[0]}: 1 } }`,
   error: (f) =>
     `error Same { ${f} } queryHandler Q@(): string or Same { return Same { ${f.split(":")[0]}: 1 } }`,
   command: (f) => `command Same { ${f} } commandHandler Do@(c: Same) { }`,
   projection: (f) =>
-    `aggregate @ { n: int } projection Same { ${f} from @ as x select ${f.split(":")[0]} = x.n }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } projection Same { ${f} from @ as x select ${f.split(":")[0]} = x.n }`,
   foldedProjection: (f) =>
-    `event E@ { h: @ id n: int } aggregate @ { n: int operation go() { emit E@ { h: id, n: n } } } projection Same keyed by h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
+    `event E@ { h: @ id n: int } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit E@ { h: id, n: n } } } projection Same keyed by h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
   handler: (f) =>
-    `aggregate @ { n: int } payload P@ { ${f} } queryHandler Same(): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } payload P@ { ${f} } queryHandler Same(): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
   workflow: (f) =>
-    `aggregate @ { n: int create(n: int) { n := n } } command Mk@ { n: int } commandHandler MkH@(c: Mk@) { let o = @.create(n: c.n) } workflow Same { create(${f}) { send Mk@ { n: ${f.split(":")[0]} } } }`,
+    `aggregate @ is optimisticallyConcurrent { n: int create(n: int) { n := n } } command Mk@ { n: int } commandHandler MkH@(c: Mk@) { let o = @.create(n: c.n) } workflow Same { create(${f}) { send Mk@ { n: ${f.split(":")[0]} } } }`,
   criterion: (f) =>
-    `aggregate @ { n: int } criterion Same(${f}) of @ = n == ${f.split(":")[0]} queryHandler L@(): @[] { let r = @.all(Same(1)) return r }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } criterion Same(${f}) of @ = n == ${f.split(":")[0]} queryHandler L@(): @[] { let r = @.all(Same(1)) return r }`,
   domainService: (f) =>
-    `aggregate @ { n: int } domainService Same { operation run(${f}): int { return ${f.split(":")[0]} } } queryHandler Q@(): int { return Same.run(1) }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } domainService Same { operation run(${f}): int { return ${f.split(":")[0]} } } queryHandler Q@(): int { return Same.run(1) }`,
 };
 
 /** A record, a union or an event as what a hand-written handler receives. */
@@ -381,29 +400,33 @@ const PRINCIPAL: Readonly<Record<string, Point>> = {
     body: "projection P requires currentUser.permissions.contains(permissions.manage) { n: string from H as h select n = h.name }",
   },
   operationBody: {
-    body: "aggregate K { who: string operation sign() { who := currentUser.name } }",
+    body: "aggregate K is optimisticallyConcurrent { who: string operation sign() { who := currentUser.name } }",
   },
   operationGate: {
-    body: 'aggregate K { who: string operation sign() requires currentUser.permissions.contains(permissions.manage) { who := "x" } }',
+    body: 'aggregate K is optimisticallyConcurrent { who: string operation sign() requires currentUser.permissions.contains(permissions.manage) { who := "x" } }',
   },
   operationEmit: {
-    body: "event E { by: string } aggregate K { n: int operation sign() { emit E { by: currentUser.name } } }",
+    body: "event E { by: string } aggregate K is optimisticallyConcurrent { n: int operation sign() { emit E { by: currentUser.name } } }",
   },
-  fieldDefault: { body: "aggregate K has crud { who: string = currentUser.name }" },
+  fieldDefault: {
+    body: "aggregate K is optimisticallyConcurrent has crud { who: string = currentUser.name }",
+  },
   createStamp: {
-    body: "aggregate K has crud { who: string managed n: int stamp onCreate { who := currentUser.name } }",
+    body: "aggregate K is optimisticallyConcurrent has crud { who: string managed n: int stamp onCreate { who := currentUser.name } }",
   },
   fieldMask: {
-    body: "aggregate K has crud { pay: int mask unless currentUser.permissions.contains(permissions.manage) }",
+    body: "aggregate K is optimisticallyConcurrent has crud { pay: int mask unless currentUser.permissions.contains(permissions.manage) }",
   },
-  rowFilter: { body: "aggregate K has crud { owner: guid filter this.owner == currentUser.id }" },
+  rowFilter: {
+    body: "aggregate K is optimisticallyConcurrent has crud { owner: guid filter this.owner == currentUser.id }",
+  },
   workflowBody: {
     body: "command Ren { h: H id v: string } commandHandler RenH(c: Ren) { let o = H.get(c.h) o.rename(c.v) } workflow W { create(h: H id) { send Ren { h: h, v: currentUser.name } } }",
   },
   workflowReturn: { body: "workflow W { create(h: H id): string { return currentUser.name } }" },
 };
 const PRINCIPAL_HOST =
-  "aggregate H { name: string owner: guid operation rename(v: string) { name := v } }";
+  "aggregate H is optimisticallyConcurrent { name: string owner: guid operation rename(v: string) { name := v } }";
 
 const typed = (
   sweep: string,
@@ -424,6 +447,67 @@ export const nodeTypeCells = (): Cell[] => typed("type", NODE_POSITIONS);
 export const reactTypeCells = (): Cell[] =>
   typed("react", Object.fromEntries(REACT_POSITIONS.map((p) => [p, NODE_POSITIONS[p]!])), withCrud);
 
+/** A place on a page that holds one child, given `x`: bare text, or a read. */
+const PAGE_SLOTS: Readonly<Record<string, (x: string) => string>> = {
+  root: (x) => `body: ${x}`,
+  stack: (x) => `body: Stack { ${x} }`,
+  ternary: (x) => `body: Stack { a == "q" ? ${x} : "other" }`,
+  match: (x) => `body: Stack { match { a == "q" => ${x}, else => Text { "other" } } }`,
+  queryData: (x) => `body: QueryView { of: A.getHById(id: id), data: r => ${x} }`,
+  queryEmpty: (x) =>
+    `body: QueryView { of: A.getHById(id: id), loading: ${x}, error: ${x}, empty: ${x}, data: r => Text { r.name } }`,
+  forEach: (x) => `body: QueryView { of: A.listHs(), data: rows => For { each: rows, r => ${x} } }`,
+  slotParam: (x) => `body: Stack { Framed { inside: ${x} } }`,
+  column: (x) =>
+    `body: QueryView { of: A.listHs(), paged: true, data: rows => Table { rows: rows.items, Column { "N", r => ${x} } } }`,
+  keyValue: (x) => `body: KeyValueRow { "k", ${x} }`,
+};
+
+/** What an action does with a page state nothing else reads. */
+const PAGE_ACTIONS: Readonly<Record<string, string>> = {
+  write: 'state { n: int = 1 } action go() { n := 2 } body: Button { "x", onClick: go }',
+  writeParam:
+    'state { n: int = 1 } action go(x: int) { n := x } body: Button { "x", onClick: go(2) }',
+  matchBinding:
+    'state { m: string = "" } action go(h: H id) { match await A.renameH(id: h, to: "k") { H o => { m := o.name } Taken e => { m := e.why } } } body: QueryView { of: A.getHById(id: id), data: r => Button { "x", onClick: go(r.id) } }',
+};
+
+export function pageCells(): Cell[] {
+  const cell = (id: string, pages: string, field = ""): Cell => ({
+    id: `page/${id}`,
+    source: `${system({
+      ui: true,
+      pages,
+      body: `error Taken { why: string } aggregate H is optimisticallyConcurrent has crud { name: string ${field} operation rename(to: string): H or Taken { if to == "" { fail Taken { why: "empty" } } name := to return this } }`,
+    })}\nlanguage L { term H { plural: Hs } }`,
+  });
+  const at = (body: string): string => `page P { route: "/p/:id" ${body} }`;
+  const slots = Object.entries(PAGE_SLOTS).flatMap(([slot, body]) =>
+    Object.entries({ text: '"plain"', read: "a" }).map(([what, x]) =>
+      cell(
+        `${slot}.${what}`,
+        `component Framed(inside: slot) { body: Stack { inside } } ${at(`state { a: string = "q" } ${body(x)}`)}`,
+      ),
+    ),
+  );
+  const actions = Object.entries(PAGE_ACTIONS).map(([k, body]) => cell(`action.${k}`, at(body)));
+  // A component's parameter of each type, given an aggregate's field; an optional
+  // one is also left out, and its absence is what the body tests.
+  const props = Object.entries(TYPES).flatMap(([type, t]) =>
+    Object.entries(FORMS).map(([form, suffix]) => {
+      const shown =
+        form === "opt" ? 'v == null ? Text { "none" } : Text { "some" }' : 'Text { "x" }';
+      const calls = form === "opt" ? "Shown { v: r.f }, Shown {}" : "Shown { v: r.f }";
+      return cell(
+        `prop.${type}.${form}`,
+        `component Shown(v: ${t}${suffix}) { body: Stack { ${shown} } } ${at(`body: QueryView { of: A.getHById(id: id), data: r => Stack { ${calls} } }`)}`,
+        `f: ${t}${suffix}`,
+      );
+    }),
+  );
+  return [...slots, ...actions, ...props];
+}
+
 export const storageCells = (): Cell[] => typed("storage", STORAGE);
 
 export function returnCells(): Cell[] {
@@ -435,7 +519,7 @@ export function returnCells(): Cell[] {
         id: `return/${entry}.${kind}`,
         source: system({
           ...p,
-          body: `aggregate H { name: string cash: Cash colour: Colour ${r.field ?? ""} } ${RETURN_BODY} ${typedError} ${p.body}`,
+          body: `aggregate H is optimisticallyConcurrent { name: string cash: Cash colour: Colour ${r.field ?? ""} } ${RETURN_BODY} ${typedError} ${p.body}`,
         }),
       };
     }),
@@ -443,7 +527,7 @@ export function returnCells(): Cell[] {
   const params = Object.entries(EXTERN_PARAMS).map(([kind, type]) => ({
     id: `return/externParam.${kind}`,
     source: system({
-      body: `aggregate H { name: string } payload P1 { a: int } payload P2 { b: int } payload Either = P1 or P2 event Placed { h: H id } queryHandler On(e: ${type}): string extern;`,
+      body: `aggregate H is optimisticallyConcurrent { name: string } payload P1 { a: int } payload P2 { b: int } payload Either = P1 or P2 event Placed { h: H id } queryHandler On(e: ${type}): string extern;`,
       routes: 'route POST "/on" -> C.On',
     }),
   }));

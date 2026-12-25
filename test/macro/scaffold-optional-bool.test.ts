@@ -11,7 +11,7 @@ const src = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Note has crud { title: string  active: bool? }
+        aggregate Note is optimisticallyConcurrent, has crud { title: string  active: bool? }
       }
     }
     api A has routes(of: M)
@@ -19,7 +19,7 @@ const src = `
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-    deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: W { A: api }, port: 3001 }
   }
 `;
 

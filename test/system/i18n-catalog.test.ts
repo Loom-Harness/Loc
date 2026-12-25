@@ -12,12 +12,11 @@ const UI_SYSTEM = `
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { status: string }
+        aggregate Order is optimisticallyConcurrent, has crud { status: string }
       }
     }
     api SalesApi has routes(of: Sales)
     ui Web has scaffold(aggregates: [Order], api: [SalesApi]) {
-      api Sales: SalesApi
       page Home { route: "/" body: Heading { "Storefront" } }
     }
     storage primary { type: postgres }
@@ -33,7 +32,7 @@ const UI_SYSTEM = `
       platform: web
       design: mantine
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3100
     }
   }
@@ -43,7 +42,7 @@ const BACKEND_ONLY = `
   system Api {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { status: string }
+        aggregate Order is optimisticallyConcurrent, has crud { status: string }
       }
     }
     api SalesApi has routes(of: Sales)

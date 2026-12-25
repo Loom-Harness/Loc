@@ -21,9 +21,9 @@ const src = `
 system X {
   user { id: string  technicianId: Technician id? }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
-  subdomain S { context C {
-    aggregate Technician has crud { fullName: string  derived display: string = fullName }
-    aggregate WorkOrder has crud { technicianId: Technician id?  priority: int  derived display: string = "wo" }
+  subdomain S { context C has handlers {
+    aggregate Technician is optimisticallyConcurrent, has crud { fullName: string  derived display: string = fullName }
+    aggregate WorkOrder is optimisticallyConcurrent, has crud { technicianId: Technician id?  priority: int  derived display: string = "wo" }
     criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
     criterion NotMine of WorkOrder = currentUser.technicianId != this.technicianId
     criterion ByTech(t: Technician id?) of WorkOrder = this.technicianId == t
@@ -70,9 +70,9 @@ async function repo(): Promise<string> {
 function readLine(text: string, crit: string): string {
   const fn = `${crit[0]!.toLowerCase()}${crit.slice(1)}Criterion`;
   const lines = text.split("\n");
-  const idx = lines.findIndex((l) => l.includes(`async runFindAllBy${crit}(`));
+  const idx = lines.findIndex((l) => l.includes(`async find${crit}(`));
   expect(idx, `read of ${crit} not emitted`).toBeGreaterThan(-1);
-  const select = lines.slice(idx + 1, idx + 6).find((l) => l.includes("this.db.select()"));
+  const select = lines.slice(idx + 1, idx + 6).find((l) => l.includes("conn.select()"));
   expect(select, `no select emitted for ${crit}`).toMatch(new RegExp(`\\.where\\(${fn}\\(`));
   const line = lines.find((l) => l.startsWith(`const ${fn} = `));
   expect(line, `no ${fn} emitted`).toBeDefined();
@@ -84,7 +84,7 @@ describe("drizzle criterion read — nullable value operand", () => {
     const r = await repo();
     const line = readLine(r, "Mine");
     expect(line).toContain(
-      "(requireCurrentUser().technicianId == null ? isNull(schema.workOrders.technicianId) : eq(schema.workOrders.technicianId, requireCurrentUser().technicianId!))",
+      "(userOf(caller).technicianId == null ? isNull(schema.workOrders.technicianId) : eq(schema.workOrders.technicianId, userOf(caller).technicianId!))",
     );
     expect(line).not.toMatch(/=> eq\(schema\.workOrders\.technicianId, requireCurrentUser\(\)/);
   });
@@ -92,7 +92,7 @@ describe("drizzle criterion read — nullable value operand", () => {
   it("!= with the column on the right mirrors to isNotNull / ne", async () => {
     const line = readLine(await repo(), "NotMine");
     expect(line).toContain(
-      "(requireCurrentUser().technicianId == null ? isNotNull(schema.workOrders.technicianId) : ne(schema.workOrders.technicianId, requireCurrentUser().technicianId!))",
+      "(userOf(caller).technicianId == null ? isNotNull(schema.workOrders.technicianId) : ne(schema.workOrders.technicianId, userOf(caller).technicianId!))",
     );
   });
 

@@ -2,19 +2,19 @@
 system Wk {
   subdomain D {
     context C has handlers {
-      aggregate Row has crud { n: int  amt: decimal  ok: bool  label: string }
+      aggregate Row is optimisticallyConcurrent, has crud { n: int  amt: decimal  ok: bool  label: string }
       workflow Make {
         create(n: int, amt: decimal, ok: bool, label: string) {
-          send CreateRowCommand { n: n, amt: amt, ok: ok, label: label }
+          send CreateRow { n: n, amt: amt, ok: ok, label: label }
         }
       }
     }
   }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D]) { api D: A }
+  ui W has scaffold(subdomains: [D]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W { D: api }, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: W, port: 4000 }
 }
 
 language Domain {

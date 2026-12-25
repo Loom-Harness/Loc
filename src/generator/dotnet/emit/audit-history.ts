@@ -334,11 +334,11 @@ export function renderHistoryEntryMapperLines(
     out.push(
       `${pad}foreach (var (__field, __key) in new[] { ${pairs} })`,
       `${pad}{`,
-      `${pad}    var __b = AuditSnapshot.Value(row.Before, __key);`,
-      `${pad}    var __a = AuditSnapshot.Value(row.After, __key);`,
-      `${pad}    if (AuditSnapshot.Changed(__b, __a))`,
+      `${pad}    var __before = AuditSnapshot.Value(row.Before, __key);`,
+      `${pad}    var __after = AuditSnapshot.Value(row.After, __key);`,
+      `${pad}    if (AuditSnapshot.Changed(__before, __after))`,
       `${pad}    {`,
-      `${pad}        __changes.Add(new AuditFieldChange(__field, __b, __a));`,
+      `${pad}        __changes.Add(new AuditFieldChange(__field, __before, __after));`,
       `${pad}    }`,
       `${pad}}`,
     );
@@ -349,7 +349,7 @@ export function renderHistoryEntryMapperLines(
     // `RequestContext.Current?.CurrentUser` is null → the pattern match fails →
     // the whole block is skipped and every entry for the field drops.
     const user = `__maskUser${i}`;
-    const pred = renderCsExpr(f.maskUnless!, { thisName: "this", currentUserExpr: user });
+    const pred = renderCsExpr(f.seenWhen, { thisName: "this", currentUserExpr: user });
     const key = JSON.stringify(snapshotKey(f));
     out.push(
       `${pad}// \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,
@@ -357,11 +357,11 @@ export function renderHistoryEntryMapperLines(
       `${pad}// and by whom, which is the disclosure the mask exists to prevent.`,
       `${pad}if (${CS_NAME.RequestContext}.Current?.CurrentUser is { } ${user} && (${pred}))`,
       `${pad}{`,
-      `${pad}    var __b${i} = AuditSnapshot.Value(row.Before, ${key});`,
-      `${pad}    var __a${i} = AuditSnapshot.Value(row.After, ${key});`,
-      `${pad}    if (AuditSnapshot.Changed(__b${i}, __a${i}))`,
+      `${pad}    var __before${i} = AuditSnapshot.Value(row.Before, ${key});`,
+      `${pad}    var __after${i} = AuditSnapshot.Value(row.After, ${key});`,
+      `${pad}    if (AuditSnapshot.Changed(__before${i}, __after${i}))`,
       `${pad}    {`,
-      `${pad}        __changes.Add(new AuditFieldChange(${JSON.stringify(f.name)}, __b${i}, __a${i}));`,
+      `${pad}        __changes.Add(new AuditFieldChange(${JSON.stringify(f.name)}, __before${i}, __after${i}));`,
       `${pad}    }`,
       `${pad}}`,
     );

@@ -29,6 +29,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { SIZE_BOOT_CELLS, type SizeBootCell } from "../budget/size-boot-cells.js";
 import { type BudgetFile, budgetFailures, evaluateBudget } from "../budget/size-boot-ratchet.js";
@@ -50,8 +51,8 @@ const DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
       enum Status { Open, Closed }
-      aggregate Customer has crud { name: string  email: string  derived display: string = name }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         customer: Customer id
         status: Status
@@ -64,21 +65,22 @@ const DOMAIN = `
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }`;
 
-const frontendSystem = (framework: string, pack: string): string => `
+const frontendSystem = (framework: string, pack: string): string =>
+  bindUiApis(`
 system Budget {${DOMAIN}
   ui Web has scaffold(aggregates: [Customer, Order], api: [SalesApi]) {
     framework: ${framework}
-    api Sales: SalesApi
   }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web design: "${pack}" targets: api ui: Web { Sales: api } port: 3001 }
-}`;
+  deployable web { platform: web design: "${pack}" targets: api ui: Web port: 3001 }
+}`);
 
 const BOOT_PORT = 8080;
-const backendSystem = (platform: string): string => `
+const backendSystem = (platform: string): string =>
+  bindUiApis(`
 system Budget {${DOMAIN}
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [st] serves: SalesApi port: ${BOOT_PORT} }
-}`;
+}`);
 
 // --- cells -------------------------------------------------------------------
 

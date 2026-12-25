@@ -1,4 +1,4 @@
-// The `auth` family of the diagnostic-message catalog: auth, authorization policies, permissions, `requires` gates, field masks, sensitivity and auditing.
+// The `auth` family of the diagnostic-message catalog: auth, authorization policies, permissions, `requires` gates, field masks and auditing.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -11,14 +11,13 @@ import { type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
 type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
+type AnonymousRead = { site: unknown; routes: unknown };
 
 /** The code first-segments this family owns. */
 export const segments = [
   "policy",
   "auth",
   "requires",
-  "sensitive",
-  "sensitivity",
   "user",
   "current",
   "currentuser",
@@ -29,7 +28,14 @@ export const segments = [
   "field",
 ] as const;
 
-type BrokerMask = { event: unknown; field: unknown; channel: unknown; storage: unknown };
+type BrokerMask = {
+  event: unknown;
+  field: unknown;
+  /** The modifier that hides it, as a reader sees it. */
+  hidden: unknown;
+  channel: unknown;
+  storage: unknown;
+};
 
 export const messages = {
   // src/language/validators/auth.ts
@@ -101,8 +107,6 @@ export const messages = {
   // The three "modifier on a PRIVATE operation" warnings.  They stay three
   // codes because each names a different thing the private operation loses;
   // the shared half ("no HTTP entry point") is the reason, not the rule.
-  "loom.audited-private-operation": (p: { name: unknown }) =>
-    `'audited' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no audit record is produced.`,
   "loom.requires-private-operation": (p: { name: unknown }) =>
     `'requires' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no authorization gate is emitted.`,
   // ONE code for the `requires` gate at all five sites that used to word it
@@ -127,17 +131,20 @@ export const messages = {
   // The aggregate-shape rules the wording catalog never saw: an inert
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
-  "loom.audited-no-command": (p: { name: unknown }) =>
-    `'audited' on aggregate '${p.name}' has no effect — it declares no public command action (operation, create, or destroy), so no audit record is ever produced.`,
-
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +
     `Write it as 'derived ${p.name}: … = …' if it is computed from other fields, or give the field an instance-independent default.`,
+  "loom.currentuser-not-in-request-scope#anonymous-route": (p: AnonymousRead) =>
+    `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): no caller is identified there, signed in or not, so the read fails.  Gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.`,
   "loom.currentuser-not-in-request-scope": (p: { location: unknown }) =>
-    `currentUser is only available in per-request handlers (operations, workflows, repository find where filters). ` +
+    `currentUser is only available in per-request handlers (operations, workflows, handlers). ` +
     `Found in ${p.location}; remove the reference or move the logic into a per-request body.`,
+  "loom.currentuser-not-in-request-scope#function": (p: { name: unknown }) =>
+    `function '${p.name}' reads currentUser, but a function computes from its parameters only. ` +
+    `For a gate, declare a named policy: \`policy ${p.name}(…): bool = …\` in the context. ` +
+    `Otherwise pass the value in as a parameter.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts
@@ -169,27 +176,14 @@ export const messages = {
     `Deployable '${p.name}': 'auth: ui' is currently only supported on ${p.frameworks} frontends; framework '${p.uiFramework}' isn't supported yet.`,
   "loom.default-deny-ungated#denybydefault-is-reachable": (p: { name: unknown; opName: unknown }) =>
     `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
-  // Same rule, but the member is a `create` / `destroy`, whose gate is the first
-  // STATEMENT of the body rather than a header clause.  The generic arm above
-  // says "add a `requires <expr>`" without saying where, and every SIBLING
-  // declaration (`operation` / `find` / `projection` / `handle`) takes one in the
-  // header — so an author follows the instruction into
-  // `create(...) requires P() { }`, gets `Expecting token of type '{' but found
-  // \`requires\``, and concludes the posture is unsatisfiable.  That is not a
-  // hypothetical: it is how finding F-004 reached "denyByDefault and
-  // persistedAs: eventLog are mutually exclusive", a claim that was false for the
-  // state-based case the whole time.  Name the position and the trap closes.
+  // Same rule on a `create` / `destroy`: the message spells the header form, since
+  // the parameter list may be empty and the name absent.
   "loom.default-deny-ungated#denybydefault-lifecycle-is-reachable": (p: {
     name: unknown;
     opName: unknown;
     label: unknown;
   }) =>
-    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but ` +
-    `declares no \`requires\` gate. A \`${p.label}\` gate is the FIRST STATEMENT of the body, ` +
-    `not a header clause — write \`${p.label}(...) { requires <expr> ... }\` ` +
-    `(\`${p.label}(...) requires <expr> { }\` is a parse error; only \`operation\` / \`find\` / ` +
-    `\`projection\` / \`handle\` take \`requires\` in the header). Use \`requires true\` to allow ` +
-    `anonymous access.`,
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Write it in the header, after the parameters: \`${p.label}(...) requires <expr> { ... }\` (use \`requires true\` to allow anonymous access).`,
   // Same rule, but the member came from a MACRO — so there is no declaration
   // header in the `.ddd` to add a `requires` to, and naming the member alone
   // sends the author looking for a line that does not exist.  Name the macro
@@ -200,6 +194,12 @@ export const messages = {
     macroName: unknown;
   }) =>
     `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`has ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`has ${p.macroName}(requires: <Policy>)\`), or drop \`has ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
+  "loom.default-deny-ungated#denybydefault-is-reachable-macro-no-gate-arg": (p: {
+    name: unknown;
+    opName: unknown;
+    macroName: unknown;
+  }) =>
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`${p.macroName}\`, which takes no gate argument. Declare '${p.name}.${p.opName}' yourself with its own \`requires\`: the declared member replaces the generated one.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
     `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
@@ -209,22 +209,22 @@ export const messages = {
   }) =>
     `denyByDefault: find '${p.name}.${p.findName}' is reachable on an 'auth: required' deployable but '${p.aggregate}' has no read gate. Add \`policy { read ${p.aggregate} requires <expr> }\` to its context — it gates every read of '${p.aggregate}' (use \`requires true\` to allow anonymous access).`,
   // The SYNTHESISED by-id read under denyByDefault: REFUSED AT RUNTIME (403)
-  // unless the aggregate has a `policy { read X requires <expr> }` gate.  A
-  // warning: the model builds, and the generated route refuses every caller.
+  // unless the aggregate has a `policy { read X requires <expr> }` gate.  An
+  // error for an author's aggregate, a warning for a built-in's.
   "loom.default-deny-by-id-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the by-id read '${p.path}' on aggregate '${p.name}' has no read gate, ` +
-    `so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to make it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // The aggregate LIST read under denyByDefault: the same tier as the by-id
   // read above.
   "loom.default-deny-list-ungated": (p: { name: unknown; path: unknown }) =>
     `denyByDefault: the list read 'GET ${p.path}' on aggregate '${p.name}' has no read ` +
-    `gate, so it is now REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
+    `gate, so it would be REFUSED AT RUNTIME (403) for every caller. To serve it, add ` +
     `\`policy { read ${p.name} requires <expr> }\` to its context — it gates every read of ` +
-    `'${p.name}' (use \`requires true\` to mark it intentionally public), or set ` +
-    `\`enforcement: opt\`.`,
+    `'${p.name}' (\`requires true\` makes it public, \`requires false\` keeps it closed), ` +
+    `or set \`enforcement: opt\`.`,
   // An event-sourced `create` under denyByDefault.  A WARNING with its own code,
   // for RECOURSE (the reason the by-id read was a warning until M-T3.19 gave it
   // a surface): the author cannot gate this one — a body `requires` here is refused outright by
@@ -236,16 +236,7 @@ export const messages = {
     opName: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: '${p.name}.${p.opName}' serves \`POST ${p.path}\` to ANY authenticated ` +
-    `caller, and it cannot be gated where it is declared: '${p.name}' is ` +
-    `\`persistedAs: eventLog\`, and a \`requires\` in an event-sourced \`create\` body is ` +
-    `refused (\`loom.target-unsupported#lifecycle-guard-event-sourced\`) because that body renders into the ` +
-    `domain \`_init\`, which has no principal in scope. This is a WARNING rather than an ` +
-    `error precisely because there is no \`requires\` you could add — erroring would make ` +
-    `every event-sourced aggregate with a creation endpoint unbuildable under ` +
-    `\`denyByDefault\`. To close it today: issue the create from a gated \`operation\` (or ` +
-    `\`workflow\`) that carries the \`requires\`, and keep the canonical \`create\` off the ` +
-    `client — or host '${p.name}' on a deployable whose whole api is restricted.`,
+    `denyByDefault: '${p.name}.${p.opName}' serves \`POST ${p.path}\` to ANY authenticated caller, and it cannot be gated where it is declared: '${p.name}' is \`persistedAs: eventLog\`, and a \`requires\` in an event-sourced \`create\` body is refused (\`loom.target-unsupported#lifecycle-guard-event-sourced\`) because that body renders into the domain \`_init\`, which has no principal in scope. This is a WARNING rather than an error precisely because there is no \`requires\` you could add — erroring would make every event-sourced aggregate with a creation endpoint unbuildable under \`denyByDefault\`. The model has no gate for this route: keep the deployable that serves it off the public network, or drop \`persistedAs: eventLog\` (and the \`apply\` blocks) and gate the \`create\` in its header.`,
   "loom.default-deny-ungated#denybydefault-projection": (p: { name: unknown }) =>
     `denyByDefault: projection '${p.name}' is served as a read endpoint on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` after its declaration header (use \`requires true\` to allow anonymous access).`,
   // Same rule, but the projection came from a MACRO (`dashboard`),
@@ -266,7 +257,7 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its body (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to its header (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-handler-extern": (p: {
     kind: unknown;
     ctx: unknown;
@@ -274,17 +265,21 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Give it a gates-only body, \`{ requires <expr> }\` in place of \`;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
+    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`requires <expr> extern;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
-    `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry[]\`.`,
+    `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`<Aggregate>.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry paged\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
-    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Mark the commands that change the row \`audited\`, and return \`Repo.history(id)\`.`,
+    `queryHandler '${p.handler}' returns \`AuditEntry\` rows, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Declare the aggregate \`is changeAudited\`, and return \`<Aggregate>.history(id)\`.`,
   "loom.audit-entry-position#list": () =>
-    "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
+    "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry paged` (or `: AuditEntry[]` for a frozen target) — not a single `AuditEntry`, an optional or another carrier.",
+  "loom.audit-actor-compared": (p: { where: unknown }) =>
+    `'${p.where}' compares the \`actor\` of an \`AuditEntry\`.  A read shows another tenant's actor as an opaque id, but this runs over the stored copy, so it would tell whether a guessed identity is right.  Test it only for absence (\`actor == null\`), and narrow the trail on \`kind\`, \`targetType\`, \`targetId\`, \`action\` or \`at\`.`,
+  "loom.audit-history-closed": (p: { context: unknown; aggregates: unknown }) =>
+    `context '${p.context}' records every change of ${p.aggregates}, but no line says who may read the trail, so each history read and each read of the audit store answers 403 to everyone.  Add \`policy { read AuditEntry requires <condition on currentUser> }\` to the context, or \`read AuditEntry requires false\` to keep the trail closed.`,
   "loom.audit-history-ungated": (p: { aggregateName: unknown; aggregateName2: unknown }) =>
-    `denyByDefault: '${p.aggregateName}' is \`audited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: '${p.aggregateName}' is \`changeAudited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
   // M-T6.33.  Two lifecycle-stamp refusals, neither of them backend-specific:
   // the check reads only the model (auth presence, persistedAs).  They were
   // INVISIBLE to this catalog gate until M-T6.33 — the five old per-backend
@@ -344,37 +339,14 @@ export const messages = {
     `redacts by those masks, and a \`response <Agg>Response\` record takes its masks from its ` +
     `aggregate. Mask the aggregate field instead (\`${p.field}: T mask unless …\`).`,
   "loom.field-mask-event-broker": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
+    `event '${p.event}' declares the ${p.hidden} field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
   "loom.field-mask-event-broker#not-emitted": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take \`mask unless\` off the event field.`,
+    `event '${p.event}' declares the ${p.hidden} field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take the ${p.hidden} off the event field.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; fields?: unknown }) =>
-    `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields}' of its source ` +
-    `'${p.src}', which no projection read redacts. Leave them out, or read through its routes.`,
-  "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
-    `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
-    `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
-  "loom.audited-backend-unsupported": (p: { name: unknown; kind: unknown; names: unknown }) =>
-    `aggregate '${p.name}' has 'audited' ${p.kind}(s) ${p.names}, but no backend deployable ` +
-    `hosts this context, so no audit record is emitted for them. Host the context on a backend ` +
-    `deployable, or drop the 'audited' modifier. Tracked in audit-and-logging.md.`,
-
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/sensitivity-checks.ts
-  // ----------------------------------------------------------------------
-  "loom.sensitive-flow": (p: { workflow: unknown; field: unknown }) =>
-    `workflow '${p.workflow}' routes its events by the \`sensitive\` value '${p.field}', and a routing key is written to log lines.  Route by an id instead.`,
-  "loom.sensitive-tag-unknown": (p: { tag: unknown; field: unknown; subdomain: unknown }) =>
-    p.subdomain === ""
-      ? `'${p.field}' is tagged \`sensitive(${p.tag})\`, but its context sits in no subdomain, so no \`sensitivity { … }\` catalogue declares the tag.  Move the context into a subdomain that declares it.`
-      : `'${p.field}' is tagged \`sensitive(${p.tag})\`, but subdomain '${p.subdomain}' declares no such category.  Add it to the subdomain's catalogue: \`sensitivity { ${p.tag} }\`.`,
-  "loom.sensitive-served-unmasked": (p: { field: unknown; aggregate: unknown; tags: unknown }) =>
-    `'${p.aggregate}.${p.field}' is declared \`sensitive(${p.tags})\` and a read serves it, so it must say who reads it: ` +
-    `add \`mask unless <condition on currentUser>\` to redact it for every other caller, or mark it \`internal\` / \`secret\` so it is never served.`,
   "loom.user-duplicate-field": (p: { name: unknown; fName: unknown }) =>
     `system '${p.name}': user block declares field '${p.fName}' more than once.`,
   "loom.user-reserved-field": (p: { name: unknown; fName: unknown }) =>
@@ -444,8 +416,8 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` names '${p.aggregate}', which ` +
-    `is not an aggregate in this context.  A read rule scopes a tenant-owned aggregate ` +
-    `declared in the same context.`,
+    `is not an aggregate in this context.  A read rule scopes an aggregate declared in the ` +
+    `same context.`,
   "loom.policy-unknown-rule": (p: { word: unknown }) =>
     `'${p.word}' does not start a policy rule — a \`policy { }\` block holds \`allow …\`, ` +
     `\`deny …\` and \`read <Aggregate> requires <expr>\` rules.`,
@@ -462,16 +434,17 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` names '${p.aggregate}', which ` +
-    `is not an aggregate in this context.  A write rule scopes a tenant-owned aggregate ` +
-    `declared in the same context.`,
+    `is not an aggregate in this context.  A write rule scopes an aggregate declared in the ` +
+    `same context.`,
   "loom.policy-target-not-tenant-owned#read": (p: {
     name: unknown;
     source: unknown;
     aggregate: unknown;
   }) =>
-    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`is tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
-    `to tenant-owned aggregates (shared data and the registry have no tenant scope).`,
+    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', whose rows no level ` +
+    `rule scopes.  Each row of the tenant registry is a tenant, so only the registry rung ` +
+    `(\`allow on ${p.aggregate} when …\`) widens who reads it; a projection has a floor to open ` +
+    `only where its rows carry a tenant.`,
   "loom.policy-target-not-tenant-owned#row": (p: {
     name: unknown;
     source: unknown;
@@ -479,15 +452,16 @@ export const messages = {
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which is neither ` +
     `\`is tenantOwned\` nor the tenant registry.  Its default visibility is already every ` +
-    `row, so a row rule would add nothing; narrow it with \`deny\` or a \`filter\` instead.`,
+    `row, so a row rule would add nothing.  To narrow it, write a level rule: \`allow local on ` +
+    `${p.aggregate} as x where …\`, or \`allow own on ${p.aggregate}\`.`,
   "loom.policy-target-not-tenant-owned#write": (p: {
     name: unknown;
     source: unknown;
     aggregate: unknown;
   }) =>
-    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`is tenantOwned\`.  A write rule composes with the tenant floor, so it applies only ` +
-    `to tenant-owned aggregates.`,
+    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', the tenant registry.  ` +
+    `Each of its rows is a tenant, so only the registry rung (\`allow write on ${p.aggregate} ` +
+    `when …\`) widens who changes it; gate the write with \`write ${p.aggregate} requires …\`.`,
   // Row rules, `when` and `own` (D-SHARING) — src/ir/validate/checks/policy-scope-checks.ts
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/policy-scope-checks.ts — the share gate
@@ -501,35 +475,35 @@ export const messages = {
     `and policy functions built from them.`,
   "loom.policy-row-not-queryable#no-row": (p: { source: unknown }) =>
     `\`${p.source}\`: the row predicate never reads the row, so it would open every row of every ` +
-    `tenant to the callers it admits.  Compare a field of the row (\`x.owner == currentUser.id\`) ` +
+    `tenant to the callers it admits.  Compare a field of the row (\`allow local on <Aggregate> as x where x.owner == currentUser.id\`) ` +
     `or correlate an \`exists\` with it; a caller-only condition belongs in a level rule's \`when\`.`,
   "loom.policy-when-not-caller-only": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a \`when\` condition is decided per caller before the query runs, so it ` +
-    `may only compare \`currentUser\` claims with each other, literals or enum values ` +
-    `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
-    `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
+    `may only test \`currentUser\` claims: a bool claim by itself, or claims compared with each ` +
+    `other, literals or enum values (\`==\` / \`!=\`), combined with \`&&\` / \`||\` / \`!\` — ${p.why}.  A condition on ` +
+    `the row is a row rule: \`allow local on <Aggregate> as x where …\`.`,
   "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
     `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
-    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another org's rows are ` +
+    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another tenant's rows are ` +
     `reached through a share record (\`allow on ${p.target} as x where exists S as s where …\`), or by ` +
-    `entering the org through the registry rung on the registry; a handler that must read every org's ` +
-    `rows says so in code: \`${p.target}.all() ignoring tenantOwned\`, behind a permission.`,
+    `entering the tenant through the registry rung on the registry; a handler that must read every tenant's ` +
+    `rows says so in code: \`let xs = ${p.target}.all(Every) ignoring tenantOwned\` (\`criterion Every of ${p.target} = true\`), behind a permission.`,
   "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
-    `org wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
-    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every org's registry row is reached through the registry rung ` +
+    `tenant wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every tenant's registry row is reached through the registry rung ` +
     `instead (\`allow on <Registry> when …\`).  To narrow the caller's own rows, write ` +
     `a level rule: \`allow local on X as x where …\`.`,
   "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
     ({
       "no-record": "an alternative opens rows without an `exists` over a share record",
-      unanchored: `the share record '${p.record}' is not tied to the shared row's org (add \`s.tenantId == x.tenantId\`)`,
+      unanchored: `the share record '${p.record}' is not tied to the shared row's tenant (add \`s.tenantId == x.tenantId\`)`,
       unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
-      "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
+      "record-writable": `the share record '${p.record}' may be written outside its own tenant, so its grants can be forged`,
     })[String(p.kind)] ?? String(p.kind),
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
-    `creator.  Add \`is auditable\` (its \`createdBy\` is stamped from the principal).`,
+    `creator.  Add \`is attributed\` (its \`createdBy\` is stamped from the principal).`,
   "loom.policy-scope-inheritance-unsupported": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is part of an inheritance hierarchy, whose read scope is ` +
     `hosted on the hierarchy root; row rules, \`own\` and \`when\` are not composed there.  ` +

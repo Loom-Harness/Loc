@@ -1,5 +1,5 @@
 // `loom.anonymous-route-tenant-data` on folded projections: a fold is shared
-// data only when every event it folds belongs to no org (`foldTenancyVerdict`
+// data only when every event it folds belongs to no tenant (`foldTenancyVerdict`
 // answers `exempt`), on its own route and on a projection over its rows alike.
 
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,11 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
 /** Projection `Board` folds `events`; `Glance` reads its rows. */
-const model = (events: string, gates = { board: "requires true", glance: "requires true" }) => `
+const model = (
+  events: string,
+  gates = { board: "requires true", glance: "requires true" },
+  extra = "",
+) => `
 system Folds {
   user { id: string  tenantId: string }
   subdomain S {
@@ -34,9 +38,10 @@ system Folds {
         from Board as b
         select plan = b.plan, n = b.n
       }
+      ${extra}
     }
   }
-  api A has routes(of: S)
+  api A has routes(of: S)${extra ? ` { route GET "/peek" -> Sales.Peek }` : ""}
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
@@ -66,20 +71,43 @@ const BOARD = ["GET /api/projections/board", "GET /api/projections/board/{key}"]
 const GLANCE = "GET /api/projections/glance";
 
 describe("anonymous routes over a fold's rows", () => {
-  it("may both be anonymous when every folded event belongs to no org", async () => {
+  it("may both be anonymous when every folded event belongs to no tenant", async () => {
     expect(await refused(model(SHARED))).toEqual([]);
   });
 
-  it("are both refused when the folded event belongs to an org", async () => {
+  it("are both refused when the folded event belongs to a tenant", async () => {
     expect(await refused(model(OWNED))).toEqual([...BOARD, GLANCE]);
   });
 
-  it("are both refused when only some folded events belong to no org", async () => {
+  it("are both refused when only some folded events belong to no tenant", async () => {
     expect(await refused(model(`${SHARED}\n        ${OWNED}`))).toEqual([...BOARD, GLANCE]);
   });
 
   it("are judged each by its own gate", async () => {
     expect(await refused(model(OWNED, { board: "", glance: "requires true" }))).toEqual([GLANCE]);
     expect(await refused(model(OWNED, { board: "requires true", glance: "" }))).toEqual(BOARD);
+  });
+
+  const PEEK = "GET /api/peek";
+  const signedIn = { board: "", glance: "" };
+  const peek = (read: string) =>
+    `queryHandler Peek(): int requires true { let r = ${read}  return r.count }`;
+
+  it.each([
+    "Board.all()",
+    "Glance.all()",
+  ])("a handler reading `%s` in its body is held to the same rule", async (read) => {
+    expect(await refused(model(OWNED, signedIn, peek(read)))).toEqual([PEEK]);
+    expect(await refused(model(SHARED, signedIn, peek(read)))).toEqual([]);
+  });
+
+  it("a handler reading a workflow's instances in its body is refused", async () => {
+    const track = `workflow Track {
+        plan: Plan id
+        create(e: Paid) by e.plan { plan := e.plan }
+      }`;
+    expect(
+      await refused(model(SHARED, signedIn, `${track}\n      ${peek("Track.instances()")}`)),
+    ).toEqual([PEEK]);
   });
 });

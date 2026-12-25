@@ -1,0 +1,35 @@
+// A model that declares no `policy { read AuditEntry requires … }`: a row's
+// history is refused to everyone (docs/audit.md → "Who may read the trail"),
+// while the row itself is served.  Checked by `history-read-gate.mjs`.
+system HistoryReadGateClosed {
+  roles { auditor  clerk }
+  user { id: string  role: string }
+
+  subdomain Vaults {
+    context Vault has handlers {
+      aggregate Box is changeAudited, optimisticallyConcurrent has crud { label: string }
+      query BoxTrail { box: Box id }
+      queryHandler BoxTrailHandler(query: BoxTrail): AuditEntry paged {
+        let h = Box.history(query.box)
+        return h
+      }
+    }
+  }
+  api VaultApi has routes(of: Vaults) {
+    route GET "/box-trail" -> Vault.BoxTrailHandler
+  }
+  storage primary { type: postgres }
+  resource vaultState { for: Vault, kind: state, use: primary }
+  deployable vault {
+    platform: node
+    contexts: [Vault]
+    dataSources: [vaultState]
+    serves: VaultApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Box { plural: Boxes }
+}

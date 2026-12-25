@@ -24,6 +24,9 @@ export interface PlantedLeak {
     readonly file: string;
     readonly find: string;
     readonly replace: string;
+    /** The edit changes every place that carries the text; without it the text
+     *  must be there once, so the plant breaks the rule it names. */
+    readonly everywhere?: true;
   }[];
 }
 
@@ -36,7 +39,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, whose(use).operatingTenant)',
         replace: "undefined",
       },
     ],
@@ -48,8 +51,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'new InvoiceRepository(tx, __deferred);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
-        replace: "new InvoiceRepository(tx, __deferred);\n    if (false)",
+        find: 'new InvoiceRepository(ambientWork(tx, deferredEvents));\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        replace: "new InvoiceRepository(ambientWork(tx, deferredEvents));\n    if (false)",
       },
     ],
   },
@@ -84,7 +87,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'await tickets.getById(cmd.id);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        find: 'await tickets.getById(cmd.id);\n    if (!(((!currentUser.isSystem) && (currentUser.role === "agent")) as boolean))',
         replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],
@@ -97,8 +100,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/note.wire.ts",
-        find: 'secret: currentUser !== null && (currentUser.role === "agent") ? root.secret : null',
-        replace: "secret: root.secret",
+        find: 'secret: currentUser !== null && (currentUser.role === "agent") ? note.secret : null',
+        replace: "secret: note.secret",
       },
     ],
   },
@@ -109,8 +112,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing-api/routes.ts",
-        find: "httpCtx.json(r.map((__e) => notes.toWireMasked(__e, __maskUser)), 200)",
-        replace: "httpCtx.json(r.map((__e) => notes.toWire(__e)), 200)",
+        find: "wireList(r.map((e) => noteWire(e, viewer)))",
+        replace: 'wireList(r.map((e) => noteWire(e, { role: "agent" } as never)))',
       },
     ],
   },
@@ -138,20 +141,23 @@ export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "people/dispatch.ts",
-        find: 'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        find: 'if (!(((!currentUser.isSystem) && (currentUser.role === "admin")) as boolean)) throw new ForbiddenError("Forbidden: currentUser.role',
+        replace: 'if (false) throw new ForbiddenError("Forbidden: currentUser.role',
       },
     ],
   },
   {
     name: "missing manage gate on a member",
     breaks: "a membership write no longer asks for the manage permission",
-    rule: "requires: Member.changeRole requires currentUser.isSystem || currentUser.permissions.contains(membersManage)",
+    // Named on the invite: the one member the gate can seat is the founder, whom
+    // the founder rule already keeps this caller from changing.
+    rule: "requires: Member create requires currentUser.isSystem || currentUser.permissions.contains(membersManage) && (currentUser.isSystem || currentUser.role == admin || (role != admin))",
     edits: [
       {
         file: "people/dispatch.ts",
-        find: 'if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage"))) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        find: '((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage")) && ',
+        replace: "(true) && ",
+        everywhere: true,
       },
     ],
   },

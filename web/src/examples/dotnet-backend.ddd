@@ -19,21 +19,21 @@ system SalesBackend {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         derived display: string = name
       }
 
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsTooLong: sku.length <= 64
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
         derived display: string = sku
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -76,9 +76,9 @@ system SalesBackend {
           precondition quantityMustBePositive: quantity > 0
           let customer = Customer.get(customerId)
           let product = Product.get(productId)
-          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
-          send ConfirmOrderCommand { id: order }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrder { id: order, productId: productId, qty: quantity }
+          send ConfirmOrder { id: order }
         }
       }
     }

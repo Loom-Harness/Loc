@@ -1,6 +1,7 @@
 // Macro registry.
 //
-// Holds the set of registered macros, keyed by name, and exposes
+// Holds the set of registered macros, keyed by name and host kind (one name
+// may mean one macro on an aggregate and another on a context), and exposes
 // lookup for the expander and validator.  Loaded from two sources:
 //
 //   1. The stdlib (`src/macros/stdlib/index.ts`) — bundled with the
@@ -15,33 +16,35 @@
 // open projects with different macro libraries) would require a
 // per-services-container map.
 
-import type { MacroDefinition } from "./api/define.js";
+import type { MacroDefinition, MacroTarget } from "./api/define.js";
 
-const registry = new Map<string, MacroDefinition>();
+const registry = new Map<string, MacroDefinition[]>();
 
-/** Register a macro.  Re-registration with the same name throws —
- * stdlib loads first, so a project-local macro that collides with
+/** Register a macro.  Re-registration of a name for the same host kind
+ * throws — stdlib loads first, so a project-local macro that collides with
  * stdlib triggers an explicit error rather than silent override. */
 export function registerMacro(def: MacroDefinition): void {
-  if (registry.has(def.name)) {
-    const existing = registry.get(def.name)!;
+  const named = registry.get(def.name) ?? [];
+  if (named.some((m) => m.target === def.target)) {
     throw new Error(
-      `Macro '${def.name}' is already registered (target=${existing.target}); ` +
-        `cannot register a second definition (target=${def.target}).`,
+      `Macro '${def.name}' is already registered (target=${def.target}); ` +
+        `cannot register a second definition for that target.`,
     );
   }
-  registry.set(def.name, def);
+  registry.set(def.name, [...named, def]);
 }
 
-/** Look up a macro by name.  Returns undefined for unknown names —
- * the validator surfaces this as a user-facing diagnostic. */
-export function lookupMacro(name: string): MacroDefinition | undefined {
-  return registry.get(name);
+/** Look up a macro by name, preferring the one for `target`.  With no macro
+ * for that host kind it answers another of the name, so the caller can report
+ * a target mismatch; undefined for unknown names. */
+export function lookupMacro(name: string, target?: MacroTarget): MacroDefinition | undefined {
+  const named = registry.get(name);
+  return named?.find((m) => m.target === target) ?? named?.[0];
 }
 
-/** All registered macros, in registration order. */
+/** All registered macros, in registration order of their names. */
 export function allMacros(): readonly MacroDefinition[] {
-  return Array.from(registry.values());
+  return Array.from(registry.values()).flat();
 }
 
 /** Test/harness hook: remove one macro a test registered.  A test file that

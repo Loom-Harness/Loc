@@ -8,7 +8,7 @@
 system DocumentFilter {
   subdomain Sales {
     context Shop has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         label: string
         isDeleted: bool
         // soft-delete capability — every read hides a deleted cart.
@@ -18,7 +18,7 @@ system DocumentFilter {
       criterion CartsFirst(l: string) of Cart = label == l
       criterion CartsByLabel(l: string) of Cart = label == l
 
-      aggregate Wishlist {
+      aggregate Wishlist is optimisticallyConcurrent {
         label: string
         archived: bool
         // soft-delete on a root scalar column — AND-ed into the SQL where.

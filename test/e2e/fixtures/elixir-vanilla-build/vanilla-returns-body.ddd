@@ -14,7 +14,7 @@ system Inventory {
       error NotFound { resource: string }
       event Adjusted { sku: string, delta: int }
 
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         sku: string
         quantity: int
 

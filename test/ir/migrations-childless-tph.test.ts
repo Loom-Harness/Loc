@@ -11,6 +11,7 @@ import {
 } from "../_helpers/index.js";
 import { fileAt } from "../_helpers/java-layout.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A `sharedTable` base with no shared-table subtype owns an ordinary table with
@@ -22,7 +23,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // a childless base serves no read.
 
 const CHILD = `
-      aggregate Lathe extends Asset has crud { spindles: int }
+      aggregate Lathe extends Asset is optimisticallyConcurrent, has crud { spindles: int }
      `;
 
 function src(platform: string, withChild: boolean): string {
@@ -30,8 +31,8 @@ function src(platform: string, withChild: boolean): string {
 system Plant {
   subdomain Shop {
     context Shop has handlers {
-      abstract aggregate Asset { label: string }${withChild ? CHILD : ""}
-      aggregate Note has crud { text: string }
+      abstract aggregate Asset is optimisticallyConcurrent { label: string }${withChild ? CHILD : ""}
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   api ShopApi has routes(of: Shop)
@@ -52,7 +53,7 @@ language Domain { term Asset { plural: Assets } term Note { plural: Notes } }
 
 async function snapshotOf(source: string): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(source);
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!.next;
 }
 
 async function evolve(
@@ -62,7 +63,7 @@ async function evolve(
 ): Promise<readonly MigrationStep[]> {
   const base = await snapshotOf(v1);
   const loom = await buildLoomModel(v2);
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, { Shop: base }), {
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), { Shop: base }), {
     allowDestructive,
   })[0]!.steps;
 }

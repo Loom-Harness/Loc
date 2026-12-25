@@ -1,0 +1,45 @@
+{
+  "title": "value objects in a workflow's state",
+  "doc": "workflow",
+  "backends": [
+    "node",
+    "java",
+    "python"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8275",
+        "expect": "error",
+        "match": "CS0246.*ContactResponse",
+        "reason": "The response type of the value object is not in scope."
+      },
+      "dapper": {
+        "issue": "#8275",
+        "expect": "error",
+        "match": "CS0246.*ContactResponse",
+        "reason": "The response type of the value object is not in scope."
+      },
+      "python": {
+        "issue": "#8275",
+        "expect": "fail",
+        "tests": {
+          "value objects in workflow state are stored, reloaded and answered whole": "500"
+        },
+        "reason": "The instance read of a value object fails."
+      },
+      "elixir": {
+        "issue": "#8275",
+        "expect": "error",
+        "match": "mix compile",
+        "reason": "The aggregate's controller holds an unused function."
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}

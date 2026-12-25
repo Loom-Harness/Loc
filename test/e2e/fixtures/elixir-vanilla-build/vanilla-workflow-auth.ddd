@@ -15,7 +15,7 @@ system Sales {
 
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: string
 
@@ -29,7 +29,7 @@ system Sales {
       // Guard references currentUser → run/run_inner thread current_user.
       workflow approveOrder transactional {
         create(orderId: Order id) requires currentUser.role == manager {
-          send ConfirmOrderCommand { id: orderId }
+          send ConfirmOrder { id: orderId }
         }
       }
 
@@ -37,7 +37,7 @@ system Sales {
       // still thread current_user so the op call resolves at runtime.
       workflow autoConfirm transactional {
         create(orderId: Order id) {
-          send ConfirmOrderCommand { id: orderId }
+          send ConfirmOrder { id: orderId }
         }
       }
     }

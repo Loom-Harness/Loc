@@ -393,7 +393,7 @@ export function renderFlutterI18nModule(
     "    final String? text =",
     "        value == null ? null : _formatValue(m[2]!, (m[3] ?? '').trim(), value);",
     "    if (text == null) return '{$name}';",
-    "    final String hole = 'loomFmt${next++}';",
+    "    final String hole = 'fmt${next++}';",
     "    resolved[hole] = text;",
     "    return '{$hole}';",
     "  });",

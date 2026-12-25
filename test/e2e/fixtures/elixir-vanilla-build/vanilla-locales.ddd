@@ -12,7 +12,7 @@
 system VanillaLocales {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         invariant orderCodeRequired: code.length > 0

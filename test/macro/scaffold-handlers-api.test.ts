@@ -40,7 +40,7 @@ const MACRO = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           status: string
           operation cancel() { status := "cancelled" }
         }
@@ -61,20 +61,20 @@ const EXPLICIT = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           status: string
           operation cancel() { status := "cancelled" }
         }
-        query GetOrderByIdQuery { id: Order id }
-        command CancelOrderCommand { id: Order id }
+        query GetOrderById { id: Order id }
+        command CancelOrder { id: Order id }
         response OrderResponse { status: string }
-        queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-          let o = Order.get(query.id)
-          return o
+        queryHandler GetOrderById(query: GetOrderById): OrderResponse {
+          let order = Order.get(query.id)
+          return order
         }
-        commandHandler CancelOrder(cmd: CancelOrderCommand) {
-          let o = Order.get(cmd.id)
-          o.cancel()
+        commandHandler CancelOrder(cmd: CancelOrder) {
+          let order = Order.get(cmd.id)
+          order.cancel()
         }
         // Every row, paged through the list read, routed at
         // GET /orders.
@@ -85,8 +85,8 @@ const EXPLICIT = `
       }
     }
     api SalesApi has routes(of: Sales) {
-      route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
-      route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+      route GET  "/orders/{id}"        send Ordering.GetOrderById
+      route POST "/orders/{id}/cancel" send Ordering.CancelOrder
       route GET  "/orders"             -> Ordering.ListOrders
     }
     storage pg { type: postgres }
@@ -109,7 +109,7 @@ describe("handlers + routes — expansion (operation + get-by-id)", () => {
       .filter(isCommandHandler)
       .find((c) => c.name === "CancelOrder") as CommandHandler;
     expect(cmd).toBeDefined();
-    // One record param, `cmd: CancelOrderCommand`, whose `id` the route's
+    // One record param, `cmd: CancelOrder`, whose `id` the route's
     // `{id}` binds.
     expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
     // Body: `let o = Order.get(cmd.id)` then `o.cancel()`.
@@ -123,7 +123,7 @@ describe("handlers + routes — expansion (operation + get-by-id)", () => {
       .filter(isQueryHandler)
       .find((h) => h.name === "GetOrderById") as QueryHandler;
     expect(q).toBeDefined();
-    // One record param, `query: GetOrderByIdQuery`, carrying the `id`.
+    // One record param, `query: GetOrderById`, carrying the `id`.
     expect(q.params.map((p) => p.name)).toEqual(["query"]);
     expect(q.body.map((s) => s.$type)).toEqual(["LetStmt", "ReturnStmt"]);
     // Return type is the `<Agg>Response` record.
@@ -141,8 +141,8 @@ describe("handlers + routes — expansion (operation + get-by-id)", () => {
         .filter((r) => r.sends)
         .map((r) => `${r.method} ${r.path} send ${r.sends?.context.$refText}.${r.sends?.record}`),
     ).toEqual([
-      "GET /orders/{id} send Ordering.GetOrderByIdQuery",
-      "POST /orders/{id}/cancel send Ordering.CancelOrderCommand",
+      "GET /orders/{id} send Ordering.GetOrderById",
+      "POST /orders/{id}/cancel send Ordering.CancelOrder",
     ]);
   });
 });
@@ -189,7 +189,7 @@ describe("handlers + routes — equivalence with explicit form", () => {
         binding: {
           kind: "send",
           context: "Ordering",
-          record: "GetOrderByIdQuery",
+          record: "GetOrderById",
           binds: [],
           reply: [],
         },
@@ -200,7 +200,7 @@ describe("handlers + routes — equivalence with explicit form", () => {
         binding: {
           kind: "send",
           context: "Ordering",
-          record: "CancelOrderCommand",
+          record: "CancelOrder",
           binds: [],
           reply: [],
         },
@@ -228,7 +228,7 @@ describe("handlers + routes — equivalence with explicit form", () => {
     const printed = printStructural(api);
     expect(printed).toContain("api SalesApi");
     expect(printed).not.toContain(" from ");
-    expect(printed).toContain('route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand');
+    expect(printed).toContain('route POST "/orders/{id}/cancel" send Ordering.CancelOrder');
   });
 });
 
@@ -238,7 +238,7 @@ const A32 = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           // The default lives on the FIELD: a create-body assignment is not
           // rendered on a state-based aggregate (loom.lifecycle-body-dropped),
@@ -274,11 +274,11 @@ describe("handlers + routes — A3.2 create source kind", () => {
       .filter(isCommandHandler)
       .find((c) => c.name === "CreateOrder") as CommandHandler;
     expect(cmd).toBeDefined();
-    // A single `cmd: CreateOrderCommand` record param carrying the aggregate's
+    // A single `cmd: CreateOrder` record param carrying the aggregate's
     // create-input fields; the factory-let reads them as `cmd.<field>`.
     expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
     expect((cmd.params[0]!.type.base as { target: { $refText: string } }).target.$refText).toBe(
-      "CreateOrderCommand",
+      "CreateOrder",
     );
     // Body: `let o = Order.create(code: cmd.code, …)` then `return o.id`.
     expect(cmd.body.map((s) => s.$type)).toEqual(["LetStmt", "ReturnStmt"]);
@@ -292,13 +292,13 @@ describe("handlers + routes — A3.2 create source kind", () => {
     const routes = api.routes
       .filter((r) => r.sends)
       .map((r) => `${r.method} ${r.path} send ${r.sends?.record}`);
-    expect(routes).toContain("POST /orders send CreateOrderCommand");
+    expect(routes).toContain("POST /orders send CreateOrder");
     // Full ordered surface: get-by-id, create, operation, destroy.
     expect(routes).toEqual([
-      "GET /orders/{id} send GetOrderByIdQuery",
-      "POST /orders send CreateOrderCommand",
-      "POST /orders/{id}/cancel send CancelOrderCommand",
-      "DELETE /orders/{id} send DestroyOrderCommand",
+      "GET /orders/{id} send GetOrderById",
+      "POST /orders send CreateOrder",
+      "POST /orders/{id}/cancel send CancelOrder",
+      "DELETE /orders/{id} send DestroyOrder",
     ]);
   });
 
@@ -317,7 +317,7 @@ describe("handlers + routes — A3.2 create source kind", () => {
     expect(cmd.returnType).toBeUndefined();
     const api = [...AstUtils.streamAllContents(model)].find(isApi) as Api;
     const routes = api.routes.map((r) => `${r.method} ${r.path} send ${r.sends?.record}`);
-    expect(routes).toContain("DELETE /orders/{id} send DestroyOrderCommand");
+    expect(routes).toContain("DELETE /orders/{id} send DestroyOrder");
   });
 
   it("IR-validates the create/find scaffolded form with no errors (generation gate)", async () => {
@@ -345,12 +345,12 @@ describe("handlers — a narrowed create's params are the command record", () =>
     expect(printed).not.toContain("cmd.status");
   });
 
-  it("the CreateOrderCommand record lists only the declared params", async () => {
+  it("the CreateOrder record lists only the declared params", async () => {
     const { model } = await parseString(A32, { validate: false });
     const record = [...AstUtils.streamAllContents(model)].find(
-      (n) => (n as { name?: string }).name === "CreateOrderCommand",
+      (n) => (n as { name?: string }).name === "CreateOrder",
     );
-    expect(record, "no CreateOrderCommand record").toBeDefined();
+    expect(record, "no CreateOrder record").toBeDefined();
     const fields = ((record as { fields?: { name: string }[] }).fields ?? []).map((f) => f.name);
     expect(fields).toEqual(["code"]);
   });

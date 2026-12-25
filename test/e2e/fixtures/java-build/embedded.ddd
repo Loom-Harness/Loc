@@ -1,7 +1,7 @@
 system EMB {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains items: Item[]
         entity Item { sku: string  qty: int }

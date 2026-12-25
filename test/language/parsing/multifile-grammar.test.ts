@@ -92,7 +92,7 @@ describe("multi-file grammar surface", () => {
       }
       enum OrderStatus { Draft, Confirmed }
       context Sales {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           total: Cost
           status: OrderStatus
         }

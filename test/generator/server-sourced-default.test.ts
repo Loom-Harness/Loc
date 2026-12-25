@@ -26,8 +26,8 @@ const SYS = (field: string, design: string, extra = "") => `
     storage db { type: postgres }
     resource st { for: Sales, kind: state, use: db }
     deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
-    deployable web { platform: web targets: api ui: WebApp { Sales: api } design: "${design}" port: 3001 }
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { api Sales: SalesApi }
+    deployable web { platform: web targets: api ui: WebApp { SalesApi: api } design: "${design}" port: 3001 }
+    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
   }
 `;
 
@@ -47,7 +47,7 @@ describe("server-sourced create defaults: no defaults endpoint, no fetch", () =>
         expect(routes).not.toMatch(/\/prepare/);
         expect(routes).not.toMatch(/PrepareOrderResponse/);
         expect(api).not.toMatch(/usePrepareOrder|PrepareOrderResponse|\/prepare/);
-        expect(newPage).not.toMatch(/__prep|usePrepare/);
+        expect(newPage).not.toMatch(/\bprep\b|usePrepare/);
       });
     }
   }

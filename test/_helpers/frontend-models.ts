@@ -25,6 +25,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { loadProject } from "../../src/language/project-loader.js";
 import { dddSourceOf, trackedDddFiles } from "./ddd-corpus.js";
+import { systemsOf } from "./system-view.js";
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 
@@ -93,7 +94,7 @@ export interface ContractFrontendCell {
 export async function contractFrontendCells(): Promise<ContractFrontendCell[]> {
   const out: ContractFrontendCell[] = [];
   for (const { file, model } of await trackedFrontendModels()) {
-    for (const sys of model.systems) {
+    for (const sys of systemsOf(model)) {
       if (sys.uis.length === 0) continue;
       const contract = buildFrontendContract(model, sys);
       for (const d of sys.deployables) {

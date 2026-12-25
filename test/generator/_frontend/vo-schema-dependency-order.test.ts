@@ -31,7 +31,7 @@ valueObject Code { value: string }
 
 system ZO {
   subdomain S {
-    context C {
+    context C has handlers {
       valueObject Outer { a: Code  b: Code }
       aggregate Thing has crud { spec: Outer }
     }
@@ -41,7 +41,8 @@ system ZO {
   ui US has scaffold(subdomains: [S]) { framework: svelte }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: none }
+  api SApi has routes(of: S)
+  deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: SApi }
   deployable web  { platform: web design: mantine,  targets: api, ui: U,  port: 3001 }
   deployable webV { platform: web design: vuetify,    targets: api, ui: UV, port: 3002 }
   deployable webS { platform: web design: shadcnSvelte, targets: api, ui: US, port: 3003 }
@@ -91,18 +92,20 @@ describe("a value object nested in another is declared before its user", () => {
   it("declares a cross-context enum's schema in the module that references it", async () => {
     const files = await generateSystemFiles(`
 system FeEnum {
-  subdomain S1 { context Owner {
+  subdomain S1 { context Owner has handlers {
     published enum Grade { A, B }
-    aggregate Home has crud { g: Grade }
+    aggregate Home is optimisticallyConcurrent, has crud { g: Grade }
   } }
-  subdomain S2 { context Consumer {
-    aggregate Away has crud { g: Owner.Grade }
+  subdomain S2 { context Consumer has handlers {
+    aggregate Away is optimisticallyConcurrent, has crud { g: Owner.Grade }
   } }
   ui U has scaffold(subdomains: [S1, S2]) { }
   storage primary { type: postgres }
   resource s1 { for: Owner, kind: state, use: primary }
   resource s2 { for: Consumer, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000, serves: none
+  api S2Api has routes(of: S2)
+  api S1Api has routes(of: S1)
+  deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000, serves: [S1Api, S2Api]
 }
   deployable web { platform: web design: mantine, targets: api, ui: U, port: 3001 }
 }

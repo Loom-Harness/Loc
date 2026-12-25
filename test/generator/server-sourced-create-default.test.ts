@@ -56,7 +56,7 @@ describe("server-sourced create-path defaults — Hono", () => {
     expect(routes).not.toMatch(/createdAt:[^\n]*\.default\(new Date\(\)\)/);
     // The factory coalesces the per-request value: omitted → a fresh `new Date()`.
     expect(apiRoutesOf(files)).toMatch(
-      /const cmd = \{[^}]*createdAt: __body\.createdAt !== undefined \? __body\.createdAt : new Date\(\)[^}]*\};/,
+      /const cmd = \{[^}]*createdAt: requestBody\.createdAt !== undefined \? requestBody\.createdAt : new Date\(\)[^}]*\};/,
     );
   });
 
@@ -72,7 +72,7 @@ describe("server-sourced create-path defaults — Hono", () => {
     const api = apiRoutesOf(files);
     expect(api).toMatch(/const currentUser = .*get\("currentUser"\)/);
     expect(api).toMatch(
-      /const cmd = \{[^}]*ownerId: __body\.ownerId !== undefined \? __body\.ownerId : currentUser\.tenantId[^}]*\};/,
+      /const cmd = \{[^}]*ownerId: requestBody\.ownerId !== undefined \? requestBody\.ownerId : currentUser\.tenantId[^}]*\};/,
     );
   });
 

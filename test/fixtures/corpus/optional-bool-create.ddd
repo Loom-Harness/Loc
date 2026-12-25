@@ -1,0 +1,71 @@
+// An optional `bool?` a create leaves out, or sends as null, is stored as null
+// (D-ABSENCE-MODEL): only a required `bool` has the implicit `false`.  The
+// derived create, a scaffolded handler and a hand-written handler's factory
+// answer alike.
+//
+// The single-row read `One` answers a miss as the 404 its route declares, and a
+// create or update into a taken `unique` key as the declared 409.
+system Consents {
+  subdomain Core {
+    context Consent has handlers {
+      aggregate Reply has crud {
+        code: string
+        agreed: bool?
+        seen: bool
+        unique (code)
+        operation answer(agreed: bool?) { agreed := agreed }
+      }
+      command Note { code: string }
+      commandHandler Take(cmd: Note): Reply id {
+        let r = Reply.create(code: cmd.code)
+        return r.id
+      }
+      queryHandler One(code: string): Reply? { return Reply.findBy(code: code) }
+    }
+  }
+  api ConsentApi has routes(of: Core) {
+    route GET "/one/{code}" -> Consent.One
+    route POST "/notes" send Consent.Note
+  }
+  storage pg { type: postgres }
+  resource consentState { for: Consent, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Consent]
+    dataSources: [consentState]
+    serves: ConsentApi
+    port: 4000
+  }
+
+  test e2e "an absent optional bool is null, a required one false" against d {
+    let sent = ConsentApi.createReply(code: "a", agreed: null)
+    expect(ConsentApi.getReplyById(id: sent.id).agreed).toBe(null)
+    expect(ConsentApi.getReplyById(id: sent.id).seen).toBe(false)
+    let omitted = ConsentApi.createReply(code: "b")
+    expect(ConsentApi.getReplyById(id: omitted.id).agreed).toBe(null)
+    let refused = ConsentApi.createReply(code: "c", agreed: false)
+    expect(ConsentApi.getReplyById(id: refused.id).agreed).toBe(false)
+    ConsentApi.answerReply(id: refused.id, agreed: true)
+    expect(ConsentApi.getReplyById(id: refused.id).agreed).toBe(true)
+    ConsentApi.updateReply(id: refused.id, code: "c", agreed: null, seen: true)
+    expect(ConsentApi.getReplyById(id: refused.id).agreed).toBe(null)
+    ConsentApi.destroyReply(id: omitted.id)
+    expect(ConsentApi.listReplies().total).toBe(2)
+    // What a list page sends before a column is picked.
+    expect(ConsentApi.listReplies(sortKey: "", sortDir: "").total).toBe(2)
+    let noted = ConsentApi.take(code: "d")
+    expect(ConsentApi.getReplyById(id: noted.id).agreed).toBe(null)
+  }
+
+  test e2e "a miss answers 404 and a taken key 409" against d {
+    ConsentApi.createReply(code: "x")
+    expect(ConsentApi.one(code: "x").code).toBe("x")
+    expect(ConsentApi.one(code: "zz")).toThrow(404)
+    expect(ConsentApi.createReply(code: "x")).toThrow(409)
+    expect(ConsentApi.take(code: "x")).toThrow(409)
+  }
+}
+
+language Domain {
+  term Reply { plural: Replies }
+}

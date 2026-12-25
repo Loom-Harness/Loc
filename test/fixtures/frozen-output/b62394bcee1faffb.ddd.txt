@@ -5,7 +5,7 @@ system Grouping {
       enum WalletStatus { Open, Frozen }
       enum OrderStatus { Draft, Confirmed }
 
-      aggregate Wallet has crud {
+      aggregate Wallet is optimisticallyConcurrent, has crud {
         status: WalletStatus
         balance: int
         function isMutable(): bool = status == Open
@@ -16,7 +16,7 @@ system Grouping {
         }
       }
 
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         status: OrderStatus
         body: string
         function isMutable(): bool = status == Draft
@@ -26,7 +26,7 @@ system Grouping {
         }
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: OrderStatus
         qty: int
         function isMutable(): bool = status == Draft

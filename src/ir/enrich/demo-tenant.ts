@@ -26,6 +26,7 @@ import type {
 } from "../types/loom-ir.js";
 import {
   DEMO_OTHER_TENANT_ID,
+  DEMO_OTHER_USER,
   DEMO_TENANT_DATASET,
   DEMO_TENANT_ID,
   demoRoleEmail,
@@ -79,14 +80,25 @@ function withDemoInvites(
     return c;
   const status = agg.fields.find((f) => f.name === "status")?.type;
   if (status?.kind !== "enum") return c;
-  const rows = roles.map((r, i) => ({
+  // The other dev users take the first role, the one a `role` claim of theirs
+  // carries in a system without a membership.
+  const first = roles[0]!;
+  const invites = [
+    ...roles.map((role) => ({ tenant: DEMO_TENANT_ID, role, email: demoRoleEmail(role) })),
+    { tenant: DEMO_TENANT_ID, role: first, email: "demo@example.com" },
+    { tenant: DEMO_TENANT_ID, role: first, email: "demo-admin@example.com" },
+    ...(hasOnlyLiveBackends(sys)
+      ? [{ tenant: DEMO_OTHER_TENANT_ID, role: first, email: `${DEMO_OTHER_USER}@example.com` }]
+      : []),
+  ];
+  const rows = invites.map(({ tenant, role, email }, i) => ({
     aggregate: agg.name,
     fields: [
       { name: "id", value: lit("string", demoInviteId(i)) },
-      { name: "tenantId", value: lit("string", DEMO_TENANT_ID) },
-      { name: "role", value: lit("string", r) },
-      { name: "name", value: lit("string", r) },
-      { name: "email", value: lit("string", demoRoleEmail(r)) },
+      { name: "tenantId", value: lit("string", tenant) },
+      { name: "role", value: lit("string", role) },
+      { name: "name", value: lit("string", role) },
+      { name: "email", value: lit("string", email) },
       { name: "invitedAt", value: lit("now", "now") },
       { name: "status", value: lit("string", "invited") },
     ],

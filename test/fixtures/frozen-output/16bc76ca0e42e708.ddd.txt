@@ -2,11 +2,11 @@
     system Fulfil {
       subdomain D {
         context Fulfillment {
-  aggregate Order { customerId: string  status: string  total: int }
-  aggregate Shipment {
+  aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
+  aggregate Shipment is changeAudited, optimisticallyConcurrent {
     orderRef: Order id
     status: string
-    operation markTracked() audited { status := "Tracked" }
+    operation markTracked() { status := "Tracked" }
   }
   event OrderPlaced { order: Order id, at: datetime }
   event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -33,6 +33,8 @@
       send MarkTrackedShipment { id: s.shipment }
     }
   }
+  response OrderResponse { customerId: string, status: string, total: int, rowVersion: int }
+  response ShipmentResponse { orderRef: Order id, status: string, rowVersion: int }
 }
       }
       storage primary { type: postgres }

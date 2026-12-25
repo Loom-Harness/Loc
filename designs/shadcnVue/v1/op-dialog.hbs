@@ -1,10 +1,10 @@
   <Dialog v-model:open="{{openVar}}">
     <DialogContent :close-label='{{{closeLabelExpr}}}'>
       <DialogHeader><DialogTitle>{{{title}}}</DialogTitle></DialogHeader>
-      <form data-testid="{{ns}}-form" @submit.prevent='{{formVar}}.handleSubmit(async (vals) => { await {{mutVar}}.mutateAsync(vals); {{openVar}} = false; })($event)'>
+      <form data-testid="{{ns}}-form" @submit.prevent='{{formVar}}.handleSubmit(async (values) => { await {{mutVar}}.mutateAsync(values); {{openVar}} = false; })($event)'>
         <div class="flex flex-col gap-4">
 {{{fieldsHtml}}}
-          <div v-if='{{formVar}}.errors["__global"]' role="alert" data-testid="{{ns}}-error" class="rounded-lg border border-destructive/50 p-4 text-sm text-destructive">\{{ {{formVar}}.errors["__global"] }}</div>
+          <div v-if='{{formVar}}.failure' role="alert" data-testid="{{ns}}-error" class="rounded-lg border border-destructive/50 p-4 text-sm text-destructive">\{{ {{formVar}}.failure }}</div>
           <div class="mt-2 flex justify-end">
             <Button type="submit" :disabled='{{mutVar}}.isPending' data-testid="{{ns}}-submit">{{{submitLabel}}}</Button>
           </div>

@@ -5,11 +5,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { baseReadSlot } from "../../plan/base-reads.js";
 import { routeContext, routeHandlerName } from "../../plan/route-handler.js";
-import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR } from "../../types/loom-ir.js";
 import { aggregateSegment, explicitRouteSlot } from "../../util/api-surface.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateBaseReads(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateBaseReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       const bases = new Set(ctx.aggregates.filter((a) => a.isAbstract).map((a) => a.name));

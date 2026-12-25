@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order { code: string  qty: int }
+    aggregate Order is optimisticallyConcurrent { code: string  qty: int }
     test "persists and reads back an order" {
       let o = Order.create(code: "abc", qty: 2)
       let found = Order.find(o.id)
@@ -36,10 +36,13 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     // Provisioning-agnostic boot: reads a PG_URL and migrates once; each test
     // wires its repositories inside a transaction rolled back at its end.
     expect(f).toContain("process.env.TEST_DATABASE_URL");
+    // Its own database, never the shared `postgres` one.
+    expect(f).toContain('?? "postgres://postgres:postgres@localhost:5432/api" });');
+    expect(files.get("db-init/00-create-databases.sql")).toContain('CREATE DATABASE "api"');
     expect(f).toContain(
       'await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });',
     );
-    expect(f).toContain("repos = { order: new OrderRepository(scoped, events) };");
+    expect(f).toContain("repos = { order: new OrderRepository(ambientWork(scoped, events)) };");
     expect(f).toContain('describe("Ordering (integration)"');
   });
 
@@ -61,11 +64,11 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
     const withWorkflow = `
 system Ship {
   subdomain F { context Fulfillment has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
     }
-    aggregate Shipment { orderRef: Order id  status: string }
+    aggregate Shipment is optimisticallyConcurrent { orderRef: Order id  status: string }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
     command CreateShipment { orderRef: Order id  status: string }
@@ -112,7 +115,7 @@ system Ship {
     const noReactor = `
 system Shop {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       code: string  qty: int
       operation bump() { qty := qty + 1  emit OrderBumped { order: id } }
     }
@@ -156,10 +159,10 @@ const DOCKING = (body: string) => `
 system Ports {
   subdomain Harbour { context Docking has handlers {
     enum Size { Small, Large }
-    aggregate Ship has crud { name: string  size: Size }
+    aggregate Ship is optimisticallyConcurrent, has crud { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock has crud { name: string  berth: Berth }
-    aggregate Crew has crud { name: string }
+    aggregate Dock is optimisticallyConcurrent, has crud { name: string  berth: Berth }
+    aggregate Crew is optimisticallyConcurrent, has crud { name: string }
     test "a dock holds a berth naming a ship" {
 ${body}
     }

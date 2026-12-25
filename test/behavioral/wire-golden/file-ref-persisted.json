@@ -29,24 +29,36 @@
       "method": "GET",
       "path": "/api/projections/attachment_files",
       "status": 200,
-      "body": [
-        {
-          "doc": null,
-          "title": "spec"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "doc": null,
+            "title": "spec"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
       "method": "GET",
       "path": "/api/projections/attachment_files",
       "status": 200,
-      "body": [
-        {
-          "doc": null,
-          "title": "spec"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "doc": null,
+            "title": "spec"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,
@@ -81,12 +93,18 @@
       "method": "GET",
       "path": "/api/projections/attachment_files",
       "status": 200,
-      "body": [
-        {
-          "doc": null,
-          "title": "spec-v2"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "doc": null,
+            "title": "spec-v2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -177,6 +195,17 @@
     }
   ],
   "effects": {
-    "files": []
+    "files": [
+      {
+        "resource": "docsFiles",
+        "key": "{minted}",
+        "size": 10
+      },
+      {
+        "resource": "docsFiles",
+        "key": "{minted}",
+        "size": 11
+      }
+    ]
   }
 }

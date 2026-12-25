@@ -30,14 +30,14 @@ system TenancyRegistryShop {
     context Accounts has handlers {
       // The registry — no marker, no hand-written filter; the self-scope is
       // derived from the tenancy.
-      aggregate Organization {
+      aggregate Organization is optimisticallyConcurrent {
         name: string
       }
       // Any signed-in caller of the tenant reads; `requires true` would open the
       // read to an anonymous caller, who has no tenant.
       policy { read Organization requires currentUser.tenantId != "" }
 
-      aggregate Account is tenantOwned {
+      aggregate Account is tenantOwned, optimisticallyConcurrent {
         balance: int
       }
       policy { read Account requires currentUser.tenantId != "" }

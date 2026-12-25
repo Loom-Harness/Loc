@@ -122,6 +122,29 @@ describe("recordGeneration — numbering", () => {
     expect(next!.name).toBe("AddB");
   });
 
+  it("numbers every generation with a real calendar instant, above its floor", () => {
+    // An initial on the last day of a month, a second initial after it, and a
+    // step recorded with the clock behind them: each lands on a floor whose
+    // plain integer addition names a day that does not exist.
+    const initials = recordGeneration(
+      EMPTY_CHAIN,
+      [delta("A", true, "a"), delta("B", true, "b"), delta("C", true, "c")],
+      { name: "initial", now: "20261130235959" },
+    );
+    const chain = { entries: initials };
+    const later = recordGeneration(chain, [delta("A", false, "d"), delta("B", false, "e")], {
+      name: "more",
+      now: "20261130235959",
+    });
+    expect([...initials, ...later].map((e) => e.version)).toEqual([
+      "20261130235959",
+      "20261201235959",
+      "20261202235959",
+      "20261203235959",
+      "20261204000000",
+    ]);
+  });
+
   it("records nothing for a delta with no steps", () => {
     const entries = recordGeneration(EMPTY_CHAIN, [{ ...delta("A", true), steps: [] }], {
       name: "initial",
@@ -411,7 +434,7 @@ ${
   withCore
     ? `  subdomain Core {
     context Cx has handlers {
-      aggregate Project has crud { name: string }
+      aggregate Project is optimisticallyConcurrent, has crud { name: string }
     }
   }
 `
@@ -461,7 +484,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
   subdomain Sales {
     context Sales has handlers {
       event Placed { order: Order id }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         label: string
         operation place() { emit Placed { order: this.id } }
       }

@@ -102,3 +102,9 @@ function renderExplicitValueMatcher(expr: ExprIR, render: (e: ExprIR) => string)
   const args = expr.args.map((a) => render(a)).join(", ");
   return `expect(${render(inner)}).${prefix}${expr.member}(${args});`;
 }
+
+/** `body` as an arrow function's concise body, where a leading `{` would open
+ *  a block. */
+export function arrowBody(body: string): string {
+  return body.startsWith("{") ? `(${body})` : body;
+}

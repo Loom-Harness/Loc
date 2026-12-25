@@ -1,0 +1,23 @@
+{
+  "title": "A decimal field compared with an int or computed argument",
+  "doc": "criterion",
+  "backends": ["node", "dotnet", "python"],
+  "behavioural": {
+    "xfail": {
+      "java": {
+        "issue": "#8206",
+        "expect": "error",
+        "match": "greaterThan",
+        "reason": "a frozen backend does not compile a decimal field compared with an int parameter"
+      },
+      "elixir": {
+        "issue": "#8207",
+        "expect": "fail",
+        "tests": {
+          "an int or computed argument compares with a decimal field against d": "500 Internal Server Error"
+        },
+        "reason": "a frozen backend sends a Decimal where Postgres takes a float for `x.abs()`"
+      }
+    }
+  }
+}

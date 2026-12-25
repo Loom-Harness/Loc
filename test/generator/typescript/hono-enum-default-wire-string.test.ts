@@ -16,9 +16,12 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system Sys {
     subdomain Sales {
-      context Sales {
+      context Sales has handlers {
         enum OrderStatus { Draft, Confirmed, Cancelled }
-        aggregate Order has crud {
+        valueObject Channel { status: OrderStatus }
+        valueObject Origin { channel: Channel, region: string }
+        aggregate Order is optimisticallyConcurrent, has crud {
+          origin: Origin = Origin { channel: Channel { status: Confirmed }, region: "eu" }
           reference: string
           status: OrderStatus = Draft
         }
@@ -49,5 +52,13 @@ describe("Hono routes — enum field default renders as a wire string", () => {
     expect(routes).toContain(`OrderStatusSchema.default("Draft")`);
     // The bare enum const must NOT be referenced — it isn't imported here.
     expect(routes).not.toContain("OrderStatus.Draft");
+  });
+
+  it("writes a value object inside a value-object default as its wire object", async () => {
+    // Import hygiene: the class and the enum object are not imported here, so
+    // naming either stops the module at load.
+    expect(await routesFile()).toContain(
+      `OriginSchema.default({ channel: { status: "Confirmed" }, region: "eu" })`,
+    );
   });
 });

@@ -1,0 +1,544 @@
+{
+  "case": "hidden-dead-letter",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/notes/{id}/ring",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [
+          {
+            "destination": "Halls/create/Bell.Rung",
+            "error": "send Halls.Answer failed by the test (fail send)",
+            "type": "Rung"
+          }
+        ],
+        "settled": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "attempts": 5,
+            "deadAt": "<timestamp>",
+            "destination": "Halls/create/Bell.Rung",
+            "error": "send Halls.Answer failed by the test (fail send)",
+            "id": "<volatile:key>",
+            "occurredAt": "<timestamp>",
+            "payload": {
+              "note": "<uuid>",
+              "text": "hall",
+              "type": "Rung"
+            },
+            "type": "Rung"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/bell/instances",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/bell/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bell {id} not found",
+        "instance": "/api/workflows/bell/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "heard": 0,
+        "id": "<volatile:key>",
+        "text": "hall"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "attempts": 5,
+            "deadAt": "<timestamp>",
+            "destination": "Halls/create/Bell.Rung",
+            "error": "send Halls.Answer failed by the test (fail send)",
+            "id": "<volatile:key>",
+            "occurredAt": "<timestamp>",
+            "payload": {
+              "note": "<uuid>",
+              "text": "hall",
+              "type": "Rung"
+            },
+            "type": "Rung"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/redrive/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "heard": 3,
+            "id": "<volatile:key>",
+            "text": "hall"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/notes/{id}/hear",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "heard": 4,
+        "id": "<volatile:key>",
+        "text": "stairs"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "PATCH",
+      "path": "/api/notes",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/notes",
+        "instance": "/api/notes",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/notes",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/workflows/bell/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Bell {id} not found",
+        "instance": "/api/workflows/bell/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/notes/{id}/ring",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "tone is required",
+            "pointer": "/tone"
+          }
+        ],
+        "instance": "/api/notes/{id}/ring",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/dead_letters",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/dead_letters",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/dead_letters/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/dead_letters/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/stuck",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/stuck",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/stuck",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/redrive/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/redrive/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/redrive/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/redrive/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

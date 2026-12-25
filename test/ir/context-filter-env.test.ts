@@ -32,12 +32,12 @@ system Demo {
   subdomain M { context Sales has handlers {
     filter !this.isDeleted
     stamp onCreate { touchedBy := this.subject }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       subject: string
       isDeleted: bool
       touchedBy: string managed
     }
-    aggregate Customer has crud {
+    aggregate Customer is optimisticallyConcurrent, has crud {
       subject: string
       isDeleted: bool
       touchedBy: string managed

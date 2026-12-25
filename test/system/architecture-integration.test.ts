@@ -21,13 +21,13 @@ system Acme {
   // ── LAYER 1: domain ─────────────────────────────────────────
   subdomain Sales {
     context Orders has handlers, pagedHandler(of: Email) {
-      aggregate Customer { name: string  email: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
       criterion Email(email: string) of Customer = this.email == email
     }
   }
   subdomain Marketing {
     context Campaigns has handlers {
-      aggregate Campaign { name: string }
+      aggregate Campaign is optimisticallyConcurrent { name: string }
     }
   }
 
@@ -42,14 +42,11 @@ system Acme {
 
   // ── LAYER 4: UI consumer ────────────────────────────────────
   ui WebApp {
-    api Sales: SalesApi
-    api Mktg:  MarketingApi
-
     page Home {
       route: "/"
       body: Stack {
         Heading { "Acme" },
-        Text { Sales.Customer.all.isLoading }
+        Text { SalesApi.Customer.all.isLoading }
       }
     }
 
@@ -59,9 +56,9 @@ system Acme {
       body: Stack {
         Field { "Name", bind: name },
         Button {"Save",
-          disabled: Sales.Customer.create.isPending,
+          disabled: SalesApi.Customer.create.isPending,
           onClick: e => {
-            Sales.Customer.create.mutate({ name: name })
+            SalesApi.Customer.create.mutate({ name: name })
           }}
       }
     }
@@ -98,7 +95,7 @@ system Acme {
     platform: web
     design: mantine
     targets: salesApi
-    ui: WebApp { Sales: salesApi, Mktg: mktgApi }
+    ui: WebApp { SalesApi: salesApi }
     port: 3002
   }
 }
@@ -134,21 +131,21 @@ describe("Architecture integration — full Acme example", () => {
     const { files } = await build(ACME_EXPLICIT);
     const home = files.get("web_app/src/pages/home.tsx")!;
     expect(home).toBeDefined();
-    expect(home).toMatch(/import \{ useAllCustomers \} from "\.\.\/api\/customer";/);
-    expect(home).toMatch(/const customerAll = useAllCustomers\(\);/);
-    expect(home).toMatch(/<Text>\{customerAll\.isLoading\}<\/Text>/);
+    expect(home).toMatch(/import \{ useCustomerList \} from "\.\.\/api\/customer";/);
+    expect(home).toMatch(/const customers = useCustomerList\(\);/);
+    expect(home).toMatch(/<Text>\{customers\.isLoading\}<\/Text>/);
   });
 
   it("generates CustomerNew page with `useCreateCustomer()` mutation", async () => {
     const { files } = await build(ACME_EXPLICIT);
-    const newPage = files.get("web_app/src/pages/customer_new.tsx")!;
+    const newPage = files.get("web_app/src/pages/customer-new.tsx")!;
     expect(newPage).toBeDefined();
     expect(newPage).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
-    expect(newPage).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(newPage).toMatch(/const createCustomer = useCreateCustomer\(\);/);
     // disabled wired to .isPending
-    expect(newPage).toMatch(/disabled=\{customerCreate\.isPending\}/);
+    expect(newPage).toMatch(/disabled=\{createCustomer\.isPending\}/);
     // onClick wired to .mutate (object-literal arg passes through)
-    expect(newPage).toMatch(/customerCreate\.mutate\(\{ name: name \}\)/);
+    expect(newPage).toMatch(/createCustomer\.mutate\(\{ name: name \}\)/);
   });
 
   it("generates Lookup page with parameterized `useFindAllByEmailCustomer({ email, … })`", async () => {
@@ -161,27 +158,24 @@ describe("Architecture integration — full Acme example", () => {
     // positional DSL args by the walker's find-hook adjustment; the paged
     // find the `pagedHandler` handler runs adds its page window.
     expect(lookup).toMatch(
-      /const customerFindAllByEmail = useFindAllByEmailCustomer\(\{ email: email, page: 1, pageSize: 20, sort: "id", dir: "asc" \}\);/,
+      /const customersByEmail = useFindAllByEmailCustomer\(\{ email: email, page: 1, pageSize: 20, sort: "id", dir: "asc" \}\);/,
     );
     // route param destructured from useParams above the hook.
     expect(lookup).toMatch(/const \{ email \} = useParams<\{ email: string \}>\(\);/);
   });
 
-  it("rejects shape if a UI param is unbound at deployable level", async () => {
-    const broken = ACME_EXPLICIT.replace(
-      "ui: WebApp { Sales: salesApi, Mktg: mktgApi }",
-      "ui: WebApp { Sales: salesApi }",
+  it("rejects an api the ui names and the deployable leaves unbound", async () => {
+    const { errors } = await build(
+      ACME_EXPLICIT.replace("ui: WebApp { SalesApi: salesApi }", "ui: WebApp"),
     );
-    const { errors } = await build(broken);
-    expect(
-      errors.some((e) => /missing a binding for ui parameter 'Mktg: MarketingApi'/.test(e)),
-    ).toBe(true);
+    expect(errors.join("\n")).toContain("Write `ui: WebApp { SalesApi: salesApi }` on 'webApp'");
   });
 
-  it("rejects shape if backend doesn't serve a bound UI param's api", async () => {
-    const broken = ACME_EXPLICIT.replace("serves: MarketingApi\n    port: 3001", "port: 3001");
-    const { errors } = await build(broken);
-    expect(errors.some((e) => /'mktgApi' does not 'serves: MarketingApi'/.test(e))).toBe(true);
+  it("rejects a bound backend that doesn't serve the api", async () => {
+    const { errors } = await build(
+      ACME_EXPLICIT.replace("serves: SalesApi", "serves: MarketingApi"),
+    );
+    expect(errors.join("\n")).toContain("'salesApi' does not 'serves: SalesApi'");
   });
 
   // The legacy "primary storage missing" validation is gone — per

@@ -3,7 +3,7 @@
     subdomain M {
       context C has handlers {
         enum Status { Open, Closed }
-        aggregate Doc {
+        aggregate Doc is optimisticallyConcurrent {
           name: string
           status: Status
           createdAt: datetime
@@ -15,7 +15,8 @@
     ui DemoUi {
       page Landing {
         route: "/"
-        body: QueryView { of: Doc.all, data: docs => Table { rows: docs, testid: "tbl-x", Column("Name", d => d.name) } }
+        state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+        body: QueryView { of: Doc.all(pageNum, 20, sortKey, sortDir), paged: true, data: docs => Table { rows: docs.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: docs.totalPages, testid: "tbl-x", Column("Name", d => d.name) } }
       }
     }
     storage loomDb { type: postgres }

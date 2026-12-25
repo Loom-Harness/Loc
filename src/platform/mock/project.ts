@@ -8,6 +8,7 @@
 // so the app bundles for a browser; only `index.ts` opens a socket.
 // ---------------------------------------------------------------------------
 
+import { DEFAULT_BODY_LIMIT } from "../../ir/plan/body-limit.js";
 import type { DeployableIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH, AUTH_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
@@ -192,7 +193,8 @@ export function renderHttpIndex(args: {
     'import { cors } from "hono/cors";',
     'import { HTTPException } from "hono/http-exception";',
     'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-    'import { emptyBodyAsEmptyObject, frameworkProblemBody } from "./problem-details";',
+    'import { emptyBodyAsEmptyObject, frameworkProblemFields, limitBody } from "./problem-details";',
+    'import { answerProblem } from "./wire";',
     'import { MockStore, notImplemented } from "./mock-runtime";',
     ...[...imports].map(([module, names]) => `import { ${names.join(", ")} } from "${module}";`),
     "",
@@ -208,6 +210,7 @@ export function renderHttpIndex(args: {
     `    c.res.headers.set(${JSON.stringify(MOCK_HEADER)}, ${JSON.stringify(MOCK_HEADER_VALUE)});`,
     "  });",
     '  app.use("*", cors({ origin: (origin) => origin || "*", credentials: true }));',
+    `  app.use("*", limitBody(() => ${DEFAULT_BODY_LIMIT}));`,
     '  app.use("*", emptyBodyAsEmptyObject);',
     '  app.get("/", (c) => c.text(NOTICE));',
     `  app.get(${JSON.stringify(MOCK_HEALTH_PATH)}, (c) => c.json({ status: "ok" }));`,
@@ -217,18 +220,14 @@ export function renderHttpIndex(args: {
     `  app.all(${JSON.stringify(`${API_BASE_PATH}/files/*`)}, (c) => notImplemented(c, "file uploads"));`,
     `  app.all(${JSON.stringify(`${API_BASE_PATH}/realtime/*`)}, (c) => notImplemented(c, "realtime events"));`,
     "  app.notFound((c) =>",
-    "    c.body(frameworkProblemBody(404, `no route for ${c.req.method} ${c.req.path}`, c.req.path), 404, {",
-    '      "content-type": "application/problem+json",',
-    "    }),",
+    "    answerProblem(c, 404, frameworkProblemFields(404, `no route for ${c.req.method} ${c.req.path}`)),",
     "  );",
     "  app.onError((err, c) => {",
     "    if (err instanceof HTTPException && err.res) return err.getResponse();",
     "    const status = (err instanceof HTTPException ? err.status : 500) as ContentfulStatusCode;",
     '    const detail = err instanceof HTTPException ? err.message : "internal";',
     "    if (!(err instanceof HTTPException)) console.error(err);",
-    "    return c.body(frameworkProblemBody(status, detail, c.req.path), status, {",
-    '      "content-type": "application/problem+json",',
-    "    });",
+    "    return answerProblem(c, status, frameworkProblemFields(status, detail));",
     "  });",
     '  app.doc31("/openapi.json", {',
     '    openapi: "3.1.0",',

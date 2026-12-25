@@ -1,0 +1,6 @@
+tph-value-collection.ddd d/parties-api/customer.routes.ts repository parties/customer.repository
+tph-value-collection.ddd d/parties-api/party.routes.ts repository parties/party.repository
+tph-value-collection.ddd d/parties-api/routes.ts host-schema host/schema
+tph-value-collection.ddd d/parties-api/routes.ts repository parties/customer.repository
+tph-value-collection.ddd d/parties-api/routes.ts repository parties/sponsor.repository
+tph-value-collection.ddd d/parties-api/sponsor.routes.ts repository parties/sponsor.repository

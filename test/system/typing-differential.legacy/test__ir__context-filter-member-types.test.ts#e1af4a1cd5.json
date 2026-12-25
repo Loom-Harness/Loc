@@ -1,0 +1,4 @@
+{
+  "test/ir/context-filter-member-types.test.ts#e1af4a1cd5 :: ir-differs": 2,
+  "test/ir/context-filter-member-types.test.ts#e1af4a1cd5 :: unknown{unresolved-name}": 2
+}

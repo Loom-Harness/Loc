@@ -20,7 +20,7 @@ const FIXTURE = `
 system DtMatch {
   subdomain D {
     context Fulfilment has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         code: string
         scheduledAt: datetime?
         operation schedule(at: datetime) {

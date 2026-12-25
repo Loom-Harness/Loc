@@ -1,0 +1,63 @@
+// A value-object list on a `shape: embedded` aggregate.  The shape has no
+// child tables, so the elements ride on the root row, in one `jsonb[]` column,
+// beside the `jsonb` column each containment folds into.
+system EmbeddedValues {
+  subdomain Shop {
+    context Sales has handlers {
+      valueObject Charge { label: string  amount: money  waived: bool }
+      aggregate Order is optimisticallyConcurrent, has crud {
+        customer: string
+        charges: Charge[]
+        contains lines: LineItem[]
+        entity LineItem { sku: string }
+        operation addLine(sku: string) { lines += LineItem { sku: sku } }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Order: embedded } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a value-object list round-trips on an embedded aggregate" against d {
+    let o = ShopApi.createOrder(customer: "acme",
+      charges: [
+        { label: "freight, \"fragile\"", amount: "12.50", waived: false },
+        { label: "duty {EU}", amount: "3.00", waived: true }
+      ])
+    let read = ShopApi.getOrderById(id: o.id)
+    expect(read.charges.length).toBe(2)
+    expect(read.charges.first().label).toBe("freight, \"fragile\"")
+    expect(read.charges.first().amount).toBe("12.5000")
+    expect(read.charges.first().waived).toBe(false)
+
+    // A change to something else keeps the list, in order.
+    ShopApi.addLineOrder(id: o.id, sku: "A1")
+    let lined = ShopApi.getOrderById(id: o.id)
+    expect(lined.lines.length).toBe(1)
+    expect(lined.charges.length).toBe(2)
+    expect(lined.charges.first().label).toBe("freight, \"fragile\"")
+
+    // An update replaces it, and an empty list stays a list.
+    ShopApi.updateOrder(id: o.id, customer: "acme", charges: [{ label: "duty {EU}", amount: "4.00", waived: true }])
+    let replaced = ShopApi.getOrderById(id: o.id)
+    expect(replaced.charges.length).toBe(1)
+    expect(replaced.charges.first().label).toBe("duty {EU}")
+    let none = ShopApi.createOrder(customer: "beta", charges: [])
+    expect(ShopApi.getOrderById(id: none.id).charges.length).toBe(0)
+    expect(ShopApi.listOrders().length).toBe(2)
+    ShopApi.destroyOrder(id: none.id)
+    expect(ShopApi.getOrderById(id: none.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+}

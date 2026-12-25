@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-op-form-this-relative.test.ts#531a771408 :: ir-differs": {"n": 7, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

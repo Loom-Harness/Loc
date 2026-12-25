@@ -118,7 +118,7 @@ function domainService(stmts: string): string {
   return `system DsBranch {
   subdomain Core {
     context Core has handlers {
-      aggregate Thing { label: string  create(label: string) { } }
+      aggregate Thing is optimisticallyConcurrent { label: string  create(label: string) { } }
       domainService Pricing {
         operation quote(base: int): int {
           let out = base
@@ -142,7 +142,7 @@ function vanillaDocument(stmts: string): string {
   return `system DocSys {
   subdomain Cms {
     context Cms has handlers {
-      aggregate Article {
+      aggregate Article is optimisticallyConcurrent {
         title: string
         viewCount: int
         create(title: string, viewCount: int) { }
@@ -172,7 +172,6 @@ function page(slot: string): string {
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
   ui WebApp {
-    api Sales: CoreApi
     page Home {
       route: "/"
       body: Stack { Heading { ${slot}, level: 1 } }

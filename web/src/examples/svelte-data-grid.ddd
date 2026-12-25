@@ -19,7 +19,7 @@ system SGrid {
     context Orders has handlers {
       enum Tier { Bronze, Silver, Gold }
 
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         tier: Tier
         sequence: int
@@ -36,8 +36,6 @@ system SGrid {
 
   ui WebApp {
     framework: svelte
-    api Sales: SalesApi
-
     page CustomerGrid {
       route: "/customers"
       title: "Customers"
@@ -49,7 +47,7 @@ system SGrid {
         // A sibling reading the selection is the whole reason `selection:`
         // exists — it pins the child → page callback prop end to end.
         Text { `Selected: {selectedIds.length}` },
-        QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+        QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
           // Simple member accessors become TanStack `accessorKey`s, which is
           // what makes sort + filter work by value.
           Column { "Name", o => o.name, sortable: true, filterable: true },
@@ -83,7 +81,7 @@ system SGrid {
     platform: web
     design: shadcnSvelte
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp { SalesApi: api }
     port: 3005
   }
 }

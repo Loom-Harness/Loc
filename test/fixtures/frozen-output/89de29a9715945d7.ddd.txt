@@ -12,7 +12,7 @@ system EsRC {
         apply(e: ShipNamed) { homePort := e.name }
         apply(e: SailorHired) { crewIds += e.sailor }
       }
-      aggregate Sailor has crud {
+      aggregate Sailor is optimisticallyConcurrent, has crud {
         name: string
         mateIds: Sailor id[]
       }

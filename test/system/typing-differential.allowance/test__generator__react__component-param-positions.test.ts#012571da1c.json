@@ -1,0 +1,3 @@
+{
+  "test/generator/react/component-param-positions.test.ts#012571da1c :: ir-differs": {"n": 9, "why": "builder calls of the page: a builder call lowers to a record, the pass types it a slot"}
+}

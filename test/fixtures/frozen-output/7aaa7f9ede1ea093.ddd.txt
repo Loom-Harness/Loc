@@ -2,12 +2,12 @@
 system Shop {
   subdomain S {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
       }
       workflow PlaceOrder transactional {
         create(ref: string) {
-          send CreateOrderCommand { code: ref }
+          send CreateOrder { code: ref }
         }
       }
       workflow SweepOrders {
@@ -20,7 +20,6 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: phoenixLiveView
-    api Sales: SalesApi
     page Home {
       route: "/"
       state { q: string = "" }
@@ -33,7 +32,7 @@ system Shop {
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi
-    ui: Web { Sales: app }
+    ui: Web
     port: 4000
   }
 }

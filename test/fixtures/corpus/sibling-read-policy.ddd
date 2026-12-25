@@ -4,7 +4,8 @@
 //
 // `Orders` reads three aggregates of its sibling `Customers`:
 //   - `Customer` masks `email` unless the caller is a manager, and its
-//     `contact()` answers the masked value, so a call of it is masked too;
+//     `contact()` answers the masked value, so a call of it is masked too, while
+//     `greeting()` reads no masked field and is answered to everyone;
 //   - `Vault` is read-gated to managers (`policy { read Vault requires … }`);
 //   - `Dossier` has a row rule that hides the sealed ones.
 // All are `tenantOwned`, so their tenant floor applies to the read too.
@@ -28,11 +29,11 @@ system SiblingReadPolicy {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
 
-    context Customers has handlers {
-      aggregate Customer is tenantOwned {
+    context Customers has handlers, multitenancy {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
@@ -40,14 +41,15 @@ system SiblingReadPolicy {
           email := email
         }
         function contact(): string = email
+        function greeting(): string = "Dear " + name
       }
-      aggregate Vault is tenantOwned {
+      aggregate Vault is optimisticallyConcurrent {
         code: string
         create(code: string) {
           code := code
         }
       }
-      aggregate Dossier is tenantOwned {
+      aggregate Dossier is optimisticallyConcurrent {
         title: string
         pages: int
         sealed: bool
@@ -64,8 +66,8 @@ system SiblingReadPolicy {
       }
     }
 
-    context Orders has handlers {
-      aggregate Order is tenantOwned {
+    context Orders has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
@@ -86,6 +88,7 @@ system SiblingReadPolicy {
         customerEmail: string?
         emailLength: int?
         contact: string?
+        greeting: string?
         vaultCode: string?
         dossierTitle: string?
         from Order as o
@@ -97,6 +100,7 @@ system SiblingReadPolicy {
                customerEmail = c.email,
                emailLength = c.email.length,
                contact = c.contact(),
+               greeting = c.greeting(),
                vaultCode = v.code,
                dossierTitle = d.title
       }
@@ -146,55 +150,56 @@ system SiblingReadPolicy {
   test e2e "a sibling read applies the producer's gate, row scope and masks" against d {
     // Another tenant's customer, which acme's orders may not name.
     as { id: "gina", tenantId: "globex", role: "manager" }
-    let gamma = api.customers.create({ name: "Gamma", email: "g@globex.test" })
-    api.vaults.create({ code: "V-9" })
-    api.dossiers.create({ title: "open", pages: 90, sealed: false })
+    let gamma = SalesApi.createCustomer(name: "Gamma", email: "g@globex.test")
+    SalesApi.createVault(code: "V-9")
+    SalesApi.createDossier(title: "open", pages: 90, sealed: false)
 
     as { id: "mona", tenantId: "acme", role: "manager" }
-    let ada = api.customers.create({ name: "Ada", email: "ada@acme.test" })
-    let safe = api.vaults.create({ code: "V-1" })
-    let open = api.dossiers.create({ title: "open", pages: 3, sealed: false })
-    let closing = api.dossiers.create({ title: "closing", pages: 7, sealed: false })
-    api.dossiers.create({ title: "open", pages: 1, sealed: false })
-    let lampOrder = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id, dossier: open.id })
+    let ada = SalesApi.createCustomer(name: "Ada", email: "ada@acme.test")
+    let safe = SalesApi.createVault(code: "V-1")
+    let open = SalesApi.createDossier(title: "open", pages: 3, sealed: false)
+    let closing = SalesApi.createDossier(title: "closing", pages: 7, sealed: false)
+    SalesApi.createDossier(title: "open", pages: 1, sealed: false)
+    let lampOrder = SalesApi.createOrder(item: "lamp", customer: ada.id, vault: safe.id, dossier: open.id)
     // The unchecked referrer stores another tenant's customer id.
-    api.orders.refer(lampOrder, { by: gamma.id })
-    expect(api.orders.create({ item: "desk", customer: gamma.id })).toThrow(422)
+    SalesApi.referOrder(id: lampOrder.id, by: gamma.id)
+    expect(SalesApi.createOrder(item: "desk", customer: gamma.id)).toThrow(422)
     // The producer's own reads, as the manager sees them.
-    expect(api.customers.getById(ada).email).toBe("ada@acme.test")
-    expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
-    expect(api.vaults.all().total).toBe(1)
-    expect(api.orders.getById(lampOrder).item).toBe("lamp")
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+    expect(SalesApi.getCustomerById(id: ada.id).email).toBe("ada@acme.test")
+    expect(SalesApi.listCustomers(sortKey: "name", sortDir: "asc").total).toBe(1)
+    expect(SalesApi.listVaults().total).toBe(1)
+    expect(SalesApi.getOrderById(id: lampOrder.id).item).toBe("lamp")
+    expect(SalesApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(1)
 
     // The manager passes the vault's gate and the email's mask.
-    let seen = api.orderCard.list()
-    expect(seen.count()).toBe(1)
-    let lamp = seen.where(r => r.item == "lamp").first()
+    let seen = SalesApi.listOrderCard()
+    expect(seen.items.count()).toBe(1)
+    let lamp = seen.items.where(r => r.item == "lamp").first()
     expect(lamp.customerName).toBe("Ada")
     expect(lamp.customerEmail).toBe("ada@acme.test")
     expect(lamp.emailLength).toBe(13)
     expect(lamp.contact).toBe("ada@acme.test")
+    expect(lamp.greeting).toBe("Dear Ada")
     expect(lamp.vaultCode).toBe("V-1")
     expect(lamp.dossierTitle).toBe("open")
-    expect(api.vaultCount.list().n).toBe(1)
+    expect(SalesApi.getVaultCount().n).toBe(1)
 
     // The tenant floor: the row the referrer names belongs to globex.
-    expect(api.referral.list().first().referrerName).toBe(null)
+    expect(SalesApi.listReferral().items.first().referrerName).toBe(null)
 
     // The grouped read takes its parameter, and counts acme's rows only.
-    expect(api.dossierPages.list(1).where(r => r.title == "open").first().pages).toBe(4)
-    expect(api.dossierPages.list(2).where(r => r.title == "open").first().pages).toBe(3)
-    expect(api.dossierPages.list(1).count()).toBe(2)
+    expect(SalesApi.listDossierPages(min: 1).items.where(r => r.title == "open").first().pages).toBe(4)
+    expect(SalesApi.listDossierPages(min: 2).items.where(r => r.title == "open").first().pages).toBe(3)
+    expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(2)
 
     // The row rule: once sealed, a dossier is out of every read, the join and
     // the group included.
-    api.dossiers.seal(closing)
-    expect(api.dossierPages.list(1).count()).toBe(1)
-    api.dossiers.seal(open)
-    expect(api.dossiers.getById(open)).toThrow(404)
-    expect(api.dossiers.all({ sort: "title", dir: "asc" }).total).toBe(1)
-    let sealedCard = api.orderCard.list().first()
+    SalesApi.sealDossier(id: closing.id)
+    expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(1)
+    SalesApi.sealDossier(id: open.id)
+    expect(SalesApi.getDossierById(id: open.id)).toThrow(404)
+    expect(SalesApi.listDossiers(sortKey: "title", sortDir: "asc").total).toBe(1)
+    let sealedCard = SalesApi.listOrderCard().items.first()
     expect(sealedCard.item).toBe("lamp")
     expect(sealedCard.dossierTitle).toBe(null)
 
@@ -202,17 +207,19 @@ system SiblingReadPolicy {
     // source, so every use of it is null, and the vault's gate refuses the
     // whole join, so its fields are empty and its rows count as none.
     as { id: "cleo", tenantId: "acme", role: "clerk" }
-    expect(api.vaults.getById(safe)).toThrow(403)
-    expect(api.customers.getById(ada).email).toBe(null)
-    let hidden = api.orderCard.list()
-    expect(hidden.count()).toBe(1)
-    let lamp2 = hidden.where(r => r.item == "lamp").first()
+    expect(SalesApi.getVaultById(id: safe.id)).toThrow(403)
+    expect(SalesApi.getCustomerById(id: ada.id).email).toBe(null)
+    let hidden = SalesApi.listOrderCard()
+    expect(hidden.items.count()).toBe(1)
+    let lamp2 = hidden.items.where(r => r.item == "lamp").first()
     expect(lamp2.customerName).toBe("Ada")
     expect(lamp2.customerEmail).toBe(null)
     expect(lamp2.emailLength).toBe(null)
     expect(lamp2.contact).toBe(null)
+    // A function that reads no masked field is not hidden with the others.
+    expect(lamp2.greeting).toBe("Dear Ada")
     expect(lamp2.vaultCode).toBe(null)
-    expect(api.vaultCount.list().n).toBe(0)
+    expect(SalesApi.getVaultCount().n).toBe(0)
   }
 }
 
@@ -225,4 +232,8 @@ language Domain {
   term VaultCount { plural: VaultCounts }
   term Dossier { plural: Dossiers }
   term Referral { plural: Referrals }
+}
+
+language Domain {
+  term DossierPages { plural: DossierPageses }
 }

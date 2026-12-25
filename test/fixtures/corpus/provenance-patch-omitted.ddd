@@ -1,0 +1,42 @@
+// An update writes the fields its patch carries.  A provenanced field left out is
+// not written, so its lineage still names the operation that computed it.
+system ProvenancePatchOmitted {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Quote is optimisticallyConcurrent, has crud {
+        note: string
+        price: int provenanced
+        operation assess(unit: int, count: int) { price := unit * count }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a patch that omits a provenanced field leaves its lineage" against d {
+    let quote = ShopApi.createQuote(note: "a", price: 1)
+    ShopApi.assessQuote(id: quote.id, unit: 6, count: 7)
+    ShopApi.updateQuote(id: quote.id, note: "b")
+    let read = ShopApi.getQuoteById(id: quote.id)
+    expect(read.note).toBe("b")
+    expect(read.price.value).toBe(42)
+    expect(read.price.lineage.inputs.where(i => i.path == "unit").length).toBe(1)
+    expect(read.price.lineage.inputs.where(i => i.path == "price").length).toBe(0)
+    ShopApi.updateQuote(id: quote.id, price: 9)
+    expect(ShopApi.getQuoteById(id: quote.id).price.lineage.inputs.where(i => i.path == "price").length).toBe(1)
+    expect(ShopApi.listQuotes().items.length).toBe(1)
+    ShopApi.destroyQuote(id: quote.id)
+  }
+}
+
+language Domain {
+  term Quote { plural: Quotes }
+}

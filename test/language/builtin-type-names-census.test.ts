@@ -88,8 +88,8 @@ describe("built-in type names census", () => {
         subdomain M {
           tenancy using Org
           context C {
-            aggregate Org { name: string }
-            aggregate Row is tenantOwned has sharing {
+            aggregate Org is optimisticallyConcurrent { name: string }
+            aggregate Row is tenantOwned, optimisticallyConcurrent has sharing {
               text: string
               operation read() { let r = text.toInt() }
             }
@@ -113,7 +113,8 @@ describe("built-in type names census", () => {
     const offenders = sourceFiles(join(ROOT, "src"))
       .filter((f) => f !== listFile)
       .flatMap((f) => {
-        const text = readFileSync(f, "utf8");
+        // A name a comment mentions is not a member of anything.
+        const text = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
         // A collection literal naming two or more listed built-ins.
         return [...text.matchAll(/(?:new Set\(|=\s*)\[[^\]]*\]/g)]
           .filter((m) => quoted.filter((re) => re.test(m[0])).length >= 2)

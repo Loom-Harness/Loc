@@ -1,0 +1,174 @@
+// `internal` and `secret` where no response record declares the field
+// (docs/language-reference/03-domain-modeling.md → "What `internal` and
+// `secret` promise"): an event's field, a folded projection's column and a
+// workflow's state.  The server keeps and uses each one; its reads leave them
+// out: the event stream, the projection's list and by-key routes, and the
+// workflow's instances.  (`hidden-dead-letter`: the event a dead letter shows.)
+system HiddenRowFields {
+  user { id: string  role: string }
+  subdomain Ops {
+    context Doors has handlers {
+      event Coded { door: Door id, name: string, code: string secret, batch: int internal }
+      event Tried { door: Door id, guess: string secret }
+      aggregate Door persistedAs: eventLog {
+        name: string
+        code: string secret
+        create install(name: string, code: string) {
+          emit Coded { door: id, name: name, code: code, batch: 7 }
+        }
+        operation enter(guess: string) {
+          precondition code == guess
+          emit Tried { door: id, guess: guess }
+        }
+        apply(e: Coded) { name := e.name  code := e.code }
+        apply(e: Tried) { name := name }
+      }
+
+      projection Codes keyed by door {
+        door: Door id
+        name: string
+        last: string secret
+        batch: int internal
+        double: int
+        on(e: Coded) { name := e.name  last := e.code  batch := e.batch  double := e.batch * 2 }
+      }
+
+      workflow Watch {
+        doorId: Door id
+        entries: int
+        last: string secret
+        weight: int internal
+        create(e: Coded) by e.door { last := e.code  weight := e.batch  entries := 0 }
+        on(e: Tried) by e.door {
+          precondition last == e.guess
+          entries := entries + weight
+        }
+      }
+
+      // A money or value-object state is converted between its columns and the
+      // body, so these answers are built field by field: the row a start
+      // returns, the stored row and the folded stream.
+      valueObject Lock { brand: string  bolts: int }
+      workflow Fit {
+        doorId: Door id
+        cost: money
+        lock: Lock
+        floor: money internal
+        margin: money secret
+        create(doorId: Door id, cost: money, lock: Lock): Fit {
+          cost := cost
+          lock := lock
+          floor := cost * 2
+          margin := cost * 3
+          return this
+        }
+      }
+      event Fitted { door: Door id, cost: money, lock: Lock, pin: string secret }
+      workflow FitLog persistedAs: eventLog {
+        doorId: Door id
+        cost: money
+        lock: Lock
+        floor: money internal
+        pin: string secret
+        create(doorId: Door id, cost: money, lock: Lock) {
+          emit Fitted { door: doorId, cost: cost, lock: lock, pin: "k-pin" }
+        }
+        apply(e: Fitted) { cost := e.cost  lock := e.lock  floor := e.cost * 2  pin := e.pin }
+      }
+
+      queryHandler AllCodes(): Codes paged {
+        let rows = Codes.all()
+        return rows
+      }
+      queryHandler CodeOf(door: Door id): Codes {
+        let row = Codes.get(door)
+        return row
+      }
+      queryHandler LoadOf(door: Door id): int {
+        let w = Watch.instance(door)
+        return w.weight * 2 + w.entries
+      }
+      queryHandler Watches(): WatchInstance paged {
+        let all = Watch.instances()
+        return all
+      }
+      queryHandler OneWatch(door: Door id): WatchInstance {
+        let w = Watch.instance(door)
+        let same = w
+        return same
+      }
+      queryHandler WeightOf(door: Door id): int {
+        let row = Codes.get(door)
+        return row.batch * 3
+      }
+    }
+  }
+  api DoorsApi has routes(of: Ops) {
+    route GET "/all-codes" -> Doors.AllCodes
+    route GET "/code-of/{door}" -> Doors.CodeOf
+    route GET "/load-of/{door}" -> Doors.LoadOf
+    route GET "/one-watch/{door}" -> Doors.OneWatch
+    route GET "/watches" -> Doors.Watches
+    route GET "/weight-of/{door}" -> Doors.WeightOf
+  }
+  storage pg { type: postgres }
+  resource doorsLog { for: Doors, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Doors]
+    dataSources: [doorsLog]
+    serves: DoorsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "the server uses a hidden field and no read answers it" against d {
+    let door = DoorsApi.installDoor(name: "north", code: "k-hidden")
+    DoorsApi.enterDoor(id: door.id, guess: "k-hidden")
+    expect(DoorsApi.enterDoor(id: door.id, guess: "k-wrong")).toThrow(422)
+
+    let stream = DoorsApi.doorEvents(id: door.id)
+    expect(stream.total).toBe(2)
+    expect(stream.items.first().type).toBe("Coded")
+    expect(stream.items.first().name).toBe("north")
+
+    // Computed from the `internal` column, which stays out itself.
+    expect(DoorsApi.getCodes(key: door.id).double).toBe(14)
+    expect(DoorsApi.listCodes().items.first().name).toBe("north")
+    expect(DoorsApi.allCodes().items.first().double).toBe(14)
+    expect(DoorsApi.codeOf(door: door.id).double).toBe(14)
+    expect(DoorsApi.weightOf(door: door.id)).toBe(21)
+
+    // The workflow compared the stored secret and added the internal weight.
+    expect(DoorsApi.getWatchInstance(id: door.id).entries).toBe(7)
+    expect(DoorsApi.listWatchInstances().items.count()).toBe(1)
+
+    // A handler's body reads the hidden weight; an instance it answers has none.
+    expect(DoorsApi.loadOf(door: door.id)).toBe(21)
+    expect(DoorsApi.watches().total).toBe(1)
+    expect(DoorsApi.watches().items.first().entries).toBe(7)
+    expect(DoorsApi.oneWatch(door: door.id).entries).toBe(7)
+    expect(DoorsApi.getDoorById(id: door.id).name).toBe("north")
+    expect(DoorsApi.listDoors().count()).toBe(1)
+  }
+
+  test e2e "a converted workflow state answers no hidden field either" against d {
+    let door = DoorsApi.installDoor(name: "south", code: "k-hidden")
+    let started = DoorsApi.startFit(doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 })
+    expect(started.cost).toBe("5.0000")
+    expect(started.lock.brand).toBe("abus")
+    expect(DoorsApi.getFitInstance(id: door.id).cost).toBe("5.0000")
+    expect(DoorsApi.listFitInstances().items.first().lock.brand).toBe("abus")
+
+    DoorsApi.startFitLog(doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 })
+    expect(DoorsApi.getFitLogInstance(id: door.id).cost).toBe("5.0000")
+    expect(DoorsApi.listFitLogInstances().items.first().lock.brand).toBe("abus")
+  }
+}
+
+language Domain {
+  term Door { plural: Doors }
+  term Codes { plural: Codeses }
+  term Fit { plural: Fits }
+  term FitLog { plural: FitLogs }
+}

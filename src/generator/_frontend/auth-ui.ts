@@ -22,7 +22,7 @@
 // api client + config, whose relative paths are identical across React, Vue,
 // and Svelte).
 
-import { RETURN_TO_PARAM } from "../../util/return-to.js";
+import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
 import { authGateMessage, chromeKey } from "../_walker/i18n-chrome.js";
 
 /** The `t(key, default)` call a session-view string reads under i18n.  The key
@@ -90,12 +90,14 @@ export async function fetchSession(): Promise<SessionUser | null> {
 `;
 
 /** `src/auth/AuthGate.tsx` — the route guard + session context. */
-export function authGateTsx(i18n = false): string {
+export function authGateTsx(i18n = false, tenantSwitch = false): string {
   const text = sessionTexts(i18n, (call) => `{${call}}`);
+  const failed = i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
   return `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
+import { onSessionEnd } from "../api/client";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${i18n ? 'import { t } from "../i18n";\n' : ""}
+${i18n ? 'import { t } from "../i18n";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -115,16 +117,36 @@ type State =
   | { kind: "anon" }
   | { kind: "authed"; user: SessionUser };
 
+/** Did the last sign-in fail?  The backend says so in the query of the page it
+ *  comes back to; the mark is taken off the address, so a reload or the next
+ *  sign-in does not carry it. */
+function takeSignInFailure(): boolean {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(${JSON.stringify(SIGN_IN_FAILED_PARAM)})) return false;
+  url.searchParams.delete(${JSON.stringify(SIGN_IN_FAILED_PARAM)});
+  window.history.replaceState(window.history.state, "", url);
+  return true;
+}
+const signInFailed = takeSignInFailure();
+
 /** Gates the app on a verified session.  Probes /auth/me on mount: shows a
  *  spinner while loading, a Sign in screen (redirecting to the IdP) when
- *  unauthenticated, and the app once authenticated. */
+ *  unauthenticated or once the session is over, and the app while
+ *  authenticated. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+
+  useEffect(() => onSessionEnd(() => setState({ kind: "anon" })), []);
 
   useEffect(() => {
     let active = true;
     fetchSession()
-      .then((user) => {
+      .then((user) => {${
+        tenantSwitch
+          ? `
+        if (user) keepTenantFor(String(user.id ?? ""));`
+          : ""
+      }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
       .catch(() => {
@@ -143,6 +165,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       <div style={centered}>
         <div style={{ textAlign: "center" }}>
           <h1 style={{ marginBottom: 16 }}>${text.signIn}</h1>
+          {signInFailed ? <p role="alert" style={{ marginBottom: 16 }}>${failed}</p> : null}
           <button type="button" style={primaryButton} onClick={signIn}>
             ${text.signIn}
           </button>

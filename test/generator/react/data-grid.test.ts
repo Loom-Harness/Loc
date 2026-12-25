@@ -13,40 +13,42 @@
 // the project, `npm i`, `tsc --noEmit` — clean.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string  tier: int }
+      aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
       // amount is the money column the numeric-comparator tests need.
-      aggregate Invoice { ref: string  amount: money  qty: int }
+      aggregate Invoice is optimisticallyConcurrent { ref: string  amount: money  qty: int }
     }
   }
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
 `;
 
-const GRID = `QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+const GRID = `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
   Column("Name", o => o.name, sortable: true, filterable: true),
   Column("Tier", o => o.tier, sortable: true),
   rows: rows, multiSort: true, columnVisibility: true, pageSize: 25,
   testid: "customers-grid") }`;
 
 async function genPage(body: string, state = ""): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       ${DOMAIN}
       ui WebApp {
-        api Sales: SalesApi
         page X { route: "/x"  ${state}  body: ${body} }
       }
       storage loomDb { type: postgres }
       resource ordersState { for: Orders, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
-  `);
+  `),
+  );
   return files.get("web/src/pages/x.tsx")!;
 }
 
@@ -64,38 +66,46 @@ describe("DataGrid — child-component emission", () => {
 
   it("renders the child at the call site, inside the QueryView slot", async () => {
     const page = await genPage(GRID);
-    expect(page).toContain("<CustomersGrid rows={customerAll.data.items} />");
+    expect(page).toContain("<CustomersGrid rows={customer.data.items} />");
   });
 
-  it("falls back to a sequence when the derived name collides with the page", async () => {
+  it("names the grid a table when the page has the grid's name", async () => {
     // REGRESSION: `page ProjectsGrid` + `testid: "projects-grid"` both derive
     // `ProjectsGrid`, and React hoists the child into the page's OWN file — so
     // the file declared the name twice (`Duplicate function implementation`).
     // Found by putting a DataGrid in `showcase.ddd` and compiling it.
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
       system S {
         ${DOMAIN}
         ui WebApp {
-          api Sales: SalesApi
           page CustomersGrid { route: "/g"  body: ${GRID} }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
-    `);
-    const page = files.get("web/src/pages/customers_grid.tsx")!;
+    `),
+    );
+    const page = files.get("web/src/pages/customers-grid.tsx")!;
     expect(page).toContain("export default function CustomersGrid()");
-    // The child took the sequence name instead of colliding.
-    expect(page).toContain("function LoomGrid1<T extends object>");
-    expect(page).toContain("<LoomGrid1 rows={customerAll.data.items} />");
+    // The child took the next name instead of colliding.
+    expect(page).toContain("function CustomersTable<T extends object>");
+    expect(page).toContain("<CustomersTable rows={customer.data.items} />");
   });
 
   it("names the component off `testid:` without stuttering", async () => {
     const page = await genPage(GRID);
     // `customers-grid` → `CustomersGrid`, never `CustomersGridGrid`.
     expect(page).not.toContain("CustomersGridGrid");
+  });
+
+  it("names a grid with no `testid:` after the page", async () => {
+    const page = await genPage(
+      GRID.replace(', testid: "customers-grid"', "").replace(/,\s*testid: "customers-grid"/, ""),
+    );
+    expect(page).toContain("function PageGrid<T extends object>");
   });
 });
 
@@ -136,7 +146,7 @@ describe("DataGrid — TanStack wiring", () => {
 describe("DataGrid — feature gating", () => {
   it("omits filter state and the filtered row model when no column is filterable", async () => {
     const page = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
         Column("Name", o => o.name, sortable: true),
         rows: rows, testid: "plain-grid") }`,
     );
@@ -152,14 +162,14 @@ describe("DataGrid — feature gating", () => {
     // It shipped because the sort/filter assertions below never compiled the
     // emitted file — the generated-project `tsc` gate has no computed-cell grid.
     const page = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
         Column("Name", o => Badge(o.name)),
         Column("Tier", o => o.tier, sortable: true),
         rows: rows, testid: "computed-grid") }`,
     );
     expect(page).toContain(
-      "cell: ({ row }) => { const __loomRow = row.original as CellRow; " +
-        "return <Badge>{__loomRow.name}</Badge>; }",
+      "cell: ({ row }) => { const record = row.original as CellRow; " +
+        "return <Badge>{record.name}</Badge>; }",
     );
     // The cast type is declared once per grid, and only when a cell needs it.
     expect(page).toContain("type CellRow = Record<string, any>;");
@@ -172,7 +182,7 @@ describe("DataGrid — feature gating", () => {
     // accessorKey to sort or filter BY VALUE — the flags must not be emitted
     // as `true` and then silently ignored by TanStack.
     const page = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
         Column("Name", o => Badge(o.name), sortable: true, filterable: true),
         rows: rows, testid: "computed-grid") }`,
     );
@@ -195,7 +205,7 @@ const SEL_STATE = "state { picked: string[] }";
 
 const SEL_GRID = `Stack(
   Text("count: {picked.length}"),
-  QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+  QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
     Column("Name", o => o.name, sortable: true),
     rows: rows, selection: picked, testid: "sel-grid") })`;
 
@@ -206,9 +216,7 @@ describe("DataGrid — row selection", () => {
       "function SelGrid<T extends object>({ rows, onSelectionChange }: " +
         "{ rows: readonly T[]; onSelectionChange: (ids: string[]) => void }) {",
     );
-    expect(page).toContain(
-      "<SelGrid rows={customerAll.data.items} onSelectionChange={setPicked} />",
-    );
+    expect(page).toContain("<SelGrid rows={customer.data.items} onSelectionChange={setPicked} />");
     // The page still owns the id list.
     expect(page).toContain("const [picked, setPicked] = useState<string[]>([]);");
   });
@@ -276,7 +284,7 @@ describe("DataGrid — row selection", () => {
 describe("DataGrid — Table is untouched", () => {
   it("a plain Table still renders inline, with no child component", async () => {
     const page = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name), rows: rows) }`,
     );
     expect(page).not.toContain("useReactTable");
@@ -291,7 +299,7 @@ describe("DataGrid — money columns get a numeric comparator", () => {
     // decimal TEXT: an ascending sort comes out [10, 100, 9].  Verified against
     // real table-core + decimal.js before the fix.
     const page = await genPage(
-      `QueryView { of: Sales.Invoice.all, data: rows => DataGrid(
+      `QueryView { of: SalesApi.Invoice.all, data: rows => DataGrid(
         Column("Ref", o => o.ref, sortable: true),
         Column("Amount", o => o.amount, sortable: true),
         Column("Qty", o => o.qty, sortable: true),
@@ -311,7 +319,7 @@ describe("DataGrid — money columns get a numeric comparator", () => {
 
   it("omits the helper entirely when no column needs it", async () => {
     const page = await genPage(
-      `QueryView { of: Sales.Invoice.all, data: rows => DataGrid(
+      `QueryView { of: SalesApi.Invoice.all, data: rows => DataGrid(
         Column("Ref", o => o.ref, sortable: true),
         rows: rows, testid: "plain-grid") }`,
     );

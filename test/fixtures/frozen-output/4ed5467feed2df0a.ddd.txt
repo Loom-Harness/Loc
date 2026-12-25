@@ -3,8 +3,8 @@ system Orders {
   subdomain Sales {
     context Pricing has handlers {
       error CouponExpired { code: string }
-      aggregate Customer { tier: string }
-      aggregate Cart {
+      aggregate Customer is optimisticallyConcurrent { tier: string }
+      aggregate Cart is optimisticallyConcurrent {
         subtotal: money
         operation reprice() {
           let total = Quotes.quote(this, this)

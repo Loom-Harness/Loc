@@ -27,9 +27,9 @@ import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { regularPlural, withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = `
-system R { subdomain S { context A {
-  aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
-  aggregate R2 { p: P id  unique (p) }
+system R { subdomain S { context A has handlers {
+  aggregate P is optimisticallyConcurrent, has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
+  aggregate R2 is optimisticallyConcurrent { p: P id  unique (p) }
   event Went { p: P id }
   command CreateR2 { p: P id }
   commandHandler CreateR2(cmd: CreateR2): R2 id {

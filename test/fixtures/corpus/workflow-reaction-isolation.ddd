@@ -14,7 +14,7 @@ system WorkflowReactionIsolation {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
       event BinShelved { bin: Bin id }
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         operation clear() {
           emit BinCleared { bin: id }
@@ -26,7 +26,7 @@ system WorkflowReactionIsolation {
           emit BinShelved { bin: id }
         }
       }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bin: Bin id
         status: string
         // Written by the trigger, never by the app.
@@ -42,13 +42,13 @@ system WorkflowReactionIsolation {
         create(e: BinCleared) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send TouchItemCommand { id: i.id, s: "cleared" }
+            send TouchItem { id: i.id, s: "cleared" }
           }
         }
         on(e: BinDrained) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send TouchItemCommand { id: i.id, s: "drained" }
+            send TouchItem { id: i.id, s: "drained" }
           }
         }
       }
@@ -58,7 +58,7 @@ system WorkflowReactionIsolation {
         create(e: BinShelved) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send TouchItemCommand { id: i.id, s: "shelved" }
+            send TouchItem { id: i.id, s: "shelved" }
           }
         }
       }
@@ -75,47 +75,47 @@ system WorkflowReactionIsolation {
     port: 4000
   }
   test e2e "a transactional(serializable) workflow's reactions run at serializable; an unpinned one's at the default" against d {
-    let b = api.bins.create({ name: "b" })
-    let i = api.items.create({ bin: b.id, status: "new" })
+    let b = StockApi.createBin(name: "b")
+    let i = StockApi.createItem(bin: b.id, status: "new")
     // The request's own write runs at the connection default.
-    let fresh = api.items.getById(i)
+    let fresh = StockApi.getItemById(id: i.id)
     expect(fresh.level).toBe("read committed")
     // The event-started `create` of the pinned workflow.
-    api.bins.clear(b)
-    let cleared = api.items.getById(i)
+    StockApi.clearBin(id: b.id)
+    let cleared = StockApi.getItemById(id: i.id)
     expect(cleared.status).toBe("cleared")
     expect(cleared.level).toBe("serializable")
     // Its `on` reactor.
-    api.bins.drain(b)
-    let drained = api.items.getById(i)
+    StockApi.drainBin(id: b.id)
+    let drained = StockApi.getItemById(id: i.id)
     expect(drained.status).toBe("drained")
     expect(drained.level).toBe("serializable")
     // A reaction of the unpinned workflow.
-    api.bins.shelve(b)
-    let shelved = api.items.getById(i)
+    StockApi.shelveBin(id: b.id)
+    let shelved = StockApi.getItemById(id: i.id)
     expect(shelved.status).toBe("shelved")
     expect(shelved.level).toBe("read committed")
-    expect(api.pinned.instances().count()).toBe(1)
-    api.pinned.instance(b)
-    expect(api.unpinned.instances().count()).toBe(1)
-    api.unpinned.instance(b)
+    expect(StockApi.listPinnedInstances().items.count()).toBe(1)
+    StockApi.getPinnedInstance(id: b.id)
+    expect(StockApi.listUnpinnedInstances().items.count()).toBe(1)
+    StockApi.getUnpinnedInstance(id: b.id)
     // A direct operation call is the request's own transaction, at the default.
-    api.items.touch(i, { s: "direct" })
-    let direct = api.items.getById(i)
+    StockApi.touchItem(id: i.id, s: "direct")
+    let direct = StockApi.getItemById(id: i.id)
     expect(direct.level).toBe("read committed")
     // The derived routes the case does not otherwise reach.
-    let bin = api.bins.getById(b)
+    let bin = StockApi.getBinById(id: b.id)
     expect(bin.name).toBe("b")
-    api.bins.update(b, { name: "b2" })
-    api.items.update(i, { bin: b.id, status: "kept" })
-    let bins = api.bins.all()
+    StockApi.updateBin(id: b.id, name: "b2")
+    StockApi.updateItem(id: i.id, bin: b.id, status: "kept")
+    let bins = StockApi.listBins()
     expect(bins.total).toBe(1)
-    let items = api.items.all()
+    let items = StockApi.listItems()
     expect(items.total).toBe(1)
-    let spare = api.bins.create({ name: "spare" })
-    api.bins.destroy(spare)
-    let spareItem = api.items.create({ bin: b.id, status: "spare" })
-    api.items.destroy(spareItem)
+    let spare = StockApi.createBin(name: "spare")
+    StockApi.destroyBin(id: spare.id)
+    let spareItem = StockApi.createItem(bin: b.id, status: "spare")
+    StockApi.destroyItem(id: spareItem.id)
   }
 }
 

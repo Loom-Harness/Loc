@@ -22,7 +22,7 @@
 //     spelled outside the principal leaf table;
 //   - no test emitter accepts any error for a `toThrow`, reads a statement's
 //     throw kind around the plan, or keeps its own domain-rejection class list;
-//   - every backend's test emitters reach the shared assertion and principal
+//   - every live backend's test emitters reach the shared assertion and principal
 //     renderers, the rejection plan and the isolation plan.
 
 import fs from "node:fs";
@@ -36,15 +36,6 @@ const repo = path.resolve(__dirname, "../..");
 const TEST_EMITTERS = [
   "src/generator/typescript/emit/tests.ts",
   "src/generator/typescript/emit/integration-tests.ts",
-  "src/generator/dotnet/emit/tests.ts",
-  "src/generator/dotnet/emit/integration-tests.ts",
-  "src/generator/java/emit/tests.ts",
-  "src/generator/java/emit/integration-tests.ts",
-  "src/generator/python/emit/tests.ts",
-  "src/generator/python/emit/integration-tests.ts",
-  "src/generator/elixir/vanilla/tests-emit.ts",
-  "src/generator/elixir/vanilla/integration-tests-emit.ts",
-  "src/generator/elixir/tests-emit.ts",
 ] as const;
 
 /** A file's code with comments stripped. */
@@ -121,27 +112,12 @@ describe("generated-test plan census", () => {
     });
   }
 
-  it("each backend renders assertions and principals through the shared renderers", () => {
-    const backends = ["typescript", "dotnet", "java", "python", "elixir"];
-    for (const b of backends) {
-      const files = TEST_EMITTERS.filter((f) => f.includes(`/${b}/`))
-        .map(code)
-        .join("\n");
-      expect(files, `${b}: assertions`).toMatch(/\brenderAssertion(Plan)?\(/);
-      expect(files, `${b}: principal`).toMatch(/\brenderTestPrincipal\(/);
-      expect(files, `${b}: rejection`).toMatch(/\brejectionPlan\(/);
-      expect(files, `${b}: isolation`).toMatch(/\bintegrationIsolation\(/);
-    }
-  });
-
-  it("each backend whose unit tier calls the domain method runs the route gates from the plan", () => {
-    // Elixir's pure core runs an operation's gates inside the operation, so its
-    // unit tier calls it as is.
-    for (const b of ["typescript", "dotnet", "java", "python"]) {
-      const files = TEST_EMITTERS.filter((f) => f.includes(`/${b}/`))
-        .map(code)
-        .join("\n");
-      expect(files, `${b}: route gates`).toMatch(/\bunitTestGateChecks\(/);
-    }
+  it("the node emitters render assertions and principals through the shared renderers", () => {
+    const files = TEST_EMITTERS.map(code).join("\n");
+    expect(files, "assertions").toMatch(/\brenderAssertion(Plan)?\(/);
+    expect(files, "principal").toMatch(/\brenderTestPrincipal\(/);
+    expect(files, "rejection").toMatch(/\brejectionPlan\(/);
+    expect(files, "isolation").toMatch(/\bintegrationIsolation\(/);
+    expect(files, "route gates").toMatch(/\bunitTestGateChecks\(/);
   });
 });

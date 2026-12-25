@@ -45,8 +45,8 @@ system S {
   user { id: guid  orgId: string  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
-    aggregate Org has crud { name: string }
-    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud { ref: string  amount: money }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud, optimisticallyConcurrent { ref: string  amount: money }
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
     queryHandler ListByRef(ref: string): WorkOrder[] {
       let r = WorkOrder.all(ByRef(ref))${opts.findIgnoring ?? ""}
@@ -75,7 +75,7 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
     expect(bypass).toHaveLength(1);
     expect(bypass[0]).toContain("PlatformRevenue");
     expect(bypass[0]).toContain("Work.WorkOrder");
-    expect(bypass[0]).toContain("currentUser.orgId");
+    expect(bypass[0]).toContain("whichever tenant the caller operates in");
   });
 
   it("fires under denyByDefault too — the mode is not consulted", async () => {
@@ -124,8 +124,8 @@ system S {
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
-    aggregate Org has crud { name: string }
-    aggregate Catalog is softDeletable has crud { sku: string }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Catalog is softDeletable, optimisticallyConcurrent has crud { sku: string }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
     policy { write Org requires currentUser.isSystem }
   } }
@@ -142,7 +142,7 @@ system S {
     const { errors, bypass } = await diagnose(`
 system S {
   subdomain Ops { context Work has handlers {
-    aggregate WorkOrder is softDeletable has crud { ref: string }
+    aggregate WorkOrder is softDeletable, optimisticallyConcurrent has crud { ref: string }
     criterion WorkOrdersByRef(ref: string) of WorkOrder = this.ref == ref
   } }
   api Api has routes(of: Ops)

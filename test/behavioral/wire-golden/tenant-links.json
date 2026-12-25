@@ -589,10 +589,10 @@
           {
             "actor": {
               "causedBy": null,
-              "homeOrg": "<uuid>",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": "<uuid>",
+              "operatingTenant": "<uuid>",
               "permissions": null,
               "role": null
             },
@@ -603,10 +603,10 @@
           {
             "actor": {
               "causedBy": null,
-              "homeOrg": "<uuid>",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": "<uuid>",
+              "operatingTenant": "<uuid>",
               "permissions": null,
               "role": null
             },

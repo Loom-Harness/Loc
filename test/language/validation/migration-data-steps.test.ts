@@ -12,10 +12,10 @@ import { parseString } from "../../_helpers/parse.js";
 const SYS = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Pending, Confirmed }
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         quantity: int
         status: OrderStatus
         price: Cost
@@ -26,7 +26,7 @@ system Shop {
         tags: string[]
         ref: guid
       }
-      aggregate Doc { body: string }
+      aggregate Doc is optimisticallyConcurrent { body: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -119,7 +119,7 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
         "loom.backfill-type-mismatch",
       ),
     ).toEqual([
-      `backfill 'Order.ref': a guid column takes a UUID written as a string literal, e.g. Order.ref = "00000000-0000-4000-8000-000000000000".`,
+      `backfill 'Order.ref': a guid column takes a UUID written as a string literal, e.g. Order.ref := "00000000-0000-4000-8000-000000000000".`,
     ]);
     expect(await irCodes(`migration "x" { Order.ref := label }`)).toContain(
       "loom.backfill-type-mismatch",
@@ -145,7 +145,7 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
     expect(
       await irMessages(`migration "x" { Order.label := note }`, "loom.backfill-type-mismatch"),
     ).toEqual([
-      "backfill 'Order.label': the value can be null (it reads the optional field(s) 'note'), but 'label' is required — a row the UPDATE leaves NULL makes the following SET NOT NULL fail. Give it a fallback, e.g. `Order.label = note ?? <value>`.",
+      "backfill 'Order.label': the value can be null (it reads the optional field(s) 'note'), but 'label' is required — a row the UPDATE leaves NULL makes the following SET NOT NULL fail. Give it a fallback, e.g. `Order.label := note ?? <value>`.",
     ]);
   });
 

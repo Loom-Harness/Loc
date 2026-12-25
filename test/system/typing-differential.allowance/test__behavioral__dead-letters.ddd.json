@@ -1,0 +1,3 @@
+{
+  "test/behavioral/dead-letters.ddd :: ir-differs": {"n": 4, "why": "the bare `null` literals of the optional-filter criterion (`type == null || …`) and the handler's at-least-one `precondition` (`cmd.type != null || …`): the pass types them never?, the IR's untyped null literal carries the string placeholder"}
+}

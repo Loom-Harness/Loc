@@ -50,11 +50,11 @@ const REDACTION_SOURCE = `
       context People has handlers {
         valueObject ContactInfo {
           email: string
-          phone: string sensitive(pii)
+          phone: string
         }
-        aggregate Person {
+        aggregate Person is optimisticallyConcurrent {
           fullName: string
-          ssn: string sensitive(pii) internal
+          ssn: string sensitive(pii) of this internal
           contact: ContactInfo
           derived display: string = fullName
         }
@@ -82,7 +82,7 @@ const generateRedaction = () =>
   });
 
 describe("cross-backend inspect redaction — `sensitive(...)` renders as `<redacted>`", () => {
-  it("TS aggregate inspect getter: redacts ssn + nested VO phone, never references field values", async () => {
+  it("TS aggregate inspect getter: redacts ssn, never references its value", async () => {
     const files = await generateRedaction();
     const personTs = files.get("hono_api/people/person.ts")!;
     expect(personTs, "TS Person domain file missing — system emission shape changed").toBeDefined();
@@ -97,12 +97,9 @@ describe("cross-backend inspect redaction — `sensitive(...)` renders as `<reda
     // Structural slot stays so log readers see the field name.
     expect(inspectLine).toContain('"ssn: "');
 
-    // Nested VO sensitive field: contact.phone → "<redacted>", no
-    // `this._contact.phone` access.
-    expect(inspectLine).toContain('"phone: "');
-    expect(inspectLine).not.toMatch(/this\._contact\.phone\b/);
-
-    // Non-sensitive sibling is reached normally.
+    // A value object's fields are reached normally.  One that holds a tagged
+    // value is redacted whole, through the field that must protect it
+    // (`loom.sensitive-served-unmasked`; `typescript/unprinted-values.test.ts`).
     expect(inspectLine).toMatch(/this\._contact\.email\b/);
   });
 

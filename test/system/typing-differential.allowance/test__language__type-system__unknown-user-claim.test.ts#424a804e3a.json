@@ -1,0 +1,4 @@
+{
+  "test/language/type-system/unknown-user-claim.test.ts#424a804e3a :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/language/type-system/unknown-user-claim.test.ts#424a804e3a :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

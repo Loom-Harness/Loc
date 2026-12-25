@@ -13,6 +13,8 @@
 //               event, destination, attempts and error  → the built-in reader
 //   masks       the payload's masked event field is null unless the caller
 //               passes its predicate                     → eventPayloadMasks
+//   sort        no list orders by the payload, whose masked fields the
+//               database would compare                   → sortableFields
 //   handler     a queryHandler reads it through `DeadLetter.all()`
 //                                                        → the ambient repository
 //   read gate   a caller without `opsRead` gets 403      → `read DeadLetter requires`
@@ -68,6 +70,7 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
+    process.env.SCRAPE_TOKEN = "scrape";
     // Boot as deployed (the dev-stub verifier, the tenancy registry), then
     // swap boot's relay for one with a short interval.
     const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
@@ -124,6 +127,15 @@ export async function run() {
       return checks;
     }
 
+    // metric: the parked gauge per listener, read off the scrape route.
+    const parkedSamples = async () => {
+      const r = await app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }));
+      return (await r.text()).split(String.fromCharCode(10)).filter((l) => l.startsWith("outbox_parked_deliveries{"));
+    };
+    const LABEL = 'outbox_parked_deliveries{listener="Orders/create/Fulfil.OrderPlaced"} 1';
+    const counted = await parkedSamples();
+    check("metric: the parked row is counted under its listener", counted.length === 1 && counted[0] === LABEL, counted);
+
     // read
     const list = await send(reader, "GET", "/api/dead_letters");
     const letter = list.body?.items?.[0];
@@ -138,6 +150,12 @@ export async function run() {
     const asOperator = await send(operator, "GET", "/api/dead_letters/" + letter?.id);
     check("masks: an event field's mask unless redacts the payload for a caller it does not admit",
       letter?.payload?.note === null && asOperator.body?.payload?.note === "confidential", { reader: letter?.payload, operator: asOperator.body?.payload });
+
+    // sort: the database would order by the event as stored, masked note included.
+    const sorted = await Promise.all(["/api/dead_letters", "/api/ops/stuck"].flatMap((path) =>
+      ["payload", "deadAt"].map(async (key) => (await send(reader, "GET", path + "?sort=" + key)).status)));
+    check("sort: neither list orders by the payload, and both order by when it parked",
+      sorted[0] >= 400 && sorted[0] < 500 && sorted[1] === 200 && sorted[2] >= 400 && sorted[2] < 500 && sorted[3] === 200, sorted);
 
     // handler
     const stuck = await send(reader, "GET", "/api/ops/stuck");
@@ -181,10 +199,34 @@ export async function run() {
     const discarded = await send(operator, "POST", "/api/dead_letters/" + second?.id + "/discard", {});
     const gone = await send(reader, "GET", "/api/dead_letters/" + second?.id);
     await sleep(100);
+    const drained = await parkedSamples();
+    check("metric: with no parked row left the listener drops out", drained.length === 0, drained);
     check("discard: a discarded row is gone and its listener never ran",
       discarded.status === 204 && gone.status === 404 && (await q("select count(*)::int as n from d.__outbox where id = '" + second?.id + "'"))[0].n === 0 &&
         (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 0,
       { discarded, gone });
+
+    // bulk retry: the hand-written handler over a paged read and a loop.
+    const third = (await ok(clerk, "POST", "/api/orders", { gate: shut })).id;
+    await ok(clerk, "POST", "/api/orders/" + third + "/place", {});
+    await until(async () => (await parkedCount()) === 1);
+    const bulk = (who, qs) => send(who, "POST", "/api/dead_letters/retry" + qs);
+    const noFilter = await bulk(operator, "");
+    const noGrant = await bulk(reader, "?type=OrderPlaced");
+    const foreign = await bulk(stranger, "?type=OrderPlaced");
+    const miss = await bulk(operator, "?destination=nowhere");
+    check("bulk retry: no filter is 422, no write grant 403, another tenant or a filter matching nothing retries none",
+      noFilter.status === 422 && noGrant.status === 403 && foreign.status === 200 && foreign.body.retried === 0 &&
+        miss.status === 200 && miss.body.retried === 0 && (await parkedCount()) === 1,
+      { noFilter, noGrant, foreign, miss });
+    await ok(clerk, "POST", "/api/gates/" + shut + "/update", { open: true });
+    const all = await bulk(operator, "?type=OrderPlaced");
+    await until(async () => (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1);
+    const twice = await bulk(operator, "?type=OrderPlaced");
+    check("bulk retry: re-queues the matching rows, answers { retried, more }, and a repeat counts none",
+      all.status === 200 && all.body.retried === 1 && all.body.more === false &&
+        twice.body.retried === 0 && (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1,
+      { all, twice });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

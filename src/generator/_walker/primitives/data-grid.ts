@@ -386,9 +386,14 @@ function resolveColumn(
  *  hoists into the page's OWN file — would emit two declarations of the same
  *  name (`page ProjectsGrid` with `testid: "projects-grid"` derives
  *  `ProjectsGrid` twice, a `Duplicate function implementation` error found by
- *  compiling `showcase.ddd`).  A colliding derived name falls through to the
- *  sequence below. */
+ *  compiling `showcase.ddd`).  A colliding `ProjectsGrid` answers
+ *  `ProjectsTable`; a grid with neither name free is the page's `PageGrid`. */
 function gridComponentName(call: ExprIR & { kind: "call" }, ctx: WalkContext): string {
+  // `pageRoutes` is keyed by page name, which is what the page component is
+  // named after — so it is the available view of "names this module already
+  // binds", with no new plumbing through `walkBody`'s parameter list.
+  const free = (name: string): boolean =>
+    !ctx.userComponents.has(name) && !ctx.pageRoutes?.has(name);
   const testid = stringNamed(call, "testid");
   if (testid) {
     const pascalCase = testid
@@ -399,11 +404,11 @@ function gridComponentName(call: ExprIR & { kind: "call" }, ctx: WalkContext): s
     // Don't stutter when the testid already names it a grid
     // (`customers-grid` → `CustomersGrid`, not `CustomersGridGrid`).
     if (pascalCase !== "") {
-      const name = pascalCase.endsWith("Grid") ? pascalCase : `${pascalCase}Grid`;
-      // `pageRoutes` is keyed by page name, which is what the page component is
-      // named after — so it is the available view of "names this module already
-      // binds", with no new plumbing through `walkBody`'s parameter list.
-      if (!ctx.userComponents.has(name) && !ctx.pageRoutes?.has(name)) return name;
+      const subject = pascalCase.replace(/Grid$/, "");
+      const name = [`${subject}Grid`, `${subject}Table`].find(
+        (n) => n !== "Grid" && n !== "Table" && free(n),
+      );
+      if (name !== undefined) return name;
     }
   }
   // Fall back to a per-page sequence.  Counted off the hoist accumulators so no
@@ -411,8 +416,10 @@ function gridComponentName(call: ExprIR & { kind: "call" }, ctx: WalkContext): s
   // whichever channel its target uses (module decl on TSX, sibling file on
   // Vue/Svelte) — so BOTH are counted or the second grid on a file-hoisting
   // target would reuse the first one's name.
-  const n = (ctx.hoistedModuleDecls?.length ?? 0) + (ctx.hoistedComponentFiles?.length ?? 0) + 1;
-  return `LoomGrid${n}`;
+  let n = (ctx.hoistedModuleDecls?.length ?? 0) + (ctx.hoistedComponentFiles?.length ?? 0) + 1;
+  const numbered = (): string => (n === 1 ? "PageGrid" : `PageGrid${n}`);
+  while (!free(numbered())) n++;
+  return numbered();
 }
 
 /** Read a named arg that must reference a declared page-state field

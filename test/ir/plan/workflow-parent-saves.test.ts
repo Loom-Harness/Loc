@@ -6,14 +6,18 @@
 import { describe, expect, it } from "vitest";
 import {
   deferredCreates,
+  type ParentFirstSaves,
   parentFirstSaves,
   withParentFirstSaves,
 } from "../../../src/ir/plan/index.js";
 import type { CommandHandlerIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel, enrichedContexts, hostSource } from "../../_helpers/ir.js";
 
-async function handlerNamed(text: string, name: string): Promise<CommandHandlerIR> {
-  const handler = enrichedContexts(await buildLoomModel(hostSource(text)))
+const handlerNamed = (text: string, name: string): Promise<CommandHandlerIR> =>
+  handlerIn(hostSource(text), name);
+
+async function handlerIn(source: string, name: string): Promise<CommandHandlerIR> {
+  const handler = enrichedContexts(await buildLoomModel(source))
     .flatMap((c) => c.commandHandlers)
     .find((h) => h.name === name);
   if (!handler) throw new Error(`${name} not found`);
@@ -77,6 +81,94 @@ describe("parentFirstSaves", () => {
     // A statement that nests no body comes back unchanged.
     const first = wf.statements[0]!;
     expect(withParentFirstSaves(first)).toBe(first);
+  });
+});
+
+describe("saves ahead of a `with` block", () => {
+  const body = async (lines: string) => {
+    const text = `
+system S {
+  roles { clerk  janitor }
+  user { id: string  role: string }
+  user Janitor { role: janitor }
+  subdomain D { context Stock {
+    error Short { left: int }
+    aggregate Bin has crud {
+      name: string
+      stock: int
+      operation take(n: int) { stock := stock - n }
+      operation tryTake(n: int): int or Short { if n > stock { fail Short { left: stock } }  stock := stock - n  return stock }
+    }
+    commandHandler settle(b: Bin id, n: int) {
+${lines}
+    }
+  } }
+}
+language Domain { term Bin { plural: Bins } }`;
+    const wf = await handlerIn(text, "settle");
+    const named = (plan: ParentFirstSaves) => ({
+      before: [...plan.before].map(([i, es]) => [i, es.map((e) => e.name)]),
+      exit: plan.remaining.map((e) => e.name),
+    });
+    const loop = wf.statements.find((s) => s.kind === "for-each");
+    return {
+      ...named(parentFirstSaves(wf.statements, wf.savesAtExit)),
+      ...(loop ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration)) } : {}),
+    };
+  };
+  const GET = "let a = Bin.get(b)";
+  const BLOCK = "with currentUser = Janitor { a.take(1) }";
+
+  it("saves what the body changed before the block, and nothing again after it", async () => {
+    expect(await body(`${GET}\n a.take(n)\n ${BLOCK}`)).toEqual({
+      before: [[2, ["a"]]],
+      exit: [],
+    });
+  });
+
+  it("saves a created row ahead of the block that changes it", async () => {
+    expect(await body(`let a = Bin.create(name: "x", stock: n)\n ${BLOCK}`)).toEqual({
+      before: [[1, ["a"]]],
+      exit: [],
+    });
+  });
+
+  it("keeps the exit save of a change after the block", async () => {
+    expect(await body(`${GET}\n ${BLOCK}\n a.take(n)`)).toEqual({ before: [], exit: ["a"] });
+  });
+
+  it("saves ahead of each block the row was changed before", async () => {
+    const twice = `${GET}\n a.take(n)\n ${BLOCK}\n a.take(n)\n ${BLOCK}`;
+    expect(await body(twice)).toEqual({
+      before: [
+        [2, ["a"]],
+        [4, ["a"]],
+      ],
+      exit: [],
+    });
+  });
+
+  it("saves ahead of a branch that holds the block", async () => {
+    expect(await body(`${GET}\n a.take(n)\n if n > 1 { ${BLOCK} }`)).toEqual({
+      before: [[2, ["a"]]],
+      exit: [],
+    });
+  });
+
+  it("saves at the end of a loop's body what a turn changed after the block, and not again after the loop", async () => {
+    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { ${BLOCK}  a.take(n) }`);
+    expect(wf).toEqual({ before: [], exit: [], loop: { before: [], exit: ["a"] } });
+  });
+
+  it("saves a turn's change ahead of the block when it stands there", async () => {
+    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { a.take(n)  ${BLOCK} }`);
+    expect(wf).toEqual({ before: [], exit: [], loop: { before: [[1, ["a"]]], exit: [] } });
+  });
+
+  it("adds no save for a row the block does not change, or a branch already saved", async () => {
+    const other = `${GET}\n a.take(n)\n with currentUser = Janitor { let c = Bin.get(b)  c.take(1) }`;
+    expect(await body(other)).toEqual({ before: [], exit: ["a"] });
+    expect((await body(`${GET}\n if n > 1 { a.take(n) }\n ${BLOCK}`)).before).toEqual([]);
   });
 });
 

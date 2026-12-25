@@ -6,7 +6,7 @@
 // chains' deltas — the ones that carry a model's own tables.
 
 import { chainKey, migrationChains } from "../../src/ir/plan/migration-chains.js";
-import type { EnrichedSystemIR } from "../../src/ir/types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR } from "../../src/ir/types/loom-ir.js";
 import type { SchemaSnapshot, TableShape } from "../../src/ir/types/migrations-ir.js";
 import {
   type BuildMigrationsOptions,
@@ -27,7 +27,7 @@ const isDeployableTable = (name: string): boolean =>
  *  derivation holds a table of that name (the subdomain's first context chain
  *  when none does — a table the new model renamed or dropped). */
 export function chainStore(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   baselines: Record<string, SchemaSnapshot> = {},
 ): SnapshotStore {
   const units = migrationChains(sys);
@@ -72,7 +72,7 @@ export function chainStore(
 /** `buildMigrations` over {@link chainStore}, keeping the context chains'
  *  deltas. */
 export function contextMigrations(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   baselines: Record<string, SchemaSnapshot> = {},
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
@@ -83,7 +83,7 @@ export function contextMigrations(
 
 /** `buildMigrations`, keeping the context chains' deltas. */
 export function contextDeltas(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   store: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {

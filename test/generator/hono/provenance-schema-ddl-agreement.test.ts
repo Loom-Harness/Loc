@@ -28,7 +28,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         quantity: int
         unitPrice: int
@@ -107,7 +107,7 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
     // Both sides are non-trivial — a regex that silently matched nothing would
     // otherwise make two empty maps "agree" (the §59 blind-by-construction
     // shape).
-    expect(fromSql.size).toBe(11);
+    expect(fromSql.size).toBe(12);
     expect([...fromSql.entries()].sort()).toEqual([...fromDrizzle.entries()].sort());
 
     // And the nullability the writers actually need: a flush leaves the four
@@ -119,6 +119,7 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
       "scope_id",
       "actor_id",
       "parent_id",
+      "tenant_id",
     ])
       expect(fromSql.get(nullable), nullable).toBe(true);
     for (const notNull of ["trace_id", "snapshot_id", "target_type", "field", "inputs", "at"])
@@ -141,6 +142,6 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
     // table `synthDDL` reads.
     expect(initial).toMatch(/CREATE TABLE "s"\."orders" \([^;]*"total_provenance" JSONB NULL/);
     const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toMatch(/total_provenance: jsonb\("total_provenance"\)\.\$type<[^>]*>\(\),/);
+    expect(schema).toMatch(/totalProvenance: jsonb\("total_provenance"\)\.\$type<[^>]*>\(\),/);
   });
 });

@@ -14,16 +14,16 @@ const SOURCE = `
 system S {
   subdomain M {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation place() { emit OrderPlaced { order: id } }
       }
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
       event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       workflow NoteIt {
         orderId: Order id
-        create(e: OrderPlaced) by e.order { send CreateNoteCommand { text: "placed" } }
+        create(e: OrderPlaced) by e.order { send CreateNote { text: "placed" } }
       }
       projection OrderBook keyed by order {
         order: Order id

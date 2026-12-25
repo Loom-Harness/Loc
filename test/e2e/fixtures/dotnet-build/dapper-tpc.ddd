@@ -12,17 +12,17 @@ system DapperTpc {
   subdomain Registry {
     context Parties has handlers {
       // Abstract TPC base — owns no table; its fields merge into each concrete.
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name:  string
         email: string
       }
 
-      aggregate Customer extends Party has crud {
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
 
-      aggregate Vendor extends Party has crud {
+      aggregate Vendor extends Party is optimisticallyConcurrent, has crud {
         rating: int
       }
 

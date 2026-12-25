@@ -8,6 +8,7 @@
 // Plus the shared `api.upload` multipart helper in the generated client.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = (design: string) => `
@@ -15,7 +16,7 @@ system Docs {
   api DocsApi has routes(of: Media)
   subdomain Media {
     context Documents has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         attachment: File
       }
@@ -26,7 +27,6 @@ system Docs {
   resource docState { for: Documents, kind: state, use: db }
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
-    api Docs: DocsApi
     page NewAttachment {
       route: "/new"
       body: Stack { Heading { "New", level: 1 }, CreateForm { of: Attachment } }
@@ -38,17 +38,17 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Docs: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
 `;
 
 async function files(design: string): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC(design));
+  return generateSystemFiles(forReferencePair(SRC(design)));
 }
 
 describe("react FileUpload — surface (a): in-form File field", () => {
   it("emits a Controller-wrapped file input that uploads + binds the FileRef", async () => {
-    const tsx = (await files("mantine")).get("web/src/pages/new_attachment.tsx")!;
+    const tsx = (await files("mantine")).get("web/src/pages/new-attachment.tsx")!;
     // Wrapped in a Controller bound to the `attachment` field.
     expect(tsx).toContain("<Controller");
     expect(tsx).toContain('name="attachment"');
@@ -63,7 +63,7 @@ describe("react FileUpload — surface (a): in-form File field", () => {
 
   it("uploads to /files across every React pack", async () => {
     for (const design of ["mantine", "shadcn", "mui", "chakra"]) {
-      const tsx = (await files(design)).get("web/src/pages/new_attachment.tsx")!;
+      const tsx = (await files(design)).get("web/src/pages/new-attachment.tsx")!;
       expect(tsx, design).toContain('api.upload("/files", fd)');
     }
   });

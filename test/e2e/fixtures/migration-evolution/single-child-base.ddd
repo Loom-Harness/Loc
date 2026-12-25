@@ -3,7 +3,7 @@
 system SingleChild {
   subdomain Ordering {
     context Ord has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains shipments: Shipment[]
         entity Shipment { carrier: string }

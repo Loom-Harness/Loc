@@ -16,9 +16,9 @@
 //              names it `service:<Name>` with its declared role.
 //   member     the actor holds a membership in the viewed tenant, active or
 //              left (an erased one is blanked and counts as none), whatever
-//              their home org.  The entry shows its `name`, masked exactly as
+//              their home tenant.  The entry shows its `name`, masked exactly as
 //              the membership's own read masks it for this caller.
-//   pseudonym  no membership, and the actor's home org is not the viewed
+//   pseudonym  no membership, and the actor's home tenant is not the viewed
 //              tenant (a support engineer admitted by a
 //              crossTenant rule).  Their name, email and raw id never reach
 //              the tenant: the entry carries an opaque per-tenant id, a null
@@ -39,7 +39,14 @@
 // This module decides WHICH surfaces resolve actors and against which
 // aggregates; each backend only renders the lookup.
 
-import type { AggregateIR, BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  DeployableIR,
+  ExprIR,
+  SystemIR,
+} from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 import { type AccessRecordPlan, accessRecord } from "./access-record.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
@@ -121,6 +128,14 @@ export function historyActorsOn(
   const plan = historyActor(sys);
   if (!plan || !dep.auth?.required || !sys.user) return undefined;
   return historyActorHosts(plan, dep.contextNames);
+}
+
+/** The predicate deciding whether a member's name is shown to the caller, over
+ *  `currentUser`: the membership's own mask on it.  Undefined when every reader
+ *  of a history may see the names, or none is looked up. */
+export function memberNameSeenWhen(hosts: HistoryActorHosts): ExprIR | undefined {
+  const name = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
+  return name && fieldMask(name);
 }
 
 /** Where the viewed tenant of `agg`'s history comes from, or `undefined` when

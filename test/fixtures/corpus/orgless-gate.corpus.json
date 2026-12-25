@@ -1,5 +1,5 @@
 {
-  "title": "A gate on shared (`crossTenant`) data reads the token's permissions, never the caller's role in an org",
+  "title": "A gate on shared (`crossTenant`) data reads the token's permissions, never the caller's role in a tenant",
   "doc": "tenancy",
   "backends": "ALL",
   "apiCaller": {
@@ -13,7 +13,7 @@
     }
   },
   "authzGate": {
-    "//": "The registry's create gate is the root-org create of every tenancy fixture.",
+    "//": "The registry's create gate is the root-tenant create of every tenancy fixture.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -25,7 +25,7 @@
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "authzLadder": {
-    "//": "The gates on shared data and on the org-less workflow's instances read the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
+    "//": "The gates on shared data and on the tenant-less workflow's instances read the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
     "seed": {
       "path": "/api/plans",
       "body": {
@@ -70,7 +70,7 @@
         }
       },
       {
-        "label": "org-less workflow instances gated on a permission",
+        "label": "tenant-less workflow instances gated on a permission",
         "method": "GET",
         "path": "/api/workflows/retirements/instances",
         "arms": {
@@ -80,7 +80,7 @@
         }
       },
       {
-        "label": "org-less workflow instance gated on a permission",
+        "label": "tenant-less workflow instance gated on a permission",
         "method": "GET",
         "path": "/api/workflows/retirements/instances/{id}",
         "arms": {

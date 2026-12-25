@@ -1,0 +1,5 @@
+system PatchPlacement {
+  subdomain S { context C {
+    aggregate Note { title: string  operation rename(title: string) { patch(title) } }
+  } }
+}

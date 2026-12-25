@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "The shared gate on a form's separate input type is renamed (formStateDiffers): svelte's api builder calls it by its new name; an optional enum in a form now has the alias too, on every frontend.",
+  "reviewUntil": "2027-01-23",
+  "hash": "9f97976431217c733ea0915baa9b709c3e9192ee7ce6ec080bc4c54cb18bfb58"
+}

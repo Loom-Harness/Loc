@@ -164,7 +164,7 @@ describe("urlStyle — conflict validation", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { status: string }
+            aggregate Order is optimisticallyConcurrent { status: string }
           }
         }
         api SalesApi has routes(of: Sales) { urlStyle: resource }
@@ -179,7 +179,7 @@ describe("urlStyle — conflict validation", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { status: string }
+            aggregate Order is optimisticallyConcurrent { status: string }
           }
         }
         api SalesApi has routes(of: Sales) { urlStyle: resource }

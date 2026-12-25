@@ -4,7 +4,7 @@
 // `history-actors.mjs`.
 //
 //   - `Account` is audited and tenant-owned; its history is the subject.
-//   - A caller with the `staff` claim reads every org, so may switch into any.
+//   - A caller with the `staff` claim reads every tenant, so may switch into any.
 system HistoryActorsBare {
   roles { admin }
   user { id: string  tenantId: string  role: string  email: string?  staff: bool }
@@ -12,14 +12,20 @@ system HistoryActorsBare {
   subdomain Core {
     tenancy using Org
     context People has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Account audited is tenantOwned has crud {
+      aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent has crud {
         label: string
+        note: string? mask unless currentUser.staff == true
       }
-      queryHandler AccountTrail(account: Account id): AuditEntry[] {
+      criterion About(row: string) of AuditEntry = targetId == row
+      queryHandler AuditAbout(row: string): AuditEntryResponse[] {
+        let es = AuditEntries.all(About(row))
+        return es
+      }
+      queryHandler AccountTrail(account: Account id): AuditEntry paged {
         let h = Account.history(account)
         return h
       }
@@ -32,12 +38,14 @@ system HistoryActorsBare {
       policy {
         write Org requires currentUser.tenantId == "root"
         allow on Org when currentUser.staff == true
+        read AuditEntry requires currentUser.role == admin
         read AccessRecord requires currentUser.role == admin
       }
     }
   }
   api PeopleApi has routes(of: Core) {
     route GET "/accounts/{account}/trail" -> People.AccountTrail
+    route GET "/audit/about/{row}" -> People.AuditAbout
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }

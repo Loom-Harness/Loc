@@ -42,7 +42,7 @@ system ReadGates {
   user { id: guid  role: string }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         open: bool
@@ -117,44 +117,6 @@ system ReadGates {
   // here by the principal the gate names, so a backend that emitted the guard
   // as always-deny fails HERE while a backend that emitted it as a no-op fails
   // in the ladder.  Together they pin the guard to the predicate.
-  test e2e "the gated read surfaces are reachable by the principal the gate names" against d {
-    let a = api.orders.create({ code: "O-1", total: money("10.00"), open: true })
-    let b = api.orders.create({ code: "O-2", total: money("30.00"), open: true })
-    api.orders.place(b)
-
-    // (1) the gated LIST read
-    let listed = api.orders.all()
-    expect(listed.total).toBe(2)
-
-    // (2) the gated FOLDED projection — `place()` folded exactly one row
-    let folded = api.orderBook.byKey(b)
-    expect(folded.code).toBe("O-2")
-
-    // (3) the gated QUERY-TIME projection — `place()` closed O-2, so only the
-    // untouched O-1 is still open
-    let open = api.openOrders.list()
-    expect(open.length).toBe(1)
-    api.orders.place(a)
-    let none = api.openOrders.list()
-    expect(none.length).toBe(0)
-
-    // (4) the gated BY-ID read — and, beside it, the UNGATED crud writes.
-    // Neither write carries a `requires`, so the same principal must reach
-    // both — the control that says the 403s the ladder asserts come from the
-    // declared gates and not from a guard applied aggregate-wide.
-    let read = api.orders.getById(a)
-    expect(read.code).toBe("O-1")
-    api.orders.update(a, { code: "O-1b", total: money("10.00"), open: true })
-    let updated = api.orders.getById(a)
-    expect(updated.code).toBe("O-1b")
-    api.orders.destroy(a)
-    expect(api.orders.getById(a)).toThrow(404)
-    let remaining = api.orders.all()
-    expect(remaining.total).toBe(1)
-    // The placed order is closed, so `when !open` admits `reopen()`.
-    api.orders.reopen(b)
-    expect(api.orders.getById(b).open).toBe(true)
-  }
 }
 language Domain {
   term Order { plural: Orders }

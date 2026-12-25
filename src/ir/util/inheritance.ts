@@ -14,6 +14,7 @@ import { snake, uniqueIndexName } from "../../util/naming.js";
 import { tableNameFor } from "../../util/storage-names.js";
 import { uniqueKeyFields } from "../plan/unique-key.js";
 import type { AggregateIR, FieldIR, UniqueKeyIR } from "../types/loom-ir.js";
+import { loweredUniqueKey } from "../types/lowered.js";
 
 /** The aggregate pool a base is resolved within — a context's aggregate
  *  list.  All helpers take this so the base/concrete relationship resolves
@@ -234,7 +235,7 @@ export function ancestorUniqueKeySet(agg: AggregateIR, pool: AggPool): Set<strin
   const seen = new Set<string>();
   for (let b = baseOf(agg, pool); b && !seen.has(b.name); b = baseOf(b, pool)) {
     seen.add(b.name);
-    for (const uk of b.uniqueKeys ?? []) out.add(uk.columns.join(","));
+    for (const uk of b.uniqueKeys ?? []) out.add(loweredUniqueKey(uk).columns.join(","));
   }
   return out;
 }
@@ -243,7 +244,9 @@ export function ancestorUniqueKeySet(agg: AggregateIR, pool: AggPool): Set<strin
  *  copies enrichment merged in from its abstract ancestors. */
 export function ownUniqueKeysOf(agg: AggregateIR, pool: AggPool): UniqueKeyIR[] {
   const inherited = ancestorUniqueKeySet(agg, pool);
-  return (agg.uniqueKeys ?? []).filter((uk) => !inherited.has(uk.columns.join(",")));
+  return (agg.uniqueKeys ?? []).filter(
+    (uk) => !inherited.has(loweredUniqueKey(uk).columns.join(",")),
+  );
 }
 
 /** The index that enforces one of `agg`'s `unique (…)` keys: the physical
@@ -265,7 +268,8 @@ export function uniqueKeyIndex(
   const table = tableNameFor(tableOwnerName(agg, pool));
   const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
   const own =
-    isTphConcrete(agg, pool) && !ancestorUniqueKeySet(agg, pool).has(uk.columns.join(","));
+    isTphConcrete(agg, pool) &&
+    !ancestorUniqueKeySet(agg, pool).has(loweredUniqueKey(uk).columns.join(","));
   if (!own) return { table, name: uniqueIndexName(table, columns), columns };
   return {
     table,
@@ -273,4 +277,14 @@ export function uniqueKeyIndex(
     columns,
     discriminator: agg.name,
   };
+}
+
+/** The aggregates whose tables hold `agg`'s fields: a `sharedTable` hierarchy
+ *  keeps every subtype's rows in its root's table, an `ownTable` abstract base
+ *  has no table and each concrete subtype carries its fields, and any other
+ *  aggregate holds its own. */
+export function storingAggregates(agg: AggregateIR, pool: AggPool): AggregateIR[] {
+  const inherits = agg.isAbstract || !!baseOf(agg, pool);
+  if (inherits && effectiveLayout(agg, pool) === "sharedTable") return [rootBaseOf(agg, pool)];
+  return agg.isAbstract ? tpcConcretesOf(agg, pool) : [agg];
 }

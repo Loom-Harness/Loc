@@ -3,7 +3,7 @@ system Files {
   api FApi has routes(of: S)
   subdomain S {
     context Ctx has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         name: string
         blob: File
         thumb: File?
@@ -16,14 +16,13 @@ system Files {
   resource fs { for: Ctx, kind: objectStore, use: blobs }
   ui App {
     framework: flutter
-    api F: FApi
     page NewDoc {
       route: "/docs/new"
       body: Stack { CreateForm(of: Doc) }
     }
   }
   deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: FApi port: 3000 }
-  deployable mobile { platform: flutter targets: api ui: App { F: api } port: 3006 }
+  deployable mobile { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {

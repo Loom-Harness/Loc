@@ -15,7 +15,7 @@
 system ImplicitFindFilter {
   subdomain Ops {
     context Work has handlers, getHandler(of: ByReference) {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         reference: string
         region: string
       }
@@ -47,43 +47,43 @@ system ImplicitFindFilter {
   }
 
   test e2e "a clause-less find filters by the fields its parameters name" against d {
-    let first = api.workOrders.create({ reference: "ONLY-ONE", region: "north" })
+    let first = WorkApi.createWorkOrder(reference: "ONLY-ONE", region: "north")
 
     // A miss on a ONE-row table: an unfiltered read answers that row with a 200.
-    expect(api.work.getWorkOrderByReference({ reference: "DOES-NOT-EXIST" })).toThrow(404)
-    let hit = api.work.getWorkOrderByReference({ reference: "ONLY-ONE" })
+    expect(WorkApi.getWorkOrderByReference(reference: "DOES-NOT-EXIST")).toThrow(404)
+    let hit = WorkApi.getWorkOrderByReference(reference: "ONLY-ONE")
     expect(hit.region).toBe("north")
 
     // A hit on a TWO-row table: an unfiltered single read is non-unique (500)
     // or answers whichever row comes first.
-    api.workOrders.create({ reference: "WO-200", region: "south" })
-    let second = api.work.getWorkOrderByReference({ reference: "WO-200" })
+    WorkApi.createWorkOrder(reference: "WO-200", region: "south")
+    let second = WorkApi.getWorkOrderByReference(reference: "WO-200")
     expect(second.region).toBe("south")
 
     // Two parameters AND their pairs — neither alone decides the row.
-    let crossed = api.work.listWorkOrdersByRegionAndRef("north", "WO-200")
+    let crossed = WorkApi.listWorkOrdersByRegionAndRef(region: "north", reference: "WO-200")
     expect(crossed.length).toBe(0)
-    let matched = api.work.listWorkOrdersByRegionAndRef("south", "WO-200")
+    let matched = WorkApi.listWorkOrdersByRegionAndRef(region: "south", reference: "WO-200")
     expect(matched.length).toBe(1)
 
     // Paged: the COUNT and the page query both carry the filter.
-    let southPage = api.work.listWorkOrdersInRegion("south")
+    let southPage = WorkApi.listWorkOrdersInRegion(region: "south")
     expect(southPage.items.length).toBe(1)
     expect(southPage.total).toBe(1)
 
     // A write moves a row across the predicate: the finds read the column the
     // update wrote, not a cached or unfiltered set.
-    api.workOrders.update(first, { reference: "ONLY-ONE", region: "south" })
-    expect(api.workOrders.getById(first).region).toBe("south")
-    let moved = api.work.listWorkOrdersInRegion("south")
+    WorkApi.updateWorkOrder(id: first.id, reference: "ONLY-ONE", region: "south")
+    expect(WorkApi.getWorkOrderById(id: first.id).region).toBe("south")
+    let moved = WorkApi.listWorkOrdersInRegion(region: "south")
     expect(moved.total).toBe(2)
-    let everything = api.workOrders.all()
+    let everything = WorkApi.listWorkOrders()
     expect(everything.total).toBe(2)
 
     // Once the row is gone its key misses — while another row still exists.
-    api.workOrders.destroy(first)
-    expect(api.work.getWorkOrderByReference({ reference: "ONLY-ONE" })).toThrow(404)
-    let remaining = api.work.getWorkOrderByReference({ reference: "WO-200" })
+    WorkApi.destroyWorkOrder(id: first.id)
+    expect(WorkApi.getWorkOrderByReference(reference: "ONLY-ONE")).toThrow(404)
+    let remaining = WorkApi.getWorkOrderByReference(reference: "WO-200")
     expect(remaining.region).toBe("south")
   }
 }

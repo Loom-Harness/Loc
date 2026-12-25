@@ -14,12 +14,12 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     event Placed { order: Order id }
     command Place { code: string }
     query Quote { sku: string }
     command Poke { code: string }
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
@@ -125,7 +125,7 @@ describe("handlerHatch", () => {
     const user = {} as NonNullable<SystemIR["user"]>;
     const host = (required: boolean, withUser: boolean): HatchHost => ({
       deployable: { auth: { required } } as unknown as DeployableIR,
-      sys: { user: withUser ? user : undefined, dataSources: [] },
+      sys: { user: withUser ? user : undefined, tenancy: undefined, dataSources: [] },
     });
     expect(handlerHatch(h, ctx, host(true, true))!.ctx.principal).toBe(true);
     expect(handlerHatch(h, ctx, host(true, false))!.ctx.principal).toBe(false);

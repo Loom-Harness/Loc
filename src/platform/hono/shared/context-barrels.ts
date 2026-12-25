@@ -30,10 +30,7 @@ import {
   renderEvents,
 } from "../../../generator/typescript/emit/events.js";
 import { renderIds } from "../../../generator/typescript/emit/ids.js";
-import {
-  renderEnumsAndValueObjects,
-  valueTypesNamed,
-} from "../../../generator/typescript/emit/value-objects.js";
+import { renderEnumsAndValueObjects } from "../../../generator/typescript/emit/value-objects.js";
 import {
   barrel,
   contextFiles,
@@ -45,6 +42,7 @@ import { type CodeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { kernelClosure } from "../../../ir/plan/kernel-closure.js";
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
 import { emissionSink } from "../../../util/emission-sink.js";
+import { UndeclaredNameError } from "../../../util/undeclared-name.js";
 
 export interface ContextBarrelsInput {
   readonly contexts: readonly BoundedContextIR[];
@@ -68,14 +66,6 @@ const star = (module: string): string => `export * from "${module}";`;
  *  value objects): another barrel re-exports it. */
 export function asModule(content: string): string {
   return /^export\s/m.test(content) ? content : `${content.trimEnd()}\nexport {};\n`;
-}
-
-/** `content` with `imports` after its import header. */
-function withImports(content: string, imports: readonly string[]): string {
-  if (imports.length === 0) return content;
-  const lines = content.split("\n");
-  lines.splice(headerEnd(lines), 0, ...imports);
-  return lines.join("\n");
 }
 
 /** The line index after a module's import header: its leading comments,
@@ -150,39 +140,34 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
     ]),
   );
 
-  // value objects and enums
-  if (kernelValues) {
-    out.set(
-      NODE_FILES.kernelValueObjects,
-      renderEnumsAndValueObjects({
-        ...merged,
-        enums: kernelEnums,
-        valueObjects: kernelValueObjects,
-      }),
-    );
-  }
-  // Where each value type no context's own module declares lives, for the
-  // value objects of another module that name it in a field or signature.
+  // value objects and enums, each naming the others where they are declared
   const valueHome = new Map<string, string>();
   for (const d of [...kernelEnums, ...kernelValueObjects])
     valueHome.set(d.name, NODE_MODULES.kernelValueObjects);
   for (const o of own)
     for (const d of [...o.enums, ...o.valueObjects])
       valueHome.set(d.name, contextModules(o.ctx.name).valueObjects);
+  const homeOf = (type: string): string => {
+    const home = valueHome.get(type);
+    if (home === undefined) throw new UndeclaredNameError("value-objects.ts", type, type);
+    return home;
+  };
+  if (kernelValues) {
+    out.set(
+      NODE_FILES.kernelValueObjects,
+      renderEnumsAndValueObjects(
+        { ...merged, enums: kernelEnums, valueObjects: kernelValueObjects },
+        homeOf,
+      ),
+    );
+  }
   for (const o of own) {
-    const mine = contextModules(o.ctx.name).valueObjects;
-    const foreign = new Map<string, string[]>();
-    for (const n of valueTypesNamed(o.valueObjects)) {
-      const home = valueHome.get(n);
-      if (home === undefined || home === mine) continue;
-      foreign.set(home, [...(foreign.get(home) ?? []), n]);
-    }
     out.set(
       contextFiles(o.ctx.name).valueObjects,
       withReexports(
-        withImports(
-          renderEnumsAndValueObjects({ ...o.ctx, enums: o.enums, valueObjects: o.valueObjects }),
-          [...foreign].map(([m, names]) => `import { ${names.sort().join(", ")} } from "${m}";`),
+        renderEnumsAndValueObjects(
+          { ...o.ctx, enums: o.enums, valueObjects: o.valueObjects },
+          homeOf,
         ),
         [
           ...(kernelValues ? [NODE_MODULES.kernelValueObjects] : []),

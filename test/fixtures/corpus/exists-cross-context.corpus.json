@@ -25,7 +25,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-context reads staying inside the other org's floor is the e2e body itself.",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-context reads staying inside the other tenant's floor is the e2e body itself.",
     "create POST /api/docs": "sharedTenancyIdentity",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "create POST /api/passes": "sharedTenancyIdentity",
@@ -50,16 +50,5 @@
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
-  },
-  "behavioural": {
-    "xfail": {
-      "mikroorm": {
-        "//": "`exists` over another context's aggregate renders on drizzle only; under mikroorm it refuses at generate time with loom.exists-cross-context (registered under #7652).",
-        "issue": "#7652",
-        "expect": "error",
-        "match": "loom\\.exists-cross-context",
-        "reason": "cross-context `exists` renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
-      }
-    }
   }
 }

@@ -6,8 +6,9 @@
 // so it is derived on demand (the `classifyPage` pattern in
 // `page-kind.ts`), never stamped onto AggregateIR.
 
-import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import { loweredEvent } from "../types/lowered.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
  *  (`is tenantOwned` — see `src/macros/prelude.ts`). */
@@ -93,12 +94,12 @@ export function buildRegistrySelfScopeFilter(
 }
 
 /** The registry's system read: `currentUser.isSystem == true &&
- *  currentUser.<org> == ""` — the system principal in a frame with no org (a
+ *  currentUser.<tenant> == ""` — the system principal in a frame with no tenant (a
  *  timer tick, a reaction to a shared event) reads every registry row, so a
- *  per-org job can iterate `Org.all()` (#7368 Q14).  Both halves read only the
+ *  per-tenant job can iterate `Org.all()` (#7368 Q14).  Both halves read only the
  *  principal, so every renderer folds the term to a constant per request; a
- *  system principal acting for an org (a reaction to that org's event) carries
- *  the org and keeps its own row only. */
+ *  system principal acting for a tenant (a reaction to that tenant's event) carries
+ *  the tenant and keeps its own row only. */
 export function buildRegistrySystemRead(orgMember: string, orgType: TypeIR): ExprIR {
   const bool: TypeIR = { kind: "primitive", name: "bool" };
   const userShape: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
@@ -137,7 +138,7 @@ export function buildRegistrySystemRead(orgMember: string, orgType: TypeIR): Exp
 }
 
 /** `floor` without the member read `floor || <member read>` widens it by, or
- *  `floor` itself when it carries none: a write loads only the operating org's
+ *  `floor` itself when it carries none: a write loads only the operating tenant's
  *  row, so its scope is the floor the read widening was added to. */
 export function withoutRegistryMemberRead(floor: ExprIR): ExprIR {
   if (
@@ -153,10 +154,10 @@ export function withoutRegistryMemberRead(floor: ExprIR): ExprIR {
 
 /** The registry's member read: `exists <Member> as m ignoring tenantOwned
  *  where m.user == currentUser.id && m.tenantId == this.id && m.status ==
- *  <Status>.active` — a caller with an active membership in a row's org reads
- *  that row from any operating org (#7368 Q12, "membership widens read").  The
- *  membership's tenant floor is dropped: the row to find lives in the org the
- *  registry row IS, not in the operating org.  `undefined` when the membership
+ *  <Status>.active` — a caller with an active membership in a row's tenant reads
+ *  that row from any operating tenant (#7368 Q12, "membership widens read").  The
+ *  membership's tenant floor is dropped: the row to find lives in the tenant the
+ *  registry row IS, not in the operating tenant.  `undefined` when the membership
  *  aggregate lacks the fields its plan reads. */
 export function buildRegistryMemberRead(
   registry: Pick<AggregateIR, "name">,
@@ -359,11 +360,11 @@ function stringPrincipalClaim(x: ExprIR): string | undefined {
  *  stayed conflated — see `tenancy-claim-name.ddd`. */
 export const TENANT_OWNED_TENANT_ID_FIELD = "tenantId";
 
-/** The flat tenant FLOOR predicate `this.tenantId == organizationContext.org`
+/** The flat tenant FLOOR predicate `this.tenantId == currentTenant`
  *  — the exact ExprIR shape the `tenantOwned` prelude capability filter lowers
  *  to under a system with a tenancy (`src/macros/prelude.ts`): the row column
  *  {@link TENANT_OWNED_TENANT_ID_FIELD} against the derived principal member
- *  {@link PRINCIPAL_OPERATING_ORG}, the operating org.  Rebuilt here for the
+ *  {@link PRINCIPAL_OPERATING_TENANT}, the operating tenant.  Rebuilt here for the
  *  consumers that need the floor as a standalone predicate; every backend
  *  already renders this shape. */
 export function buildTenantFloorFilter(agg: Pick<AggregateIR, "name">): ExprIR {
@@ -382,7 +383,7 @@ export function buildTenantFloorFilter(agg: Pick<AggregateIR, "name">): ExprIR {
     right: {
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_ORG,
+      member: PRINCIPAL_OPERATING_TENANT,
       receiverType: userShape,
       memberType: stringType,
     },
@@ -445,7 +446,7 @@ export function hasTenantOwned(agg: Pick<AggregateIR, "capabilities">): boolean 
 }
 
 /** True when the events a STATE-stored aggregate raises must carry its row's
- *  tenant: a `tenantOwned` row can be written by a principal of another org
+ *  tenant: a `tenantOwned` row can be written by a principal of another tenant
  *  (a write share), and the outbox row, the channel envelope and a tenant-
  *  scoped fold all read the event origin of the frame the event is recorded
  *  and dispatched in.  The save then records and dispatches in the row
@@ -466,10 +467,10 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
 
 /** Classify an aggregate's tenancy stance under its system.
  *
- *  Under `tenancy by`, the registry is its own stance (each row is an org),
+ *  Under `tenancy by`, the registry is its own stance (each row is a tenant),
  *  an aggregate carrying `tenantOwned` (written, or applied by its context's
  *  `has multitenancy`) is tenant data, and every other aggregate is shared
- *  data, the `crossTenant` stance: every org reads it.  Without tenancy every
+ *  data, the `crossTenant` stance: every tenant reads it.  Without tenancy every
  *  aggregate is `unscoped`. */
 export function classifyTenantStance(
   agg: Pick<AggregateIR, "name" | "capabilities">,
@@ -481,18 +482,17 @@ export function classifyTenantStance(
   return "crossTenant";
 }
 
-/** `"org"` — the event carries an org on its envelope, its delivery rows and
- *  its fold rows; `"none"` — it carries none and is shared by every org. */
+/** `"tenant"` — the event carries a tenant on its envelope, its delivery rows and
+ *  its fold rows; `"none"` — it carries none and is shared by every tenant. */
 export type EventOrg = "org" | "none";
 
-/** The org stance of `event` under `sys`: under `tenancy by` an event
+/** The tenant stance of `event` under `sys`: under `tenancy by` an event
  *  carrying `tenantOwned` (written `event X is tenantOwned`, or applied by its
- *  context's `has multitenancy`) carries the org of the row it is raised on,
+ *  context's `has multitenancy`) carries the tenant of the row it is raised on,
  *  else the raiser's; every other event is shared. */
-export function eventOrg(
-  sys: Pick<SystemIR, "tenancy"> | undefined,
-  event: Pick<EventIR, "capabilities">,
-): EventOrg {
+export function eventOrg(sys: Pick<SystemIR, "tenancy"> | undefined, event: EventIR): EventOrg {
   if (!sys?.tenancy) return "none";
-  return (event.capabilities ?? []).includes(TENANT_OWNED_CAPABILITY) ? "org" : "none";
+  return (loweredEvent(event).capabilities ?? []).includes(TENANT_OWNED_CAPABILITY)
+    ? "org"
+    : "none";
 }

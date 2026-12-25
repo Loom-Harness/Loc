@@ -10,10 +10,10 @@ import { parseValid } from "../_helpers/parse.js";
 const SRC = `
 system Sys {
   subdomain Sales {
-    context Orders {
-      aggregate Order { name: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { name: string }
     }
-    context Ledger {
+    context Ledger has handlers {
       aggregate Entry persistedAs: eventLog { amount: int }
     }
   }

@@ -16,18 +16,18 @@
 //     row's version as a strong `ETag` ({@link getByIdSendsETag}), so a client
 //     has the value to send back.
 //
-// The operating-scope switch: `organizationContext` is the org a request
-// operates in, switched by the `x-org-context` header.  A backend consults the
-// header wherever anything reads the operating org (`orgContextPlan`), the
+// The operating-scope switch: `currentTenant` is the tenant a request
+// operates in, switched by the `x-tenant-context` header.  A backend consults the
+// header wherever anything reads the operating tenant (`tenantContextPlan`), the
 // `tenantOwned` floor included.  The contract declares it only where the
-// model itself reads `organizationContext` ({@link orgContextDeclared}): a
-// system whose only reader is the floor admits no org but the caller's own,
+// model itself reads `currentTenant` ({@link tenantContextDeclared}): a
+// system whose only reader is the floor admits no tenant but the caller's own,
 // so the header changes nothing a client can use.
 
 import { operationVersionCheck, readsIfMatch } from "../enrich/version-check.js";
 import type { AggregateIR, ExprIR, OperationIR, SystemIR } from "../types/loom-ir.js";
+import { isCurrentTenantRead } from "../util/current-tenant.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
-import { isOrgContextRead } from "../util/org-context.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import { walkExprChildren, walkStmtExprsDeep } from "../util/walk.js";
 import type { Entry } from "./entry-surface.js";
@@ -67,10 +67,10 @@ export function entryConcurrency(
   };
 }
 
-/** The contract declares the `x-org-context` switch: the system has tenancy
+/** The contract declares the `x-tenant-context` switch: the system has tenancy
  *  and an expression the model wrote — not the `tenantOwned` floor or its
- *  stamp — reads `organizationContext`. */
-export function orgContextDeclared(sys: DeclaredSystem): boolean {
+ *  stamp — reads `currentTenant`. */
+export function tenantContextDeclared(sys: DeclaredSystem): boolean {
   let declared = DECLARED.get(sys);
   if (declared === undefined) {
     declared = readsAnywhere(sys);
@@ -93,7 +93,7 @@ function readsAnywhere(sys: DeclaredSystem): boolean {
       let found = false;
       forEachContextExpr(ctx, (v) => {
         const pruned = TENANCY_SITES.has(v.site) ? derived : NONE;
-        if (!found && readsOrgContext(v.expr, pruned)) found = true;
+        if (!found && readsTenantContext(v.expr, pruned)) found = true;
       });
       if (found) return true;
     }
@@ -111,18 +111,18 @@ const TENANCY_SITES: ReadonlySet<string> = new Set([
 ]);
 const NONE: ReadonlySet<string> = new Set();
 
-/** `e` reads `organizationContext` outside the `derived` subtrees. */
-function readsOrgContext(e: ExprIR, derived: ReadonlySet<string>): boolean {
+/** `e` reads `currentTenant` outside the `derived` subtrees. */
+function readsTenantContext(e: ExprIR, derived: ReadonlySet<string>): boolean {
   if (isDerived(e, derived)) return false;
-  if (isOrgContextRead(e)) return true;
+  if (isCurrentTenantRead(e)) return true;
   let hit = false;
   walkExprChildren(e, {
     expr: (c) => {
-      if (!hit && readsOrgContext(c, derived)) hit = true;
+      if (!hit && readsTenantContext(c, derived)) hit = true;
     },
     stmt: (st) =>
       walkStmtExprsDeep(st, (x) => {
-        if (!hit && isOrgContextRead(x) && !isDerived(x, derived)) hit = true;
+        if (!hit && isCurrentTenantRead(x) && !isDerived(x, derived)) hit = true;
       }),
   });
   return hit;
@@ -151,7 +151,7 @@ function derivedTenancyExprs(aggs: readonly AggregateIR[]): Set<string> {
     if (a.tenancyFloor) exprs.add(a.tenancyFloor);
     for (const st of a.contextStamps ?? []) {
       for (const as of st.assignments) {
-        if (isOrgContextRead(as.value)) exprs.add(as.value);
+        if (isCurrentTenantRead(as.value)) exprs.add(as.value);
       }
     }
   }

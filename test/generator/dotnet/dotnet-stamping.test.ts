@@ -26,7 +26,7 @@ system PS {
     context Shop has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -70,7 +70,7 @@ system TS {
   subdomain D {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string internal
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -98,7 +98,7 @@ language Domain { term Account { plural: Accounts } }
   });
 
   it("collects EVERY create rule when two capabilities each contribute one", async () => {
-    // `contextStamps` composes ADDITIVELY: `is tenantOwned, auditable` puts
+    // `contextStamps` composes ADDITIVELY: `is tenantOwned, timestamped, attributed` puts
     // TWO `create` rules on the aggregate.  The interceptor used to read them
     // with `.find()`, keeping whichever capability lowered first and silently
     // dropping the rest — so `createdAt`/`createdBy` were never stamped and
@@ -112,11 +112,11 @@ system PS {
   subdomain D {
     tenancy using Org
     context Orgs has handlers {
-      aggregate Org has crud { name: string  derived display: string = name }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
     context Shop has handlers {
-      aggregate Thing is tenantOwned, auditable has crud {
+      aggregate Thing is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         name: string
         derived display: string = name
       }

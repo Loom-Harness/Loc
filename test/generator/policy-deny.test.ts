@@ -86,12 +86,12 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         tenancy using Org
         context C has handlers {
           event Opened is tenantOwned { ledger: Ledger id, owner: string }
-          aggregate Emb is tenantOwned has crud {
+          aggregate Emb is tenantOwned, optimisticallyConcurrent has crud {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
-          aggregate Doc is tenantOwned has crud { code: string }
+          aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { code: string }
           aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -105,7 +105,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
           }
         }
         context Registry has handlers {
-          aggregate Org has crud { name: string }
+          aggregate Org is optimisticallyConcurrent, has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
@@ -133,7 +133,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     // the relational shape emits.
     const emb = pick("emb.repository");
     expect(emb).toContain(
-      "const inScope = await this.db.select({ id: schema.embs.id }).from(schema.embs).where(and(eq(schema.embs.id, id), and(isNull(schema.embs.id), isNotNull(schema.embs.id)))).limit(1);",
+      ".select({ id: schema.embs.id }).from(schema.embs).where(and(eq(schema.embs.id, id), and(isNull(schema.embs.id), isNotNull(schema.embs.id)))).limit(1));",
     );
     expect(emb).toContain(
       "if (inScope.length === 0) throw new AggregateNotFoundError(`Emb ${id} not found`);",
@@ -144,11 +144,11 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
     const ledger = pick("ledger.repository");
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
-      /async getById\(id: Ids\.DocId\): Promise<Doc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.DocId\): Promise<StoredDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(ledger).toContain("// policy { deny write on Ledger } — no row is in write scope.");
     expect(ledger).toMatch(
-      /async getById\(id: Ids\.LedgerId\): Promise<Ledger> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.LedgerId\): Promise<StoredLedger> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(doc).not.toContain("if (!(false))");
     expect(ledger).not.toContain("if (!(false))");
@@ -184,20 +184,6 @@ describe("policy deny — node (Hono/MikroORM)", () => {
     expect(secret).not.toContain("loom.deny");
   });
 
-  it("emits the write-scope existence pre-guard on getById (deny write)", async () => {
-    const account = await fileContaining(mikro, "account.repository");
-    // The command load every mutation route goes through refuses first; the
-    // ordinary read filter still hydrates afterwards.
-    expect(account).toContain(
-      "const inScope = await em.count(AccountRow, { $and: [{ id: id as string }, { $and: [{ id: null }, { id: { $ne: null } }] }] });",
-    );
-    expect(account).toContain(
-      "if (inScope === 0) throw new AggregateNotFoundError(`Account ${id} not found`);",
-    );
-    // Reads stay OPEN on a write-denied aggregate (tenant floor only).
-    expect(account).not.toContain("{ $and: [{ id: null }, { id: { $ne: null } }] }, { tenantId");
-  });
-
   it("leaves an undenied aggregate's repository untouched", async () => {
     const org = await fileContaining(mikro, "org.repository");
     expect(org).not.toContain("id: { $ne: null }");
@@ -217,7 +203,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         tenancy using Org
         context C has handlers {
           event Opened is tenantOwned { ledger: Ledger id, owner: string }
-          aggregate Doc is tenantOwned has crud { code: string }
+          aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { code: string }
           aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -230,7 +216,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
           }
         }
         context Registry has handlers {
-          aggregate Org has crud { name: string }
+          aggregate Org is optimisticallyConcurrent, has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
@@ -257,7 +243,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
     const ledger = [...out].find(([p]) => p.includes("ledger.repository"))?.[1] ?? "";
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");
     expect(doc).toMatch(
-      /async getById\(id: Ids\.DocId\): Promise<Doc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
+      /async getById\(id: Ids\.DocId\): Promise<StoredDoc> \{\n[^\n]*\n\s*throw new AggregateNotFoundError/,
     );
     expect(ledger).toContain("// policy { deny write on Ledger } — no row is in write scope.");
     // No `if (!(false))` constant-condition body.

@@ -7,6 +7,8 @@
 //
 //   - a clause on a system with no `user` block has nothing to bind;
 //   - every claim names a declared user field;
+//   - where roles are memberships, `role` is not a claim: it names a role of
+//     the catalogue, and the suite seats the person as a member with it;
 //   - the value's shape matches the field's type: a string for a `string`,
 //     `guid` or `<Agg> id` claim (a UUID for the latter two), a list of
 //     strings for a `string[]` claim.  Other claim types are not settable.
@@ -21,9 +23,22 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { devClaimKind } from "../../../util/dev-claims.js";
+import { PRINCIPAL_ROLE } from "../../../util/principal.js";
+import { type MembershipRolePlan, membershipRole } from "../../plan/membership-role.js";
+import { seatFills } from "../../plan/test-members.js";
 import { e2ePrincipalsOfTest } from "../../plan/test-principal.js";
-import type { FieldIR, LoomModel, SystemIR, TestPrincipalIR, UserIR } from "../../types/loom-ir.js";
+import type {
+  DeclaredSystemIR,
+  FieldIR,
+  LoomModel,
+  SystemIR,
+  TestPrincipalClaimIR,
+  TestPrincipalIR,
+  UserIR,
+} from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { catalogueRoleNames } from "../../util/role-names.js";
+import { deployableView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,6 +63,7 @@ function checkClaims(
   source: string,
   diags: LoomDiagnostic[],
   e2e: boolean,
+  members?: DeployableTenancy,
 ): void {
   if (!user) {
     diags.push({
@@ -62,6 +78,10 @@ function checkClaims(
   for (const claim of principal.claims) {
     const field = user.fields.find((f) => f.name === claim.name);
     const at = { source, origin: claim.origin ?? principal.origin };
+    if (members && claim.name === PRINCIPAL_ROLE) {
+      checkMemberRole(principal, claim, members, at, diags);
+      continue;
+    }
     if (!field) {
       diags.push({
         severity: "error",
@@ -101,7 +121,7 @@ function checkClaims(
       });
       continue;
     }
-    // The node dev stub carries every JSON claim; a `bool` is carried there.
+    // The node dev stub carries a `bool` claim too (`nodeDevClaimKind`).
     if (e2e && shape !== "bool" && devClaimKind(field) === undefined) {
       diags.push({
         severity: "error",
@@ -111,6 +131,69 @@ function checkClaims(
       });
     }
   }
+}
+
+/** A tenancy whose roles are memberships, as the block's target sees it. */
+interface DeployableTenancy {
+  readonly sys: SystemIR;
+  readonly plan: MembershipRolePlan;
+}
+
+/** `as { role: clerk }` where roles are memberships: the suite seats the person
+ *  in the tenant, so the clause names a role of the catalogue, the person and
+ *  the tenant, and the member aggregate has no column a test row cannot fill. */
+function checkMemberRole(
+  principal: TestPrincipalIR,
+  claim: TestPrincipalClaimIR,
+  { sys, plan }: DeployableTenancy,
+  at: Pick<LoomDiagnostic, "source" | "origin">,
+  diags: LoomDiagnostic[],
+): void {
+  const roles = catalogueRoleNames(sys);
+  if (typeof claim.value !== "string" || !roles.includes(claim.value)) {
+    diags.push({
+      severity: "error",
+      code: "loom.role-unknown",
+      ...at,
+      message: diagMessage("loom.role-unknown", {
+        name: String(claim.value),
+        known: `The roles are: ${roles.join(", ")}.`,
+      }),
+    });
+  }
+  const missing = ["id", sys.tenancy!.claimField].filter(
+    (name) => !principal.claims.some((c) => c.name === name),
+  );
+  const seat = seatFills(plan);
+  if (missing.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-principal-member",
+      ...at,
+      message: diagMessage("loom.e2e-principal-member", {
+        missing: missing.join(", "),
+        aggregate: plan.aggregate.name,
+      }),
+    });
+  } else if ("unfillable" in seat) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-principal-member",
+      ...at,
+      message: diagMessage("loom.e2e-principal-member#field", {
+        field: seat.unfillable,
+        aggregate: plan.aggregate.name,
+      }),
+    });
+  }
+}
+
+function membersOf(sys: DeclaredSystemIR, deployable: string): DeployableTenancy | undefined {
+  const target = sys.deployables.find((d) => d.name === deployable);
+  if (!target) return undefined;
+  const view = deployableView(sys, target);
+  const plan = membershipRole(view);
+  return plan && { sys: view, plan };
 }
 
 /** Every context integration test's principal, against the user block of the
@@ -130,7 +213,7 @@ export function validateTestPrincipals(loom: LoomModel, diags: LoomDiagnostic[])
   for (const sys of loom.systems) validateE2EPrincipals(sys, diags);
 }
 
-function validateE2EPrincipals(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateE2EPrincipals(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // A fullstack block lowers once per kind; report each block once.
   const seen = new Set<string>();
   for (const t of sys.e2eTests) {
@@ -152,6 +235,7 @@ function validateE2EPrincipals(sys: SystemIR, diags: LoomDiagnostic[]): void {
     seen.add(source);
     // Under sign-in the claims travel in a minted token, not the dev-stub
     // header, so the header's claim kinds do not limit them.
-    for (const p of principals) checkClaims(p, sys.user, source, diags, !sys.auth);
+    const members = membersOf(sys, t.deployableName);
+    for (const p of principals) checkClaims(p, sys.user, source, diags, !sys.auth, members);
   }
 }

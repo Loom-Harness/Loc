@@ -42,7 +42,7 @@ describe("python: a value object beside a value object or enum named after its w
     wrap(
       "python",
       `${decls}
-    aggregate Holder has crud { x: Base, y: ${y} }
+    aggregate Holder is optimisticallyConcurrent, has crud { x: Base, y: ${y} }
    `,
     );
   const wire = `Base${PYTHON_WIRE_MODEL_SUFFIX}`;
@@ -65,14 +65,14 @@ describe("python: a value object beside a value object or enum named after its w
       wrap(
         "python",
         `    valueObject ${wire} { b: int }
-    aggregate Holder has crud { x: ${wire} }
+    aggregate Holder is optimisticallyConcurrent, has crud { x: ${wire} }
    `,
       ),
       wrap(
         "python",
         `    valueObject Base { a: int }
-    aggregate ${wire} has crud { q: int }
-    aggregate Holder has crud { x: Base }
+    aggregate ${wire} is optimisticallyConcurrent, has crud { q: int }
+    aggregate Holder is optimisticallyConcurrent, has crud { x: Base }
    `,
       ),
     ]) {
@@ -88,7 +88,7 @@ describe("python: a value object beside a value object or enum named after its w
 const javaContext = (aggregate: string, part: string): string => `
     enum Status { Open, Closed }
     event Placed { order: ${aggregate} id }
-    aggregate ${aggregate} has crud, is versioned {
+    aggregate ${aggregate} has crud, is optimisticallyConcurrent {
       title: string
       at: datetime
       price: money

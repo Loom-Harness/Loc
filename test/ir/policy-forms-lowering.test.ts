@@ -22,7 +22,7 @@ system S {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Doc is tenantOwned, auditable has crud { title: string  open: bool }
+      aggregate Doc is tenantOwned, timestamped, attributed has crud { title: string  open: bool }
       policy { ${policy} }${founded ? FOUNDED : ""}
     }
   }

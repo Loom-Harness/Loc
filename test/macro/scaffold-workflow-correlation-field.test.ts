@@ -11,14 +11,14 @@ const src = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Quote has crud { ref: string  derived display: string = ref  operation accept() { emit Accepted { quote: id } } }
-        aggregate Shipment has crud { quote: Quote id }
+        aggregate Quote is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref  operation accept() { emit Accepted { quote: id } } }
+        aggregate Shipment is optimisticallyConcurrent, has crud { quote: Quote id }
         event Accepted { quote: Quote id }
         workflow Book {
           quoteId: Quote id
           shipmentId: Shipment id?
           create(e: Accepted) by e.quote {
-            let s: Shipment id = send CreateShipmentCommand { quote: e.quote }
+            let s: Shipment id = send CreateShipment { quote: e.quote }
             shipmentId := s
           }
         }
@@ -29,7 +29,7 @@ const src = `
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-    deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: W { A: api }, port: 3001 }
   }
 `;
 

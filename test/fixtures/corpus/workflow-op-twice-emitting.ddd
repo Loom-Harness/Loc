@@ -5,7 +5,7 @@
 system WorkflowOpTwiceEmitting {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         stock: int
 
@@ -42,19 +42,19 @@ system WorkflowOpTwiceEmitting {
   }
 
   test e2e "two calls of an emitting returning operation on one handle save once" against d {
-    let bin = api.bins.create({ name: "main", stock: 10 })
-    api.stock.drain({ b: bin.id })
-    let after = api.bins.getById(bin.id)
+    let bin = StockApi.createBin(name: "main", stock: 10)
+    StockApi.drain(b: bin.id)
+    let after = StockApi.getBinById(id: bin.id)
     expect(after.stock).toBe(7)
 
     // The remaining CRUD routes.
-    let all = api.bins.all()
+    let all = StockApi.listBins()
     expect(all.total).toBe(1)
-    let taken = api.bins.take(bin.id, { n: 1 })
+    let taken = StockApi.takeBin(id: bin.id, n: 1)
     expect(taken).toBe(6)
-    api.bins.update(bin.id, { name: "renamed", stock: 6 })
-    let spare = api.bins.create({ name: "spare", stock: 1 })
-    api.bins.destroy(spare.id)
+    StockApi.updateBin(id: bin.id, name: "renamed", stock: 6)
+    let spare = StockApi.createBin(name: "spare", stock: 1)
+    StockApi.destroyBin(id: spare.id)
   }
 }
 

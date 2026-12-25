@@ -13,7 +13,7 @@
 //   - `Region`: shared by every tenant, so only existence is checked.
 //
 // The tenancy registry `Org` is on `crm` too, and global from any context: an
-// order may name another tenant's org as its partner, so only existence is
+// order may name another tenant's tenant as its partner, so only existence is
 // checked.
 //
 // A refused row and a missing row answer the same 422.
@@ -24,22 +24,28 @@ system ForeignIdTwoDatabases {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Partner" }
       }
     }
 
-    context Customers has handlers {
-      aggregate Customer is tenantOwned {
+    context Regions has handlers {
+      aggregate Region is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Vault is tenantOwned {
+    }
+    context Customers has handlers, multitenancy {
+      aggregate Customer is optimisticallyConcurrent {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Vault is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
       }
-      aggregate Dossier is tenantOwned {
+      aggregate Dossier is optimisticallyConcurrent {
         title: string
         sealed: bool
         create(title: string, sealed: bool) {
@@ -47,23 +53,19 @@ system ForeignIdTwoDatabases {
           sealed := sealed
         }
       }
-      aggregate Region {
-        name: string
-        create(name: string) { name := name }
-      }
       policy {
         read Vault requires currentUser.role == manager
         allow local on Dossier as f where !f.sealed
       }
     }
 
-    context Orders has handlers {
-      aggregate Order is tenantOwned has crud {
+    context Orders has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent has crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
         dossier: Customers.Dossier id?
-        regions: Customers.Region id[]
+        regions: Regions.Region id[]
         partner: Accounts.Org id?
       }
     }
@@ -74,12 +76,13 @@ system ForeignIdTwoDatabases {
   storage pg { type: postgres }
   storage crm { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: crm }
+  resource regionsState { for: Regions, kind: state, use: crm }
   resource customersState { for: Customers, kind: state, use: crm, shape: { Dossier: document } }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Accounts, Customers, Orders]
-    dataSources: [accountsState, customersState, ordersState]
+    contexts: [Accounts, Regions, Customers, Orders]
+    dataSources: [accountsState, regionsState, customersState, ordersState]
     serves: SalesApi
     port: 4000
     auth: required
@@ -88,60 +91,60 @@ system ForeignIdTwoDatabases {
 
   test e2e "a foreign id into another database is saved only when the caller may read the row it names" against d {
     as { id: "gina", tenantId: "globex", role: "manager" }
-    let gamma = api.customers.create({ name: "Gamma" })
+    let gamma = SalesApi.createCustomer(name: "Gamma")
 
     as { id: "mona", tenantId: "acme", role: "manager" }
-    let ada = api.customers.create({ name: "Ada" })
-    let safe = api.vaults.create({ code: "V-1" })
-    let north = api.regions.create({ name: "North" })
-    let open = api.dossiers.create({ title: "open", sealed: false })
-    let sealed = api.dossiers.create({ title: "sealed", sealed: true })
+    let ada = SalesApi.createCustomer(name: "Ada")
+    let safe = SalesApi.createVault(code: "V-1")
+    let north = SalesApi.createRegion(name: "North")
+    let open = SalesApi.createDossier(title: "open", sealed: false)
+    let sealed = SalesApi.createDossier(title: "sealed", sealed: true)
 
     // Every reference names a row the manager may read.
-    let lamp = api.orders.create({ item: "lamp", customer: ada.id, vault: safe.id, dossier: open.id, regions: [north.id] })
-    expect(api.orders.getById(lamp).customer).toBe(ada.id)
-    expect(api.orders.getById(lamp).dossier).toBe(open.id)
+    let lamp = SalesApi.createOrder(item: "lamp", customer: ada.id, vault: safe.id, dossier: open.id, regions: [north.id])
+    expect(SalesApi.getOrderById(id: lamp.id).customer).toBe(ada.id)
+    expect(SalesApi.getOrderById(id: lamp.id).dossier).toBe(open.id)
 
     // Another tenant's customer is outside the producer's tenant floor: the
     // save is refused like a missing row.
-    expect(api.orders.create({ item: "desk", customer: gamma.id, regions: [] })).toThrow(422)
-    expect(api.orders.create({ item: "desk", customer: "00000000-0000-4000-8000-000000000001", regions: [] })).toThrow(422)
+    expect(SalesApi.createOrder(item: "desk", customer: gamma.id, regions: [])).toThrow(422)
+    expect(SalesApi.createOrder(item: "desk", customer: "00000000-0000-4000-8000-000000000001", regions: [])).toThrow(422)
     // The producer's row rule: a sealed dossier exists, and nobody reads it.
-    expect(api.dossiers.getById(sealed)).toThrow(404)
-    expect(api.orders.create({ item: "desk", customer: ada.id, dossier: sealed.id, regions: [] })).toThrow(422)
+    expect(SalesApi.getDossierById(id: sealed.id)).toThrow(404)
+    expect(SalesApi.createOrder(item: "desk", customer: ada.id, dossier: sealed.id, regions: [])).toThrow(422)
     // A global target is checked for existence, element by element.
-    expect(api.orders.create({ item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"] })).toThrow(422)
-    // The registry: an org the caller cannot read is a partner all the same;
+    expect(SalesApi.createOrder(item: "desk", customer: ada.id, regions: [north.id, "00000000-0000-4000-8000-000000000002"])).toThrow(422)
+    // The registry: a tenant the caller cannot read is a partner all the same;
     // one that does not exist is refused.
-    expect(api.orgs.getById("a0000000-0000-4000-8000-000000000001")).toThrow(404)
-    let joint = api.orders.create({ item: "joint", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000001" })
-    expect(api.orders.getById(joint).partner).toBe("a0000000-0000-4000-8000-000000000001")
-    expect(api.orders.create({ item: "desk", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000009" })).toThrow(422)
-    api.orders.destroy(joint)
+    expect(SalesApi.getOrgById(id: "a0000000-0000-4000-8000-000000000001")).toThrow(404)
+    let joint = SalesApi.createOrder(item: "joint", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000001")
+    expect(SalesApi.getOrderById(id: joint.id).partner).toBe("a0000000-0000-4000-8000-000000000001")
+    expect(SalesApi.createOrder(item: "desk", customer: ada.id, regions: [], partner: "a0000000-0000-4000-8000-000000000009")).toThrow(422)
+    SalesApi.destroyOrder(id: joint.id)
     // An update re-checks what it writes.
-    expect(api.orders.update(lamp, { customer: gamma.id })).toThrow(422)
+    expect(SalesApi.updateOrder(id: lamp.id, customer: gamma.id)).toThrow(422)
 
     // A clerk of the same tenant: the vault's read gate refuses the clerk, so
     // naming the vault is refused like a missing one; the ungated references
     // still save.
     as { id: "cleo", tenantId: "acme", role: "clerk" }
-    expect(api.orders.create({ item: "chair", customer: ada.id, vault: safe.id, regions: [] })).toThrow(422)
-    let chair = api.orders.create({ item: "chair", customer: ada.id, regions: [north.id] })
-    expect(api.orders.getById(chair).item).toBe("chair")
-    expect(api.vaults.getById(safe)).toThrow(403)
+    expect(SalesApi.createOrder(item: "chair", customer: ada.id, vault: safe.id, regions: [])).toThrow(422)
+    let chair = SalesApi.createOrder(item: "chair", customer: ada.id, regions: [north.id])
+    expect(SalesApi.getOrderById(id: chair.id).item).toBe("chair")
+    expect(SalesApi.getVaultById(id: safe.id)).toThrow(403)
 
     // The producer's own reads agree with what the saves admitted.
     as { id: "mona", tenantId: "acme", role: "manager" }
-    expect(api.customers.getById(ada).name).toBe("Ada")
-    expect(api.customers.all({ sort: "name", dir: "asc" }).total).toBe(1)
-    expect(api.vaults.all().total).toBe(1)
-    expect(api.dossiers.getById(open).title).toBe("open")
-    expect(api.dossiers.all().count()).toBe(1)
-    expect(api.regions.getById(north).name).toBe("North")
-    expect(api.regions.all({ sort: "name", dir: "asc" }).total).toBe(1)
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(2)
-    api.orders.destroy(chair)
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+    expect(SalesApi.getCustomerById(id: ada.id).name).toBe("Ada")
+    expect(SalesApi.listCustomers(sortKey: "name", sortDir: "asc").total).toBe(1)
+    expect(SalesApi.listVaults().total).toBe(1)
+    expect(SalesApi.getDossierById(id: open.id).title).toBe("open")
+    expect(SalesApi.listDossiers().count()).toBe(1)
+    expect(SalesApi.getRegionById(id: north.id).name).toBe("North")
+    expect(SalesApi.listRegions(sortKey: "name", sortDir: "asc").total).toBe(1)
+    expect(SalesApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(2)
+    SalesApi.destroyOrder(id: chair.id)
+    expect(SalesApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(1)
   }
 }
 

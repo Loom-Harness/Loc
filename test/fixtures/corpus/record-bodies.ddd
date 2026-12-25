@@ -21,7 +21,7 @@ system RecordBodies {
       queryHandler Listed(es: Add[]): int { return es.count }
       queryHandler Changed(e: Change): int { return 1 }
       queryHandler ChangedAll(es: Change[]): int { return es.count }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation hold(): Reserved or OutOfStock { return Reserved { code: code, left: 1 } }
@@ -47,28 +47,28 @@ system RecordBodies {
   }
 
   test e2e "a whole record on the way in, and its omitted fields on the way out" against d {
-    let item = api.items.create({ code: "A" })
-    expect(api.items.getById(item).code).toBe("A")
-    expect(api.items.all().items.length).toBe(1)
+    let item = ShopApi.createItem(code: "A")
+    expect(ShopApi.getItemById(id: item.id).code).toBe("A")
+    expect(ShopApi.listItems().items.length).toBe(1)
 
     // Records off the body.
-    expect(api.stock.added({ item: item.id, qty: 4 })).toBe(4)
-    expect(api.stock.listed([{ item: item.id, qty: 1 }, { item: item.id, qty: 2 }])).toBe(2)
-    expect(api.stock.changed({ type: "Add", item: item.id, qty: 7 })).toBe(1)
-    expect(api.stock.changedAll([{ type: "Drop", item: item.id }, { type: "Price", amount: money("2.00") }])).toBe(2)
-    expect(api.stock.changed({ type: "Add", item: item.id })).toThrow(422)
-    expect(api.stock.added({ item: item.id })).toThrow(422)
+    expect(ShopApi.added(e: { item: item.id, qty: 4 })).toBe(4)
+    expect(ShopApi.listed(es: [{ item: item.id, qty: 1 }, { item: item.id, qty: 2 }])).toBe(2)
+    expect(ShopApi.changed(e: { type: "Add", item: item.id, qty: 7 })).toBe(1)
+    expect(ShopApi.changedAll(es: [{ type: "Drop", item: item.id }, { type: "Price", amount: money("2.00") }])).toBe(2)
+    expect(ShopApi.changed(e: { type: "Add", item: item.id })).toThrow(422)
+    expect(ShopApi.added(e: { item: item.id })).toThrow(422)
     // A value object inside a record is validated too.
-    expect(api.stock.added({ item: item.id, qty: 1, price: 5 })).toThrow(422)
-    expect(api.stock.changed({ type: "Move", item: item.id })).toThrow(422)
+    expect(ShopApi.added(e: { item: item.id, qty: 1, price: 5 })).toThrow(422)
+    expect(ShopApi.changed(e: { type: "Move", item: item.id })).toThrow(422)
 
     // Omitted optional fields are on the wire, holding null.
-    let held = api.items.hold(item)
+    let held = ShopApi.holdItem(id: item.id)
     expect(held.type).toBe("Reserved")
     expect(held.left).toBe(1)
     expect(held.note).toBeNull()
     expect(held.slot).toBeNull()
-    let placed = api.items.place(item)
+    let placed = ShopApi.placeItem(id: item.id)
     expect(placed.slot.aisle).toBe("A")
     expect(placed.slot.shelf).toBeNull()
     expect(placed.note).toBeNull()

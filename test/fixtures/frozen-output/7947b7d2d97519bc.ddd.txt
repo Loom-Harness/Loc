@@ -2,11 +2,11 @@
 system Brk {
   subdomain A {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         operation place() { emit Placed { order: id, qty: qty } }
       }
-      event Placed { order: Order id, qty: int }
+      published event Placed { order: Order id, qty: int }
       channel Lifecycle { carries: Placed  delivery: queue  retention: work }
     }
   }

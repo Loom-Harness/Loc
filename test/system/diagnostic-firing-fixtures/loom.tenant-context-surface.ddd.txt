@@ -1,0 +1,22 @@
+// `currentTenant` has exactly one member, `.orgPath`.
+// Any other shape is refused by name (the operating tenant's id is not
+// derivable from a submitted path without a registry read).
+system OrgCtx {
+  user { id: guid  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
+        label: string
+        scope: string?
+        operation note() { scope := currentTenant.tenantId }
+      }
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+    }
+  }
+  storage primary { type: postgres }
+  resource b { for: Books, kind: state, use: primary }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none
+}
+}

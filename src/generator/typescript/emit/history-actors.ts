@@ -1,19 +1,19 @@
 // ---------------------------------------------------------------------------
-// History actors — `platform/audit/actors.ts`, node / Hono
+// History actors — `platform/audit/actors.store.ts`, node / Hono
 // (docs/tenancy.md → "Who acted, in a tenant's history").
 //
-// One per-project module whose `resolveHistoryActors(db, rows, tenant)` turns
+// One per-project store whose `resolveHistoryActors(db, rows, tenant)` turns
 // the stored principal copy of each history row (or of the entry mapped from
 // it) into the actor the viewed tenant sees: a declared service principal as
 // `service:<Name>`, a member by name (masked as the membership's own read masks
-// it), a pseudonym for an actor whose home org is not the tenant, or the stored
+// it), a pseudonym for an actor whose home tenant is not the tenant, or the stored
 // copy with no name.  The decisions — the kinds, their order, the
 // pseudonym's spelling — are `src/ir/plan/history-actor.ts`'s; the statements
 // are `src/generator/_persistence/history-actor-sql.ts`'s.  This renders them.
 //
 // ONE batched read of memberships covers the distinct actors of the response,
 // one of access records covers its foreign actors, and one registry walk per
-// distinct org: never a read per entry.
+// distinct tenant: never a read per entry.
 //
 // A deployable that can look up no membership reads nothing for the names: it
 // hides another tenant's actor and leaves every other entry as stored.
@@ -22,46 +22,51 @@
 import {
   type HistoryActorHosts,
   HISTORY_ACTOR_KINDS as K,
+  memberNameSeenWhen,
   HISTORY_PSEUDONYM as P,
 } from "../../../ir/plan/history-actor.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { jsGlobal } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../_obs/render-hono.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
-import { authModule, obsModule } from "../layout.js";
+import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
+import { TT } from "../ts-symbols.js";
 
-/** The per-project `platform/audit/actors.ts` module. */
+/** The per-project `platform/audit/actors.store.ts` module. */
 export function renderHistoryActorsModule(
   sys: SystemIR,
   hosts: HistoryActorHosts,
   usingMikro: boolean,
+  /** The deployable serves the audit store, whose rows are read whole. */
+  rowReads = false,
 ): string {
   const st = historyActorStatements(sys, hosts);
-  const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
-  const mask = nameField?.maskUnless
-    ? renderTsExpr(nameField.maskUnless, { thisName: "this", principalExpr: "currentUser" })
+  const seenWhen = memberNameSeenWhen(hosts);
+  const mask = seenWhen
+    ? renderTsExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
   const J = JSON.stringify;
+  const Db = refType(tsNamed(NODE_MODULES.store, "Db"));
+  const conn = `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db)`;
   const run = usingMikro
     ? [
-        "async function run(db: unknown, text: string, params: unknown[]): Promise<Row[]> {",
+        `async function run(db: ${Db}, text: string, params: unknown[]): Promise<Row[]> {`,
         "  const { text: flat, values } = expand(text, params);",
-        "  const conn = (db as { getConnection(): { execute(t: string, p: unknown[]): Promise<Row[]> } }).getConnection();",
-        "  return await conn.execute(flat, values);",
+        `  return (await ${conn}.execute(flat, values)) as Row[];`,
         "}",
       ]
     : [
-        "async function run(db: unknown, text: string, params: unknown[]): Promise<Row[]> {",
+        `async function run(db: ${Db}, text: string, params: unknown[]): Promise<Row[]> {`,
         "  const { text: flat, values } = expand(text, params);",
         '  const chunks = flat.split("?");',
         '  let query = sql.raw(chunks[0] ?? "");',
         "  values.forEach((v, i) => {",
         '    query = sql`${query}${v}${sql.raw(chunks[i + 1] ?? "")}`;',
         "  });",
-        "  const res = (await (db as { execute(q: unknown): Promise<unknown> }).execute(query)) as { rows: Row[] };",
-        "  return res.rows;",
+        `  return (await ${conn}.execute(query)).rows as Row[];`,
         "}",
       ];
   const reads = [
@@ -120,7 +125,7 @@ export function renderHistoryActorsModule(
     ...(st.access ? [`const ACCESS = ${J(st.access)};`] : []),
     "",
     ...(readsRows ? reads : []),
-    "/** The opaque per-tenant id of an actor whose home org is not the tenant:",
+    "/** The opaque per-tenant id of an actor whose home tenant is not the tenant:",
     ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`.`,
     " *  Null while that key is unset: the actor is then hidden outright. */",
     "function pseudonymOf(userId: string, tenant: string): string | null {",
@@ -136,7 +141,7 @@ export function renderHistoryActorsModule(
     "",
     "interface Copy {",
     "  id: string;",
-    "  homeOrg: string | null;",
+    "  homeTenant: string | null;",
     "  [key: string]: unknown;",
     "}",
     "",
@@ -144,13 +149,13 @@ export function renderHistoryActorsModule(
     '  if (actor === null || typeof actor !== "object") return null;',
     "  const a = actor as Record<string, unknown>;",
     "  if (a.id === null || a.id === undefined) return null;",
-    "  return { ...a, id: String(a.id), homeOrg: a.homeOrg === null || a.homeOrg === undefined ? null : String(a.homeOrg) };",
+    "  return { ...a, id: String(a.id), homeTenant: a.homeTenant === null || a.homeTenant === undefined ? null : String(a.homeTenant) };",
     "}",
     "",
     "/** Resolve the actor of every history row (or of the entry mapped from it)",
     " *  for the viewer of `tenant`'s rows. */",
     "export async function resolveHistoryActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
-    `  ${readsRows ? "db" : "_db"}: unknown,`,
+    `  ${readsRows ? "db" : "_db"}: ${Db},`,
     "  entries: readonly E[],",
     "  tenant: string,",
     "): Promise<E[]> {",
@@ -172,15 +177,15 @@ export function renderHistoryActorsModule(
           "",
         ]
       : []),
-    "  // The actors whose home org is not the tenant.  The system principal of a",
+    "  // The actors whose home tenant is not the tenant.  The system principal of a",
     "  // delivery between orgs names the sending org there: it is no person.",
     "  const foreign = new Set<string>();",
-    "  for (const a of actors) if (a?.homeOrg && a.isSystem !== true && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
+    "  for (const a of actors) if (a?.homeTenant && a.isSystem !== true && a.homeTenant !== tenant) foreign.add(a.homeTenant);",
     "",
     ...(st.access
       ? [
           "  // The access records of the foreign actors in this tenant, oldest first.",
-          `  const foreignIds = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a?.homeOrg && a.isSystem !== true && foreign.has(a.homeOrg) ? [a.id] : [])))];`,
+          `  const foreignIds = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a?.homeTenant && a.isSystem !== true && foreign.has(a.homeTenant) ? [a.id] : [])))];`,
           "  const access: { actor: string; reason: string; at: number }[] = [];",
           "  if (foreignIds.length > 0) {",
           "    for (const r of await run(db, ACCESS, [tenant, foreignIds])) {",
@@ -225,7 +230,7 @@ export function renderHistoryActorsModule(
           "    }",
         ]
       : []),
-    "    if (a.homeOrg !== null && a.isSystem !== true && foreign.has(a.homeOrg)) {",
+    "    if (a.homeTenant !== null && a.isSystem !== true && foreign.has(a.homeTenant)) {",
     "      return {",
     "        ...e,",
     "        actor: {",
@@ -242,5 +247,25 @@ export function renderHistoryActorsModule(
       : "    return e;",
     "  });",
     "}",
+    ...(rowReads
+      ? [
+          "",
+          "/** The same for rows that may belong to several tenants, in their order: each",
+          " *  is shown as the tenant `of` names may see it. */",
+          "export async function resolveRowActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
+          `  db: ${Db},`,
+          "  rows: readonly E[],",
+          "  of: (row: E) => string,",
+          "): Promise<E[]> {",
+          "  const shown = [...rows];",
+          `  for (const tenant of new ${jsGlobal("Set")}(rows.map(of))) {`,
+          "    const at = rows.flatMap((r, i) => (of(r) === tenant ? [i] : []));",
+          "    const resolved = await resolveHistoryActors(db, at.map((i) => rows[i]!), tenant);",
+          "    at.forEach((i, n) => { shown[i] = resolved[n]!; });",
+          "  }",
+          "  return shown;",
+          "}",
+        ]
+      : []),
   );
 }

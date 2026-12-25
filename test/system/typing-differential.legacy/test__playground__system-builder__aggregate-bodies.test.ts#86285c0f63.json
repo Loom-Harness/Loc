@@ -1,0 +1,6 @@
+{
+  "test/playground/system-builder/aggregate-bodies.test.ts#86285c0f63 :: nobody-knows": 3,
+  "test/playground/system-builder/aggregate-bodies.test.ts#86285c0f63 :: unknown{no-rule}": 5,
+  "test/playground/system-builder/aggregate-bodies.test.ts#86285c0f63 :: unknown{unresolved-name}": 4,
+  "test/playground/system-builder/aggregate-bodies.test.ts#86285c0f63 :: unknown{unresolved-type}": 1
+}

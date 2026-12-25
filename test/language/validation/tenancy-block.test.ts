@@ -5,7 +5,7 @@
 // refused (`loom.tenant-membership-not-bound`).
 //
 //   loom.tenancy-block-duplicate           — two blocks in one subdomain;
-//   loom.tenancy-registry-duplicate        — a second block in another subdomain;
+//   loom.tenancy-registry-duplicate        — two tenancies whose registries share a name;
 //   loom.tenancy-block-registry-elsewhere  — the registry lives in another subdomain;
 //   loom.tenancy-entry-kind                — an entry kind that is no binding;
 //   loom.tenancy-entry-duplicate           — one kind twice;
@@ -17,6 +17,7 @@ import type { System } from "../../../src/language/generated/ast.js";
 import { printStructural } from "../../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (block: string, opts: { memberWith?: string; extra?: string } = {}) => `
   system S {
@@ -60,11 +61,11 @@ describe("tenancy using — accepted", () => {
     expect(member.fields.map((f) => f.name)).toEqual(
       expect.arrayContaining(["user", "role", "name", "email", "invitedAt", "status"]),
     );
-    expect(viaEntry.systems[0]!.tenancy?.bindings).toEqual({ membership: "Member" });
+    expect(theSystem(viaEntry).tenancy?.bindings).toEqual({ membership: "Member" });
   });
 
   it("the role lookup reads the entry: its aggregate and its invite lifetime", async () => {
-    const plan = (src: string) => buildLoomModel(src).then((m) => membershipRole(m.systems[0]!));
+    const plan = (src: string) => buildLoomModel(src).then((m) => membershipRole(theSystem(m)));
     expect((await plan(model(MEMBERSHIP)))?.aggregate.name).toBe("Member");
     expect((await plan(model(MEMBERSHIP)))?.bind.ttlDays).toBe(14);
     const ttl = MEMBERSHIP.replace(
@@ -101,11 +102,18 @@ describe("tenancy using — refused", () => {
     );
   });
 
-  it("a second block in another subdomain names a second registry", async () => {
+  it("two tenancies whose registries share a name", async () => {
+    const src = model(MEMBERSHIP, {
+      extra: "subdomain Labs { tenancy using Org context LabDir { aggregate Org { n: string } } }",
+    });
+    expect(await codes(src)).toContain("loom.tenancy-registry-duplicate");
+  });
+
+  it("but a second tenancy of another registry is one more tenancy", async () => {
     const src = model(MEMBERSHIP, {
       extra: "subdomain Labs { tenancy using Lab context LabDir { aggregate Lab { n: string } } }",
     });
-    expect(await codes(src)).toContain("loom.tenancy-registry-duplicate");
+    expect(await codes(src)).not.toContain("loom.tenancy-registry-duplicate");
   });
 
   it("a registry declared in another subdomain", async () => {

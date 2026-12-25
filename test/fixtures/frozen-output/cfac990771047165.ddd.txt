@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
   context Billing has handlers {
-    aggregate Invoice {
+    aggregate Invoice is optimisticallyConcurrent {
       amount: money
       budget: money
       rate: decimal

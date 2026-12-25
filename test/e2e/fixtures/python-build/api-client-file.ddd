@@ -10,7 +10,7 @@
 system ApiClientFile {
   subdomain Orders {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         spec: File?
@@ -19,14 +19,14 @@ system ApiClientFile {
   }
   subdomain Shipping {
     context Shipping has handlers {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderCode: string
         status: string
       }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
-          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
     }

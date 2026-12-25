@@ -163,7 +163,21 @@ function recordShape(expr: ExprIR, ctx: WalkContext): RowShape | undefined {
     );
   }
   const agg = recordAggregate(expr, ctx);
-  return agg ? { name: agg.name, fields: withDerived(agg) } : undefined;
+  if (agg) return { name: agg.name, fields: withDerived(agg) };
+  return valueObjectMemberShape(expr, ctx);
+}
+
+/** `<record>.<field>` where the field is a value object: its declared fields. */
+function valueObjectMemberShape(expr: ExprIR, ctx: WalkContext): RowShape | undefined {
+  if (expr.kind !== "member") return undefined;
+  const owner = recordAggregate(expr.receiver, ctx);
+  if (!owner) return undefined;
+  const declared = withDerived(owner).find((f) => f.name === expr.member)?.type;
+  const t = declared?.kind === "optional" ? declared.inner : declared;
+  if (t?.kind !== "valueobject") return undefined;
+  const home = ctx.model.homeOfAggregate(owner.name);
+  const vo = home ? findValueObjectInScope(home, t.name) : undefined;
+  return vo ? { name: vo.name, fields: vo.fields } : undefined;
 }
 
 /** An aggregate's record members a page reads: its fields and its derived. */

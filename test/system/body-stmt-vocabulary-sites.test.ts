@@ -98,7 +98,7 @@ describe("event-sourced / workflow body vocabulary — the seven census sites", 
     const src = `
 system WFN {
   subdomain F { context F has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       create(status: string) { }
       status: string
       entity Line { sku: string }
@@ -128,13 +128,13 @@ system WFN {
     const src = `
 system WF {
   subdomain S { context C has handlers {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     workflow make {
       function caption(n: int): string {
         if n > 0 { return "pos" }
         return "neg"
       }
-      create(n: int) { send CreateThingCommand { name: caption(n) } }
+      create(n: int) { send CreateThing { name: caption(n) } }
     }
   } }
   api XApi has routes(of: S)
@@ -164,7 +164,7 @@ system WF {
 
   it("hono workflow-eventsourced-builder#renderApplierStmt: `let` and `if` in a workflow applier render", async () => {
     const files = await generateSystemFiles(sweep("node", FOLD));
-    const ts = fileMatching(files, /host\/workflows\.ts$/);
+    const ts = fileMatching(files, /host\/workflows\.store\.ts$/);
     expect(uncheckedInt(ts)).toContain(
       [
         "      const a = r.at;",
@@ -190,7 +190,7 @@ system WF {
     const src = `
 system R {
   subdomain S { context C has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       status: string
       operation place() { status := "Placed"  emit OrderPlaced { order: id } }
     }
@@ -202,7 +202,7 @@ system R {
       note: string
       create(p: OrderPlaced) by p.order { note := "x" }
       on(s: Noted) by s.order {
-        if let o6 = Order.find(Placed) { send PlaceOrderCommand { id: o6.id } }
+        if let o6 = Order.find(Placed) { send PlaceOrder { id: o6.id } }
         mail.send("a@b.c", "s", "b")
       }
     }
@@ -216,7 +216,7 @@ system R {
 }`;
     const files = await generateSystemFiles(src);
     const ex = fileMatching(files, /workflows\/fulfil\/on_noted\.ex$/);
-    expect(ex).toContain("o6 = case Api.C.run_find_all_by_placed_order(limit: 1) do");
+    expect(ex).toContain("o6 = case Api.C.find_order_placed(limit: 1) do");
     expect(ex).toContain("{:ok, [hit | _]} -> hit");
     expect(ex).toContain("_ = Api.Resources.Smtp.mail_send(");
   });

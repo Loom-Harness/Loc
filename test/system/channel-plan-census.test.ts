@@ -52,6 +52,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOTS = ["src/generator", "src/platform", "src/system"];
@@ -101,42 +102,9 @@ const OUTBOX_CAPTURE: Waiver = {
   reviewUntil: "2027-01-31",
   blockedBy: "#5927",
 };
-const PER_CONTEXT_SUBS: Waiver = {
-  deferred:
-    "per-context dispatcher derivation without the plan's foreign stubs; reads `plan.subscriptions` once the dispatchers take the plan",
-  reviewUntil: "2027-01-31",
-  blockedBy: "#5927",
-};
-const LOCAL_TIER: Waiver = {
-  deferred:
-    "the local-relay flag is computed from `plan.outboxEvents` minus the broker-carried events; a plan field for the local tier retires the name",
-  reviewUntil: "2027-01-31",
-  blockedBy: "#5927",
-};
 
 /** Today's hand-derived copies: file → rule → row.  Only ever lowered. */
 const LEDGER: Record<string, Record<string, Row>> = {
-  "src/generator/dotnet/index.ts": { "durable-gate": { count: 2, waiver: OUTBOX_CAPTURE } },
-  "src/generator/dotnet/projection-emit.ts": {
-    subscriptions: { count: 1, waiver: PER_CONTEXT_SUBS },
-  },
-  "src/generator/elixir/dispatch-emit.ts": {
-    subscriptions: { count: 1, waiver: PER_CONTEXT_SUBS },
-  },
-  "src/generator/elixir/vanilla/index.ts": {
-    "outbox-tier": { count: 1, waiver: LOCAL_TIER },
-    subscriptions: { count: 1, waiver: PER_CONTEXT_SUBS },
-  },
-  "src/generator/java/emit/dispatch.ts": { subscriptions: { count: 1, waiver: PER_CONTEXT_SUBS } },
-  "src/generator/java/index.ts": { "outbox-tier": { count: 1, waiver: LOCAL_TIER } },
-  "src/generator/python/dispatch-builder.ts": {
-    "durable-set": { count: 1, waiver: OUTBOX_CAPTURE },
-    subscriptions: { count: 1, waiver: PER_CONTEXT_SUBS },
-  },
-  "src/generator/python/emit/schema.ts": { "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE } },
-  "src/generator/typescript/emit/mikroorm-event-sourced.ts": {
-    "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
-  },
   "src/generator/typescript/emit/routes.ts": {
     consumer: {
       count: 1,
@@ -152,27 +120,14 @@ const LEDGER: Record<string, Record<string, Row>> = {
   "src/generator/typescript/emit/schema.ts": {
     "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
   },
-  "src/generator/typescript/repository-eventsourced-builder.ts": {
-    "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
-  },
   "src/platform/hono/shared/emit.ts": { "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE } },
   "src/platform/hono/shared/workflow-builder.ts": {
     "durable-set": { count: 3, waiver: OUTBOX_CAPTURE },
   },
 };
 
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(repoRoot, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...sources(rel));
-    else if (entry.name.endsWith(".ts")) out.push(rel);
-  }
-  return out;
-}
-
 function census(): { files: number; hits: Record<string, Record<string, number>> } {
-  const files = ROOTS.flatMap(sources);
+  const files = ROOTS.flatMap(liveSourceFiles);
   const hits: Record<string, Record<string, number>> = {};
   for (const file of files) {
     for (const line of fs.readFileSync(path.join(repoRoot, file), "utf8").split("\n")) {
@@ -193,7 +148,7 @@ function census(): { files: number; hits: Record<string, Record<string, number>>
 describe("channel plan census", () => {
   it("the hand-derived channel facts only shrink", () => {
     const { files, hits } = census();
-    expectReach("emitter, platform and system sources", files, 750);
+    expectReach("emitter, platform and system sources", files, 410);
     const sites = Object.values(hits).flatMap((r) => Object.values(r));
     expectReach(
       "hand-derived channel facts",

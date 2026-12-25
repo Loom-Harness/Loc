@@ -13,13 +13,6 @@
   "deployables": [
     "shop"
   ],
-  "apiCaller": {
-    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
-    "unattributed": [
-      "api.checkout.run (no such aggregate)",
-      "api.openOnly.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "mikroorm": {
@@ -29,18 +22,6 @@
         "match": "loom\\.datasource-several-databases-unsupported",
         "reason": "the effect-keyed send to another database renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
       }
-    }
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 2,
-      "why": "`let b = send \u2026`: the typing pass has no rule for a send expression",
-      "issue": "#6742"
-    },
-    "nobody-knows": {
-      "n": 2,
-      "why": "the reference to the name bound by `let b = send \u2026`, which the pass leaves unknown",
-      "issue": "#6742"
     }
   }
 }

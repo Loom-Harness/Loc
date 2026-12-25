@@ -1,5 +1,7 @@
 # D-SVELTE-FRONTEND — Svelte reuses the shared markup walker; SvelteKit static SPA; runes-native data/forms
 
+**Reference:** none — internal architecture of the Svelte generator
+
 **Decision.**  The Svelte frontend (`platform: web`) is NOT a fork of the
 React generator.  Pages flow through the SAME shared markup walker
 (`src/generator/_walker/walker-core.ts`) with a `svelteTarget`
@@ -18,7 +20,7 @@ React generator.  Pages flow through the SAME shared markup walker
    `createQuery(() => opts)` returns a reactive object with the
    React-Query property surface (`.data` / `.isPending` / `.mutate`), so
    the generated api factories keep the TSX hook NAMES
-   (`useAllCustomers`, `useCreateCustomer`, …) and the walker's api seam
+   (`useCustomerList`, `useCreateCustomer`, …) and the walker's api seam
    is name-compatible across both frontends.  The zod schema half of
    every api module is emitted byte-identically from the shared
    `src/generator/_frontend/zod-schemas.ts`.

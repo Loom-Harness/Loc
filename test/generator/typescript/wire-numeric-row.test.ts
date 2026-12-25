@@ -28,7 +28,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system WireDemo {
   subdomain Billing { context Billing has handlers {
-    aggregate Invoice has crud {
+    aggregate Invoice is optimisticallyConcurrent, has crud {
       amount: money
       taxRate: decimal
       note: string
@@ -65,13 +65,14 @@ class FakeDecimal {
 }
 const D = (s: string) => new FakeDecimal(s);
 
-/** The body of `invoiceWire(root: Invoice) { … }`, brace-balanced.  Fails
+/** The body of `invoiceWire(invoice: ReadOnlyInvoice) { … }`, brace-balanced.  Fails
  *  loudly if the method moves or is renamed — better than a gate that quietly
  *  stops reaching the thing it names. */
 function extractToWire(file: string): string {
-  const head = "invoiceWire(root: Invoice) {";
+  const head = "invoiceWire(invoice: ReadOnlyInvoice) {";
   const at = file.indexOf(head);
-  if (at < 0) throw new Error("invoiceWire(root: Invoice) not found in the emitted serializer");
+  if (at < 0)
+    throw new Error("invoiceWire(invoice: ReadOnlyInvoice) not found in the emitted serializer");
   let depth = 0;
   for (let i = at + head.length - 1; i < file.length; i++) {
     if (file[i] === "{") depth++;
@@ -94,7 +95,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
       return files.get(key) as string;
     };
     const body = extractToWire(get("/invoice.wire.ts"));
-    const js = ts.transpileModule(`export function toWire(root: any): unknown ${body}`, {
+    const js = ts.transpileModule(`export function toWire(invoice: any): unknown ${body}`, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     const exports: { toWire?: ToWire } = {};

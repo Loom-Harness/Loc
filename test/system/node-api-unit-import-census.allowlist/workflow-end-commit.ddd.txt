@@ -1,0 +1,5 @@
+workflow-end-commit.ddd d/shop-api/counter.routes.ts repository shop/counter.repository
+workflow-end-commit.ddd d/shop-api/order.routes.ts repository shop/order.repository
+workflow-end-commit.ddd d/shop-api/routes.ts host-schema host/schema
+workflow-end-commit.ddd d/shop-api/routes.ts repository shop/counter.repository
+workflow-end-commit.ddd d/shop-api/routes.ts repository shop/order.repository

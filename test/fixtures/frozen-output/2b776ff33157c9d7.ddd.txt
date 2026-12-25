@@ -2,16 +2,14 @@
 system Demo {
   subdomain M {
     context C has handlers {
-      aggregate Doc has crud { name: string }
+      aggregate Doc is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api DemoApi has routes(of: M)
   ui Live {
-    api C: DemoApi
     page Landing { route: "/" title: "L" body: Icon { } }
   }
   ui Web {
-    api C: DemoApi
     page Landing { route: "/" title: "L" body: Icon { } }
   }
   storage loomDb { type: postgres }
@@ -22,10 +20,10 @@ system Demo {
     contexts: [C]
     dataSources: [cState]
     serves: DemoApi
-    ui: Live { C: api }
+    ui: Live
     port: 4000
   }
-  deployable web { platform: web design: mantine, ui: Web { C: api }, targets: api, port: 3000 }
+  deployable web { platform: web design: mantine, ui: Web, targets: api, port: 3000 }
 }
 
 language Domain {

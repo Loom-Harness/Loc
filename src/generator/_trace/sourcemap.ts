@@ -22,6 +22,7 @@
 
 import type { OriginRef } from "../../ir/types/origin.js";
 import { hasMarkers } from "../_imports/symbol.js";
+import { type Spelling, spelledOffset } from "../_symbols/ts-locals.js";
 
 export interface SourceMapRegion {
   /** 1-based inclusive [startLine, endLine] in the generated file. */
@@ -242,13 +243,18 @@ export class SourceMapRecorder {
    *  `within`, when given, is the text of the span that holds the fragment
    *  (its whole function): the span is anchored first, by the same rule, and
    *  the fragment inside it — for a body a file renders twice, once per
-   *  function. */
+   *  function.
+   *
+   *  `spelling`, when given, says how `content` was rewritten after the
+   *  fragment was rendered; a column is reported where its character stands in
+   *  the rewritten text.  The rewrite keeps every line. */
   fragment(
     path: string,
     content: string,
     fragmentText: string,
     subRegions: readonly SourceMapSubRegion[],
     within?: string,
+    spelling?: Spelling,
   ): void {
     // A fragment still carrying `ref()` import markers can never match the
     // finalized module text — fail loudly instead of silently dropping its
@@ -268,7 +274,13 @@ export class SourceMapRecorder {
         target: [abs + sub.rel[0] - 1, abs + sub.rel[1] - 1],
         origin: sub.origin,
         construct: sub.construct,
-        ...(sub.col ? { targetCol: sub.col } : {}),
+        ...(sub.col
+          ? {
+              targetCol: spelling
+                ? respelledColumns(spelling, abs + sub.rel[0] - 1, sub.col)
+                : sub.col,
+            }
+          : {}),
       });
     }
   }
@@ -307,6 +319,22 @@ export class SourceMapRecorder {
       }
     }
   }
+}
+
+/** The columns `col` of line `line` of the text an emitter wrote, in the text
+ *  it was respelled to. */
+function respelledColumns(
+  spelling: Spelling,
+  line: number,
+  col: readonly [number, number],
+): [number, number] {
+  let start = 0;
+  for (let n = 1; n < line; n++) start = spelling.reserved.indexOf("\n", start) + 1;
+  const moved = spelledOffset(spelling, start);
+  return [
+    spelledOffset(spelling, start + col[0] - 1) - moved + 1,
+    spelledOffset(spelling, start + col[1] - 1) - moved + 1,
+  ];
 }
 
 /** The index of `text`'s one occurrence in `content`; -1 when it is absent or

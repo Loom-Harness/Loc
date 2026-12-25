@@ -1,0 +1,161 @@
+// What `ignoring` drops, and what a listener reads, on an aggregate with level
+// rules (docs/target-language.md section 8, "Authorization").
+//
+//   read(p, X) = Base ∧ Reach ∧ (Floor ∨ Across) ∧ ¬Deny
+//
+//   * `ignoring tenantOwned` and `ignoring *` drop the Floor.  The Reach stays:
+//     a buyer still reads their own rows only, and a caller no rule admits
+//     still reads nothing.
+//   * The system principal's Reach is everything and its tenant lives in the
+//     Floor: a listener loads and changes any row of its event's tenant, and no
+//     other tenant's.
+//
+// Two storage shapes, since each filters somewhere else: a table (`Order`) and a
+// document (`Memo`).  An event stream is in `row-rules-ignoring-stream`.
+//
+// The deployable platform is substituted per leg.
+system RowRulesIgnoring {
+  roles { buyer  admin  guest }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is attributed, optimisticallyConcurrent has crud {
+        note: string
+        operation settle() { note := "settled" }
+      }
+      aggregate Refund is optimisticallyConcurrent has crud {
+        order: Order id unchecked
+        operation file() { emit Filed { refund: id, order: order } }
+      }
+      aggregate Memo is attributed, optimisticallyConcurrent has crud { body: string }
+
+      criterion AnyOrder of Order = this.note != ""
+      criterion AnyMemo of Memo = this.body != ""
+      criterion Known of Refund = exists Order as o where o.id == this.order
+
+      queryHandler OrdersAnywhere(): Order[] {
+        let xs = Order.all(AnyOrder()) ignoring tenantOwned
+        return xs
+      }
+      queryHandler OrdersUnfiltered(): Order[] {
+        let xs = Order.all(AnyOrder()) ignoring *
+        return xs
+      }
+      queryHandler MemosAnywhere(): Memo paged {
+        let xs = Memo.all(AnyMemo()) ignoring tenantOwned
+        return xs
+      }
+      queryHandler KnownRefunds(): Refund[] {
+        let xs = Refund.all(Known())
+        return xs
+      }
+      projection OrderCount { orders: int  from Order as o ignoring tenantOwned  select orders = count }
+
+      command CloseByRefund { order: Order id }
+      commandHandler CloseTheOrder(cmd: CloseByRefund): int requires currentUser.isSystem {
+        let o = Order.get(cmd.order)
+        o.settle()
+        return 1
+      }
+      event Filed { refund: Refund id  order: Order id }
+      workflow Settle {
+        refund: Refund id
+        create(e: Filed) by e.refund { send CloseByRefund { order: e.order } }
+      }
+
+      policy {
+        allow own on Order when currentUser.role == buyer
+        allow local on Order when currentUser.role == admin
+        allow write own on Order when currentUser.role == buyer
+        allow write local on Order when currentUser.role == admin
+        allow own on Memo when currentUser.role == buyer
+        allow local on Memo when currentUser.role == admin
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/orders/anywhere" -> Sales.OrdersAnywhere
+    route GET "/orders/unfiltered" -> Sales.OrdersUnfiltered
+    route GET "/memos/anywhere" -> Sales.MemosAnywhere
+    route GET "/refunds/known" -> Sales.KnownRefunds
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Memo: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "ignoring drops the tenant floor and keeps the rules, on a table" against d {
+    as { id: "ann", tenantId: "acme", role: "buyer" }
+    let a = ShopApi.createOrder(note: "ann in acme")
+    as { id: "bob", tenantId: "acme", role: "buyer" }
+    ShopApi.createOrder(note: "bob in acme")
+    as { id: "ann", tenantId: "globex", role: "buyer" }
+    ShopApi.createOrder(note: "ann in globex")
+
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.ordersAnywhere().length).toBe(2)
+    expect(ShopApi.ordersUnfiltered().length).toBe(2)
+    expect(ShopApi.getOrderCount().orders).toBe(2)
+    as { id: "ada", tenantId: "acme", role: "admin" }
+    expect(ShopApi.listOrders().total).toBe(2)
+    expect(ShopApi.ordersAnywhere().length).toBe(3)
+    expect(ShopApi.getOrderCount().orders).toBe(3)
+    as { id: "gus", tenantId: "acme", role: "guest" }
+    expect(ShopApi.listOrders().total).toBe(0)
+    expect(ShopApi.ordersAnywhere().length).toBe(0)
+    expect(ShopApi.ordersUnfiltered().length).toBe(0)
+    expect(ShopApi.getOrderCount().orders).toBe(0)
+    expect(ShopApi.getOrderById(id: a.id)).toThrow(404)
+    expect(ShopApi.updateOrder(id: a.id, note: "mine")).toThrow(404)
+  }
+
+  test e2e "and on a document" against d {
+    as { id: "ann", tenantId: "acme", role: "buyer" }
+    ShopApi.createMemo(body: "ann in acme")
+    as { id: "bob", tenantId: "globex", role: "buyer" }
+    ShopApi.createMemo(body: "bob in globex")
+    expect(ShopApi.memosAnywhere().total).toBe(1)
+    as { id: "ada", tenantId: "acme", role: "admin" }
+    expect(ShopApi.listMemos().length).toBe(1)
+    expect(ShopApi.memosAnywhere().total).toBe(2)
+  }
+
+  test e2e "a listener reads and changes any row of its event's tenant, and no other" against d {
+    as { id: "ann", tenantId: "acme", role: "buyer" }
+    let o = ShopApi.createOrder(note: "open")
+    as { id: "bob", tenantId: "globex", role: "buyer" }
+    let far = ShopApi.createRefund(order: o.id)
+    ShopApi.fileRefund(id: far.id)
+    as { id: "ann", tenantId: "acme", role: "buyer" }
+    expect(ShopApi.getOrderById(id: o.id).note).toBe("open")
+    as { id: "bob", tenantId: "acme", role: "buyer" }
+    let near = ShopApi.createRefund(order: o.id)
+    expect(ShopApi.knownRefunds().length).toBe(0)
+    ShopApi.fileRefund(id: near.id)
+    as { id: "ann", tenantId: "acme", role: "buyer" }
+    expect(ShopApi.getOrderById(id: o.id).note).toBe("settled")
+    expect(ShopApi.knownRefunds().length).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Refund { plural: Refunds }
+  term Memo { plural: Memos }
+  term Settle { plural: Settles }
+}

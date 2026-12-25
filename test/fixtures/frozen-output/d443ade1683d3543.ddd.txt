@@ -12,7 +12,7 @@ system S {
           fail NotFound { resource: code }
         }
       }
-      aggregate Cond {
+      aggregate Cond is optimisticallyConcurrent {
         flag: bool?
         n: int?
         l: long?

@@ -43,11 +43,15 @@ const model = (body: string): string => `system M { subdomain D { context C {
 
 describe("type positions", () => {
   it("spells every refused type", () => {
-    for (const cells of Object.values(TYPE_POSITIONS)) {
-      const refused = Object.entries(cells)
+    const refused = (cells: (typeof TYPE_POSITIONS)[keyof typeof TYPE_POSITIONS]) =>
+      Object.entries(cells)
         .filter(([, w]) => Object.values(w).some((c) => c !== "render"))
         .map(([k]) => k);
-      expect(refused.sort()).toEqual(Object.keys(SPELLED).sort());
+    // The stored-field positions refuse every type this file spells; another
+    // position refuses a subset (a prop spells an entity or record as its DTO).
+    expect(refused(TYPE_POSITIONS.columnRead).sort()).toEqual(Object.keys(SPELLED).sort());
+    for (const cells of Object.values(TYPE_POSITIONS)) {
+      expect(Object.keys(SPELLED)).toEqual(expect.arrayContaining(refused(cells)));
     }
   });
 

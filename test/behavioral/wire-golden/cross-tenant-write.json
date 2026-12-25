@@ -61,20 +61,24 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/close_everywhere",
-      "status": 200,
-      "body": 1
+      "path": "/api/jobs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     },
     {
       "seq": 6,
-      "method": "GET",
-      "path": "/api/jobs/{id}",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/close_found_as",
+      "status": 403,
       "body": {
-        "closed": true,
-        "code": "x",
-        "id": "<volatile:key>",
-        "rowVersion": 2
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/close_found_as",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
       }
     },
     {
@@ -83,6 +87,44 @@
       "path": "/api/jobs/{id}",
       "status": 200,
       "body": {
+        "closed": false,
+        "code": "solo",
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/close_found_as",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "closed": true,
+        "code": "solo",
+        "id": "<volatile:key>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/close_everywhere",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
         "closed": true,
         "code": "x",
         "id": "<volatile:key>",
@@ -90,7 +132,19 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "closed": true,
+        "code": "x",
+        "id": "<volatile:key>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/jobs",
       "status": 200,
@@ -101,16 +155,22 @@
             "code": "x",
             "id": "<volatile:key>",
             "rowVersion": 2
+          },
+          {
+            "closed": true,
+            "code": "solo",
+            "id": "<volatile:key>",
+            "rowVersion": 2
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 9,
+      "seq": 14,
       "method": "POST",
       "path": "/api/jobs/{id}/close",
       "status": 404,
@@ -127,7 +187,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/jobs",
       "status": 405,
@@ -141,7 +201,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -155,7 +215,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 17,
       "method": "POST",
       "path": "/api/jobs",
       "status": 400,
@@ -169,7 +229,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

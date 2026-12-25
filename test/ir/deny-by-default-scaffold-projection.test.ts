@@ -93,7 +93,7 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
     expect(nodeRoutes).toContain(`Forbidden: projection OrderPerDay`);
 
     const py = await generateSystemFiles(SYSTEM({ platform: "python" }));
-    const pyRoutes = pyFile(py, "d/app/http/query_projections_routes.py") ?? "";
+    const pyRoutes = pyFile(py, "d/app/http/query_projection_routes.py") ?? "";
     expect(pyRoutes).toContain(`if not (current_user.role == "clerk"):`);
     expect(pyRoutes).toContain(`raise ForbiddenError("Forbidden: projection OrderTotals")`);
   });
@@ -113,17 +113,21 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
   });
 
   it("still demands a header gate on an author-declared projection", async () => {
+    // Its source carries no gate; one that does is named by
+    // `loom.projection-skips-read-gate` instead.
     const diags = await denyDiags(
       SYSTEM({
         extra: `
+      aggregate Shelf { code: string }
       projection OpenOrders {
         code: string
-        from Order as o
+        from Shelf as o
         select code = o.code
       }`,
       }),
     );
-    expect(diags.map((d) => d.source)).toEqual(["projection/OpenOrders"]);
-    expect(diags[0]!.message).toContain("after its declaration header");
+    const own = diags.filter((d) => d.source === "projection/OpenOrders");
+    expect(own).toHaveLength(1);
+    expect(own[0]!.message).toContain("after its declaration header");
   });
 });

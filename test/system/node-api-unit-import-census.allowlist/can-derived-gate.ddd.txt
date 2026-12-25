@@ -1,0 +1,3 @@
+can-derived-gate.ddd d/desk-api/routes.ts host-schema host/schema
+can-derived-gate.ddd d/desk-api/routes.ts repository support/ticket.repository
+can-derived-gate.ddd d/desk-api/ticket.routes.ts repository support/ticket.repository

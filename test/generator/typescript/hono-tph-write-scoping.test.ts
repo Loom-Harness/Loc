@@ -53,14 +53,14 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
 }
 
 const TPH = `
-  context Fleet {
-    abstract aggregate Vehicle {
+  context Fleet has handlers {
+    abstract aggregate Vehicle is optimisticallyConcurrent {
       name: string
     }
-    aggregate Car extends Vehicle has crud {
+    aggregate Car extends Vehicle is optimisticallyConcurrent, has crud {
       doors: int
     }
-    aggregate Truck extends Vehicle has crud {
+    aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud {
       payloadKg: int
     }
   }
@@ -68,8 +68,8 @@ const TPH = `
 
 // A plain (non-TPH) aggregate — the byte-identical control.
 const PLAIN = `
-  context Fleet {
-    aggregate Bike has crud {
+  context Fleet has handlers {
+    aggregate Bike is optimisticallyConcurrent, has crud {
       name: string
     }
   }
@@ -82,7 +82,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     const truck = files.get("fleet/truck.repository.ts") ?? "";
     expect(car, "concrete repository emitted").not.toEqual("");
 
-    const carDelete = car.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
+    const carDelete = car.split("\n").find((l) => l.includes("tx.delete(")) ?? "";
     expect(carDelete).toContain("eq(schema.vehicles.id, id)");
     expect(carDelete).toContain("carScope({ write: true })");
     // The write scope is the `kind` scope alone, spelled once in the helper.
@@ -91,7 +91,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     );
 
     // …and the sibling concrete scopes to ITS OWN kind, not the first one.
-    const truckDelete = truck.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
+    const truckDelete = truck.split("\n").find((l) => l.includes("tx.delete(")) ?? "";
     expect(truckDelete).toContain("truckScope({ write: true })");
   });
 
@@ -112,7 +112,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     const car = files.get("fleet/car.repository.ts") ?? "";
     const probe = car.split("\n").find((l) => l.includes("const existingRow =")) ?? "";
     expect(probe, "existence probe emitted").not.toEqual("");
-    expect(probe).toContain("eq(schema.vehicles.id, aggregate.id)");
+    expect(probe).toContain("eq(schema.vehicles.id, car.id)");
     // A kind-scoped probe would answer "no row" for a foreign id and then
     // INSERT a duplicate primary key.
     expect(probe).not.toContain("kind");
@@ -122,7 +122,7 @@ describe("TPH write paths carry the kind discriminator (Hono/Drizzle)", () => {
     const files = await gen(PLAIN);
     const bike = files.get("fleet/bike.repository.ts") ?? "";
     expect(bike, "repository emitted").not.toEqual("");
-    const del = bike.split("\n").find((l) => l.includes("this.db.delete(")) ?? "";
+    const del = bike.split("\n").find((l) => l.includes("tx.delete(")) ?? "";
     expect(del).toContain("eq(schema.bikes.id, id)");
     expect(del).not.toContain("kind");
     const update = bike.split("\n").find((l) => l.includes("tx.update(schema.bikes)")) ?? "";

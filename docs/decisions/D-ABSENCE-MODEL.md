@@ -1,5 +1,7 @@
 # D-ABSENCE-MODEL — "may be missing" has one type, `T?`; presence is the generated update's rule, not a type
 
+**Reference:** [ch 09 § `T or none` is `T?`](../language-reference/09-payloads-and-unions.md#t-or-none-is-t), [ch 04 § Options — `T?`](../language-reference/04-type-system.md#options--t), [ch 06 § `patch(…)` — a partial update](../language-reference/06-behavior-and-statements.md#patch--a-partial-update)
+
 **Status:** PINNED (owner rulings 2026-10-25 on #4108; parent #4120).
 
 **Question.** Loom had two shapes for one idea. `T?` was nullable, and `T option`
@@ -27,9 +29,9 @@ every backend (the `T` arm on present, `none` or `else` on absent). A remote
 `api` call to a `T?` find answers `null` on its 404, exactly as a local find.
 An unguarded member read on a `T?` is `loom.nullable-receiver`. A plain `let`
 of a `T?` read, in a workflow, handler or domain-service body, binds the
-`T?`: the binding may be null, and its
-reads go through `?.`, `??` or an `if let x = R.find(…) { … } else { … }`
-branch.
+`T?`: the binding may be null, and its reads go through a null test
+(`x != null ? x.code : "none"`, `if x != null { … }`), `??` or an
+`if let x = R.find(…) { … } else { … }` branch.
 
 The merge-patch update is RS-47. "The generated update" is recognised by shape —
 an `update` operation whose body only assigns each parameter to the

@@ -55,10 +55,10 @@ describe("predicate-slot arg types (M-T6.18 gap #3)", () => {
       `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       criterion InRegion(r: string) of Order = region == r
       criterion Domestic of Order = InRegion(5)
-      aggregate Order has crud { region: string }
+      aggregate Order is optimisticallyConcurrent, has crud { region: string }
     }
   }
   storage primary { type: postgres }
@@ -76,10 +76,10 @@ system Demo {
       `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       criterion InRegion(r: string) of Order = region == r
       criterion Domestic of Order = InRegion("EU")
-      aggregate Order has crud { region: string }
+      aggregate Order is optimisticallyConcurrent, has crud { region: string }
     }
   }
   storage primary { type: postgres }
@@ -116,9 +116,9 @@ system Demo {
       `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       criterion InRegion(r: string) of Order = region == r
-      aggregate Order has crud { region: string  qty: int }
+      aggregate Order is optimisticallyConcurrent, has crud { region: string  qty: int }
       projection Regional {
         qty: int
         from Order

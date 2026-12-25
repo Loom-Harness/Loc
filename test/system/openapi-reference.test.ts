@@ -8,6 +8,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { memberGateSource } from "../conformance/member-model.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../fixtures/corpus");
@@ -55,10 +56,9 @@ const operations = (doc: Doc) =>
   );
 
 /** Corpus models whose operation ids collide, every backend's document
- *  included: a scaffolded handler and the operation route it wraps render the
- *  same camel id (#4658).  The list ratchets: a model that stops colliding
- *  fails until its entry is removed. */
-const DUPLICATE_OPERATION_IDS: string[] = ["scaffold-handlers-or-e: closeOrder, settleOrder"];
+ *  included.  The list ratchets: a model that stops colliding fails until its
+ *  entry is removed. */
+const DUPLICATE_OPERATION_IDS: string[] = [];
 
 describe("the reference OpenAPI document", () => {
   it("is a valid, self-contained 3.1 document for every corpus model", async () => {
@@ -111,11 +111,14 @@ describe("the reference OpenAPI document", () => {
     // A node host serves the scaffolded handler surface, whose contract is the
     // handlers' own records (operation ids, list-query shape).  The four frozen
     // platforms serve the derived surface and agree with each other byte for
-    // byte; node agrees with them on the set of operations (method + path).
+    // byte; node agrees with them on the set of operations (method + path),
+    // apart from the built-in `AuditEntry` reads of a change-audited model,
+    // which only a live backend serves.
     const operationsOf = (text: string): string[] => {
       const doc = JSON.parse(text) as { paths: Record<string, Record<string, unknown>> };
       return Object.entries(doc.paths)
         .flatMap(([path, item]) => Object.keys(item).map((m) => `${m} ${path}`))
+        .filter((op) => !op.includes("/api/audit_entries"))
         .sort();
     };
     for (const name of ["create-contract", "workflow-expected-failure", "projection-params"]) {
@@ -144,18 +147,18 @@ describe("the reference OpenAPI document", () => {
   it("declares the operating-scope header and its 403 where the system has the switch", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
-    expect(doc.components.parameters?.OrgContext).toMatchObject({
-      name: "x-org-context",
+    expect(doc.components.parameters?.TenantContext).toMatchObject({
+      name: "x-tenant-context",
       in: "header",
       required: false,
     });
     for (const { id, op } of operations(doc)) {
-      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/TenantContext" });
       expect((op.responses as Record<string, unknown>)["403"], id).toBeDefined();
     }
   });
 
-  it("declares x-access-reason and its 400 where a switch leaves the home org and is recorded", async () => {
+  it("declares x-access-reason and its 400 where a switch leaves the home tenant and is recorded", async () => {
     const [text] = (await documents(fixture("org-context", "node"))).values();
     const doc = JSON.parse(text as string) as Doc;
     expect(doc.components.parameters?.AccessReason).toMatchObject({
@@ -196,5 +199,81 @@ describe("a scaffolded create or operation route", () => {
         expect(content["application/json"]?.schema, id).toHaveProperty("$ref");
       }
     }
+  });
+
+  // A query-time projection's own route answers a page of rows, and a handler's
+  // list names the row: a list of lists fails a correct server under
+  // `ddd conform`.
+  it("spells the rows a handler returns from a query-time projection by the row", async () => {
+    const doc = JSON.parse([...(await documents(memberGateSource())).values()][0]!) as Doc;
+    const answer = (path: string) =>
+      (doc.paths[path]!.get!.responses as Record<string, { content: unknown }>)["200"]!.content;
+    expect(answer("/api/me/memberships")).toEqual({
+      "application/json": {
+        schema: { type: "array", items: { $ref: "#/components/schemas/MyOrgRow" } },
+      },
+    });
+    expect(answer("/api/projections/my_org")).toEqual({
+      "application/json": { schema: { $ref: "#/components/schemas/MyOrgPaged" } },
+    });
+    expect(doc.components.schemas.MyOrgPaged).toMatchObject({
+      properties: {
+        items: { type: "array", items: { $ref: "#/components/schemas/MyOrgRow" } },
+      },
+    });
+  });
+});
+
+describe("a route written at a workflow's own command path", () => {
+  // No `routes(of:)`, so no workflow route is derived for the written one to
+  // defer to: it is the api's only route there.
+  const source = `
+system S {
+  subdomain D {
+    context Flows has handlers {
+      aggregate Flow has crud { name: string }
+      command StartPublishFlow { flowId: Flow id }
+      workflow publish_flow {
+        create(c: StartPublishFlow) { let f = Flow.get(c.flowId) }
+      }
+    }
+  }
+  api EngineApi { route POST "/workflows/publish_flow" send Flows.StartPublishFlow }
+  storage pg { type: postgres }
+  resource st { for: Flows, kind: state, use: pg }
+  deployable d { platform: node contexts: [Flows] dataSources: [st] serves: EngineApi port: 4000 }
+}
+
+language Domain { term Flow { plural: Flows } }
+`;
+
+  it("is served and in the contract", async () => {
+    const files = await generateSystemFiles(source);
+    const doc = [...files].find(([p]) => p.endsWith("d.openapi.json"))![1];
+    expect(Object.keys((JSON.parse(doc) as Doc).paths)).toEqual(["/api/workflows/publish_flow"]);
+    const routes = [...files].find(([p]) => p.endsWith("routes.ts"))![1];
+    expect(routes).toContain('path: "/workflows/publish_flow"');
+  });
+});
+
+describe("a hand-written route", () => {
+  // The contract's own values; the served document is held to them by
+  // `test/e2e/hono-openapi-document.test.ts`.
+  it("answers a union at its declared 201 and lets a defaulted field be left out", async () => {
+    const [text] = (await documents(fixture("route-declared-answers", "node"))).values();
+    const doc = JSON.parse(text as string) as Doc;
+    const publish = doc.paths["/api/publish"]?.post as {
+      responses: Record<string, unknown>;
+      requestBody: { content: Record<string, { schema: { required: string[] } }> };
+    };
+    expect(Object.keys(publish.responses)).toContain("201");
+    expect(Object.keys(publish.responses)).not.toContain("200");
+    expect(publish.requestBody.content["application/json"]?.schema.required).toEqual(["title"]);
+    const required = (p: string) =>
+      (doc.paths[p]?.get?.parameters as { name: string; required: boolean }[])
+        .filter((x) => x.required)
+        .map((x) => x.name);
+    expect(required("/api/quote")).toEqual([]);
+    expect(required("/api/ranked")).toEqual([]);
   });
 });

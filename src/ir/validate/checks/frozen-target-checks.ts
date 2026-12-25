@@ -14,13 +14,16 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isGrammarKeyword } from "../../../language/soft-keywords.js";
+import { frozenUiTarget } from "../../../platform/frozen-ui.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
-import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
+import { upperFirst } from "../../../util/naming.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -29,13 +32,16 @@ import {
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
-import { carriesFieldMask } from "../../enrich/mask-taint.js";
-import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { carriesFieldMask } from "../../enrich/mask-members.js";
+import { switchLeavesHomeTenant } from "../../plan/access-record.js";
+import { isChangeAudited } from "../../plan/change-audit.js";
+import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
   readsEventStream,
   withoutScaffoldedHandlers,
@@ -46,9 +52,11 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { queuedAuditSubjects } from "../../plan/handler-audit.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
+import { contextsOf } from "../../plan/mask-stores.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
@@ -59,48 +67,72 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
+import { declaredReadObservers } from "../../plan/read-observers.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
+import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
+import { servedRows } from "../../plan/served-rows.js";
 import { storedEventNames } from "../../plan/stored-events.js";
+import { structuralCrossings } from "../../plan/structural-crossings.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
+import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
+import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
+import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { registryContextName } from "../../util/org-context.js";
+import { pagedRowRead, returnedListRead } from "../../util/paged-run.js";
+import { hasParamTerm } from "../../util/param-term.js";
+import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
-import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { forApiRead, isNeverRead } from "../../util/wire-access.js";
+import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
+const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
+  ctx.valueObjects.flatMap((vo) =>
+    vo.fields
+      .filter((f) => forApiRead([f]).length === 0)
+      .map((f) => ({
+        what: `value object '${ctx.name}.${vo.name}' field '${f.name}'`,
+        source: `${ctx.name}/${vo.name}`,
+        origin: f.origin,
+      })),
+  );
+
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
 /** How one post-freeze construct is found in a model.  A construct carries a
- *  backend detector, a ui detector, or both. */
+ *  backend detector, a ui detector, or both, or a detector over the declared
+ *  system (a fact no single tenancy's view shows). */
 export interface PostFreezeRow {
   /** The construct as the author wrote it, for the message (`` `undo` steps``). */
   readonly label: string;
   readonly backend?: (ctx: BoundedContextIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
-  readonly ui?: (ui: UiIR, sys: SystemIR) => ConstructUse[];
+  readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
+  readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
@@ -165,454 +197,54 @@ function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
   return uses;
 }
 
+/** The rows of `servedRows` whose hidden fields only a live target leaves out. */
+const HIDING_ROWS = { event: "", projection: "projection/", workflow: "" } as const;
+
+/** Every `internal` or `secret` field of an event, a folded projection or a
+ *  workflow's state that `ctx` serves. */
+function hiddenRowFields(ctx: BoundedContextIR, sys: SystemIR): ConstructUse[] {
+  return servedRows(ctx, contextsOf(sys, ctx)).flatMap(({ kind, name, fields }) =>
+    kind === "event" || kind === "projection" || kind === "workflow"
+      ? fields.filter(isNeverRead).map((f) => ({
+          what: `${kind} field '${ctx.name}.${name}.${f.name}'`,
+          source: `${ctx.name}/${HIDING_ROWS[kind]}${name}.${f.name}`,
+          origin: f.origin,
+        }))
+      : [],
+  );
+}
+
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
-  "name:keyword@member": {
-    label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
-    backend: (ctx) => keywordNamedMembers(ctx),
-  },
-  "reply:route@api": {
-    label: "a route's `reply { … }` block",
-    backend: (ctx, sys, d) => {
-      const uses: ConstructUse[] = [];
-      for (const api of sys.apis) {
-        if (!d.serves.includes(api.name)) continue;
-        for (const r of api.routes) {
-          if (r.binding.kind !== "send" || r.binding.context !== ctx.name) continue;
-          if (r.binding.reply.length === 0) continue;
-          uses.push({
-            what: `route '${r.method} ${r.path}' of api '${api.name}'`,
-            source: api.name,
-            origin: r.origin,
-          });
-        }
-      }
-      return uses;
-    },
-  },
-  "binding:send@route": {
-    label: 'a `send` route\'s binding block (`raw body`, `header "…"`)',
-    backend: (ctx, sys, d) => {
-      const uses: ConstructUse[] = [];
-      for (const api of sys.apis) {
-        if (!d.serves.includes(api.name)) continue;
-        for (const r of api.routes) {
-          if (r.binding.kind !== "send" || r.binding.context !== ctx.name) continue;
-          if (r.binding.binds.length === 0) continue;
-          uses.push({
-            what: `route '${r.method} ${r.path}' of api '${api.name}'`,
-            source: api.name,
-            origin: r.origin,
-          });
-        }
-      }
-      return uses;
-    },
-  },
-  "key:ignoringTenant@unique": {
-    label: "`unique (…) ignoring tenantOwned`",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((a) =>
-        (a.uniqueKeys ?? [])
-          .filter((uk) => uk.ignoring !== undefined)
-          .map((uk) => ({
-            what: `'${ctx.name}.${a.name}' \`${uk.source}\``,
-            source: `${ctx.name}/${a.name}`,
-            origin: a.origin,
-          })),
-      ),
-  },
-  "param:inputOnly@create": {
-    label: "an input-only create param (named by no field, read by the create's body)",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((a) =>
-        inputOnlyCreateParams(a).map((p) => ({
-          what: `'${ctx.name}.${a.name}.create' param '${p.name}'`,
-          source: `${ctx.name}/${a.name}`,
-          origin: a.origin,
-        })),
-      ),
-  },
-  "stmt:advance@e2e": {
-    label: "`advance` in a test (the test clock)",
-    // The rows run per context; a test belongs to the deployable, so it is
-    // reported with its first context only.
-    backend: (ctx, sys, d) =>
-      ctx.name !== d.contextNames[0]
-        ? []
-        : movingTests(sys)
-            .filter((t) => t.deployableName === d.name)
-            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
-  },
-  "stmt:settle@e2e": {
-    label: "`settle` / `fail send` in a test (the delivery hooks)",
-    backend: (ctx, sys, d) =>
-      ctx.name !== d.contextNames[0]
-        ? []
-        : deliveryTests(sys)
-            .filter((t) => t.deployableName === d.name)
-            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
-  },
-  "realtime:rowRuledNotice@channel": {
-    label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
-    backend: (ctx) => {
-      const carried = realtimeEventTypes(ctx);
-      return [...rowRuledEvents(ctx).keys()]
-        .filter((name) => carried.has(name))
-        .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
-    },
-  },
-  "default:storedEvent@replay": {
-    label: "a default on a stored event's field",
-    backend: (ctx) => {
-      const stored = new Set(storedEventNames(ctx));
-      return ctx.events
-        .filter((e) => stored.has(e.name))
-        .flatMap((e) =>
-          e.fields
-            .filter((f) => f.default)
-            .map((f) => ({
-              what: `'${ctx.name}.${e.name}.${f.name}'`,
-              source: `${ctx.name}/${e.name}`,
-              origin: f.origin ?? e.origin,
-            })),
-        );
-    },
-  },
-  "ref:unchecked@aggregate": {
-    label: "an `unchecked` reference",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((a) =>
-        scopedReferences(a, ctx.aggregates)
-          .filter((r) => r.unchecked)
-          .map((r) => ({
-            what: `'${ctx.name}.${a.name}.${r.field}'`,
-            source: `${ctx.name}/${a.name}`,
-            origin: a.origin,
-          })),
-      ),
-  },
-  "type:bytes@record": {
-    label: "a `bytes(max: N)` field",
-    backend: (ctx) =>
-      ctx.payloads
-        .filter((p) => p.fields.some((f) => bytesType(f.type) !== undefined))
-        .map((p) => ({
-          what: `${p.kind} '${ctx.name}.${p.name}'`,
-          source: `${ctx.name}/${p.kind}/${p.name}`,
-        })),
-  },
-  "send:workflowStart@workflow": {
-    label: "a `send` that starts a workflow (a record a workflow `create` catches)",
-    backend: (ctx, sys) => {
-      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-      const uses: ConstructUse[] = [];
-      for (const wf of ctx.workflows) {
-        const bodies = [
-          ...wf.creates.map((c) => c.statements),
-          ...wf.subscriptions.map((o) => o.statements),
-        ];
-        for (const send of bodies.flatMap((b) => sendsIn(b))) {
-          const target = contexts.find((c) => c.name === send.context);
-          const start = target && workflowStartFor(target, send.record);
-          if (!start) continue;
-          uses.push({
-            what: `workflow '${ctx.name}.${wf.name}' (\`send ${send.record}\` starts '${start.workflow.name}')`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-          });
-        }
-      }
-      return uses;
-    },
-  },
-  "route:workflowStart@api": {
-    label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
-    backend: (ctx, sys, d) =>
-      sys.apis
-        .filter((api) => d.serves.includes(api.name))
-        .flatMap((api) =>
-          api.routes.flatMap((route) => {
-            const start = routeContext(route) === ctx.name ? routedStart(route, ctx) : undefined;
-            return start
-              ? [
-                  {
-                    what: `route '${route.method} ${route.path}' of api '${api.name}' (starts '${start.workflow.name}')`,
-                    source: `${sys.name}/${api.name}`,
-                  },
-                ]
-              : [];
-          }),
-        ),
-  },
-  "member:observe@aggregate": {
-    label: "an `observe` member",
-    backend: (ctx) =>
-      ctx.aggregates.filter(hasObservers).map((a) => ({
-        what: `aggregate '${a.name}'`,
-        source: `${ctx.name}/${a.name}`,
-        origin: a.origin,
-      })),
-  },
-  "call:apiOperation@page": {
-    label: "a page's call on an api operation (`SalesApi.shipOrder(…)`)",
-    ui: (ui, sys) =>
-      pageCallsOf(ui, sys).map((c) => ({
-        what: `${c.site} (\`${c.api}.${c.operation}(…)\`)`,
-        source: ui.name,
-        origin: undefined,
-      })),
-  },
-  "call:actionArgs@page": {
-    label: "a page action called with arguments (`onClick: ship(row.id)`)",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      const scan = (what: string, body: ExprIR | undefined): void => {
-        if (!body) return;
-        walkExprDeep(body, (e) => {
-          if (e.kind === "action-ref" && e.callArgs) {
-            uses.push({
-              what: `${what} (\`${e.actionName}(…)\`)`,
-              source: ui.name,
-              origin: undefined,
-            });
-          }
-        });
-      };
-      for (const p of ui.pages) scan(`page ${p.name}`, p.body);
-      for (const c of ui.components) scan(`component ${c.name}`, c.body);
-      return uses;
-    },
-  },
-  "effect:signOut@action": {
-    label: "the `signOut()` effect",
-    ui: (ui) =>
-      uiSignOutHosts(ui).map((h) => ({
-        what: `${h.where} (\`signOut()\`)`,
-        source: ui.name,
-        origin: h.origin,
-      })),
-  },
-  "primitive:OrgSwitch@body": {
-    label: "the `OrgSwitch` tenant switcher",
-    ui: (ui) =>
-      orgSwitchCallsOf(ui).map(() => ({
-        what: `ui '${ui.name}' (\`OrgSwitch\`)`,
-        source: ui.name,
-        origin: undefined,
-      })),
-  },
-  "param:linkTenant@route": {
+  "aggregate:accessRecord@context": {
     label:
-      "a link that names its tenant in the query (a tenant switcher's link to a link-only route)",
-    backend: (ctx, sys, d) => {
-      const linkOnly = new Set(
-        linkOnlyRoutes(sys.apis, [ctx], sys.subdomains).map((r) => `${r.api}.${r.operationId}`),
-      );
-      if (linkOnly.size === 0) return [];
-      const served = sys.deployables.filter((f) => f.name === d.name || f.targetName === d.name);
-      return served
-        .flatMap((f) => mountedUis(sys, f))
-        .filter(({ ui }) => orgSwitchCallsOf(ui).length > 0)
-        .flatMap(({ ui }) =>
-          pageCallsOf(ui, sys)
-            .filter((c) => linkOnly.has(`${c.api}.${c.operation}`))
-            .map((c) => ({
-              what: `ui '${ui.name}' (${c.site}, \`${c.api}.${c.operation}\`)`,
-              source: ui.name,
-              origin: undefined,
-            })),
-        );
-    },
-  },
-  "markup:frame@ui": {
-    label:
-      "`frame:`, `subframe:` and the `Frame` / `Subframe` / `Nav` / `NavSection` / `NavLink` primitives",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      if ((ui.frames ?? []).length > 0) {
-        uses.push({ what: `ui '${ui.name}' (its \`frame:\`)`, source: ui.name, origin: undefined });
-      }
-      if ((ui.subframes ?? []).length > 0) {
-        uses.push({
-          what: `ui '${ui.name}' (its \`subframe:\`)`,
-          source: ui.name,
-          origin: undefined,
-        });
-      }
-      const bodies = [
-        ...ui.pages.map((p) => ({ what: `page '${p.name}'`, body: p.body, origin: p.origin })),
-        ...ui.components.map((c) => ({
-          what: `component '${c.name}'`,
-          body: c.body,
-          origin: c.origin,
-        })),
-      ];
-      for (const b of bodies) {
-        const used = FRAME_PRIMITIVES.filter((name) => bodyUsesPrimitive(b.body, name));
-        if (used.length === 0) continue;
-        uses.push({
-          what: `${b.what} (${used.map((n) => `\`${n}\``).join(", ")})`,
-          source: ui.name,
-          origin: b.origin,
-        });
-      }
-      return uses;
-    },
-  },
-  "stmt:withOrg@workflow": {
-    label: "`with` blocks",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      const bodies = [
-        ...(ctx.workflows ?? []).flatMap((wf) => [
-          ...wf.creates.map((c) => ({
-            what: `workflow '${wf.name}'`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-            s: c.statements,
-          })),
-          ...(wf.subscriptions ?? []).map((on) => ({
-            what: `workflow '${wf.name}'`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-            s: on.statements,
-          })),
-        ]),
-        ...(ctx.commandHandlers ?? []).map((h) => ({
-          what: `commandHandler '${h.name}'`,
-          source: `${ctx.name}/${h.name}`,
-          origin: undefined,
-          s: h.statements,
-        })),
-      ];
-      for (const b of bodies) {
-        for (const top of b.s) {
-          walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "with-org" || st.kind === "with-user")
-              uses.push({ what: b.what, source: b.source, origin: b.origin });
-          });
-        }
-      }
-      return uses;
-    },
-  },
-  "stmt:earlyFail@entry": {
-    label: "a `fail` before a body's last statement",
-    backend: (ctx) => {
-      const uses = new Map<string, { what: string; source: string }>();
-      eachContextBody(ctx, {}, (b) => {
-        if (b.form !== "workflow") return;
-        for (const top of b.stmts) {
-          walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind !== "fail") return;
-            const owner = b.workflow ? "workflow" : "handler";
-            const name = entryName(b);
-            const source = `${ctx.name}/${owner}/${name}`;
-            uses.set(source, { what: `${owner} '${ctx.name}.${name}'`, source });
-          });
-        }
-      });
-      return [...uses.values()];
-    },
-  },
-  "audit:nestedCall@commandHandler": {
-    label: "an audited call inside a loop or a branch of a command handler",
-    backend: (ctx) => {
-      const uses: { what: string; source: string }[] = [];
-      eachContextBody(ctx, {}, (b) => {
-        if (b.kind !== "command-handler" || b.form !== "workflow") return;
-        const [subject] = queuedAuditSubjects(b.stmts, b.decl.savesAtExit, ctx);
-        if (subject === undefined) return;
-        uses.push({
-          what: `handler '${ctx.name}.${entryName(b)}' (on '${subject}')`,
-          source: `${ctx.name}/handler/${entryName(b)}`,
-        });
-      });
-      return uses;
-    },
-  },
-  "clause:isolation@commandHandler": {
-    label: "`isolation(<level>)`",
-    backend: (ctx) =>
-      (ctx.commandHandlers ?? [])
-        .filter((h) => h.isolation)
-        .map((h) => ({
-          what: `commandHandler '${ctx.name}.${h.name}'`,
-          source: `${ctx.name}/handler/${h.name}`,
-        })),
-  },
-  "stmt:withOrg@operation": {
-    label: "events an operation raises in another org",
-    backend: (ctx, sys) =>
-      ctx.aggregates.flatMap((agg) =>
-        agg.operations
-          .filter((op) => operationCrossOrgEmits(sys, op.statements).size > 0)
-          .map((op) => ({
-            what: `operation '${agg.name}.${op.name}'`,
-            source: `${ctx.name}/${agg.name}.${op.name}`,
-            origin: op.origin ?? agg.origin,
-          })),
-      ),
-  },
-  "read:producerPolicy@projection": {
-    label: "another context's read gate or a joined aggregate's masks",
-    backend: (ctx, sys, d) => {
-      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-      const subdomainOf = subdomainLookup(sys);
-      const uses: ConstructUse[] = [];
-      for (const p of ctx.projections ?? []) {
-        const read = gatheredRead(p, ctx, {
-          contexts,
-          subdomainOf,
-          deployment: { sys, dep: d },
-        });
-        const s = read.find(appliesProducerPolicy);
-        if (!s) continue;
-        uses.push({
-          what: `projection '${ctx.name}.${p.name}' (reading '${s.context}.${s.aggregate.name}')`,
-          source: `${ctx.name}/projection/${p.name}`,
-          origin: p.origin,
-        });
-      }
-      return uses;
-    },
-  },
-  "read:maskedSource@projection": {
-    label: "a projection over a masked aggregate",
+      "an access record (a reason for a switch outside the top tenant, and the record it writes)",
+    // The registry rung lets a caller switch into a foreign tenant, and every such
+    // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-      return (ctx.projections ?? []).flatMap((p) =>
-        gatheredRead(p, ctx, { contexts }).some(
-          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
-        )
-          ? [
-              {
-                what: `projection '${ctx.name}.${p.name}'`,
-                source: `${ctx.name}/projection/${p.name}`,
-                origin: p.origin,
-              },
-            ]
-          : [],
-      );
+      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeTenant(sys)) return [];
+      const registry = sys.tenancy?.registryName as string;
+      return [
+        {
+          what: `the registry rung on '${registry}' (it writes the built-in AccessRecord)`,
+          source: `${ctx.name}/${registry}`,
+          origin: ctx.aggregates.find((a) => a.name === registry)?.origin,
+        },
+      ];
     },
-  },
-  "mask:projectionRow@projection": {
-    label: "`mask unless` on a projection column",
-    backend: (ctx) =>
-      ctx.projections
-        .filter((p) => projectionRowMasks(p).length > 0)
-        .map((p) => ({
-          what: `projection '${ctx.name}.${p.name}'`,
-          source: `${ctx.name}/projection/${p.name}`,
-          origin: p.origin,
-        })),
   },
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
     // The built-in's own declarations are not a use: a context a live backend
-    // also serves keeps them.
+    // also serves keeps them.  Nor is `policy { read AuditEntry … }` where the
+    // context serves a history: it gates that read, which every backend renders.
     backend: (ctx) => {
-      const names = builtinNamesIn(withBuiltinsWhereLive(ctx, false));
+      const history = ctx.repositories.some((r) => r.historyFind);
+      const names = builtinNamesIn({
+        ...withBuiltinsWhereLive(ctx, false),
+        policyReadGates: (ctx.policyReadGates ?? []).filter(
+          (g) => !history || g.aggregate !== AUDIT_ENTRY_AGGREGATE,
+        ),
+      });
       return names.length === 0
         ? []
         : [
@@ -636,278 +268,116 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ];
     },
   },
-  "tenant:namedSource@deployable": {
-    label: "a `tenant: header` or `tenant: path` source",
-    backend: (ctx, _sys, d) =>
-      d.tenant && d.tenant.kind !== "claim" && d.contextNames[0] === ctx.name
-        ? [
-            {
-              what: `deployable '${d.name}' (\`tenant: ${d.tenant.kind} "${d.tenant.name}"\`)`,
-              source: d.name,
-            },
-          ]
-        : [],
-  },
-  "gate:lifecycle@sentHandler": {
-    label: "a sent command whose handler creates or removes a row behind a `requires` gate",
-    backend: (ctx, sys) => {
-      const contexts = sys.subdomains.flatMap((s) => s.contexts);
-      const uses = new Map<string, ConstructUse>();
-      eachContextBody(ctx, {}, (b) => {
-        if (b.form !== "workflow") return;
-        for (const send of sendsIn(b.stmts)) {
-          const target = contexts.find((c) => c.name === send.context);
-          const handler = target && sentBody(target, send.record);
-          if (!target || !handler) continue;
-          let gated = false;
-          for (const st of handler.statements)
-            walkWorkflowStmtsDeep(st, (n) => {
-              if (n.kind === "factory-let" || n.kind === "repo-delete")
-                gated ||= callGates(n, target, "request").some(
-                  (g) =>
-                    !(
-                      g.expr.kind === "literal" &&
-                      g.expr.lit === "bool" &&
-                      g.expr.value === "true"
-                    ),
-                );
-            });
-          if (!gated) continue;
-          uses.set(handler.name, {
-            what: `handler '${target.name}.${handler.name}' (sent as '${send.record}')`,
-            source: `${target.name}/handler/${handler.name}`,
-          });
-        }
+  "arg:createFormThen@ui": {
+    label: "`CreateForm`'s `then:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
+          uses.push({ what: source, source, origin: expr.origin });
       });
-      return [...uses.values()];
+      return uses;
     },
   },
-  "gate:requires@extern": {
-    label: "a `requires` gate on hand-written (`extern`) code",
-    backend: (ctx) => {
-      const gated = (statements: readonly { kind: string }[]) =>
-        statements.some((s) => s.kind === "requires");
+  "arm:forbidden@QueryView": {
+    label: "a `forbidden:` arm on `QueryView`",
+    ui: (ui) => {
       const uses: ConstructUse[] = [];
-      for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
-        if (!h.extern || !gated(h.statements)) continue;
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (
+          expr.kind === "call" &&
+          expr.name === "QueryView" &&
+          expr.argNames?.includes("forbidden")
+        )
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "audit:nestedCall@commandHandler": {
+    label: "an audited call inside a loop or a branch of a command handler",
+    backend: (ctx) => {
+      const uses: { what: string; source: string }[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind !== "command-handler" || b.form !== "workflow") return;
+        const [subject] = queuedAuditSubjects(b.stmts, b.decl.savesAtExit, ctx);
+        if (subject === undefined) return;
         uses.push({
-          what: `extern handler '${ctx.name}.${h.name}'`,
-          source: `${ctx.name}/handler/${h.name}`,
+          what: `handler '${ctx.name}.${entryName(b)}' (on '${subject}')`,
+          source: `${ctx.name}/handler/${entryName(b)}`,
         });
-      }
-      for (const a of ctx.aggregates) {
-        for (const op of a.operations) {
-          if (!op.extern || !gated(op.statements)) continue;
+      });
+      return uses;
+    },
+  },
+  "binding:send@route": {
+    label: 'a `send` route\'s binding block (`raw body`, `header "…"`)',
+    backend: (ctx, sys, d) => {
+      const uses: ConstructUse[] = [];
+      for (const api of sys.apis) {
+        if (!d.serves.includes(api.name)) continue;
+        for (const r of api.routes) {
+          if (r.binding.kind !== "send" || r.binding.context !== ctx.name) continue;
+          if (r.binding.binds.length === 0) continue;
           uses.push({
-            what: `extern operation '${a.name}.${op.name}'`,
-            source: `${ctx.name}/${a.name}.${op.name}`,
-            origin: op.origin,
+            what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+            source: api.name,
+            origin: r.origin,
           });
         }
       }
       return uses;
     },
   },
-  "result:declaredError@externHandler": {
-    label: "a declared error (`T or E`) on a hand-written (`extern`) handler",
-    backend: (ctx) =>
-      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
-        .filter((h) => h.extern && entryResult(h) !== undefined)
-        .map((h) => ({
-          what: `extern handler '${ctx.name}.${h.name}'`,
-          source: `${ctx.name}/handler/${h.name}`,
-        })),
-  },
-  "result:multiSuccess@handler": {
-    label: "a handler answering a union with more than one non-`error` variant",
-    backend: (ctx) =>
-      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
-        .filter((h) => {
-          const t = h.returnType;
-          if (t?.kind !== "union") return false;
-          const successes = t.variants.filter(
-            (v) => !(v.kind === "entity" && v.declKind === "error"),
-          );
-          return successes.length > 1;
-        })
-        .map((h) => ({
-          what: `handler '${ctx.name}.${h.name}'`,
-          source: `${ctx.name}/handler/${h.name}`,
-        })),
-  },
-  "result:perArmMatch@entry": {
-    label: "an answered `match` whose arms yield different variants of a `T or E` result",
-    backend: (ctx) => [
-      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
-        .filter((h) => !h.extern && perArm(entryResult(h)))
-        .map((h) => ({
-          what: `handler '${ctx.name}.${h.name}'`,
-          source: `${ctx.name}/handler/${h.name}`,
-        })),
-      ...ctx.workflows
-        .filter((wf) => perArm(commandCreateEntryResult(wf)))
-        .map((wf) => ({
-          what: `workflow '${ctx.name}.${wf.name}'`,
-          source: `${ctx.name}/workflow/${wf.name}`,
-        })),
-    ],
-  },
-  "history:multiSchema@deployable": {
-    label: "audit or provenance history in more than one context schema of one deployable",
-    backend: (ctx, sys, d) => {
-      const hosted = new Set(d.contextNames);
-      const contexts = sys.subdomains
-        .flatMap((sd) => sd.contexts)
-        .filter((c) => hosted.has(c.name));
+  "call:actionArgs@page": {
+    label: "a page action called with arguments (`onClick: ship(row.id)`)",
+    ui: (ui) => {
       const uses: ConstructUse[] = [];
-      for (const kind of ["audit", "provenance"] as const) {
-        if (!keepsHistory(ctx, kind) || historySchemas(contexts, sys, kind).length < 2) continue;
-        uses.push({ what: `context '${ctx.name}' (its ${kind} history)`, source: ctx.name });
-      }
-      return uses;
-    },
-  },
-  "storage:severalDatabases@deployable": {
-    label: "a deployable that keeps state in more than one Postgres database",
-    backend: (ctx, sys, d) => {
-      const own = contextDatabase(sys, d, ctx.name);
-      return databasesOf(sys, d).length < 2 || !own || own.primary
-        ? []
-        : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
-    },
-  },
-  "read:eventStream@queryHandler": {
-    label: "an event-stream read (`<Repo>.events(id)`)",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      for (const h of ctx.queryHandlers ?? []) {
-        if (readsEventStream(h))
-          uses.push({
-            what: `queryHandler '${ctx.name}.${h.name}'`,
-            source: `${ctx.name}/handler/${h.name}`,
-          });
-      }
-      return uses;
-    },
-  },
-  "read:queryProjection@queryHandler": {
-    label: "a query-time projection read in a queryHandler (`P.all()`, `P.get()`, `P(args).all()`)",
-    backend: (ctx, sys) => {
-      const uses: ConstructUse[] = [];
-      const contexts = sys.subdomains.flatMap((s) => s.contexts);
-      // A read a macro wrote is omitted from a frozen backend; a route the
-      // author wrote to one would have no handler there.
-      const authoredTo = new Set(
-        sys.apis.flatMap((api) =>
-          authoredRoutesToScaffoldedQueryReads(api, contexts).flatMap((r) => {
-            const routed = resolveRoute(r, contexts);
-            return routed?.routed.kind === "query"
-              ? [`${routed.context.name}.${routed.routed.handler.name}`]
-              : [];
-          }),
-        ),
-      );
-      for (const h of ctx.queryHandlers ?? []) {
-        if (!readsQueryProjection(h, ctx)) continue;
-        if (isScaffoldedQueryRead(h, ctx) && !authoredTo.has(`${ctx.name}.${h.name}`)) continue;
-        uses.push({
-          what: `queryHandler '${ctx.name}.${h.name}'`,
-          source: `${ctx.name}/handler/${h.name}`,
+      const scan = (what: string, body: ExprIR | undefined): void => {
+        if (!body) return;
+        walkExprDeep(body, (e) => {
+          if (e.kind === "action-ref" && e.callArgs) {
+            uses.push({
+              what: `${what} (\`${e.actionName}(…)\`)`,
+              source: ui.name,
+              origin: undefined,
+            });
+          }
         });
-      }
+      };
+      for (const p of ui.pages) scan(`page ${p.name}`, p.body);
+      for (const c of ui.components) scan(`component ${c.name}`, c.body);
       return uses;
     },
   },
-  "decl:port@context": {
-    label: "a `port`",
-    backend: (ctx) =>
-      ctx.ports.map((p) => ({
-        what: `port '${ctx.name}.${p.name}'`,
-        source: `${ctx.name}/${p.name}`,
+  "call:apiOperation@page": {
+    label: "a page's call on an api operation (`SalesApi.shipOrder(…)`)",
+    ui: (ui, sys) =>
+      pageCallsOf(ui, sys).map((c) => ({
+        what: `${c.site} (\`${c.api}.${c.operation}(…)\`)`,
+        source: ui.name,
+        origin: undefined,
       })),
   },
-  "verb:stats@queue": {
-    label: "a queue's `stats()`",
+  "call:bareRemoteApi@workflow": {
+    label:
+      "a call on an in-system api written as a statement (bind it with `let <name> = …` instead)",
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
-      forEachContextExpr(ctx, ({ expr, source }) => {
-        if (expr.kind !== "call" || expr.callKind !== "resource-op") return;
-        if (expr.resourceOp?.resourceKind !== "queue" || expr.resourceOp.verb !== QUEUE_STATS_VERB)
-          return;
-        uses.push({ what: source, source, origin: expr.origin });
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            // The statement's own call: a remote call among a resource verb's
+            // arguments is an expression, which every backend renders.
+            if (st.kind !== "resource-call") return;
+            const op = "remoteApiOp" in st.call ? st.call.remoteApiOp : undefined;
+            if (op)
+              uses.push({ what: `'${op.resourceName}.${op.operationId}(…)'`, source: body.source });
+          });
+        }
       });
       return uses;
-    },
-  },
-  "expr:moneyOp@body": {
-    label: "operators over `Money` (`+ - * /`, a ratio, an ordering)",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      forEachContextExpr(ctx, ({ expr, source }) => {
-        if (expr.kind === "binary" && moneyOpPlan(expr))
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
-  },
-  "expr:moneyFold@body": {
-    label: "`Money.zero(c)` and a `.sum` over `Money`",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      forEachContextExpr(ctx, ({ expr, source }) => {
-        const zero = expr.kind === "call" && expr.moneyZero === true;
-        const sum = expr.kind === "method-call" && moneySumPlan(expr) !== undefined;
-        if (zero || sum) uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
-  },
-  "expr:snapshot@body": {
-    label: "`snapshot(x)` and `changes(a, b)`",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      forEachContextExpr(ctx, ({ expr, source }) => {
-        if (expr.kind === "call" && expr.stdlibSnapshot)
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
-  },
-  "expr:moneyDisplay@ui": {
-    label: "`Money(m)` over a built-in `Money`",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      forEachUiExpr(ui, ({ expr, source }) => {
-        if (expr.kind === "call" && moneyDisplayValue(expr))
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
-  },
-  "primitive:InstanceView@body": {
-    label: "`InstanceView`",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      forEachUiExpr(ui, ({ expr, source }) => {
-        if (expr.kind === "call" && expr.name === "InstanceView")
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
-  },
-  "gate:read@resource": {
-    label: "a read gate on a resource (`policy { read <resource> requires … }`)",
-    backend: (ctx, sys) => {
-      const resources = new Set(
-        sys.dataSources.filter((d) => d.contextName === ctx.name).map((d) => d.name),
-      );
-      return (ctx.policyReadGates ?? [])
-        .filter((g) => resources.has(g.aggregate))
-        .map((g) => ({
-          what: `context '${ctx.name}' (\`read ${g.aggregate} requires …\`)`,
-          source: `${ctx.name}/policy/read ${g.aggregate}`,
-          origin: g.origin,
-        }));
     },
   },
   "call:createAction@eventLog": {
@@ -958,6 +428,50 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: c.owner,
       })),
   },
+  "clause:isolation@commandHandler": {
+    label: "`isolation(<level>)`",
+    backend: (ctx) =>
+      (ctx.commandHandlers ?? [])
+        .filter((h) => h.isolation)
+        .map((h) => ({
+          what: `commandHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "decl:port@context": {
+    label: "a `port`",
+    backend: (ctx) =>
+      ctx.ports.map((p) => ({
+        what: `port '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/${p.name}`,
+      })),
+  },
+  "default:storedEvent@replay": {
+    label: "a default on a stored event's field",
+    backend: (ctx) => {
+      const stored = new Set(storedEventNames(ctx));
+      return ctx.events
+        .filter((e) => stored.has(e.name))
+        .flatMap((e) =>
+          e.fields
+            .filter((f) => f.default)
+            .map((f) => ({
+              what: `'${ctx.name}.${e.name}.${f.name}'`,
+              source: `${ctx.name}/${e.name}`,
+              origin: f.origin ?? e.origin,
+            })),
+        );
+    },
+  },
+  "effect:signOut@action": {
+    label: "the `signOut()` effect",
+    ui: (ui) =>
+      uiSignOutHosts(ui).map((h) => ({
+        what: `${h.where} (\`signOut()\`)`,
+        source: ui.name,
+        origin: h.origin,
+      })),
+  },
   "expr:existsCrossContext@query": {
     label: "an `exists` over another context's aggregate",
     backend: (ctx) =>
@@ -967,12 +481,421 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ...(x.origin ? { origin: x.origin } : {}),
       })),
   },
+  "expr:moneyDisplay@ui": {
+    label: "`Money(m)` over a built-in `Money`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && moneyDisplayValue(expr))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyFold@body": {
+    label: "`Money.zero(c)` and a `.sum` over `Money`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        const zero = expr.kind === "call" && expr.moneyZero === true;
+        const sum = expr.kind === "method-call" && moneySumPlan(expr) !== undefined;
+        if (zero || sum) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:moneyOp@body": {
+    label: "operators over `Money` (`+ - * /`, a ratio, an ordering)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "binary" && moneyOpPlan(expr))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:paramTerm@query": {
+    label: "a query condition that reads only parameters (`type == null`)",
+    backend: (ctx) => [
+      ...ctx.repositories.flatMap((r) =>
+        r.finds
+          .filter((f) => f.filter && hasParamTerm(f.filter))
+          .map((f) => ({ what: `find '${f.name}'`, source: `${ctx.name}/${r.name}.${f.name}` })),
+      ),
+      // A criterion passed to `all` / `find` reads as a retrieval.
+      ...ctx.retrievals
+        .filter((r) => hasParamTerm(r.where))
+        .map((r) => ({ what: `retrieval '${r.name}'`, source: `${ctx.name}/${r.name}` })),
+    ],
+  },
+  "expr:snapshot@body": {
+    label: "`snapshot(x)` and `changes(a, b)`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.stdlibSnapshot)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "gate:lifecycle@sentHandler": {
+    label: "a sent command whose handler creates or removes a row behind a `requires` gate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((s) => s.contexts);
+      const uses = new Map<string, ConstructUse>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const send of sendsIn(b.stmts)) {
+          const target = contexts.find((c) => c.name === send.context);
+          const handler = target && sentBody(target, send.record);
+          if (!target || !handler) continue;
+          let gated = false;
+          for (const st of handler.statements)
+            walkWorkflowStmtsDeep(st, (n) => {
+              if (n.kind === "factory-let" || n.kind === "repo-delete")
+                gated ||= callGates(n, target, "request").some(
+                  (g) =>
+                    !(
+                      g.expr.kind === "literal" &&
+                      g.expr.lit === "bool" &&
+                      g.expr.value === "true"
+                    ),
+                );
+            });
+          if (!gated) continue;
+          uses.set(handler.name, {
+            what: `handler '${target.name}.${handler.name}' (sent as '${send.record}')`,
+            source: `${target.name}/handler/${handler.name}`,
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
+  "gate:rateLimited@entry": {
+    label: "a `rateLimited` clause",
+    backend: (ctx) =>
+      [
+        ...ctx.commandHandlers,
+        ...(ctx.queryHandlers ?? []),
+        ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+        ...ctx.aggregates.flatMap((a) =>
+          a.operations.map((op) => ({ ...op, name: `${a.name}.${op.name}` })),
+        ),
+      ]
+        .filter((h) => h.rateLimit)
+        .map((h) => ({
+          what: `'${ctx.name}.${h.name}' (its \`rateLimited\` clause)`,
+          source: `${ctx.name}/${h.name.replace(".", "/")}`,
+        })),
+  },
+  "gate:read@resource": {
+    label: "a read gate on a resource (`policy { read <resource> requires … }`)",
+    backend: (ctx, sys) => {
+      const resources = new Set(
+        sys.dataSources.filter((d) => d.contextName === ctx.name).map((d) => d.name),
+      );
+      return (ctx.policyReadGates ?? [])
+        .filter((g) => resources.has(g.aggregate))
+        .map((g) => ({
+          what: `context '${ctx.name}' (\`read ${g.aggregate} requires …\`)`,
+          source: `${ctx.name}/policy/read ${g.aggregate}`,
+          origin: g.origin,
+        }));
+    },
+  },
+  "gate:requires@extern": {
+    label: "a `requires` gate on hand-written (`extern`) code",
+    backend: (ctx) => {
+      const gated = (statements: readonly { kind: string }[]) =>
+        statements.some((s) => s.kind === "requires");
+      const uses: ConstructUse[] = [];
+      for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+        if (!h.extern || !gated(h.statements)) continue;
+        uses.push({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        });
+      }
+      for (const a of ctx.aggregates) {
+        for (const op of a.operations) {
+          if (!op.extern || !gated(op.statements)) continue;
+          uses.push({
+            what: `extern operation '${a.name}.${op.name}'`,
+            source: `${ctx.name}/${a.name}.${op.name}`,
+            origin: op.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
+  "history:multiSchema@deployable": {
+    label: "audit or provenance history in more than one context schema of one deployable",
+    backend: (ctx, sys, d) => {
+      const hosted = new Set(d.contextNames);
+      const contexts = sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .filter((c) => hosted.has(c.name));
+      const uses: ConstructUse[] = [];
+      for (const kind of ["audit", "provenance"] as const) {
+        if (!keepsHistory(ctx, kind) || historySchemas(contexts, sys, kind).length < 2) continue;
+        uses.push({ what: `context '${ctx.name}' (its ${kind} history)`, source: ctx.name });
+      }
+      return uses;
+    },
+  },
+  "join:chained@projection": {
+    label: "a `join` keyed on an earlier join's row",
+    backend: (ctx) =>
+      ctx.projections.filter(chainsJoins).map((p) => ({
+        what: `projection '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/projection/${p.name}`,
+        origin: p.origin,
+      })),
+  },
+  "key:ignoringTenant@unique": {
+    label: "`unique (…) ignoring tenantOwned`",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        (a.uniqueKeys ?? [])
+          .filter((uk) => uk.ignoring !== undefined)
+          .map((uk) => ({
+            what: `'${ctx.name}.${a.name}' \`${uk.source}\``,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
+  },
+  "markup:frame@ui": {
+    label:
+      "`frame:`, `subframe:` and the `Frame` / `Subframe` / `Nav` / `NavSection` / `NavLink` primitives",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      if ((ui.frames ?? []).length > 0) {
+        uses.push({ what: `ui '${ui.name}' (its \`frame:\`)`, source: ui.name, origin: undefined });
+      }
+      if ((ui.subframes ?? []).length > 0) {
+        uses.push({
+          what: `ui '${ui.name}' (its \`subframe:\`)`,
+          source: ui.name,
+          origin: undefined,
+        });
+      }
+      const bodies = [
+        ...ui.pages.map((p) => ({ what: `page '${p.name}'`, body: p.body, origin: p.origin })),
+        ...ui.components.map((c) => ({
+          what: `component '${c.name}'`,
+          body: c.body,
+          origin: c.origin,
+        })),
+      ];
+      for (const b of bodies) {
+        const used = FRAME_PRIMITIVES.filter((name) => bodyUsesPrimitive(b.body, name));
+        if (used.length === 0) continue;
+        uses.push({
+          what: `${b.what} (${used.map((n) => `\`${n}\``).join(", ")})`,
+          source: ui.name,
+          origin: b.origin,
+        });
+      }
+      return uses;
+    },
+  },
+  "mask:projectionRow@projection": {
+    label: "`mask unless` on a projection column",
+    backend: (ctx) =>
+      ctx.projections
+        .filter((p) => projectionRowMasks(p).length > 0)
+        .map((p) => ({
+          what: `projection '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        })),
+  },
+  "match:okArm@ui": {
+    label: "an `Ok => …` arm on an operation that returns nothing",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "variant-match" && s.arms.some((a) => a.ok)) {
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: undefined });
+            }
+          });
+        }
+      });
+      return uses;
+    },
+  },
+  "member:hiddenField@row": {
+    label: "an `internal` or `secret` field of an event, a projection or a workflow's state",
+    backend: (ctx, sys) => hiddenRowFields(ctx, sys),
+  },
+  "member:hiddenField@valueObject": {
+    label: "an `internal` or `secret` value object field",
+    backend: (ctx) => hiddenValueObjectFields(ctx),
+    ui: (ui, sys, d) =>
+      sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .filter((ctx) => d.contextNames.includes(ctx.name))
+        .flatMap((ctx) =>
+          hiddenValueObjectFields(ctx).map((u) => ({
+            ...u,
+            what: `ui '${ui.name}' reading ${u.what}`,
+          })),
+        ),
+  },
+  "member:observe@aggregate": {
+    label: "an `observe` member",
+    backend: (ctx) =>
+      ctx.aggregates.filter(hasObservers).map((a) => ({
+        what: `aggregate '${a.name}'`,
+        source: `${ctx.name}/${a.name}`,
+        origin: a.origin,
+      })),
+  },
+  "member:observeRead@context": {
+    label: "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`)",
+    backend: (ctx) =>
+      declaredReadObservers(ctx)
+        .slice(0, 1)
+        .map(({ observer, aggregate }) => ({
+          what: aggregate ? `aggregate '${aggregate.name}'` : `context '${ctx.name}'`,
+          source: aggregate ? `${ctx.name}/${aggregate.name}` : ctx.name,
+          origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
+        })),
+  },
+  "name:keyword@member": {
+    label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
+    backend: (ctx) => keywordNamedMembers(ctx),
+  },
+  "param:inputOnly@create": {
+    label: "an input-only create param (named by no field, read by the create's body)",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        inputOnlyCreateParams(a).map((p) => ({
+          what: `'${ctx.name}.${a.name}.create' param '${p.name}'`,
+          source: `${ctx.name}/${a.name}`,
+          origin: a.origin,
+        })),
+      ),
+  },
+  "param:linkTenant@route": {
+    label:
+      "a link that names its tenant in the query (a tenant switcher's link to a link-only route)",
+    backend: (ctx, sys, d) => {
+      const linkOnly = new Set(
+        linkOnlyRoutes(sys.apis, [ctx], sys.subdomains).map((r) => `${r.api}.${r.operationId}`),
+      );
+      if (linkOnly.size === 0) return [];
+      const served = sys.deployables.filter((f) => f.name === d.name || f.targetName === d.name);
+      return served
+        .flatMap((f) => mountedUis(sys, f))
+        .filter(({ ui }) => orgSwitchCallsOf(ui).length > 0)
+        .flatMap(({ ui }) =>
+          pageCallsOf(ui, sys)
+            .filter((c) => linkOnly.has(`${c.api}.${c.operation}`))
+            .map((c) => ({
+              what: `ui '${ui.name}' (${c.site}, \`${c.api}.${c.operation}\`)`,
+              source: ui.name,
+              origin: undefined,
+            })),
+        );
+    },
+  },
+  "policy:levelWithoutTenant@context": {
+    label: "a level rule (`allow own`, `allow local … when` / `where`) on data with no tenant",
+    backend: (ctx) =>
+      [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
+        .filter((l) => {
+          const agg = ctx.aggregates.find((a) => a.name === l.aggregate);
+          return (
+            agg !== undefined &&
+            tenancySlot(agg) === undefined &&
+            (l.level === "own" ||
+              (l.level === "local" && (l.when !== undefined || l.where !== undefined)))
+          );
+        })
+        .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",
     backend: (ctx) =>
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")
         .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
+  },
+  "primitive:InstanceView@body": {
+    label: "`InstanceView`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "InstanceView")
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "primitive:OrgSwitch@body": {
+    label: "the `OrgSwitch` tenant switcher",
+    ui: (ui) =>
+      orgSwitchCallsOf(ui).map(() => ({
+        what: `ui '${ui.name}' (\`OrgSwitch\`)`,
+        source: ui.name,
+        origin: undefined,
+      })),
+  },
+  "read:eventStream@queryHandler": {
+    label: "an event-stream read (`<Repo>.events(id)`)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      for (const h of ctx.queryHandlers ?? []) {
+        if (readsEventStream(h))
+          uses.push({
+            what: `queryHandler '${ctx.name}.${h.name}'`,
+            source: `${ctx.name}/handler/${h.name}`,
+          });
+      }
+      return uses;
+    },
+  },
+  "read:historyActors@context": {
+    label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
+    backend: (ctx, sys) => {
+      const plan = historyActor(sys);
+      if (!plan?.membership) return [];
+      return ctx.aggregates
+        .filter((a) => resolvesHistoryActors(plan, ctx, a))
+        .map((a) => ({
+          what: `aggregate '${a.name}' (its history)`,
+          source: `${ctx.name}/${a.name}/history`,
+          origin: a.origin,
+        }));
+    },
+  },
+  "read:maskedSource@projection": {
+    label: "a projection over a masked aggregate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      return (ctx.projections ?? []).flatMap((p) =>
+        gatheredRead(p, ctx, { contexts }).some(
+          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
+        )
+          ? [
+              {
+                what: `projection '${ctx.name}.${p.name}'`,
+                source: `${ctx.name}/projection/${p.name}`,
+                origin: p.origin,
+              },
+            ]
+          : [],
+      );
+    },
   },
   "read:membershipRole@principal": {
     label: "a tenant membership (`currentUser.role` and the membership check on every request)",
@@ -992,6 +915,78 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "read:pagedHistory@queryHandler": {
+    label: "a paged history read (a queryHandler returning `AuditEntry paged`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && pagedRowRead(h)?.kind === "history-let")
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "read:pagedList@queryHandler": {
+    label:
+      "a paged instance or projection read (a `paged` queryHandler over `W.instances()` or `P.all()`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && returnedListRead(h))
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "read:producerPolicy@projection": {
+    label: "another context's read gate or a joined aggregate's masks",
+    backend: (ctx, sys, d) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      const subdomainOf = subdomainLookup(sys);
+      const uses: ConstructUse[] = [];
+      for (const p of ctx.projections ?? []) {
+        const read = gatheredRead(p, ctx, {
+          contexts,
+          subdomainOf,
+          deployment: { sys, dep: d },
+        });
+        const s = read.find(appliesProducerPolicy);
+        if (!s) continue;
+        uses.push({
+          what: `projection '${ctx.name}.${p.name}' (reading '${s.context}.${s.aggregate.name}')`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        });
+      }
+      return uses;
+    },
+  },
+  "read:queryProjection@queryHandler": {
+    label: "a query-time projection read in a queryHandler (`P.all()`, `P.get()`, `P(args).all()`)",
+    backend: (ctx, sys) => {
+      const uses: ConstructUse[] = [];
+      const contexts = sys.subdomains.flatMap((s) => s.contexts);
+      // A read a macro wrote is omitted from a frozen backend; a route the
+      // author wrote to one would have no handler there.
+      const authoredTo = new Set(
+        sys.apis.flatMap((api) =>
+          authoredRoutesToScaffoldedQueryReads(api, contexts).flatMap((r) => {
+            const routed = resolveRoute(r, contexts);
+            return routed?.routed.kind === "query"
+              ? [`${routed.context.name}.${routed.routed.handler.name}`]
+              : [];
+          }),
+        ),
+      );
+      for (const h of ctx.queryHandlers ?? []) {
+        if (!readsQueryProjection(h, ctx)) continue;
+        if (isScaffoldedQueryRead(h, ctx) && !authoredTo.has(`${ctx.name}.${h.name}`)) continue;
+        uses.push({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        });
+      }
+      return uses;
+    },
+  },
   "read:roleGrants@principal": {
     label:
       "a role's catalogue grants (`currentUser.permissions` read through `roles { r grants [ … ] }`)",
@@ -1005,34 +1000,491 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
-  "aggregate:accessRecord@context": {
-    label: "an access record (a reason for a switch outside the top org, and the record it writes)",
-    // The registry rung lets a caller switch into a foreign org, and every such
-    // switch writes the built-in `AccessRecord`, which only a live backend serves.
-    backend: (ctx, sys) => {
-      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
-      const registry = sys.tenancy?.registryName as string;
-      return [
-        {
-          what: `the registry rung on '${registry}' (it writes the built-in AccessRecord)`,
-          source: `${ctx.name}/${registry}`,
-          origin: ctx.aggregates.find((a) => a.name === registry)?.origin,
-        },
-      ];
+  "realtime:rowRuledNotice@channel": {
+    label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
+    backend: (ctx) => {
+      const carried = realtimeEventTypes(ctx);
+      return [...rowRuledEvents(ctx).keys()]
+        .filter((name) => carried.has(name))
+        .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
     },
   },
-  "read:historyActors@context": {
-    label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
+  "record:keylessInstance@workflow": {
+    label: "a workflow's `<W>Instance` record that leaves out the workflow's key",
+    backend: (ctx) =>
+      ctx.workflows.flatMap((wf) => {
+        const record = ctx.payloads.find(
+          (p) => p.kind === "response" && p.name === instanceRecordName(wf.name),
+        );
+        if (!record || !wf.correlationField) return [];
+        if (record.fields.some((f) => f.name === wf.correlationField)) return [];
+        return [
+          {
+            what: `response '${ctx.name}.${record.name}'`,
+            source: `${ctx.name}/${record.name}`,
+            origin: record.fields[0]?.origin,
+          },
+        ];
+      }),
+  },
+  "ref:unchecked@aggregate": {
+    label: "an `unchecked` reference",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        scopedReferences(a, ctx.aggregates)
+          .filter((r) => r.unchecked)
+          .map((r) => ({
+            what: `'${ctx.name}.${a.name}.${r.field}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
+  },
+  "registry:closable@deployable": {
+    label: "a `softDeletable` tenant registry (closing a tenant)",
+    backend: (ctx, sys, d) => {
+      const plan = closableRegistry(sys);
+      return plan && d.contextNames[0] === ctx.name && servesClosableTenancy(sys, d.contextNames)
+        ? [
+            {
+              what: `tenant registry '${plan.aggregate.name}' (\`is softDeletable\`)`,
+              source: `${plan.context.name}/${plan.aggregate.name}`,
+              origin: plan.aggregate.origin,
+            },
+          ]
+        : [];
+    },
+  },
+  "reply:route@api": {
+    label: "a route's `reply { … }` block",
+    backend: (ctx, sys, d) => {
+      const uses: ConstructUse[] = [];
+      for (const api of sys.apis) {
+        if (!d.serves.includes(api.name)) continue;
+        for (const r of api.routes) {
+          if (r.binding.kind !== "send" || r.binding.context !== ctx.name) continue;
+          if (r.binding.reply.length === 0) continue;
+          uses.push({
+            what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+            source: api.name,
+            origin: r.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
+  "result:branchReturn@entry": {
+    label: "a body that answers from the branches of its last statement",
+    backend: (ctx) => [
+      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => h.branchAnswer)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+      ...ctx.workflows
+        .filter((wf) => wf.creates.some((c) => c.branchAnswer))
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/workflow/${wf.name}`,
+        })),
+    ],
+  },
+  "result:declaredError@externHandler": {
+    label: "a declared error (`T or E`) on a hand-written (`extern`) handler",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => h.extern && entryResult(h) !== undefined)
+        .map((h) => ({
+          what: `extern handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "result:multiSuccess@handler": {
+    label: "a handler answering a union with more than one non-`error` variant",
+    backend: (ctx) =>
+      [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => {
+          const t = h.returnType;
+          if (t?.kind !== "union") return false;
+          const successes = t.variants.filter(
+            (v) => !(v.kind === "entity" && v.declKind === "error"),
+          );
+          return successes.length > 1;
+        })
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "result:nestedMatch@return": {
+    label: "a returned `match` with a `match` or a union-typed value in an arm",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts") return;
+        let nested = false;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "return" && s.armVariants?.some((v) => v.arms)) nested = true;
+          });
+        }
+        if (nested) {
+          const kind = b.kind === "domain-service" ? "domain service" : "operation";
+          uses.push({
+            what: `${kind} '${b.source.replaceAll("/", ".")}'`,
+            source: b.source,
+          });
+        }
+      });
+      const entries: [string, string, EntryResult | undefined][] = [
+        ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+          .filter((h) => !h.extern)
+          .map((h): [string, string, EntryResult | undefined] => [
+            "handler",
+            h.name,
+            entryResult(h),
+          ]),
+        ...ctx.workflows.map((wf): [string, string, EntryResult | undefined] => [
+          "workflow",
+          wf.name,
+          commandCreateEntryResult(wf),
+        ]),
+      ];
+      for (const [kind, name, er] of entries) {
+        if (!er?.leaves.some((l) => l.nested)) continue;
+        uses.push({ what: `${kind} '${ctx.name}.${name}'`, source: `${ctx.name}/${kind}/${name}` });
+      }
+      return uses;
+    },
+  },
+  "result:perArmMatch@entry": {
+    label: "an answered `match` whose arms yield different variants of a `T or E` result",
+    backend: (ctx) => [
+      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+        .filter((h) => !h.extern && perArm(entryResult(h)))
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+      ...ctx.workflows
+        .filter((wf) => perArm(commandCreateEntryResult(wf)))
+        .map((wf) => ({
+          what: `workflow '${ctx.name}.${wf.name}'`,
+          source: `${ctx.name}/workflow/${wf.name}`,
+        })),
+    ],
+  },
+  "route:namedStart@workflow": {
+    label: "a named command `create` beside the workflow's own start",
+    backend: (ctx) =>
+      (ctx.workflows ?? []).flatMap((wf) => {
+        const named = commandStarts(wf).flatMap((s) => (s.beside ? [s.beside] : []));
+        return named.length === 0
+          ? []
+          : [
+              {
+                what: `workflow '${wf.name}' (create ${quoted(named)})`,
+                source: `${ctx.name}/${wf.name}`,
+                origin: wf.origin,
+              },
+            ];
+      }),
+  },
+  "route:workflowStart@api": {
+    label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
+    backend: (ctx, sys, d) =>
+      sys.apis
+        .filter((api) => d.serves.includes(api.name))
+        .flatMap((api) =>
+          api.routes.flatMap((route) => {
+            const start = routeContext(route) === ctx.name ? routedStart(route, ctx) : undefined;
+            return start
+              ? [
+                  {
+                    what: `route '${route.method} ${route.path}' of api '${api.name}' (starts '${start.workflow.name}')`,
+                    source: `${sys.name}/${api.name}`,
+                  },
+                ]
+              : [];
+          }),
+        ),
+  },
+  "send:query@handler": {
+    label: "a query sent from a command or query handler",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        if (b.kind !== "command-handler" && b.kind !== "query-handler") return;
+        if (sendsIn(b.stmts).length === 0) return;
+        uses.push({
+          what: `handler '${ctx.name}.${b.decl.name}' (its \`send\`)`,
+          source: `${ctx.name}/${b.decl.name}`,
+          origin: b.decl.origin,
+        });
+      });
+      return uses;
+    },
+  },
+  "send:workflowStart@workflow": {
+    label: "a `send` that starts a workflow (a record a workflow `create` catches)",
     backend: (ctx, sys) => {
-      const plan = historyActor(sys);
-      if (!plan?.membership) return [];
-      return ctx.aggregates
-        .filter((a) => resolvesHistoryActors(plan, ctx, a))
-        .map((a) => ({
-          what: `aggregate '${a.name}' (its history)`,
-          source: `${ctx.name}/${a.name}/history`,
-          origin: a.origin,
-        }));
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      const uses: ConstructUse[] = [];
+      for (const wf of ctx.workflows) {
+        const bodies = [
+          ...wf.creates.map((c) => c.statements),
+          ...wf.subscriptions.map((o) => o.statements),
+        ];
+        for (const send of bodies.flatMap((b) => sendsIn(b))) {
+          const target = contexts.find((c) => c.name === send.context);
+          const start = target && workflowStartFor(target, send.record);
+          if (!start) continue;
+          uses.push({
+            what: `workflow '${ctx.name}.${wf.name}' (\`send ${send.record}\` starts '${start.workflow.name}')`,
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
+  "stmt:advance@e2e": {
+    label: "`advance` in a test (the test clock)",
+    // The rows run per context; a test belongs to the deployable, so it is
+    // reported with its first context only.
+    backend: (ctx, sys, d) =>
+      ctx.name !== d.contextNames[0]
+        ? []
+        : movingTests(sys)
+            .filter((t) => t.deployableName === d.name)
+            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "stmt:earlyFail@entry": {
+    label: "a `fail` before a body's last statement",
+    backend: (ctx) => {
+      const uses = new Map<string, { what: string; source: string }>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "fail") return;
+            const owner = b.workflow ? "workflow" : "handler";
+            const name = entryName(b);
+            const source = `${ctx.name}/${owner}/${name}`;
+            uses.set(source, { what: `${owner} '${ctx.name}.${name}'`, source });
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
+  "stmt:ignoring@create": {
+    label: "`ignoring` on a create",
+    backend: (ctx) => {
+      const uses = new Map<string, ConstructUse>();
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "factory-let" || !ignoresStamps(st)) return;
+            uses.set(b.source, { what: `'${entryName(b)}'`, source: b.source });
+          });
+        }
+      });
+      return [...uses.values()];
+    },
+  },
+  "stmt:patch@operationBody": {
+    label:
+      "`n.patch(cmd)`, an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind === "command-handler" && b.form === "workflow") {
+          const name = `${ctx.name}.${b.decl.name}`;
+          const source = `${ctx.name}/${b.decl.name}`;
+          for (const top of b.stmts) {
+            walkWorkflowStmtsDeep(top, (st) => {
+              if (st.kind !== "op-call") return;
+              const patched = mergePatchArgs(ctx, st);
+              if (!patched) return;
+              // The frozen request schemas know presence only for the request
+              // a scaffold writes, with every parameter in it.
+              const record = ctx.payloads.find((p) => p.name === patched[0]?.record);
+              const slot = record ? requestSlotOf(ctx, record) : undefined;
+              const own = slot?.kind === "operation" && slot.operation?.name === st.op;
+              if (own && !patched.some((a) => a.unsent)) return;
+              // A private patch operation is the author's `n.patch(cmd)`.
+              const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
+              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
+            });
+          }
+        }
+        if (b.kind === "operation" && b.form === "stmts" && b.decl.patch && b.aggregate) {
+          const onlyPatches = b.stmts.every(
+            (s) =>
+              s.kind === "requires" ||
+              (s.kind === "assign" &&
+                s.value.kind === "ref" &&
+                s.value.refKind === "param" &&
+                s.target.segments.length === 1 &&
+                s.target.segments[0] === s.value.name),
+          );
+          if (onlyPatches) return;
+          uses.push({
+            what: `'${ctx.name}.${b.aggregate.name}.update'`,
+            source: `${ctx.name}/${b.aggregate.name}`,
+            origin: b.aggregate.origin,
+          });
+        }
+      });
+      return uses;
+    },
+  },
+  "stmt:settle@e2e": {
+    label: "`settle` / `fail send` in a test (the delivery hooks)",
+    backend: (ctx, sys, d) =>
+      ctx.name !== d.contextNames[0]
+        ? []
+        : deliveryTests(sys)
+            .filter((t) => t.deployableName === d.name)
+            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "stmt:withTenant@operation": {
+    label: "events an operation raises in another tenant",
+    backend: (ctx, sys) =>
+      ctx.aggregates.flatMap((agg) =>
+        agg.operations
+          .filter((op) => operationCrossOrgEmits(sys, op.statements).size > 0)
+          .map((op) => ({
+            what: `operation '${agg.name}.${op.name}'`,
+            source: `${ctx.name}/${agg.name}.${op.name}`,
+            origin: op.origin ?? agg.origin,
+          })),
+      ),
+  },
+  "stmt:withTenant@workflow": {
+    label: "`with` blocks",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      const bodies = [
+        ...(ctx.workflows ?? []).flatMap((wf) => [
+          ...wf.creates.map((c) => ({
+            what: `workflow '${wf.name}'`,
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: c.statements,
+          })),
+          ...(wf.subscriptions ?? []).map((on) => ({
+            what: `workflow '${wf.name}'`,
+            source: `${ctx.name}/${wf.name}`,
+            origin: wf.origin,
+            s: on.statements,
+          })),
+        ]),
+        ...(ctx.commandHandlers ?? []).map((h) => ({
+          what: `commandHandler '${h.name}'`,
+          source: `${ctx.name}/${h.name}`,
+          origin: undefined,
+          s: h.statements,
+        })),
+      ];
+      for (const b of bodies) {
+        for (const top of b.s) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "with-tenant" || st.kind === "with-user")
+              uses.push({ what: b.what, source: b.source, origin: b.origin });
+          });
+        }
+      }
+      return uses;
+    },
+  },
+  "storage:severalDatabases@deployable": {
+    label: "a deployable that keeps state in more than one Postgres database",
+    backend: (ctx, sys, d) => {
+      const own = contextDatabase(sys, d, ctx.name);
+      return databasesOf(sys, d).length < 2 || !own || own.primary
+        ? []
+        : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
+    },
+  },
+  "tenancy:several@system": {
+    label: "several tenancies in one system",
+    system: (sys) =>
+      sys.tenancies.length < 2
+        ? []
+        : [
+            {
+              what: `system '${sys.name}' (${sys.tenancies.map((t) => `\`tenancy using ${t.registryName}\``).join(", ")})`,
+              source: sys.name,
+            },
+          ],
+  },
+  "tenant:namedSource@deployable": {
+    label: "a `tenant: header` or `tenant: path` source",
+    backend: (ctx, _sys, d) =>
+      d.tenant && d.tenant.kind !== "claim" && d.contextNames[0] === ctx.name
+        ? [
+            {
+              what: `deployable '${d.name}' (\`tenant: ${d.tenant.kind} "${d.tenant.name}"\`)`,
+              source: d.name,
+            },
+          ]
+        : [],
+  },
+  "type:bytes@record": {
+    label: "a `bytes(max: N)` field",
+    backend: (ctx) =>
+      ctx.payloads
+        .filter((p) => p.fields.some((f) => bytesType(f.type) !== undefined))
+        .map((p) => ({
+          what: `${p.kind} '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/${p.kind}/${p.name}`,
+        })),
+  },
+  "type:structuralRecord@body": {
+    label: "a record answered where another record with the same fields is named",
+    backend: (ctx) =>
+      structuralCrossings(ctx).map((c) => ({
+        what: `handler '${c.site}' (answering '${c.from}' for '${c.to}')`,
+        source: `${ctx.name}/${c.site}`,
+      })),
+  },
+  "ui:readModelNotice@ui": {
+    label: "`on <Projection>.updated(k)`",
+    // The notice is the backend's to send, so a live ui on a frozen backend
+    // would never hear it.
+    backend: (ctx, sys) => {
+      const listened = new Set(
+        sys.uis.flatMap((u) => (u.readModelListeners ?? []).map((n) => n.source)),
+      );
+      return ctx.projections
+        .filter((p) => listened.has(p.name))
+        .map((p) => ({ what: `'${ctx.name}.${p.name}'`, source: `${ctx.name}/${p.name}` }));
+    },
+    ui: (ui) =>
+      (ui.readModelListeners ?? []).map((n) => ({
+        what: `ui '${ui.name}' (\`on ${n.source}.updated\`)`,
+        source: ui.name,
+        origin: undefined,
+      })),
+  },
+  "verb:stats@queue": {
+    label: "a queue's `stats()`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind !== "call" || expr.callKind !== "resource-op") return;
+        if (expr.resourceOp?.resourceKind !== "queue" || expr.resourceOp.verb !== QUEUE_STATS_VERB)
+          return;
+        uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
     },
   },
 };
@@ -1055,15 +1507,6 @@ function liveBackends(): string {
   return backendPlatformNames()
     .filter((p) => factsFor(p)?.frozen === false)
     .join(", ");
-}
-
-/** The frozen target a ui renders through, or `undefined` when it is live:
- *  its framework, else its built-in design pack. */
-function frozenUiTarget(fw: string, d: DeployableIR): string | undefined {
-  if (frameworkFacts(fw)?.frozen) return `ui framework ${fw}`;
-  const family = d.design ? parseBuiltinDesignRef(d.design)?.family : undefined;
-  if (family && PACK_FAMILY_FACTS[family]?.frozen) return `design pack ${family}`;
-  return undefined;
 }
 
 function refuse(
@@ -1089,6 +1532,51 @@ function refuse(
   });
 }
 
+/** Refuse, on every frozen target `sys` declares, the constructs that are facts
+ *  of the whole system. */
+export function validateFrozenSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const backends = new Set(backendPlatformNames());
+  for (const row of Object.values(POST_FREEZE_ROWS)) {
+    const uses = row.system?.(sys) ?? [];
+    if (uses.length === 0) continue;
+    for (const d of sys.deployables) {
+      const backend = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
+      const ui = mountedUis(sys, d)
+        .map(({ fw }) => frozenUiTarget(fw, d))
+        .find((t) => t !== undefined);
+      if (!backend && ui === undefined) continue;
+      for (const use of uses)
+        if (backend) refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
+        else refuse(diags, row, use, d, ui!, liveUiTargets());
+    }
+  }
+}
+
+/** A frozen backend hosting a change-audited aggregate records less than the
+ *  capability promises; say so. */
+function warnPublicOnlyAudit(
+  diags: LoomDiagnostic[],
+  d: DeployableIR,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+): void {
+  for (const ctxName of d.contextNames) {
+    for (const agg of ctxByName.get(ctxName)?.aggregates ?? []) {
+      if (agg.builtin || !isChangeAudited(agg)) continue;
+      diags.push({
+        severity: "warning",
+        code: "loom.observe-frozen-public-only",
+        message: diagMessage("loom.observe-frozen-public-only", {
+          aggregate: agg.name,
+          deployable: d.name,
+          platform: d.platform,
+        }),
+        source: `${ctxName}/${agg.name}`,
+        origin: agg.origin,
+      });
+    }
+  }
+}
+
 /** Refuse every use of a post-freeze construct on a frozen target.  `rows`
  *  defaults to the shipped list; a test passes its own. */
 export function validateFrozenTargets(
@@ -1103,12 +1591,22 @@ export function validateFrozenTargets(
   const backends = new Set(backendPlatformNames());
   // A frozen backend emits neither the routes `routes` wrote nor the
   // handlers `handlers` wrote, so neither is judged on it.
-  const frozenSys: SystemIR = { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
+  // A check that reads the whole system sees the same lowered view as its
+  // context does (which audit tables exist, and in which schemas).
+  const frozenSys: SystemIR = {
+    ...sys,
+    apis: sys.apis.map(withScaffoldedApiDerived),
+    subdomains: sys.subdomains.map((s) => ({
+      ...s,
+      contexts: s.contexts.map(withChangeAuditAsAudited),
+    })),
+  };
   for (const d of sys.deployables) {
     // A frontend inherits its target backend's `moduleNames` but renders no
     // handler body: its backend half is judged on the host that serves it.
     const backendFrozen = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
     const uis = mountedUis(sys, d);
+    if (backendFrozen) warnPublicOnlyAudit(diags, d, ctxByName);
     for (const construct of constructs) {
       const row = rows[construct];
       if (!row) continue;
@@ -1116,7 +1614,11 @@ export function validateFrozenTargets(
         for (const ctxName of d.contextNames) {
           const ctx = ctxByName.get(ctxName);
           if (!ctx) continue;
-          for (const use of row.backend(withoutScaffoldedHandlers(ctx, sys.apis), frozenSys, d)) {
+          for (const use of row.backend(
+            withChangeAuditAsAudited(withoutScaffoldedHandlers(ctx, sys.apis)),
+            frozenSys,
+            d,
+          )) {
             refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
           }
         }
@@ -1125,7 +1627,7 @@ export function validateFrozenTargets(
         for (const { ui, fw } of uis) {
           const target = frozenUiTarget(fw, d);
           if (target === undefined) continue;
-          for (const use of row.ui(ui, sys)) refuse(diags, row, use, d, target, liveUiTargets());
+          for (const use of row.ui(ui, sys, d)) refuse(diags, row, use, d, target, liveUiTargets());
         }
       }
     }

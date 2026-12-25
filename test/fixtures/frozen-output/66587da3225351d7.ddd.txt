@@ -1,9 +1,9 @@
 
   system S {
     capability softDeletable2 { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       criterion AnyCode() of Secret = this.code != ""
-      aggregate Secret is softDeletable2 { code: string }
+      aggregate Secret is softDeletable2, optimisticallyConcurrent { code: string }
       criterion AllIgnoring(c: string) of Secret = this.code == c
       criterion Normal(c: string) of Secret = this.code == c
       workflow Sweep {

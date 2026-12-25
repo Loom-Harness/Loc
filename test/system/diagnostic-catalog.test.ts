@@ -75,6 +75,8 @@ function catalogedSources(): string[] {
   // The macro-synthesised attribution (`loom.macro-synthesised`) wraps another
   // check's message when the diagnostic is built, not at a coded site.
   out.push(path.join("src", "language", "ddd-document-validator.ts"));
+  // A dropped spelling's message is put on the parse error it replaces.
+  out.push(path.join("src", "language", "removed-spellings.ts"));
   out.push(path.join("src", "macros", "expander.ts"));
   // A stdlib macro's `warn(...)` text (`loom.scaffold-name-taken`) renders from
   // the catalog at the macro, not from the expander.
@@ -107,6 +109,9 @@ function catalogedSources(): string[] {
   // (`loom.import-not-found`), attached to the importing document after the
   // build: an LSP diagnostic literal, so only the orphan check applies.
   out.push(path.join("src", "language", "project-loader.ts"));
+  // The source-only parse refuses an `import` it cannot follow
+  // (`loom.import-unread`).
+  out.push(path.join("src", "language", "shared-services.ts"));
   // The same shape, one packet later (Wave C1 packet 1d-ii): the §18 emitter
   // sentinels that turned out to be UNREACHABLE on a validated model are kept
   // as internal FLOORS — a `throw new Error(diagMessage("loom.…#…-invariant"))`
@@ -736,7 +741,7 @@ describe("uncoded diagnostic sites — none, and none may return (M-T9.56)", () 
         "diagMessage(...) as the message, attach `code:` in the accept() options, add a " +
         "docs anchor in the matching src/diagnostics/code-docs/<family>.ts (or a row in " +
         "diagnostic-docs-undocumented.ts, which raises its own pinned length), and give " +
-        "the code a FIRING_FIXTURES entry in diagnostic-firing-census.test.ts.\n\n" +
+        "the code a firing fixture: test/system/diagnostic-firing-fixtures/<code>.ddd.txt.\n\n" +
         offenders.join("\n"),
     ).toEqual([]);
   });

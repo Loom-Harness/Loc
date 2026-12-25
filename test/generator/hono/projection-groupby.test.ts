@@ -59,7 +59,7 @@ const GATED = `
     user { id: string role: string }
     subdomain D { context C has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order { status: OrderStatus  total: money }
+      aggregate Order is optimisticallyConcurrent { status: OrderStatus  total: money }
       projection AdminSalesByStatus requires currentUser.role == admin {
         status: OrderStatus
         orders: int
@@ -88,6 +88,6 @@ describe("hono grouped aggregation `requires` gate", () => {
     expect(p).toContain(".groupBy(schema.orders.status)");
     expect(
       routes.indexOf('throw new ForbiddenError("Forbidden: projection AdminSalesByStatus'),
-    ).toBeLessThan(routes.indexOf("await readQueryAdminSalesByStatus("));
+    ).toBeLessThan(routes.indexOf("await readQueryAdminSalesByStatusPage("));
   });
 });

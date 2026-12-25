@@ -5,8 +5,8 @@ system S {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID")
     audience: "my-api" }
   }
-  subdomain M { context C {
-    aggregate Doc has crud { title: string }
+  subdomain M { context C has handlers {
+    aggregate Doc is optimisticallyConcurrent, has crud { title: string }
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }

@@ -70,8 +70,8 @@ describe("natural-key reads — accepted", () => {
   it("a key the aggregate inherits from its base", async () => {
     const src = `
       system S { subdomain M { context C {
-        abstract aggregate Item { sku: string  unique (sku) }
-        aggregate Book extends Item has crud { title: string  operation retitle(t: string) { title := t } }
+        abstract aggregate Item is optimisticallyConcurrent { sku: string  unique (sku) }
+        aggregate Book extends Item is optimisticallyConcurrent, has crud { title: string  operation retitle(t: string) { title := t } }
         command RetitleBook { id: Book id  t: string }
         commandHandler RetitleBook(cmd: RetitleBook) {
           let o = Book.get(cmd.id)
@@ -142,14 +142,14 @@ const tenantModel = (body: string) => `
     subdomain M {
       tenancy using Organization
       context C {
-        aggregate Invoice is tenantOwned has crud {
+        aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
           number: string  amountDue: int
           unique (tenantId, number)
           operation pay() { amountDue := 0 }
         }
         workflow w { create(n: string) { ${body} } }
       }
-      context A { aggregate Organization has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
+      context A { aggregate Organization is optimisticallyConcurrent, has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
   }`;
 

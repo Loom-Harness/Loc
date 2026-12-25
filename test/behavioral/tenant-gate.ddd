@@ -1,5 +1,5 @@
-// The org switch gate on EVERY way into a deployable whose request only names its
-// org, in a system with no membership (tenant-gate.mjs).  One route of each
+// The tenant switch gate on EVERY way into a deployable whose request only names its
+// tenant, in a system with no membership (tenant-gate.mjs).  One route of each
 // family: aggregate reads and writes, an event-sourced aggregate with its event
 // route, a history route, a workflow, a folded projection, a file upload and
 // download, and the realtime stream.  Only the registry rung admits a caller.
@@ -10,8 +10,8 @@ system TenantGate {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note audited is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is changeAudited, tenantOwned, optimisticallyConcurrent has crud {
         text: string
         attachment: File?
         operation touch() { emit NoteTouched { note: id } }
@@ -25,7 +25,7 @@ system TenantGate {
       }
       workflow Jot {
         create(text: string) {
-          send CreateNoteCommand { text: text }
+          send CreateNote { text: text }
         }
       }
 
@@ -40,6 +40,7 @@ system TenantGate {
         allow write on Org when currentUser.role == support
         write Org requires currentUser.role == support
         read AccessRecord requires currentUser.role == support
+        read AuditEntry requires currentUser.id != ""
       }
     }
   }

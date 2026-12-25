@@ -27,6 +27,7 @@ export {
 export { renderMikroEventSourcedRepository } from "./mikroorm-event-sourced.js";
 export {
   MIKRO_INTRINSIC_SQL,
+  mikroFilterSymbols,
   whereToMikroFilter,
 } from "./mikroorm-filter.js";
 export { renderMikroRepository } from "./mikroorm-relational.js";

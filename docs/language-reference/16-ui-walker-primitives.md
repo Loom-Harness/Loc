@@ -10,6 +10,8 @@ Every output block below is **real generated output** from one fixture — the p
 
 A page `body:` is one primitive call whose children are nested primitive calls. The shared walker (`walkBody`, `src/generator/_walker/walker-core.ts`) recurses the body `ExprIR`; for each `call` it looks the name up in `WALKER_PRIMITIVES` and invokes the renderer through the active `WalkerTarget`. All **seven** targets ride that one core — `react`, `vue`, `svelte`, `angular` (`src/generator/<fw>/walker/*-target.ts`), `feliz` (`feliz-target.ts`, emits F#), `flutter` (`flutter-target.ts`, emits Dart) and Phoenix LiveView (`src/generator/elixir/heex-target.ts`, emits HEEx). LiveView's differences are seams, not a second walker: its expressions render as Elixir (`@x` in a template, `socket.assigns.x` in a handler), its handlers hoist to `handle_event/3` clauses, and the primitives that bind a changeset or load an assign (the forms, `Table`, `FileUpload`, `Modal`, `Chart`, `IdLink`, …) render whole through the target's overrides.
 
+A primitive may use the app's own infrastructure routes (`FileUpload` uploads through the files route). A call you write in a page on React with the shadcn pack resolves only against declared api operations (`loom.api-call-unknown-operation`).
+
 - **Layout / display / formatter / input** primitives render the same *tree* everywhere; only the host markup and pack vocabulary differ.
 - **`match`, `For`, `QueryView`** are control flow, and here the frameworks genuinely diverge — React renders markup-valued expressions (`cond ? <A/> : <B/>`, `.map`), Vue/Svelte/Angular/HEEx emit block control flow (`<template v-if>`, `{#if}`, `@if`, `<%= cond do %>`), Flutter a Dart `switch` / spread.
 
@@ -57,7 +59,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `FileLink` | 1 — value | `value` | `<a href download>` over a `File` value |
 | Formatters | `ProvenanceInfo` | 1 — record | `of`, `field` | "?" disclosure over a `provenanced` field |
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
-| Data | `QueryView` | 0 | `of`, `loading`, `error`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
+| Data | `QueryView` | 0 | `of`, `loading`, `error`, `forbidden`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
 | Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
 | Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
@@ -140,7 +142,7 @@ Every user-visible literal is wrapped in the generated `t(key, default)` shim (t
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/layout_demo.tsx — Mantine
+// src/pages/layout-demo.tsx — Mantine
 const [editing, setEditing] = useState<boolean>(false);
 const [draftName, setDraftName] = useState<string>("");
 return (
@@ -229,7 +231,7 @@ body: Stack {
   Section { Heading { "Typography", level: 2 }, Text { "Plain text" }, id: "typography" },
   Paper { Alert { "Saved.", title: "Done", color: "green" }, padding: "md" },
   Sticky { Toolbar { Button { "Save", variant: "primary" }, label: "Actions" }, top: 0 },
-  Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Display" } },
+  Breadcrumbs { Anchor { "Home", to: Home() }, Text { "Display" } },
   Tabs {
     Tab { "Overview", Text { "Overview body" } },
     Tab { "Details", Text { "Details body" } }
@@ -286,11 +288,11 @@ body: Stack {
   <div>{{ t("page.Display.text.oz7oad", "Display") }}</div>
 </nav>
 <div>
-  <v-tabs v-model="__loomTab">
+  <v-tabs v-model="activeTab">
     <v-tab value="overview">{{ t("page.Display.tabLabel.thnxru", "Overview") }}</v-tab>
     <v-tab value="details">{{ t("page.Display.tabLabel.43f6md", "Details") }}</v-tab>
   </v-tabs>
-  <v-tabs-window v-model="__loomTab">
+  <v-tabs-window v-model="activeTab">
     <v-tabs-window-item value="overview"><div>{{ t("page.Display.text.iuvnky", "Overview body") }}</div></v-tabs-window-item>
     <v-tabs-window-item value="details"><div>{{ t("page.Display.text.sbdi7r", "Details body") }}</div></v-tabs-window-item>
   </v-tabs-window>
@@ -383,7 +385,7 @@ Stack {
   Heading { "Typography", level: 2 },
   Text { "Plain text" }, Bold { "Bold text" }, Italic { "Italic text" }, InlineCode { "ddd generate system" },
   Badge { "Beta" },
-  Anchor { "Loom docs", to: "/docs" },
+  Anchor { "Loom docs", to: "https://loom.example/docs" },
   Empty { "Nothing here yet." },
   Skeleton { count: 3 },
   Loader { size: "sm" },
@@ -473,7 +475,7 @@ Icon(Icons.circle, size: 20.0, semanticLabel: t('page.Display.iconLabel.jnn2zp',
 Image.network("/logo.png", semanticLabel: "Acme logo"),
 ```
 
-`Anchor { to: }` is a **router link** on every frontend (`RouterLink` / `router-link` / `[routerLink]` / `pushNamed`) — give it an in-app path; an external URL belongs in a `menu` link (`link "Docs" -> "https://…"`, [15](15-ui-pages-structure.md)). `Icon` is decorative (`aria-hidden`) unless `label:` names it, which turns it into a `role="img"` and makes the label a translated slot.
+`Anchor { to: }` is a **router link** on every frontend (`RouterLink` / `router-link` / `[routerLink]` / `pushNamed`). It takes a page reference (`Orders.List()`), an in-page anchor (`"#top"`) or an absolute URL (`"https://…"`); an in-app path string is refused, so name the page. `Icon` is decorative (`aria-hidden`) unless `label:` names it, which turns it into a `role="img"` and makes the label a translated slot.
 
 ### A text slot renders a scalar, not a value object
 
@@ -521,6 +523,7 @@ const getShipInstance = useGetShipInstance(id);
 - The instance is read once; there is no polling. While it loads the view shows a skeleton. A read that fails (not found and forbidden included) shows one message, as a `QueryView` `error:` arm does.
 - `testid:` replaces the default `<workflow>-instance`; each row's is that id plus `-<field>`.
 - `of:` naming anything but a read of one workflow instance is `loom.ui-instance-view-of`.
+- The scaffolded instance page is this view on a ui that reads through an api.
 - It renders on React with the `shadcn` pack. Every other frontend and design pack refuses it (`loom.target-frozen-unsupported`).
 
 ## Formatters — `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline`
@@ -580,21 +583,24 @@ Html.span [ prop.className "tabular-nums"; prop.text ("EUR" + " " + string ("12.
 <span class="badge badge-enum">Public</span>
 ```
 
-Flutter follows the same verbatim contract (`LoomMoney.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
+Flutter follows the same verbatim contract (`Money.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
+
+`Money { m }` over a `Money` value shows `m.amount` prefixed with the code `m.currency` (`format: "locale"` uses `m.currency` too), and a dash when the value is absent. Frozen targets refuse it (`loom.target-frozen-unsupported`).
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
-When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `LoomRefLabel` (`src/lib/ref-label.tsx` on React, `LoomRefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `LoomRefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
+When the linked aggregate ships a `display` (a `derived display` or a plain `display` field) and the id is a **reference** rather than the row's own `id`, the link text is that record's `display` instead of the short id. The label is read by a small per-cell child — `RefLabel` (`src/lib/ref-label.tsx` on React, `RefLabel.vue` / `.svelte`, the `app-ref-label` standalone component on Angular, a `RefLabel` module in `App.fs` on Feliz, `lib/ref_label.dart` on Flutter) — so the hook runs inside the child, never once per row in the page, and the framework's query cache issues **one** `GET /<plural>/{id}` per distinct id. The short id stays as the fallback while loading, on error, and when `display` is empty; the link target is unchanged.
 
 ```ddd
 aggregate Project has crud { name: string  derived display: string = name }
 aggregate Task has crud { title: string  project: Project id }
-ui WebApp has scaffold(subdomains: [Core]) { }
+api CoreApi has routes(of: Core)
+ui WebApp has pages(of: [CoreApi]), home { }
 ```
 
 ```tsx
-// web_app/src/pages/tasks/list.tsx (React, mantine)
-<RouterLink to={`/projects/${ row.project }`}><LoomRefLabel path="/projects/" id={ row.project }><IdValue id={ row.project } /></LoomRefLabel></RouterLink>
+// web/src/pages/task/list.tsx (React, shadcn)
+<RouterLink to={`/project/${ row.project }`}><RefLabel path="/project/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 
 `FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size }`), null-guarded for `File?`:
@@ -609,8 +615,8 @@ page Doc(id: Attachment id) {
 
 ```tsx
 // react
-{attachmentById.data.attachment ? (
-  <a href={attachmentById.data.attachment.url} download>{attachmentById.data.attachment.key}</a>
+{attachment.data.attachment ? (
+  <a href={attachment.data.attachment.url} download>{attachment.data.attachment.key}</a>
 ) : <span>—</span>}
 ```
 
@@ -626,15 +632,15 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
 ```
 
 ```tsx
-// react — pages/product_detail.tsx
-<Text>{productById.data.stock.value}</Text>
-{productById.data.stock.lineage != null ? (
+// react — pages/product-detail.tsx
+<Text>{product.data.stock.value}</Text>
+{product.data.stock.lineage != null ? (
   <details className="app-provenance">
     <summary aria-label="How this value was computed">?</summary>
     <dl className="app-provenance-tree">
-      <div><dt>Rule</dt><dd><code>{productById.data.stock.lineage.snapshotId}</code></dd></div>
-      <div><dt>Value</dt><dd>{String(productById.data.stock.lineage.computedValue)}</dd></div>
-      {productById.data.stock.lineage.inputs.map((inp) => (
+      <div><dt>Rule</dt><dd><code>{product.data.stock.lineage.snapshotId}</code></dd></div>
+      <div><dt>Value</dt><dd>{String(product.data.stock.lineage.computedValue)}</dd></div>
+      {product.data.stock.lineage.inputs.map((inp) => (
         <div key={inp.path}><dt>{inp.path}</dt><dd>{String(inp.value)}</dd></div>
       ))}
     </dl>
@@ -652,7 +658,7 @@ Group { Text { p.stock }, ProvenanceInfo { of: p, field: "stock" } }
       …
 ```
 
-`Timeline { of: entries }` renders an `audited` aggregate's history — the `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section:
+`Timeline { of: entries }` renders a change-audited aggregate's history — the `AuditEntry` records a backend serves at `GET /<agg>/{id}/history` — as an ordered list of action / time / actor / field changes. The read is the derived `history(id)` (spelled bare, `Product.history(id)`), which the scaffolded Detail page also emits as its History section. On React with the shadcn pack the page reads the route that serves it (`SalesApi.getProductHistory(id: id)`), and naming the aggregate is refused:
 
 ```ddd
 page ProductHistory {
@@ -670,15 +676,15 @@ page ProductHistory {
 const productHistory = useHistoryProduct(id);
 // …
 <ol className="app-timeline" data-testid="product-history">
-  {(productHistory.data ?? []).map((__e) => (
-    <li key={__e.auditId} className="app-timeline-entry">
-      <span className="app-timeline-action">{__e.action}</span>
-      <time dateTime={__e.at}>{new Date(__e.at).toLocaleString()}</time>
-      {__e.actor != null ? <span className="app-timeline-actor">{String(__e.actor)}</span> : null}
-      {__e.changes.length > 0 ? (
+  {(productHistory.data ?? []).map((item) => (
+    <li key={item.auditId} className="app-timeline-entry">
+      <span className="app-timeline-action">{item.action}</span>
+      <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+      {item.actor != null ? <span className="app-timeline-actor">{String(item.actor)}</span> : null}
+      {item.changes.length > 0 ? (
         <dl className="app-timeline-changes">
-          {__e.changes.map((__c) => (
-            <div key={__c.field}><dt>{__c.field}</dt><dd>{String(__c.before ?? "—")} → {String(__c.after ?? "—")}</dd></div>
+          {item.changes.map((c) => (
+            <div key={c.field}><dt>{c.field}</dt><dd>{String(c.before ?? "—")} → {String(c.after ?? "—")}</dd></div>
           ))}
         </dl>
       ) : null}
@@ -873,13 +879,13 @@ const salesByVisibility = useSalesByVisibility();
 ```
 
 ```heex
-<%!-- phoenix — rows are already a server assign; LoomChart draws inline SVG, no JS --%>
+<%!-- phoenix — rows are already a server assign; Chart draws inline SVG, no JS --%>
 defp load_sales_by_visibility(socket) do
   Lv.Shop.QueryProjections.SalesByVisibility.run(current_user)
   |> Enum.map(fn row -> %{visibility: row.visibility, product_count: row.productCount, revenue: row.revenue} end)
 end
 …
-<LvWeb.Components.LoomChart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
+<LvWeb.Components.Chart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
 ```
 
 ```fsharp
@@ -888,73 +894,79 @@ end
 ```
 
 ```dart
-// flutter — LoomChart is a CustomPainter in lib/chart.dart
-LoomChart(isBar: true, label: "Bar chart of SalesByVisibility: revenue by visibility",
-  points: (salesByVisibilityRead.asData?.value ?? const []).map((r) => LoomChartPoint(r.visibility.toString(), (r.revenue as num).toDouble())).toList()),
+// flutter — AppChart is a CustomPainter in lib/chart.dart
+AppChart(isBar: true, label: "Bar chart of SalesByVisibility: revenue by visibility",
+  points: (salesByVisibilityRead.asData?.value ?? const []).map((r) => AppChartPoint(r.visibility.toString(), (r.revenue as num).toDouble())).toList()),
 ```
 
 All targets carry the same a11y contract — `role="img"` (`Semantics(image: true)` on Flutter) with the derived accessible name. The eight React packs each ship a `primitive-chart` template binding their own library (`@mantine/charts`, `@mui/x-charts`, recharts for shadcn/chakra), pulled into `package.json` only when a page charts; Vue, Svelte and Angular render a generated dependency-free `LoomChart` component from one `primitive-chart.hbs` in the framework's shared template layer (`vue/`, `sveltekit/`, `angular/`). `loom.target-unsupported#chart` names no shipping frontend today — it is the seam a new frontend gates on.
 
 ## The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`
 
-`CreateForm { of: <Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`.
+`CreateForm` introspects an aggregate's create input and emits one input per field. On React with the shadcn pack it names the api's create, `CreateForm { SalesApi.createProduct }`; the other frontends name the aggregate, `CreateForm { of: <Aggregate> }`. Inputs are dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
 
 ```ddd
 page ProductNew {
   route: "/products/new"
   body: Stack {
     Heading { "Create product", level: 2 },
-    Card { CreateForm { of: Product, testid: "products-new" } }
+    Card { CreateForm { SalesApi.createProduct, testid: "products-new" } }
   }
 }
 ```
+
+A pre-filled `now()` on a `date` or `datetime` field is the browser's local date or time.
+
+On React with the shadcn pack:
+
+- A number or money input is parsed by one rule: text that does not parse is refused in its own field (surrounding spaces are trimmed).
+- A blank required number is a value, `0` (`"0"` for money), and the server decides whether it is valid. A required reference picker with nothing selected blocks the submit. Client-side rule checks run on blank fields too.
+- A blank optional field is sent as `null`, never `0` or `""`, on create and update alike, so clearing it on an update form clears the stored value.
+- A refusal that names no field (403, 409, 5xx) shows one message on the form, never an app-wide banner.
+
+On the web frontends a refused `DestroyForm` or action button shows a toast with the server's message, and the page stays as it was.
 
 For `aggregate Product { name: string  visibility: Visibility  active: bool  price: money  createdAt: datetime  stock: int }`:
 
 ::: tabs frontend
 == react
 ```tsx
+// React, shadcn
 const create = useCreateProduct();
-const { register, handleSubmit, setError, control, formState: { errors } } = useForm<CreateProductFormState, unknown, CreateProductRequest>({
+const form = useForm<CreateProductFormState, unknown, CreateProductRequest>({
   resolver: zodResolver(CreateProductRequest),
-  defaultValues: { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 },
+  defaultValues: { name: "", visibility: undefined!, active: false, price: "0", createdAt: "", stock: 0 },
 });
 // …
-<form onSubmit={handleSubmit(async (vals) => {
-  try {
-    const out = await create.mutateAsync(vals);
-    notifications.show({ color: "green", message: "Product created" });
-    navigate(`/products/${out.id}`);
-  } catch (e) {
-    const outcome = applyServerErrors({ error: e, setError, fieldMap: {} as const });
-    // … global / unhandled → red notification
-  }
-})} data-testid="products-new">
-  <Stack gap="md">
-    <TextInput label="Name" {...register("name")} data-testid="products-new-input-name" error={errors.name?.message} />
-    <Controller control={control} name="visibility" render={({ field, fieldState }) => (
-      <Select label="Visibility" data={ ["Private","Internal","Public"] } allowDeselect={false} value={field.value as string} onChange={(v) => field.onChange(v)} error={fieldState.error?.message} />
+<form onSubmit={form.handleSubmit(async (values) => {
+        try {
+          const created = await create.mutateAsync(values);
+          sonnerToast.success(t("chrome.created.Product", "Product created"));
+          navigate(`/product/${created.id}`);
+        } catch (e) {
+          applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+        }
+      })} data-testid="products-new">
+  <div className="flex flex-col gap-4">
+    <FormField control={form.control} name="name" render={({ field }) => (
+      <FormItem>
+        <FormLabel>{ t("Sales.Product.field.name", "Name") }</FormLabel>
+        <FormControl><Input data-testid="products-new-input-name" {...field} value={(field.value as string) ?? ""} /></FormControl>
+        <FormMessage />
+      </FormItem>
     )} />
-    <Controller control={control} name="active" render={({ field, fieldState }) => (
-      <Switch label="Active" checked={!!field.value} onChange={(e) => field.onChange(e.currentTarget.checked)} error={fieldState.error?.message} />
-    )} />
-    <Controller control={control} name="price" render={({ field, fieldState }) => (
-      <TextInput label="Price" value={field.value instanceof Decimal ? field.value.toString() : String(field.value ?? "0")} onChange={(e) => { try { field.onChange(new Decimal(e.currentTarget.value || "0")); } catch { field.onChange(new Decimal("0")); } }} inputMode="decimal" error={fieldState.error?.message} />
-    )} />
-    <TextInput label="Created At" {...register("createdAt")} type="datetime-local" error={errors.createdAt?.message} />
-    <Controller control={control} name="stock" render={({ field, fieldState }) => (
-      <NumberInput label="Stock" allowDecimal={false} value={field.value as number | "" | undefined} onChange={(v) => field.onChange(typeof v === "number" ? v : Number(v) || 0)} error={fieldState.error?.message} />
-    )} />
-    <Group justify="flex-end" mt="sm">
-      <Button type="submit" loading={ create.isPending } data-testid="products-new-submit">Create</Button>
-    </Group>
-  </Stack>
+    {/* … one FormField per input … */}
+    <FormFailure error={form.formState.errors.root?.submit} testid="products-new-error" />
+    <Button type="submit" disabled={ create.isPending } data-testid="products-new-submit">{t("Sales.Product.op.create", "Create")}</Button>
+  </div>
 </form>
 ```
+
+A refusal that names a field shows under that input; any other shows in the form's own `FormFailure`, with no notification.
 == vue
 ```vue
-<!-- a useLoomForm composable drives the same field set -->
-const form = useLoomForm(CreateProductRequest, { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 });
+<!-- a useAppForm composable drives the same field set -->
+const form = useAppForm(CreateProductRequest, { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 });
 // …
 <v-form @submit.prevent='form.handleSubmit(async (vals) => { const out = await create.mutateAsync(vals); pushToast("Product created"); navigate(`/products/${out.id}`); })($event)' data-testid="products-new">
   <v-text-field label="Name" v-model="form.values.name" :error-messages='form.errors["name"]' />
@@ -1026,7 +1038,7 @@ The op-form spelling `OperationForm { of: Product, op: archive }` names no recor
 
 ```ddd
 workflow registerProduct {
-  create(name: string) { send CreateProductCommand { name: name, price: 0.0 } }
+  create(name: string) { send CreateProduct { name: name, price: 0.0 } }
 }
 // …
 page ProductNew { route: "/products/register" body: WorkflowForm { runs: registerProduct, testid: "register" } }
@@ -1038,7 +1050,7 @@ page ProductDetail(id: Product id) {
 ```
 
 ```tsx
-// react — pages/product_new.tsx: the workflow's create(…) params are the field set
+// react — pages/product-new.tsx: the workflow's create(…) params are the field set
 const run = useRegisterProductWorkflow();
 <form onSubmit={handleSubmit(async (vals) => {
   await run.mutateAsync(vals);
@@ -1048,7 +1060,7 @@ const run = useRegisterProductWorkflow();
   <TextInput label="Name" {...register("name")} data-testid="register-input-name" error={errors.name?.message} />
   <Button type="submit" loading={ run.isPending } data-testid="register-submit">Run</Button>
 
-// react — pages/product_detail.tsx: DestroyForm is one confirm-then-delete button
+// react — pages/product-detail.tsx: DestroyForm is one confirm-then-delete button
 const deleteProduct = useDeleteProduct();
 <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/"); }); }}
   loading={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
@@ -1073,23 +1085,26 @@ end
 
 ## `QueryView` — async data branching
 
-`QueryView { of:, loading:, error:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on an audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
+`QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). A list read answers one page, so a `Table` over it declares its pager: page state, the state passed to the read, and the page count the server returned. A `Table` that binds the rows and declares no pager is refused (`loom.table-paged-read`), because the rows after the first page could not be reached; the quick fix writes the form below, and `node scripts/codemod-paged-table.mjs <files…>` applies it to whole files:
 
 ```ddd
 page Products {
   route: "/products"
+  state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
   body: QueryView {
-    of: Shop.Product.all,
+    of: Shop.Product.all(pageNum, 20, sortKey, sortDir),
+    paged: true,
     loading: Skeleton { count: 5 },
     error: Alert { "Couldn't load products" },
     empty: Empty { "No products yet." },
     data: rows => Paper { Table {
-      rows: rows, striped: true,
-      Column { "ID", o => IdLink { o.id, of: Product } },
-      Column { "Name", o => Text { o.name } },
-      Column { "Visibility", o => EnumBadge { o.visibility } },
-      Column { "Price", o => Money { o.price, currency: "USD" } },
-      Column { "Created", o => DateDisplay { o.createdAt } }
+      rows: rows.items, striped: true,
+      page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+      Column { "ID", o => IdLink { o.id, of: Product }, sortable: true, field: "id" },
+      Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+      Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" },
+      Column { "Price", o => Money { o.price, currency: "USD" }, sortable: true, field: "price" },
+      Column { "Created", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
     } }
   }
 }
@@ -1101,15 +1116,15 @@ page Products {
 const [pageNum, setPageNum] = useState<number>(1);
 const [sortKey, setSortKey] = useState<string>("");
 const [sortDir, setSortDir] = useState<string>("asc");
-const productAll = useAllProducts({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
+const products = useProductList({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir });
 return (
   <>
-    { productAll.isLoading && (<Stack gap="xs" aria-hidden="true">{ /* 5 × <Skeleton/> */ }</Stack>) }
-    { productAll.isError && (<Alert color="red" variant="light">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</Alert>) }
-    { productAll.data && productAll.data.items.length === 0 && (
+    { products.isLoading && (<Stack gap="xs" aria-hidden="true">{ /* 5 × <Skeleton/> */ }</Stack>) }
+    { products.isError && (<Alert color="red" variant="light">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</Alert>) }
+    { products.data && products.data.items.length === 0 && (
       <Center mih={200}><Text c="dimmed">{t("page.Products.empty.nnvlb2", "No products yet.")}</Text></Center>
     ) }
-    { productAll.data && productAll.data.items.length > 0 && (
+    { products.data && products.data.items.length > 0 && (
       <Paper p="md">
         <><Table striped>
           <Table.Thead><Table.Tr>
@@ -1117,7 +1132,7 @@ return (
             {/* … one sortable header per column */}
           </Table.Tr></Table.Thead>
           <Table.Tbody>
-            { productAll.data.items.map((row) => (
+            { products.data.items.map((row) => (
               <Table.Tr key={ row.id }>
                 <Table.Td><RouterLink to={`/products/${ row.id }`}><IdValue id={ row.id } /></RouterLink></Table.Td>
                 <Table.Td><Text>{row.name}</Text></Table.Td>
@@ -1128,7 +1143,7 @@ return (
             )) }
           </Table.Tbody>
         </Table>
-        <div data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, productAll.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, productAll.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
+        <div data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, products.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, products.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
       </Paper>
     ) }
   </>
@@ -1136,19 +1151,19 @@ return (
 ```
 == vue
 ```vue
-const productAll = reactive(useAllProducts(() => ({ page: pageNum.value, pageSize: 20, sort: sortKey.value, dir: sortDir.value })));
+const productList = reactive(useProductList(() => ({ page: pageNum.value, pageSize: 20, sort: sortKey.value, dir: sortDir.value })));
 // …
 <div>
-  <template v-if="productAll.isLoading">…skeleton…</template>
-  <template v-if="productAll.isError"><v-alert color="red" variant="tonal">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</v-alert></template>
-  <template v-if="productAll.data && productAll.data.items.length === 0">
+  <template v-if="productList.isLoading">…skeleton…</template>
+  <template v-if="productList.isError"><v-alert color="red" variant="tonal">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</v-alert></template>
+  <template v-if="productList.data && productList.data.items.length === 0">
     <div class="d-flex align-center justify-center text-medium-emphasis" style="min-height: 200px">{{ t("page.Products.empty.nnvlb2", "No products yet.") }}</div>
   </template>
-  <template v-if="productAll.data && productAll.data.items.length > 0">
+  <template v-if="productList.data && productList.data.items.length > 0">
     <v-card variant="outlined" class="pa-4"><v-table striped="even">
       <thead><tr><th><button type="button" @click="sortKey === 'id' ? (sortDir = sortDir === 'asc' ? 'desc' : 'asc') : (sortKey = 'id', sortDir = 'asc')">{{ t("page.Products.columnHeader.o4495s", "ID") }}…</button></th><!-- … --></tr></thead>
       <tbody>
-        <tr v-for="(row) in productAll.data.items" :key="row.id">
+        <tr v-for="(row) in productList.data.items" :key="row.id">
           <td><router-link :to="`/products/${ row.id }`" :title="row.id">{{ shortId(row.id) }}</router-link></td>
           <td><div>{{ row.name }}</div></td>
           <td><v-chip size="small">{{ row.visibility }}</v-chip></td>
@@ -1162,19 +1177,19 @@ const productAll = reactive(useAllProducts(() => ({ page: pageNum.value, pageSiz
 ```
 == svelte
 ```svelte
-const productAll = useAllProducts(() => ({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir }));
+const productList = useProductList(() => ({ page: pageNum, pageSize: 20, sort: sortKey, dir: sortDir }));
 // …
-{#if productAll.isLoading}
+{#if productList.isLoading}
     …skeleton…
-  {:else if productAll.isError}
+  {:else if productList.isError}
     <div role="alert" class="…">{t("page.Products.alert.qx0ntz", "Couldn't load products")}</div>
-  {:else if (productAll.data?.items ?? []).length === 0}
+  {:else if (productList.data?.items ?? []).length === 0}
     <div class="flex min-h-[200px] items-center justify-center"><p class="text-sm text-muted-foreground">{t("page.Products.empty.nnvlb2", "No products yet.")}</p></div>
-  {:else if productAll.data}
+  {:else if productList.data}
     <div class="rounded-lg border bg-card p-4 shadow-sm">
       <div class="w-full overflow-auto"><table class="w-full caption-bottom text-sm">
         <tbody>
-          {#each (productAll.data.items ?? []) as row (row.id)}
+          {#each (productList.data.items ?? []) as row (row.id)}
             <tr class="border-b transition-colors hover:bg-muted/50">
               <td class="p-2 align-middle"><a href={`/products/${ row.id }`} class="text-primary hover:underline"><code title={ row.id }>{formatId(row.id)}</code></a></td>
               <td class="p-2 align-middle"><p class="text-sm leading-relaxed">{row.name}</p></td>
@@ -1191,18 +1206,18 @@ const productAll = useAllProducts(() => ({ page: pageNum, pageSize: 20, sort: so
 ```
 == angular
 ```ts
-readonly productAll = useAllProducts(() => ({ page: this.pageNum(), pageSize: 20, sort: this.sortKey(), dir: this.sortDir() }));
+readonly productList = useProductList(() => ({ page: this.pageNum(), pageSize: 20, sort: this.sortKey(), dir: this.sortDir() }));
 // …
-@if (productAll.isLoading()) { …skeleton… }
-@if (productAll.isError()) { <div class="app-alert app-alert-red" role="alert"><div class="app-alert-message">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</div></div> }
-@if (!productAll.isLoading() && !productAll.isError() && (productAll.data()?.items ?? []).length === 0) {
+@if (productList.isLoading()) { …skeleton… }
+@if (productList.isError()) { <div class="app-alert app-alert-red" role="alert"><div class="app-alert-message">{{ t("page.Products.alert.qx0ntz", "Couldn't load products") }}</div></div> }
+@if (!productList.isLoading() && !productList.isError() && (productList.data()?.items ?? []).length === 0) {
   <div class="app-empty">{{ t("page.Products.empty.nnvlb2", "No products yet.") }}</div>
 }
-@if ((productAll.data()?.items ?? []).length > 0) {
+@if ((productList.data()?.items ?? []).length > 0) {
   <div class="app-paper">
     <table class="app-table app-table-striped">
       <tbody>
-        @for (row of productAll.data()!.items; track row.id) {
+        @for (row of productList.data()!.items; track row.id) {
           <tr><td><a class="app-anchor" [routerLink]='"/products/" + row.id'>{{ shortId(row.id) }}</a></td>
               <td><div>{{ row.name }}</div></td><td><span class="app-badge">{{ row.visibility }}</span></td>
               <td><span>{{ formatMoney(row.price, "USD") }}</span></td><td><span>{{ formatDateTime(row.createdAt) }}</span></td></tr>
@@ -1217,9 +1232,35 @@ readonly productAll = useAllProducts(() => ({ page: this.pageNum(), pageSize: 20
 
 React renders four short-circuit expressions; Vue sibling `<template v-if>`s; Svelte one `{#if}/{:else if}` chain; Angular `@if` blocks over signals. Phoenix loads the page in `handle_params/3` (`Lv.Shop.list_products(page_num, 20, sort_key, sort_dir)`) and re-queries on `"__sort"` / `"__page"` events; Flutter wraps a Riverpod `FutureProvider` in `AsyncValue.when(loading/error/data)`; Feliz decodes into a `Remote<'T list>` Model field. A `QueryView` over a projection is only admitted for an unkeyed query-time projection (`loom.ui-projection-read-unsupported`).
 
+### `forbidden:` — a read the server refuses
+
+The optional `forbidden:` arm shows in place of `error:` when the read answers 403. Without it a refused read shows `error:`, as any failure does. `forbidden: null` shows nothing, which leaves a section out for a caller who may not read it; the scaffolded History section over a paged history is written this way.
+
+```ddd
+QueryView {
+  of: SalesApi.getOrderHistory(id: id, page: 1, pageSize: 20), paged: true,
+  error: Alert { "Couldn't load history" },
+  forbidden: Text { "Ask an owner for access." },
+  data: entries => Timeline { of: entries.items }
+}
+```
+
+```tsx
+{ getOrderHistory.error instanceof ApiError && getOrderHistory.error.status === 403 && (
+  <p>{t("…", "Ask an owner for access.")}</p>
+) }
+{ getOrderHistory.isError && !(getOrderHistory.error instanceof ApiError && getOrderHistory.error.status === 403) && (
+  <Alert variant="destructive">…</Alert>
+) }
+```
+
+It renders on React with the `shadcn` pack; any other ui framework or design pack refuses it (`loom.target-frozen-unsupported`).
+
 ## `Table`, `Column` and `DataGrid`
 
-`Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); note the auto-paged rewrite above makes a bare `Table { rows: rows, filter: q }` over `.all` server-paged.
+`Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
+
+The search box of a client-side `Table` matches every field of the row on React, Vue, Svelte and Angular, with no override; Feliz and Flutter search the displayed columns. For a server-paged table, declare a query with a text parameter.
 
 `DataGrid` swaps the hand-rolled controls for a TanStack Table row model — multi-column sort, per-column filters, column visibility, client pagination, optional row selection — and is emitted as a hoisted child component (`<CustomersGrid rows={…} />`):
 
@@ -1476,7 +1517,7 @@ Feliz emits `let PageBox (props: {| title: string; children: ReactElement |}) = 
 
 ```
 Dropdown { trigger: Avatar { decorative: true }, label: "Account",
-  Anchor { "Profile", to: "/profile" }, Anchor { "Billing", to: "/billing" } }
+  Anchor { "Profile", to: Profile() }, Anchor { "Billing", to: Billing() } }
 ```
 
 `trigger:` is the markup the menu button shows; the positionals are the menu's items; `label:` is the menu's accessible name. The button carries `aria-haspopup="menu"` and `aria-expanded`; the open menu is `role="menu"`. Enter, Space or ArrowDown on the button opens the menu and moves focus into it; Escape closes it and returns focus to the button; a click outside closes it. Every design pack renders that contract with its own menu component.
@@ -1491,6 +1532,7 @@ Where a target cannot render a primitive the compiler says so — a `loom.*` err
 |---|---|
 | `loom.target-unsupported#datagrid` | `DataGrid` on `phoenixLiveView` or `flutter` |
 | `loom.table-filter-unsupported` | `Table { filter: }` on `phoenixLiveView` |
+| `loom.table-paged-read` | a `Table` over a read that answers one page, with no pager (any target) |
 | `loom.table-filter-server-paged` | `filter:` on a `serverPaged: true` table (any target) |
 | `loom.modal-controlled-op-form-unsupported` | `Modal { open: …, OperationForm { … } }` on react / vue / svelte / flutter |
 | `loom.target-unsupported#chart` | `Chart` on a frontend with no chart renderer — none of the seven today |

@@ -13,8 +13,8 @@ const model = (body: string) => `
     roles { admin }
     user { id: string  role: string }
     subdomain D {
-      context C {
-        aggregate Job has crud { title: string  operation touch() { title := title } }
+      context C has handlers {
+        aggregate Job is optimisticallyConcurrent, has crud { title: string  operation touch() { title := title } }
         workflow W {
           create(job: Job id) {
             ${body}

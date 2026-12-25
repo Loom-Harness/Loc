@@ -102,8 +102,8 @@
       "body": [
         {
           "name": null,
-          "org": "acme",
-          "role": "clerk"
+          "role": "clerk",
+          "tenant": "acme"
         }
       ]
     },
@@ -133,12 +133,12 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
-        "invitedAt": null,
+        "invitedAt": "<timestamp>",
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": "fay"
       }
     },
@@ -146,20 +146,27 @@
       "seq": 13,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances",
-      "status": 200,
-      "body": []
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/member_erase_everywhere/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 404,
+      "status": 403,
       "body": {
-        "code": "problem.not-found",
-        "detail": "MemberEraseEverywhere {id} not found",
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
         "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
-        "status": 404,
-        "title": "Not Found",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     },
@@ -198,7 +205,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/members",
         "status": 403,
         "title": "Forbidden",
@@ -212,7 +219,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -240,7 +247,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/orders/{id}/close",
         "status": 403,
         "title": "Forbidden",
@@ -254,7 +261,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/orders/{id}/close",
         "status": 403,
         "title": "Forbidden",
@@ -268,7 +275,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the caller has no active membership in the operating tenant",
         "instance": "/api/orders/{id}/close",
         "status": 403,
         "title": "Forbidden",

@@ -26,7 +26,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
   system NullFilter {
     subdomain S {
-      context C {
+      context C has handlers {
         aggregate Step has crud {
           label: string
           answeredAt: datetime?
@@ -67,8 +67,8 @@ describe("F-039 — a null test in a criterion", () => {
       withPlurals(`
       system Ord {
         subdomain S {
-          context C {
-            aggregate Step has crud {
+          context C has handlers {
+            aggregate Step is optimisticallyConcurrent, has crud {
               label: string
               derived display: string = label
             }

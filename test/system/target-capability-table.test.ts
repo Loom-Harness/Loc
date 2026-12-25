@@ -45,7 +45,9 @@ import {
   type UiConstruct,
   uiTables,
 } from "../../src/util/target-capabilities.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString, parseValid } from "../_helpers/index.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
 // --- witnesses ---------------------------------------------------------------
@@ -55,15 +57,16 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
  *  phoenixLiveView ui is served BY its elixir backend. */
 function uiTopology(framework: string, uiName: string): string {
   if (framework === "phoenixLiveView") {
-    return `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: ${uiName} { Sales: app }, port: 4000 }`;
+    return `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: ${uiName} { SalesApi: app }, port: 4000 }`;
   }
   const host = framework === "feliz" || framework === "flutter" ? framework : "web";
   return `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: ${uiName} { Sales: api } }`;
+  deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: ${uiName} { SalesApi: api } }`;
 }
 
 /** A system whose one ui page body is `body`, rendered by `framework`. */
-const uiWitness = (framework: string, body: string, contextExtra = "", aggMods = ""): string => `
+const uiWitness = (framework: string, body: string, contextExtra = "", aggMods = ""): string =>
+  bindUiApis(`
 system W {
   subdomain Sales {
     context Orders has handlers {
@@ -77,23 +80,22 @@ system W {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     page X { route: "/x/:id"  title: "X"  body: ${body} }
   }
   ${uiTopology(framework, "WebApp")}
 }
-`;
+`);
 
 const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) => string>> = {
   "primitive:DataGrid@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: Sales.Customer.all, data: rows => DataGrid(Column("Name", o => o.name, sortable: true), rows: rows) }`,
+      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(Column("Name", o => o.name, sortable: true), rows: rows) }`,
     ),
   "primitive:Chart@body": (fw) =>
     uiWitness(
       fw,
-      `Stack { Chart { kind: "bar", of: Sales.SpendByTier, x: r => r.tier, y: r => r.spend } }`,
+      `Stack { Chart { kind: "bar", of: SalesApi.SpendByTier, x: r => r.tier, y: r => r.spend } }`,
       `projection SpendByTier {
         tier: Tier  spend: money
         from Customer as c
@@ -109,14 +111,14 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "primitive:Money-locale-format@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: Sales.Customer.byId(id), data: c => Money { c.spend, currency: "EUR", format: "locale" } }`,
+      `QueryView { of: SalesApi.Customer.byId(id), data: c => Money { c.spend, currency: "EUR", format: "locale" } }`,
     ),
   "read:entity-history@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: Sales.Customer.history(id), data: entries => Timeline(entries) }`,
+      `QueryView { of: SalesApi.Customer.history(id), data: entries => Timeline(entries) }`,
       "",
-      "audited has crud ",
+      "is changeAudited, has crud ",
     ),
   "form:payload-array-param@workflow-form": (fw) =>
     ownedWitness(fw, {
@@ -129,10 +131,11 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "stmt:match-await-standard-op@action": (fw) =>
     ownedWitness(fw, {
       contextExtra: `error Rejected { reason: string }`,
-      aggBody: `operation confirm(): Customer or Rejected { name := "c" }`,
+      aggBody: `operation confirm(): Customer or Rejected { name := "c" }
+        destroy { }`,
       pageExtra: `state { message: string = "" }
       action go() {
-        match await Sales.Customer.delete() {
+        match await SalesApi.Customer.delete() {
           Customer o => { message := o.name }
           Rejected r => { message := r.reason }
         }
@@ -144,6 +147,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       contextExtra: `response Snap { note: string }
       error Bad { resource: string }`,
       aggBody: `operation snap(): Snap or Bad { return Snap { note: "a" } }`,
+      body: `Text { SalesApi.Customer.all.isLoading }`,
     }),
 };
 
@@ -168,10 +172,10 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
   const lv = framework === "phoenixLiveView";
   const host = framework === "feliz" || framework === "flutter" ? framework : "web";
   const deployables = lv
-    ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000${spec.auth ? ", auth: required" : ""} }`
+    ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { SalesApi: app }, port: 4000${spec.auth ? ", auth: required" : ""} }`
     : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} }
-  deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api }${spec.auth ? ", auth: ui" : ""} }`;
-  return `
+  deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { SalesApi: api }${spec.auth ? ", auth: ui" : ""} }`;
+  return bindUiApis(`
 system W {
   roles { hr agent manager admin }
   ${spec.auth ? "user { id: string  role: string }" : ""}
@@ -186,7 +190,6 @@ system W {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     ${spec.uiExtra ?? ""}
     page X {
       route: "/x/:id"
@@ -197,7 +200,7 @@ system W {
   }
   ${deployables}
 }
-`;
+`);
 }
 
 const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => string>> = {
@@ -207,24 +210,24 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
       uiExtra: `component Confirmer(customer: Customer) {
       state { note: string = "" }
       action go() {
-        match await Sales.Customer.reserve() {
+        match await SalesApi.Customer.reserve() {
           Customer o => { note := o.name }
           else => { note := "x" }
         }
       }
       body: Button { "Go", onClick: go }
     }`,
-      body: `Confirmer(customer: Sales.Customer.byId(id))`,
+      body: `Confirmer(customer: SalesApi.Customer.byId(id))`,
     }),
   "read:projection@body": (fw) =>
     ownedWitness(fw, {
       contextExtra: `projection Totals { n: int  from Customer as c  select n = count }`,
-      body: `QueryView { of: Sales.Totals, data: t => Stat { "N", t.n } }`,
+      body: `QueryView { of: SalesApi.Totals, data: t => Stat { "N", t.n } }`,
     }),
   "primitive:Table-filter@body": (fw) =>
     ownedWitness(fw, {
       pageExtra: `state { q: string = ""  pageNum: int = 1 }`,
-      body: `QueryView { of: Sales.Customer.all, paged: true, data: rows => Table { rows: rows.items, page: pageNum, totalPages: rows.totalPages, filter: q, Column { "Name", o => Text { o.name } } } }`,
+      body: `QueryView { of: SalesApi.Customer.all, paged: true, data: rows => Table { rows: rows.items, page: pageNum, totalPages: rows.totalPages, filter: q, Column { "Name", o => Text { o.name } } } }`,
     }),
   "primitive:Modal-open-op-form@body": (fw) =>
     ownedWitness(fw, {
@@ -260,7 +263,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     return ownedWitness("phoenixLiveView", { auth: true }).replace(
       /deployable app \{[^\n]*\n?/,
       `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required }
-  deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { Sales: api }, port: 3001, auth: ui }
+  deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { SalesApi: api }, port: 3001, auth: ui }
 `,
     );
   },
@@ -268,7 +271,13 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
 
 /** A context with one plain aggregate, its resources and a deployable hosting
  *  it on `platform`.  `storages` / `resources` are the lines under test. */
-const resourceWitness = (platform: string, storages: string, resources: string): string => `
+const resourceWitness = (
+  platform: string,
+  storages: string,
+  resources: string,
+  listed = "st",
+): string =>
+  bindUiApis(`
 system W {
   subdomain Core {
     context Main has handlers {
@@ -278,9 +287,9 @@ system W {
   api MainApi has routes(of: Core) { }
   ${storages}
   ${resources}
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [${listed}], serves: MainApi, port: 3000 }
 }
-`;
+`);
 
 /** `state` on a storage of `type`: the persistence-kind cell for a storage
  *  type. */
@@ -291,10 +300,8 @@ const storageTypeWitness = (platform: string, type: string): string =>
     "resource st { for: Main, kind: state, use: pg }",
   );
 
-/** A `state` resource plus one extra resource of `kind` carrying `knob`. The
- *  extra resource is not listed in the deployable, so only the knob is under
- *  test (a `cache` / `eventLog` kind is not itself refused by these rows'
- *  detectors). */
+/** A `state` resource plus one extra resource of `kind` carrying `knob`, both
+ *  listed by the deployable: a detector reads only what a deployable wires. */
 const knobWitness = (platform: string, kind: string, knob: string): string =>
   resourceWitness(
     platform,
@@ -305,14 +312,16 @@ const knobWitness = (platform: string, kind: string, knob: string): string =>
       (kind === "state"
         ? ""
         : `\n  resource kn { for: Main, kind: ${kind}, use: ${kind === "cache" ? "rd" : "pg"}, ${knob} }`),
+    kind === "state" ? "st" : "st, kn",
   );
 
 /** An aggregate with a masked field and one sink of it (`aggBody` / `ctxExtra`). */
-const maskSinkWitness = (platform: string, aggBody: string, ctxExtra = ""): string => `
+const maskSinkWitness = (platform: string, aggBody: string, ctxExtra = ""): string =>
+  bindUiApis(`
 system S {
   roles { hr }
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
       ssn: string mask unless currentUser.role == hr
@@ -324,14 +333,15 @@ system S {
   resource st { for: C, kind: state, use: db }
   deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: none port: 8080  auth: required }
 }
-`;
+`);
 
 /** A ledger context whose `Account.withdraw` answers `int or Insufficient`,
  *  plus `members`, hosted on `platform`. */
-const ledgerWitness = (platform: string, members: string, layout = ""): string => `
+const ledgerWitness = (platform: string, members: string, layout = ""): string =>
+  bindUiApis(`
 system Bank {
   subdomain D {
-    context Ledger {
+    context Ledger has handlers {
       error Insufficient { needed: int }
       aggregate Account has crud {
         balance: int
@@ -347,10 +357,11 @@ system Bank {
   resource st { for: Ledger, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], serves: none port: 4000 }
 }
-`;
+`);
 
 /** A `Note` aggregate carrying `ops`, served on `platform`. */
-const noteWitness = (platform: string, ops: string, auth = false): string => `
+const noteWitness = (platform: string, ops: string, auth = false): string =>
+  bindUiApis(`
 system W {
   roles { hr agent manager admin }
   ${auth ? "user { id: guid  role: string }" : ""}
@@ -365,12 +376,13 @@ system W {
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000${auth ? ", auth: required" : ""} }
 }
-`;
+`);
 
 /** One witness per backend construct, hosted on `platform`. */
 const BACKEND_WITNESSES: Readonly<Record<BackendConstruct, (platform: string) => string>> = {
   // An event-sourced aggregate whose create carries a `requires`.
-  "stmt:requires@event-sourced-create": (platform) => `
+  "stmt:requires@event-sourced-create": (platform) =>
+    bindUiApis(`
 system W {
   roles { agent }
   subdomain Core {
@@ -392,9 +404,10 @@ system W {
   resource es { for: Main, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
 }
-`,
+`),
   // The issue-#3969 shape: a bulk read feeding a mutation under `deny write`.
-  "effect:mutate-held-row@command-body": (platform) => `
+  "effect:mutate-held-row@command-body": (platform) =>
+    bindUiApis(`
 system W {
   roles { hr agent manager admin }
   user { id: guid  tenantId: string }
@@ -411,7 +424,7 @@ system W {
       workflow touchLedgers transactional {
         create() {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-          for l in rows { send TouchLedgerCommand { id: l.id } }
+          for l in rows { send TouchLedger { id: l.id } }
         }
       }
       policy { deny write on Ledger }
@@ -423,9 +436,10 @@ system W {
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
-`,
+`),
   // A shareable state aggregate: its share aggregate, grantee rules and gate.
-  "capability:shareable@aggregate": (platform) => `
+  "capability:shareable@aggregate": (platform) =>
+    bindUiApis(`
 system W {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
@@ -443,10 +457,11 @@ system W {
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
-`,
+`),
   // An event-sourced aggregate whose stream carries its tenant.
   // A criterion read that keeps the tenant floor over a tenant event stream.
-  "retrieval:tenant-scoped@event-sourced": (platform) => `
+  "retrieval:tenant-scoped@event-sourced": (platform) =>
+    bindUiApis(`
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
@@ -474,8 +489,9 @@ system W {
   resource es { for: Main, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
-`,
-  "capability:tenantOwned@event-sourced": (platform) => `
+`),
+  "capability:tenantOwned@event-sourced": (platform) =>
+    bindUiApis(`
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
@@ -498,7 +514,7 @@ system W {
   resource es { for: Main, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
-`,
+`),
   // The deployable wires the cache, so its by-id read is cached.
   "resource:cache@resource": (platform) =>
     resourceWitness(
@@ -512,11 +528,13 @@ system W {
       platform,
       "storage pg { type: postgres }\n  storage kf { type: kafka }",
       "resource st { for: Main, kind: state, use: pg }\n  resource ev { for: Main, kind: eventLog, use: kf }",
+      "st, ev",
     ),
   "storage:mysql@resource": (platform) => storageTypeWitness(platform, "mysql"),
   "storage:sqlite@resource": (platform) => storageTypeWitness(platform, "sqlite"),
   "storage:inMemory@resource": (platform) => storageTypeWitness(platform, "inMemory"),
-  "publish:event-sourced@broker-channel": (platform) => `
+  "publish:event-sourced@broker-channel": (platform) =>
+    bindUiApis(`
 system Bk {
   subdomain Core {
     context Bookings has handlers {
@@ -536,9 +554,10 @@ system Bk {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable d { platform: ${platformSource(platform)} contexts: [Bookings] dataSources: [log] channels: [lifecycleBus] serves: BApi port: 4000 }
 }
-`,
+`),
   // A projection on another deployable reading a shareable aggregate's table.
-  "read:shareable-off-host@deployable": (platform) => `
+  "read:shareable-off-host@deployable": (platform) =>
+    bindUiApis(`
 system W {
   roles { admin }
   user { id: string  tenantId: string  role: string }
@@ -562,8 +581,9 @@ system W {
   deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required, tenant: user.tenantId }
   deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required, tenant: user.tenantId }
 }
-`,
-  "call:auth-required-api@resource": (platform) => `
+`),
+  "call:auth-required-api@resource": (platform) =>
+    bindUiApis(`
 system S {
   roles { hr agent manager admin }
   user { id: string  role: string }
@@ -572,7 +592,7 @@ system S {
     aggregate Sale has crud { label: string }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
-      send CreateSaleCommand { label: o.name + ":" + label } } } } }
+      send CreateSale { label: o.name + ":" + label } } } } }
   api NetApi has routes(of: Net)
   api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
@@ -582,8 +602,9 @@ system S {
   deployable netSvc { platform: ${platformSource(platform)} contexts: [Orgs] dataSources: [orgState] serves: NetApi auth: required port: 3000 }
   deployable shopSvc { platform: ${platformSource(platform)} contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi port: 3001 auth: required }
 }
-`,
-  "timer:broker-channel@deployable": (platform) => `
+`),
+  "timer:broker-channel@deployable": (platform) =>
+    bindUiApis(`
 system T {
   subdomain Up { context Clock has handlers {
     aggregate Run has crud { label: string }
@@ -592,7 +613,7 @@ system T {
   subdomain Down { context Billing has handlers {
     aggregate Cut has crud { at: datetime }
     workflow OnTick { run: Clock.Run id
-      create(t: Clock.Tick) by t.run { send CreateCutCommand { at: t.at } } } } }
+      create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } } }
   api ClockApi has routes(of: Up)
   api BillApi has routes(of: Down)
   storage pg { type: postgres }
@@ -604,9 +625,10 @@ system T {
   deployable up { platform: ${platformSource(platform)} contexts: [Clock] dataSources: [clockState] serves: ClockApi port: 4000 channels: [tb] }
   deployable down { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [billState] serves: BillApi port: 4001 channels: [tb] }
 }
-`,
+`),
   // A relational aggregate persisting a reference to a tenantOwned target.
-  "reference:tenant-owned@state": (platform) => `
+  "reference:tenant-owned@state": (platform) =>
+    bindUiApis(`
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
@@ -624,9 +646,10 @@ system R {
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
-`,
+`),
   // The same reference held in a jsonb document.
-  "reference:tenant-owned@non-relational": (platform) => `
+  "reference:tenant-owned@non-relational": (platform) =>
+    bindUiApis(`
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
@@ -644,8 +667,9 @@ system R {
   resource st { for: Main, kind: state, use: pg, shape: { Payment: document } }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
-`,
-  "derived:reads-masked-field@aggregate": (platform) => `
+`),
+  "derived:reads-masked-field@aggregate": (platform) =>
+    bindUiApis(`
 system F5 {
   roles { hr agent manager admin }
   user { id: guid  permissions: string[] }
@@ -664,8 +688,9 @@ system F5 {
   resource booksState { for: Books, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required }
 }
-`,
-  "criterion:reads-masked-field@context": (platform) => `
+`),
+  "criterion:reads-masked-field@context": (platform) =>
+    bindUiApis(`
 system M {
   roles { hr }
   user { id: guid  role: string }
@@ -681,7 +706,7 @@ system M {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
 }
-`,
+`),
   "field:valueobject-collection@entity-part": (platform) =>
     resourceWitness(
       platform,
@@ -759,7 +784,8 @@ system M {
         }`,
     ),
   // A reference collection read by an invariant.
-  "invariant:unvalidated-shape@aggregate": (platform) => `
+  "invariant:unvalidated-shape@aggregate": (platform) =>
+    bindUiApis(`
 system S {
   subdomain Shop { context Shop has handlers {
     aggregate Order {
@@ -772,7 +798,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: none port: 4000 }
-}`,
+}`),
   // A sibling-operation call bound with `let` rather than returned whole.
   "call:op-self-non-tail@operation": (platform) =>
     noteWitness(
@@ -798,7 +824,8 @@ system S {
     ),
   // A document operation guarded on a derived that calls a value-object
   // function.
-  "op:document-residue@aggregate": (platform) => `
+  "op:document-residue@aggregate": (platform) =>
+    bindUiApis(`
 system Shop {
   subdomain Sales {
     context Shop has handlers {
@@ -821,9 +848,10 @@ system Shop {
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: none port: 4000 }
-}`,
+}`),
   // A document aggregate's stamp computed from its own fields.
-  "stamp:reads-aggregate@document": (platform) => `
+  "stamp:reads-aggregate@document": (platform) =>
+    bindUiApis(`
 system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud {
@@ -837,9 +865,10 @@ system P {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
-}`,
+}`),
   // A value object whose wire-model name is another value object's name.
-  "names:python-wire-model@valueobject": (platform) => `
+  "names:python-wire-model@valueobject": (platform) =>
+    bindUiApis(`
 system P {
   subdomain D { context C has handlers {
     valueObject Base { a: int }
@@ -850,9 +879,10 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`,
+}`),
   // An aggregate named like a library type the java units import.
-  "names:java-library-type@aggregate": (platform) => `
+  "names:java-library-type@aggregate": (platform) =>
+    bindUiApis(`
 system P {
   subdomain D { context C has handlers {
     aggregate UUID has crud { n: int }
@@ -861,9 +891,10 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-}`,
+}`),
   // An event-sourced command that calls a sibling command.
-  "stmt:non-event@event-sourced-command": (platform) => `
+  "stmt:non-event@event-sourced-command": (platform) =>
+    bindUiApis(`
 system Bank {
   subdomain Core {
     context Main has handlers {
@@ -885,7 +916,7 @@ system Bank {
   resource es { for: Main, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000 }
 }
-`,
+`),
 };
 
 // --- the cells ---------------------------------------------------------------
@@ -1043,7 +1074,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
   for (const c of UI_CONSTRUCTS) {
     it(`${c}: refusing it on react makes its witness fire`, async () => {
       const model = enrichLoomModel(lowerModel(await parseValid(UI_WITNESSES[c]("react"))));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       expect(UI_DETECTORS[c](sys.uis[0]!, sys).length, `${c}'s detector misses its witness`).toBe(
         1,
       );
@@ -1059,7 +1090,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
   for (const c of BACKEND_CONSTRUCTS) {
     it(`${c}: refusing it on node makes its witness fire`, async () => {
       const model = enrichLoomModel(lowerModel(await parseValid(BACKEND_WITNESSES[c]("node"))));
-      const sys = model.systems[0]!;
+      const sys = theSystem(model);
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
       const uses = sys.deployables.flatMap((d) =>
         contexts
@@ -1069,7 +1100,13 @@ describe("loom.target-unsupported — the check reads the table, and every detec
       // The witness's own use; for a held row, each scaffolded command handler
       // of the aggregate (touch, update, destroy) loads one and changes it
       // under the witness's `deny write`.
-      const expected = c === "effect:mutate-held-row@command-body" ? 3 : 1;
+      const expected =
+        c === "effect:mutate-held-row@command-body"
+          ? 3
+          : // The scaffolded handler of `Account.withdraw` answers the union too.
+            c === "return:expected-failure@entry-point"
+            ? 2
+            : 1;
       expect(uses.length, `${c}'s detector misses its witness`).toBe(expected);
       const diags: Parameters<typeof validateTargetCapabilities>[1] = [];
       validateTargetCapabilities(sys, diags, {

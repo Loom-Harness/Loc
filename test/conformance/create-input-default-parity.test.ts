@@ -77,7 +77,7 @@ function appliesDefault(files: Map<string, string>, backend: Backend, field: str
       // SERVICE (`request.qty() != null ? …`) — the coalesce moved into the
       // factory so one site per backend owns the rule, which is also what makes
       // the omission genuinely testable from the domain layer.
-      return new RegExp(`e\\.${field} = ${field} != null \\? ${field} :`).test(all);
+      return new RegExp(`item\\.${field} = ${field} != null \\? ${field} :`).test(all);
     case "vanilla":
       // Ecto schema default.
       return new RegExp(`field :${field},[^\\n]*default:`).test(all);
@@ -102,7 +102,7 @@ function createBlock(source: string, marker: string): string {
  *  not listed, so extending the fixture extends the gate.
  *
  *  Intersected with `createInputFields` deliberately: `version` (spliced by the
- *  `versioned` capability as `version: int = 1`) also carries a default, but it
+ *  `optimisticallyConcurrent` capability as `version: int = 1`) also carries a default, but it
  *  is a `token`-access field the client never supplies at create, so no backend
  *  owes it a create-request default slot. */
 async function defaultedFields(): Promise<string[]> {
@@ -230,12 +230,12 @@ function requestRequiresField(
         `@required_params %\\{[^}]*${op.toLowerCase()}: ~w\\([^)]*\\b${field}\\b`,
       );
       // The generic update's presence check lives in its changeset instead
-      // (`__require_keys/3`, ahead of `cast`), because `validate_required/2`
+      // (`require_keys/3`, ahead of `cast`), because `validate_required/2`
       // reads through to the loaded row.
       const changeset = fileNamed(files, /item_changeset\.ex$/);
       const enforced =
         op === "Update"
-          ? /\|> __require_keys\(attrs, @update_required\)/.test(changeset) || plug.test(controller)
+          ? /\|> require_keys\(attrs, @update_required\)/.test(changeset) || plug.test(controller)
           : plug.test(controller);
       return inSchema && enforced;
     }

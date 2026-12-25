@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { withChangeAuditAsAudited } from "../../../src/ir/plan/frozen-change-audit.js";
 import { queuedAuditSubjects } from "../../../src/ir/plan/handler-audit.js";
 import { announcementPlan, nestedSaves, observedOperation } from "../../../src/ir/plan/index.js";
 import type {
@@ -78,7 +79,8 @@ describe("announcementPlan", () => {
 });
 
 describe("queuedAuditSubjects", () => {
-  // What the frozen backends refuse: the shapes whose rows node queues.
+  // What the frozen backends refuse: the shapes whose rows node queues, asked of
+  // the context as they read it (a change-audited aggregate's operations audited).
   it.each([
     ["ChargeRepeatedly", ["o"]],
     ["ChargeAll", []],
@@ -87,6 +89,8 @@ describe("queuedAuditSubjects", () => {
     ["TryCharge", []],
   ])("%s queues %j", (name, subjects) => {
     const { h } = placed(name);
-    expect([...queuedAuditSubjects(h.statements, h.savesAtExit, ctx)]).toEqual(subjects);
+    expect([
+      ...queuedAuditSubjects(h.statements, h.savesAtExit, withChangeAuditAsAudited(ctx)),
+    ]).toEqual(subjects);
   });
 });

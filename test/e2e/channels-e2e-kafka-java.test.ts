@@ -46,7 +46,7 @@ const FIXTURE = `
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -72,7 +72,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id
         status: string
       }
@@ -88,7 +88,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }

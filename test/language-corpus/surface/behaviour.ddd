@@ -8,12 +8,12 @@ system Library {
   context Lending {
     error Immutable {}
 
-    aggregate Shelf {
+    aggregate Shelf is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
 
-    aggregate Book {
+    aggregate Book is optimisticallyConcurrent {
       title: string
       shelf: Shelf id
       archived: bool = false

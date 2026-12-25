@@ -1,17 +1,17 @@
-// `shareable` — a record shared with a person of its org (D-SHARING, docs/auth.md →
-// "Sharing").  A share row belongs to the SHARER's org and names one person; it
-// counts only while that person operates in the row's org, so a plain share
-// never takes a row out of its org (`partners: P` is what shares with
-// another org).  A grantee reads the shared row; a write share also opens it
+// `shareable` — a record shared with a person of its tenant (D-SHARING, docs/auth.md →
+// "Sharing").  A share row belongs to the SHARER's tenant and names one person; it
+// counts only while that person operates in the row's tenant, so a plain share
+// never takes a row out of its tenant (`partners: P` is what shares with
+// another tenant).  A grantee reads the shared row; a write share also opens it
 // to the grantee's writes; a `mask unless` field still redacts by the
 // grantee's own principal.  Revoking a share closes the row again, and so
 // does soft-deleting the row.  Sharing or revoking needs write access to the
-// row in the sharer's own org (`exists Category for write`): a manager writes
+// row in the sharer's own tenant (`exists Category for write`): a manager writes
 // only the categories they created (`own`), so a colleague cannot share them.
-// An event raised through a write share folds under the row's org.
+// An event raised through a write share folds under the row's tenant.
 //
-// Driven by the `tenancy-org-context` boot harness (`assertShareable`) on
-// every backend, with real registry org ids as tenancy claims.  The deployable
+// Driven by the `tenancy-tenant-context` boot harness (`assertShareable`) on
+// every backend, with real registry tenant ids as tenancy claims.  The deployable
 // platform is substituted per leg (node/python/java/dotnet/elixir).
 system Sharing {
   roles { manager admin }
@@ -19,11 +19,15 @@ system Sharing {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Category is tenantOwned, auditable, softDeletable has sharing, softDelete, crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
+    }
+    context Catalog has handlers, multitenancy {
+      aggregate Category is timestamped, attributed, softDeletable, optimisticallyConcurrent has sharing, softDelete, crud {
         name: string
         secret: string? mask unless currentUser.role == manager
         operation rename(to: string) {
@@ -31,10 +35,10 @@ system Sharing {
           emit CategoryRenamed { category: id, name: to }
         }
       }
-      event CategoryRenamed is tenantOwned { category: Category id  name: string }
+      event CategoryRenamed { category: Category id  name: string }
 
       // A tenant-scoped fold: a rename made through a write share folds
-      // under the ROW's org, the owner's, never the grantee's.
+      // under the ROW's tenant, the owner's, never the grantee's.
       projection Renames keyed by category {
         category: Category id
         name: string
@@ -50,18 +54,17 @@ system Sharing {
         allow share on Category when currentUser.role == manager
         allow write own on Category when currentUser.role == manager
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
     }
   }
 
   api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Catalog]
-    dataSources: [catalogState]
+    contexts: [Directory, Catalog]
+    dataSources: [directoryState, catalogState]
     serves: CatalogApi
     port: 4000
     auth: required

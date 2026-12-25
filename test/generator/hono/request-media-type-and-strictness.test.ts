@@ -22,7 +22,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers, pagedHandler(of: OrdersByQty) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         placedAt: datetime
         qty: int
         note: string
@@ -35,7 +35,7 @@ system Acme {
       workflow reorder {
         create(qty: int) {
           precondition qty > 0
-          send CreateOrderCommand { placedAt: now(), qty: qty, note: "auto" }
+          send CreateOrder { placedAt: now(), qty: qty, note: "auto" }
         }
       }
     }
@@ -90,7 +90,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
       const ls = src.split("\n");
       const bodyReads = ls
         .map((l, i) => [l, i] as const)
-        .filter(([l]) => /const (?:__)?body = \w+\.req\.valid\("json"\)/.test(l));
+        .filter(([l]) => /const \w+ = \w+\.req\.valid\("json"\)/.test(l));
       expect(bodyReads.length, `${name} has no validated-body read to guard`).toBeGreaterThan(0);
       for (const [, i] of bodyReads) {
         // The guard is the line immediately above: it has to run BEFORE the
@@ -130,7 +130,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
     // carry a body; the workflow command route does too.
     const declared = (src: string): number => (src.match(/^ +415: \{ description:/gm) ?? []).length;
     const bodies = (src: string): number =>
-      (src.match(/const (?:__)?body = \w+\.req\.valid\("json"\)/g) ?? []).length;
+      (src.match(/const \w+ = \w+\.req\.valid\("json"\)/g) ?? []).length;
     expect(bodies(agg), "the fixture must exercise several body routes").toBeGreaterThan(1);
     expect(declared(agg)).toBe(bodies(agg));
     expect(declared(workflows)).toBe(bodies(workflows));
@@ -138,7 +138,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
     // A read/delete route has no body to refuse — the GET-by-id route block
     // must not have picked one up.
     const getById = agg.slice(agg.indexOf('operationId: "getOrderById"'));
-    expect(getById.slice(0, getById.indexOf("app.openapi(") + 1)).not.toContain("415:");
+    expect(getById.slice(0, getById.indexOf("serve(app,") + 1)).not.toContain("415:");
   });
 });
 
@@ -164,7 +164,7 @@ describe("hono request boundary — body validators are strict (F7)", () => {
     const { api } = await routers();
     // `GET /orders/projections/orders_by_qty?min=…` — the criterion's param.
     expect(api).toContain(
-      'request: { query: z.object({ min: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
+      'request: { query: z.object({ min: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
     );
     // And a path id stays the uuid-format string it already was.
     expect(api).toContain("z.object({ id: UuidString })");

@@ -1,11 +1,13 @@
-// The `OrgSwitch` probe — `org-switch-ui.ddd` on the BUILT app, in a browser.
+// The `OrgSwitch` probe — `tenant-switch-ui.ddd` on the BUILT app, in a browser.
 //
 // What the generated code cannot show: what each caller is offered, that
 // entering a tenant reloads the live list in it, that support access sends the
 // reason it asked for (the server answers 400 without one), and that nothing is
 // sent once the tab leaves the tenant.  run-ui.mjs calls `orgSwitchProbe` for
-// a case with `textProbe: "org-switch"`.
+// a case with `textProbe: "tenant-switch"`.
 
+
+const CLICK_MARK = "org-switch-probe: click";
 
 const TENANT = {
   acme: "00000000-0000-4000-8000-0000000000a1",
@@ -30,13 +32,28 @@ export async function orgSwitchProbe(open, origin) {
     const t = await page.getByRole("main").innerText();
     if (t.includes(needle)) fail(`${label}: ${JSON.stringify(needle)} is shown`);
   };
-  /** The tenant headers of every api read of the notes list. */
+  /** The tenant headers of every api read of the notes list.  `seen.fromClick(x)`
+   *  drops what was recorded before the next click on `x`: a read the page sends
+   *  on its own between two steps belongs to the tenant it is leaving.  The mark
+   *  is logged by the page as the click lands, ahead of the app's handler, so it
+   *  is ordered with the page's requests. */
   const watch = (page) => {
     const seen = [];
+    page.on("console", (m) => {
+      if (m.text() === CLICK_MARK) seen.length = 0;
+    });
+    seen.fromClick = (target) => {
+      seen.length = 0;
+      return target.evaluate(
+        (el, mark) =>
+          el.addEventListener("click", () => console.log(mark), { capture: true, once: true }),
+        CLICK_MARK,
+      );
+    };
     page.on("request", (r) => {
       if (!new URL(r.url()).pathname.startsWith("/api/notes")) return;
       const h = r.headers();
-      seen.push({ tenant: h["x-org-context"], reason: h["x-access-reason"] });
+      seen.push({ tenant: h["x-tenant-context"], reason: h["x-access-reason"] });
     });
     return seen;
   };
@@ -70,7 +87,7 @@ export async function orgSwitchProbe(open, origin) {
     await page.getByTestId("org-switch-mine").nth(1).waitFor();
     const mine = await names(page, "org-switch-mine");
     // Exactly her own two: no one else's membership is listed.
-    if (mine.slice().sort().join() !== "Acme,Globex") fail(`ann: "Your orgs" lists ${mine}`);
+    if (mine.slice().sort().join() !== "Acme,Globex") fail(`ann: "Your tenants" lists ${mine}`);
     if ((await page.getByTestId("org-switch-support").count()) !== 0) fail("ann: a support section is shown");
     // A link to a link-only route names no tenant before one is chosen.
     const where = async () => {
@@ -82,8 +99,9 @@ export async function orgSwitchProbe(open, origin) {
     const atHome = await where();
     if (atHome.href.includes("tenant=") || atHome.location !== "/seen/acme-note")
       fail(`ann: the link at home is ${JSON.stringify(atHome)}`);
-    seen.length = 0;
-    await page.getByTestId("org-switch-mine").filter({ hasText: "Globex" }).click();
+    const globex = page.getByTestId("org-switch-mine").filter({ hasText: "Globex" });
+    await seen.fromClick(globex);
+    await globex.click();
     await waitText(page, "globex-note", "ann in Globex");
     await absent(page, "acme-note", "ann in Globex");
     if (!seen.length || seen.some((h) => h.tenant !== TENANT.globex || h.reason !== undefined))
@@ -110,7 +128,7 @@ export async function orgSwitchProbe(open, origin) {
     await page.getByTestId("org-switch-support").waitFor();
     await page.getByTestId("org-switch-other").first().waitFor();
     const before = await names(page, "org-switch-other");
-    if (before.includes("Support")) fail(`sam: a tenant of "Your orgs" is offered as support: ${before}`);
+    if (before.includes("Support")) fail(`sam: a tenant of "Your tenants" is offered as support: ${before}`);
     await page.getByTestId("org-switch-search").fill("glo");
     for (let i = 0; i < 40; i++) {
       if ((await names(page, "org-switch-other")).join() === "Globex") break;
@@ -120,7 +138,7 @@ export async function orgSwitchProbe(open, origin) {
     if (found.join() !== "Globex") fail(`sam: searching "glo" offers ${found}`);
     await page.getByTestId("org-switch-other").first().click();
     await page.getByTestId("org-switch-reason").fill("ticket 42");
-    seen.length = 0;
+    await seen.fromClick(page.getByTestId("org-switch-enter"));
     await page.getByTestId("org-switch-enter").click();
     await waitText(page, "globex-note", "sam in Globex");
     const shown = await current(page).innerText();
@@ -128,7 +146,7 @@ export async function orgSwitchProbe(open, origin) {
     if (!seen.length || seen.some((h) => h.tenant !== TENANT.globex || h.reason !== "ticket 42"))
       fail(`sam: wrong headers in Globex: ${JSON.stringify(seen)}`);
     await current(page).click();
-    seen.length = 0;
+    await seen.fromClick(page.getByTestId("org-switch-mine").first());
     await page.getByTestId("org-switch-mine").first().click();
     for (let i = 0; i < 40 && !seen.length; i++) await page.waitForTimeout(250);
     if (!seen.length || seen.some((h) => h.tenant !== TENANT.support || h.reason !== undefined))

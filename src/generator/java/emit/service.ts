@@ -32,6 +32,7 @@ import {
   canonicalDestroy,
   emitsRestCreate,
 } from "../../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -102,7 +103,7 @@ const CREATE_METHOD_NAMES: ReadonlySet<string> = new Set([
 const OPERATION_METHOD_NAMES: ReadonlySet<string> = new Set([
   "id",
   "request",
-  "ifMatch",
+  "__expectedVersion",
   "repository",
   "aggregate",
   "result",
@@ -205,7 +206,7 @@ export function renderJavaService(
   const idClass = ctx.idClass ?? javaProjectRef(`${agg.name}Id`);
   // When the context has channel-routed subscriptions, drained domain events
   // are published to the in-process bus (Spring ApplicationEventPublisher →
-  // the `<Ctx>Dispatcher`'s @EventListener handlers) instead of just logged.
+  // the `<Ctx>EventListener`'s @EventListener handlers) instead of just logged.
   // No subscriptions ⇒ the log-only path stays byte-identical.
   // Domain events raised by an aggregate are ALWAYS published through Spring's
   // ApplicationEventPublisher — uniform with .NET (every repository dispatches
@@ -266,8 +267,8 @@ export function renderJavaService(
     agg.savingShape === "document" &&
     agg.persistedAs !== "eventLog" &&
     hookStampsFor(agg, "create").length > 0;
-  const auditCreate = !!createAction?.audited;
-  const auditDestroy = !!canonicalDestroy(agg)?.audited;
+  const auditCreate = commandAudited(createAction);
+  const auditDestroy = commandAudited(canonicalDestroy(agg));
   // create: before is JSON null (NullNode → the `null` token, satisfying the
   // NOT NULL jsonb column), after is the freshly-created wire snapshot, keyed by
   // the generated id; actor + correlation/scope/parent ids from RequestContext.
@@ -293,7 +294,7 @@ export function renderJavaService(
         `            RequestContext.correlationId(),`,
         `            RequestContext.scopeId(),`,
         `            RequestContext.parentId()));`,
-        `        CatalogLog.event(${javaLogEvent("auditRecorded")}, "action", "create", "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`,
+        `        StructuredLog.event(${javaLogEvent("auditRecorded")}, "action", "create", "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`,
       ]
     : [];
   // --- the canonical create / destroy authorization gate ----------------------
@@ -550,7 +551,9 @@ export function renderJavaService(
   // create/destroy — needs the AuditRecordRepository injected + the
   // OffsetDateTime / UUID / RequestContext imports.  Lifecycle audit also pulls
   // in Jackson's NullNode for the JSON-null side of the before/after asymmetry.
-  const anyOpAudited = agg.operations.some((op) => op.visibility === "public" && op.audited);
+  const anyOpAudited = agg.operations.some(
+    (op) => op.visibility === "public" && commandAudited(op),
+  );
   const anyLifecycleAudited = auditCreate || auditDestroy;
   const anyAudited = anyOpAudited || anyLifecycleAudited;
   // The audit row's `actor` (RS-45): the principal's DECLARED `user { … }`
@@ -596,7 +599,7 @@ export function renderJavaService(
   // ApiExceptionAdvice 409 arm.  Other operations thread nothing and stay
   // byte-identical.
   const ifMatchParam = (op: OperationIR): string =>
-    readsIfMatch(operationVersionCheck(agg, op)) ? ", Integer ifMatch" : "";
+    readsIfMatch(operationVersionCheck(agg, op)) ? ", Integer __expectedVersion" : "";
   // A save-time precondition compares the client's tag against the stored row
   // inside the guarded write itself, so the tag is handed to the repository
   // instead of being compared with the loaded handle here.
@@ -604,11 +607,11 @@ export function renderJavaService(
     readsIfMatch(check) && check.checksVersion !== "none" && check.guard === "save-precondition";
   const ifMatchGuardFor = (op: OperationIR): string | null =>
     readsIfMatch(operationVersionCheck(agg, op)) && !tokenCompared(operationVersionCheck(agg, op))
-      ? `        if (ifMatch != null && aggregate.${ROW_VERSION_FIELD}() != ifMatch) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, id.value());`
+      ? `        if (__expectedVersion != null && aggregate.${ROW_VERSION_FIELD}() != __expectedVersion) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, id.value());`
       : null;
   const saveCall = (op: OperationIR): string =>
     tokenCompared(operationVersionCheck(agg, op))
-      ? "repository.save(aggregate, ifMatch);"
+      ? "repository.save(aggregate, __expectedVersion);"
       : "repository.save(aggregate);";
   const unionReturnNames = new Set<string>();
   const opLines = agg.operations
@@ -705,7 +708,7 @@ export function renderJavaService(
       // persisted INSIDE this @Transactional method (same txn as the state
       // change) via the injected AuditRecordRepository.  The actor / correlation
       // / scope / parent ids are stamped from the ambient RequestContext.
-      const audited = !!op.audited;
+      const audited = commandAudited(op);
       // An error variant leaves no trace (D-FAILURE-MODEL): it returns before
       // the save, the audit row and the event drain, and marks the transaction
       // rollback-only — the loaded aggregate is a managed entity, so a plain
@@ -754,7 +757,7 @@ export function renderJavaService(
         audited ? `            RequestContext.scopeId(),` : null,
         audited ? `            RequestContext.parentId()));` : null,
         audited
-          ? `        CatalogLog.event(${javaLogEvent("auditRecorded")}, "action", ${JSON.stringify(op.name)}, "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`
+          ? `        StructuredLog.event(${javaLogEvent("auditRecorded")}, "action", ${JSON.stringify(op.name)}, "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`
           : null,
         `        publishEvents(aggregate);`,
         // The aggregate's own arm (`return this`) is rebuilt after the save,
@@ -789,7 +792,7 @@ export function renderJavaService(
   const destroyLines =
     (agg.destroys?.length ?? 0) > 0
       ? [
-          `    public void destroy${agg.name}(${idClass} id${destroyReadsIfMatch ? ", Integer ifMatch" : ""}) {`,
+          `    public void destroy${agg.name}(${idClass} id${destroyReadsIfMatch ? ", Integer __expectedVersion" : ""}) {`,
           ...(lifecycleGatesUseCurrentUser(canonicalDestroy(agg))
             ? [`        var currentUser = currentUserAccessor.user();`]
             : []),
@@ -811,7 +814,7 @@ export function renderJavaService(
           // tag raises the exception the repository's guarded save raises (409).
           ...(destroyReadsIfMatch && !tokenCompared(destroyVersionCheck(agg))
             ? [
-                `        if (ifMatch != null && aggregate.${ROW_VERSION_FIELD}() != ifMatch) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, id.value());`,
+                `        if (__expectedVersion != null && aggregate.${ROW_VERSION_FIELD}() != __expectedVersion) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, id.value());`,
               ]
             : []),
           ...(auditDestroy
@@ -831,11 +834,11 @@ export function renderJavaService(
                 `            RequestContext.correlationId(),`,
                 `            RequestContext.scopeId(),`,
                 `            RequestContext.parentId()));`,
-                `        CatalogLog.event(${javaLogEvent("auditRecorded")}, "action", "destroy", "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`,
+                `        StructuredLog.event(${javaLogEvent("auditRecorded")}, "action", "destroy", "target", ${JSON.stringify(agg.name)}, "actor", RequestContext.actorId());`,
               ]
             : []),
           tokenCompared(destroyVersionCheck(agg))
-            ? `        repository.delete(aggregate, ifMatch);`
+            ? `        repository.delete(aggregate, __expectedVersion);`
             : `        repository.delete(aggregate);`,
           `    }`,
           ``,
@@ -856,13 +859,13 @@ export function renderJavaService(
           `request.${DOMAIN_NAMES.java.prop(f.name)}()`,
           `/${f.name}`,
           undefined,
-          "at",
+          "pointer",
         ),
       )
       .join(", ");
     for (const f of fields) collectWireToDomainImports(f.type, imports, ctx.basePkg);
     return [
-      `    private static ${javaProjectRef(vo, "valueobject")} to${vo}(${vo}Request request, String at) {`,
+      `    private static ${javaProjectRef(vo, "valueobject")} to${vo}(${vo}Request request, String pointer) {`,
       `        return new ${javaProjectRef(vo, "valueobject")}(${args});`,
       `    }`,
       ``,
@@ -959,7 +962,7 @@ export function renderJavaService(
     ])
       ? projectTypesImport(ctx.basePkg)
       : null,
-    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.StructuredLog;`,
     ``,
     `@Service`,
     `@Transactional`,
@@ -1023,7 +1026,7 @@ export function renderJavaService(
     // The domain-event narrative line fires at the dispatch seam regardless of
     // whether the event has in-process subscribers — when it does, the in-VM
     // publish follows.
-    `            CatalogLog.event(${javaLogEvent("eventDispatched")}, "event_type", event.getClass().getSimpleName(), "aggregate", "${agg.name}");`,
+    `            StructuredLog.event(${javaLogEvent("eventDispatched")}, "event_type", event.getClass().getSimpleName(), "aggregate", "${agg.name}");`,
     dispatches ? `            eventPublisher.publishEvent(event);` : null,
     `        }`,
     `    }`,
@@ -1055,7 +1058,7 @@ function collectVoNames(
 }
 
 /** True when `agg`'s events carry its row's tenant — a tenant-scoped stream,
- *  or a state `tenantOwned` row a principal of another org may write. */
+ *  or a state `tenantOwned` row a principal of another tenant may write. */
 export function publishesInRowTenant(
   agg: Parameters<typeof isTenantScopedStream>[0] & Parameters<typeof eventsCarryRowTenant>[0],
 ): boolean {

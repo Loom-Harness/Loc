@@ -33,14 +33,14 @@ const PROJECT = "loomsharedstorage";
 const FIXTURE = `
 system SharedStore {
   subdomain Catalog { context Catalog has handlers {
-    aggregate Product has crud { sku: string }
+    aggregate Product is optimisticallyConcurrent, has crud { sku: string }
     seed { Product { sku: "SEED-P" } }
   } }
   subdomain Notes { context Notes has handlers {
-    aggregate Note has crud { body: string }
+    aggregate Note is optimisticallyConcurrent, has crud { body: string }
   } }
   subdomain Orders { context Orders has handlers {
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     seed { Order { code: "SEED-O" } }
   } }
   storage primary { type: postgres }

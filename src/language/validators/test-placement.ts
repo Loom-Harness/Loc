@@ -24,6 +24,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import {
   type BoundedContext,
   isAggregate,
@@ -32,19 +33,20 @@ import {
   isDeployable,
   isDomainService,
   isListLit,
+  isNameRef,
   isStringLit,
   isTestAdvance,
   isTestBlock,
   isTestE2E,
   isTestFailSend,
-  isTestOrgContext,
   isTestPrincipal,
+  isTestTenantContext,
   isValueObject,
   type Model,
   type TestAdvance,
   type TestFailSend,
-  type TestOrgContext,
   type TestPrincipal,
+  type TestTenantContext,
 } from "../generated/ast.js";
 import { isSettleLine } from "../settle-line.js";
 import { platformOwnsBackend } from "./data/platform-rules.js";
@@ -62,7 +64,8 @@ function integrationBackendHostsContext(model: Model, ctx: BoundedContext): bool
 }
 
 /** The AST half of the `as { … }` principal clause: each value is a string
- *  literal, a bool literal or a list of string literals, and no claim is set twice.  Whether a
+ *  literal, a bool literal or a list of string literals (a `role` may be the bare
+ *  name of a catalogue role), and no claim is set twice.  Whether a
  *  claim names a declared `user` field of a matching type is checked in IR
  *  validation, where the system's user block is resolved across files. */
 function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAcceptor): void {
@@ -78,7 +81,10 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
     seen.add(claim.name);
     const v = claim.value;
     const literal =
-      isStringLit(v) || isBoolLit(v) || (isListLit(v) && v.elements.every((e) => isStringLit(e)));
+      (claim.name === PRINCIPAL_ROLE && isNameRef(v)) ||
+      isStringLit(v) ||
+      isBoolLit(v) ||
+      (isListLit(v) && v.elements.every((e) => isStringLit(e)));
     if (!literal) {
       accept("error", diagMessage("loom.test-principal-value", { name: claim.name }), {
         node: claim,
@@ -89,16 +95,16 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
   }
 }
 
-/** The keys of an `in { … }` line: `org` and `reason`, each at most once. */
-function checkOrgContextKeys(line: TestOrgContext, accept: ValidationAcceptor): void {
+/** The keys of an `in { … }` line: `tenant` and `reason`, each at most once. */
+function checkTenantContextKeys(line: TestTenantContext, accept: ValidationAcceptor): void {
   const seen = new Set<string>();
   for (const entry of line.entries) {
-    const known = entry.key === "org" || entry.key === "reason";
+    const known = entry.key === "tenant" || entry.key === "reason";
     if (!known || seen.has(entry.key)) {
-      accept("error", diagMessage("loom.tenancy-test-org-key-unknown", { key: entry.key }), {
+      accept("error", diagMessage("loom.tenancy-test-tenant-key-unknown", { key: entry.key }), {
         node: entry,
         property: "key",
-        code: "loom.tenancy-test-org-key-unknown",
+        code: "loom.tenancy-test-tenant-key-unknown",
       });
     }
     seen.add(entry.key);
@@ -128,7 +134,8 @@ function checkTimedVerb(line: TestAdvance, accept: ValidationAcceptor): void {
 export function checkTestPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isTestE2E(node)) {
-      for (const line of node.body.filter(isTestOrgContext)) checkOrgContextKeys(line, accept);
+      for (const line of node.body.filter(isTestTenantContext))
+        checkTenantContextKeys(line, accept);
       if (node.principal) checkPrincipalClaims(node.principal, accept);
       for (const line of node.body.filter(isTestPrincipal)) checkPrincipalClaims(line, accept);
       for (const line of node.body.filter(isTestAdvance)) checkTimedVerb(line, accept);

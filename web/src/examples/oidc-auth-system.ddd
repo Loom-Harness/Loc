@@ -39,13 +39,17 @@ system Desk {
     tenancy using Org
     permissions { closeNotes }
 
-    context Notes has handlers {
-      aggregate Org has crud {
+    // The registry is shared data, so it lives in a context without `multitenancy`.
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
       }
-
-      aggregate Note is tenantOwned has crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
+    }
+    context Notes has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 
@@ -53,12 +57,11 @@ system Desk {
           open := false
         }
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
     }
   }
 
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource noteState { for: Notes, kind: state, use: primary }
   api DeskApi has routes(of: Support)
 
@@ -67,9 +70,9 @@ system Desk {
 
   deployable api {
     platform: node
-    contexts: [Notes]
+    contexts: [Directory, Notes]
     serves: DeskApi
-    dataSources: [noteState]
+    dataSources: [directoryState, noteState]
     port: 3000
     auth: required
     tenant: user.tenantId
@@ -79,7 +82,7 @@ system Desk {
     platform: web
     design: mantine
     targets: api
-    ui: DeskWeb
+    ui: DeskWeb { DeskApi: api }
     port: 3001
     auth: ui
   }

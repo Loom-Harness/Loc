@@ -11,7 +11,7 @@ const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           note:       string
           derived display: string = customerId
@@ -21,7 +21,6 @@ const SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       component OrderPanel(order: Order) {
         body: Modal { OperationForm { order.confirm }, trigger: Button { "Confirm" }, title: "Confirm" }
       }
@@ -30,7 +29,7 @@ const SRC = `
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-    deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+    deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
   }
 `;
 
@@ -60,7 +59,7 @@ describe("this-relative op-form seeding (mantine)", () => {
     system S {
       subdomain Sales {
         context Sales has handlers {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             customerId: string
             note:       string
             derived display: string = customerId
@@ -70,11 +69,10 @@ describe("this-relative op-form seeding (mantine)", () => {
       }
       api SalesApi has routes(of: Sales)
       ui WebApp {
-        api Sales: SalesApi
         page OrderConsole(id: Order id) {
           route: "/orders/:id"
           body: QueryView {
-            of: Sales.Order.byId(id),
+            of: SalesApi.Order.byId(id),
             single: true,
             empty: Empty { "not found" },
             data: o => Card { Modal { OperationForm { o.confirm }, trigger: Button { "Confirm" }, title: "Confirm" } }
@@ -84,17 +82,17 @@ describe("this-relative op-form seeding (mantine)", () => {
       storage loomDb { type: postgres }
       resource salesState { for: Sales, kind: state, use: loomDb }
       deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-      deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+      deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
     }
   `;
 
   it("passes the rendered receiver + imports the Response type for a QueryView data-lambda instance", async () => {
     const files = await generateSystemFiles(LAMBDA_SRC);
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
     // Trigger passes the RENDERED lambda binding (non-null-asserted), not the
     // raw source name `o` (undefined in the emitted scope).
-    expect(tsx!).toMatch(/openConfirmModal\(confirm, orderById\.data!\)/);
+    expect(tsx!).toMatch(/openConfirmModal\(confirm, order\.data!\)/);
     expect(tsx!).not.toMatch(/openConfirmModal\(confirm, o\)/);
     // The Response type the record prop is typed as is imported (the shell
     // imports it for component params only, not data-lambda bindings).
@@ -104,30 +102,32 @@ describe("this-relative op-form seeding (mantine)", () => {
   it("passes the rendered receiver on shadcn's self-contained OpModal too", async () => {
     const files = await generateSystemFiles(
       LAMBDA_SRC.replace(
-        "design: mantine targets: api ui: WebApp { Sales: api } port: 3001",
-        'design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3001',
-      ).replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
+        "design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001",
+        'design: "shadcn@v4" targets: api ui: WebApp { SalesApi: api } port: 3001',
+      ).replace("SalesApi.Order.byId(id)", "SalesApi.getOrderById(id: id)"),
     );
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page generated").toBeDefined();
-    expect(tsx!).toMatch(/<ConfirmOpModal mut=\{ confirm \} record=\{ orderById\.data! \} \/>/);
+    expect(tsx!).toMatch(
+      /<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order\.data! \} \/>/,
+    );
     expect(tsx!).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\.\/api\/order"/);
   });
 
   it("threads the record on shadcn (self-contained OpModal) too", async () => {
     const files = await generateSystemFiles(
       SRC.replace(
-        "design: mantine targets: api ui: WebApp { Sales: api } port: 3001",
-        'design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3001',
+        "design: mantine targets: api ui: WebApp port: 3001",
+        'design: "shadcn@v4" targets: api ui: WebApp port: 3001',
       ),
     );
     const tsx = files.get("web/src/components/OrderPanel.tsx");
     expect(tsx, "OrderPanel component generated").toBeDefined();
     // Self-contained OpModal component takes the typed record prop…
-    expect(tsx!).toMatch(/function ConfirmOpModal\(\{ mut, record \}/);
+    expect(tsx!).toMatch(/function ConfirmOrderDialog\(\{ mutation, record \}/);
     expect(tsx!).toMatch(/record:\s*OrderResponse/);
     // …seeds defaultValues from it, and the instantiation passes the instance.
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
-    expect(tsx!).toMatch(/<ConfirmOpModal mut=\{ confirm \} record=\{ order \} \/>/);
+    expect(tsx!).toMatch(/<ConfirmOrderDialog mutation=\{ confirm \} record=\{ order \} \/>/);
   });
 });

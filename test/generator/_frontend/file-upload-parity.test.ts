@@ -10,7 +10,7 @@
 //
 // Rule 12 of the completion plan: the upload PATH is not a constant this test
 // or the frontend emitter supplies.  It is read off the node backend's own
-// emitted route table in the same generation (`app.post("/files", …)`), and
+// emitted route table in the same generation (`app.post("/api/files", …)`), and
 // every frontend upload site must POST to exactly that path — a frontend that
 // uploads to a path the backend does not mount is a guaranteed 404 that no
 // per-target string pin can see.
@@ -19,6 +19,8 @@
 // and the backend must mount exactly one upload route.
 
 import { describe, expect, it } from "vitest";
+import { API_BASE_PATH } from "../../../src/util/api-base.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -45,7 +47,7 @@ const TARGETS: readonly Target[] = [
     platform: "web",
     framework: "vue",
     design: "vuetify",
-    createFile: "web/src/pages/new_attachment.vue",
+    createFile: "web/src/pages/new-attachment.vue",
     uploaderFile: "web/src/pages/uploader.vue",
     clientFile: "web/src/api/client.ts",
     createWriteBack: /form\.values\.attachment = \(await api\.uploadFile\(file\)\)/,
@@ -56,7 +58,7 @@ const TARGETS: readonly Target[] = [
     platform: "web",
     framework: "vue",
     design: "shadcnVue",
-    createFile: "web/src/pages/new_attachment.vue",
+    createFile: "web/src/pages/new-attachment.vue",
     uploaderFile: "web/src/pages/uploader.vue",
     clientFile: "web/src/api/client.ts",
     createWriteBack: /form\.values\.attachment = \(await api\.uploadFile\(file\)\)/,
@@ -113,7 +115,8 @@ const TARGETS: readonly Target[] = [
   },
 ];
 
-const SRC = (t: Target) => `
+const SRC = (t: Target) =>
+  bindUiApis(`
 system Docs {
   api DocsApi has routes(of: Media)
   subdomain Media {
@@ -130,7 +133,6 @@ system Docs {
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
     ${t.framework ? `framework: ${t.framework}` : ""}
-    api Docs: DocsApi
     page NewAttachment {
       route: "/new"
       body: Stack { Heading { "New", level: 1 }, CreateForm { of: Attachment } }
@@ -142,9 +144,9 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: ${t.platform} targets: api ui: WebApp { Docs: api } port: 3005 ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)} }
+  deployable web { platform: ${t.platform} targets: api ui: WebApp port: 3005 ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)} }
 }
-`;
+`);
 
 /** Every multipart upload PATH a frontend source posts to, across the three
  *  spellings the targets use: `api.upload("<p>", …)`, the client's
@@ -212,9 +214,11 @@ describe("FileUpload on Vue / Svelte / Angular / Flutter (M-T9.20)", () => {
           const paths = uploadPaths(usesClientHelper ? `${src}\n${client}` : src);
           expect(paths.length, `${t.id} ${surface}: no upload site found`).toBeGreaterThan(0);
           for (const p of paths) {
-            expect(p, `${t.id} ${surface}: uploads somewhere the backend does not mount`).toBe(
-              route,
-            );
+            // Every client prefixes the api base to the path it is given.
+            expect(
+              `${API_BASE_PATH}${p}`,
+              `${t.id} ${surface}: uploads somewhere the backend does not mount`,
+            ).toBe(route);
           }
           expect(src, `${t.id} ${surface}: the FileRef is not written back`).toMatch(writeBack);
           // …and the multipart part carries the field name the backend reads.

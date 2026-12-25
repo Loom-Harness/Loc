@@ -1,12 +1,11 @@
 // deployable composition: backend `serves:` +
-// frontend `ui: WebApp { Param: backend }` compose-block.
+// frontend `ui: WebApp { <Api>: <backend> }` compose-block.
 //
 // Closes the explicit binding loop:
 //   1. backend deployable says: "I serve SalesApi"   (`serves: SalesApi`)
-//   2. UI says: "I take a Sales parameter of SalesApi"  (`api Sales: SalesApi`)
-//   3. body refs use the Sales handle:               `Sales.Customer.all.data`
-//   4. frontend deployable binds the param to a backend:
-//        `ui: WebApp { Sales: salesApi }`
+//   2. a page names the api:                          `SalesApi.Customer.all.data`
+//   3. the frontend deployable binds it to a backend:
+//        `ui: WebApp { SalesApi: salesApi }`
 //
 // Validator catches every misalignment in the chain.
 
@@ -14,6 +13,7 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 
 async function parse(source: string) {
@@ -30,7 +30,7 @@ async function parse(source: string) {
 const SALES_DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -39,7 +39,8 @@ const SALES_DOMAIN = `
 describe("deployable composition (serves + ui-compose)", () => {
   describe("serves:", () => {
     it("backend can serve a declared api", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           deployable salesApi {
@@ -49,12 +50,14 @@ describe("deployable composition (serves + ui-compose)", () => {
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors.filter((e) => /serves|ui:/.test(e))).toEqual([]);
     });
 
     it("flags `serves:` on a frontend platform", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           ui WebApp { page X { route: "/x" body: Heading { "hi" } } }
@@ -68,14 +71,16 @@ describe("deployable composition (serves + ui-compose)", () => {
             port: 3001
           }
         }
-      `);
+      `),
+      );
       expect(errors.some((e) => /'serves:' is only valid on a backend deployable/.test(e))).toBe(
         true,
       );
     });
 
     it("flags duplicate api in serves list", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           deployable salesApi {
@@ -85,242 +90,59 @@ describe("deployable composition (serves + ui-compose)", () => {
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors.some((e) => /lists api 'SalesApi' more than once/.test(e))).toBe(true);
     });
   });
 
-  describe("ui: WebApp { Param: backend } compose-block", () => {
-    it("frontend can bind a UI param to a serving backend", async () => {
+  describe("ui: WebApp { <Api>: <backend> } compose-block", () => {
+    /** A ui reading `names`, hosted by a `webApp` that says `ui`. */
+    const bound = async (ui: string, names = ["SalesApi"], serves = "SalesApi") => {
+      const reads = names.map((n) => `Text { ${n}.Customer.all.isLoading }`).join(", ");
       const { errors } = await parse(`
         system S {
           ${SALES_DOMAIN}
-          ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            serves: SalesApi
-            port: 3000
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp { Sales: salesApi }
-            port: 3001
-          }
-        }
-      `);
-      expect(errors.filter((e) => /serves|ui parameter|missing|undeclared/.test(e))).toEqual([]);
-    });
-
-    it("flags backend that does NOT serve the param's api", async () => {
-      const { errors } = await parse(`
-        system S {
-          ${SALES_DOMAIN}
-          ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            port: 3000
-          serves: none
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp { Sales: salesApi }
-            port: 3001
-          }
-        }
-      `);
-      expect(errors.some((e) => /'salesApi' does not 'serves: SalesApi'/.test(e))).toBe(true);
-    });
-
-    it("flags binding name that doesn't match any UI param", async () => {
-      const { errors } = await parse(`
-        system S {
-          ${SALES_DOMAIN}
-          ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            serves: SalesApi
-            port: 3000
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp { Misspelled: salesApi }
-            port: 3001
-          }
-        }
-      `);
-      expect(
-        errors.some((e) =>
-          /binds parameter 'Misspelled' on ui 'WebApp' but the ui declares no 'api Misspelled: <Api>' parameter/.test(
-            e,
-          ),
-        ),
-      ).toBe(true);
-    });
-
-    it("flags missing binding for a declared UI param", async () => {
-      const { errors } = await parse(`
-        system S {
-          ${SALES_DOMAIN}
-          ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            serves: SalesApi
-            port: 3000
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp
-            port: 3001
-          }
-        }
-      `);
-      // Sugar form `ui: WebApp` without bindings → error since UI has params.
-      expect(
-        errors.some((e) =>
-          /deploys ui 'WebApp' which declares api parameters; supply bindings via 'ui: WebApp \{ Sales:/.test(
-            e,
-          ),
-        ),
-      ).toBe(true);
-    });
-
-    it("flags missing binding when only some params are bound", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain Sales { context C has handlers { } }
-          subdomain Marketing { context C has handlers { } }
-          api SalesApi has routes(of: Sales)
-          api MktgApi has routes(of: Marketing)
-          ui WebApp {
-            api Sales: SalesApi
-            api Mktg:  MktgApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            serves: SalesApi
-            port: 3000
-          }
-          deployable mktgApi {
-            platform: node
-            contexts: [Campaigns]
-            serves: MktgApi
-            port: 3001
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp { Sales: salesApi }
-            port: 3002
-          }
-        }
-      `);
-      expect(
-        errors.some((e) =>
-          /missing a binding for ui parameter 'Mktg: MktgApi' on ui 'WebApp'/.test(e),
-        ),
-      ).toBe(true);
-    });
-
-    it("flags duplicate param binding", async () => {
-      const { errors } = await parse(`
-        system S {
-          ${SALES_DOMAIN}
-          ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            serves: SalesApi
-            port: 3000
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp { Sales: salesApi, Sales: salesApi }
-            port: 3001
-          }
-        }
-      `);
-      expect(errors.some((e) => /binds ui parameter 'Sales' more than once/.test(e))).toBe(true);
-    });
-
-    it("two params from two different backends — fully bound", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain Sales { context Orders has handlers { aggregate Customer { name: string } } }
           subdomain Marketing { context Campaigns has handlers { aggregate Campaign { name: string } } }
-          api SalesApi has routes(of: Sales)
           api MktgApi has routes(of: Marketing)
-          ui WebApp {
-            api Sales: SalesApi
-            api Mktg:  MktgApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable salesApi {
-            platform: node
-            contexts: [Orders]
-            serves: SalesApi
-            port: 3000
-          }
-          deployable mktgApi {
-            platform: node
-            contexts: [Campaigns]
-            serves: MktgApi
-            port: 3001
-          }
-          deployable webApp {
-            platform: web
-            design: mantine
-            targets: salesApi
-            ui: WebApp { Sales: salesApi, Mktg: mktgApi }
-            port: 3002
-          }
+          ui WebApp { page X { route: "/x" body: Stack { ${reads || 'Text { "hi" }'} } } }
+          deployable salesApi { platform: node contexts: [Orders] serves: ${serves} port: 3000 }
+          deployable mktgApi { platform: node contexts: [Campaigns] serves: MktgApi port: 3001 }
+          deployable webApp { platform: web design: mantine targets: salesApi ui: WebApp${ui} port: 3002 }
         }
       `);
-      expect(errors.filter((e) => /serves|ui parameter|missing|undeclared/.test(e))).toEqual([]);
+      return errors.filter((e) => /bind|serves|resolve/.test(e)).join("\n");
+    };
+
+    it("binds an api to the serving backend the frontend targets", async () => {
+      expect(await bound(" { SalesApi: salesApi }")).toBe("");
     });
 
-    it("UI without api params: sugar form `ui: WebApp` is fine", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain M { context C { } }
-          ui WebApp { page X { route: "/x" body: Heading { "hi" } } }
-          deployable api { platform: node, contexts: [C], port: 3000, serves: none
-}
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
-        }
-      `);
-      expect(errors.filter((e) => /serves|ui parameter|missing|undeclared/.test(e))).toEqual([]);
+    it("takes the bare form for a ui that names no api", async () => {
+      expect(await bound("", [])).toBe("");
+    });
+
+    it("prints the clause to write when an api is unbound", async () => {
+      expect(await bound("")).toContain("Write `ui: WebApp { SalesApi: salesApi }` on 'webApp'");
+    });
+
+    it("refuses a backend that does not serve the api", async () => {
+      expect(await bound(" { SalesApi: salesApi }", ["SalesApi"], "none")).toContain(
+        "'salesApi' does not 'serves: SalesApi'",
+      );
+    });
+
+    it("refuses a backend the frontend is not generated against", async () => {
+      expect(
+        await bound(" { SalesApi: salesApi, MktgApi: mktgApi }", ["SalesApi", "MktgApi"]),
+      ).toContain("mktgApi");
+    });
+
+    it("refuses a name that is no api, and an api bound twice", async () => {
+      expect(await bound(" { SalesApi: salesApi, Misspelled: salesApi }")).toContain("Misspelled");
+      expect(await bound(" { SalesApi: salesApi, SalesApi: salesApi }")).toMatch(
+        /SalesApi.*more than once|twice/,
+      );
     });
   });
 });

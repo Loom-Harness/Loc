@@ -19,11 +19,11 @@
 system ShopArity {
   subdomain Sales {
     context Shop has handlers {
-      abstract aggregate Sale { code: string }
-      aggregate Order extends Sale has crud {
+      abstract aggregate Sale is optimisticallyConcurrent { code: string }
+      aggregate Order extends Sale is optimisticallyConcurrent, has crud {
         total: int
       }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         amount: int
       }
@@ -31,7 +31,6 @@ system ShopArity {
   }
   api ShopApi has routes(of: Sales)
   ui Web has scaffold(aggregates: [Order, Invoice], api: [ShopApi]) {
-    api Shop: ShopApi
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Sale: ownTable } }
@@ -41,7 +40,7 @@ system ShopArity {
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi
-    ui: Web { Shop: api }
+    ui: Web { ShopApi: api }
     port: 4000
   }
 }

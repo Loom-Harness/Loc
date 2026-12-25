@@ -13,19 +13,19 @@ The stdlib ships three families:
 - **CRUDish** — `crud`.  Adds a generated `create(...)` factory,
   `update(...)` operation, and `destroy {}` terminator to an aggregate.
 - **Cross-cutting capabilities** — `softDelete` /
-  `softDeleteByDefault`.  Add soft-delete behaviour via
+  the context form of `softDelete`.  Add soft-delete behaviour via
   the [capability surface](capabilities.md).  (Audit is the builtin
-  `capability auditable`, not a macro; see below.)
+  `capability timestamped` / `attributed`, not a macro; see below.)
 
 Macros are applied with `has <macro>(<args>)` on the host
 declaration:
 
 ```ddd
-aggregate Order is auditable has crud {   // `is`: builtin capability; `has`: macro
+aggregate Order is timestamped, attributed has crud {   // `is`: builtin capability; `has`: macro
   subject: string
 }
 
-context Sales has softDeleteByDefault {
+context Sales has softDelete {
   aggregate Order { subject: string }
 }
 
@@ -66,22 +66,69 @@ ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 
 ```ddd
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, audited aggregate
+QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20), paged: true, … }  // `has handlers`, change-audited aggregate
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
-(`api D: DeskApi`), else the first api of the system.
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
+system.
 
-### `pages(of: [Api])` — pages built from the apis a ui calls
+### The scaffolded frame
+
+On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
+it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
+workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
+that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
+`SessionMenu` component that signs out.
+
+```ddd
+ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  page About { route: "/about" title: "About us" body: Text { "…" } }
+}
+```
+
+```ddd
+component SessionMenu() {
+  action leave() { signOut() }
+  body: Button { "Sign out", onClick: leave, variant: "secondary", testid: "sign-out" }
+}
+frame: Frame {
+  banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
+  nav: Nav {
+    NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
+    NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
+    testid: "nav-sidebar"
+  }
+}
+```
+
+```tsx
+// src/App.tsx
+<Frame hasBanner={ true } bannerEnd={<><LocaleSwitcher /><SessionMenu /></>} nav={<><nav data-testid="nav-sidebar" …>
+  <NavSection label={<>Ordering</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
+  …
+```
+
+A `frame:` or a `component SessionMenu` you write yourself stands, and the macro writes none. A link to a
+page that declares `requires` is shown to a caller who passes it, as every `NavLink` is. `OrgSwitch` is
+left out when the backend reads the tenant from the path. A page whose name a primitive or component
+already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
+Another target keeps its generated shell.
+
+### `pages(of: [Api])` and `home` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
+starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
+ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
-ui Web has pages(of: [SalesApi]) { framework: react }
+ui Web has pages(of: [SalesApi]), home { framework: react }
 ```
 
 ```ddd
@@ -96,13 +143,13 @@ its gate as the api's probe:
 Modal(
   OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
   title: label(Order.ship),
-  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id))
 )
 ```
 
 ```tsx
 const orderCanShip = useCanShipOrder(id);
-<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+<ShipOrderDialog mutation={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
 ```
 
 A write that answers `T or E` gets its result arms written out, a toast per variant:
@@ -130,7 +177,7 @@ Every choice below is derived from the aggregate and its repository — nothing
 is configured, and `unfold` shows the result as ordinary page source.
 
 ```ddd
-aggregate Ticket is auditable {
+aggregate Ticket is timestamped, attributed {
   number: string
   subject: string
   status: TicketStatus = Open
@@ -146,12 +193,12 @@ policy { read Ticket requires currentUser.role == agent }
 - **List columns.** The row's label — `derived display: string`, the name
   every `X id` picker already shows — is the first column and the link to
   Detail, so there is no raw-id column (an aggregate with no `display` keeps
-  one).  The fields `display` reads (`number`, `subject`) and `auditable`'s
+  one).  The fields `display` reads (`number`, `subject`) and `timestamped` / `attributed`'s
   `updatedAt` / `createdBy` / `updatedBy` get no column, and at most six data
   columns follow in declaration order.  Detail still shows every field.
 
   ```ddd
-  Column("Ticket", o => Anchor(o.display, to: "/tickets/" + o.id)),
+  Column("Ticket", o => Anchor(o.display, to: Tickets.Detail(o.id))),
   Column("Status", o => EnumBadge(o.status), sortable: true, field: "status"),
   Column("Customer", o => IdLink(o.customer, of: Customer), sortable: true, field: "customer"),
   Column("Created At", o => DateDisplay(o.createdAt), sortable: true, field: "createdAt")
@@ -214,7 +261,9 @@ projection OrderTotals {
 
 A `ui` carrying `scaffold(...)` over the same context then grows its `Home`
 page a row of `Stat` tiles bound to that projection — a money tile through
-`Money`, since a `money` is a decimal.js `Decimal` client-side.
+`Money`, since a `money` is a decimal.js `Decimal` client-side.  A built-in
+`Money` field gets no sum of its own, because its rows may hold different
+currencies; a hand-written `<Agg>Totals` projection's money fields are tiles too.
 
 **Why a projection rather than a count in the page.** `.all` is paged by
 default, so counting rows in the browser counts *one page*; and the aggregation
@@ -242,6 +291,11 @@ Notes:
   declares. So the dashboard works without the macro too.
 - **Nullable columns are excluded.** SQL `SUM` skips NULLs, so the tile would
   describe a different row set than the `rowCount` beside it.
+- **Masked columns are excluded.** A projection row is served unredacted, so a
+  `mask unless` field gets no sum and is never the day the series groups on; the
+  `rowCount` tile and the other sums stay. An aggregate whose contained part has
+  a masked field gets no dashboard, because it cannot be a projection source
+  (`loom.field-mask-projection-source`).
 - **The source has to have columns.** Every tile is a direct-table aggregation
   computed in SQL, so it can only name real columns
   (`loom.projection-columnless-source`). Three aggregate shapes get **no
@@ -275,7 +329,7 @@ a paged `queryHandler` over `<Agg>.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
-`<Handler>Query`, whose fields are the read's params; they ride the query
+named like the handler, whose fields are the read's params; they ride the query
 string beside `page` / `pageSize` / `sort` / `dir`, which a field may not
 shadow (`loom.paged-param-reserved`). `requires: <Policy>` (a parameterless
 function-form policy) gates the handler, the same rule as `crud(requires:)`:
@@ -288,12 +342,12 @@ api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
 expands to (unfold ejects exactly this):
 
 ```ddd
-query ListTaskByTasksInProjectQuery { p: Project id }
-queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
-  let r = Task.all(TasksInProject(query.p))
-  return r
+query ListTaskByTasksInProject { p: Project id }
+queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProject): Task paged requires Members() {
+  let result = Task.all(TasksInProject(query.p))
+  return result
 }
-route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
+route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProject
 ```
 
 The generated route and backend are in
@@ -326,21 +380,21 @@ api ShopApi has routes(of: Sales), getRoute(of: ByCode), getRoute(of: Item, key:
 expands to (unfold ejects exactly this):
 
 ```ddd
-query GetOrderByCodeQuery { code: string }
-queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
-  if let x = Order.find(ByCode(query.code)) {
-    return x
+query GetOrderByCode { code: string }
+queryHandler GetOrderByCode(query: GetOrderByCode): Order requires Clerks() {
+  if let order = Order.find(ByCode(query.code)) {
+    return order
   } else {
     notFound "not_found"
   }
 }
-query GetItemBySkuQuery { sku: string }
-queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-  let x = Item.getBy(sku: query.sku)
-  return x
+query GetItemBySku { sku: string }
+queryHandler GetItemBySku(query: GetItemBySku): Item {
+  let item = Item.getBy(sku: query.sku)
+  return item
 }
-route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
-route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
+route GET "/orders/by_code" send Shop.GetOrderByCode   // GET /api/orders/by_code?code=…
+route GET "/items/by_sku" send Shop.GetItemBySku       // GET /api/items/by_sku?sku=…
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name
@@ -354,7 +408,7 @@ find original rewritten as a criterion; its golden was recorded from the finds),
 A read `getHandler` cannot express — one that widens the capability filters
 (`ignoring …`), or one over a `shape: document` / `persistedAs: eventLog`
 aggregate, which has no generated single-row handler read on every backend —
-is a hand-written routed `queryHandler`: `if let x = Order.find(C(c)) ignoring
+is a hand-written routed `queryHandler`: `if let order = Order.find(C(c)) ignoring
 tenantOwned { return x } else { notFound "not_found" }` plus
 `route GET "/orders/any_tenant" -> Shop.GetOrderByAnyTenant` keeps the URL
 (`test/fixtures/corpus/find-bypass.ddd`).
@@ -369,15 +423,15 @@ createRoute({
   request: { query: z.object({ code: z.string() }) },
   …
 }),
-async (httpCtx) => {
-  const __query = httpCtx.req.valid("query");
-  const code = __query.code;
+async (c) => {
+  const queryParams = c.req.valid("query");
+  const code = queryParams.code;
   const orders = new OrderRepository(db, events);
-  const x = (await orders.runFindAllByByCode(code, { limit: 1 }))[0] ?? null;
+  const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
-  return httpCtx.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
+  return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
 
@@ -402,8 +456,8 @@ The `Ordering` context gains:
 
 ```ddd
 response OrderResponse { code: string, status: string, rowVersion: int }
-query GetOrderByIdQuery { }
-command CreateOrderCommand { code: string, status: string }
+query GetOrderById { }
+command CreateOrder { code: string, status: string }
 ```
 
 For a context a deployable hosts directly the routes and handlers stay derived,
@@ -432,8 +486,8 @@ answers what the operation answers, so the route reads like the derived one:
 | the operation returns | the handler |
 |---|---|
 | nothing | calls it (`o.cancel()`), `204` |
-| a value (`int`, `string`, `this`, …) | `let r = o.bump(…)  return r`, declared with the operation's own type: `200 <value>` |
-| one success variant and its `error`s (`T or E`) | `let r = o.settle()  match r { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
+| a value (`int`, `string`, `this`, …) | `let result = o.bump(…)  return result`, declared with the operation's own type: `200 <value>` |
+| one success variant and its `error`s (`T or E`) | `let result = o.settle()  match result { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
 | a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
 
 An operation whose `requires` / `when` gate holds an `exists` quantifier has no
@@ -465,44 +519,46 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an audited aggregate `Order`
-query GetOrderHistoryQuery { id: Order id }
-queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
+// a change-audited aggregate `Order`
+query GetOrderHistory { id: Order id }
+queryHandler GetOrderHistory(query: GetOrderHistory): AuditEntry paged {
   let h = Order.history(query.id)
   return h
 }
 // a folded projection `Totals keyed by order`
-query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let r = Totals.all()  return r }
-queryHandler GetTotals(query: GetTotalsQuery): Totals { let r = Totals.get(query.key)  return r }
+query GetTotals { key: Order id }
+queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
+queryHandler GetTotals(query: GetTotals): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
-route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery
+route GET "/orders/{id}/history" send Ordering.GetOrderHistory
 route GET "/projections/totals" -> Ordering.ListTotals
-route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
+route GET "/projections/totals/{key}" send Ordering.GetTotals
 ```
 
-The wire is the derived routes' wire: the trail as an `AuditEntry` array (404
-when the row is unreachable), the rows as `TotalsResponse`, and 404 for an
-absent key. The key is typed as its declared id, so a malformed key answers
+The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
+the row is unreachable). In a context that a frozen backend hosts or a frozen ui
+reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
+answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
+(the whole list, `Totals[]`, where a frozen target serves the context), and 404
+for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
-A query-time projection is read the same way, at its derived path: an unkeyed
-projection answering rows by `List<P>` (`P.all()`), one answering a single
+A query-time projection is read the same way, at its derived path: a
+projection answering rows, `keyed by` or not, by `List<P>` (`P.all()`; a keyed
+query-time projection has no read by key), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
-`<Handler>Query` record carrying its parameters (`P(query.max).all()`).  Its
+record named like the handler, carrying its parameters (`P(query.max).all()`).  Its
 parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with
 another parameter type keeps its derived route.  A frozen backend omits these
 handlers and routes and answers the slot through its derived route.
 
 ```ts
-// node — <context>/dispatch.ts
-export async function dispatchGetOrderHistoryQuery(db, events, query: GetOrderHistoryQuery) {
-  const orders = new OrderRepository(db, events);
-  const h = await readOrderHistory(db, orders, query.id);
-  if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);
-  return h;
-}
+// node — <api>/routes.ts, the route's handler
+const query = { id: Ids.OrderId(params.id) };
+const result = await readOrderHistoryPage(db, query.id, __query.page, __query.pageSize);
+if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);
+return answer(c, result, 200);
 ```
 
 ### The event-stream read
@@ -606,7 +662,7 @@ one parameter per writable user field, and a body that assigns each
 parameter to the matching field.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   subject: string
   total: decimal
 }
@@ -615,7 +671,7 @@ aggregate Order has crud {
 Source-equivalent:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subject: string
   total: decimal
 
@@ -625,8 +681,7 @@ aggregate Order {
   }
 
   operation update(subject: string, total: decimal) {
-    subject := subject
-    total := total
+    patch(subject, total)
   }
 
   destroy {}
@@ -648,7 +703,7 @@ modifier matrix in [`language.md`](language.md)):
 - `secret` **stays on both** — write-only fields still belong in the
   create/update input.
 - Fields contributed by another capability or macro (`createdAt` from
-  `auditable`, `isDeleted` from `softDeletable`, …) are excluded
+  `timestamped`, `isDeleted` from `softDeletable`, …) are excluded
   regardless of access modifier.
 
 `update` mass-assigns **every** field left after those rules, which is
@@ -674,7 +729,7 @@ not a full replacement: a key the body leaves out keeps the stored value,
 value sets the field.
 
 ```ddd
-aggregate Memo has crud {
+aggregate Memo is optimisticallyConcurrent, has crud {
   title: string
   note: string?
 }
@@ -705,26 +760,62 @@ aggregate.update((body.title === undefined ? aggregate.title : body.title), (bod
 aggregate.Update((command.PatchedKeys.Contains("title") ? command.Title : aggregate.Title), (command.PatchedKeys.Contains("note") ? command.Note : aggregate.Note));
 ```
 
-The rule is the operation's shape, not the macro: an `update` whose body only
-assigns each parameter to the same-named field is a merge patch, so the
-`crud` update keeps it after `unfold`, and a hand-written `update` of that
-shape gets it too. Every other operation is a command whose required
-parameters are required. A rule the request validates (an `invariant` over the
-update's fields) is checked there only when the patch carries every field it
-reads; otherwise the operation judges the merged state.
+`patch(…)` in the body is what makes an `update` partial, so `has crud`
+prints it, and it stays partial after `unfold`:
+
+```ddd
+// written by `has crud`
+operation update(title: string, note: string?) {
+  patch(title, note)
+}
+// written by `has handlers`: load and call
+commandHandler UpdateMemo(cmd: UpdateMemo) {
+  let memo = Memo.get(cmd.id)
+  memo.update(cmd)
+}
+```
+
+Gates, events and masks written on `update` therefore hold for every caller, the
+route included. An `update` that assigns the parameters itself (`title := title`)
+is a plain command: every required parameter is required.
+
+A `commandHandler` passes a `command` to the update **whole** (`memo.update(cmd)`):
+its fields go to the same-named parameters, the row's id aside, and which of
+them the request carried goes with them. A parameter the record has no field for
+keeps the row's value. Passing an optional field on its own
+(`o.update(cmd.note)`) is refused, because it reads `null` both when the request
+left it out and when it sent `null`. A call with values passes them, and a named
+call may leave parameters out to keep them: `o.update(title: "x")`.
+
+A rule the request validates (an `invariant` over the update's fields) is checked
+there only when the patch carries every field it reads; otherwise the operation
+judges the merged state.
 
 A route that reaches a handler (`api X has routes(of: S)` with
-`context … has handlers`) answers the same way, decided by the
-request record the handler takes: the body is the derived route's own request
-(`Create<Agg>Request`, `<Op><Agg>Request`) with its field rules and its NUL-byte
-refusal, and a handler that passes the update record's fields to the merge-patch
-`update` takes the patch too. A handler that reads the record any other way
-keeps every field required.
+`context … has handlers`) takes the request record the handler takes: its field
+rules and its NUL-byte refusal, and a field passed on to the update through the
+whole record may be left out.
 
 Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
+
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
 
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 
@@ -738,7 +829,7 @@ legitimate thing to keep. Loom raises the advisory `loom.crud-hard-delete`
 (a `Suggestions:` hint, never an error) so the shape is not a surprise:
 
 ```ddd
-aggregate Account is softDeletable has crud { number: string }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string }
 // DELETE /accounts/{id}  →  DELETE FROM accounts WHERE id = $1   (row removed)
 ```
 
@@ -746,7 +837,7 @@ To make soft delete the only way out, drop the canonical destroy and add the
 operations:
 
 ```ddd
-aggregate Account is softDeletable has crud(updateOnly: true), softDelete {
+aggregate Account is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
   number: string
   create(number: string) { number := number }
 }
@@ -769,7 +860,7 @@ the macro:
 policy CatalogManager(): bool =
   currentUser.permissions.contains(permissions.catalogManage)
 
-aggregate Product has crud(requires: CatalogManager) {
+aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
@@ -786,7 +877,7 @@ create(sku: string) requires CatalogManager() {
 }
 
 operation update(sku: string) requires CatalogManager() {
-  sku := sku
+  patch(sku)
 }
 
 destroy requires CatalogManager() {
@@ -805,7 +896,7 @@ default gate — so the rule stays visible at the `with` call site, right
 where the members it guards come from.  The policy must be
 parameterless (the macro has no arguments to pass it); a parameterised
 one is refused at the call site.  `softDelete` takes the same
-`requires:` parameter, and `softDeleteByDefault` forwards it to every
+`requires:` parameter, and a context `softDelete` forwards it to every
 aggregate in the context.
 
 When the gate is missing, `loom.default-deny-ungated` names the macro
@@ -820,24 +911,24 @@ gate as a `policy` and hand it to the macro
 hand-write the member with its own `requires`.
 ```
 
-## Audit — now the builtin `capability auditable`
+## Audit columns — the builtin `timestamped` / `attributed`
 
-> **Not a macro.** Audit ships as the **builtin `capability auditable`**
-> declared in `src/macros/prelude.ts`; apply it with `is auditable`. See [`capabilities.md`](capabilities.md).
+> **Not macros.** The audit columns ship as **builtin capabilities** declared in
+> `src/macros/prelude.ts`; apply them with `is timestamped, attributed`. See [`capabilities.md`](capabilities.md).
 
-The capability contributes the four canonical audit fields (`createdAt`,
+The capabilities contribute the four canonical audit fields (`createdAt`,
 `updatedAt`, `createdBy`, `updatedBy` — the last two name the principal) and the
 stamping rules that fill them, so there is nothing to declare by hand:
 
 ```ddd
 context Sales {
-  aggregate Order is auditable {
+  aggregate Order is timestamped, attributed, optimisticallyConcurrent {
     subject: string
   }
 }
 ```
 
-## `softDelete` / `softDeleteByDefault`
+## `softDelete`
 
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
@@ -849,7 +940,7 @@ is a pure mixin, so compose them: `is softDeletable has softDelete`.
 |---|---|---|
 | `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
 | `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations. **No state/filter** — pair it with the capability. |
-| `softDeleteByDefault` (**macro**) | context | Invokes `softDelete` on every child aggregate. |
+| `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
 The filter is a *context-level* concern carried by the builtin
 capability; the operations are *per-aggregate* (added by `softDelete`).
@@ -858,8 +949,8 @@ capability; the operations are *per-aggregate* (added by `softDelete`).
 
 ```ddd
 context Sales {
-  aggregate Order is softDeletable has softDelete { subject: string }
-  aggregate Public { name: string }            // not soft-deletable
+  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { subject: string }
+  aggregate Public is optimisticallyConcurrent { name: string }            // not soft-deletable
 }
 ```
 
@@ -869,7 +960,7 @@ context Sales {
 context Sales {
   // filter !this.isDeleted  — carried by the builtin capability
 
-  aggregate Order is softDeletable {
+  aggregate Order is softDeletable, optimisticallyConcurrent {
     subject: string
     isDeleted: bool
     deletedAt: datetime?
@@ -885,7 +976,7 @@ context Sales {
 
   }
 
-  aggregate Public { name: string }
+  aggregate Public is optimisticallyConcurrent { name: string }
 }
 ```
 
@@ -902,28 +993,28 @@ under `enforcement: denyByDefault`:
 aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … }
 
 // or once for the whole context:
-context Sales has softDeleteByDefault(requires: RecordsManager) { … }
+context Sales has softDelete(requires: RecordsManager) { … }
 ```
 
 ## `sharing` — row sharing, emitted beside the aggregate
 
 `has sharing` on a `tenantOwned` aggregate X emits its share surface as
-**siblings** of X, into X's context, and tags X `shareable` (what
+**siblings** of X, into X's context, and writes `is shareable` on X (what
 `allow share on X` names). Every emitted name carries X. A plain share names
-one person of the row's org; `sharing(partners: P)` adds an org grantee,
+one person of the row's tenant; `sharing(partners: P)` adds a tenant grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 ([`stdlib.md`](stdlib.md#reserved-built-in-names)), so no expansion emits it:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has sharing { name: string }
+  aggregate Category is tenantOwned, optimisticallyConcurrent has sharing { name: string }
 }
 ```
 The unfold adds, beside `Category` (abridged — the share aggregate's `create`
 and `revoke()` and the `CategorySharing` rules are elided):
 
 ```ddd
-aggregate CategoryShare is tenantOwned {
+aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
   category: Category id
   user: string
   write: bool
@@ -932,13 +1023,14 @@ aggregate CategoryShare is tenantOwned {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenantId == organizationContext.org)
+  !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `has sharing` (the tag stays) and prints only what the
-context does not already declare. The semantics are in
+`unfold` replaces the `has sharing` with `is shareable`
+(`aggregate Category is tenantOwned, optimisticallyConcurrent, shareable`) and
+prints only what the context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 
 ## Authoring a macro
@@ -994,7 +1086,7 @@ badly is a printer bug — fix it there, not in the macro.
 ## Cross-references
 
 - [`capabilities.md`](capabilities.md) — the `filter` / `stamp` /
-  `is` surface the builtin `auditable` capability and the
+  `is` surface the builtin `timestamped` capability and the
   `softDelete` macro target.
 - [`page-metamodel.md`](page-metamodel.md) — the page DSL the
   scaffold macros emit.

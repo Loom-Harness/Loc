@@ -66,13 +66,13 @@ ${opts.unitBody}
   resource cState { for: C, kind: state, use: primary }
 
   deployable api { platform: node, contexts: [C], dataSources: [cState], serves: TicketApi, port: 3000 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp { TicketApi: api }, port: 3001 }
 ${
   opts.e2eTest
     ? `
   test e2e "wire" against api {
-    let t = api.tickets.create({ title: "Ship it" })
-    let read = api.tickets.getById(t)
+    let t = TicketApi.createTicket(title: "Ship it")
+    let read = TicketApi.getTicketById(id: t.id)
 ${opts.e2eTest}
   }`
     : ""

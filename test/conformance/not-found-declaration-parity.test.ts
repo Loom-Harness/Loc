@@ -49,14 +49,14 @@ const SRC = `
 system NotFoundDecl {
   subdomain N {
     context N has handlers, getHandler(of: Wallet, key: "ownerRef"), getHandler(of: WalletsMaybeByRef) {
-      aggregate Wallet {
+      aggregate Wallet is optimisticallyConcurrent {
         ownerRef: string
         balance: decimal
         unique (ownerRef)
         create(ownerRef: string, balance: decimal) { }
         operation debit(amount: decimal) { balance := balance - amount }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { }
       }
@@ -65,13 +65,13 @@ system NotFoundDecl {
 
       workflow spend transactional {
         create(walletId: Wallet id, amount: decimal) {
-          send DebitWalletCommand { id: walletId, amount: amount }
+          send DebitWallet { id: walletId, amount: amount }
         }
       }
       workflow spendByRef transactional {
         create(ref: string, amount: decimal) {
           if let w = Wallet.find(WalletsByRef(ref)) {
-            send DebitWalletCommand { id: w.id, amount: amount }
+            send DebitWallet { id: w.id, amount: amount }
           } else {
             notFound
           }
@@ -79,7 +79,7 @@ system NotFoundDecl {
       }
       workflow jot transactional {
         create(text: string) {
-          send CreateNoteCommand { text: text }
+          send CreateNote { text: text }
         }
       }
     }
@@ -175,8 +175,8 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
   });
 
   it("python", async () => {
-    expect(await statuses.python(/workflows_routes\.py$/, "/spend")).toContain(404);
-    expect(await statuses.python(/workflows_routes\.py$/, "/spend_by_ref")).toContain(404);
+    expect(await statuses.python(/workflow_routes\.py$/, "/spend")).toContain(404);
+    expect(await statuses.python(/workflow_routes\.py$/, "/spend_by_ref")).toContain(404);
   });
 
   it("dotnet", async () => {
@@ -199,7 +199,7 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
     // this ever flips, the fix has traded an undeclared reachable status for a
     // declared unreachable one and the contract is no more honest than before.
     expect(await statuses.node(/host\/workflows\.ts$/, "/jot")).not.toContain(404);
-    expect(await statuses.python(/workflows_routes\.py$/, "/jot")).not.toContain(404);
+    expect(await statuses.python(/workflow_routes\.py$/, "/jot")).not.toContain(404);
     expect(await statuses.dotnet(/WorkflowsController\.cs$/, "JotWorkflow(")).not.toContain(404);
     expect(await statuses.java("/api/workflows/jot")).not.toContain(404);
     expect(await statuses.elixir("/workflows/jot")).not.toContain(404);
@@ -219,7 +219,7 @@ describe("F10 — a workflow that reads declares the 404 it answers", () => {
       ["/jot", "/api/workflows/jot", "/workflows/jot", "JotWorkflow("],
     ] as const) {
       const node = (await statuses.node(/host\/workflows\.ts$/, nodePath)).filter((s) => s >= 400);
-      const py = await statuses.python(/workflows_routes\.py$/, nodePath);
+      const py = await statuses.python(/workflow_routes\.py$/, nodePath);
       const net = await statuses.dotnet(/WorkflowsController\.cs$/, netAttr);
       const java = await statuses.java(javaPath);
       const ex = (await statuses.elixir(exPath)).filter((s) => s >= 400);
@@ -235,7 +235,7 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
   it("node throws the shared carrier from the repository method", async () => {
     const repo = await fileMatching(/\/wallet\.repository\.ts$/);
     expect(repo).toMatch(
-      /async getByOwnerRef\([^)]*\)[\s\S]*?if \(rootRows\.length === 0\) throw new AggregateNotFoundError/,
+      /async getByOwnerRef\([^)]*\)[\s\S]*?if \(walletRows\.length === 0\) throw new AggregateNotFoundError/,
     );
   });
 
@@ -275,7 +275,7 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
     const key = [...files.keys()].find((k) => /Repositories\/WalletRepository\.cs$/.test(k));
     expect(key, "no dapper wallet repository emitted").toBeDefined();
     const repo = files.get(key!)!;
-    const at = repo.indexOf("public async Task<Wallet> GetByOwnerRef(");
+    const at = repo.indexOf("public async Task<Wallet> GetByOwnerRefAsync(");
     expect(at, "no non-optional GetByOwnerRef method emitted").toBeGreaterThan(-1);
     const body = repo.slice(at, repo.indexOf("\n    }", at));
     expect(body).toMatch(/r is null \? throw new AggregateNotFoundException\("not_found"\)/);

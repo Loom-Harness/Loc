@@ -65,15 +65,15 @@ npm run test:elixir-corpus  # LOOM_ELIXIR_BUILD=1 — mix compile + ecto.migrate
 # per-PR (tenancy-e2e.yml's `tenancy-e2e-flat` job); every other cell below runs in the merge queue:
 npm run test:tenancy               # LOOM_TENANCY_E2E=1 — Hono
 npm run test:tenancy-{python,java,dotnet,elixir}   # LOOM_TENANCY_E2E_<BACKEND>=1 — same assertions per backend
-# Registry-tree siblings (tenantRegistry TREE beside flat data visibility: every org reads only its own rows,
+# Registry-tree siblings (tenantRegistry TREE beside flat data visibility: every tenant reads only its own rows,
 # no `data_key` column, the write scope is the same floor):
 npm run test:tenancy-hierarchy{,-python,-java,-dotnet,-elixir}
 # …plus the two SECOND-persistence-adapter legs, whose tenant floor is registered through their own
 # filter machinery rather than the default ORM's (LOOM_TENANCY_E2E_MIKROORM / _DAPPER=1):
 npm run test:tenancy-hierarchy-{mikroorm,dapper}
-# organizationContext switch-gate siblings (the `x-org-context` header must name the caller's own org id →
+# currentTenant switch-gate siblings (the `x-tenant-context` header must name the caller's own tenant id →
 # stamps it; anything else → 403 before the handler, no write):
-npm run test:tenancy-org-context{,-python,-java,-dotnet,-elixir}
+npm run test:tenancy-tenant-context{,-python,-java,-dotnet,-elixir}
 
 # Migration-evolution runtime e2e — proves migrations EVOLVE on data, not just emit/first-boot: per SQL
 # backend, (1) migrate-chain schema ≡ fresh-create schema, and (2) seed v1 → evolve .ddd → forward-migrate

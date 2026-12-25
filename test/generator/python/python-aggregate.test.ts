@@ -37,15 +37,15 @@ describe("python aggregate emission", () => {
     const files = await build();
     const order = pyFile(files, "api/app/domain/order.py")!;
     expect(order).toContain(
-      "def __init__(self, *, id: OrderId, status: OrderStatus, placed_at: datetime, unit_budget: Decimal, watchers: list[CustomerId], row_version: int, lines: list[OrderLine], _trust_store: bool = False) -> None:",
+      "def __init__(self, *, id: OrderId, status: OrderStatus, placed_at: datetime, unit_budget: Decimal, watchers: list[CustomerId], row_version: int, lines: list[OrderLine], _skip_invariants: bool = False) -> None:",
     );
     // RS-10: the invariant run is gated on the trust marker — repository
     // rehydration (`_rehydrate`) skips it, domain construction asserts.
-    expect(order).toContain("        if not _trust_store:");
+    expect(order).toContain("        if not _skip_invariants:");
     expect(order).toContain("            self._assert_invariants()");
     expect(order).toContain("        self._events: list[DomainEvent] = []");
     expect(order).toContain("    def _rehydrate(");
-    expect(order).toContain("_trust_store=True)");
+    expect(order).toContain("_skip_invariants=True)");
   });
 
   it("parts carry parent_id and their own invariants", async () => {
@@ -96,7 +96,7 @@ describe("python aggregate emission", () => {
     // A `decimal` fold is exact (RS-37): Decimal(str(…)) elements from a
     // Decimal(0) seed, narrowed back to the float domain type once.
     expect(order).toContain(
-      "Money(sum(((lambda l: l.subtotal.amount)(__x) for __x in self._lines), Decimal(0)), Currency.USD)",
+      "Money(sum(((lambda l: l.subtotal.amount)(item) for item in self._lines), Decimal(0)), Currency.USD)",
     );
   });
 
@@ -120,7 +120,7 @@ describe("python aggregate emission", () => {
     const fixture = `system PyCreate {
       subdomain Ops {
         context Ops has handlers {
-          aggregate Widget {
+          aggregate Widget is optimisticallyConcurrent {
             label: string
             createdAt: datetime managed
             note: string?

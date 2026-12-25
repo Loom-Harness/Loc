@@ -18,8 +18,7 @@
 // not resolve" error.
 //
 // Pure-mixin only (fields + filter + stamp) — operations/structure stay macros.
-// `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
-// pair into one co-located declaration.
+// Each co-locates the fields it adds with the stamps and filters over them.
 
 import type {
   Capability,
@@ -27,8 +26,13 @@ import type {
   Expression,
   TypeRef,
 } from "../language/generated/ast.js";
-import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
-import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
+import { AUDIT_ENTRY_AGGREGATE, SHAREABLE_CAPABILITY } from "../util/builtin-type-names.js";
+import {
+  COMMAND_NAME,
+  PRINCIPAL_COPY_MEMBER,
+  SERVED_NAME,
+  type ServedMember,
+} from "../util/observe-ambient.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
@@ -74,26 +78,35 @@ function principalIdRef(): TypeRef {
   return ref;
 }
 
-/** `capability auditable { createdAt/updatedAt/createdBy/updatedBy (managed) +
- * onCreate/onUpdate stamps }` — the typed successor to the former
- * `auditable` (fields) + `audit` (stamps) macro pair. */
-function buildAuditable(): Capability {
-  return capability("auditable", [
+/** `capability timestamped { createdAt/updatedAt (managed) + onCreate/onUpdate
+ * stamps }` — when the row was written.  Needs no principal. */
+function buildTimestamped(): Capability {
+  return capability("timestamped", [
     field("createdAt", primType("datetime"), { access: "managed" }),
     field("updatedAt", primType("datetime"), { access: "managed" }),
+    ...contextStamp({
+      onCreate: [
+        { field: "createdAt", value: nowExpr() },
+        { field: "updatedAt", value: nowExpr() },
+      ],
+      onUpdate: [{ field: "updatedAt", value: nowExpr() }],
+    }),
+  ] as CapabilityMember[]);
+}
+
+/** `capability attributed { createdBy/updatedBy (managed) + onCreate/onUpdate
+ * stamps }` — who wrote the row.  Needs a principal
+ * (`loom.stamp-principal-without-auth`). */
+function buildAttributed(): Capability {
+  return capability("attributed", [
     field("createdBy", principalIdRef(), { access: "managed" }),
     field("updatedBy", principalIdRef(), { access: "managed" }),
     ...contextStamp({
       onCreate: [
-        { field: "createdAt", value: nowExpr() },
         { field: "createdBy", value: nameRef("currentUser") },
-        { field: "updatedAt", value: nowExpr() },
         { field: "updatedBy", value: nameRef("currentUser") },
       ],
-      onUpdate: [
-        { field: "updatedAt", value: nowExpr() },
-        { field: "updatedBy", value: nameRef("currentUser") },
-      ],
+      onUpdate: [{ field: "updatedBy", value: nameRef("currentUser") }],
     }),
   ] as CapabilityMember[]);
 }
@@ -111,21 +124,21 @@ function buildSoftDeletable(): Capability {
 }
 
 /** `capability tenantOwned { tenantId (internal) + onCreate stamp from the
- * operating org + filter this.tenantId == organizationContext.org }` — the
- * tenant-data marker.  Combines `auditable`'s principal-stamp shape with
- * `softDeletable`'s filter shape: every read is scoped to the org the request
+ * operating tenant + filter this.tenantId == currentTenant }` — the
+ * tenant-data marker.  Combines `attributed`'s principal-stamp shape with
+ * `softDeletable`'s filter shape: every read is scoped to the tenant the request
  * operates in, every create is stamped with it, and `internal` keeps `tenantId`
  * out of client create/update inputs.  Rows carry `tenantId` only
  * (D-TENANCY-FLAT).
  *
- * Both sides anchor on `organizationContext.org` — the operating org: the
- * caller's home org (the `tenant: user.<claim>` claim) unless the request's
- * `x-org-context` switch was admitted.  `currentUser` is never rewritten by a
- * switch, so a read of the claim itself still names the home org.
+ * Both sides anchor on `currentTenant` — the operating tenant: the
+ * caller's home tenant (the `tenant: user.<claim>` claim) unless the request's
+ * `x-tenant-context` switch was admitted.  `currentUser` is never rewritten by a
+ * switch, so a read of the claim itself still names the home tenant.
  *
  * A capability is a PRELUDE definition — built once at language-module init,
  * with no system in scope.  When the workspace declares no tenancy, there
- * is no operating org to anchor on, and the expander rebinds both sides to
+ * is no operating tenant to anchor on, and the expander rebinds both sides to
  * `currentUser.tenantId` (`resolveTenancyAnchor` in `src/macros/expander.ts`).
  *
  * The `tenantId` on the LEFT of the filter (and the stamp's target field) is
@@ -134,21 +147,15 @@ function buildTenantOwned(): Capability {
   return capability("tenantOwned", [
     field("tenantId", primType("string"), { access: "internal" }),
     ...contextStamp({
-      onCreate: [{ field: "tenantId", value: memberAccess(nameRef("organizationContext"), "org") }],
+      onCreate: [{ field: "tenantId", value: nameRef("currentTenant") }],
     }),
-    contextFilter(
-      binaryExpr(
-        memberAccess(thisRef(), "tenantId"),
-        "==",
-        memberAccess(nameRef("organizationContext"), "org"),
-      ),
-    ),
+    contextFilter(binaryExpr(memberAccess(thisRef(), "tenantId"), "==", nameRef("currentTenant"))),
   ] as CapabilityMember[]);
 }
 
 /** `capability tenantRegistry { }` — the tenant-registry marker.  The registry
  * aggregate — the `<Registry>` of `tenancy using <Registry>` — carries `is tenantRegistry`.  The registry is flat: it
- * provides no field and no hierarchy, and cross-org reach comes only from a
+ * provides no field and no hierarchy, and cross-tenant reach comes only from a
  * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *
  * The registry is self-keyed (stance `"registry"`, never `tenantOwned`), so it
@@ -160,7 +167,16 @@ function buildTenantRegistry(): Capability {
   return capability("tenantRegistry", [] as CapabilityMember[]);
 }
 
-/** `capability versioned { rowVersion: int token = 1 }` — the
+/** `capability shareable { }` — a tenant's row can be shared with a person, or
+ * with a partner tenant.  `has sharing` writes it on its host beside the share
+ * aggregate it emits (`macros/stdlib/sharing/`), and the capability is what the
+ * share gate (`allow share on X`) and the target table read, so an unfolded
+ * share surface keeps its gate. */
+function buildShareable(): Capability {
+  return capability(SHAREABLE_CAPABILITY, [] as CapabilityMember[]);
+}
+
+/** `capability optimisticallyConcurrent { rowVersion: int token = 1 }` — the
  * optimistic-concurrency marker (optimistic-concurrency.md).  ONE synthetic
  * field: `rowVersion: int` with `token` access (echoed by the client on update
  * as a precondition, dropped from create/update editable bodies, present on
@@ -172,13 +188,13 @@ function buildTenantRegistry(): Capability {
  * `aggregateIsVersioned` (`src/ir/util/versioned-capability.ts`).  The name is
  * `ROW_VERSION_FIELD` (`src/util/row-version.ts`), so `version` stays an
  * ordinary domain field name. */
-/** The name of the one field `versioned` contributes — the optimistic-concurrency
+/** The name of the one field `optimisticallyConcurrent` contributes — the optimistic-concurrency
  *  counter.  Exported so consumers that must recognise that field (the scaffold
  *  list/detail bodies hide it) key on the capability's own declaration. */
 export const VERSIONED_TOKEN_FIELD = ROW_VERSION_FIELD;
 
-function buildVersioned(): Capability {
-  return capability("versioned", [
+function buildOptimisticallyConcurrent(): Capability {
+  return capability("optimisticallyConcurrent", [
     field(VERSIONED_TOKEN_FIELD, primType("int"), { access: "token", default: intLit(1) }),
   ] as CapabilityMember[]);
 }
@@ -250,6 +266,61 @@ function buildChangeAudited(): Capability {
   ] as CapabilityMember[]);
 }
 
+/** One read observer appending an `AuditEntry` of `kind` for the row served. */
+function servedObserver(event: "onRead" | "onDisclose", kind: string): CapabilityMember {
+  const served = (member: ServedMember) => memberAccess(nameRef(SERVED_NAME), member);
+  const command = (member: string) => memberAccess(nameRef(COMMAND_NAME), member);
+  return observeDecl(
+    [event],
+    [
+      callStmt(
+        [AUDIT_ENTRY_AGGREGATE, "create"],
+        [],
+        [
+          { name: "kind", value: nameRef(kind) },
+          { name: "targetType", value: served("shape") },
+          { name: "targetId", value: served("id") },
+          { name: "action", value: command("name") },
+          { name: "commandId", value: command("id") },
+          { name: "fields", value: served("fields") },
+          ...(event === "onDisclose"
+            ? [
+                { name: "subjectType", value: served("subjectType") },
+                { name: "subjectId", value: served("subjectId") },
+              ]
+            : []),
+          { name: "actor", value: memberAccess(nameRef("currentUser"), PRINCIPAL_COPY_MEMBER) },
+          { name: "at", value: nowExpr() },
+        ],
+      ),
+    ],
+  ) as CapabilityMember;
+}
+
+/** `capability disclosureAudited` — every `sensitive(…)` value an answer serves
+ * in clear appends one `AuditEntry` (kind `disclosure`) per row and data
+ * subject, before the answer is sent.
+ *
+ *   observe onDisclose {
+ *     AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id,
+ *       action: command.name, commandId: command.id, fields: served.fields,
+ *       subjectType: served.subjectType, subjectId: served.subjectId,
+ *       actor: currentUser.copy, at: now())
+ *   } */
+function buildDisclosureAudited(): Capability {
+  return capability("disclosureAudited", [servedObserver("onDisclose", "disclosure")]);
+}
+
+/** `capability readAudited` — every row an answer serves appends one
+ * `AuditEntry` (kind `read`), and what `disclosureAudited` records besides: a
+ * `read` entry says who saw the row, a `disclosure` one whose data was shown. */
+function buildReadAudited(): Capability {
+  return capability("readAudited", [
+    servedObserver("onRead", "read"),
+    servedObserver("onDisclose", "disclosure"),
+  ]);
+}
+
 let _cache: Map<string, Capability> | undefined;
 
 /** The built-in capabilities, built once and cached for the process.  The
@@ -259,13 +330,17 @@ let _cache: Map<string, Capability> | undefined;
 export function builtinCapabilities(): Map<string, Capability> {
   if (!_cache) {
     _cache = new Map([
-      ["auditable", buildAuditable()],
+      ["timestamped", buildTimestamped()],
+      ["attributed", buildAttributed()],
       ["softDeletable", buildSoftDeletable()],
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],
-      ["versioned", buildVersioned()],
+      [SHAREABLE_CAPABILITY, buildShareable()],
+      ["optimisticallyConcurrent", buildOptimisticallyConcurrent()],
       ["appendOnly", buildAppendOnly()],
       ["changeAudited", buildChangeAudited()],
+      ["disclosureAudited", buildDisclosureAudited()],
+      ["readAudited", buildReadAudited()],
     ]);
   }
   return _cache;

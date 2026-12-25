@@ -1,0 +1,33 @@
+{
+  "title": "a value object, `Money` and an optional `money` in a workflow's state are stored and read back, and a `create` reads the signed-in caller",
+  "doc": "workflow",
+  "backends": [
+    "node",
+    "java",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "MoneyResponse|FluentValidation",
+        "reason": "frozen target: a value object in a workflow's state has no response type"
+      },
+      "dapper": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "MoneyResponse|FluentValidation",
+        "reason": "frozen target: a value object in a workflow's state has no response type"
+      },
+      "python": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a workflow's state keeps the values its start wrote": "workflows/ship/instances/\\S+ → 500"
+        },
+        "reason": "frozen target: a value object in a workflow's state has no response type"
+      }
+    }
+  }
+}

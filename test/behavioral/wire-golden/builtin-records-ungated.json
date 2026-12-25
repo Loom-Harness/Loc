@@ -60,11 +60,17 @@
       "method": "GET",
       "path": "/api/workflows/archive/instances",
       "status": 200,
-      "body": [
-        {
-          "noteId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "noteId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
@@ -103,6 +109,62 @@
     },
     {
       "seq": 9,
+      "method": "GET",
+      "path": "/api/ops/stuck_via/x",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck_via/x",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/audit/trail_via/x",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail_via/x",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/ops/stuck_direct/x",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck_direct/x",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/workflows/recount",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/recount",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -116,7 +178,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 14,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -130,7 +192,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 15,
       "method": "POST",
       "path": "/api/notes",
       "status": 400,
@@ -144,7 +206,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 16,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -154,7 +216,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 17,
       "method": "POST",
       "path": "/api/notes/{id}/file",
       "status": 404,
@@ -171,7 +233,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 18,
       "method": "POST",
       "path": "/api/notes/{id}/file",
       "status": 404,
@@ -188,7 +250,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 19,
       "method": "POST",
       "path": "/api/notes/{id}/file",
       "status": 404,
@@ -205,7 +267,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 20,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
@@ -222,7 +284,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 21,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -231,70 +293,14 @@
       }
     },
     {
-      "seq": 18,
-      "method": "GET",
-      "path": "/api/dead_letters",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 19,
-      "method": "GET",
-      "path": "/api/dead_letters",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 20,
-      "method": "GET",
-      "path": "/api/ops/stuck",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/ops/stuck",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "GET",
-      "path": "/api/ops/stuck",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/ops/stuck",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 22,
       "method": "GET",
-      "path": "/api/dead_letters/{id}",
+      "path": "/api/dead_letters",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}",
+        "instance": "/api/dead_letters",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -303,6 +309,48 @@
     {
       "seq": 23,
       "method": "GET",
+      "path": "/api/dead_letters",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/ops/stuck",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/ops/stuck",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
       "path": "/api/dead_letters/{id}",
       "status": 403,
       "body": {
@@ -315,56 +363,14 @@
       }
     },
     {
-      "seq": 24,
-      "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/retry",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 25,
-      "method": "POST",
-      "path": "/api/dead_letters/{id}/retry",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/retry",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 26,
-      "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/discard",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 27,
-      "method": "POST",
-      "path": "/api/dead_letters/{id}/discard",
+      "method": "GET",
+      "path": "/api/dead_letters/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/{id}/discard",
+        "instance": "/api/dead_letters/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -372,13 +378,13 @@
     },
     {
       "seq": 28,
-      "method": "GET",
-      "path": "/api/audit_entries",
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/retry",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/audit_entries",
+        "instance": "/api/dead_letters/{id}/retry",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -386,6 +392,160 @@
     },
     {
       "seq": 29,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/dead_letters/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/ops/stuck_via/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck_via/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/ops/stuck_via/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck_via/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/ops/stuck_direct/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck_direct/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/ops/stuck_direct/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ops/stuck_direct/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/workflows/recount",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/recount",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/workflows/recount",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/recount",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/audit/trail_via/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail_via/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/audit/trail_via/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/trail_via/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
       "method": "GET",
       "path": "/api/audit_entries",
       "status": 403,
@@ -399,7 +559,21 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/audit_entries",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -413,7 +587,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 43,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -427,7 +601,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 44,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 403,
@@ -441,7 +615,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 45,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 403,

@@ -4,7 +4,7 @@
 //
 // A `.ddd` name is spelled in generated code at its definition and at every
 // use.  When each site formats the name itself, the copies drift: the TS
-// domain-service function is DEFINED as `calc_base` while a sibling call
+// domain-service function is DEFINED as `calcBase` while a sibling call
 // spells `base`; a python method is escaped to `raise_` at its `def` while a
 // caller spells `raise`.  The plan computes each spelling once, from the IR
 // plus the target's tables, and both sides read it.
@@ -39,6 +39,7 @@ import {
   escapeJavaIdent,
   escapeTsIdent,
   lowerFirst,
+  plural,
   pythonIdent,
   pythonModuleFn,
   snake,
@@ -141,6 +142,35 @@ export const DOMAIN_NAMES: Readonly<Record<SymbolTarget, DomainNamer>> = {
   },
 };
 
+/** The private slot a TypeScript entity class keeps a declared field or
+ *  containment in: `_<name>`.  The class also keeps members of its own under
+ *  an underscore (`_events`, `_parentId`, `_streamVersion`, `_apply<Event>`,
+ *  …), and repositories call several of them, so the class's own spelling
+ *  stands and the author's slot moves (`events` → `_events_`).  Every site
+ *  that declares, reads or writes a slot spells it here. */
+export function tsBackingSlot(name: string): string {
+  return TS_CLASS_SLOTS.has(name) || /^apply[A-Z]/.test(name) ? `_${name}_` : `_${name}`;
+}
+
+/** The entity class's own `_<word>` members (`typescript/emit/aggregate.ts`),
+ *  without the underscore.  `_apply<Event>` / `_applyVersion` / `_apply*Stamps`
+ *  are the `apply…` prefix above.  `_assertInvariants`, `_createBody` and
+ *  `_supplied` step aside for the author's slot instead: nothing outside the
+ *  class names them. */
+const TS_CLASS_SLOTS: ReadonlySet<string> = new Set([
+  "adoptStreamTenant",
+  "apply",
+  "events",
+  "foldOrdinal",
+  "foldPartId",
+  "init",
+  "parentId",
+  "provTraces",
+  "raiseEvent",
+  "runtimeEffect",
+  "streamVersion",
+]);
+
 /** A python MODULE-LEVEL function for a `.ddd` name — the member spelling,
  *  further escaped when it would rebind a builtin for the whole module. */
 export const pythonModuleFnName: (name: string) => string = pythonModuleFn;
@@ -182,18 +212,8 @@ export {
 /** The schema names derived from a domain name.  Each one is at once a class
  *  or type every backend emits, the component its published spec names, and
  *  the type the frontend clients import, so the three agree only when they
- *  read one decider.  The prefix is the `type` slot every backend shares
- *  (`upperFirst`). */
-export const SCHEMA_NAMES = {
-  /** The list wrapper of an aggregate, projection or abstract base. */
-  listResponse: (name: string): string => `${upperFirst(name)}ListResponse`,
-  /** The paged carrier of an aggregate or abstract base. */
-  paged: (name: string): string => `${upperFirst(name)}Paged`,
-  /** One observable-workflow instance on the wire. */
-  instanceResponse: (wf: string): string => `${upperFirst(wf)}InstanceResponse`,
-  /** The list carrier of a workflow's instances. */
-  instanceListResponse: (wf: string): string => `${upperFirst(wf)}InstanceListResponse`,
-} as const;
+ *  read one decider, which the validator reads too. */
+export { COMPONENT_NAMES as SCHEMA_NAMES } from "../../ir/util/component-names.js";
 
 // ---------------------------------------------------------------------------
 // Domain-service operations
@@ -202,20 +222,137 @@ export const SCHEMA_NAMES = {
 /** The TS function a domain-service operation is DEFINED as, and the
  *  spelling every call from inside its own service body uses.  TS emits
  *  every service of a context into one module of free functions, so the
- *  operation is qualified by its service (`calc_base`): two services may
- *  declare the same operation name. */
-export function tsServiceOpFn(service: string, op: string): string {
-  return `${lowerFirst(service)}_${lowerFirst(op)}`;
+ *  operation is qualified by its service (`pricingQuote`): two services may
+ *  declare the same operation name.  Where the joined words of two services
+ *  meet (`Tax.rateFor`, `TaxRate.for`), an underscore keeps them apart.
+ *  Reserved spelling, settled by `spellLocals`: `Rating.quote` may bind a
+ *  `let ratingPremium = premium(x)` of its own. */
+export function tsServiceOpFn(
+  services: readonly Pick<DomainServiceIR, "name" | "operations">[],
+  service: string,
+  op: string,
+): string {
+  const join = (s: string, o: string): string => `${lowerFirst(s)}${upperFirst(o)}`;
+  const name = join(service, op);
+  const wanted = services.flatMap((s) => s.operations.filter((o) => join(s.name, o.name) === name));
+  return `__${wanted.length > 1 ? `${lowerFirst(service)}_${lowerFirst(op)}` : name}__0`;
 }
 
 /** Resolves a bare call name inside one of `service`'s TS operation bodies:
  *  a sibling operation's name → its {@link tsServiceOpFn}; anything else →
  *  `undefined` (the caller spells it as written). */
 export function tsServiceSiblingScope(
+  services: readonly Pick<DomainServiceIR, "name" | "operations">[],
   service: Pick<DomainServiceIR, "name" | "operations">,
 ): (name: string) => string | undefined {
-  const ops = new Map(service.operations.map((o) => [o.name, tsServiceOpFn(service.name, o.name)]));
+  const ops = new Map(
+    service.operations.map((o) => [o.name, tsServiceOpFn(services, service.name, o.name)]),
+  );
   return (name) => ops.get(name);
+}
+
+// ---------------------------------------------------------------------------
+// Database tables and repositories (TypeScript)
+// ---------------------------------------------------------------------------
+
+/** The drizzle column and table builders a schema module calls. */
+export const DRIZZLE_BUILDERS = [
+  "pgTable",
+  "pgSchema",
+  "text",
+  "integer",
+  "bigint",
+  "bigserial",
+  "numeric",
+  "boolean",
+  "timestamp",
+  "date",
+  "uuid",
+  "index",
+  "uniqueIndex",
+  "primaryKey",
+  "jsonb",
+  "customType",
+] as const;
+
+const SCHEMA_MODULE_NAMES: ReadonlySet<string> = new Set([
+  ...DRIZZLE_BUILDERS,
+  "sql",
+  "requireCurrentUser",
+]);
+
+/** The constant a context's `schema.ts` declares for the table of `owner` (an
+ *  aggregate, part, workflow or projection), which every query reads as
+ *  `schema.<const>`: its plural, escaped where that is a reserved word
+ *  (`New` → `new_`), a name the module calls (`Text` → `text_`) or the form of
+ *  a `tsPgSchemaConst` (`SalesSchema` → `salesSchema_`).  The database table
+ *  keeps its name. */
+export function tsTableConst(owner: string): string {
+  const name = lowerFirst(plural(owner));
+  return SCHEMA_MODULE_NAMES.has(name) || name.endsWith(PG_SCHEMA_SUFFIX)
+    ? `${name}_`
+    : escapeTsIdent(name);
+}
+
+const PG_SCHEMA_SUFFIX = "Schema";
+
+/** The constant `schema.ts` declares for the Postgres schema `schemaName`
+ *  (`sales_eu` → `salesEuSchema`).  No table constant ends in the suffix, so a
+ *  context `Orders` and its aggregate `Order` keep two names. */
+export function tsPgSchemaConst(schemaName: string): string {
+  const camel = lowerFirst(
+    schemaName
+      .split(/[^a-zA-Z0-9]/)
+      .filter(Boolean)
+      .map((part, i) => (i === 0 ? part : part[0]!.toUpperCase() + part.slice(1)))
+      .join(""),
+  );
+  return `${camel}${PG_SCHEMA_SUFFIX}`;
+}
+
+/** The members every node repository class holds beside its finds. */
+const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
+  "_loadAll",
+  "_writeAppended",
+  "all",
+  "constructor",
+  "delete",
+  "findAll",
+  "findById",
+  "findManyByIds",
+  "findPage",
+  "getById",
+  "hydrate",
+  "insert",
+  "readEventStream",
+  "remove",
+  "save",
+  "toWire",
+  "toWireMasked",
+  "work",
+]);
+
+/** The repository method that runs query-time projection `projection`. */
+export function tsProjectionFind(projection: string): string {
+  const name = lowerFirst(projection);
+  return REPOSITORY_MEMBERS.has(name) ? `${name}_` : name;
+}
+
+/** The repository method that runs one page of it. */
+export function tsProjectionPageFind(projection: string): string {
+  return `${lowerFirst(projection)}Page`;
+}
+
+/** The variable or parameter a function holds the repository `repoName` in.  A
+ *  repository is named by its aggregate's plural, which may be a reserved word. */
+export function tsRepoHandle(repoName: string): string {
+  return escapeTsIdent(lowerFirst(repoName));
+}
+
+/** A method's name in an interface: `new(…)` there is a constructor signature,
+ *  so that name is quoted.  Classes and calls spell it bare. */
+export function tsSignatureName(name: string): string {
+  return name === "new" ? JSON.stringify(name) : name;
 }
 
 // ---------------------------------------------------------------------------

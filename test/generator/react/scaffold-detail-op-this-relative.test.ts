@@ -21,11 +21,11 @@ const SRC = (design = "") => `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { api Sales: SalesApi }
+    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-    deployable web { platform: web ${design.includes("design:") ? "" : "design: mantine"} targets: api ui: WebApp { Sales: api }${design} port: 3001 }
+    deployable web { platform: web ${design.includes("design:") ? "" : "design: mantine"} targets: api ui: WebApp { SalesApi: api }${design} port: 3001 }
   }
 `;
 
@@ -42,7 +42,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     // lambda — passes the resolved loaded-record receiver (`<hook>.data`,
     // non-null-asserted per #2060's data-lambda threading).
     expect(tsx!).toMatch(/function openRetagModal\(mut:[^)]*,\s*record:\s*OrderResponse\)/);
-    expect(tsx!).toMatch(/openRetagModal\(retag,\s*orderById\.data!\)/);
+    expect(tsx!).toMatch(/openRetagModal\(retag,\s*order\.data!\)/);
   });
 
   it("shadcn (self-contained OpModal) threads the record too", async () => {
@@ -58,18 +58,18 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation flag(label: string = "urgent") { status := label }
             }
           }
         }
         api SalesApi has routes(of: Sales)
-        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { api Sales: SalesApi }
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
         storage loomDb { type: postgres }
         resource salesState { for: Sales, kind: state, use: loomDb }
         deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-        deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+        deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
       }
     `;
     const files = await generateSystemFiles(withPlurals(src));

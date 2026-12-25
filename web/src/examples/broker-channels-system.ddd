@@ -19,7 +19,7 @@
 system BrokerChannels {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         name: string check nameIsRequired: name.trim().length > 0
         operation launch() {
@@ -30,7 +30,7 @@ system BrokerChannels {
       }
 
       // One row per envelope a backend's consumers received.
-      aggregate Sighting has crud {
+      aggregate Sighting is optimisticallyConcurrent, has crud {
         channel: string
         sku: string
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
@@ -46,25 +46,25 @@ system BrokerChannels {
       workflow Announced {
         productId: Product id
         create(e: ProductAnnounced) by e.product {
-          send CreateSightingCommand { channel: "redis", sku: e.sku }
+          send CreateSighting { channel: "redis", sku: e.sku }
         }
       }
       workflow Listed {
         productId: Product id
         create(e: ProductListed) by e.product {
-          send CreateSightingCommand { channel: "rabbitmq", sku: e.sku }
+          send CreateSighting { channel: "rabbitmq", sku: e.sku }
         }
       }
       workflow Logged {
         productId: Product id
         create(e: ProductLogged) by e.product {
-          send CreateSightingCommand { channel: "kafka", sku: e.sku }
+          send CreateSighting { channel: "kafka", sku: e.sku }
         }
       }
     }
     context Storefront has handlers {
       // One row per envelope the storefront's consumers received.
-      aggregate Sighting has crud {
+      aggregate Sighting is optimisticallyConcurrent, has crud {
         channel: string
         sku: string
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
@@ -73,19 +73,19 @@ system BrokerChannels {
       workflow Announced {
         productId: Catalog.Product id
         create(e: Catalog.ProductAnnounced) by e.product {
-          send CreateSightingCommand { channel: "redis", sku: e.sku }
+          send CreateSighting { channel: "redis", sku: e.sku }
         }
       }
       workflow Listed {
         productId: Catalog.Product id
         create(e: Catalog.ProductListed) by e.product {
-          send CreateSightingCommand { channel: "rabbitmq", sku: e.sku }
+          send CreateSighting { channel: "rabbitmq", sku: e.sku }
         }
       }
       workflow Logged {
         productId: Catalog.Product id
         create(e: Catalog.ProductLogged) by e.product {
-          send CreateSightingCommand { channel: "kafka", sku: e.sku }
+          send CreateSighting { channel: "kafka", sku: e.sku }
         }
       }
     }

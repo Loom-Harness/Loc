@@ -1,0 +1,102 @@
+// A workflow whose state holds value objects: one required, one absent at
+// first, one nested with money, decimals and an absent part.  The row stores
+// their leaf columns; the body works on the objects, before and after a reload,
+// and the instance read answers them nested.
+system WorkflowValueObjectState {
+  subdomain People {
+    context Hiring has handlers {
+      enum Tier { Basic, Gold }
+      valueObject Contact {
+        name: string
+        phone: string?
+        tier: Tier
+        invariant nameGiven: name.length > 0
+      }
+      valueObject Span { low: decimal  high: decimal }
+      valueObject Offer { pay: money  range: Span  stretch: Span? }
+
+      aggregate Person has crud {
+        handle: string
+        operation call(contact: Contact) { emit Called { person: id, contact: contact } }
+        operation leave() { emit Left { person: id } }
+      }
+      event Called { person: Person id  contact: Contact }
+      event Left { person: Person id }
+      channel Calls { carries: [Called, Left]  delivery: broadcast  retention: ephemeral }
+
+      workflow Hire {
+        person: Person id
+        main: Contact
+        offer: Offer
+        rate: decimal
+        create(who: Person id, contact: Contact, terms: Offer) {
+          person := who
+          main := contact
+          offer := terms
+          rate := terms.range.high
+        }
+      }
+      workflow Track {
+        person: Person id
+        first: Contact?
+        last: Contact
+        calls: int
+        create(c: Called) by c.person {
+          if first == null { first := c.contact }
+          last := c.contact
+          calls := calls + 1
+        }
+        on(l: Left) by l.person {
+          if last.tier == Tier.Gold { calls := calls + 100 }
+          first := null
+        }
+      }
+    }
+  }
+  api HiringApi has routes(of: People)
+  storage primary { type: postgres }
+  resource hiringState { for: Hiring, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Hiring]
+    dataSources: [hiringState]
+    serves: HiringApi
+    port: 4000
+  }
+
+  test e2e "value objects in workflow state are stored, reloaded and answered whole" against d {
+    let p = HiringApi.createPerson(handle: "dana")
+    HiringApi.startHire(who: p.id, contact: { name: "Dana", phone: "555", tier: Gold },
+      terms: { pay: "4.5", range: { low: 1.5, high: 2.25 }, stretch: null })
+    let hire = HiringApi.listHireInstances().items.first()
+    expect(hire.main.name).toBe("Dana")
+    expect(hire.main.tier).toBe(Gold)
+    expect(hire.offer.pay).toBe("4.5000")
+    expect(hire.offer.range.high).toBe(2.25)
+    expect(hire.offer.stretch).toBe(null)
+    expect(hire.rate).toBe(2.25)
+
+    HiringApi.callPerson(id: p.id, contact: { name: "Ann", phone: null, tier: Basic })
+    HiringApi.callPerson(id: p.id, contact: { name: "Bo", phone: "1", tier: Gold })
+    let track = HiringApi.getTrackInstance(id: p.id)
+    expect(track.first.name).toBe("Ann")
+    expect(track.first.phone).toBe(null)
+    expect(track.last.name).toBe("Bo")
+    expect(track.calls).toBe(2)
+
+    HiringApi.leavePerson(id: p.id)
+    let left = HiringApi.getTrackInstance(id: p.id)
+    expect(left.first).toBe(null)
+    expect(left.last.name).toBe("Bo")
+    expect(left.calls).toBe(102)
+    expect(HiringApi.listTrackInstances().items.count()).toBe(1)
+    expect(HiringApi.getHireInstance(id: p.id).main.name).toBe("Dana")
+
+    HiringApi.updatePerson(id: p.id, handle: "ann")
+    expect(HiringApi.getPersonById(id: p.id).handle).toBe("ann")
+    HiringApi.destroyPerson(id: p.id)
+    expect(HiringApi.listPersons().total).toBe(0)
+  }
+}
+
+language Domain { term Person { plural: Persons } }

@@ -8,7 +8,7 @@
 system ChannelsBrokerProjectionSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
         operation place() {
@@ -27,7 +27,7 @@ system ChannelsBrokerProjectionSys {
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: string
         status: string
       }

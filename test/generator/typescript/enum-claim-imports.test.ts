@@ -12,7 +12,7 @@ system E {
   subdomain S {
     context C has handlers {
       enum Tier { Gold, Silver }
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         body: string
         operation pin() requires currentUser.tier == Gold { }
       }

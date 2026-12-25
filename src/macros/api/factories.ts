@@ -58,6 +58,7 @@ import type {
   ObjectFieldInit,
   ObjectLit,
   ObserveDecl,
+  ObserveEvent,
   Operation,
   Parameter,
   ParenExpr,
@@ -106,6 +107,7 @@ import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js"
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
+  mkAppliedCapability,
   mkAssignOrCallStmt,
   mkAst,
   mkBuilderCall,
@@ -120,7 +122,6 @@ import {
   mkHandlerRef,
   mkIdType,
   mkIfLetStmt,
-  mkImplementsDecl,
   mkLetStmt,
   mkLValue,
   mkMatchStmt,
@@ -197,7 +198,7 @@ export function primType(
     | "string"
     /** The built-in record a history read answers. */
     | "AuditEntry",
-  opts: { array?: boolean; optional?: boolean } = {},
+  opts: { array?: boolean; optional?: boolean; paged?: boolean } = {},
 ): TypeRef {
   const origin = currentOrigin();
   const prim: PrimitiveType = tag(mkPrimitiveType({ $type: "PrimitiveType", name }), origin);
@@ -205,7 +206,7 @@ export function primType(
     mkTypeRef({
       $type: "TypeRef",
       base: prim,
-      ctors: [],
+      ctors: opts.paged ? ["paged"] : [],
       alternatives: [],
       array: opts.array ?? false,
       optional: opts.optional ?? false,
@@ -310,7 +311,7 @@ export function namedType(
  * `opts.access` sets the field's role for input-shaping and API
  * exposure (see `FieldAccess` in `src/language/ddd.langium` and the
  * resolution rules in `src/ir/enrich/enrichments.ts`).  Trait macros that
- * contribute server-owned fields should set this — e.g. `auditable`
+ * contribute server-owned fields should set this — e.g. `timestamped` / `attributed`
  * passes `access: "managed"` for `createdAt`/`updatedAt`; `softDeletable`
  * passes `access: "internal"` for `isDeleted`. */
 export function field(
@@ -320,20 +321,24 @@ export function field(
     provenanced?: boolean;
     access?: FieldAccess;
     default?: Expression;
-    /** The classification tags of `sensitive(<tags…>)`. */
-    sensitive?: readonly string[];
+    /** `sensitive(<tags…>) of <subject>`: the classification tags, and the
+     *  reference that names whose data it is, or `this` for the row itself. */
+    sensitive?: { readonly tags: readonly string[]; readonly of: string };
     /** The `mask unless <expr>` read mask. */
     maskUnless?: Expression;
   } = {},
 ): Property {
   const origin = currentOrigin();
-  const sensitivity: SensitivityClause | undefined =
-    opts.sensitive && opts.sensitive.length > 0
-      ? tag(
-          mkAst<SensitivityClause>({ $type: "SensitivityClause", tags: [...opts.sensitive] }),
-          origin,
-        )
-      : undefined;
+  const sensitivity: SensitivityClause | undefined = opts.sensitive
+    ? tag(
+        mkAst<SensitivityClause>({
+          $type: "SensitivityClause",
+          tags: [...opts.sensitive.tags],
+          subject: opts.sensitive.of,
+        }),
+        origin,
+      )
+    : undefined;
   const prop: Property = tag(
     mkProperty({
       $type: "Property",
@@ -394,7 +399,7 @@ export function operation(
   name: string,
   params: Parameter[],
   rawBody: Statement[],
-  opts: { private?: boolean; extern?: boolean; audited?: boolean } = {},
+  opts: { private?: boolean; extern?: boolean } = {},
 ): Operation {
   const origin = currentOrigin();
   const split = headerGates(rawBody);
@@ -405,10 +410,10 @@ export function operation(
       name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: opts.private ?? false,
       extern: opts.extern ?? false,
-      audited: opts.audited ?? false,
     }),
     origin,
   );
@@ -430,7 +435,7 @@ export function operation(
 export function create(
   params: Parameter[],
   rawBody: Statement[],
-  opts: { name?: string; audited?: boolean } = {},
+  opts: { name?: string } = {},
 ): Create {
   const origin = currentOrigin();
   const split = headerGates(rawBody);
@@ -441,13 +446,13 @@ export function create(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       // The callable modifier surface is uniform since M-T5.21 (one
       // `CallableSigModifiers` fragment at every site), so a macro-built node
       // states the whole set explicitly, at the defaults it already had.
       private: false,
       extern: false,
-      audited: opts.audited ?? false,
     }),
     origin,
   );
@@ -468,7 +473,7 @@ export function create(
  * AST node. */
 export function destroy(
   rawBody: Statement[] = [],
-  opts: { name?: string; params?: Parameter[]; audited?: boolean } = {},
+  opts: { name?: string; params?: Parameter[] } = {},
 ): Destroy {
   const origin = currentOrigin();
   const params = opts.params ?? [];
@@ -480,10 +485,10 @@ export function destroy(
       name: opts.name,
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,
-      audited: opts.audited ?? false,
     }),
     origin,
   );
@@ -859,9 +864,9 @@ export function commandHandler(
       name,
       private: false,
       extern: false,
-      audited: false,
       params,
       gates: split.gates,
+      limits: [],
       body,
       ...(opts.returnType ? { returnType: opts.returnType } : {}),
     }),
@@ -898,9 +903,9 @@ export function queryHandler(
       name,
       private: false,
       extern: false,
-      audited: false,
       params,
       gates: split.gates,
+      limits: [],
       returnType,
       body,
     }),
@@ -985,6 +990,8 @@ export function queryProjection(
   source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
   joins: Array<{ aggregate: string; alias: string; on: Expression }>,
   selects: Array<{ field: string; expr: Expression }>,
+  /** The header `requires` gate. */
+  gate?: Expression,
 ): Projection & ContextMember {
   const origin = currentOrigin();
   const selectNodes = selects.map((s) =>
@@ -1015,9 +1022,11 @@ export function queryProjection(
       source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
       sourceAlias: source.alias,
       filter: source.where,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -1060,7 +1069,6 @@ function payloadDecl(
       name,
       fields,
       variants: [],
-      legacyBar: false,
     }),
     origin,
   );
@@ -1086,7 +1094,6 @@ export function namedUnionPayload(
       name,
       fields: [],
       variants: atoms,
-      legacyBar: false,
     }),
     origin,
   );
@@ -1162,13 +1169,16 @@ export function cloneTypeHead(t: TypeRef | TypeAtom): TypeRef {
 /** A cloned `Context.Name` type keeps the declaration its source names: the
  *  qualifier resolves where it was written, not from the clone's position.  A
  *  bare name is re-read by name from the clone, as every synthesised reference
- *  is. */
+ *  is.  The clone reads the source's reference on each access, never a copy of
+ *  its target: a rebuild unlinks the source's reference and not the clone's, so
+ *  a copy would outlive a declaration that was edited or removed. */
 export function carryTarget(clone: TypeRef, source: IdType | NamedType): TypeRef {
-  const target = source.target.$refText.includes(".") ? source.target.ref : undefined;
-  if (target)
+  if (source.target.$refText.includes("."))
     (clone.base as IdType | NamedType).target = {
       $refText: source.target.$refText,
-      ref: target,
+      get ref() {
+        return source.target.ref;
+      },
     } as never;
   return clone;
 }
@@ -1276,21 +1286,35 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  * field is a fresh `field(...)` node (not the aggregate's own `Property`, which
  * `setContainer` would reparent). */
 export function apiReadFields(agg: Aggregate): readonly Property[] {
-  // Default-on `versioned` is spliced onto the aggregate LATER in the
-  // walk (`expandModel` visits this context's `handlers` before it
-  // reaches the child aggregate), so `rowVersion` is not yet a member here.  The
-  // IR wire read projection (`forApiRead`) always exposes it, so the read
-  // contract must too — re-derive it from the same default-on rule (every
-  // non-event-sourced aggregate) and splice it into the wire-shape slot (after
-  // declared properties, before containments).  Skip it when a `rowVersion` member
-  // already exists (an explicit context-level `is versioned` applied ahead of
-  // `handlers`), so it is never doubled.
+  // The counter `optimisticallyConcurrent` splices may land on the aggregate
+  // after this context's `handlers` reads it (`expandModel` visits the context
+  // first), so the read contract takes it from the declaration.  A member of
+  // that name already there is not doubled.
   const members = agg.members ?? [];
-  const isEventSourced = (agg as { persistedAs?: string }).persistedAs === "eventLog";
   const hasVersion = members.some((m) => isProperty(m) && m.name === ROW_VERSION_FIELD);
   const trailing =
-    !isEventSourced && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
-  return apiReadFieldsOf(members, trailing, entityPartNames(agg), inheritedProperties(agg));
+    declaresRowVersion(agg) && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
+  return apiReadFieldsOf(
+    members,
+    trailing,
+    entityPartNames(agg),
+    inheritedProperties(agg),
+    inheritedDerived(agg),
+  );
+}
+
+/** Whether the aggregate, or the context around it, applies
+ *  `optimisticallyConcurrent` to a row-stored aggregate. */
+function declaresRowVersion(agg: Aggregate): boolean {
+  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return false;
+  const applies = (node: unknown): boolean =>
+    (
+      node as { header?: { items?: { call?: { name?: string } }[] } } | undefined
+    )?.header?.items?.some((i) => i.call?.name === "optimisticallyConcurrent") ?? false;
+  for (let n: unknown = agg; n; n = (n as { $container?: unknown }).$container) {
+    if (applies(n)) return true;
+  }
+  return false;
 }
 
 /** The names of `agg`'s entity parts — the set an entity-typed property must
@@ -1335,32 +1359,64 @@ export function containmentOf(
   return undefined;
 }
 
-/** The value properties `agg` inherits through its FULL `extends` chain,
- * root-most ancestor first, minus any name a nearer declaration redeclares —
- * the same merge `enrichments.ts`'s `mergedFieldsFor` applies to the IR, over
- * the same scope (a base resolved within the aggregate's own context). */
-function inheritedProperties(agg: Aggregate): Property[] {
+/** `agg`'s ancestors through its FULL `extends` chain, nearest first, resolved
+ * within the aggregate's own context (the scope `enrichments.ts` merges over). */
+function ancestorsOf(agg: Aggregate): Aggregate[] {
   const siblings = ((agg.$container as { members?: unknown[] } | undefined)?.members ?? []).filter(
     isAggregate,
   );
-  const ownProps = (a: Aggregate): Property[] => {
+  const out: Aggregate[] = [];
+  const seen = new Set([agg.name]);
+  let name = agg.superType?.$refText;
+  while (name && !seen.has(name)) {
+    seen.add(name);
+    const base = siblings.find((s) => s.name === name);
+    if (!base) break;
+    out.push(base);
+    name = base.superType?.$refText;
+  }
+  return out;
+}
+
+/** The members `pick` takes from each ancestor, root-most ancestor first, minus
+ * any name a nearer declaration (`agg` included) takes, as `shadows` counts it. */
+function inheritedOf<M extends Property | DerivedProp>(
+  agg: Aggregate,
+  pick: (a: Aggregate) => M[],
+  shadows: (a: Aggregate) => string[],
+): M[] {
+  const taken = new Set(shadows(agg));
+  const out: M[] = [];
+  for (const base of ancestorsOf(agg)) {
+    out.unshift(...pick(base).filter((m) => !taken.has(String(m.name))));
+    for (const n of shadows(base)) taken.add(n);
+  }
+  return out;
+}
+
+/** The value properties `agg` inherits, shadowed by a nearer property — the
+ * field merge `enrichments.ts` applies to the IR. */
+function inheritedProperties(agg: Aggregate): Property[] {
+  const own = (a: Aggregate): Property[] => {
     const parts = entityPartNames(a);
     return (a.members ?? []).filter(
       (m): m is Property => isProperty(m) && !isInferredContainmentByName(m, parts),
     );
   };
-  const merged = (a: Aggregate, seen: Set<string>): Property[] => {
-    const own = ownProps(a);
-    const baseName = a.superType?.$refText;
-    if (!baseName || seen.has(a.name)) return own;
-    seen.add(a.name);
-    const base = siblings.find((s) => s.name === baseName);
-    if (!base) return own;
-    const ownNames = new Set(own.map((p) => p.name));
-    return [...merged(base, seen).filter((p) => !ownNames.has(p.name)), ...own];
-  };
-  const own = new Set(ownProps(agg).map((p) => p.name));
-  return merged(agg, new Set()).filter((p) => !own.has(p.name));
+  return inheritedOf(agg, own, (a) => own(a).map((p) => String(p.name)));
+}
+
+/** The `derived` getters `agg` inherits, shadowed by any nearer data member of
+ * the name — the getter merge `enrichments.ts` applies to the IR. */
+export function inheritedDerived(agg: Aggregate): DerivedProp[] {
+  return inheritedOf(
+    agg,
+    (a) => (a.members ?? []).filter(isDerivedProp),
+    (a) =>
+      (a.members ?? []).flatMap((m) =>
+        isProperty(m) || isContainment(m) || isDerivedProp(m) ? [String(m.name)] : [],
+      ),
+  );
 }
 
 /** The shared read-projection field walk for an aggregate OR an entity part
@@ -1379,6 +1435,8 @@ export function apiReadFieldsOf(
   // Fields inherited through `extends`, already merged and shadow-filtered;
   // they lead the property slice exactly as in the enriched field list.
   inherited: readonly Property[] = [],
+  // Getters inherited the same way; they lead the derived slice.
+  derivedFromBase: readonly DerivedProp[] = [],
 ): Property[] {
   const out: Property[] = [];
   // (a) inherited then declared value properties, minus internal / secret.
@@ -1410,7 +1468,7 @@ export function apiReadFieldsOf(
     );
   }
   // (c) derived getters minus `inspect` (the debug-string hook kept off the wire).
-  for (const m of members) {
+  for (const m of [...derivedFromBase, ...members]) {
     if (!isDerivedProp(m)) continue;
     if (m.name === "inspect") continue;
     out.push(field(m.name, cloneTypeRef(m.type)));
@@ -1442,15 +1500,20 @@ export function objectLit(fields: { name: string; value: Expression }[]): Object
 }
 
 /** A record construction `Record { field: <expr>, … }` (grammar `BuilderCall`):
- *  the scaffolded permission query answers `CanResult { allowed: … }`. */
+ *  the scaffolded permission query answers `CanResult { allowed: … }`.  An entry
+ *  with no name is positional, as a walker primitive's children are. */
 export function builderCall(
   type: string,
-  fields: { name: string; value: Expression }[],
+  fields: { name?: string; value: Expression }[],
 ): BuilderCall {
   const origin = currentOrigin();
   const entries = fields.map((f) => {
     const node = tag(
-      mkBuilderEntry({ $type: "BuilderEntry", name: f.name, value: f.value }),
+      mkBuilderEntry({
+        $type: "BuilderEntry",
+        value: f.value,
+        ...(f.name === undefined ? {} : { name: f.name }),
+      }),
       origin,
     );
     setContainer(f.value, node, "value");
@@ -1464,12 +1527,21 @@ export function builderCall(
 }
 
 /** A permission query `can <receiver>.<op>(args)` (grammar `CanExpr`). */
-export function canExpr(receiver: string, op: string, args: Expression[] = []): CanExpr {
+export function canExpr(
+  receiver: string,
+  op: string,
+  args: { name: string; value: Expression }[] = [],
+): CanExpr {
   const origin = currentOrigin();
   const recv = nameRef(receiver);
-  const node = tag(mkCanExpr({ $type: "CanExpr", receiver: recv, op, args }), origin);
+  const callArgs = args.map((a) => {
+    const arg = tag(mkCallArg({ $type: "CallArg", ...a }), origin);
+    setContainer(a.value, arg, "value");
+    return arg;
+  });
+  const node = tag(mkCanExpr({ $type: "CanExpr", receiver: recv, op, args: callArgs }), origin);
   setContainer(recv, node, "receiver");
-  args.forEach((a, i) => {
+  callArgs.forEach((a, i) => {
     setContainer(a, node, "args", i);
   });
   return node;
@@ -1804,7 +1876,7 @@ export function nullLit(): import("../../language/generated/ast.js").NullLit {
 
 // ---------------------------------------------------------------------------
 // Capability factories — produce real `FilterDecl` / `StampDecl` /
-// `ImplementsDecl` AST nodes that the expander splices into the
+// `AppliedCapability` AST nodes that the expander splices into the
 // host's `members` array, exactly like Property / Operation.  No
 // side table, no special bag mechanism — capabilities are first-
 // class source members.  These factories are sugar over the same
@@ -1813,7 +1885,7 @@ export function nullLit(): import("../../language/generated/ast.js").NullLit {
 
 type FilterDeclAst = import("../../language/generated/ast.js").FilterDecl;
 type StampDeclAst = import("../../language/generated/ast.js").StampDecl;
-type ImplementsDeclAst = import("../../language/generated/ast.js").ImplementsDecl;
+type AppliedCapabilityAst = import("../../language/generated/ast.js").AppliedCapability;
 
 /** Construct a `filter <expr>` aggregate / context member.
  * Equivalent to writing `filter <expr>` directly in source. */
@@ -1853,10 +1925,11 @@ export function savePreconditionDecl(
   return node as SavePreconditionAst & AggregateMember;
 }
 
-/** `observe <events> [when <guard>] { <body> }` — an observer, a body run
- * after the write of each listed join point, in the save's transaction. */
+/** `observe <events> [when <guard>] { <body> }` — an observer: a body run
+ * after the write of each listed join point, in the save's transaction, or for
+ * `onRead` / `onDisclose` before an answer is sent. */
 export function observeDecl(
-  events: readonly ("onCreate" | "onUpdate" | "onDelete")[],
+  events: readonly ObserveEvent[],
   body: readonly Statement[],
   guard?: Expression,
 ): ObserveDecl & AggregateMember {
@@ -1865,6 +1938,7 @@ export function observeDecl(
     mkAst<ObserveDecl>({
       $type: "ObserveDecl",
       events: [...events],
+      tags: [],
       body: [...body],
       ...(guard ? { guard } : {}),
     }),
@@ -1926,10 +2000,13 @@ function buildStamp(
  * carries the bare capability name in `cap` and no source text; `unfold` prints
  * it as an `is` item in the host's header.  Emitted on a context host it
  * applies the capability to every aggregate in the context. */
-export function applyCapability(cap: string): ImplementsDeclAst & AggregateMember {
+export function applyCapability(cap: string): AppliedCapabilityAst & AggregateMember {
   const origin = currentOrigin();
-  const node: ImplementsDeclAst = tag(mkImplementsDecl({ $type: "ImplementsDecl", cap }), origin);
-  return node as ImplementsDeclAst & AggregateMember;
+  const node: AppliedCapabilityAst = tag(
+    mkAppliedCapability({ $type: "AppliedCapability", cap }),
+    origin,
+  );
+  return node as AppliedCapabilityAst & AggregateMember;
 }
 
 // ---------------------------------------------------------------------------
@@ -1959,7 +2036,6 @@ function attachIsHeader(
       mkAst<HeaderItem>({
         $type: "HeaderItem",
         word: i === 0 ? "is" : undefined,
-        legacyWith: false,
         call,
       }),
       origin,
@@ -1990,8 +2066,7 @@ export function aggregate(
       name,
       members,
       isAbstract: false,
-      crossTenant: false,
-      audited: false,
+      limits: [],
     }),
     origin,
   );
@@ -2097,7 +2172,6 @@ export function policyBlock(
           ? {
               $type: "PolicyReadRule",
               effect: "allow",
-              crossTenant: false,
               ...(r.verb ? { verb: r.verb } : {}),
               target: r.target,
               binding: r.binding,
@@ -2106,7 +2180,6 @@ export function policyBlock(
           : {
               $type: "PolicyReadRule",
               effect: "allow",
-              crossTenant: false,
               ...(r.write ? { verb: "write" } : {}),
               level: r.level,
               target: r.target,
@@ -2147,7 +2220,6 @@ export function eventDecl(
       $type: "EventDecl",
       published: opts.published ?? false,
       name,
-      crossTenant: false,
       fields,
     }),
     origin,
@@ -2183,7 +2255,10 @@ export function sendStmt(
   const origin = currentOrigin();
   const inits = emitFields(fields, origin);
   const target: SendTarget = tag(mkAst<SendTarget>({ $type: "SendTarget", record }), origin);
-  const rhs: SendRhs = tag(mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits }), origin);
+  const rhs: SendRhs = tag(
+    mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits, bypassAll: false, bypass: [] }),
+    origin,
+  );
   setContainer(target, rhs, "target");
   inits.forEach((f, i) => {
     setContainer(f, rhs, "fields", i);
@@ -2256,7 +2331,7 @@ export function paren(inner: Expression): ParenExpr {
   return node;
 }
 
-/** `repository <name> for <aggregate> { }`. */
+/** The repository node of `<aggregate>`, named `<name>`: no source spells it. */
 export function repositoryDecl(name: string, aggregateName: string): Repository & ContextMember {
   const origin = currentOrigin();
   const node: Repository = tag(
@@ -2300,19 +2375,22 @@ export function criterionDecl(
 export function workflowDecl(
   name: string,
   members: (Property | WorkflowCreateDecl)[],
+  /** The header `requires`, which gates the instance reads. */
+  gate?: Expression,
 ): Workflow & ContextMember {
   const origin = currentOrigin();
   const node: Workflow = tag(
     mkAst<Workflow>({
       $type: "Workflow",
       name,
-      legacyEventSourced: false,
       eventSourced: false,
       transactional: false,
       members,
+      ...(gate ? { gate } : {}),
     }),
     origin,
   );
+  if (gate) setContainer(gate, node, "gate");
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -2333,10 +2411,10 @@ export function workflowCreate(
       $type: "WorkflowCreateDecl",
       params,
       gates: split.gates,
+      limits: [],
       body,
       private: false,
       extern: false,
-      audited: false,
       ...(opts.correlation ? { correlation: opts.correlation } : {}),
     }),
     origin,

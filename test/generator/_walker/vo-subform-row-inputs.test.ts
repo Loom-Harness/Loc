@@ -42,10 +42,10 @@ const SOURCE = (design: string): string => `
 system Freight {
   subdomain Ops {
     context Shipping has handlers {
-      aggregate Location has crud { code: string  derived display: string = code }
-      aggregate Voyage has crud { ref: string  derived display: string = ref }
+      aggregate Location is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
+      aggregate Voyage is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref }
       valueObject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
-      aggregate Cargo has crud { tracking: string  legs: Leg[] }
+      aggregate Cargo is optimisticallyConcurrent, has crud { tracking: string  legs: Leg[] }
     }
   }
   api OpsApi has routes(of: Ops)
@@ -53,7 +53,7 @@ system Freight {
   storage pg { type: postgres }
   resource st { for: Shipping, kind: state, use: pg }
   deployable api { platform: node, contexts: [Shipping], dataSources: [st], serves: OpsApi, port: 4000 }
-  deployable web { platform: web, targets: api, ui: Web, port: 3000, design: ${design} }
+  deployable web { platform: web, targets: api, ui: Web { OpsApi: api }, port: 3000, design: ${design} }
 }
 language Domain { term Location { plural: Locations } term Voyage { plural: Voyages } term Cargo { plural: Cargos } }
 `;
@@ -75,20 +75,18 @@ describe("value-object subform rows render per type, not as free text (#2864)", 
       expect(page, `${design}: no Leg row was emitted`).toContain("legs.${index}.voyage");
 
       // The hoisted query is READ inside the row — this is the fetch-and-discard
-      // half.  Counting matters: before the fix `__voyages` appeared exactly
-      // once (its own `const` line), so a `toContain` would have passed on the
-      // broken output.
+      // half.  A `toContain("voyages")` would pass on the `const` line alone.
       expect(
-        page.match(/__voyages/g)?.length ?? 0,
-        `${design}: \`__voyages\` is declared but never read — the page fetches the ` +
+        page.match(/\bvoyages\.data\b/g)?.length ?? 0,
+        `${design}: \`voyages\` is declared but never read — the page fetches the ` +
           `picker options and throws them away`,
-      ).toBeGreaterThan(1);
-      expect(page.match(/__locations/g)?.length ?? 0).toBeGreaterThan(1);
+      ).toBeGreaterThan(0);
+      expect(page.match(/\blocations\.data\b/g)?.length ?? 0).toBeGreaterThan(0);
 
       // …and it is bound as a picker, not spliced into a text input.
       // The options hook returns a bare array, so the row reads `.data` itself.
-      expect(page).toContain("(__voyages.data ?? [])");
-      expect(page).not.toMatch(/__voyages\.data\?\.items/);
+      expect(page).toContain("(voyages.data ?? [])");
+      expect(page).not.toMatch(/voyages\w*\.data\?\.items/);
     });
 
     it(`${design}: a \`datetime\` row sub-field carries type="datetime-local"`, async () => {
@@ -96,7 +94,8 @@ describe("value-object subform rows render per type, not as free text (#2864)", 
       // Window around the attribute rather than around the path: the packs wrap
       // the row input differently (shadcn nests it inside a `FormField`), so a
       // fixed slice anchored on the path lands in a different place per pack.
-      const at = page.indexOf('type="datetime-local"');
+      // shadcn wraps the input in its `DateTimeInput`.
+      const at = page.search(/type="datetime-local"|<DateTimeInput\b/);
       expect(at, `${design}: no datetime-local input anywhere on the page`).toBeGreaterThan(-1);
       expect(
         page.slice(Math.max(0, at - 600), at + 600),

@@ -425,7 +425,7 @@ ${
   keep
     ? `        foreach (var (dispatcher, ev, frame) in pending)
         {
-            using var __frame = frame is null || ReferenceEquals(frame, ${CS_NAME.RequestContext}.Current) ? null : ${CS_NAME.RequestContext}.Enter(frame);
+            using var __entered = frame is null || ReferenceEquals(frame, ${CS_NAME.RequestContext}.Current) ? null : ${CS_NAME.RequestContext}.Enter(frame);
             await dispatcher.DispatchAsync(ev, cancellationToken);
         }`
     : `        foreach (var (dispatcher, ev) in pending) await dispatcher.DispatchAsync(ev, cancellationToken);`

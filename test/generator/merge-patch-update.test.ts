@@ -122,8 +122,8 @@ describe("merge-patch update — node (Hono)", () => {
     expect(schema).toContain(
       "data.minPages === undefined || data.pages === undefined || (data.minPages <= data.pages)",
     );
-    expect(dispatch).toContain("(cmd.title === undefined ? o.title : cmd.title)");
-    expect(dispatch).toContain("(cmd.note === undefined ? o.note : cmd.note)");
+    expect(dispatch).toContain("(cmd.title === undefined ? memo.title : cmd.title)");
+    expect(dispatch).toContain("(cmd.note === undefined ? memo.note : cmd.note)");
   });
 
   it("answers a refused null with the missing-field sentence", async () => {
@@ -144,9 +144,7 @@ describe("merge-patch update — .NET", () => {
       'if (_present.Contains("title") && _title is null) yield return new ValidationResult("The Title field is required."',
     );
     const handler = fileEndingWith(files, "Commands/UpdateHandler.cs");
-    expect(handler).toContain(
-      '(command.PatchedKeys.Contains("note") ? command.Note : aggregate.Note)',
-    );
+    expect(handler).toContain('(command.PatchedKeys.Contains("note") ? command.Note : memo.Note)');
     const validator = fileEndingWith(files, "Commands/UpdateCommandValidator.cs");
     expect(validator).toContain(
       '!x.PatchedKeys.Contains("minPages") || !x.PatchedKeys.Contains("pages") || (x.MinPages <= x.Pages)',
@@ -181,8 +179,8 @@ describe("merge-patch update — python", () => {
       'missing.append(InitErrorDetails(type="missing", loc=("title",), input=None))',
     );
     expect(model).toContain("if self.minPages is not None and self.pages is not None and not");
-    expect(routes).toContain("(body.title if body.title is not None else found.title)");
-    expect(routes).toContain('(body.note if "note" in body.model_fields_set else found.note)');
+    expect(routes).toContain("(body.title if body.title is not None else memo.title)");
+    expect(routes).toContain('(body.note if "note" in body.model_fields_set else memo.note)');
   });
 });
 
@@ -228,7 +226,7 @@ describe("merge-patch update — java", () => {
     );
     expect(validator).toContain('if (request.has("minPages") && request.has("pages")) {');
     const service = fileEndingWith(files, "MemoService.java");
-    expect(service).toContain('request.has("note") ? note : aggregate.note()');
+    expect(service).toContain('request.has("note") ? note : memo.note()');
     // A patch body requires nothing: the class publishes no required set.
     expect(req).not.toContain("requiredProperties");
   });
@@ -239,10 +237,12 @@ describe("merge-patch update — elixir", () => {
     const files = await filesFor("elixir");
     const changeset = fileEndingWith(files, "desk/memo_changeset.ex");
     const update = changeset.slice(changeset.indexOf("def update_changeset"));
-    expect(update.slice(0, update.indexOf("\n  end"))).not.toMatch(/__require_keys|__clear_absent/);
+    expect(update.slice(0, update.indexOf("\n  end"))).not.toMatch(
+      /require_keys|clear_absent_fields/,
+    );
     expect(update).toContain("|> validate_patch_invariants(attrs)");
     // Keyed by the rule's identity key (its wire code), never its text.
-    expect(changeset).toMatch(/defp __patch_members\("[^"]+"\), do: \["min_pages", "pages"\]/);
+    expect(changeset).toMatch(/defp rule_fields\("[^"]+"\), do: \["min_pages", "pages"\]/);
     const controller = fileEndingWith(files, "/memo_controller.ex");
     expect(controller).toContain("@patch_required %{update: ~w(title pages minPages)}");
     expect(controller).not.toMatch(/@required_params %\{[^}]*update:/);

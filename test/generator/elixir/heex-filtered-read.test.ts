@@ -38,9 +38,9 @@ describe("a page read that names nothing is refused, not substituted", () => {
   const UNDECLARED = `
 system HeexUnresolved {
   subdomain Core {
-    context Shop {
+    context Shop has handlers {
       enum St { Draft, Live }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         name: string
         st: St
         derived display: string = name

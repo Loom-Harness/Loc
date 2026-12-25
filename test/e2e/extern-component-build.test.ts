@@ -40,7 +40,7 @@ const ENABLED = process.env.LOOM_REACT_BUILD === "1";
 const SOURCE = `
 system Demo {
   subdomain M { context Sales has handlers {
-    aggregate Order { customerId: string status: string }
+    aggregate Order is optimisticallyConcurrent { customerId: string status: string }
   } }
   ui WebApp {
     component OrderCard(order: Order, caption: string) extern from "widgets/order-card"

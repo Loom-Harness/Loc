@@ -1,5 +1,7 @@
 # D-FRONTEND-CONTRACT — a frontend target emits from the Frontend Contract, an allowlisted projection of the UI and the exposed wire surface
 
+**Reference:** none — tooling artefact for frontend emitters (ddd emit-frontend-contract)
+
 **Status:** owner rulings, 2026-11-13 (the wire source and the four borderline
 derivations); the contract's shape follows from them.
 
@@ -71,8 +73,8 @@ domain IR (`test/system/frontend-workflow-projection-census.test.ts`).
 
 **A request is its declared command record.** A `create` names the declared
 command record its body is (`request`, found by `declaredCreateCommandFor` in
-`src/ir/util/declared-request.ts`): `Create<Agg>Command`, or for an
-event-sourced aggregate its first `create` action's `<Verb><Agg>Command`, whose
+`src/ir/util/declared-request.ts`): `Create<Agg>`, or for an
+event-sourced aggregate its first `create` action's `<Verb><Agg>`, whose
 fields are that action's params and never the folded state. A record field
 keeps its default, which a create form seeds or fetches from the server. A
 `create` or `operation` carries the invariants a client validates its body
@@ -80,12 +82,12 @@ against: the aggregate's invariants (and an operation's preconditions) that read
 only the request's fields (`classifyForWire`).
 
 **Masks ship as a flag.** A masked response field carries `maskable: true`. The
-`mask unless` predicate and the mask-taint analysis stay server-side.
+`mask unless` predicate and the mask-members analysis stay server-side.
 
 **Which derivations are shared.** `invariant-classify`, `wire-policy` and
 `wire-projection` are shared read helpers; `wire-projection` (the access
 filters and the create/update input derivations) is internal-only and never
-part of a published contract package's API. `mask-taint` is
+part of a published contract package's API. `mask-members` is
 server-only.
 
 **No build pass in a frontend's reach.** A contract-built frontend's entry

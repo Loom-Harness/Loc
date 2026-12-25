@@ -68,7 +68,7 @@ const FORBIDDEN: { what: string; re: RegExp }[] = [
   {
     what: "a status literal where a refusal is answered",
     re: new RegExp(
-      String.raw`(problem|HTTPException|frameworkProblem|frameworkProblemBody)\(\s*(c,\s*)?${S}|status:\s*${S}|status as ${S}|c\.(json|body)\([^;]*,\s*${S}\s*[,)]|^\s*[\`'"]?\s*${S}:\s*\{\s*description|new Set<number>\(\[[^\]]*${S}|^\s*${S},\s*$`,
+      String.raw`(problem|HTTPException|frameworkProblem|answerProblem)\(\s*(c,\s*)?${S}|status:\s*${S}|status as ${S}|c\.(json|body)\([^;]*,\s*${S}\s*[,)]|^\s*[\`'"]?\s*${S}:\s*\{\s*description|new Set<number>\(\[[^\]]*${S}|^\s*${S},\s*$`,
       "m",
     ),
   },
@@ -88,17 +88,7 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     file: "src/platform/hono/shared/auth-emit.ts",
     line: "*",
     reason:
-      "the auth surface (OIDC callback/refresh, dev-claims header, org-context switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
-  },
-  {
-    file: "src/generator/typescript/emit/routes.ts",
-    line: `"missing or wrong reset token"`,
-    reason: "the test-only reset route's token gate, not a domain route",
-  },
-  {
-    file: "src/generator/typescript/emit/routes.ts",
-    line: `status: "not_ready"`,
-    reason: "the /ready probe's 503 is an operability signal, not a request refusal",
+      "the auth surface (OIDC callback/refresh, dev-claims header, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
   },
 ];
 

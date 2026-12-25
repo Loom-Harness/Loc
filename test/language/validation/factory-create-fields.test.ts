@@ -6,10 +6,12 @@
 // project's own tsc (the field isn't on the generated factory input).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const sys = (body: string) => `
+const sys = (body: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -25,7 +27,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
-}`;
+}`);
 
 async function codes(body: string): Promise<string[]> {
   const { diagnostics } = await parseString(sys(body), { validate: true });
@@ -61,26 +63,25 @@ describe("loom.create-server-field / -unknown-field (factory input contract)", (
 system Demo {
   subdomain S {
     context C has handlers {
-      aggregate Task has crud { title: string }
+      aggregate Task is optimisticallyConcurrent, has crud { title: string }
     }
   }
   api Api has routes(of: S)
   ui Web {
-    api Work: Api
     page Home {
       route: "/"
       state { d: int = 0 }
-      action go() { let r = Work.Task.create({ title: "a", bogus: 3 }) }
+      action go() { let r = Api.Task.create({ title: "a", bogus: 3 }) }
       body: Button { "go", onClick: go }
     }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Web { Work: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: Web { Api: api } port: 3001 }
 }`;
     const c = lspCodes((await parseString(uiSys, { validate: true })).diagnostics);
-    // `Work.Task.create(...)` head is the `Work` api handle, not a bare
+    // `Api.Task.create(...)` head is the `Work` api handle, not a bare
     // aggregate NameRef, so the factory gate must not fire here.
     expect(c).not.toContain(SERVER);
     expect(c).not.toContain(UNKNOWN);

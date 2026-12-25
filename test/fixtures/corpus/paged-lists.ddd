@@ -1,0 +1,188 @@
+// Workflow instances and projection rows a page at a time (docs/workflow.md,
+// docs/language-reference/13-projections.md): a queryHandler that returns
+// `T paged` over `W.instances()` or `P.all()`.
+//
+// What it pins:
+//   - `pageSize` rows a page, ordered by the row's key, with the whole read's
+//     `total` on every page and an empty page past the end, for each way the
+//     rows are held: a state-stored and an event-stored workflow, a folded
+//     projection, and a query-time one plain, keyed, joined, with a parameter and
+//     grouped (where `total` counts the GROUPS);
+//   - a filter runs before the cut, so `total` counts the rows it keeps;
+//   - the gate of the workflow or projection refuses a page like the list it
+//     replaces: 403 for the visitor;
+//   - a grouped read's rows are cut after the grouping.
+//
+// The pages themselves (`page=1..3&pageSize=2`) are read by the ladder in the
+// sidecar: a `test e2e` passes a routed handler its declared parameters only.
+system PagedLists {
+  roles { agent }
+  user { id: string  role: string  permissions: string[] }
+  subdomain Ops {
+    context Selling has handlers {
+      event OrderPlaced { order: Order id  total: int }
+      event Seen { order: Order id  total: int }
+      aggregate Shop {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Order {
+        code: string
+        total: int
+        shop: Shop id
+        create(code: string, total: int, shop: Shop id) {
+          code := code
+          total := total
+          shop := shop
+          emit OrderPlaced { order: id, total: total }
+        }
+      }
+
+      workflow Shipping requires currentUser.role == agent {
+        order: Order id
+        worth: int = 0
+        create(p: OrderPlaced) by p.order { worth := p.total }
+      }
+      workflow Audit persistedAs: eventLog requires currentUser.role == agent {
+        order: Order id
+        seen: int = 0
+        create(p: OrderPlaced) by p.order { emit Seen { order: p.order, total: p.total } }
+        apply(s: Seen) { seen := seen + s.total }
+      }
+
+      projection Placements keyed by order requires currentUser.role == agent {
+        order: Order id
+        worth: int = 0
+        on(p: OrderPlaced) { worth := worth + p.total }
+      }
+      // What a handler counts comes from the database, not from the loaded rows.
+      projection ShippingTotals requires currentUser.role == agent {
+        parcels: int
+        worth: int
+        from Shipping as s
+        select parcels = count(), worth = sum(s.worth)
+      }
+      projection CheapOrders requires currentUser.role == agent { from Order as o where o.total < 100 }
+      projection OrdersUnder(max: int) requires currentUser.role == agent {
+        code: string
+        from Order as o where o.total < max
+        select code = o.code
+      }
+      projection ShopOrders requires currentUser.role == agent {
+        code: string
+        shopName: string
+        from Order as o join Shop as s on o.shop
+        select code = o.code, shopName = s.name
+      }
+      projection OrdersByCode requires currentUser.role == agent {
+        code: string
+        sold: int
+        from Order as o group by o.code
+        select code = o.code, sold = count
+      }
+
+      // Declared `keyed by` and computed from a query: rows, read with `all()`.
+      projection OrderBoard keyed by order requires currentUser.role == agent {
+        order: Order id
+        code: string
+        from Order as o
+        select order = o.id, code = o.code
+      }
+
+      // A list parameter rides the query string, one key per element.
+      projection Picked(codes: string[]) requires currentUser.role == agent {
+        order: Order id
+        code: string
+        picked: string?
+        from Order as o
+        select order = o.id, code = o.code, picked = codes.first
+      }
+
+      policy { read Order requires currentUser.role == agent }
+
+      queryHandler ShippedWorth(): int { let t = ShippingTotals.get()  return t.worth + t.parcels }
+      queryHandler Shipments(): ShippingInstance paged { let r = Shipping.instances()  return r }
+      queryHandler Audits(): AuditInstance paged { let r = Audit.instances()  return r }
+      queryHandler Placed(): Placements paged { let r = Placements.all()  return r }
+      queryHandler Cheap(): CheapOrders paged { let r = CheapOrders.all()  return r }
+      queryHandler Under(max: int): OrdersUnder paged { let r = OrdersUnder(max).all()  return r }
+      queryHandler WithShop(): ShopOrders paged { let r = ShopOrders.all()  return r }
+      queryHandler ByCode(): OrdersByCode paged { let r = OrdersByCode.all()  return r }
+    }
+  }
+  api SalesApi has routes(of: Ops) {
+    route GET "/shipped-worth" -> Selling.ShippedWorth
+    route GET "/shipments" -> Selling.Shipments
+    route GET "/audits" -> Selling.Audits
+    route GET "/placed" -> Selling.Placed
+    route GET "/cheap" -> Selling.Cheap
+    route GET "/under" -> Selling.Under
+    route GET "/with-shop" -> Selling.WithShop
+    route GET "/by-code" -> Selling.ByCode
+  }
+  storage primary { type: postgres }
+  resource state { for: Selling, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Selling]
+    dataSources: [state]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "instances and projection rows are answered as pages" against d {
+    let shop = SalesApi.createShop(name: "North")
+    let first = SalesApi.createOrder(code: "a", total: 10, shop: shop.id)
+    SalesApi.createOrder(code: "b", total: 20, shop: shop.id)
+    SalesApi.createOrder(code: "a", total: 30, shop: shop.id)
+    SalesApi.createOrder(code: "z", total: 500, shop: shop.id)
+
+    let ships = SalesApi.shipments()
+    expect(ships.page).toBe(1)
+    expect(ships.total).toBe(4)
+    expect(ships.totalPages).toBe(1)
+    expect(ships.items.length).toBe(4)
+    expect(ships.items.first().worth).toBe(10)
+    expect(SalesApi.audits().total).toBe(4)
+    expect(SalesApi.audits().items.first().seen).toBe(10)
+    expect(SalesApi.placed().total).toBe(4)
+    expect(SalesApi.placed().items.first().worth).toBe(10)
+    expect(SalesApi.cheap().total).toBe(3)
+    expect(SalesApi.under(max: 20).total).toBe(1)
+    expect(SalesApi.under(max: 20).items.first().code).toBe("a")
+    expect(SalesApi.withShop().total).toBe(4)
+    expect(SalesApi.withShop().items.first().shopName).toBe("North")
+    expect(SalesApi.byCode().total).toBe(3)
+
+    // The reads `has handlers` writes answer the same page.
+    expect(SalesApi.listShippingInstances().total).toBe(4)
+    expect(SalesApi.listOrdersByCode().total).toBe(3)
+    expect(SalesApi.listOrdersUnder(max: 20).total).toBe(1)
+    expect(SalesApi.listShopOrders().total).toBe(4)
+    expect(SalesApi.listOrders().total).toBe(4)
+    expect(SalesApi.listShops().total).toBe(1)
+
+    expect(SalesApi.shippedWorth()).toBe(564)
+    expect(SalesApi.getShippingTotals().parcels).toBe(4)
+
+    // One row of each.
+    expect(SalesApi.getOrderById(id: first.id).code).toBe("a")
+    expect(SalesApi.getShopById(id: shop.id).name).toBe("North")
+    expect(SalesApi.getPlacements(key: first.id).worth).toBe(10)
+    expect(SalesApi.getShippingInstance(id: first.id).worth).toBe(10)
+    expect(SalesApi.getAuditInstance(id: first.id).seen).toBe(10)
+
+    // The rows of the lists not read above.
+    expect(SalesApi.listShippingInstances().items.length).toBe(4)
+    expect(SalesApi.listAuditInstances().items.first().seen).toBe(10)
+    expect(SalesApi.listPlacements().items.length).toBe(4)
+    expect(SalesApi.listCheapOrders().items.count()).toBe(3)
+    expect(SalesApi.listOrderBoard().total).toBe(4)
+    expect(SalesApi.listOrderBoard().items.first().code).toBe("a")
+    expect(SalesApi.listPicked(codes: ["z"]).items.first().picked).toBe("z")
+    expect(SalesApi.listPicked(codes: ["y", "z"]).items.first().picked).toBe("y")
+  }
+}
+
+language Domain { term Order { plural: Orders }  term Shop { plural: Shops } }

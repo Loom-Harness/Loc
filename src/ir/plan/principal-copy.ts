@@ -5,22 +5,24 @@
 // an outbox row each keep one value naming who acted.  It is one fixed shape
 // on every path, whatever the `user { … }` block declares:
 //
-//   { id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }
+//   { id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }
 //
 //   - id           the principal id (`principalIdField`); the system principal
 //                  has no user, so it carries the all-zero system id.
 //   - role         the `role` claim, when declared.
 //   - permissions  the `permissions` claim, when declared.
-//   - homeOrg      the tenancy claim (`tenant: user.<claim>`): the org the
+//   - homeTenant      the tenancy claim (`tenant: user.<claim>`): the tenant the
 //                  token belongs to.  On the system principal of a delivery
-//                  between two orgs it is the sending org, else null: such a
-//                  delivery carries only the system and the sending org.
-//   - operatingOrg the org the request operates in (`organizationContext.org`).
+//                  between two tenants it is the sending tenant, else null: such a
+//                  delivery carries only the system and the sending tenant.
+//   - operatingTenant the tenant the request operates in (`currentTenant`).
 //   - isSystem     true only on the system principal an event reactor or a
 //                  timer runs as.
 //   - causedBy     the user whose request raised the event a system principal
-//                  runs for; null on a request principal, and null after a
-//                  delivery between two orgs (the user stays in the sending org).
+//                  runs for; null on a request principal, and null once the work
+//                  crosses into another tenant (the user stays in their own): after
+//                  a delivery between two tenants, and in a tenant a reaction
+//                  enters (`CAUSE_WORKED_IN`).
 //
 // No other claim is copied: a custom claim never reaches a record (it fails
 // closed), and a claim declared `sensitive(…)` is copied as absent (P-3).
@@ -30,16 +32,17 @@
 // (`test/system/principal-copy-census.test.ts`).
 
 import { principalIdField } from "../../util/principal.js";
-import type { SystemIR, TypeIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import { principalIdType } from "../util/row-scope.js";
+import { walkExprDeep } from "../util/walk.js";
 
 /** The fields of the copy, in wire order. */
 export const PRINCIPAL_COPY_FIELDS = [
   "id",
   "role",
   "permissions",
-  "homeOrg",
-  "operatingOrg",
+  "homeTenant",
+  "operatingTenant",
   "isSystem",
   "causedBy",
 ] as const;
@@ -61,8 +64,14 @@ export function systemPrincipalIdValue(idType: TypeIR): string | number {
 /** Where one copy field's value comes from on a principal. */
 export type CopySource =
   /** The principal's member of this name (a declared claim, or a derived
-   *  member such as `operatingOrg`). */
+   *  member such as `operatingTenant`). */
   | { kind: "member"; member: string }
+  /** The tenant the caller's token names, in its claim `member`.  A frame that
+   *  works in another tenant (`with currentTenant`, `with currentUser = cause`)
+   *  rewrites that claim, so it keeps the caller's own for the copy: the history
+   *  of the tenant worked in hides an actor by it
+   *  (`src/ir/plan/history-actor.ts`). */
+  | { kind: "home"; member: string }
   /** The constant system id, as a value of the principal id type. */
   | { kind: "systemId"; value: string | number }
   /** A constant boolean. */
@@ -92,7 +101,7 @@ export function principalCopy(
   };
   const id = principalIdField(user);
   const operating: CopySource = sys.tenancy
-    ? { kind: "member", member: "operatingOrg" }
+    ? { kind: "member", member: "operatingTenant" }
     : { kind: "absent" };
   const entries: Record<PrincipalCopyField, Omit<PrincipalCopyEntry, "field">> = {
     id: {
@@ -101,13 +110,60 @@ export function principalCopy(
     },
     role: { request: claim("role"), system: { kind: "absent" } },
     permissions: { request: claim("permissions"), system: { kind: "absent" } },
-    homeOrg: {
-      request: claim(sys.tenancy?.claimField),
+    homeTenant: {
+      request: homeOf(claim(sys.tenancy?.claimField)),
       system: sys.tenancy ? { kind: "member", member: "sentFrom" } : { kind: "absent" },
     },
-    operatingOrg: { request: operating, system: operating },
+    operatingTenant: { request: operating, system: operating },
     isSystem: { request: { kind: "flag", value: false }, system: { kind: "flag", value: true } },
     causedBy: { request: { kind: "absent" }, system: { kind: "member", member: "causedBy" } },
   };
   return PRINCIPAL_COPY_FIELDS.map((field) => ({ field, ...entries[field] }));
 }
+
+/** A claim `e` reads off the caller that a delivery run as the cause does not know:
+ *  one the copy leaves out. */
+export function claimOutsideCopy(
+  e: ExprIR,
+  sys: Pick<SystemIR, "user" | "tenancy">,
+): string | undefined {
+  const kept = new Set<string>(["isSystem", "operatingTenant", "causedBy"]);
+  for (const { request } of principalCopy(sys) ?? [])
+    if ("member" in request) kept.add(request.member);
+  let found: string | undefined;
+  walkExprDeep(e, (n) => {
+    if (n.kind === "member" && n.receiver.kind === "ref" && n.receiver.refKind === "current-user")
+      if (!kept.has(n.member)) found ??= n.member;
+  });
+  return found;
+}
+
+const homeOf = (s: CopySource): CopySource => (s.kind === "member" ? { ...s, kind: "home" } : s);
+
+/** Whether the system has tenants a frame can enter. */
+export function copiesOperatingTenant(copy: readonly PrincipalCopyEntry[] | undefined): boolean {
+  return copy?.some((e) => e.field === "operatingTenant" && e.request.kind === "member") ?? false;
+}
+
+/** Whether the copy names the caller's home tenant: a frame that works in
+ *  another one then has to keep it. */
+export function copiesHomeTenant(copy: readonly PrincipalCopyEntry[] | undefined): boolean {
+  return copy?.some((e) => e.request.kind === "home") ?? false;
+}
+
+/** The fields of a cause's copy naming the tenant they worked in, the first one
+ *  set.  A system principal that enters a tenant (`with currentTenant`) keeps its
+ *  cause only when that is the tenant entered: otherwise the person would be
+ *  named in the records of a tenant they never worked in.  A cause whose copy is
+ *  unknown (an origin read off a channel envelope) stays behind too. */
+export const CAUSE_WORKED_IN = [
+  "operatingTenant",
+  "homeTenant",
+] as const satisfies readonly PrincipalCopyField[];
+
+/** Fields of the copy that had another name, oldest rename first: a recorded
+ *  database renames the key in the copies it stores
+ *  (`src/system/caller-copy-renames.ts`). */
+export const PRINCIPAL_COPY_RENAMES = [
+  { from: "homeOrg", to: "homeTenant" },
+] as const satisfies readonly { from: string; to: PrincipalCopyField }[];

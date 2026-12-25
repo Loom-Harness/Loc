@@ -7,7 +7,8 @@
 // on the same storage.  Deleting the referenced row is then refused by the
 // database (409 `Referenced`) and the probe and the constraint agree on what
 // "the same database" means.  A reference the deployable cannot reach has no
-// FK, and neither has one written by a frozen target: a frozen backend takes no
+// FK, nor has one whose target has no table of its own (an event stream), nor
+// one written by a frozen target: a frozen backend takes no
 // new rendering, so its schema keeps the id-only column.
 //
 // The constraint is a plain FK on the target's primary key.  Ids are globally
@@ -18,7 +19,9 @@
 // asks here; `test/system/cross-context-fk-census.test.ts` forbids deciding it
 // again.
 
+import { aggregateTableName, tableNameFor } from "../enrich/storage-names.js";
 import type { AggregateIR, BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import { isTphBase } from "../util/inheritance.js";
 import { type ForeignReference, foreignReferences } from "./ref-scope.js";
 
 /** A persisted reference that carries a foreign key into another context. */
@@ -38,5 +41,18 @@ export function crossContextForeignKeys(
   },
 ): CrossContextForeignKey[] {
   if (deployment.frozen) return [];
-  return foreignReferences(agg, ctx, contexts, deployment).filter((r) => r.reach === "checked");
+  return foreignReferences(agg, ctx, contexts, deployment).filter((r) => {
+    const producer = contexts.find((c) => c.name === r.context);
+    const target = producer?.aggregates.find((a) => a.name === r.target);
+    return r.reach === "checked" && !!target && hasOwnTable(target, producer!.aggregates);
+  });
+}
+
+/** Whether rows of `target` are keyed in a table named after it: an event
+ *  stream has no table, an `ownTable` base has none, and a `sharedTable` subtype
+ *  lives in its base's. */
+function hasOwnTable(target: AggregateIR, pool: readonly AggregateIR[]): boolean {
+  if (target.persistedAs === "eventLog") return false;
+  if (target.isAbstract && !isTphBase(target, pool)) return false;
+  return aggregateTableName(target, pool) === tableNameFor(target.name);
 }

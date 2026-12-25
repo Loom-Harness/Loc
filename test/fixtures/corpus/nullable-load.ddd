@@ -11,7 +11,7 @@
 system NullableLoad {
   subdomain D {
     context Shop has handlers, getHandler(of: ByCode) {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string, status: string) {
@@ -19,7 +19,7 @@ system NullableLoad {
           status := status
         }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { text := text }
       }
@@ -29,7 +29,7 @@ system NullableLoad {
         create(c: string) {
           let o = Order.find(ByCode(c))
           let text = o != null ? o.status : "missing"
-          send CreateNoteCommand { text: text }
+          send CreateNote { text: text }
         }
       }
 
@@ -65,26 +65,26 @@ system NullableLoad {
   }
 
   test e2e "a nullable load is read behind its guard in every body" against d {
-    let o = api.orders.create({ code: "A1", status: "open" })
-    expect(api.orders.getById(o).status).toBe("open")
-    expect(api.shop.getOrderByCode({ c: "A1" }).status).toBe("open")
-    expect(api.shop.getOrderByCode({ c: "ZZ" })).toThrow(404)
-    expect(api.orders.all().total).toBe(1)
+    let o = A.createOrder(code: "A1", status: "open")
+    expect(A.getOrderById(id: o.id).status).toBe("open")
+    expect(A.getOrderByCode(c: "A1").status).toBe("open")
+    expect(A.getOrderByCode(c: "ZZ")).toThrow(404)
+    expect(A.listOrders().total).toBe(1)
 
-    expect(api.shop.codeStatus("A1")).toBe("open")
-    expect(api.shop.codeStatus("ZZ")).toBe("missing")
-    expect(api.shop.serviceStatus("A1")).toBe("open")
-    expect(api.shop.serviceStatus("ZZ")).toBe("missing")
+    expect(A.codeStatus(c: "A1")).toBe("open")
+    expect(A.codeStatus(c: "ZZ")).toBe("missing")
+    expect(A.serviceStatus(c: "A1")).toBe("open")
+    expect(A.serviceStatus(c: "ZZ")).toBe("missing")
 
-    api.labeller.run({ c: "A1" })
-    api.labeller.run({ c: "ZZ" })
-    let notes = api.notes.all()
+    A.startLabeller(c: "A1")
+    A.startLabeller(c: "ZZ")
+    let notes = A.listNotes()
     expect(notes.total).toBe(2)
     expect(notes.items.where(x => x.text == "missing").length).toBe(1)
     expect(notes.items.where(x => x.text == "open").length).toBe(1)
 
-    let direct = api.notes.create({ text: "direct" })
-    expect(api.notes.getById(direct).text).toBe("direct")
+    let direct = A.createNote(text: "direct")
+    expect(A.getNoteById(id: direct.id).text).toBe("direct")
   }
 }
 

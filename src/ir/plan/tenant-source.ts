@@ -1,17 +1,17 @@
-// How a request names its org, per deployable (`tenant:`).
+// How a request names its tenant, per deployable (`tenant:`).
 //
 // One plan fact every backend renders from and every validator judges by:
-//   - a claim source reads the org from the token and has a HOME org (the
-//     claim's value); `x-org-context` may switch the operating org away from it;
-//   - a header or path source only NAMES the org: there is no home org, entry
-//     into the named org is admitted by membership, a share record or the
-//     registry rung, and policy reads `organizationContext.org`, never a claim.
+//   - a claim source reads the tenant from the token and has a HOME tenant (the
+//     claim's value); `x-tenant-context` may switch the operating tenant away from it;
+//   - a header or path source only NAMES the tenant: there is no home tenant, entry
+//     into the named tenant is admitted by membership, a share record or the
+//     registry rung, and policy reads `currentTenant`, never a claim.
 // A deployable serving tenant data declares its `tenant:` (the validator
 // refuses one without it); one serving none reads the tenancy's claim.
 
 import type { DeployableIR, ExprIR, SystemIR, TenantSourceIR } from "../types/loom-ir.js";
 
-/** The org source of `d`, or `undefined` when the system has no tenancy. */
+/** The tenant source of `d`, or `undefined` when the system has no tenancy. */
 export function tenantSourceOf(
   sys: Pick<SystemIR, "tenancy">,
   d: Pick<DeployableIR, "tenant">,
@@ -21,7 +21,7 @@ export function tenantSourceOf(
 }
 
 /** The registry seed rows of `sys` that carry a label and a literal `id`: the
- *  orgs a test may name in `in { org: <label> }`. */
+ *  tenants a test may name in `in { tenant: <label> }`. */
 function seededOrgs(sys: SystemIR): { name: string; id: string }[] {
   const registry = sys.tenancy?.registryName;
   if (!registry) return [];
@@ -39,7 +39,7 @@ function seededOrgs(sys: SystemIR): { name: string; id: string }[] {
   return out;
 }
 
-/** The id of the seeded org a test names, or `undefined` when no row (or more
+/** The id of the seeded tenant a test names, or `undefined` when no row (or more
  *  than one) carries that label. */
 export function seededOrgId(sys: SystemIR, name: string): string | undefined {
   const hits = seededOrgs(sys).filter((o) => o.name === name);

@@ -11,7 +11,7 @@ system PS {
     context Shop has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now() }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime

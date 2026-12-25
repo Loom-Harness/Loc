@@ -1,0 +1,7 @@
+org-context.ddd d/books-api/accessRecord.routes.ts repository directory/accessRecord.repository
+org-context.ddd d/books-api/account.routes.ts repository books/account.repository
+org-context.ddd d/books-api/org.routes.ts repository directory/org.repository
+org-context.ddd d/books-api/routes.ts host-schema host/schema
+org-context.ddd d/books-api/routes.ts repository books/account.repository
+org-context.ddd d/books-api/routes.ts repository directory/accessRecord.repository
+org-context.ddd d/books-api/routes.ts repository directory/org.repository

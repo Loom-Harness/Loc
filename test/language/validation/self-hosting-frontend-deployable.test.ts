@@ -19,7 +19,7 @@ import { parseString } from "../../_helpers/parse.js";
 // ---------------------------------------------------------------------------
 
 const BASE = `
-  subdomain M { context C { aggregate A { x: int } } }
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
 `;
 
 describe("validator: self-hosting frontend deployables require `ui:`", () => {

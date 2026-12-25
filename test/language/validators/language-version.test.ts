@@ -21,7 +21,7 @@ import { LANGUAGE_VERSION, TOOLCHAIN_VERSION } from "../../../src/util/toolchain
 
 const BODY = `system Shop {
   context Docs {
-    aggregate Doc { version: int  title: string }
+    aggregate Doc is optimisticallyConcurrent { version: int  title: string }
   }
 }
 `;

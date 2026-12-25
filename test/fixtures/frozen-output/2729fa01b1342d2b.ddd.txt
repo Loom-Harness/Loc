@@ -1,9 +1,8 @@
 
 system Demo {
-  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     store Cart {
       state { lines: string[]  count: int = 0 }
       action add(sku: string) { lines += sku  bumpCount() }
@@ -23,7 +22,7 @@ system Demo {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
 }

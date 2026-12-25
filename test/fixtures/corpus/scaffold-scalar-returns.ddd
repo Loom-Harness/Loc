@@ -6,7 +6,7 @@
 system ScaffoldScalarReturns {
   subdomain Shop {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         placedAt: datetime
         price: money
 
@@ -33,14 +33,14 @@ system ScaffoldScalarReturns {
   }
 
   test e2e "a scalar datetime and money answer cross the wire in their canonical spelling" against d {
-    let o = api.orders.create({ placedAt: "2026-11-23T00:53:39Z", price: "1.5" })
-    expect(api.orders.placed(o)).toBe("2026-11-23T00:53:39Z")
-    expect(api.orders.total(o)).toBe("1.5000")
-    api.orders.updateOrder({ id: o.id, placedAt: "2026-11-23T00:53:40Z", price: "2" })
-    expect(api.orders.getById(o).price).toBe("2.0000")
-    expect(api.orders.all().total).toBe(1)
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    let o = ShopApi.createOrder(placedAt: "2026-11-23T00:53:39Z", price: "1.5")
+    expect(ShopApi.placedOrder(id: o.id)).toBe("2026-11-23T00:53:39Z")
+    expect(ShopApi.totalOrder(id: o.id)).toBe("1.5000")
+    ShopApi.updateOrder(id: o.id, placedAt: "2026-11-23T00:53:40Z", price: "2")
+    expect(ShopApi.getOrderById(id: o.id).price).toBe("2.0000")
+    expect(ShopApi.listOrders().total).toBe(1)
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

@@ -23,7 +23,7 @@ export default defineMacro({
     of: { kind: "ref", of: "Aggregate" },
     api: { kind: "refList", of: "Api", default: [] },
   },
-  expand({ args, target }) {
+  expand({ args, target, facts }) {
     const agg = args.of as Aggregate;
     // An `abstract aggregate` base owns no table, repository, or HTTP
     // routes — only the polymorphic union reader is emitted, as
@@ -46,6 +46,7 @@ export default defineMacro({
           (args.api as readonly Api[] | undefined) ?? [],
           agg.$container as BoundedContext,
         ),
+        facts,
       ),
     ];
   },

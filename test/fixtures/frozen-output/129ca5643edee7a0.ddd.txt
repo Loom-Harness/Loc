@@ -2,24 +2,26 @@
 system TwoReads {
   subdomain Core {
     context Shop has handlers {
-      aggregate Customer has crud { name: string  derived display: string = name }
-      aggregate Order has crud { code: string  derived display: string = code }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
     }
   }
   api ShopApi has routes(of: Core)
   ui Web {
-    api S: ShopApi
     page Both {
       route: "/both"
       title: "Both"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         QueryView {
-          of: S.Customer.all,
-          data: rows => Table { rows: rows, Column { "Name", c => Text { c.name } } }
+          of: ShopApi.Customer.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Name", c => Text { c.name }, sortable: true, field: "name" } }
         },
         QueryView {
-          of: S.Order.all,
-          data: rows => Table { rows: rows, Column { "Code", o => Text { o.code } } }
+          of: ShopApi.Order.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Code", o => Text { o.code }, sortable: true, field: "code" } }
         }
       }
     }
@@ -32,7 +34,7 @@ system TwoReads {
     contexts: [Shop]
     dataSources: [s]
     serves: ShopApi
-    ui: Web { S: app }
+    ui: Web { ShopApi: app }
     port: 4000
   }
 }

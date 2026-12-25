@@ -1,0 +1,109 @@
+// Which systems can close a tenant, and where that is refused
+// (`src/ir/plan/closed-tenant.ts`; docs/tenancy.md → "Closing a tenant").  What a
+// closed tenant answers is booted: the `tenant-closed` corpus fixture and
+// `test/behavioral/closed-tenant.mjs`.
+
+import { describe, expect, it } from "vitest";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { buildLoomModel } from "../_helpers/ir.js";
+
+const REMOTE = "loom.tenancy-registry-remote-unsupported";
+const FROZEN = "loom.target-frozen-unsupported";
+
+const source = (o: { registry: string; platform?: string; second?: string }): string => `
+system S {
+  user { id: string  tenantId: string }
+  subdomain D {
+    tenancy using Org
+    context Dir has handlers {
+      aggregate Org ${o.registry} has crud(updateOnly: true) { name: string }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+    context Bill has handlers { aggregate Invoice is tenantOwned has crud { number: string } }
+    context Shared has handlers { aggregate Plan has crud { code: string } }
+  }
+  api DirApi has routes(of: D)
+  storage pg { type: postgres }
+  resource d1 { for: Dir, kind: state, use: pg }
+  resource b1 { for: Bill, kind: state, use: pg }
+  resource s1 { for: Shared, kind: state, use: pg }
+  deployable main {
+    platform: ${o.platform ?? "node"}  contexts: [Dir, Bill, Shared]  dataSources: [d1, b1, s1]
+    serves: none  port: 3000  auth: required  tenant: user.tenantId
+  }
+  ${o.second ?? ""}
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Invoice { plural: Invoices }
+  term Plan { plural: Plans }
+}`;
+
+const beside = (contexts: string, resources: string): string => `deployable other {
+    platform: node  contexts: [${contexts}]  dataSources: [${resources}]
+    serves: none  port: 3001  auth: required  tenant: user.tenantId
+  }`;
+
+async function firing(code: string, src: string) {
+  const diags = validateLoomModel(await buildLoomModel(src));
+  return diags.filter((d) => d.code === code);
+}
+
+describe("a softDeletable registry can be closed only where its rows can be read", () => {
+  it("refuses a deployable serving tenant data without the registry", async () => {
+    const hits = await firing(
+      REMOTE,
+      source({ registry: "is softDeletable", second: beside("Bill", "b1") }),
+    );
+    expect(hits.map((d) => [d.severity, d.source])).toEqual([["error", "S/other"]]);
+    expect(hits[0]!.message).toContain("`softDeletable`");
+  });
+
+  it("accepts one that serves only shared data, and one that hosts the registry", async () => {
+    const shared = source({ registry: "is softDeletable", second: beside("Shared", "s1") });
+    expect(await firing(REMOTE, shared)).toEqual([]);
+    const hosting = source({ registry: "is softDeletable", second: beside("Dir, Bill", "d1, b1") });
+    expect(await firing(REMOTE, hosting)).toEqual([]);
+  });
+
+  it("reads the closed state off the members, not the capability's name", async () => {
+    const byHand = source({ registry: "", second: beside("Bill", "b1") }).replace(
+      "{ name: string }\n      policy",
+      "{ name: string  isDeleted: bool internal  filter !this.isDeleted }\n      policy",
+    );
+    expect((await firing(REMOTE, byHand)).map((d) => d.source)).toEqual(["S/other"]);
+  });
+
+  it("asks nothing of a registry with no closed state", async () => {
+    const src = source({ registry: "", second: beside("Bill", "b1") });
+    expect(await firing(REMOTE, src)).toEqual([]);
+  });
+});
+
+describe("a request names a tenant only where the registry is", () => {
+  const serving = (contexts: string, resources: string): string =>
+    source({
+      registry: "",
+      second: beside(contexts, resources).replace("serves: none", "serves: DirApi"),
+    });
+
+  it("refuses a claim source on a deployable without the registry", async () => {
+    const hits = await firing(REMOTE, serving("Bill", "b1"));
+    expect(hits.map((d) => d.source)).toEqual(["S/other"]);
+    expect(hits[0]!.message).toContain("'Dir'");
+  });
+
+  it("accepts shared data beside it, and the registry's own deployable", async () => {
+    expect(await firing(REMOTE, serving("Shared", "s1"))).toEqual([]);
+    expect(await firing(REMOTE, serving("Dir, Bill", "d1, b1"))).toEqual([]);
+  });
+});
+
+describe("closing a tenant on a frozen backend", () => {
+  it("is refused, and a registry without the capability is not", async () => {
+    const hits = await firing(FROZEN, source({ registry: "is softDeletable", platform: "java" }));
+    expect(hits.map((d) => d.source)).toContain("Dir/Org");
+    const plain = await firing(FROZEN, source({ registry: "", platform: "java" }));
+    expect(plain.map((d) => d.source)).not.toContain("Dir/Org");
+  });
+});

@@ -11,15 +11,17 @@
 // pins the singleton client byte-for-byte and is deliberately untouched.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** One grouped projection; `page` supplies the binding under test. */
-const src = (page: string) => `
+const src = (page: string) =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -41,7 +43,6 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
@@ -52,11 +53,11 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
 }
-`;
+`);
 
-const CHART_PAGE = `Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.revenue }`;
+const CHART_PAGE = `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue }`;
 
 /** The react deployable's files, path-prefixed off the system tree. */
 async function files(page = CHART_PAGE): Promise<Map<string, string>> {
@@ -93,7 +94,7 @@ describe("react grouped projection client", () => {
     expect(m).toContain("export function useSalesByStatus() {");
     expect(m).toContain('queryKey: ["projections", "sales_by_status"],');
     expect(m).toContain("await api.get(`/projections/sales_by_status`)");
-    expect(m).toContain("return SalesByStatusResponse.parse(r);");
+    expect(m).toContain("return SalesByStatusResponse.parse(response);");
   });
 });
 
@@ -118,7 +119,7 @@ describe("grouped projection bindings in a page", () => {
     // one-object parse would have rejected the list wire.
     const page = (
       await files(
-        `QueryView { of: Sales.SalesByStatus,
+        `QueryView { of: SalesApi.SalesByStatus,
           empty: Text { "No data" },
           data: rows => Table(
             Column("Status", o => o.status),

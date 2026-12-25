@@ -54,7 +54,7 @@ type UnrenderedKind = "send";
  *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
  *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
  *  a frozen table for it. */
-export type PostFreezeWorkflowKind = "with-org" | "with-user" | "fail";
+export type PostFreezeWorkflowKind = "with-tenant" | "with-user" | "fail";
 
 /** The statement kinds no statement table renders: a read that stands only as
  *  the returned run of a `paged` queryHandler, whose route renders it with the
@@ -229,6 +229,8 @@ export interface PresenceSide {
   binding?: string;
   lines: string[];
   saves: readonly { name: string; aggName: string; repoName: string }[];
+  /** The side's statement list in the IR. */
+  body: readonly WorkflowStmtIR[];
 }
 
 /** Split a presence `match` into the side that runs when the subject holds a
@@ -249,9 +251,12 @@ export function presenceSides(
         ...(!absent && arm.binding ? { binding: arm.binding } : {}),
         lines: renderedArms[i]!,
         saves: arm.savesInArm,
+        body: arm.body,
       };
     }
-    return st.elseBody ? { lines: renderedElse, saves: st.savesInElse } : undefined;
+    return st.elseBody
+      ? { lines: renderedElse, saves: st.savesInElse, body: st.elseBody ?? [] }
+      : undefined;
   };
   const present = side(false);
   // An absent side with nothing to run renders no `else` at all.
@@ -415,13 +420,17 @@ function renderWorkflowStmtOwn(
       return target.send ? target.send(st, indent) : unrendered(st);
     case "fail":
       return liveLeaf(target, "fail", st)(st, indent);
-    case "with-org": {
-      const live = liveLeaf(target, "withOrg", st);
-      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+    case "with-tenant": {
+      const live = liveLeaf(target, "withTenant", st);
+      const inner = indent + target.indentUnit;
+      const body = renderWorkflowStmts(st.body, target, inner, st.savesInScope);
+      return live(withParentFirstSaves(st) as typeof st, indent, body);
     }
     case "with-user": {
       const live = liveLeaf(target, "withUser", st);
-      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+      const inner = indent + target.indentUnit;
+      const body = renderWorkflowStmts(st.body, target, inner, st.savesInScope);
+      return live(withParentFirstSaves(st) as typeof st, indent, body);
     }
     case "event-stream-let":
       return pagedRouteOnly(st);
@@ -603,7 +612,7 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "if-let":
     case "if":
     case "variant-match":
-    case "with-org":
+    case "with-tenant":
     case "with-user":
     case "fail":
       return false;
@@ -770,7 +779,7 @@ function lowerPipelineStmtOwn(
       );
     case "event-stream-let":
       return pagedRouteOnly(st);
-    case "with-org":
+    case "with-tenant":
     case "with-user":
     case "fail":
       // The pipeline strategy renders only frozen targets; phase ⑦ refuses

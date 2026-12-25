@@ -112,8 +112,13 @@ const pathOf = (loc) => {
  * @param {string} [args.authBase]     the backend's auth route prefix (default "/api/auth")
  * @param {string} [args.principal]    the principal /authorize logs in (default "agent")
  * @param {(me: any) => string|null} [args.checkMe]  extra assertion on the /me body
+ * @param {boolean} [args.sessionDepth]  also check what the node backend adds
+ *   around the session: two sign-ins at once both finish, a failed one goes back
+ *   to the app, the cookie is refused from another origin's page, two
+ *   tabs may renew at once, and sign-out revokes the refresh token and goes on
+ *   to the provider to end its session.  The frozen backends do not have these.
  */
-export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", principal = "agent", checkMe }) {
+export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", principal = "agent", checkMe, sessionDepth = false }) {
   const out = [];
   const pass = (name) => out.push({ tier: TIER, name: `oidc code flow: ${name}`, status: "pass" });
   const fail = (name, error) => out.push({ tier: TIER, name: `oidc code flow: ${name}`, status: "fail", error });
@@ -262,6 +267,74 @@ export async function probeCodeFlow({ request, oidc, authBase = "/api/auth", pri
   } else {
     pass("a spent refresh token is refused on replay");
   }
+  if (!sessionDepth) return out;
+
+  const renew = (j, headers = {}) =>
+    request(`${authBase}/refresh`, { method: "POST", headers: { cookie: j.header(), ...headers } });
+  const step = (name, ok, error) => (ok ? pass(name) : fail(name, error));
+
+  // Two tabs start a sign-in; the first one still finishes.
+  const first = await startLogin("two sign-ins at once");
+  const second = await startLogin("two sign-ins at once");
+  if (first && second) {
+    const shared = first.jar.clone();
+    for (const n of second.jar.names()) shared.set(n, second.jar.get(n));
+    const landed = [];
+    for (const s of [first, second]) {
+      const res = await request(s.callback, { method: "GET", headers: { cookie: shared.header() } });
+      const got = makeJar();
+      got.absorb(res);
+      landed.push(got.get("session") !== undefined);
+    }
+    step("two sign-ins at once both finish", landed.every(Boolean), `session set: ${landed.join(", ")}`);
+  }
+  const refused = await request(`${authBase}/callback?error=access_denied&state=unknown`, { method: "GET" });
+  step(
+    "a sign-in that fails goes back to the app",
+    isRedirect(refused.status) && /[?&]signInFailed=1/.test(refused.headers.get("location") ?? ""),
+    `→ ${refused.status} ${refused.headers.get("location")}`,
+  );
+
+  // The refusal comes before the exchange: the same token still renews below.
+  const foreign = await renew(jar, { origin: "http://evil.example", "sec-fetch-site": "same-site" });
+  step("another origin's page cannot renew the session", foreign.status === 403, `→ ${foreign.status}`);
+
+  const both = await Promise.all([renew(jar), renew(jar)]);
+  step(
+    "two tabs renewing at once both stay signed in",
+    both.every((r) => r.status === 200),
+    `→ ${both.map((r) => r.status).join(", ")}`,
+  );
+  jar.absorb(both[0]);
+
+  if (oidc.idToken) {
+    const statusOf = async (token) =>
+      (await request(`${authBase}/me`, { method: "GET", headers: { authorization: `Bearer ${token}` } })).status;
+    const [access, id] = [await statusOf(oidc.token), await statusOf(oidc.idToken)];
+    step(
+      "an ID token is refused where the same access token is accepted",
+      access === 200 && id === 401,
+      `access token → ${access}, ID token → ${id}`,
+    );
+  }
+
+  const held = jar.clone();
+  const signOut = await request(`${authBase}/logout`, { method: "GET", headers: { cookie: jar.header() } });
+  jar.absorb(signOut);
+  step(
+    "sign-out clears both cookies",
+    jar.get("session") === undefined && jar.get("refresh") === undefined,
+    `still set: ${jar.names().join(", ")}`,
+  );
+  const after = await renew(held);
+  step("sign-out revokes the refresh token", after.status === 401, `→ ${after.status}`);
+  const end = signOut.headers.get("location") ?? "";
+  const asked = isRedirect(signOut.status) && end.startsWith(`${oidc.issuer}/`) ? new URL(end).searchParams : null;
+  step(
+    "sign-out ends the provider's session and names whose",
+    !!asked?.get("id_token_hint") && !!asked.get("post_logout_redirect_uri"),
+    `→ ${signOut.status} ${end.slice(0, 200)}`,
+  );
   return out;
 }
 

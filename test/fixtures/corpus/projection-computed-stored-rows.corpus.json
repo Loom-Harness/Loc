@@ -1,0 +1,50 @@
+{
+  "title": "a query-time projection computing on another read model's stored row, or a workflow's: a value object's member, money arithmetic, a comparison; and a cleared value object",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends do not compile or answer a projection over a stored row (#8135).",
+  "typing": {
+    "ir-differs": {
+      "n": 5,
+      "why": "five bare `null` literals (an arm, and the operand of `!= null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8135",
+        "expect": "error",
+        "match": "CS0246",
+        "reason": "frozen target: a projection computing on a stored row does not compile"
+      },
+      "dapper": {
+        "issue": "#8135",
+        "expect": "error",
+        "match": "CS0234",
+        "reason": "frozen target: a projection computing on a stored row does not compile"
+      },
+      "java": {
+        "issue": "#8135",
+        "expect": "error",
+        "match": "BigDecimal cannot be converted to String",
+        "reason": "frozen target: a projection computing on a stored row does not compile"
+      },
+      "python": {
+        "issue": "#8135",
+        "expect": "fail",
+        "tests": {
+          "a select computes on the domain values of a stored row": "quotes → 500",
+          "a cleared value object leaves none of its columns behind": "→ 500"
+        },
+        "reason": "frozen target: a projection computing on a stored row fails the read"
+      },
+      "elixir": {
+        "issue": "#8135",
+        "expect": "wire",
+        "reason": "frozen target: a folded projection answers a decimal as text"
+      }
+    }
+  }
+}

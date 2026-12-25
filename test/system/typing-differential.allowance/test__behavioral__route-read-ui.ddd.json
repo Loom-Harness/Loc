@@ -1,0 +1,3 @@
+{
+  "test/behavioral/route-read-ui.ddd :: ir-differs": {"n": 8, "why": "the frame `scaffold` writes on React/shadcn: its builder calls (Frame / Nav / NavSection / NavLink / Anchor / Group / LocaleSwitcher, and SessionMenu's Button under `auth: ui`) lower to a component record rec:<Primitive> where the pass types a slot; plus the `forbidden: null` arm of the scaffolded History section: the pass types a bare `null` never?, the IR's untyped null literal carries the string placeholder"}
+}

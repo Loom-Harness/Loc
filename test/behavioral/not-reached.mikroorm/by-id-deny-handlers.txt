@@ -1,0 +1,3 @@
+d GET /api/secrets (refused)
+d GET /api/secrets/{id} (refused)
+d GET /api/store/secrets/{id} (refused)

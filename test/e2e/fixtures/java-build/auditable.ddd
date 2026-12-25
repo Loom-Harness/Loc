@@ -1,4 +1,4 @@
-// `is auditable` (built-in capability) on Java — the audit-columns +
+// `is timestamped, attributed` (built-in capability) on Java — the audit-columns +
 // create/update stamp bundle.  The capability types `createdBy`/`updatedBy` as
 // `User id`, the authentication PRINCIPAL's id — NOT a domain aggregate, so it
 // lowers to the principal's declared id scalar (`user { id: guid }` → UUID),
@@ -9,7 +9,7 @@ system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent {
         code: string
       }
     }

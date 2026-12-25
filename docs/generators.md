@@ -82,8 +82,7 @@ Open parity gaps are tracked as GitHub issues (label `gap`).
 | Capability `filter` — relational (non-principal) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 | Capability `filter` — principal (`currentUser`/tenancy) | ✓ | ✓ | ✓ | ✓ | ✓ | system-checks.ts |
 | Provenanced fields (runtime trace) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Per-operation `audited` | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Audited **lifecycle** (`audited create`/`destroy`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
+| `is changeAudited` | ✓ | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | [`audit.md`](audit.md) |
 | Audit/context stamping (`with audit`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 
 `(universal)` means no validator gate refuses the feature on any of the five.
@@ -111,8 +110,8 @@ which carry no row there.
 | `precondition` | `if (!cond) throw new DomainError(<source>)` | `if (!cond) throw new DomainException(<source>)` | (server-side; HTTP 422 surfaces as a Mantine error notification) |
 | `emit` | `_events.push({ type: "X", … })` | `_events.Add(new X(...))` | (server-side) |
 | `criterion` (inline use-site) | Predicate body re-lowered + substituted at each `where` / invariant / precondition (same Drizzle predicate as a hand-written filter) | Same — inlined into the LINQ `.Where(...)` / guard | (server-side; not surfaced) |
-| `criterion` reified by a `retrieval` or a `find(<Criterion>)` read | Module-level predicate fn `<name>Criterion = (args) => <Drizzle predicate>`, called by `run<Name>` and the matching `find` (one fn, deduped across both) | `Criterion<T>` (`IsSatisfiedBy` + `ToExpression()`) fed into the retrieval's Ardalis `Specification<T>` bundle and a `find`'s `.Where(crit.ToExpression())` (EF); a parameterised SQL fragment on Dapper. (Phoenix/Ecto backend: a shared `<name>_criterion/1` query fragment (an Ecto `dynamic`) the read filters by — one fragment shared by retrieval + find.) | (n/a — wire shape unchanged) |
-| `retrieval` (named query bundle) | `run<Name>(args, page?)` on `<Agg>Repository` — `where` + `.orderBy(...)` + `.limit/.offset` paging | `Run<Name>Async(args, page?, ct)` — `.WithSpecification(spec).ApplyPaging(page).ToListAsync(ct)` (EF) / parameterised SQL (Dapper). (Phoenix/Ecto: a context query function + `limit`/`offset` page.) | (n/a — backend-only) |
+| `criterion` reified by a `retrieval` or a `find(<Criterion>)` read | Module-level predicate fn `<name>Criterion = (args) => <Drizzle predicate>`, called by the retrieval's method and the matching `find` (one fn, deduped across both) | `Criterion<T>` (`IsSatisfiedBy` + `ToExpression()`) fed into the retrieval's Ardalis `Specification<T>` bundle and a `find`'s `.Where(crit.ToExpression())` (EF); a parameterised SQL fragment on Dapper. (Phoenix/Ecto backend: a shared `<name>_criterion/1` query fragment (an Ecto `dynamic`) the read filters by — one fragment shared by retrieval + find.) | (n/a — wire shape unchanged) |
+| `retrieval` (named query bundle) | One method on `<Agg>Repository`, a phrase with its receiver (`orders.findByOwner(owner, page?)`; `src/generator/typescript/query-method.ts`) — `where` + `.orderBy(...)` + `.limit/.offset` paging | `Run<Name>Async(args, page?, ct)` — `.WithSpecification(spec).ApplyPaging(page).ToListAsync(ct)` (EF) / parameterised SQL (Dapper). (Phoenix/Ecto: a context query function + `limit`/`offset` page.) | (n/a — backend-only) |
 | Auto `findById` / `getById` | Yes — load root + parts in a transaction; `getById` throws on missing | Yes — `GetByIdAsync` returns `Order?`, `getById` is implicit via the controller raising 404 | `use<Agg>ById(id)` hook, used by the detail page |
 | Auto `find all` | Yes — `GET /<plural>`, loads with master-detail | Yes — `GET /<plural>` via `GetAllQuery` + handler | `useAll<Agg>()` hook, used by the list page |
 | `test "name" { … }` | Vitest at `domain/<aggregate>.test.ts` | xUnit at `Tests/<Plural>/<Aggregate>Tests.cs` | (n/a — backend-only) |
@@ -363,7 +362,7 @@ web_app/
 │   └── pages/
 │       ├── home.tsx                 # link cards per aggregate
 │       ├── orders/
-│       │   ├── list.tsx             # /orders — Mantine <Table> from useAllOrders
+│       │   ├── list.tsx             # /orders — Mantine <Table> from useOrderList
 │       │   ├── new.tsx              # /orders/new — Mantine form on Create<Agg>Request
 │       │   └── detail.tsx           # /orders/:id — fields + parts + operation buttons (modal-form per op)
 │       └── products/
@@ -663,7 +662,7 @@ generator uses (`src/generator/_walker/walker-core.ts`) with
 | Concern | Emission |
 |---|---|
 | Routing | SvelteKit file routing — `/orders/:id` → `src/routes/(app)/orders/[id]/+page.svelte` (one chunk per route, by SvelteKit's own splitting); route group `(app)` carries the chrome. |
-| Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useAllCustomers`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
+| Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useCustomerList`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
 | State | `let x = $state<T>(init)`; walker `:=` writes lower to plain assignments; page `title:` becomes a `$effect`.  Money page-state imports `decimal.js` so `Decimal` initial values compile (matches the react fix). |
 | Forms | Hand-rolled runes + zod helper (`src/lib/forms.svelte.ts`): `createForm(schema, defaults)` → `values` (deep-reactive bind targets), `errors` (dotted-path map), `submit`, `applyServerErrors` (RFC 7807 422 decode).  Field templates bind `form.values.<path>`. |
 | Operation modals | Page-scope `{#snippet <op>OpModal(form)}` blocks after the markup — one component per `.svelte` file means module scope lands in the template; `primitive-modal` renders `{@render <op>OpModal(<op>Form)}`. |
@@ -696,7 +695,7 @@ web_app/
 │   ├── App.vue             # app chrome + <router-view/> + onErrorCaptured boundary
 │   ├── router.ts           # createRouter(createWebHistory) route table (each page `component: () => import(…)`, its own chunk) + NotFound catch-all
 │   ├── theme.ts            # createVuetify tokens, no global component registration (vuetify) / `export {}` stub (shadcnVue — CSS vars)
-│   ├── lib/form.ts         # useLoomForm — vee-validate useForm over the shared zod schema (local toTypedSchema) + per-field error map
+│   ├── lib/form.ts         # useAppForm — vee-validate useForm over the shared zod schema (local toTypedSchema) + per-field error map
 │   ├── lib/format.ts       # formatting FUNCTIONS (the React packs' format components, fn-style)
 │   ├── lib/toast.ts        # channels only: reactive pushToast() queue the app-shell host renders
 │   ├── api/realtime.ts     # channels only: EventSource client (broadcast wire → subscribeRealtime)
@@ -712,7 +711,7 @@ web_app/
 
 - vue-query handles hoist as `reactive(useX(...))` so nested refs
   (`.data`, `.isPending`) read uniformly in template + script.
-- Forms: `useLoomForm(schema, drafts)` — vee-validate's `useForm` over
+- Forms: `useAppForm(schema, drafts)` — vee-validate's `useForm` over
   the shared zod schema (adapted by a locally-emitted `toTypedSchema`,
   since `@vee-validate/zod`'s peer pins zod 3 while the stack is zod 4);
   create forms, operation `v-dialog`s (the pack-owned `op-dialog`
@@ -735,9 +734,9 @@ web_app/
   and the list page passes `() => ({ … })`, so a bound filter input
   re-fetches (React re-renders, so its hook stays a plain object param).
 - A `component` body can host a `CreateForm`/`WorkflowForm` (the
-  `useLoomForm` + mutation wiring transplants from the page shell);
+  `useAppForm` + mutation wiring transplants from the page shell);
   operation forms (Action dialogs) inside a component also work — the
-  op-dialog host + per-op LoomForm transplant from the page shell, with
+  op-dialog host + per-op AppForm transplant from the page shell, with
   the instance `idExpr` read off the aggregate-typed prop (`order.id` →
   `props.order.id`).
 - A `slot` param on an extern component maps to a typed `<Name>Slots`
@@ -842,11 +841,11 @@ seam because Dart list literals are comma-separated.
 
 `match await <api>.<Agg>.<op>()` (async effect) projects an **async Riverpod Notifier method** (`Future<void> <action>(String id) async`): it POSTs the instance op to `/<coll>/$id/<op>`, reifies a non-2xx ProblemDetails back into the error variant (clobbering the wire `type` tag), then a Dart-3 `switch` over `result['type']` reifies each arm via `fromJson` and runs the arm body as a `state.copyWith` write.  The page-shell binds the action as an id-capturing closure (`final <a> = () => notifier.<a>(id);`) so the button's bare `<a>()` call is unchanged (`riverpod-emit.ts`).
 
-**View effects from an action body** (`navigate(<Page>)`, `toast(<expr>)`) ship through two generated OUT-OF-TREE bridges, because a ui `action` projects to a Riverpod `Notifier` method and a Notifier holds no `BuildContext`: `lib/nav.dart` installs a `GlobalKey<NavigatorState>` on `MaterialApp` and the statement renders `navigateTo('/route')`, and `lib/toast.dart` installs a `GlobalKey<ScaffoldMessengerState>` and the statement renders `showToast(<expr>)` (`Object?`, so a non-string argument coerces).  Both files and both `MaterialApp` arguments are emitted only when some emitted Dart actually calls into them, so an app that uses neither is byte-identical to one built before the bridges existed.  A REALTIME handler's `toast` is in the widget tree (`LoomRealtime` on `MaterialApp.builder`) and keeps `ScaffoldMessenger.maybeOf(context)` instead.
+**View effects from an action body** (`navigate(<Page>)`, `toast(<expr>)`) ship through two generated OUT-OF-TREE bridges, because a ui `action` projects to a Riverpod `Notifier` method and a Notifier holds no `BuildContext`: `lib/nav.dart` installs a `GlobalKey<NavigatorState>` on `MaterialApp` and the statement renders `navigateTo('/route')`, and `lib/toast.dart` installs a `GlobalKey<ScaffoldMessengerState>` and the statement renders `showToast(<expr>)` (`Object?`, so a non-string argument coerces).  Both files and both `MaterialApp` arguments are emitted only when some emitted Dart actually calls into them, so an app that uses neither is byte-identical to one built before the bridges existed.  A REALTIME handler's `toast` is in the widget tree (`AppRealtime` on `MaterialApp.builder`) and keeps `ScaffoldMessenger.maybeOf(context)` instead.
 
 A scalar array form field (`tags: string[]` / `scores: int[]`) renders as a repeatable add/remove row list (one `TextEditingController` per row, managed in state; numeric arrays parse each row on submit).
 
-**Stores** (`store X { … }`) project onto the same Riverpod triad a stateful page does (`store-builder.ts`), and the `persist: local|session|url` lifetime ladder ships (`store-persist.ts`): `build()` seeds each cell from its backing store, a `ref.listenSelf` mirror writes the whole state back after every transition, `local`/`session` ride `shared_preferences` with `setPrefix('')` (so the web key is the bare `<namespace>.store.<Name>` the JS builders write) and `url` rides `Uri.base.queryParameters` + `SystemNavigator.routeInformationUpdated` with a `LoomUrlStoreSync` back/forward observer.  `session` is the same backing CLEARED at boot — Dart has no per-tab store on every surface.  A field type with no total Dart codec (`json` / `File` / entity / value-object / optional) is refused rather than silently dropped (`loom.store-lifetime-target-unsupported`, `#flutter-field`).
+**Stores** (`store X { … }`) project onto the same Riverpod triad a stateful page does (`store-builder.ts`), and the `persist: local|session|url` lifetime ladder ships (`store-persist.ts`): `build()` seeds each cell from its backing store, a `ref.listenSelf` mirror writes the whole state back after every transition, `local`/`session` ride `shared_preferences` with `setPrefix('')` (so the web key is the bare `<namespace>.store.<Name>` the JS builders write) and `url` rides `Uri.base.queryParameters` + `SystemNavigator.routeInformationUpdated` with a `UrlStoreSync` back/forward observer.  `session` is the same backing CLEARED at boot — Dart has no per-tab store on every surface.  A field type with no total Dart codec (`json` / `File` / entity / value-object / optional) is refused rather than silently dropped (`loom.store-lifetime-target-unsupported`, `#flutter-field`).
 
 **`auth: ui`** ships (`auth-gate.ts`): a `sessionProvider` (`FutureProvider<CurrentUser?>`) over `GET /auth/me`, sign-in / sign-out redirects to the backend's own handshake via `url_launcher`, an `AuthGate` on `MaterialApp.builder` (spinner → sign-in prompt → routes; on the `builder` and not around `MaterialApp`, so its Material widgets have Theme/Directionality ancestors and the app never unmounts mid-probe), a page `requires` guard rendering `ForbiddenView`, and `Action`-button gating on a currentUser-only op `requires`.
 
@@ -854,7 +853,7 @@ A scalar array form field (`tags: string[]` / `scores: int[]`) renders as a repe
 
 **`ProvenanceInfo`** renders a native `ExpansionTile` disclosure over the co-located `<field>_provenance` (a `ProvLineage?` on the decoded model — `dart-model-emit.ts`).
 
-A user `component Foo(params) { body }` emits a Dart widget into `lib/components.dart` (`component-emit.ts`); an invocation `Foo(a: x)` renders as a widget constructor call and the page imports `../components.dart`.  A **stateless** component (value params, no own state) becomes a `StatelessWidget` (one final field per param, the walked body as `build`).  A **stateful** component (`state {}` + named `action`s) becomes a `StatefulWidget` whose `State` holds an immutable `<Comp>Model` (the same data-class shape a Riverpod page projects), built in `initState`, exposes each param as a `widget.<param>` getter, and wraps each action body in `setState` — reusing the page path's `renderNotifierStmt` (a write is `state = state.copyWith(field: value)`).  State is **per-instance** (each `Foo(...)` its own `State`), which a shared Riverpod provider would get wrong.  A **read-bearing** component (a `QueryView { of: … }` body, no own `state {}`) becomes a Riverpod `ConsumerWidget` — exactly the shape a read-bearing PAGE takes: `build(BuildContext context, WidgetRef ref)` hoists `final <var> = ref.watch(<var>Provider…)` through the same `renderApiHoisting` seam, and `collectFlutterReads` scans component bodies so the provider it watches is emitted into `lib/reads.dart`.  Only USED components are emitted; an `extern` component, a `derived` binding, an async-effect (`match await`) action, a store read, a `byId` read (the route `id` is a local only a page shell binds), or a stateful component that ALSO reads (that would need `ConsumerStatefulWidget`) falls back to the diagnostic comment.
+A user `component Foo(params) { body }` emits a Dart widget into `lib/components.dart` (`component-emit.ts`); an invocation `Foo(a: x)` renders as a widget constructor call and the page imports `../components.dart`.  A **stateless** component (value params, no own state) becomes a `StatelessWidget` (one final field per param, the walked body as `build`).  A **stateful** component (`state {}` + named `action`s) becomes a `StatefulWidget` whose `State` holds an immutable `<Comp>Model` (the same data-class shape a Riverpod page projects), built in `initState`, exposes each param as a `widget.<param>` getter, and wraps each action body in `setState` — reusing the page path's `renderNotifierStmt` (a write is `state = state.copyWith(field: value)`).  State is **per-instance** (each `Foo(...)` its own `State`), which a shared Riverpod provider would get wrong.  A **read-bearing** component (a `QueryView { of: … }` body, no own `state {}`) becomes a Riverpod `ConsumerWidget` — exactly the shape a read-bearing PAGE takes: `build(BuildContext context, WidgetRef ref)` hoists `final <var> = ref.watch(<var>Provider…)` through the same `renderApiHoisting` seam, and `collectFlutterReads` scans component bodies so the provider it watches is emitted into `lib/providers.dart`.  Only USED components are emitted; an `extern` component, a `derived` binding, an async-effect (`match await`) action, a store read, a `byId` read (the route `id` is a local only a page shell binds), or a stateful component that ALSO reads (that would need `ConsumerStatefulWidget`) falls back to the diagnostic comment.
 
 An array-of-value-object form field (`lines: LineItem[]`) renders each row as a group of `TextFormField`s over the VO's scalar sub-fields (a `List<List<TextEditingController>>` in state), submitting a `{sub: value, …}` map per row — when every sub-field is text/numeric (a bool/enum/datetime/nested sub-field defers the whole array).
 
@@ -897,7 +896,7 @@ phoenix_app/
 │   │   ├── records.ex                            # every read/write: composes a stored VO from its leaf columns
 │   │   ├── request_context.ex                    # ambient exec-context carrier (Plug → Logger.metadata: correlation_id/scope_id/actor_id) — see architecture/request-context.md
 │   │   └── telemetry.ex, log_formatter.ex, post_commit.ex
-│   ├── kernel/                                   # `<App>.Kernel.*`: guard_error.ex, not_implemented_error.ex, … and the `Loom.*` column types
+│   ├── kernel/                                   # `<App>.Kernel.*`: guard_error.ex, not_implemented_error.ex, … and the column types (`<App>.Datetime`, `<App>.ValueObject`)
 │   └── sales/                                    # one folder per BoundedContext
 │       ├── customer.ex                           # Ecto.Schema per aggregate
 │       ├── order.ex
@@ -947,7 +946,7 @@ Aggregate IR maps onto Ecto/Phoenix:
 | `derived total: Money = expr` | a `def total(record)` function over the struct (`<lowered>`) |
 | `invariant <pred> when <guard>` | Two carriers. An unnamed, unguarded SINGLE-FIELD rule takes an idiomatic native line (`validate_number` / `validate_length` / `validate_format`). Everything else routes to a custom `validate_invariants/1` piped onto `base_changeset`, `update_changeset` AND the operation-persist path — cross-field comparisons, guarded rules, named rules (whose wire `code` rides the `add_error` metadata), and, since #3023, **member reads, method calls, collection ops and `derived` reads** (`sku.trim().length > 0`, `lines.count > 0`, `lines.any(l => …)`, `isBig == false`). A `derived` read INLINES its defining expression, because an Ecto struct carries no computed field. A contained collection is normalised (`%NotLoaded{}` → `[]`) before it is read. **The one shape deliberately NOT enforced here is a reference collection** (`X id[]`): its join rows are written after the changeset, so the changeset would read `[]` and the rule would pass for every input — enforcement in name only. That case, and anything else this carrier cannot evaluate (a `domainService` / resource call), now raises `loom.elixir-invariant-unenforced` (a warning) instead of being silently dropped, so an invariant on this backend is either enforced or reported. The shared judgement is `src/ir/util/changeset-invariant-carrier.ts`, read by both the emitter and the phase-⑦ gate. |
 | `operation op(args) { body }` | a context function `def <snake_op>(record, params)` (precondition + `put_change` + `Repo.update`) |
-| `valueObject Money { … }` | **Its leaf columns on the owner's schema, plus a virtual field** — `field :total_amount, :decimal` / `field :total_currency, …` (a nested VO prefix-chained, exactly the columns the shared migration creates) and `field :total, Loom.ValueObject, …, virtual: true`, which domain code, the expression renderer and the serializers read. `<App>.Platform.RepoRecords` (`vanilla/records-emit.ts`) composes the virtual field from the leaf columns on every read (recursing into loaded parts and value-collection rows) and writes it back to them on every insert/update; a query filter or projection aggregate reads the leaf column (`record.total_amount`). Inside an `embedded_schema` part or a document it stays a jsonb value. Hand-written Elixir reads and writes aggregates through it too ([below](#hand-written-elixir-beside-generated-code)). A saga-state or projection row maps its value objects the same way. A VO carrying a `check` additionally gets a **schemaless-changeset validator module** (`@types` map + `cast/3` + the invariant validators + `new/1`); an unconstrained VO gets no module at all. |
+| `valueObject Money { … }` | **Its leaf columns on the owner's schema, plus a virtual field** — `field :total_amount, :decimal` / `field :total_currency, …` (a nested VO prefix-chained, exactly the columns the shared migration creates) and `field :total, <App>.ValueObject, …, virtual: true`, which domain code, the expression renderer and the serializers read. `<App>.Platform.RepoRecords` (`vanilla/records-emit.ts`) composes the virtual field from the leaf columns on every read (recursing into loaded parts and value-collection rows) and writes it back to them on every insert/update; a query filter or projection aggregate reads the leaf column (`record.total_amount`). Inside an `embedded_schema` part or a document it stays a jsonb value. Hand-written Elixir reads and writes aggregates through it too ([below](#hand-written-elixir-beside-generated-code)). A saga-state or projection row maps its value objects the same way. A VO carrying a `check` additionally gets a **schemaless-changeset validator module** (`@types` map + `cast/3` + the invariant validators + `new/1`); an unconstrained VO gets no module at all. |
 | `event LineAdded { … }` | plain `defstruct` module under `<Ctx>.Events.<Event>` |
 | `workflow placeOrder(...) { ... }` | a context function wrapping `Repo.transaction(fn -> with … end)` |
 | `emit OrderConfirmed { … }` | `Phoenix.PubSub.broadcast(<App>.PubSub, "events", %Events.OrderConfirmed{…})`; inside an in-process dispatch handler, `emit` re-enters `<Ctx>.Dispatcher.dispatch(%Events.OrderConfirmed{…})` so choreography chains run. |
@@ -956,7 +955,7 @@ Aggregate IR maps onto Ecto/Phoenix:
 | `abstract aggregate Party` + `extends` (TPC) | base emits no schema; each concrete is a standalone `Ecto.Schema` on its own table; the context module gains `list_parties/0` (the union of the concrete `list_<concrete>/0` reads). |
 | `abstract aggregate Party` + `inheritanceUsing: sharedTable` (TPH) | the concretes share one table: each concrete `Ecto.Schema` declares `schema "<base_plural>"`, a `:kind` string field defaulted to its own name, and every read self-filters on `where: c.kind == "<Concrete>"` so it reads/writes only its rows. The base owns no schema; the context module gains the same polymorphic `list_parties/0` union reader. See [`phoenix-tph-emission.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/phoenix-tph-emission.md). |
 | `persistedAs: eventLog` + `apply(...)` (event sourcing) | **Supported** (`src/generator/elixir/vanilla/eventsourced-emit.ts`): an append-only `<agg>_events` stream + `apply` fold + rehydrator, the elixir sibling of the node/.NET/python/java event stores. |
-| `shape: document` persistence | **Supported (CRUD + finds/ops — DEBT-07; Route A)** — `src/generator/elixir/vanilla/document-emit.ts`: the whole aggregate persists as one jsonb blob in an `(id, data, version)` table, where `data` is a **typed `embeds_one :data, <Agg>.Data` embed** cast via `cast_embed` (the same `validate_required` / invariant validators the relational `base_changeset` runs); reads merge `data` back over the id. **Custom finds** filter in memory (`Repo.all |> Enum.filter`), **named operations** run their body, pure **`function`s** compile, and **returning ops** (`: A or B`) emit the tagged tuple — all in **struct mode** over the loaded `row.data` struct (Route A slices 1–2 deleted the old string-keyed `docMap` fork), incl. value-object-subfield reads. The residual (audited/provenanced ops, collection mutation, derived / dereferenced-entity / collection-method reads, paged/union finds) stays gated (`loom.vanilla-document-unsupported`). `shape: embedded` (DEBT-32, `src/generator/elixir/vanilla/schema-emit.ts`): each entity part is an Ecto `embedded_schema` module the root `embeds_many`s (a value-object field is a `Loom.ValueObject` jsonb value, cast and loaded in the constructor's atom-keyed shape), stored inline in the parent's jsonb column — a containment-mutating op (`lines += Line{…}`) appends the struct + `put_embed`s. `contains` on a *relational*-shape aggregate persists as child TABLES (§11c): each part is a table-backed schema the owner `has_many`s + `cast_assoc`s + preloads, INCLUDING **deep part-in-part** (M-T6.2 Drain C — a part's own `contains` becomes a `has_many` on its grandchild table, FK'd to the direct parent; the migration emitter's part tier now emits grandchild tables and the read/update preload nests `[lines: :tags]`; boot-verified). The `loom.vanilla-containment-unsupported` gate is **fully retired**. |
+| `shape: document` persistence | **Supported (CRUD + finds/ops — DEBT-07; Route A)** — `src/generator/elixir/vanilla/document-emit.ts`: the whole aggregate persists as one jsonb blob in an `(id, data, version)` table, where `data` is a **typed `embeds_one :data, <Agg>.Data` embed** cast via `cast_embed` (the same `validate_required` / invariant validators the relational `base_changeset` runs); reads merge `data` back over the id. **Custom finds** filter in memory (`Repo.all |> Enum.filter`), **named operations** run their body, pure **`function`s** compile, and **returning ops** (`: A or B`) emit the tagged tuple — all in **struct mode** over the loaded `row.data` struct (Route A slices 1–2 deleted the old string-keyed `docMap` fork), incl. value-object-subfield reads. The residual (audited/provenanced ops, collection mutation, derived / dereferenced-entity / collection-method reads, paged/union finds) stays gated (`loom.vanilla-document-unsupported`). `shape: embedded` (DEBT-32, `src/generator/elixir/vanilla/schema-emit.ts`): each entity part is an Ecto `embedded_schema` module the root `embeds_many`s (a value-object field is a `<App>.ValueObject` jsonb value, cast and loaded in the constructor's atom-keyed shape), stored inline in the parent's jsonb column — a containment-mutating op (`lines += Line{…}`) appends the struct + `put_embed`s. `contains` on a *relational*-shape aggregate persists as child TABLES (§11c): each part is a table-backed schema the owner `has_many`s + `cast_assoc`s + preloads, INCLUDING **deep part-in-part** (M-T6.2 Drain C — a part's own `contains` becomes a `has_many` on its grandchild table, FK'd to the direct parent; the migration emitter's part tier now emits grandchild tables and the read/update preload nests `[lines: :tags]`; boot-verified). The `loom.vanilla-containment-unsupported` gate is **fully retired**. |
 | `test "…" { … }` | **ExUnit** → `test/<ctx>/<agg>_test.exs` (`use ExUnit.Case, async: true`) + a once-per-project `test/test_helper.exs`. (`src/generator/elixir/vanilla/tests-emit.ts`) ports the full Loom idiom onto a **pure domain core** emitted on the aggregate module (`domain-core-emit.ts`): `def create(attrs) = base_changeset \|> Ecto.Changeset.apply_action(:insert)` and `def <op>(record, params)` = precondition + in-memory mutation — both Repo-free. So `Agg.create(…)` → `{:ok, p} = Agg.create(%{…})`, `expect(create({bad})).toThrow()` → `assert {:error, _} = …`, `o.op(x)` → `o = Agg.op(o, %{…})`, precondition `toThrow` → `assert_raise`, field reads → `assert ==` (money/decimal via `Decimal`). Verified green under `mix test` with no DB. A **value-object construction invariant** (`expect(Money{…}).toThrow()`) lowers to the VO's validating constructor — `assert {:error, _} = Money.new(%{…})` (`valueobject-emit.ts` emits `<VO>.new/1`, which judges every invariant — single-field ones as native `validate_*` lines, cross-field and guarded ones through the same `validate_invariants/1` carrier an aggregate uses — and the aggregate `base_changeset`, operation params and workflow params all run it, so the invariant is enforced at the real create/update path, not just in tests). A value object's `function` is a module function on that module taking the value first (`o.total.plus(x)` → `<App>.<Ctx>.Money.plus(o.total, x)`), the same call a domain body renders. A test the emitter cannot render is a `@tag :skip` with a `# Reason` line, and the elixir behavioural leg fails on any skip. A `config/test.exs` is emitted so `mix test` can load (never copied into the prod image). See [`docs/audits/test-parity-generated-backends.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/test-parity-generated-backends.md). |
 | `seed [name] [raw] { … }` | **Supported** (`src/generator/elixir/vanilla/seed-emit.ts`, M-T6.37) — one `<Ctx>.Seeds` module per context that declares a `seed` block, run at boot after migrating and also reachable manually via the emitted `priv/repo/seeds.exs` (`mix run priv/repo/seeds.exs`). Domain-path rows go through `<Agg>Repository.insert(%{…})` so the aggregate's `base_changeset` invariants run (a bad seed fails at boot rather than writing a corrupt row); `raw` rows bypass the domain and emit the shared cross-backend INSERT via `renderSeedRowInsert`, **schema-qualified** because Phoenix aggregates live in per-context Postgres schemas. Idempotent per D-SEED-IDEMPOTENCY: a `_seed` marker table records each applied dataset (ship-once), `default` always runs and other datasets opt in via the `SEED_DATA` env var. Closes [B19](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/behavioral-parity-bugs-2026-07.md#b19--elixir--seed-datasets-emit-no-seeder-at-all-silently-dropped) — the last silent gap in this table (verified 2026-08-23). |
 
@@ -968,7 +967,7 @@ file) reads and writes aggregates through `<App>.Platform.RepoRecords`, never th
 field: a raw `Repo.all` returns structs whose value objects are unset, and a raw
 `Repo.insert` or `Repo.update` of a changed value object writes none of its
 columns. This is a review rule — no test sees user code; the generated code
-itself is held to it by `test/system/elixir-records-seam-census.test.ts`.
+itself is held to it by `test/system/frozen-emitter-census.test.ts`.
 
 ### Per-page detail
 
@@ -1018,7 +1017,7 @@ Per deployable it emits:
 | API | `@RestController` per aggregate (`POST /` 201 `{id}`+Location, `GET /{id}`, `GET /`, `POST /{id}/<op_snake>` 204, `GET /<find_snake>`, `DELETE /{id}`), DTO records in `wireShape` order (money/datetime as strings), wire validators from the shared invariant classifier → 422 RFC 7807 with `errors[]`, `@RestControllerAdvice` (400/403/404/422/500 problem+json — 400 only for a malformed body, the domain floor is 422), springdoc `/openapi.json` built from source metadata only (`@ApiResponse` success + RFC 7807 error responses per method, `@Schema(enumAsRef)` enums, `@Schema(requiredProperties)` records, named empty request bodies for param-less ops, `Workflow` operationId suffixes via `@Operation`) |
 | Auth | `auth: required` + `user {}` → typed `User` record, `UserVerifier` boundary + the dev stub (no `auth { oidc }`; on only under `DEV_AUTH=1`), 401 filter, ThreadLocal accessor; `currentUser` threads into ops as a trailing parameter |
 | Workflows | `POST /workflows/<snake>` via a per-context `@Service` (loops over `Repo.all(...)` retrievals incl. the call-site `page:` tuple, workflow-level `emit` logging the `domain_event` envelope) |
-| Retrievals / criteria | reified criteria → `<Agg>Criteria` `Specification<T>` factories (java consumes `CriterionIR` directly — the first backend to); `run<Name>` port methods: an exact-criterion-ref retrieval rides `JpaSpecificationExecutor.findAll(spec, Sort)`, composed `where`s fall back to `@Query` JPQL with `order by`; paged runs via the `OffsetLimitPageRequest` Pageable |
+| Retrievals / criteria | reified criteria → `<Agg>Criteria` `Specification<T>` factories (java consumes `CriterionIR` directly — the first backend to); `find<Name>` port methods: an exact-criterion-ref retrieval rides `JpaSpecificationExecutor.findAll(spec, Sort)`, composed `where`s fall back to `@Query` JPQL with `order by`; paged runs via the `OffsetLimitPageRequest` Pageable |
 | Paged list read | the implicit `T paged` list read → `Paged<T>` envelope over Spring Data `Pageable` (1-based, `page=1&pageSize=20` defaults) |
 | Exception-less returns | `operation f(): X or NotFound` → sealed domain union + variant records, Jackson-polymorphic `<U>Response` wire DTO (`type` tag), controller switch: error variants → RFC-7807 `ProblemDetail` at their mapped status, success → 200 |
 | Inheritance | TPC via `@MappedSuperclass`; TPH (`sharedTable`) via JPA `SINGLE_TABLE` — the base owns the shared table + `@DiscriminatorColumn("kind")`, concretes carry `@DiscriminatorValue` and share the base `<Base>Id` |
@@ -1164,7 +1163,7 @@ snake_cased domain/ORM spelling, `def` → `def_`) and `pythonWireIdent(name)`
 world sees are pinned back on:
 
 ```ddd
-aggregate Thing has crud {
+aggregate Thing is optimisticallyConcurrent, has crud {
   def: string
   unique (def)
   operation class(except: int) { this.def := "x" }
@@ -1193,8 +1192,8 @@ backing field `private _assertInvariants: string` duplicated the method, and
 python's backing field `self._assert_invariants` overwrote the method (a
 `TypeError` on the first invariant check).  On all three the helper now steps
 aside — `AssertInvariants_` / `_assertInvariants_` / `_assert_invariants_` —
-**only** when a member takes its name.  Java (`_assertInvariants` beside the
-field `assertInvariants`) and Elixir (functions and struct keys are separate
+**only** when a member takes its name.  Java (a method and a field
+are separate namespaces, and a helper whose name the model declares is numbered) and Elixir (functions and struct keys are separate
 namespaces) never collided.  Pinned by the `python-reserved-words` corpus row
 (every compile tier + the wire-golden differential) and
 `test/generator/target-reserved-member-names.test.ts`.
@@ -1220,8 +1219,15 @@ handlers every command runs in); python lacked the method receivers `self` /
 A second table, `escapeTargetMember`, holds names a target reserves as a class
 MEMBER although they are legal bindings — TS `constructor` and `then` (an
 operation named `then` makes every aggregate a thenable, so `await
-repo.getById(…)` breaks), and Dart's inherited `Object` members (`hashCode`,
-`toString`, `noSuchMethod`, `runtimeType`).
+repo.getById(…)` breaks), the public methods of a generated TS entity class
+(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`), and Dart's
+inherited `Object` members (`hashCode`, `toString`, `noSuchMethod`,
+`runtimeType`).
+
+A TS entity class also keeps slots of its own behind an underscore (`_events`,
+`_parentId`, `_streamVersion`, …). A field of one of those names keeps its state
+in a slot with a trailing underscore (`tsBackingSlot`, `_symbols/plan.ts`):
+`events` is read and written as `_events_`, and its getter stays `events`.
 
 Scope collisions are a separate concern and stay with each backend's namer:
 a `.ddd` name landing on a local the generated method declares for itself
@@ -1377,7 +1383,7 @@ writes everything to a flat tree:
 | Platform | Internal port | Env | Depends on `db` | Healthcheck path |
 | --- | --- | --- | --- | --- |
 | `dotnet` | 8080 | `ConnectionStrings__Default=Host=db;Port=5432;Database=<slug>;…` | yes | `/ready` |
-| `node` | 3000 | `DATABASE_URL=postgres://<slug>_runtime:…/<slug>` (the runtime role), `MIGRATOR_DATABASE_URL=postgres://postgres:…/<slug>` (the owner that runs migrations and seeds), `RUNTIME_DB_ROLE=<slug>_runtime` (drizzle persistence; MikroORM keeps the single `DATABASE_URL`) | yes | `/ready` |
+| `node` | 3000 | `DATABASE_URL=postgres://<slug>_runtime:…/<slug>` (the runtime role), `MIGRATOR_DATABASE_URL=postgres://postgres:…/<slug>` (the owner that runs migrations and seeds), `RUNTIME_DB_ROLE=<slug>_runtime` (drizzle persistence; MikroORM keeps the single `DATABASE_URL`). Optional, with drizzle: `DATABASE_POOL_MAX` (connections per process, 10) and `DATABASE_POOL_TIMEOUT_MS` (how long a request waits for a free one before it fails, 5000) | yes | `/ready` |
 | `web` (react, vue, svelte) | 3000 | `VITE_API_BASE_URL=…/api` (build-time base override; the bundle defaults to a relative `/api`) + `VITE_API_PROXY_TARGET=http://<backend-svc>:<port>` | no | `/` |
 | `python` | 8000 | `DATABASE_URL=postgresql+asyncpg://…/<slug>` | yes | `/ready` |
 | `java` | 8080 | `SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/<slug>`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | yes | `/ready` |
@@ -1447,7 +1453,7 @@ history per chain, in the chain's schema — see
 | Backend | Emits | Applied by |
 | --- | --- | --- |
 | Phoenix | `priv/repo/migrations/<chain>/<ts>_<name>.exs` (Ecto DSL) | `<App>.Release.migrate()` at boot via the release config (and the `mix ecto.migrate` alias): `Ecto.Migrator.run` per chain with `prefix:` the chain's schema |
-| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
+| Hono | `migrations/<chain>/<version>_<name>.sql` + `<chain>/meta/_journal.json`, and `migrations/chains.json` | the generated `platform/migrate.ts`: `await migrate(db, { migrationsFolder })` in `host/index.ts` reads `chains.json`, then each chain's journal + .sql files, tracking each chain in its own `"<schema>".__migrations` as Drizzle's migrator does, and applies a `-- migrate:no-transaction` file (a `CREATE INDEX CONCURRENTLY` unit) outside a transaction.  `npm run db:migrate` runs the same `migrate` out of band (`tsx platform/migrate-cli.ts`, a pool from `MIGRATOR_DATABASE_URL`, else `DATABASE_URL`; with several databases it migrates each one, from its own pair of variables, and refuses before the first when one is unset); after the chains `migrate` grants `RUNTIME_DB_ROLE` SELECT/INSERT/UPDATE/DELETE on every table of each chain schema, then revokes the refused verb on a table whose aggregate refuses every update or delete (`migrations/runtime-grants.json`), so the REVOKE binds because the runtime role owns nothing; `drizzle-kit migrate` is not wired, since it runs every file inside one transaction |
 | Java | `src/main/resources/db/migration/<chain>/V<version>__<Module>_<Name>.sql` (Flyway) | one Flyway run per chain at boot |
 | Python | `migrations/<chain>/<version>_<module>_<name>.sql`, and `migrations/chains.json` | `run_migrations()` in the `app/main.py` lifespan |
 | .NET | `Migrations/<chain>/<Version>_<Name>.cs` (`migrationBuilder.Sql(@"...")`) + the chain's migrations DbContext | `Database.Migrate()` on each chain's DbContext in `Program.cs` after `builder.Build()`; no `ModelSnapshot` is emitted — Loom owns SQL generation, so `dotnet ef migrations add` is never run and the runtime migrator is happy without one |
@@ -1474,10 +1480,10 @@ A `test e2e "name" against <deployable> { … }` block lowers via
 
 | DSL form | Lowered to |
 | --- | --- |
-| `api.<aggregate>.create({ … })` | `__post(\`${base}/<plural>\`, {…})` |
-| `api.<aggregate>.getById(idExpr)` | `__get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `__post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `__getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
+| `SalesApi.createOrder(…)` | `post(\`${base}/orders\`, {…})` |
+| `SalesApi.getOrderById(id: o.id)` | `get(\`${base}/orders/${o.id}\`)` |
+| `SalesApi.confirmOrder(id: o.id)` | `post(\`${base}/orders/${o.id}/confirm\`, {})` |
+| `SalesApi.<handler>(…)` | `route("<METHOD>", …)`, on the path the api writes |
 
 `expect(<x>).<matcher>(…)` lowers to the native matcher;
 `expect(<call>).toThrow()` becomes

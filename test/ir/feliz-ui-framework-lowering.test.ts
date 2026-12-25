@@ -18,17 +18,16 @@ const SRC = `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
-    api Sales: SalesApi
     page X { route: "/x"  body: Text("hi") }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
-  deployable web { platform: feliz design: corporate, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: feliz design: corporate, targets: api, port: 3001, ui: WebApp }
 }
 `;
 

@@ -17,10 +17,12 @@ import {
   memberAccess,
   namedType,
   nameRef,
+  not,
   param,
   primType,
   query,
   queryHandler,
+  requiresStmt,
   returnStmt,
   thisRef,
 } from "../api/factories.js";
@@ -29,7 +31,7 @@ import { binaryExpr, callExpr, stringLit } from "../api/ui-factories.js";
 /** The search field of `Search<Registries>`. */
 const SEARCH_FIELD = "q";
 
-/** Where the tenancy binds a membership, the registry's search, which an org
+/** Where the tenancy binds a membership, the registry's search, which a tenant
  *  switcher's support section reads beside the caller's memberships instead
  *  of the full list:
  *
@@ -37,13 +39,14 @@ const SEARCH_FIELD = "q";
  *    criterion SearchOrgsMatch(q: string) of Org =
  *      this.name.toLower().contains(q.toLower()) || …
  *    queryHandler SearchOrgs(query: SearchOrgs): Org paged {
- *      let r = Org.all(SearchOrgsMatch(query.q ?? ""))
- *      return r
+ *      requires !currentUser.isSystem
+ *      let result = Org.all(SearchOrgsMatch(query.q ?? ""))
+ *      return result
  *    }
  *
  *  `q` matches, ignoring case, a substring of any of the registry's own
  *  required `string` fields; an absent `q` matches every row.  The read runs
- *  under the registry's read rules, so a caller pages through the orgs it may
+ *  under the registry's read rules, so a caller pages through the tenants it may
  *  read and no others.  A registry with no such field gets no search, and a
  *  context member already named `Search<Registries>` or `Search<Registries>Match`
  *  (the text `unfold` ejects) is the author's, so nothing is written. */
@@ -85,7 +88,12 @@ export function writeRegistrySearch(agg: Aggregate): void {
     name,
     [param("query", namedType(name))],
     namedType(agg.name, { paged: true }),
-    [letStmt("r", read), returnStmt(nameRef("r"))],
+    [
+      // Any signed-in caller; which orgs the caller sees is the registry's read rules.
+      requiresStmt(not(memberAccess(nameRef("currentUser"), "isSystem"))),
+      letStmt("result", read),
+      returnStmt(nameRef("result")),
+    ],
   );
   for (const node of [record, criterion, handler]) {
     Object.assign(node, {

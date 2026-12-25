@@ -16,7 +16,7 @@
 // The repository read path was the FIRST half of that fix and this file pinned
 // only that half — which is why the RAW-ROW read routes kept shipping `.000Z`
 // for another wave: a folded projection / workflow instance / raw-table query
-// projection hands a persistence row straight to `httpCtx.json(...)`, so a
+// projection hands a persistence row straight to `c.json(...)`, so a
 // `datetime` column reaches `JSON.stringify` as a JS `Date` and serialises
 // through `Date.prototype.toJSON` — a bare `toISOString()`.  It surfaced as a
 // `behavioral-mikroorm` failure on #3023 (`GET /api/projections/order_board/
@@ -31,7 +31,7 @@ const SOURCE = `
 system W {
   subdomain S {
     context C has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         releasedAt: datetime
         retiredAt: datetime?
@@ -61,9 +61,9 @@ describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
     const files = await generateSystemFiles(SOURCE);
     const repo = [...files].find(([p]) => p.endsWith("/widget.wire.ts"))![1];
-    expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
+    expect(repo).toContain(`releasedAt: (widget.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
-      `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,
+      `retiredAt: (widget.retiredAt == null ? null : (widget.retiredAt as Date)${TRIM})`,
     );
     // No bare `.toISOString()` survives on the wire path — that spelling is
     // precisely the `.000Z` divergence.
@@ -89,11 +89,9 @@ describe("node datetime wire form", () => {
   });
 });
 
-// The RAW-ROW read surfaces: no repository `toWire` stands between the
-// persistence row and `httpCtx.json`, so each emitter must canonicalise the
-// `datetime` props itself.  One source (`src/generator/typescript/
-// raw-row-wire.ts`) builds the helper from `canonicalIsoExpr`, so the trim
-// literal below is still the only spelling in the tree.
+// The other read surfaces: a folded projection, a workflow instance and a raw-table
+// query projection each leave through a serializer of their own, which canonicalises
+// every `datetime` it names.
 const RAW_SOURCE = (persistence = ""): string => `
 system R {
   subdomain S {
@@ -111,7 +109,7 @@ system R {
       }
       projection BoardEcho {
         orderRef: Order id
-        at: datetime
+        at: datetime?
         from OrderBoard select orderRef = orderRef, at = at
       }
       workflow Fulfil {
@@ -137,10 +135,6 @@ system R {
 const stripComments = (src: string): string =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
-// The emitted helper's body — the SAME trim the repository path applies, reached
-// from a `Date`-valued row prop instead of a domain field.
-const RAW_HELPER = `  if (v instanceof Date) return v${TRIM};`;
-
 describe("node datetime wire form — raw persistence rows", () => {
   // Both adapters hydrate a `datetime` column to a JS `Date` (drizzle's
   // `timestamp(...)` defaults to `mode: "date"`; MikroORM's `datetime` likewise),
@@ -153,50 +147,46 @@ describe("node datetime wire form — raw persistence rows", () => {
       it("canonicalises a folded projection's list and by-key rows", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const proj = files.get("d/host/projections.ts")!;
-        // Declared once at module level, built from `canonicalIsoExpr` …
-        expect(proj).toContain(RAW_HELPER);
-        // … and called on EVERY datetime prop of the row's wire object — the
-        // required one and the optional one — which BOTH routes serve through.
-        expect(proj).toContain(
-          "{ ...row, at: __wireInstant(row.at), seenAt: __wireInstant(row.seenAt) }",
-        );
-        // The list route maps the rows through it, the by-key read answers
+        const wire = files.get("d/host/projections.wire.ts")!;
+        // EVERY datetime of the row's serializer, which BOTH routes answer
+        // through; a column no event has written stays null.
+        expect(wire).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
+        expect(wire).toContain(`seenAt: r.seenAt == null ? null : (r.seenAt as Date)${TRIM}`);
+        expect(proj).toContain("return orderBoardRowWire(row);");
+        // The page reader maps its rows through it, the by-key read answers
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("r.map(orderBoardWire)");
-        expect(dispatch).toContain("return orderBoardWire(r) as unknown;");
+        expect(proj).toContain("Math.ceil(total / pageSize) }, orderBoardWire)");
+        expect(dispatch).toContain("return orderBoardWire(result);");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
         for (const src of [proj, routes, dispatch]) {
           expect(src).not.toMatch(/json\(rows as unknown as/);
           expect(src).not.toMatch(/json\(row as unknown as/);
-          // A workflow instance read casts to its typed response schema (the
-          // instance rows are canonicalised by their reader), so only the
-          // loose cast is the verbatim hand-over.
-          expect(src).not.toMatch(/json\(r as unknown as (?!z\.infer)/);
+          expect(src).not.toMatch(/json\(r as unknown as/);
         }
       });
 
       it("canonicalises a workflow instance's list and by-id rows", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const wf = files.get("d/host/workflows.ts")!;
-        expect(wf).toContain(RAW_HELPER);
-        expect(wf).toContain("rows.map((r) => ({ ...r, startedAt: __wireInstant(r.startedAt) }))");
-        expect(wf).toContain("{ ...row, startedAt: __wireInstant(row.startedAt) }");
-        expect(wf).not.toMatch(/json\(rows as unknown as/);
-        expect(wf).not.toMatch(/json\(row as unknown as/);
+        const wire = files.get("d/c/record-wires.ts")!;
+        expect(wire).toMatch(/InstanceWire\(r: /);
+        expect(wire).toContain(`startedAt: (r.startedAt as Date)${TRIM}`);
+        const routes = files.get("d/a/routes.ts")!;
+        expect(routes).toMatch(
+          /wirePage\(await \w+InstancePage\([^)]*\), \(item\) => \w+InstanceWire\(/,
+        );
       });
 
       it("canonicalises a `datetime` selected off a raw-table query projection", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
-        const q = files.get("d/host/query-projections.ts")!;
-        expect(q).toContain(RAW_HELPER);
-        // The `select`ed column, wrapped in place — the arm whose own comment used
-        // to say this was the one coercion it might still need.
-        expect(q).toContain("at: __wireInstant(r.at)");
+        const q = files.get("d/host/query-projections.wire.ts")!;
+        expect(q).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
         // The id column is already a string and stays untouched.
-        expect(q).toContain("orderRef: r.orderRef");
+        expect(q).toMatch(
+          /orderRef: (r\.orderRef == null \? noValue\("orderRef"\) : )?r\.orderRef,/,
+        );
       });
 
       it("leaves a raw `toISOString()` nowhere on any of the three surfaces", async () => {
@@ -204,7 +194,7 @@ describe("node datetime wire form — raw persistence rows", () => {
         for (const path of [
           "d/host/projections.ts",
           "d/host/workflows.ts",
-          "d/host/query-projections.ts",
+          "d/host/query-projections.wire.ts",
         ]) {
           // Comments stripped first: the emitted helper's own doc-comment NAMES
           // the un-trimmed spelling (it explains why the trim exists), and a gate
@@ -216,15 +206,12 @@ describe("node datetime wire form — raw persistence rows", () => {
     });
   }
 
-  it("emits no helper, and no re-spread, for a datetime-free read model", async () => {
-    // The byte-identity half: a projection whose row carries no instant keeps the
-    // verbatim `rows` / `row` expression it has always had, so this fix churns
-    // only the trees that actually had the defect.
+  it("names every field of a datetime-free read model, and spreads no row", async () => {
     const files = await generateSystemFiles(`
 system N {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, label: "x" } }
       }
@@ -248,14 +235,14 @@ system N {
   }
 }`);
     const proj = files.get("d/host/projections.ts")!;
-    expect(proj).not.toContain("__wireInstant");
-    // Both reads go through the wire function, which hands the row over verbatim.
-    expect(files.get("d/a/routes.ts")!).toContain("r.map(labelsWire)");
-    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(r) as unknown;");
-    expect(proj).toContain(
-      "export function labelsWire(row: LabelsRow): unknown {\n  return row;\n}",
-    );
-    expect(proj).not.toContain("{ ...row,");
+    // Both reads go through the row's serializer.
+    expect(proj).toContain("Math.ceil(total / pageSize) }, labelsWire)");
+    expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result);");
+    expect(proj).toContain("return labelsRowWire(row);");
+    const wire = files.get("d/host/projections.wire.ts")!;
+    expect(wire).toContain("orderRef: r.orderRef,");
+    expect(wire).toContain("label: r.label == null ? null : r.label,");
+    expect(proj + wire).not.toMatch(/\.\.\.r(ow)?\b/);
   });
 });
 
@@ -272,7 +259,7 @@ system O {
       error NotFound { resource: string }
       valueObject Stamp { moment: datetime }
       response Quote { at: datetime, s: Stamp, maybe: datetime? }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation clock(): datetime { return now() }
         operation quote(): Quote or NotFound {
@@ -293,40 +280,29 @@ system O {
   }
 }`;
 
-/** The success body the emitted `opName` operation answers for `result`, by
- *  evaluating the expression that encodes it and serialising as Hono's `c.json`
- *  does.  A union return is encoded in the route (the arm guarded on
- *  `handlerResult.type`, else the fallthrough); a scalar one in the handler's
- *  dispatch function (`return (<encode r>) as unknown;`). */
+/** What the emitted `opName` operation answers for `result`, by evaluating the
+ *  expression that serializes it and writing it as JSON.  A record goes through
+ *  its serializer (`record-wires.ts`); a scalar is encoded where the handler's
+ *  dispatch function returns it. */
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
-  const routes = files.get("d/a/routes.ts")!;
   const dispatch = files.get("d/c/dispatch.ts")!;
   const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
-  // The answer is TypeScript (a narrowing cast reads the arm's encoded
-  // positions); strip the types, then run the statements the arm holds.
-  const evaluate = (param: string, expr: string, pre = ""): unknown => {
-    const source = `function __answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
-    const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
-    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn __answer;`)()(result)));
-  };
-  const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
-  expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
+  const fnAt = dispatch.indexOf(`export async function dispatch${Op}Order(`);
+  expect(fnAt, `dispatch${Op}Order`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
-  const scalar = /return \((.*)\) as unknown;/.exec(fn);
-  if (scalar) return evaluate("r", scalar[1]!);
-  const start = routes.indexOf(`operationId: "${opName}Order"`);
-  expect(start, opName).toBeGreaterThan(-1);
-  const handler = routes.slice(start, routes.indexOf("\n  );", start));
-  const bodies = [...handler.matchAll(/return httpCtx\.json\((.*), 200\);/g)].map((m) => m[1]!);
-  expect(bodies.length, opName).toBeGreaterThan(0);
-  const guarded = [
-    ...handler.matchAll(
-      /if \(handlerResult\.type === (".*?")\) \{\n((?:\s*const __arm = .*;\n)?)\s*return httpCtx\.json\((.*), 200\);/g,
-    ),
-  ];
-  const tag = (result as { type?: string }).type;
-  const arm = guarded.find((g) => JSON.parse(g[1]!) === tag);
-  return evaluate("handlerResult", arm?.[3] ?? bodies[bodies.length - 1]!, arm?.[2] ?? "");
+  const answer = [...fn.matchAll(/^\s+return (.*);$/gm)]
+    .map((m) => m[1]!)
+    .filter((a) => !/^result\d*$/.test(a));
+  const record = answer.find((a) => a.startsWith("wireArm("));
+  const wires = files.get("d/c/record-wires.ts") ?? "";
+  // The kit's marks return their argument; the imports are types or those.
+  const source = record
+    ? `const wire = (v) => v, wireArm = (type, v) => ({ type, ...v });
+       ${wires.slice(wires.indexOf("export function")).replace(/^export /gm, "")}
+       return (${/(\w+)\)\)$/.exec(record)![1]}: unknown) => ${record};`
+    : `return (${/result\d*/.exec(answer.at(-1)!)![0]}: unknown) => ${answer.at(-1)};`;
+  const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+  return JSON.parse(JSON.stringify(new Function(js.outputText)()(result)));
 }
 
 describe("node datetime wire form — operation returns", () => {

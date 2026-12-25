@@ -1,0 +1,83 @@
+// A workflow's state holds value objects, the built-in `Money`, a `decimal` and
+// optional values, each written by its start, read back by a reactor and on the
+// instance; and a `create` reads the signed-in caller.
+system WorkflowStateValues {
+  user { id: string  name: string }
+  subdomain Shop {
+    context Sales has handlers {
+      valueObject Place { row: int  shelf: string  invariant row > 0 }
+      event Moved { item: Item id }
+      aggregate Item is optimisticallyConcurrent { title: string  create(title: string) { title := title }  operation rename(to: string) { title := to }  operation move() { emit Moved { item: id } } }
+      workflow Ship {
+        itemId: Item id
+        total: Money
+        place: Place
+        tip: money?
+        weight: decimal
+        gift: Place?
+        create(itemId: Item id, total: Money, place: Place, tip: money?) {
+          itemId := itemId
+          total := total
+          place := place
+          tip := tip
+          weight := 1.25
+        }
+        on(m: Moved) by m.item {
+          gift := place
+          weight := weight + 0.5
+        }
+      }
+      workflow Sign {
+        create(item: Item id): string {
+          send RenameItem { id: item, to: currentUser.name }
+          return currentUser.name
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a workflow's state keeps the values its start wrote" against d {
+    as { id: "ann", name: "Ann" }
+    let item = ShopApi.createItem(title: "a")
+    ShopApi.startShip(itemId: item.id, total: { amount: "12.50", currency: EUR }, place: { row: 2, shelf: "b" }, tip: null)
+    let ship = ShopApi.getShipInstance(id: item.id)
+    expect(ship.total.currency).toBe(EUR)
+    expect(ship.place.row).toBe(2)
+    expect(ship.place.shelf).toBe("b")
+    expect(ship.tip).toBe(null)
+    expect(ship.gift).toBe(null)
+    expect(ship.weight).toBe(1.25)
+    ShopApi.moveItem(id: item.id)
+    let moved = ShopApi.getShipInstance(id: item.id)
+    expect(moved.gift.row).toBe(2)
+    expect(moved.weight).toBe(1.75)
+    expect(moved.total.amount).toBe(ship.total.amount)
+    expect(ShopApi.listShipInstances().items.count()).toBe(1)
+  }
+
+  test e2e "a workflow's create reads the signed-in caller" against d {
+    as { id: "ann", name: "Ann" }
+    let item = ShopApi.createItem(title: "a")
+    expect(ShopApi.startSign(item: item.id)).toBe("Ann")
+    expect(ShopApi.getItemById(id: item.id).title).toBe("Ann")
+    ShopApi.renameItem(id: item.id, to: "b")
+    expect(ShopApi.listItems().items.length >= 1).toBe(true)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Ship { plural: Ships }
+  term Sign { plural: Signs }
+}

@@ -26,6 +26,16 @@
     },
     "gated": [
       {
+        "label": "the scaffolded history handler, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/crates/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
         "label": "guarded create handler (principal-only, no row yet)",
         "method": "POST",
         "path": "/api/shipments",
@@ -159,6 +169,26 @@
           "unauthorized": 403,
           "authorized": 409
         }
+      },
+      {
+        "label": "the audit trail list",
+        "method": "GET",
+        "path": "/api/audit_entries",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "the audit trail by-id read, a missing id: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
       }
     ],
     "arms": {
@@ -167,5 +197,46 @@
       "authorized": 204
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
+      },
+      "dapper": {
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
+      },
+      "java": {
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
+      },
+      "python": {
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
+      },
+      "elixir": {
+        "issue": "#8150",
+        "expect": "error",
+        "match": "loom\\.target-frozen-unsupported Warehouse/handler/CreateShipment",
+        "reason": "frozen target: a sent command whose handler creates a row behind a `requires` gate is refused at generate time"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
   }
 }

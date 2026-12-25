@@ -10,14 +10,13 @@ const SYSTEM = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Order has crud { x: int }
+        aggregate Order is optimisticallyConcurrent, has crud { x: int }
       }
     }
     api A has routes(of: M)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     ui WebApp has scaffold(aggregates: [Order], api: [A]) {
-      api Sales: A
       page Reports {
         route: "/reports"
         title: "Daily Stats"
@@ -29,7 +28,7 @@ const SYSTEM = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { A: api }
       port: 3001
     }
   }

@@ -14,8 +14,8 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
-      aggregate Order is softDeletable { total: int }
+    subdomain D { context C has handlers {
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       criterion OrdersAny of Order = this.total > 0
@@ -86,9 +86,7 @@ describe("node/Drizzle ignoring filter-bypass emission", () => {
   it("a non-bypassing read keeps the full capability conjunction", async () => {
     const r = await repo();
     // The read AND-s the aggregate's scope helper …
-    expect(whereClause(r, "runFindAllByOrdersNormal")).toBe(
-      "and(ordersNormalCriterion(), orderScope())",
-    );
+    expect(whereClause(r, "findNormal")).toBe("and(ordersNormalCriterion(), orderScope())");
     // … which carries the capability conjunct, droppable by `ignoring softDeletable` / `*`.
     expect(scopeFn(cache!, "orderScope")).toContain(
       'drops(use, "softDeletable") ? undefined : eq(schema.orders.isDeleted, false)',
@@ -99,9 +97,7 @@ describe("node/Drizzle ignoring filter-bypass emission", () => {
   // stance, which leaves the bypassed conjunct out; the shared retrieval keeps it.
   it("`all(C) ignoring <Cap>` in a handler drops the bypassed conjunct from the list read", async () => {
     const r = await repo();
-    expect(whereClause(r, "runFindAllByOrdersAnyIgnoringSoftDeletable")).toBe(
-      "ordersAnyCriterion()",
-    );
+    expect(whereClause(r, "findAnyIgnoringSoftDeletable")).toBe("ordersAnyCriterion()");
   });
 
   it("CRUD reads (findById / findManyByIds) keep the capability filter", async () => {
@@ -117,8 +113,8 @@ describe("node/Drizzle ignoring filter-bypass emission", () => {
 const PROJ_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
-      aggregate Order is softDeletable { status: string }
+    subdomain D { context C has handlers {
+      aggregate Order is softDeletable, optimisticallyConcurrent { status: string }
       projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
       projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
     }}
@@ -143,7 +139,7 @@ describe("node/Drizzle projection `ignoring` emission", () => {
     const allOrders = methodBody(r, "allOrders");
     expect(allOrders).not.toContain(".where(");
     expect(allOrders).toContain(
-      "this.db.select().from(schema.orders).orderBy(asc(schema.orders.id));",
+      "conn.select().from(schema.orders).orderBy(asc(schema.orders.id));",
     );
   });
 

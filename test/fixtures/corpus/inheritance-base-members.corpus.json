@@ -1,0 +1,45 @@
+{
+  "title": "a concrete aggregate keeps its abstract bases' rules, getters and functions",
+  "doc": "inheritance",
+  "backends": [
+    "node",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8214",
+        "expect": "error",
+        "match": "CS1503",
+        "reason": "An abstract aggregate that extends another does not compile."
+      },
+      "dapper": {
+        "issue": "#8214",
+        "expect": "error",
+        "match": "CS\\d+",
+        "reason": "An abstract aggregate that extends another does not compile."
+      },
+      "java": {
+        "issue": "#8214",
+        "expect": "error",
+        "match": "incompatible types",
+        "reason": "An abstract aggregate that extends another does not compile."
+      },
+      "elixir": {
+        "issue": "#8214",
+        "expect": "fail",
+        "tests": {
+          "a concrete keeps its bases' rules, getters and functions": "Dana"
+        },
+        "reason": "The read leaves out a base getter that calls a function."
+      }
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/people": "unwritten",
+      "route:GET /api/people/{id}": "unwritten"
+    }
+  }
+}

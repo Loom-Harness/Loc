@@ -40,7 +40,7 @@ system TemporalShop {
       // temporal arithmetic has to survive that indirection intact, which is a
       // different emission path from an inline `find … where`.
       criterion OverdueAt(q: datetime) of Invoice = this.dueDate + days(30) < q
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         code: string
         dueDate: datetime
         orderedAt: datetime
@@ -94,21 +94,17 @@ system TemporalShop {
 
   test e2e "duration units are observable as row membership and a derived bool" against d {
     // INV-A: due 2026-01-01, delivered exactly one day after it was ordered.
-    let a = api.invoices.create({
-      code: "INV-A",
+    let a = BillingApi.createInvoice(code: "INV-A",
       dueDate: "2026-01-01T00:00:00Z",
       orderedAt: "2026-01-01T00:00:00Z",
       deliveredAt: "2026-01-02T00:00:00Z",
-      gracePeriod: 1
-    })
+      gracePeriod: 1)
     // INV-B: due well before A, delivered two days after ordering.
-    let b = api.invoices.create({
-      code: "INV-B",
+    let b = BillingApi.createInvoice(code: "INV-B",
       dueDate: "2025-11-01T00:00:00Z",
       orderedAt: "2026-01-01T00:00:00Z",
       deliveredAt: "2026-01-03T00:00:00Z",
-      gracePeriod: 1
-    })
+      gracePeriod: 1)
 
     // COLUMN-SIDE, asserted as a PAIR of queries whose counts bracket the
     // interval.  The test DSL has no list indexing, so membership is pinned by
@@ -122,9 +118,9 @@ system TemporalShop {
     //
     // Render `days` as hours and INV-A joins the first query (1 becomes 2),
     // which is why the pair is decisive where either count alone is not.
-    let overdue = api.invoicing.listInvoicesOverdueBy("2026-01-15T00:00:00Z")
+    let overdue = BillingApi.listInvoicesOverdueBy(q: "2026-01-15T00:00:00Z")
     expect(overdue.length).toBe(1)
-    let laterOverdue = api.invoicing.listInvoicesOverdueBy("2026-02-15T00:00:00Z")
+    let laterOverdue = BillingApi.listInvoicesOverdueBy(q: "2026-02-15T00:00:00Z")
     expect(laterOverdue.length).toBe(2)
 
     // VALUE-SIDE, bracketed the same way: `dueDate < q + days(2)`.
@@ -134,26 +130,26 @@ system TemporalShop {
     //   q = 2025-12-31 → q+2d = 2026-01-02 → INV-A is now <          = 2
     // Render `days` as hours on the value side and 2025-12-31 + 2h is still
     // before INV-A's dueDate, so the second count stays 1.
-    let beforeEarly = api.invoicing.listInvoicesDueBefore("2025-12-30T00:00:00Z")
+    let beforeEarly = BillingApi.listInvoicesDueBefore(q: "2025-12-30T00:00:00Z")
     expect(beforeEarly.length).toBe(1)
-    let beforeLate = api.invoicing.listInvoicesDueBefore("2025-12-31T00:00:00Z")
+    let beforeLate = BillingApi.listInvoicesDueBefore(q: "2025-12-31T00:00:00Z")
     expect(beforeLate.length).toBe(2)
 
     // THROUGH THE CRITERION: same predicate, reified.  It must agree with the
     // inline `overdueBy` on both sides of the boundary — a criterion that
     // dropped or mis-scaled its interval would diverge here while the inline
     // find stayed correct.
-    let viaEarly = api.invoicing.listOverdueAt("2026-01-15T00:00:00Z")
+    let viaEarly = BillingApi.listOverdueAt(q: "2026-01-15T00:00:00Z")
     expect(viaEarly.length).toBe(1)
-    let viaLate = api.invoicing.listOverdueAt("2026-02-15T00:00:00Z")
+    let viaLate = BillingApi.listOverdueAt(q: "2026-02-15T00:00:00Z")
     expect(viaLate.length).toBe(2)
 
     // IN-APP.  span vs `days(gracePeriod) + minutes(30)`:
     //   INV-A  1 day  <  1 day 30 min  → true  (true only BECAUSE of the 30 min)
     //   INV-B  2 days <  1 day 30 min  → false
-    let readA = api.invoices.getById(a)
+    let readA = BillingApi.getInvoiceById(id: a.id)
     expect(readA.slack).toBe(true)
-    let readB = api.invoices.getById(b)
+    let readB = BillingApi.getInvoiceById(id: b.id)
     expect(readB.slack).toBe(false)
 
     // SCALING.  span vs `days(gracePeriod) * 2` = 2 days:
@@ -187,20 +183,18 @@ system TemporalShop {
     // write placed earlier would move the boundary the intervals are pinned to.
     // `all` takes `{ sort, dir }` because it returns more than one row and the
     // wire golden diffs item ORDER as its own divergence kind.
-    let listed = api.invoices.all({ sort: "code", dir: "asc" })
+    let listed = BillingApi.listInvoices(sortKey: "code", sortDir: "asc")
     expect(listed.total).toBe(2)
-    api.invoices.update(b, {
-      code: "INV-B2",
+    BillingApi.updateInvoice(id: b.id, code: "INV-B2",
       dueDate: "2025-11-01T00:00:00Z",
       orderedAt: "2026-01-01T00:00:00Z",
       deliveredAt: "2026-01-03T00:00:00Z",
-      gracePeriod: 1
-    })
-    let updated = api.invoices.getById(b)
+      gracePeriod: 1)
+    let updated = BillingApi.getInvoiceById(id: b.id)
     expect(updated.code).toBe("INV-B2")
     // INV-B is unreferenced, so the delete is not refused by a foreign key.
-    api.invoices.destroy(b)
-    let afterDestroy = api.invoices.all({ sort: "code", dir: "asc" })
+    BillingApi.destroyInvoice(id: b.id)
+    let afterDestroy = BillingApi.listInvoices(sortKey: "code", sortDir: "asc")
     expect(afterDestroy.total).toBe(1)
   }
 }

@@ -9,24 +9,43 @@
 import { existsScopePredicates } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
-import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
+import { orderingCollatesByCodePoint } from "../../../ir/plan/sort-order.js";
+import type {
+  AssociationIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+  ExprIR,
+} from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../../ir/util/org-context.js";
-import { principalTerm } from "../../../ir/util/principal-term.js";
+import {
+  idColumnVsOperatingTenant,
+  idColumnVsTenantColumn,
+} from "../../../ir/util/current-tenant.js";
+import { isParamTerm } from "../../../ir/util/param-term.js";
+import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
-import { snake } from "../../../util/naming.js";
+import { nestedKey, snake } from "../../../util/naming.js";
 import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js";
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
-import { renderPrincipalTest } from "../../_expr/principal-term.js";
+import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
+import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
+import { storedRowType } from "../marked-rows.js";
+import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { GUID_CLAIM_RE_LITERAL } from "../repository-find-predicate.js";
+import {
+  GUID_CLAIM_RE_LITERAL,
+  hostedAggregatesWith,
+  renderParamTerm,
+} from "../repository-find-predicate.js";
+import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
+import { WORK_USER } from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -67,14 +86,14 @@ const FILTER_OP: Record<string, string> = {
  *  Accepts `this.<field>` (a `member` over `this` — the shape a repository
  *  `find ... where this.field` lowers to), a bare `this-prop` ref (`total` — the
  *  shape a projection `... where total` / criterion candidate field lowers to), and a
- *  VO subfield `this.<field>.<sub>` (→ the flattened `<field>_<sub>` column, the
- *  MikroORM twin of the drizzle `<field>_<sub>` column). */
+ *  VO subfield `this.<field>.<sub>` (→ the flattened `<field><Sub>` property, the
+ *  MikroORM twin of the drizzle key of the same name). */
 
 function thisFieldColumn(e: ExprIR): string | null {
   if (e.kind === "member" && e.receiver.kind === "this") return e.member;
   if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
   if (e.kind === "member" && e.receiver.kind === "member" && e.receiver.receiver.kind === "this")
-    return `${e.receiver.member}_${e.member}`;
+    return nestedKey(e.receiver.member, e.member);
   return null;
 }
 
@@ -214,6 +233,10 @@ const RAW_COMPARE_OP: Record<string, string> = {
   ">=": ">=",
 };
 
+/** The column side of comparison `e`: an ordering of text is by code point. */
+const collated = (e: Extract<ExprIR, { kind: "binary" }>, sql: string): string =>
+  orderingCollatesByCodePoint(e) ? `${sql} collate "C"` : sql;
+
 /** Render EITHER side of a comparison to raw SQL: a column (or an intrinsic
  *  over one) inlines, a temporal interval recurses, and anything else binds as
  *  a `?`.  Null for a shape with no raw spelling at all. */
@@ -286,7 +309,7 @@ function temporalComparisonEntry(
 /** `[raw("<sql>", [<params>])]: <value>` — one FilterQuery entry. */
 
 function rawEntry(frag: MikroRawFragment, value: string): string {
-  return `[raw(${JSON.stringify(frag.sql)}, [${frag.params.join(", ")}])]: ${value}`;
+  return `[${T.raw}(${JSON.stringify(frag.sql)}, [${frag.params.join(", ")}])]: ${value}`;
 }
 
 /** Render a `this.<col> <op> <param>` comparison as a `{ col: ... }` entry.
@@ -314,7 +337,7 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     const r = l === null ? null : mikroColumnSql(e.right, params, acc);
     const rawOp = RAW_COMPARE_OP[e.op];
     if (l !== null && r !== null && rawOp)
-      return rawEntry({ sql: `${l} ${rawOp} ${r}`, params }, "[]");
+      return rawEntry({ sql: `${collated(e, l)} ${rawOp} ${r}`, params }, "[]");
   }
   // FilterQuery keys are entity PROPERTY names (== field names), not DB
   // columns — or, for an intrinsic over a column, a `raw()` SQL fragment.
@@ -325,9 +348,9 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
   if (oriented === null)
     throw new Error("mikroorm: unsupported find predicate (neither operand is this.<field>)");
   const col = thisFieldColumn(oriented.column);
-  if (col === null) {
-    // …unless the column side is an intrinsic over a column, which has no
-    // FilterQuery spelling at all — it becomes a `raw()` KEY with the
+  if (col === null || orderingCollatesByCodePoint(e)) {
+    // …unless the column side is an intrinsic over a column, or a collated
+    // one, which have no FilterQuery spelling at all — it becomes a `raw()` KEY with the
     // comparison's value (or operator object) as the payload.
     const params: string[] = [];
     const sql = mikroColumnSql(oriented.column, params, acc);
@@ -337,13 +360,27 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (oriented.op === "==") return rawEntry({ sql, params }, rhs);
     const rawOp = FILTER_OP[oriented.op];
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
-    return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
+    return rawEntry({ sql: collated(e, sql), params }, `{ ${rawOp}: ${rhs} }`);
   }
-  const rhs = filterValue(oriented.value, acc);
+  const rhs = boundValue(oriented.value, filterValue(oriented.value, acc), oriented.column);
   if (oriented.op === "==") return `${col}: ${rhs}`;
   const op = FILTER_OP[oriented.op];
   if (!op) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
   return `${col}: { ${op}: ${rhs} }`;
+}
+
+/** A value compared with a column, in the form the row's property takes
+ *  (`../filter-operand.ts`).  A literal is spelled as the column holds it, and
+ *  `null` / an absent optional stays null (`IS NULL`). */
+function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
+  if (value.kind === "paren") return boundValue(value.inner, rendered, column);
+  const type = columnTypeOf(column);
+  if (!type || !isTextOperandColumn(type)) return rendered;
+  if (value.kind === "literal") {
+    // A `money` / `decimal` literal is spelled as a bare number.
+    return value.lit === "null" ? rendered : JSON.stringify(value.value);
+  }
+  return filterOperand(type, rendered, mayBeNull(value));
 }
 
 function filterValue(e: ExprIR, acc: string): string {
@@ -486,7 +523,7 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs, assocs);
-  if (idColumnVsOperatingOrg(inner) || idColumnVsTenantColumn(inner)) {
+  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
     return rawPredicateEntry(inner, acc, aggs);
   }
   const selfScope = guidFromStringSelfScope(inner);
@@ -499,7 +536,7 @@ function predicateEntry(
   if (inner.kind === "unary" && inner.op === "!") {
     const negCol = booleanColumnName(inner.operand);
     if (negCol) return `${negCol}: false`;
-    return `$not: ${whereToMikroFilter(inner.operand, acc, assocs, aggs)}`;
+    return `$not: ${mikroFilterSymbols(inner.operand, acc, assocs, aggs)}`;
   }
   // `this.<refColl>.contains(x)` — membership over an `X id[]` reference
   // collection, which persists as a join TABLE rather than a column, so it is
@@ -518,6 +555,8 @@ function predicateEntry(
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
   // literal like every other raw fragment here.
+  // A leaf the parameters alone decide is a constant raw condition too.
+  if (isParamTerm(inner)) return `[${T.raw}(${renderParamTerm(inner)} ? "1 = 1" : "1 = 0")]: []`;
   const pt = principalTerm(inner);
   if (pt) {
     const test = renderPrincipalTest(pt, {
@@ -528,8 +567,11 @@ function predicateEntry(
       eq: (l, r) => `${l} === ${r}`,
       ne: (l, r) => `${l} !== ${r}`,
     });
-    if (test !== null) return `[raw(${test} ? "1 = 1" : "1 = 0")]: []`;
+    if (test !== null) return `[${T.raw}(${test} ? "1 = 1" : "1 = 0")]: []`;
   }
+  const held = principalMembership(inner);
+  if (held)
+    return `[raw(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
   }
@@ -641,9 +683,10 @@ function isBooleanCombination(e: ExprIR): boolean {
   return inner.kind === "binary" && (inner.op === "&&" || inner.op === "||");
 }
 
-export function whereToMikroFilter(
+/** `e` as a FilterQuery literal, each imported name a symbol. */
+export function mikroFilterSymbols(
   e: ExprIR,
-  acc: string = AMBIENT_PRINCIPAL,
+  acc: string = `${T.requireCurrentUser}()`,
   /** The owning aggregate's reference-collection associations — needed only to
    *  resolve a `this.<refColl>.contains(x)` membership predicate to its join
    *  table.  Omitted by callers whose subject owns none (byte-identical). */
@@ -660,17 +703,28 @@ export function whereToMikroFilter(
     // object literal would silently keep only the last — so each conjunct
     // becomes its own object under `$and`.
     if (conjuncts.some(isBooleanCombination)) {
-      return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, assocs, aggs)).join(", ")}] }`;
+      return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
     }
     const entries = conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
     return `{ ${entries.join(", ")} }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
-      .map((b) => whereToMikroFilter(b, acc, assocs, aggs))
+      .map((b) => mikroFilterSymbols(b, acc, assocs, aggs))
       .join(", ")}] }`;
   }
   return `{ ${predicateEntry(inner, acc, assocs, aggs)} }`;
+}
+
+/** {@link mikroFilterSymbols} in plain text, for a module that keeps its own
+ *  import lines. */
+export function whereToMikroFilter(
+  e: ExprIR,
+  acc: string = AMBIENT_PRINCIPAL,
+  assocs: readonly AssociationIR[] = [],
+  aggs: readonly EnrichedAggregateIR[] = [],
+): string {
+  return spelledForCaller(mikroFilterSymbols(e, acc, assocs, aggs));
 }
 
 // ---------------------------------------------------------------------------
@@ -714,7 +768,7 @@ function existsEntry(
   if (sql === null) throw new Error(`mikroorm: unsupported 'exists ${e.aggregate}' predicate`);
   // A JS template literal: the outer alias is spliced in at query time.
   const body = sql.replace(/`/g, "\\`");
-  return `[raw((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
+  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
 /** A predicate with no FilterQuery spelling, as one raw fragment over the
@@ -731,11 +785,16 @@ function rawPredicateEntry(e: ExprIR, acc: string, aggs: readonly EnrichedAggreg
   const sql = rawPredicateSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
   const body = sql.replace(/`/g, "\\`");
-  return `[raw((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
+  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
-  const inner = sc.aggs.find((a) => a.name === e.aggregate);
+  // The enclosing context's aggregate, else another hosted context's: MikroORM
+  // maps every context's tables into one schema, so the table name is enough.
+  const pool = sc.aggs.some((a) => a.name === e.aggregate)
+    ? sc.aggs
+    : (hostedAggregatesWith(e.aggregate) ?? []);
+  const inner = pool.find((a) => a.name === e.aggregate);
   if (!inner) return null;
   const alias = `loom_${snake(e.binding)}`;
   const rows = new Map(sc.rows);
@@ -745,21 +804,21 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   const pred = rawPredicateSql(e.where, sub);
   if (pred === null) return null;
   terms.push(pred);
-  // The quantified aggregate's own read scope, over its own alias, reading the
-  // AMBIENT principal: the enclosing read may not have threaded one.
+  // The quantified aggregate's own read scope, over its own alias, for the user the
+  // enclosing read compares with.
   const own: ExistsSqlScope = {
     ...sc,
     outer: alias,
     rows,
-    acc: AMBIENT_PRINCIPAL,
+    aggs: pool,
     assocs: inner.associations ?? [],
   };
-  for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
+  for (const pred of existsScopePredicates(inner.name, pool, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
     terms.push(t);
   }
-  const table = aggregateTableName(inner, sc.aggs);
+  const table = aggregateTableName(inner, pool);
   return `exists (select 1 from ${table} ${alias} where ${terms.map((t) => `(${t})`).join(" and ")})`;
 }
 
@@ -836,9 +895,9 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
-      const orgCmp = idColumnVsOperatingOrg(e);
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
+      const orgCmp = idColumnVsOperatingTenant(e);
       if (orgCmp) {
         const col = rawColumnSql(orgCmp.column, sc);
         if (col === null) return null;
@@ -866,7 +925,7 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
       if (l === null) return null;
       const r = rawOperandSql(e.right, sc);
       if (r === null) return null;
-      return `${l} ${op} ${r}`;
+      return `${collated(e, l)} ${op} ${r}`;
     }
     case "member":
     case "ref": {
@@ -877,6 +936,11 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
     case "literal":
       return e.lit === "bool" ? (e.value === "true" ? "1 = 1" : "1 = 0") : null;
     case "method-call": {
+      const held = principalMembership(e);
+      if (held) {
+        const test = renderPrincipalMembership(held, sc.acc, (v) => filterValue(v, sc.acc));
+        return test === null ? null : `\${${test} ? "1 = 1" : "1 = 0"}`;
+      }
       // `this.<refColl>.contains(x)` inside a quantifier's predicate: the join
       // table correlated to the filtered row, `x` a value or a quantified
       // row's column.
@@ -985,9 +1049,9 @@ function mikroWriteScopeFilter(
   agg: EnrichedAggregateIR,
   aggs: readonly EnrichedAggregateIR[],
 ): string | null {
-  const guard = rowScopeWriteGuard(agg);
+  const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
-  return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
+  return whereToMikroFilter(guard.predicate, WORK_USER, agg.associations, aggs);
 }
 
 /** The `getById` body lines for a QUERYABLE-COLUMN shape (relational /
@@ -996,21 +1060,19 @@ function mikroWriteScopeFilter(
 
 export function mikroGetByIdLines(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   idVar: string,
   rowClass: string,
-  /** The context's aggregates — resolves an `exists` in the write scope. */
-  aggs: readonly EnrichedAggregateIR[] = [],
 ): readonly string[] {
-  const writeFilter = mikroWriteScopeFilter(agg, aggs);
+  const writeFilter = mikroWriteScopeFilter(agg, ctx.aggregates);
   const guard = writeFilter
     ? [
-        `    const em = this.em.fork({ keepTransactionContext: true });`,
-        `    const inScope = await em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] });`,
+        `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }));`,
         `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
       ]
     : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...guard,
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
@@ -1024,14 +1086,18 @@ export function mikroGetByIdLines(
  *  IN-APP over the loaded aggregate — the same place those shapes already
  *  evaluate their capability read filters. */
 
-export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): readonly string[] {
+export function mikroBlobGetByIdLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  idVar: string,
+): readonly string[] {
   const notFound = tsNotFoundThrow(agg.name, "id");
   // `deny write` → the in-app form is the constant `false`, so no row is ever
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -1039,11 +1105,11 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   }
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
-    pred && rowScopeWriteGuard(agg)?.usesPrincipal
-      ? [`    const currentUser = requireCurrentUser();`]
+    pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
+      ? [`    const currentUser = ${WORK_USER};`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,

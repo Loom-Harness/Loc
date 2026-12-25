@@ -33,19 +33,32 @@
 // npm install + boot), mirroring the other runners' BASE env convention.
 
 import { build } from "esbuild";
+import { runOpsJobChecks } from "./ops-jobs.mjs";
+import { runUploadCleanupChecks } from "./upload-cleanup.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
+import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
+import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
+import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
+import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runRepositoryWorkChecks } from "./repository-work.mjs";
+import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { runDbMigrateChecks } from "./db-migrate.mjs";
 
 /** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
 let oidc = null;
@@ -135,8 +148,6 @@ const MIKRO_SKIP = {
   // always-false FilterQuery contradiction and `getById` carries the
   // write-scope existence pre-guard, so the fixture boots and its responses are
   // diffed against the same canonical golden the drizzle leg produces.)
-  "principal-copy":
-    "#7119: a reactor dispatched after an audited operation opens its transaction on the operation's committed one (`Transaction is already committed`), so the `causedBy` stamp case never saves its receipt",
 };
 
 /** The further databases of a deployable that keeps state in several (the
@@ -214,7 +225,7 @@ async function waitForHealth(base, timeoutMs = 30_000) {
 
 /** The e2e-run entry (bundled by esbuild): loads the emitted api suite and
  *  dispatches each request over real HTTP at the booted Hono/mikroorm server. */
-function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, mountsFiles) {
+function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, fileProbes) {
   const J = JSON.stringify;
   const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
   return `
@@ -257,7 +268,7 @@ export async function run() {
   const results = await runTests(cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)} });
+  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(fileProbes)}, filesBase: "/api" });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.
@@ -268,6 +279,28 @@ export async function run() {
   return { results: [...results, ...__probeResults], authz, wire: __wire };
 }
 `;
+}
+
+/** Dependency set → the `node_modules` installed for it. */
+const installed = new Map();
+const INSTALLS = mkdtempSync(join(tmpdir(), "loom-bhmk-deps-"));
+process.on("exit", () => rmSync(INSTALLS, { recursive: true, force: true }));
+
+/** The project's dependencies, installed once per distinct set: most cases
+ *  generate the same one, and an install takes longer than the case. */
+function installDeps(deplDir) {
+  const { dependencies, devDependencies, optionalDependencies, overrides } = JSON.parse(
+    readFileSync(join(deplDir, "package.json"), "utf8"),
+  );
+  const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
+  if (!installed.has(set)) {
+    const dir = join(INSTALLS, String(installed.size));
+    mkdirSync(dir);
+    copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
+    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+    installed.set(set, join(dir, "node_modules"));
+  }
+  symlinkSync(installed.get(set), join(deplDir, "node_modules"), "dir");
 }
 
 async function runCase(c) {
@@ -283,7 +316,11 @@ async function runCase(c) {
     const srcPath = join(workDir, "system.ddd");
     writeCaseSource(srcPath, forceMikroorm(c.source), c.locales);
     copyHatches(c.hatches, genDir);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
+    // Only a model with an extern member or a test case has files to scaffold;
+    // `generate` refuses a missing extern file.
+    if (/\b(extern|testCase)\b/.test(c.source)) {
+      execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", srcPath, "-o", genDir], { stdio: "pipe" });
+    }
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
@@ -310,9 +347,9 @@ async function runCase(c) {
     // dev stub or OIDC)?  A frontend's `auth: ui` rides its target's.
     // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
     const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
-    // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
-    // absent-file probe — see __frameworkProbes.
-    const mountsFiles = mountsFileRoutes(c.source);
+    // Does this deployable mount the /files pair (M-T6.39)?  Drives the
+    // file probes — see __frameworkProbes.
+    const fileProbes = fileProbesOf(c);
     const oidcEnv =
       isOidc && oidc
         ? { OIDC_ISSUER: oidc.issuer, OIDC_CLIENT_ID: "loom-behavioural", NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
@@ -321,8 +358,7 @@ async function runCase(c) {
 
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
-      // npm's on-disk cache makes subsequent per-case installs fast.
-      execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
+      installDeps(deplDir);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
@@ -367,7 +403,7 @@ async function runCase(c) {
         AUTHZ_LADDERS[c.name] ?? null,
         unauthorizedCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none", isOidc && oidc ? oidc.unauthorizedToken : null),
         otherTenantCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none"),
-        mountsFiles,
+        fileProbes,
       ),
     );
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
@@ -476,6 +512,131 @@ for (const c of active) {
 
 await oidc?.stop();
 
+// The file-access checks (file-access.mjs): who is answered an uploaded file,
+// which a `test e2e` block cannot upload.
+let filesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("file-access"))) {
+  process.stdout.write("\n▶ file-access  [mikroorm]\n");
+  const checks = await runFileAccessChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) filesFailed = 1;
+}
+
+// Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
+// a row parks only after five failed attempts, which outlasts a `test e2e`
+// block's per-request settle.
+let deadLettersBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
+  process.stdout.write("\n▶ dead-letters  [mikroorm]\n");
+  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
+}
+
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+let effectKeysBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("effect-key-owners"))) {
+  process.stdout.write("\n▶ effect-key-owners  [mikroorm]\n");
+  effectKeysBad = !reportChecks(await runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
+}
+
+// Folds of one row over two connections are each kept (fold-concurrency.mjs), on
+// both adapters: the row lock needs the real Postgres this leg has.
+let foldsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) {
+  process.stdout.write("\n▶ fold-concurrency  [drizzle and mikroorm]\n");
+  foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
+// A reaction continues the stored instance, not the copy this process loaded
+// (instance-freshness-mikroorm.mjs): the case needs a write beside the server.
+let freshnessBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("instance-freshness"))) {
+  process.stdout.write("\n▶ instance-freshness  [mikroorm]\n");
+  freshnessBad = !reportChecks(await runMikroInstanceFreshnessChecks(DATABASE_URL, PORT));
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): the outbox's is a rendered module no generated app emits.
+let storesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
+  process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
+  const checks = await runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+}
+
+// How a repository works through its `work` (repository-work.mjs): for its caller,
+// whoever the ambient frame names, and in one transaction.  Both adapters: the reader
+// beside an open transaction needs the real Postgres this leg has.
+let worksBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("repository-work"))) {
+  for (const adapter of ["drizzle", "mikroorm"]) {
+    process.stdout.write(`\n▶ repository-work  [${adapter}]\n`);
+    const ok = reportChecks(await runRepositoryWorkChecks({ databaseUrl: DATABASE_URL, adapter }));
+    worksBad ||= !ok;
+  }
+}
+
+// A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
+// on both adapters: the race needs the real Postgres this leg has.
+let deletesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
+  process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
+  deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad));
+// Two keyed requests at once, on both adapters, against this leg's Postgres.
+const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
+// The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
+// they need, with two roles in it.
+let jobsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
+  process.stdout.write("\n▶ ops-jobs\n");
+  const checks = await runOpsJobChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
+}
+
+// The deletion of uploads no row holds (upload-cleanup.mjs), on both adapters:
+// this leg has the Postgres its two databases need.
+let uploadsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("upload-cleanup"))) {
+  process.stdout.write("\n▶ upload-cleanup\n");
+  const checks = await runUploadCleanupChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) uploadsFailed = 1;
+}
+
+// `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
+// this leg has the Postgres it needs.
+let migrateFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
+  process.stdout.write("\n▶ db-migrate\n");
+  const checks = await runDbMigrateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) migrateFailed = 1;
+}
+
+const failed = loop.finish(wireBad);
+process.exit(
+  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
+    ? 1
+    : 0,
+);

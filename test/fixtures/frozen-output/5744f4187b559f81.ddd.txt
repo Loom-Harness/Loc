@@ -2,7 +2,7 @@
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string }
+      aggregate Sweep is optimisticallyConcurrent { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }

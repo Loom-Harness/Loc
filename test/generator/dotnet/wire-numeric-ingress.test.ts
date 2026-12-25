@@ -35,7 +35,7 @@ system Mon {
       valueObject Bid {
         offer: money
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         price: money
         due: datetime
@@ -43,7 +43,7 @@ system Mon {
       }
       workflow Settle transactional {
         create(amount: money) {
-          send CreateOrderCommand { code: "x", price: amount, due: now(), best: Bid { offer: amount } }
+          send CreateOrder { code: "x", price: amount, due: now(), best: Bid { offer: amount } }
         }
       }
     }
@@ -91,7 +91,7 @@ describe(".NET wire ingress — a malformed money/datetime is 422, not 500", () 
     expect(ctrl).toContain(
       "global::D.Kernel.WireFormatException.IsMoneyGrammar(request.Price) && " +
         "decimal.TryParse(request.Price, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, " +
-        "CultureInfo.InvariantCulture, out var __wp_request_Price)",
+        "CultureInfo.InvariantCulture, out var price)",
     );
     expect(ctrl).toContain(
       `new global::D.Kernel.WireFormatException("/price", $"Invalid decimal: \\"{request.Price}\\"", "field.money-grammar", new System.Collections.Generic.Dictionary<string, object?> { ["value"] = request.Price })`,

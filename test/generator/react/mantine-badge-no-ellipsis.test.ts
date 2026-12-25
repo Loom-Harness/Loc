@@ -14,7 +14,7 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       enum Status { Open, Closed }
-      aggregate Ticket has crud { subject: string status: Status }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string status: Status }
     }
   }
   storage primary { type: postgres }
@@ -22,7 +22,7 @@ system Helpdesk {
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 }
   ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { }
-  deployable web { platform: web targets: api ui: WebApp port: 3001 design: "${design}" }
+  deployable web { platform: web targets: api ui: WebApp { SupportApi: api } port: 3001 design: "${design}" }
 }
 `;
 

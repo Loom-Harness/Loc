@@ -3,7 +3,7 @@
 system EmbOpt {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lines: LineItem[]
         contains note: Memo?
@@ -25,9 +25,9 @@ system EmbOpt {
   }
 
   test e2e "embedded aggregate with an unset optional single containment round-trips" against d {
-    let o = api.orders.create({ customer: "acme" })
-    api.orders.addLine(o, { sku: "A1", qty: 3 })
-    let read = api.orders.getById(o)
+    let o = ShopApi.createOrder(customer: "acme")
+    ShopApi.addLineOrder(id: o.id, sku: "A1", qty: 3)
+    let read = ShopApi.getOrderById(id: o.id)
     expect(read.customer).toBe("acme")
     expect(read.lines.length).toBe(1)
 
@@ -36,8 +36,8 @@ system EmbOpt {
     // and the optional single one (`note`, still unset).  The golden pins the
     // unset cell's absence shape through the update, which is the axis this
     // fixture exists for.
-    api.orders.update(o, { customer: "beta" })
-    let updated = api.orders.getById(o)
+    ShopApi.updateOrder(id: o.id, customer: "beta")
+    let updated = ShopApi.getOrderById(id: o.id)
     expect(updated.customer).toBe("beta")
     expect(updated.lines.length).toBe(1)
 
@@ -45,15 +45,15 @@ system EmbOpt {
     // different loader than `getById`.  This fixture exists to pin the absence
     // shape of `note`, and until now it pinned it only on the by-id read; the
     // golden now records what the BULK read makes of the same null cell.
-    let listed = api.orders.all()
+    let listed = ShopApi.listOrders()
     expect(listed.length).toBe(1)
 
     // DELETE, then the by-id 404 and an empty list — with an unset optional
     // containment in the row being deleted (the shape a backend that walked
     // containments to cascade would trip on).
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    let empty = api.orders.all()
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
+    let empty = ShopApi.listOrders()
     expect(empty.length).toBe(0)
   }
 }

@@ -8,9 +8,9 @@
 // (`CALLABLE_SITES`, `src/language/callable-sites.ts`) to reject what a site
 // does not carry — WITH THE REASON.
 //
-// Before this, each rule hard-coded its own subset, so `audited` on a
+// Before this, each rule hard-coded its own subset, so `extern` on a
 // `domainService` operation was a bare parse error ("expecting '{' but found
-// 'audited'") the author had to reverse-engineer from the grammar.  The
+// 'extern'") the author had to reverse-engineer from the grammar.  The
 // capability surface is unchanged: every combination newly accepted by the
 // parser is refused here, which is why emission stays byte-identical across
 // all eleven targets.
@@ -38,7 +38,7 @@ import {
   type CallableFeature,
   callableSiteOf,
 } from "../callable-sites.js";
-import type { Model, Parameter } from "../generated/ast.js";
+import { isProjection, type Model, type Parameter } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 /** The callable sites whose lowerer passes `defaults: false` to
@@ -60,7 +60,6 @@ const DEFAULT_DROPPING_SITES: ReadonlySet<string> = new Set([
 /** `loom.param-default-unsupported` — one error per defaulted parameter at a
  *  site that drops defaults. */
 function checkDroppedParamDefaults(node: AstNode, label: string, accept: ValidationAcceptor): void {
-  if (!DEFAULT_DROPPING_SITES.has(node.$type)) return;
   const params: readonly Parameter[] =
     "params" in node && Array.isArray(node.params) ? (node.params as Parameter[]) : [];
   for (const p of params) {
@@ -95,10 +94,15 @@ function deny(accept: ValidationAcceptor, node: AstNode, property: string, messa
 
 export function checkCallableSites(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    // A projection's parameters are query parameters, optional through `T?`
+    // alone (D-PROJECTION-PARAMS); it takes no callable modifier or clause.
+    if (isProjection(node)) checkDroppedParamDefaults(node, "a projection", accept);
     const site = callableSiteOf(node.$type);
     if (!site) continue;
-    checkDroppedParamDefaults(node, site.label, accept);
+    if (DEFAULT_DROPPING_SITES.has(node.$type)) checkDroppedParamDefaults(node, site.label, accept);
     for (const feature of CALLABLE_FEATURES) {
+      // `loom.rate-limit-placement` reports it, naming where it does stand.
+      if (feature === "rateLimited") continue;
       const allowed =
         feature === "requires" || feature === "when"
           ? (site.clauses as readonly string[]).includes(feature)

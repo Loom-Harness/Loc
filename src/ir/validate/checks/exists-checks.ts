@@ -35,10 +35,10 @@ import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EnrichedLoomModel,
   ExprIR,
-  SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { inAppExists } from "../../util/in-app-exists.js";
@@ -53,6 +53,8 @@ const QUERY_SITES: ReadonlySet<string> = new Set([
   "AggregateIR.contextFilters",
   "AggregateIR.contextFilterRefs",
   "AggregateIR.tenancyFloor",
+  "RowScopeSplit.read",
+  "RowScopeSplit.write",
   "AggregateIR.writeScopeFilter",
   "PolicyRowRuleIR.where",
   "CriterionIR.body",
@@ -143,7 +145,7 @@ function testsRefMembership(e: ExprIR | undefined): boolean {
 /** Refuse a reference-collection membership at the query positions where a
  *  hosting deployable's facts say its renderer cannot spell it.  Dapper writes
  *  its own join-table SQL at every position, so it is judged at none. */
-function checkRefMembership(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function checkRefMembership(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
   const aggs = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
   const reported = new Set<string>();
@@ -208,13 +210,12 @@ function checkRefMembership(sys: SystemIR, diags: LoomDiagnostic[]): void {
 
 /** The aggregate an `exists` in `ctx` may quantify from another context: one
  *  declared in a context that every deployable hosting `ctx` also hosts, on
- *  the same storage, so the subquery reads one database.  A MikroORM host keeps
- *  the quantifier inside its own context; a frozen host refuses it through the
- *  freeze (`expr:existsCrossContext@query`). */
+ *  the same storage, so the subquery reads one database.  A frozen host refuses
+ *  it through the freeze (`expr:existsCrossContext@query`). */
 function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): (name: string) => AggregateIR | undefined {
   const hosts = sys.deployables.filter(
     (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),
@@ -226,7 +227,6 @@ function foreignLookup(
       hosts.length > 0 &&
       hosts.every(
         (d) =>
-          d.persistence !== "mikroorm" &&
           d.contextNames.includes(owner.name) &&
           sharesStorage(d, sys, ctx.name, owner.name) === true,
       );

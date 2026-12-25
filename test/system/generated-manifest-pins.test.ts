@@ -167,13 +167,13 @@ const PACK_SYSTEM = (platform: string, design: string): string =>
     ? `
 system PackPins {
   subdomain Sales { context Sales has handlers {
-    aggregate Customer { name: string  derived display: string = name }
+    aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
   } }
   api SalesApi has routes(of: Sales)
   ui Admin has scaffold(subdomains: [Sales], api: [SalesApi]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable app { platform: elixir  design: ${design}  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  ui: Admin  port: 4000 }
+  deployable app { platform: elixir  design: ${design}  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  ui: Admin { SalesApi: app }  port: 4000 }
 }`
     : `
 system PackPins {
@@ -184,11 +184,10 @@ system PackPins {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   ui WebApp {
-    api Sales: SalesApi
     page Home { route: "/"  body: Heading { "Hi", level: 1 } }
   }
   deployable api { platform: node  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  port: 3000 }
-  deployable web { platform: ${platform}  design: ${design}  targets: api  ui: WebApp { Sales: api }  port: 3001 }
+  deployable web { platform: ${platform}  design: ${design}  targets: api  ui: WebApp  port: 3001 }
 }`;
 
 const FORMAT_PLATFORM = {

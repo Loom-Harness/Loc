@@ -6,7 +6,7 @@ import {
   pagedReturn,
 } from "../../ir/stdlib/generics.js";
 import type { InvariantIR } from "../../ir/types/loom-ir.js";
-import { plural, snake, upperFirst } from "../../util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type { FrontendAggregate } from "../_frontend/aggregate-model.js";
@@ -15,9 +15,9 @@ import {
   dualTypeAliases,
   emitOperationUnionResponse,
   emitResponseSchema,
+  formStateDiffers,
   historyHookName,
   pickerOptionsHook,
-  typeParsesFormText,
 } from "../_frontend/api-module.js";
 import { withFormTextImports } from "../_frontend/form-text-runtime.js";
 import {
@@ -31,7 +31,9 @@ import {
   zodForRequest,
   zodForResponseInner,
 } from "../_frontend/zod-schemas.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
+import { querySchemaName } from "../_walker/js-target-helpers.js";
 // ---------------------------------------------------------------------------
 // Per-aggregate API module: Zod schemas + svelte-query factories.
 //
@@ -41,7 +43,7 @@ import { SCHEMA_NAMES } from "../_symbols/plan.js";
 // Query hooks for @tanstack/svelte-query v6 factories: `createQuery`
 // takes a thunk of options and returns a runes-reactive object with
 // the same `.data` / `.isPending` / `.mutate` surface, so pages wire
-// against the same `useAll<Plural>` / `useCreate<Single>` names the
+// against the same `use<Plural>List` / `useCreate<Single>` names the
 // TSX target uses.  Parameterised reads take accessors (`id: () =>
 // string`) so route-param changes re-run the query without a remount.
 // ---------------------------------------------------------------------------
@@ -64,7 +66,7 @@ export function buildSvelteApiModule(
   // `ifMatch` only where an operation actually sends the optimistic-concurrency
   // precondition (`_frontend/occ.ts` — the same predicate react/vue/angular use).
   const anyOcc = contractOps.some((o) => o.kind === "operation" && o.ifMatch === true);
-  lines.push(`import { api,${anyOcc ? " ifMatch," : ""} seg } from "./client";`);
+  lines.push(`import { api,${anyOcc ? " ifMatch," : ""} pathSegment } from "./client";`);
   if (agg.usesMoney) {
     lines.push(`import { moneySchema } from "../schemas";`);
   }
@@ -119,7 +121,7 @@ export function buildSvelteApiModule(
   // '$lib/api/<agg>' has no exported member 'Create<Agg>FormState'" — a break
   // that stayed invisible for exactly the same reason as M-T1.23's duplicate
   // import: no Svelte build-matrix example had a money field in a form.
-  if (requiredFields.some((f) => typeParsesFormText(f.type, agg.scope))) {
+  if (requiredFields.some((f) => formStateDiffers(f.type, agg.scope))) {
     lines.push(...dualTypeAliases(`Create${agg.name}`));
   }
   lines.push("");
@@ -149,7 +151,7 @@ export function buildSvelteApiModule(
     lines.push(
       `export type ${opName}${agg.name}Request = z.infer<typeof ${opName}${agg.name}Request>;`,
     );
-    if (body.some((p) => typeParsesFormText(p.type, agg.scope))) {
+    if (body.some((p) => formStateDiffers(p.type, agg.scope))) {
       lines.push(...dualTypeAliases(`${opName}${agg.name}`));
     }
   }
@@ -158,7 +160,7 @@ export function buildSvelteApiModule(
     // A PAGED `all` (paged-by-default findAll, M-T2.6) still needs its
     // page/pageSize/sort/dir query schema — skip only a NON-paged `all`.
     if (find.name === "all" && !pagedReturn(find.returnType)) continue;
-    lines.push(`export const ${upperFirst(find.name)}Query = z.object({`);
+    lines.push(`export const ${querySchemaName(agg.name, find.name)} = z.object({`);
     for (const p of find.params) {
       lines.push(`  ${p.name}: ${zodForRequest(p.type, NO_RECORD_SCHEMAS)},`);
     }
@@ -177,13 +179,13 @@ export function buildSvelteApiModule(
     }
     lines.push(`});`);
     lines.push(
-      `export type ${upperFirst(find.name)}Query = z.infer<typeof ${upperFirst(find.name)}Query>;`,
+      `export type ${querySchemaName(agg.name, find.name)} = z.infer<typeof ${querySchemaName(agg.name, find.name)}>;`,
     );
     // z.input ≠ z.output for a defaulted schema: controls are optional going
     // in, required coming out — expose the input shape for the hook signature.
     if (pagedReturn(find.returnType)) {
       lines.push(
-        `export type ${upperFirst(find.name)}QueryInput = z.input<typeof ${upperFirst(find.name)}Query>;`,
+        `export type ${querySchemaName(agg.name, find.name)}Input = z.input<typeof ${querySchemaName(agg.name, find.name)}>;`,
       );
     }
   }
@@ -228,7 +230,7 @@ export function buildSvelteApiModule(
   const tag = routeSegmentFor(agg.name);
   const aggKey = `["${tag}"]`;
 
-  // useAll<Agg> — paged-by-default (M-T2.6): a paged `all` returns the
+  // use<Agg>List — paged-by-default (M-T2.6): a paged `all` returns the
   // `<Agg>Paged` envelope and accepts a page/pageSize/sort/dir query getter
   // (svelte-query re-reads the options thunk reactively, so the query rides its
   // values); a user-declared non-paged `find all(): T[]` keeps the no-arg array.
@@ -236,29 +238,31 @@ export function buildSvelteApiModule(
   const allPaged = allFind ? pagedReturn(allFind.returnType) : null;
   if (allPaged) {
     lines.push(
-      `export function useAll${plural(agg.name)}(query: () => AllQueryInput = () => ({})) {`,
+      `export function use${agg.name}List(query: () => ${querySchemaName(agg.name, "all")}Input = () => ({})) {`,
     );
     lines.push(`  return createQuery(() => {`);
-    lines.push(`    const q = AllQuery.parse(query());`);
+    lines.push(`    const params = ${querySchemaName(agg.name, "all")}.parse(query());`);
     lines.push(`    return {`);
-    lines.push(`      queryKey: ["${tag}", "list", q],`);
+    lines.push(`      queryKey: ["${tag}", "list", params],`);
     lines.push(`      queryFn: async () => {`);
     lines.push(
-      `        const qs = new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)])).toString();`,
+      `        const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();`,
     );
-    lines.push(`        const r = await api.get(\`/${tag}\${qs ? "?" + qs : ""}\`);`);
-    lines.push(`        return ${allPaged.name}.parse(r);`);
+    lines.push(
+      `        const response = await api.get(\`/${tag}\${search ? "?" + search : ""}\`);`,
+    );
+    lines.push(`        return ${allPaged.name}.parse(response);`);
     lines.push(`      },`);
     lines.push(`    };`);
     lines.push(`  });`);
     lines.push(`}`);
   } else {
-    lines.push(`export function useAll${plural(agg.name)}() {`);
+    lines.push(`export function use${agg.name}List() {`);
     lines.push(`  return createQuery(() => ({`);
     lines.push(`    queryKey: ${aggKey},`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const r = await api.get(\`/${tag}\`);`);
-    lines.push(`      return ${SCHEMA_NAMES.listResponse(agg.name)}.parse(r);`);
+    lines.push(`      const response = await api.get(\`/${tag}\`);`);
+    lines.push(`      return ${SCHEMA_NAMES.listResponse(agg.name)}.parse(response);`);
     lines.push(`    },`);
     lines.push(`  }));`);
     lines.push(`}`);
@@ -272,8 +276,8 @@ export function buildSvelteApiModule(
   lines.push(`    queryKey: ["${tag}", id()],`);
   lines.push(`    enabled: !!id(),`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const r = await api.get(\`/${tag}/\${seg(id())}\`);`);
-  lines.push(`      return ${agg.name}Response.parse(r);`);
+  lines.push(`      const response = await api.get(\`/${tag}/\${pathSegment(id())}\`);`);
+  lines.push(`      return ${agg.name}Response.parse(response);`);
   lines.push(`    },`);
   lines.push(`  }));`);
   lines.push(`}`);
@@ -281,13 +285,13 @@ export function buildSvelteApiModule(
 
   if (restCreate) {
     lines.push(`export function useCreate${agg.name}() {`);
-    lines.push(`  const qc = useQueryClient();`);
+    lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return createMutation(() => ({`);
     lines.push(`    mutationFn: async (input: Create${agg.name}Request) => {`);
-    lines.push(`      const r = await api.post(\`/${tag}\`, input);`);
-    lines.push(`      return z.object({ id: z.string() }).parse(r);`);
+    lines.push(`      const response = await api.post(\`/${tag}\`, input);`);
+    lines.push(`      return z.object({ id: z.string() }).parse(response);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => qc.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
     lines.push(`  }));`);
     lines.push(`}`);
     lines.push("");
@@ -295,12 +299,12 @@ export function buildSvelteApiModule(
 
   if (contractOps.some((o) => o.kind === "destroy")) {
     lines.push(`export function useDelete${agg.name}() {`);
-    lines.push(`  const qc = useQueryClient();`);
+    lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return createMutation(() => ({`);
     lines.push(`    mutationFn: async (id: string) => {`);
-    lines.push(`      await api.delete(\`/${tag}/\${seg(id)}\`);`);
+    lines.push(`      await api.delete(\`/${tag}/\${pathSegment(id)}\`);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => qc.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
     lines.push(`  }));`);
     lines.push(`}`);
     lines.push("");
@@ -310,30 +314,34 @@ export function buildSvelteApiModule(
     const opSnake = op.segment;
     const u = op.union;
     lines.push(`export function use${upperFirst(op.name)}${agg.name}(id: () => string) {`);
-    lines.push(`  const qc = useQueryClient();`);
+    lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return createMutation(() => ({`);
     lines.push(`    mutationFn: async (input: ${upperFirst(op.name)}${agg.name}Request) => {`);
     // F-023 — the version comes from the by-id query cache: the row the user is
     // looking at, under the key this hook already invalidates on success.
     const occArg = sendsIfMatch(op.name) ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
     if (occArg) {
-      lines.push(`      const loaded = qc.getQueryData<${agg.name}Response>(["${tag}", id()]);`);
+      lines.push(
+        `      const loaded = queryClient.getQueryData<${agg.name}Response>(["${tag}", id()]);`,
+      );
     }
     if (u) {
       // Union-returning op: parse + RETURN the tagged success variant so the
       // awaiting action's `match` arm carries the payload (the error variant
       // never reaches 200 — it's a thrown non-2xx reified at the call site).
       lines.push(
-        `      const r = await api.post(\`/${tag}/\${seg(id())}/${opSnake}\`, input${occArg});`,
+        `      const response = await api.post(\`/${tag}/\${pathSegment(id())}/${opSnake}\`, input${occArg});`,
       );
-      lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(r);`);
+      lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(response);`);
     } else {
-      lines.push(`      await api.post(\`/${tag}/\${seg(id())}/${opSnake}\`, input${occArg});`);
+      lines.push(
+        `      await api.post(\`/${tag}/\${pathSegment(id())}/${opSnake}\`, input${occArg});`,
+      );
     }
     lines.push(`    },`);
     lines.push(`    onSuccess: () => {`);
-    lines.push(`      qc.invalidateQueries({ queryKey: ["${tag}", id()] });`);
-    lines.push(`      qc.invalidateQueries({ queryKey: ${aggKey} });`);
+    lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", id()] });`);
+    lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
     lines.push(`    },`);
     lines.push(`  }));`);
     lines.push(`}`);
@@ -346,8 +354,10 @@ export function buildSvelteApiModule(
       lines.push(`    queryKey: ["${tag}", id(), "can", "${op.name}"],`);
       lines.push(`    enabled: !!id(),`);
       lines.push(`    queryFn: async () => {`);
-      lines.push(`      const r = await api.get(\`/${tag}/\${seg(id())}/can_${opSnake}\`);`);
-      lines.push(`      return z.object({ allowed: z.boolean() }).parse(r);`);
+      lines.push(
+        `      const response = await api.get(\`/${tag}/\${pathSegment(id())}/can_${opSnake}\`);`,
+      );
+      lines.push(`      return z.object({ allowed: z.boolean() }).parse(response);`);
       lines.push(`    },`);
       lines.push(`  }));`);
       lines.push(`}`);
@@ -382,8 +392,8 @@ export function buildSvelteApiModule(
     // dir all carry wire defaults, so `z.input` makes them optional and
     // `() => ({})` satisfies it.
     const queryType = paged
-      ? `${upperFirst(find.name)}QueryInput`
-      : `${upperFirst(find.name)}Query`;
+      ? `${querySchemaName(agg.name, find.name)}Input`
+      : `${querySchemaName(agg.name, find.name)}`;
     const queryDefault = find.params.length === 0 ? " = () => ({})" : "";
     lines.push(
       `export function use${upperFirst(find.name)}${agg.name}(query: () => ${queryType}${queryDefault}) {`,
@@ -392,10 +402,12 @@ export function buildSvelteApiModule(
     lines.push(`    queryKey: ["${tag}", "find", "${findSnake}", query()],`);
     lines.push(`    queryFn: async () => {`);
     lines.push(
-      `      const qs = new URLSearchParams(Object.entries(query()).map(([k, v]) => [k, String(v)])).toString();`,
+      `      const search = new URLSearchParams(Object.entries(query()).map(([k, v]) => [k, String(v)])).toString();`,
     );
-    lines.push(`      const r = await api.get(\`${findRoute.path}\${qs ? "?" + qs : ""}\`);`);
-    lines.push(`      return ${responseSchema}.parse(r);`);
+    lines.push(
+      `      const response = await api.get(\`${findRoute.path}\${search ? "?" + search : ""}\`);`,
+    );
+    lines.push(`      return ${responseSchema}.parse(response);`);
     lines.push(`    },`);
     lines.push(`  }));`);
     lines.push(`}`);
@@ -411,30 +423,33 @@ export function buildSvelteApiModule(
     lines.push(`    queryKey: ["${tag}", id(), "history"],`);
     lines.push(`    enabled: !!id(),`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const r = await api.get(\`/${tag}/\${seg(id())}/history\`);`);
-    lines.push(`      return ${AUDIT_ENTRY_LIST_TYPE}.parse(r);`);
+    lines.push(`      const response = await api.get(\`/${tag}/\${pathSegment(id())}/history\`);`);
+    lines.push(`      return ${AUDIT_ENTRY_LIST_TYPE}.parse(response);`);
     lines.push(`    },`);
     lines.push(`  }));`);
     lines.push(`}`);
     lines.push("");
   }
 
-  return withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas");
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../form-text", "../schemas"),
+    `src/lib/api/${lowerFirst(agg.name)}.ts`,
+  );
 }
 
-/** Drop the `seg` specifier when the module emitted no path interpolation —
+/** Drop the `pathSegment` specifier when the module emitted no path interpolation —
  *  a workflow module with no instance-by-id read, say.  Same deferred-import
  *  shape the Hono route builder uses for `./problem-details`: emit the wide
  *  import, then narrow it once the body is known.  Without this the generated
  *  file carries an unused import, which `test:biome-gen` flags (and which the
  *  generated projects' own Biome config would too). */
 function narrowSegImport(src: string): string {
-  return /\$\{seg\(/.test(src)
+  return /\$\{pathSegment\(/.test(src)
     ? src
     : src
         .replace(
-          'import { api, ifMatch, seg } from "./client";',
+          'import { api, ifMatch, pathSegment } from "./client";',
           'import { api, ifMatch } from "./client";',
         )
-        .replace('import { api, seg } from "./client";', 'import { api } from "./client";');
+        .replace('import { api, pathSegment } from "./client";', 'import { api } from "./client";');
 }

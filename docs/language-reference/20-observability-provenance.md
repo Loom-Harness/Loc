@@ -30,8 +30,8 @@ _log.LogInformation("{Event} method={Method} path={Path} status={Status} duratio
 ```
 == java
 ```java
-// config/RequestCatalogFilter.java — slf4j + JSON layout
-CatalogLog.event(
+// config/RequestLoggingFilter.java — slf4j + JSON layout
+StructuredLog.event(
     "request_end",
     "info",
     "method", request.getMethod(), /* … path, status, duration_ms */);
@@ -70,7 +70,7 @@ The catalog spans the full lifecycle: lifecycle bracket (`server_starting` → `
 `provenanced` is a stored-field modifier that captures the **lineage** of every value the field holds. For each distinct assignment site (`:=` / `+=` / `-=`), the compiler content-addresses the right-hand-side expression into a **rule snapshot**, and the backend records a runtime trace on every write — enough to later answer "why is `order.total` 128?".
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   reference: string
   quantity: int
   unitPrice: int
@@ -91,7 +91,9 @@ aggregate Order has crud {
 }
 ```
 
-The grammar admits `provenanced` on any stored property, in any order relative to `sensitive(...)` and the access modifier (`total: int sensitive(pii) provenanced` and `total: int provenanced sensitive(pii)` both parse); it must precede `= default` / `check`. It is not admitted on a `derived` property (a parse error — its value is recomputed, not assigned). A provenanced field no operation ever writes is `loom.provenanced-never-written` (warning — no trace would ever be produced). Only a field of the aggregate root can be provenanced: the lineage column lives on the root table and capture runs in the root's operations, so `provenanced` on an entity part's field is `loom.provenanced-part-field` (error). Provenance has a runtime on **all five backends** — node, dotnet, java, python, and elixir; the frontends consume the lineage the backend recorded (see the wire carrier below) but run no capture. `loom.provenanced-backend-unsupported` names the host when a provenanced context lands on a deployable without the runtime.
+The grammar admits `provenanced` on any stored property, in any order relative to `sensitive(...)` and the access modifier (`total: int sensitive(pii) of this provenanced` and `total: int provenanced sensitive(pii) of this` both parse); it must precede `= default` / `check`. It is not admitted on a `derived` property (a parse error — its value is recomputed, not assigned). A provenanced field no operation ever writes is `loom.provenanced-never-written` (warning — no trace would ever be produced). Only a field of the aggregate root can be provenanced: the lineage column lives on the root table and capture runs in the root's operations, so `provenanced` on an entity part's field is `loom.provenanced-part-field` (error). Provenance has a runtime on **all five backends** — node, dotnet, java, python, and elixir; the frontends consume the lineage the backend recorded (see the wire carrier below) but run no capture. `loom.provenanced-backend-unsupported` names the host when a provenanced context lands on a deployable without the runtime.
+
+A partial update ([`patch(…)`](06-behavior-and-statements.md#patch--a-partial-update)) that leaves a `provenanced` field out keeps its value and its lineage; only a field the request writes records a new one.
 
 ### Per-backend trace emission
 
@@ -103,13 +105,13 @@ Each provenanced write site is wrapped: the generator snapshots the RHS leaf inp
 // <context>/order.ts — operation reprice, the inlined trace capture
 this._quantity = qty;
 this._unitPrice = price;
-const __prov_4 = [{ path: "qty", value: qty }, { path: "price", value: price }, { path: "discount", value: this._discount }];
+const ruleInputs = [{ path: "qty", value: qty }, { path: "price", value: price }, { path: "discount", value: this._discount }];
 this._total = qty * price - this._discount;
-const __lin_4: ProvLineage = { snapshotId: "13d60464", target: {"type":"Order","field":"total"}, inputs: __prov_4, computedValue: this._total };
-this._total_provenance = __lin_4;   // current lineage, persisted on the row
-this._provTraces.push(__lin_4);     // history buffer, drained at save
+const lineage: ProvLineage = { snapshotId: "13d60464", target: {"type":"Order","field":"total"}, inputs: ruleInputs, computedValue: this._total };
+this._total_provenance = lineage;   // current lineage, persisted on the row
+this._provTraces.push(lineage);     // history buffer, drained at save
 ```
-The buffer is emptied by `drainProv()`, called inside the operation's save transaction so the history commits atomically:
+The buffer is emptied by `drainLineage()`, called inside the operation's save transaction so the history commits atomically:
 ```ts
 // <api>/order.routes.ts
 await db.transaction(async (tx) => {
@@ -117,15 +119,15 @@ await db.transaction(async (tx) => {
   const aggregate = await repoTx.getById(Ids.OrderId(id));
   aggregate.reprice(body.qty, body.price);
   await repoTx.save(aggregate);
-  const __prov = aggregate.drainProv();
-  for (const t of __prov) {
+  const lineage = aggregate.drainLineage();
+  for (const entry of lineage) {
     await tx.insert(schema.provenanceRecords).values({
       traceId: randomUUID(),
-      snapshotId: t.snapshotId,
-      targetType: t.target.type,
-      field: t.target.field,
-      inputs: t.inputs,
-      computedValue: t.computedValue,
+      snapshotId: entry.snapshotId,
+      targetType: entry.target.type,
+      field: entry.target.field,
+      inputs: entry.inputs,
+      computedValue: entry.computedValue,
       at: new Date(),
       correlationId: reqCtx?.correlationId ?? null,  // governance stamps —
       scopeId: reqCtx?.scopeId ?? null,              // join to audit_records
@@ -173,23 +175,23 @@ foreach (var __lin in __prov)
 // orders/domain/Order.java — reprice(...)
 this.quantity = qty;
 this.unitPrice = price;
-var __prov_4 = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.discount));
+var ruleInputs = java.util.List.<ProvInput>of(new ProvInput("qty", qty), new ProvInput("price", price), new ProvInput("discount", this.discount));
 this.total = qty * price - this.discount;
-var __lin_4 = new ProvLineage("13d60464", new ProvTarget("Order", "total"), __prov_4, this.total);
-this.totalProvenance = __lin_4;
-this._provTraces.add(__lin_4);
+var lineage = new ProvLineage("13d60464", new ProvTarget("Order", "total"), ruleInputs, this.total);
+this.totalProvenance = lineage;
+this.lineages.add(lineage);
 ```
 ```java
 // orders/persistence/OrderRepositoryImpl.java — save(...) drains into ProvenanceRecordRepository
-var __prov = aggregate.drainProv();
-for (var __lin : __prov) {
+var ruleInputs = aggregate.drainLineages();
+for (var lineage : ruleInputs) {
     provenanceRecords.save(new ProvenanceRecord(
         java.util.UUID.randomUUID().toString(),
-        __lin.snapshotId(),
-        __lin.target().type(),
-        __lin.target().field(),
-        __lin.inputs(),
-        __lin.computedValue(), /* …at, correlation/scope/actor/parent ids */));
+        lineage.snapshotId(),
+        lineage.target().type(),
+        lineage.target().field(),
+        lineage.inputs(),
+        lineage.computedValue(), /* …at, correlation/scope/actor/parent ids */));
 }
 ```
 == python
@@ -208,13 +210,13 @@ The repository's `save` drains the buffer into `provenance_records` inside the s
 == elixir
 ```elixir
 # lib/<app>/ordering.ex — the context's reprice_order/2, plain Ecto
-record = %{record | quantity: qty}
-record = %{record | unit_price: price}
-loom_prov_inputs_2 = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: record.discount}]
-record = %{record | total: qty * price - record.discount}
-loom_lineage_2 = %{snapshotId: "13d60464", target: %{type: "Order", field: "total"}, inputs: loom_prov_inputs_2, computedValue: record.total}
-record = %{record | total_provenance: loom_lineage_2}
-_ = DElixir.Provenance.record(loom_lineage_2)
+order = %{order | quantity: qty}
+order = %{order | unit_price: price}
+rule_inputs = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: order.discount}]
+order = %{order | total: qty * price - order.discount}
+lineage = %{snapshotId: "13d60464", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computedValue: order.total}
+order = %{order | total_provenance: lineage}
+_ = DElixir.Provenance.record(lineage)
 # …then the changeset is persisted and DElixir.Provenance.flush(DElixir.Repo) runs inside one Repo.transaction.
 ```
 ::: end

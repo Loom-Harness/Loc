@@ -1,14 +1,14 @@
 // A stateful workflow command that is not `transactional` fails part-way
-// through a loop that changes rows.  It writes once, at its end, so the failure
-// keeps none of the rows the loop changed and leaves no instance row.
+// through a loop that changes rows.  It is one transaction, so the failure keeps
+// none of the rows the loop changed and leaves no instance row.
 system WorkflowPartialStateRow {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bin: Bin id
         status: string
 
@@ -28,7 +28,7 @@ system WorkflowPartialStateRow {
           steps := 1
           let rows = Item.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            send ArchiveItemCommand { id: i.id }
+            send ArchiveItem { id: i.id }
           }
         }
       }
@@ -48,43 +48,43 @@ system WorkflowPartialStateRow {
 
   test e2e "a workflow that fails part-way keeps none of its writes and leaves no instance row" against d {
     // The happy path: every item is archived and the instance row exists.
-    let ok = api.bins.create({ name: "ok" })
-    let first = api.items.create({ bin: ok.id, status: "a-open" })
-    api.archiveRun.run({ bin: ok.id })
-    let firstRead = api.items.getById(first)
+    let ok = StockApi.createBin(name: "ok")
+    let first = StockApi.createItem(bin: ok.id, status: "a-open")
+    StockApi.startArchiveRun(bin: ok.id)
+    let firstRead = StockApi.getItemById(id: first.id)
     expect(firstRead.status).toBe("archived")
-    let started = api.archiveRun.instance(ok)
+    let started = StockApi.getArchiveRunInstance(id: ok.id)
     expect(started.steps).toBe(1)
 
     // The open item is archived in memory, then the locked item refuses:
     // nothing is written, and no instance row is left.
-    let mixed = api.bins.create({ name: "mixed" })
-    let open = api.items.create({ bin: mixed.id, status: "a-open" })
-    let locked = api.items.create({ bin: mixed.id, status: "z-locked" })
-    expect(api.archiveRun.run({ bin: mixed.id })).toThrow(422)
-    let openRead = api.items.getById(open)
+    let mixed = StockApi.createBin(name: "mixed")
+    let open = StockApi.createItem(bin: mixed.id, status: "a-open")
+    let locked = StockApi.createItem(bin: mixed.id, status: "z-locked")
+    expect(StockApi.startArchiveRun(bin: mixed.id)).toThrow(422)
+    let openRead = StockApi.getItemById(id: open.id)
     expect(openRead.status).toBe("a-open")
-    let lockedRead = api.items.getById(locked)
+    let lockedRead = StockApi.getItemById(id: locked.id)
     expect(lockedRead.status).toBe("z-locked")
-    expect(api.archiveRun.instance(mixed)).toThrow(404)
-    expect(api.archiveRun.instances().count()).toBe(1)
+    expect(StockApi.getArchiveRunInstance(id: mixed.id)).toThrow(404)
+    expect(StockApi.listArchiveRunInstances().items.count()).toBe(1)
 
     // The remaining CRUD routes.
-    let spare = api.items.create({ bin: ok.id, status: "a-open" })
-    api.items.archive(spare)
-    api.items.update(spare, { bin: ok.id, status: "b-open" })
-    let items = api.items.all()
+    let spare = StockApi.createItem(bin: ok.id, status: "a-open")
+    StockApi.archiveItem(id: spare.id)
+    StockApi.updateItem(id: spare.id, bin: ok.id, status: "b-open")
+    let items = StockApi.listItems()
     expect(items.total).toBe(4)
-    api.items.destroy(spare)
-    expect(api.items.getById(spare)).toThrow(404)
-    let bins = api.bins.all()
+    StockApi.destroyItem(id: spare.id)
+    expect(StockApi.getItemById(id: spare.id)).toThrow(404)
+    let bins = StockApi.listBins()
     expect(bins.total).toBe(2)
-    api.bins.update(mixed, { name: "mixed" })
-    let mixedRead = api.bins.getById(mixed)
+    StockApi.updateBin(id: mixed.id, name: "mixed")
+    let mixedRead = StockApi.getBinById(id: mixed.id)
     expect(mixedRead.name).toBe("mixed")
-    let other = api.bins.create({ name: "other" })
-    api.bins.destroy(other)
-    expect(api.bins.getById(other)).toThrow(404)
+    let other = StockApi.createBin(name: "other")
+    StockApi.destroyBin(id: other.id)
+    expect(StockApi.getBinById(id: other.id)).toThrow(404)
   }
 }
 

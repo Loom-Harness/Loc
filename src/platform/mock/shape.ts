@@ -19,6 +19,7 @@ import type {
   WireField,
 } from "../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
+import { wireMaskable } from "../../ir/util/mask-of.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 
@@ -145,7 +146,7 @@ export function wireSpecs(
         ? root
           ? { k: "self" }
           : { k: "guid" }
-        : fieldSpec(wf.type, wf.optional || wf.maskUnless !== undefined, ctx, depth),
+        : fieldSpec(wf.type, wf.optional || wireMaskable(wf), ctx, depth),
   }));
 }
 

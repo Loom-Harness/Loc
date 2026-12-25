@@ -21,11 +21,13 @@ system CacheByIdScaffolded {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has handlers {
-      aggregate Org {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
-      aggregate Item is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+    }
+    context Catalog has handlers, multitenancy {
+      aggregate Item is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         name: string
         cost: int mask unless currentUser.role == manager
         create(name: string, cost: int) {
@@ -36,12 +38,12 @@ system CacheByIdScaffolded {
           name := to
         }
       }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
       workflow relabel {
         create(item: Item id, to: string) {
-          send RenameItemCommand { id: item, to: to }
+          send RenameItem { id: item, to: to }
         }
       }
       policy {
@@ -53,12 +55,13 @@ system CacheByIdScaffolded {
   api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   storage hot { type: inMemory }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Catalog]
-    dataSources: [catalogState, catalogCache]
+    contexts: [Directory, Catalog]
+    dataSources: [directoryState, catalogState, catalogCache]
     serves: CatalogApi
     port: 4000
     auth: required
@@ -67,88 +70,88 @@ system CacheByIdScaffolded {
 
   test e2e "a by-id read is answered from the cache until a write evicts it" against d {
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let lamp = api.items.create({ name: "Lamp", cost: 40 })
+    let lamp = CatalogApi.createItem(name: "Lamp", cost: 40)
     // The first read goes to the database and stores its answer; the next is
     // served from the cache.
-    expect(api.items.getById(lamp)).not.toBeCached()
-    expect(api.items.getById(lamp)).toBeCached()
-    expect(api.items.getById(lamp).name).toBe("Lamp")
+    expect(CatalogApi.getItemById(id: lamp.id)).not.toBeCached()
+    expect(CatalogApi.getItemById(id: lamp.id)).toBeCached()
+    expect(CatalogApi.getItemById(id: lamp.id).name).toBe("Lamp")
 
     // Every write path evicts: the canonical update…
-    api.items.update(lamp, { name: "Desk lamp", cost: 45 })
-    expect(api.items.getById(lamp)).not.toBeCached()
-    expect(api.items.getById(lamp).name).toBe("Desk lamp")
-    expect(api.items.getById(lamp).cost).toBe(45)
+    CatalogApi.updateItem(id: lamp.id, name: "Desk lamp", cost: 45)
+    expect(CatalogApi.getItemById(id: lamp.id)).not.toBeCached()
+    expect(CatalogApi.getItemById(id: lamp.id).name).toBe("Desk lamp")
+    expect(CatalogApi.getItemById(id: lamp.id).cost).toBe(45)
     // …an operation…
-    api.items.rename(lamp, { to: "Floor lamp" })
-    expect(api.items.getById(lamp).name).toBe("Floor lamp")
-    expect(api.items.getById(lamp)).toBeCached()
+    CatalogApi.renameItem(id: lamp.id, to: "Floor lamp")
+    expect(CatalogApi.getItemById(id: lamp.id).name).toBe("Floor lamp")
+    expect(CatalogApi.getItemById(id: lamp.id)).toBeCached()
     // …a workflow write…
-    api.relabel.run({ item: lamp.id, to: "Reading lamp" })
-    expect(api.items.getById(lamp)).not.toBeCached()
-    expect(api.items.getById(lamp).name).toBe("Reading lamp")
+    CatalogApi.startRelabel(item: lamp.id, to: "Reading lamp")
+    expect(CatalogApi.getItemById(id: lamp.id)).not.toBeCached()
+    expect(CatalogApi.getItemById(id: lamp.id).name).toBe("Reading lamp")
     // …and a soft delete: nobody reads the row after it, cached or not.
-    expect(api.items.all().total).toBe(1)
-    api.items.softDelete(lamp)
-    expect(api.items.getById(lamp)).toThrow(404)
-    expect(api.items.all().total).toBe(0)
+    expect(CatalogApi.listItems().total).toBe(1)
+    CatalogApi.softDeleteItem(id: lamp.id)
+    expect(CatalogApi.getItemById(id: lamp.id)).toThrow(404)
+    expect(CatalogApi.listItems().total).toBe(0)
     // The by-id load of a deleted row answers 404 for its restore too.
-    expect(api.items.restore(lamp)).toThrow(404)
+    expect(CatalogApi.restoreItem(id: lamp.id)).toThrow(404)
   }
 
   test e2e "one caller's cached answer is never served to another scope" against d {
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let desk = api.items.create({ name: "Desk", cost: 300 })
-    expect(api.items.getById(desk).cost).toBe(300)
-    expect(api.items.getById(desk)).toBeCached()
+    let desk = CatalogApi.createItem(name: "Desk", cost: 300)
+    expect(CatalogApi.getItemById(id: desk.id).cost).toBe(300)
+    expect(CatalogApi.getItemById(id: desk.id)).toBeCached()
 
     // The mask's role is in the key: a clerk of the same tenant gets its own
     // entry, with the cost masked — not the manager's answer.
     as { id: "bob", tenantId: "acme", role: "clerk" }
-    expect(api.items.getById(desk)).not.toBeCached()
-    expect(api.items.getById(desk).cost).toBeNull()
-    expect(api.items.getById(desk)).toBeCached()
+    expect(CatalogApi.getItemById(id: desk.id)).not.toBeCached()
+    expect(CatalogApi.getItemById(id: desk.id).cost).toBeNull()
+    expect(CatalogApi.getItemById(id: desk.id)).toBeCached()
 
     // The tenant is in the key: another tenant's manager is not served acme's
     // cached row.
     as { id: "carol", tenantId: "globex", role: "manager" }
-    expect(api.items.getById(desk)).toThrow(404)
+    expect(CatalogApi.getItemById(id: desk.id)).toThrow(404)
 
     // A write by one scope evicts every scope's answer.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    api.items.rename(desk, { to: "Standing desk" })
+    CatalogApi.renameItem(id: desk.id, to: "Standing desk")
     as { id: "bob", tenantId: "acme", role: "clerk" }
-    expect(api.items.getById(desk)).not.toBeCached()
-    expect(api.items.getById(desk).name).toBe("Standing desk")
+    expect(CatalogApi.getItemById(id: desk.id)).not.toBeCached()
+    expect(CatalogApi.getItemById(id: desk.id).name).toBe("Standing desk")
   }
 
   test e2e "the policy ladder's own rung keys the cache by caller" against d {
     as { id: "dave", tenantId: "acme", role: "clerk" }
-    let memo = api.notes.create({ body: "memo" })
-    expect(api.notes.getById(memo).body).toBe("memo")
-    expect(api.notes.getById(memo)).toBeCached()
+    let memo = CatalogApi.createNote(body: "memo")
+    expect(CatalogApi.getNoteById(id: memo.id).body).toBe("memo")
+    expect(CatalogApi.getNoteById(id: memo.id)).toBeCached()
 
     // Another clerk of the same tenant and role: the rung reads the caller's
     // id, so dave's cached answer is not erin's.
     as { id: "erin", tenantId: "acme", role: "clerk" }
-    expect(api.notes.getById(memo)).toThrow(404)
+    expect(CatalogApi.getNoteById(id: memo.id)).toThrow(404)
 
     // A manager keeps the tenant default and reads it.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    expect(api.notes.getById(memo).body).toBe("memo")
-    expect(api.notes.all().total).toBe(1)
+    expect(CatalogApi.getNoteById(id: memo.id).body).toBe("memo")
+    expect(CatalogApi.listNotes().total).toBe(1)
 
     // An update by the author evicts the manager's answer too.
     as { id: "dave", tenantId: "acme", role: "clerk" }
-    api.notes.update(memo, { body: "memo v2" })
+    CatalogApi.updateNote(id: memo.id, body: "memo v2")
     as { id: "alice", tenantId: "acme", role: "manager" }
-    expect(api.notes.getById(memo)).not.toBeCached()
-    expect(api.notes.getById(memo).body).toBe("memo v2")
+    expect(CatalogApi.getNoteById(id: memo.id)).not.toBeCached()
+    expect(CatalogApi.getNoteById(id: memo.id).body).toBe("memo v2")
 
     // A delete evicts.
     as { id: "dave", tenantId: "acme", role: "clerk" }
-    api.notes.destroy(memo)
-    expect(api.notes.getById(memo)).toThrow(404)
+    CatalogApi.destroyNote(id: memo.id)
+    expect(CatalogApi.getNoteById(id: memo.id)).toThrow(404)
   }
 }
 

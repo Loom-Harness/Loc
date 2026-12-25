@@ -1,8 +1,8 @@
-// Gates on org-less data (docs/tenancy.md → "An event's org and shared data").
+// Gates on tenant-less data (docs/tenancy.md → "An event's tenant and shared data").
 //
-// `Plan` is shared data (its context has no multitenancy): no org frames a request on it, so its
-// write gate reads the token's permissions, never the caller's role in an org
-// (`loom.tenancy-orgless-gate`).  A holder of `manage` in any org changes it; a
+// `Plan` is shared data (its context has no multitenancy): no tenant frames a request on it, so its
+// write gate reads the token's permissions, never the caller's role in a tenant
+// (`loom.tenancy-tenantless-gate`).  A holder of `manage` in any tenant changes it; a
 // caller without the permission is refused whatever their role.  The same
 // holds for the instances of `retirements`, which a shared event starts.  The
 // deployable platform is substituted per leg.
@@ -14,10 +14,10 @@ system OrglessGate {
     tenancy using Org
     permissions { manage }
     context Catalog has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation retire() {
           emit PlanRetired { plan: this.id }
@@ -25,7 +25,7 @@ system OrglessGate {
       }
       event PlanRetired { plan: Plan id }
 
-      // Started by a shared event, so its instances belong to no org:
+      // Started by a shared event, so its instances belong to no tenant:
       // their read gate reads permissions too.
       workflow retirements requires currentUser.permissions.contains(permissions.manage) {
         plan: Plan id
@@ -33,7 +33,7 @@ system OrglessGate {
       }
       policy {
         write Plan requires currentUser.permissions.contains(permissions.manage)
-        // Who may found a tenant: the registry's create is the root-org create.
+        // Who may found a tenant: the registry's create is the root-tenant create.
         write Org requires currentUser.role == admin
       }
     }
@@ -51,30 +51,30 @@ system OrglessGate {
     tenant: user.tenantId
   }
 
-  test e2e "a gate on shared data reads permissions, not the role in an org" against d {
+  test e2e "a gate on shared data reads permissions, not the role in a tenant" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
-    let basic = api.plans.create({ code: "basic" })
+    let basic = CoreApi.createPlan(code: "basic")
 
-    // An admin in their own org, without the permission: refused.
+    // An admin in their own tenant, without the permission: refused.
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
-    expect(api.plans.create({ code: "pro" })).toThrow(403)
-    expect(api.plans.update(basic, { code: "hijack" })).toThrow(403)
-    expect(api.plans.destroy(basic)).toThrow(403)
-    expect(api.plans.getById(basic).code).toBe("basic")
+    expect(CoreApi.createPlan(code: "pro")).toThrow(403)
+    expect(CoreApi.updatePlan(id: basic.id, code: "hijack")).toThrow(403)
+    expect(CoreApi.destroyPlan(id: basic.id)).toThrow(403)
+    expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
 
-    // A holder of `manage` in another org: admitted.
+    // A holder of `manage` in another tenant: admitted.
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
-    api.plans.update(basic, { code: "basic-2" })
-    expect(api.plans.all().total).toBe(1)
-    api.plans.retire(basic)
-    expect(api.retirements.instances().count()).toBe(1)
-    api.retirements.instance(basic)
+    CoreApi.updatePlan(id: basic.id, code: "basic-2")
+    expect(CoreApi.listPlans().total).toBe(1)
+    CoreApi.retirePlan(id: basic.id)
+    expect(CoreApi.listRetirementsInstances().items.count()).toBe(1)
+    CoreApi.getRetirementsInstance(id: basic.id)
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
-    expect(api.retirements.instances()).toThrow(403)
-    expect(api.plans.retire(basic)).toThrow(403)
+    expect(CoreApi.listRetirementsInstances()).toThrow(403)
+    expect(CoreApi.retirePlan(id: basic.id)).toThrow(403)
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
-    api.plans.destroy(basic)
-    expect(api.plans.getById(basic)).toThrow(404)
+    CoreApi.destroyPlan(id: basic.id)
+    expect(CoreApi.getPlanById(id: basic.id)).toThrow(404)
   }
 }
 

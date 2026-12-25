@@ -1,0 +1,46 @@
+{
+  "title": "a hand-written route answers its declarations: `httpStatus -> 201` on a `T or E` result, and a defaulted request field left off the wire",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends answer a union at 200 and require a defaulted field",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8141",
+        "expect": "error",
+        "match": "CS9176",
+        "reason": "frozen target: the fixture's handlers do not build"
+      },
+      "dapper": {
+        "issue": "#8141",
+        "expect": "error",
+        "match": "CS9176",
+        "reason": "frozen target: the fixture's handlers do not build"
+      },
+      "elixir": {
+        "issue": "#8141",
+        "expect": "error",
+        "match": "warnings-as-errors",
+        "reason": "frozen target: the fixture's handlers do not build"
+      },
+      "java": {
+        "issue": "#8141",
+        "expect": "fail",
+        "tests": {
+          "a union result answers its declared 201": "POST \\S+/api/publish → 400"
+        },
+        "reason": "frozen target: a request field's default is not applied on a hand-written route"
+      },
+      "python": {
+        "issue": "#8141",
+        "expect": "fail",
+        "tests": {
+          "a union result answers its declared 201": "rank is required"
+        },
+        "reason": "frozen target: a request field's default is not applied on a hand-written route"
+      }
+    }
+  }
+}

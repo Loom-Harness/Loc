@@ -1,9 +1,9 @@
-// A workflow's instance rows belong to the org that started them, and are keyed
-// by (org, correlation key) (docs/tenancy.md → "Workflow instances"): the
-// instance routes answer a caller of another org with an empty list and a 404,
+// A workflow's instance rows belong to the tenant that started them, and are keyed
+// by (tenant, correlation key) (docs/tenancy.md → "Workflow instances"): the
+// instance routes answer a caller of another tenant with an empty list and a 404,
 // for a state-based workflow and for an `eventLog` one, and for a start an
-// `ephemeral` channel delivers.  Two orgs using one key get two instances.
-// An instance a shared event starts has no org: whoever a header gate reading
+// `ephemeral` channel delivers.  Two tenants using one key get two instances.
+// An instance a shared event starts has no tenant: whoever a header gate reading
 // token permissions admits reads it, and with no gate nobody does.
 system WorkflowInstanceTenancy {
   roles { admin }
@@ -13,28 +13,26 @@ system WorkflowInstanceTenancy {
     tenancy using Org
     permissions { manage }
     context Directory has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
     }
-    // A mixed context: the tenant data says `is tenantOwned`, `Plan` and its
-    // event are shared.
-    context Sales has handlers {
-      aggregate Quote is tenantOwned {
+    context Sales has handlers, multitenancy {
+      aggregate Quote is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
         operation ping() { emit Pinged { quote: this.id } }
-        operation reserve(plan: Plan id, seats: int) { emit Reserved { plan: plan, seats: seats } }
-        operation extend(plan: Plan id, seats: int) { emit Extended { plan: plan, seats: seats } }
+        operation reserve(plan: Plans.Plan id, seats: int) { emit Reserved { plan: plan, seats: seats } }
+        operation extend(plan: Plans.Plan id, seats: int) { emit Extended { plan: plan, seats: seats } }
       }
-      event Booked is tenantOwned { quote: Quote id, seats: int }
-      event Pinged is tenantOwned { quote: Quote id }
-      event Seated is tenantOwned { quoteId: Quote id, seats: int }
-      // Two orgs raise these about the one shared plan.
-      event Reserved is tenantOwned { plan: Plan id, seats: int }
-      event Extended is tenantOwned { plan: Plan id, seats: int }
-      event Held is tenantOwned { planId: Plan id, seats: int }
+      event Booked { quote: Quote id, seats: int }
+      event Pinged { quote: Quote id }
+      event Seated { quoteId: Quote id, seats: int }
+      // Two tenants raise these about the one shared plan.
+      event Reserved { plan: Plans.Plan id, seats: int }
+      event Extended { plan: Plans.Plan id, seats: int }
+      event Held { planId: Plans.Plan id, seats: int }
       channel Live { carries: [Pinged]  delivery: broadcast  retention: ephemeral }
 
       workflow PingLog {
@@ -54,19 +52,23 @@ system WorkflowInstanceTenancy {
       }
 
       workflow Reservation {
-        planId: Plan id
+        planId: Plans.Plan id
         seats: int
         create(e: Reserved) by e.plan { seats := e.seats }
         on(x: Extended) by x.plan { seats := seats + x.seats }
       }
       workflow HoldLog persistedAs: eventLog {
-        planId: Plan id
+        planId: Plans.Plan id
         seats: int
         create(e: Reserved) by e.plan { emit Held { planId: e.plan, seats: e.seats } }
         apply(h: Held) { seats := h.seats }
       }
-
-      aggregate Plan {
+    }
+  }
+  subdomain Pricing {
+    // Shared data: `Plan`, its event and the workflows that event starts.
+    context Plans has handlers {
+      aggregate Plan is optimisticallyConcurrent {
         code: string
         seen: int = 0
         create(code: string) { code := code }
@@ -74,15 +76,15 @@ system WorkflowInstanceTenancy {
         operation see() { seen := seen + 1 }
       }
       event Published { plan: Plan id }
-      workflow Listing requires currentUser.permissions.contains(permissions.manage) {
+      workflow Listing requires currentUser.permissions.contains(Ops.permissions.manage) {
         planId: Plan id
         // The write proves the shared start ran.
         create(p: Published) by p.plan {
-          send SeePlanCommand { id: p.plan }
+          send SeePlan { id: p.plan }
         }
       }
       event Shelved { planId: Plan id }
-      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(permissions.manage) {
+      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(Ops.permissions.manage) {
         planId: Plan id
         shelved: int
         create(p: Published) by p.plan { emit Shelved { planId: p.plan } }
@@ -96,85 +98,87 @@ system WorkflowInstanceTenancy {
     }
   }
   api CoreApi has routes(of: Ops)
+  api PricingApi has routes(of: Pricing)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
+  resource plansState { for: Plans, kind: state, use: primary }
   resource salesState { for: Sales, kind: state, use: primary }
   resource salesLog { for: Sales, kind: eventLog, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState, salesLog]
-    serves: CoreApi
+    contexts: [Directory, Plans, Sales]
+    dataSources: [directoryState, plansState, salesState, salesLog]
+    serves: [CoreApi, PricingApi]
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "an org reads only its own workflow instances" against d {
+  test e2e "a tenant reads only its own workflow instances" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
-    let q = api.quotes.create({ code: "a-1" })
-    api.quotes.book(q, { seats: 3 })
-    expect(api.quotes.getById(q).code).toBe("a-1")
-    expect(api.quotes.all().total).toBe(1)
-    expect(api.bookShipment.instances().count()).toBe(1)
-    expect(api.bookShipment.instance(q).seats).toBe(3)
-    expect(api.seatPlan.instances().count()).toBe(1)
-    expect(api.seatPlan.instance(q).seats).toBe(3)
-    api.quotes.ping(q)
-    expect(api.pingLog.instances().count()).toBe(1)
-    let plan = api.plans.create({ code: "basic" })
-    api.quotes.reserve(q, { plan: plan.id, seats: 2 })
-    api.quotes.extend(q, { plan: plan.id, seats: 1 })
-    expect(api.reservation.instance(plan).seats).toBe(3)
-    expect(api.holdLog.instance(plan).seats).toBe(2)
+    let q = CoreApi.createQuote(code: "a-1")
+    CoreApi.bookQuote(id: q.id, seats: 3)
+    expect(CoreApi.getQuoteById(id: q.id).code).toBe("a-1")
+    expect(CoreApi.listQuotes().total).toBe(1)
+    expect(CoreApi.listBookShipmentInstances().items.count()).toBe(1)
+    expect(CoreApi.getBookShipmentInstance(id: q.id).seats).toBe(3)
+    expect(CoreApi.listSeatPlanInstances().items.count()).toBe(1)
+    expect(CoreApi.getSeatPlanInstance(id: q.id).seats).toBe(3)
+    CoreApi.pingQuote(id: q.id)
+    expect(CoreApi.listPingLogInstances().items.count()).toBe(1)
+    let plan = PricingApi.createPlan(code: "basic")
+    CoreApi.reserveQuote(id: q.id, plan: plan.id, seats: 2)
+    CoreApi.extendQuote(id: q.id, plan: plan.id, seats: 1)
+    expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(3)
+    expect(CoreApi.getHoldLogInstance(id: plan.id).seats).toBe(2)
 
-    api.plans.publish(plan)
-    expect(api.plans.getById(plan).seen).toBe(1)
-    api.plans.see(plan)
-    expect(api.plans.all().items.first().seen).toBe(2)
+    PricingApi.publishPlan(id: plan.id)
+    expect(PricingApi.getPlanById(id: plan.id).seen).toBe(1)
+    PricingApi.seePlan(id: plan.id)
+    expect(PricingApi.listPlans().items.first().seen).toBe(2)
     // The shared runs: no permission, no read; no gate, no read for anyone.
-    expect(api.listing.instances()).toThrow(403)
-    expect(api.catalogue.instances().count()).toBe(0)
-    expect(api.catalogue.instance(plan)).toThrow(404)
+    expect(PricingApi.listListingInstances()).toThrow(403)
+    expect(PricingApi.listCatalogueInstances().items.count()).toBe(0)
+    expect(PricingApi.getCatalogueInstance(id: plan.id)).toThrow(404)
 
-    // Another org's admin without the permission.
+    // Another tenant's admin without the permission.
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
-    expect(api.bookShipment.instances().count()).toBe(0)
-    expect(api.bookShipment.instance(q)).toThrow(404)
-    expect(api.seatPlan.instances().count()).toBe(0)
-    expect(api.seatPlan.instance(q)).toThrow(404)
-    expect(api.pingLog.instances().count()).toBe(0)
-    expect(api.pingLog.instance(q)).toThrow(404)
-    expect(api.reservation.instances().count()).toBe(0)
-    expect(api.reservation.instance(plan)).toThrow(404)
-    expect(api.holdLog.instances().count()).toBe(0)
-    expect(api.holdLog.instance(plan)).toThrow(404)
-    expect(api.listing.instances()).toThrow(403)
-    expect(api.shelf.instance(plan)).toThrow(403)
+    expect(CoreApi.listBookShipmentInstances().items.count()).toBe(0)
+    expect(CoreApi.getBookShipmentInstance(id: q.id)).toThrow(404)
+    expect(CoreApi.listSeatPlanInstances().items.count()).toBe(0)
+    expect(CoreApi.getSeatPlanInstance(id: q.id)).toThrow(404)
+    expect(CoreApi.listPingLogInstances().items.count()).toBe(0)
+    expect(CoreApi.getPingLogInstance(id: q.id)).toThrow(404)
+    expect(CoreApi.listReservationInstances().items.count()).toBe(0)
+    expect(CoreApi.getReservationInstance(id: plan.id)).toThrow(404)
+    expect(CoreApi.listHoldLogInstances().items.count()).toBe(0)
+    expect(CoreApi.getHoldLogInstance(id: plan.id)).toThrow(404)
+    expect(PricingApi.listListingInstances()).toThrow(403)
+    expect(PricingApi.getShelfInstance(id: plan.id)).toThrow(403)
 
-    // The same plan is a second instance for this org.
-    let g = api.quotes.create({ code: "g-1" })
-    api.quotes.reserve(g, { plan: plan.id, seats: 7 })
-    expect(api.reservation.instances().count()).toBe(1)
-    expect(api.reservation.instance(plan).seats).toBe(7)
-    expect(api.holdLog.instances().count()).toBe(1)
-    expect(api.holdLog.instance(plan).seats).toBe(7)
+    // The same plan is a second instance for this tenant.
+    let g = CoreApi.createQuote(code: "g-1")
+    CoreApi.reserveQuote(id: g.id, plan: plan.id, seats: 7)
+    expect(CoreApi.listReservationInstances().items.count()).toBe(1)
+    expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(7)
+    expect(CoreApi.listHoldLogInstances().items.count()).toBe(1)
+    expect(CoreApi.getHoldLogInstance(id: plan.id).seats).toBe(7)
 
     // An operator holding the permission reads the shared runs, and only its
-    // own org's tenant rows.
+    // own tenant's tenant rows.
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
-    expect(api.listing.instances().count()).toBe(1)
-    api.listing.instance(plan)
-    expect(api.shelf.instances().count()).toBe(1)
-    expect(api.shelf.instance(plan).shelved).toBe(1)
-    expect(api.catalogue.instances().count()).toBe(0)
-    expect(api.bookShipment.instances().count()).toBe(0)
-    expect(api.reservation.instance(plan).seats).toBe(7)
+    expect(PricingApi.listListingInstances().items.count()).toBe(1)
+    PricingApi.getListingInstance(id: plan.id)
+    expect(PricingApi.listShelfInstances().items.count()).toBe(1)
+    expect(PricingApi.getShelfInstance(id: plan.id).shelved).toBe(1)
+    expect(PricingApi.listCatalogueInstances().items.count()).toBe(0)
+    expect(CoreApi.listBookShipmentInstances().items.count()).toBe(0)
+    expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(7)
 
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
-    expect(api.reservation.instances().count()).toBe(1)
-    expect(api.reservation.instance(plan).seats).toBe(3)
-    expect(api.holdLog.instance(plan).seats).toBe(2)
+    expect(CoreApi.listReservationInstances().items.count()).toBe(1)
+    expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(3)
+    expect(CoreApi.getHoldLogInstance(id: plan.id).seats).toBe(2)
   }
 }
 

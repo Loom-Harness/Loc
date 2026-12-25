@@ -4,16 +4,17 @@
 // whose wire golden is the node behaviour each fact must agree with.
 
 import { describe, expect, it } from "vitest";
-import { entryRules, orgContextDeclared } from "../../../src/ir/plan/entry-rules.js";
+import { entryRules, tenantContextDeclared } from "../../../src/ir/plan/entry-rules.js";
 import { type Entry, entrySurface, httpEntries } from "../../../src/ir/plan/entry-surface.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../src/ir/plan/version-rung.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 async function load(feature: string) {
   const loom = await buildLoomModel(corpusSourceFor(feature, "node"));
-  const sys = loom.systems[0] as SystemIR;
+  const sys = theSystem(loom) as SystemIR;
   const d = sys.deployables.find((x) => x.name === "d")!;
   const contexts: BoundedContextIR[] = sys.subdomains
     .flatMap((s) => s.contexts)
@@ -90,8 +91,8 @@ describe("entryRules on the exit fixture", () => {
 
   it("does not declare the operating-scope switch where only the tenancy floor reads it", async () => {
     const m = await load("tenancy-gated");
-    expect(orgContextDeclared(m.sys)).toBe(false);
-    expect(m.rules(m.at("get", "/api/invoices")).orgContext).toBe(false);
+    expect(tenantContextDeclared(m.sys)).toBe(false);
+    expect(m.rules(m.at("get", "/api/invoices")).tenantContext).toBe(false);
   });
 });
 
@@ -105,10 +106,10 @@ describe("the gates on an entry", () => {
   });
 });
 
-describe("orgContextDeclared", () => {
-  it("declares the switch where the model reads organizationContext itself", async () => {
+describe("tenantContextDeclared", () => {
+  it("declares the switch where the model reads currentTenant itself", async () => {
     const m = await load("org-context");
-    expect(orgContextDeclared(m.sys)).toBe(true);
+    expect(tenantContextDeclared(m.sys)).toBe(true);
   });
 });
 

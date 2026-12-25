@@ -7,7 +7,7 @@
 system Mail {
   subdomain D {
     context Notify has handlers {
-      aggregate Ping has crud { note: string }
+      aggregate Ping is optimisticallyConcurrent, has crud { note: string }
       workflow notify {
         create(note: string) {
           mail.send("inbox@test.local", "Hello from Loom", note)

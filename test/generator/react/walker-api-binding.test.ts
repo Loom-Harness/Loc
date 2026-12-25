@@ -1,15 +1,12 @@
-// `api X has routes(of: Module)` declaration + UI `api X: Y`
-// parameter + walker auto-injection of React Query hooks per
-// body reference of the form `<paramName>.<aggregate>.<op>`.
+// `api X has routes(of: Module)` declaration + walker auto-injection of React
+// Query hooks per body reference of the form `<Api>.<aggregate>.<op>`.
 //
 // Architecture:
 //   1. system-level: `api SalesApi has routes(of: Sales)` declares a contract.
-//   2. ui-scope:     `api Sales: SalesApi` declares a parameter with
-//                    a local handle.
-//   3. body refs:    `Sales.Customer.all.data`, `Sales.Customer.create.mutate(...)`.
-//   4. walker auto-emits at page top:
-//        const customerAll    = useAllCustomers();
-//        const customerCreate = useCreateCustomer();
+//   2. body refs:    `SalesApi.Customer.all.data`, `SalesApi.Customer.create.mutate(...)`.
+//   3. walker auto-emits at page top:
+//        const customers    = useCustomerList();
+//        const createCustomer = useCreateCustomer();
 //      and rewrites the 3-segment ref to the local var name.
 //
 // Naming convention (matches the existing scaffold output in
@@ -28,29 +25,28 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const buildAndGenerate = generateSystemFiles;
 
 describe("api binding + walker hook injection", () => {
-  it("UI `api X: Y` parameter + body ref injects useAllAggregates hook at page top", async () => {
+  it("a body ref through an api injects useAllAggregates hook at page top", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page List {
             route: "/customers"
             body: Stack {
               Heading { "Customers" },
-              Text { Sales.Customer.all.isLoading }
+              Text { SalesApi.Customer.all.isLoading }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -58,30 +54,29 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/list.tsx")!;
     expect(content).toBeDefined();
     // Hook import + page-top declaration deterministic.
-    expect(content).toMatch(/import \{ useAllCustomers \} from "\.\.\/api\/customer";/);
-    expect(content).toMatch(/const customerAll = useAllCustomers\(\);/);
+    expect(content).toMatch(/import \{ useCustomerList \} from "\.\.\/api\/customer";/);
+    expect(content).toMatch(/const customers = useCustomerList\(\);/);
     // Body ref rewritten to local var.
-    expect(content).toMatch(/<Text>\{customerAll\.isLoading\}<\/Text>/);
+    expect(content).toMatch(/<Text>\{customers\.isLoading\}<\/Text>/);
   });
 
-  it("create mutation: `Sales.Customer.create.mutate(...)` in onClick", async () => {
+  it("create mutation: `SalesApi.Customer.create.mutate(...)` in onClick", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page New {
             route: "/customers/new"
             state { name: string = "" }
             body: Stack {
               Field { "Name", bind: name },
               Button {"Save", onClick: e => {
-                Sales.Customer.create.mutate({ name: name })
+                SalesApi.Customer.create.mutate({ name: name })
               }}
             }
           }
@@ -89,16 +84,16 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/new.tsx")!;
     expect(content).toMatch(/import \{ useCreateCustomer \} from "\.\.\/api\/customer";/);
-    expect(content).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
     // Body onClick uses the local var's `.mutate(...)`.
-    expect(content).toMatch(/customerCreate\.mutate\(/);
+    expect(content).toMatch(/createCustomer\.mutate\(/);
   });
 
   it("parameterized query: byId(id) hoists with the arg at hook decl time", async () => {
@@ -106,24 +101,23 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page Detail(slug: string) {
             route: "/customers/:slug"
             body: Stack {
               Heading { "Customer" },
-              Text { Sales.Customer.byId(slug).isLoading }
+              Text { SalesApi.Customer.byId(slug).isLoading }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -131,8 +125,8 @@ language Domain { term Customer { plural: Customers } }
     const content = files.get("web/src/pages/detail.tsx")!;
     expect(content).toMatch(/import \{ useCustomerById \} from "\.\.\/api\/customer";/);
     // Hook arg passed through at decl time; the param is in scope from useParams above.
-    expect(content).toMatch(/const customerById = useCustomerById\(slug\);/);
-    expect(content).toMatch(/<Text>\{customerById\.isLoading\}<\/Text>/);
+    expect(content).toMatch(/const customer = useCustomerById\(slug\);/);
+    expect(content).toMatch(/<Text>\{customer\.isLoading\}<\/Text>/);
     // The param consumed by the hook arg gets destructured in the shell.
     expect(content).toMatch(/const \{ slug \} = useParams<\{ slug: string \}>\(\);/);
   });
@@ -142,24 +136,23 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page Detail {
             route: "/customers/:id"
             body: Stack {
               Heading { "Customer" },
-              Text { Sales.Customer.byId(id).isLoading }
+              Text { SalesApi.Customer.byId(id).isLoading }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -169,7 +162,7 @@ language Domain { term Customer { plural: Customers } }
     // leaving the detail page unable to fetch.  It now binds from useParams.
     expect(content).not.toContain("unsupported expr: id");
     expect(content).toMatch(/const \{ id \} = useParams<\{ id: string \}>\(\);/);
-    expect(content).toMatch(/const customerById = useCustomerById\(id\);/);
+    expect(content).toMatch(/const customer = useCustomerById\(id\);/);
   });
 
   it("multiple references to same op de-dupe to one hook decl", async () => {
@@ -177,37 +170,36 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page X {
             route: "/x"
             body: Stack {
-              Text { Sales.Customer.all.data },
-              Text { Sales.Customer.all.isLoading },
-              Text { Sales.Customer.all.error }
+              Text { SalesApi.Customer.all.data.count },
+              Text { SalesApi.Customer.all.isLoading },
+              Text { SalesApi.Customer.all.error }
             }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
     // Only one decl emitted despite three refs.
-    const decls = content.match(/const customerAll = useAllCustomers\(\);/g) ?? [];
+    const decls = content.match(/const customers = useCustomerList\(\);/g) ?? [];
     expect(decls).toHaveLength(1);
     // All three accessors read from the local var.
-    expect(content).toMatch(/customerAll\.data/);
-    expect(content).toMatch(/customerAll\.isLoading/);
-    expect(content).toMatch(/customerAll\.error/);
+    expect(content).toMatch(/customers\.data/);
+    expect(content).toMatch(/customers\.isLoading/);
+    expect(content).toMatch(/customers\.error/);
   });
 
   it("multiple ops on same aggregate share a single import line", async () => {
@@ -215,19 +207,18 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page X {
             route: "/x"
             state { name: string = "" }
             body: Stack {
-              Text { Sales.Customer.all.isLoading },
+              Text { SalesApi.Customer.all.isLoading },
               Button {"New", onClick: e => {
-                Sales.Customer.create.mutate({ name: name })
+                SalesApi.Customer.create.mutate({ name: name })
               }}
             }
           }
@@ -235,19 +226,19 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
 `);
     const content = files.get("web/src/pages/x.tsx")!;
-    // useAllCustomers + useCreateCustomer on one import line.
+    // useCustomerList + useCreateCustomer on one import line.
     expect(content).toMatch(
-      /import \{ useAllCustomers, useCreateCustomer \} from "\.\.\/api\/customer";/,
+      /import \{ useCreateCustomer, useCustomerList \} from "\.\.\/api\/customer";/,
     );
     // Both hooks declared.
-    expect(content).toMatch(/const customerAll = useAllCustomers\(\);/);
-    expect(content).toMatch(/const customerCreate = useCreateCustomer\(\);/);
+    expect(content).toMatch(/const customers = useCustomerList\(\);/);
+    expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
   });
 
   it("criterion read: findAllByWithEmail → useFindAllByWithEmailCustomer with the object-shaped query arg", async () => {
@@ -255,13 +246,12 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Sales {
           context Orders has handlers, pagedHandler(of: WithEmail) {
-            aggregate Customer { name: string  email: string }
+            aggregate Customer is optimisticallyConcurrent { name: string  email: string }
             criterion WithEmail(email: string) of Customer = this.email == email
           }
         }
         api SalesApi has routes(of: Sales), pagedRoute(of: WithEmail)
         ui WebApp {
-          api Sales: SalesApi
           page Lookup(email: string) {
             route: "/lookup/:email"
             body: Text { Customer.findAllByWithEmail(email).isLoading }
@@ -270,7 +260,7 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }
@@ -283,7 +273,7 @@ language Domain { term Customer { plural: Customers } }
     // (`use<Find><Agg>(query: <Find>Query)` — api-builder.ts), so the
     // hoist builds `{ email: email, … }` from the positional DSL args.
     expect(content).toContain(
-      "const customerFindAllByWithEmail = useFindAllByWithEmailCustomer({ email: email",
+      "const customersWithEmail = useFindAllByWithEmailCustomer({ email: email",
     );
   });
 
@@ -294,13 +284,12 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Sales {
           context Orders has handlers, pagedHandler(of: Over) {
-            aggregate Customer { name: string  spend: money }
+            aggregate Customer is optimisticallyConcurrent { name: string  spend: money }
             criterion Over(amount: money) of Customer = this.spend >= amount
           }
         }
         api SalesApi has routes(of: Sales), pagedRoute(of: Over)
         ui WebApp {
-          api Sales: SalesApi
           page Big {
             route: "/big"
             body: Text { Customer.findAllByOver(100000).isLoading }
@@ -309,7 +298,7 @@ language Domain { term Customer { plural: Customers } }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     
 language Domain { term Customer { plural: Customers } }

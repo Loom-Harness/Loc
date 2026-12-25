@@ -50,11 +50,11 @@ system ProjectionGroupBySys {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         placedAt: datetime
         total: money
@@ -173,22 +173,22 @@ system ProjectionGroupBySys {
   // (`2026-08-01T00:00:00Z`); that agreement was never asserted anywhere at
   // runtime, so nothing would notice it breaking.
   test e2e "the groups, their aggregates and their keys" against d {
-    let acme = api.customers.create({ name: "Acme" })
-    let globex = api.customers.create({ name: "Globex" })
+    let acme = OrdersApi.createCustomer(name: "Acme")
+    let globex = OrdersApi.createCustomer(name: "Globex")
 
     // Two Confirmed orders for Acme on 2026-08-01 (different hours — the same
     // day bucket), one Draft for Globex on 2026-08-02.
-    let o1 = api.orders.create({ code: "O-1", placedAt: "2026-08-01T09:00:00Z", total: money("10.00"), lineCount: 2, status: "Confirmed", customerId: acme.id })
-    let o2 = api.orders.create({ code: "O-2", placedAt: "2026-08-01T18:30:00Z", total: money("30.00"), lineCount: 4, status: "Confirmed", customerId: acme.id })
-    let o3 = api.orders.create({ code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: "Draft", customerId: globex.id })
+    let o1 = OrdersApi.createOrder(code: "O-1", placedAt: "2026-08-01T09:00:00Z", total: money("10.00"), lineCount: 2, status: OrderStatus.Confirmed, customerId: acme.id)
+    let o2 = OrdersApi.createOrder(code: "O-2", placedAt: "2026-08-01T18:30:00Z", total: money("30.00"), lineCount: 4, status: OrderStatus.Confirmed, customerId: acme.id)
+    let o3 = OrdersApi.createOrder(code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: Draft, customerId: globex.id)
 
     // ── single grouping column + criterion `where`, folded into ONE query ────
     // The Draft order must not appear at all: a backend that applied the
     // criterion after grouping (or not at all) reads a second row here.
-    let byStatus = api.salesByStatus.list()
-    expect(byStatus.count()).toBe(1)
-    let confirmed = byStatus.first()
-    expect(confirmed.status).toBe("Confirmed")
+    let byStatus = OrdersApi.listSalesByStatus()
+    expect(byStatus.items.count()).toBe(1)
+    let confirmed = byStatus.items.first()
+    expect(confirmed.status).toBe(OrderStatus.Confirmed)
     expect(confirmed.orders).toBe(2)
     expect(decimal(confirmed.revenue)).toBe(40)
     expect(decimal(confirmed.avgLines)).toBe(3)
@@ -205,20 +205,20 @@ system ProjectionGroupBySys {
     // This runs on EVERY behavioural leg, not only the one that owns the wire
     // golden — so it is the cross-backend half of the contract, and the golden
     // pins the same order a second time from the raw response.
-    let byStatusAll = api.ordersByStatus.list()
-    expect(byStatusAll.count()).toBe(2)
-    expect(byStatusAll.map(r => r.status).join("|")).toBe("Confirmed|Draft")
-    expect(byStatusAll.where(r => r.status == "Confirmed").first().orders).toBe(2)
-    expect(byStatusAll.where(r => r.status == "Draft").first().orders).toBe(1)
+    let byStatusAll = OrdersApi.listOrdersByStatus()
+    expect(byStatusAll.items.count()).toBe(2)
+    expect(byStatusAll.items.map(r => string(r.status)).join("|")).toBe("Confirmed|Draft")
+    expect(byStatusAll.items.where(r => r.status == OrderStatus.Confirmed).first().orders).toBe(2)
+    expect(byStatusAll.items.where(r => r.status == Draft).first().orders).toBe(1)
 
     // ── the COMPUTED key: `startOfDay()` in SELECT, GROUP BY and ORDER BY ────
     // Two days, ascending.  The two 2026-08-01 orders must land in ONE bucket
     // (the truncation has to happen in SQL — a backend that grouped by the raw
     // timestamp reads three rows), and the key must ride the wire as midnight
     // UTC, which is the agreement the header calls out.
-    let byDay = api.revenueByDay.list()
-    expect(byDay.count()).toBe(2)
-    let firstDay = byDay.first()
+    let byDay = OrdersApi.listRevenueByDay()
+    expect(byDay.items.count()).toBe(2)
+    let firstDay = byDay.items.first()
     // Compared as an INSTANT (`datetime(…)`), not as a string: the five
     // backends spell an instant with different fractional widths and the
     // goldens normalize timestamps away, so an equality on the spelling would
@@ -227,20 +227,20 @@ system ProjectionGroupBySys {
     expect(string(firstDay.day).contains("2026-08-01T00:00:00")).toBe(true)
     expect(firstDay.orders).toBe(2)
     expect(decimal(firstDay.revenue)).toBe(40)
-    let secondDay = byDay.where(r => string(r.day).contains("2026-08-02T00:00:00")).first()
+    let secondDay = byDay.items.where(r => string(r.day).contains("2026-08-02T00:00:00")).first()
     expect(secondDay.orders).toBe(1)
     expect(decimal(secondDay.revenue)).toBe(5)
 
     // ── multi-column grouping (id key + enum key), min/max ──────────────────
-    let volume = api.volumeByCustomerAndStatus.list()
-    expect(volume.count()).toBe(2)
-    let acmeRow = volume.where(r => r.customerId == acme.id).first()
-    expect(acmeRow.status).toBe("Confirmed")
+    let volume = OrdersApi.listVolumeByCustomerAndStatus()
+    expect(volume.items.count()).toBe(2)
+    let acmeRow = volume.items.where(r => r.customerId == acme.id).first()
+    expect(acmeRow.status).toBe(OrderStatus.Confirmed)
     expect(acmeRow.orders).toBe(2)
     expect(decimal(acmeRow.biggest)).toBe(30)
     expect(decimal(acmeRow.smallest)).toBe(10)
-    let globexRow = volume.where(r => r.customerId == globex.id).first()
-    expect(globexRow.status).toBe("Draft")
+    let globexRow = volume.items.where(r => r.customerId == globex.id).first()
+    expect(globexRow.status).toBe(Draft)
     expect(globexRow.orders).toBe(1)
     expect(decimal(globexRow.biggest)).toBe(5)
 
@@ -249,55 +249,55 @@ system ProjectionGroupBySys {
     // numeric fold is the portable assertion (the FORM — the fixed 4dp money
     // scale a KEY must carry just like an aggregate — is pinned by the
     // wire-golden differential, which sees the raw response).
-    let byTotal = api.ordersByTotal.list()
-    expect(byTotal.count()).toBe(3)
-    expect(decimal(byTotal.first().total)).toBe(5)
-    expect(byTotal.first().orders).toBe(1)
+    let byTotal = OrdersApi.listOrdersByTotal()
+    expect(byTotal.items.count()).toBe(3)
+    expect(decimal(byTotal.items.first().total)).toBe(5)
+    expect(byTotal.items.first().orders).toBe(1)
 
     // ── the groups MOVE with the rows ───────────────────────────────────────
     // Promoting the Draft order to Confirmed moves it between buckets in BOTH
     // the filtered single-column projection and the multi-column one.
-    api.orders.update(o3, { code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: "Confirmed", customerId: globex.id })
-    let afterPromote = api.salesByStatus.list()
-    expect(afterPromote.count()).toBe(1)
-    expect(afterPromote.first().orders).toBe(3)
-    expect(decimal(afterPromote.first().revenue)).toBe(45)
+    OrdersApi.updateOrder(id: o3.id, code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: OrderStatus.Confirmed, customerId: globex.id)
+    let afterPromote = OrdersApi.listSalesByStatus()
+    expect(afterPromote.items.count()).toBe(1)
+    expect(afterPromote.items.first().orders).toBe(3)
+    expect(decimal(afterPromote.items.first().revenue)).toBe(45)
     // …and the two enum buckets COLLAPSE into one, which is the other half of
     // the ordering witness: the read is a live query, not a frozen row set.
-    let afterAll = api.ordersByStatus.list()
-    expect(afterAll.count()).toBe(1)
-    expect(afterAll.first().status).toBe("Confirmed")
-    expect(afterAll.first().orders).toBe(3)
-    let afterVolume = api.volumeByCustomerAndStatus.list()
-    expect(afterVolume.where(r => r.customerId == globex.id).first().status).toBe("Confirmed")
+    let afterAll = OrdersApi.listOrdersByStatus()
+    expect(afterAll.items.count()).toBe(1)
+    expect(afterAll.items.first().status).toBe(OrderStatus.Confirmed)
+    expect(afterAll.items.first().orders).toBe(3)
+    let afterVolume = OrdersApi.listVolumeByCustomerAndStatus()
+    expect(afterVolume.items.where(r => r.customerId == globex.id).first().status).toBe(OrderStatus.Confirmed)
 
     // The aggregate's own routes beside the read models.
-    let readBack = api.orders.getById(o1)
+    let readBack = OrdersApi.getOrderById(id: o1.id)
     expect(readBack.code).toBe("O-1")
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.items.length).toBe(3)
     expect(listed.total).toBe(3)
-    let customers = api.customers.all()
+    let customers = OrdersApi.listCustomers()
     expect(customers.total).toBe(2)
-    let acmeRead = api.customers.getById(acme)
+    let acmeRead = OrdersApi.getCustomerById(id: acme.id)
     expect(acmeRead.name).toBe("Acme")
-    api.customers.update(globex, { name: "Globex Inc" })
-    expect(api.customers.getById(globex).name).toBe("Globex Inc")
+    OrdersApi.updateCustomer(id: globex.id, name: "Globex Inc")
+    expect(OrdersApi.getCustomerById(id: globex.id).name).toBe("Globex Inc")
 
     // ── DELETE empties a bucket rather than leaving a zero row ──────────────
-    api.orders.destroy(o1)
-    api.orders.destroy(o2)
-    let oneDayLeft = api.revenueByDay.list()
-    expect(oneDayLeft.count()).toBe(1)
-    expect(string(oneDayLeft.first().day).contains("2026-08-02T00:00:00")).toBe(true)
-    api.orders.destroy(o3)
-    expect(api.orders.getById(o3)).toThrow(404)
-    let noGroups = api.salesByStatus.list()
-    expect(noGroups.count()).toBe(0)
-    api.customers.destroy(acme)
-    api.customers.destroy(globex)
-    expect(api.customers.getById(acme)).toThrow(404)
-    let noCustomers = api.customers.all()
+    OrdersApi.destroyOrder(id: o1.id)
+    OrdersApi.destroyOrder(id: o2.id)
+    let oneDayLeft = OrdersApi.listRevenueByDay()
+    expect(oneDayLeft.items.count()).toBe(1)
+    expect(string(oneDayLeft.items.first().day).contains("2026-08-02T00:00:00")).toBe(true)
+    OrdersApi.destroyOrder(id: o3.id)
+    expect(OrdersApi.getOrderById(id: o3.id)).toThrow(404)
+    let noGroups = OrdersApi.listSalesByStatus()
+    expect(noGroups.items.count()).toBe(0)
+    OrdersApi.destroyCustomer(id: acme.id)
+    OrdersApi.destroyCustomer(id: globex.id)
+    expect(OrdersApi.getCustomerById(id: acme.id)).toThrow(404)
+    let noCustomers = OrdersApi.listCustomers()
     expect(noCustomers.total).toBe(0)
   }
 }

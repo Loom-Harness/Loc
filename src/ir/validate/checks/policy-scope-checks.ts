@@ -25,6 +25,7 @@
 //                                         other through `exists`
 //   loom.policy-share-not-shareable       `allow share on X` where X is not
 //                                         `shareable`
+//   loom.shareable-no-share              `shareable` with no share aggregate
 //   loom.shareable-not-tenant-owned       `shareable` on an aggregate whose rows
 //                                         every caller already reads
 //   loom.share-host-bypass                a projection on another deployable
@@ -34,15 +35,17 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
+import { shareAggregateName } from "../../../util/builtin-type-names.js";
 import { provesWriteOf, type ShareProofFailure, shareProof } from "../../plan/share-record.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   PolicyReadLevelIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { principalTerm } from "../../util/principal-term.js";
+import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { OWN_CREATOR_FIELD } from "../../util/row-scope.js";
 import {
   hasTenantOwned,
@@ -69,7 +72,7 @@ export function validatePolicyScopes(sys: SystemIR, diags: LoomDiagnostic[]): vo
  *  its share rules live.  A query-time projection over it, served by a backend
  *  deployable that does not host its context, reads the table directly — the
  *  shares (and the rest of the scope) never apply — so it is refused. */
-function checkShareHosting(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function checkShareHosting(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const byName = new Map(contexts.map((c) => [c.name, c]));
   for (const dep of sys.deployables) {
@@ -249,7 +252,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
     }
     // A rung's `when` is checked whatever its target, a folded projection too.
-    const callerWhy = rule.when ? notCallerOnly(rule.when) : null;
+    const callerWhy = rule.when ? notCallerOnly(rule.when, rule.level === "crossTenant") : null;
     if (callerWhy && rule.level === "crossTenant")
       push(
         diags,
@@ -259,8 +262,8 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
     const agg = ctx.aggregates.find((a) => a.name === rule.aggregate);
     // The rung opens the tenant registry only (whose read scope admits a
-    // switch): any other aggregate or projection reaches another org through a
-    // share record or by entering the org.  An unknown target is reported by
+    // switch): any other aggregate or projection reaches another tenant through a
+    // share record or by entering the tenant.  An unknown target is reported by
     // the level checks.
     if (rule.level === "crossTenant") {
       const known = agg !== undefined || ctx.projections.some((p) => p.name === rule.aggregate);
@@ -277,7 +280,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
           );
         continue;
       }
-    } else if (!agg || !hasTenantOwned(agg)) continue;
+    } else if (!agg || hasTenantRegistry(agg)) continue;
     if ((rule.level !== "local" || rule.when || rule.where) && inHierarchy(agg)) {
       push(
         diags,
@@ -342,7 +345,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 /** `shareable` and the `allow share` gate (D-SHARING): the gate needs a
  *  shareable target and a caller-only `when`; a share opens a row beyond its
- *  org, so the aggregate must be org-scoped to begin with. */
+ *  tenant, so the aggregate must be tenant-scoped to begin with. */
 function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates) {
     if (agg.capabilities.includes("shareable") && !hasTenantOwned(agg))
@@ -351,6 +354,17 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
         ctx,
         "loom.shareable-not-tenant-owned",
         diagMessage("loom.shareable-not-tenant-owned", { name: agg.name }),
+      );
+    const share = shareAggregateName(agg.name);
+    if (
+      agg.capabilities.includes("shareable") &&
+      !ctx.aggregates.some((a) => a.name === share && a.operations.some((o) => o.name === "revoke"))
+    )
+      push(
+        diags,
+        ctx,
+        "loom.shareable-no-share",
+        diagMessage("loom.shareable-no-share", { name: agg.name, share }),
       );
   }
   for (const rule of ctx.policyShareGates ?? []) {
@@ -367,7 +381,7 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       );
       continue;
     }
-    const why = rule.when ? notCallerOnly(rule.when) : null;
+    const why = rule.when ? notCallerOnly(rule.when, false) : null;
     if (why)
       push(
         diags,
@@ -380,14 +394,15 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 /** Why `e` is not a caller-only condition, or null when it is one: principal
  *  terms (`currentUser.role == clerk`) and boolean literals combined with
- *  `&&` / `||` / `!` / parentheses. */
-function notCallerOnly(e: ExprIR): string | null {
-  if (e.kind === "paren") return notCallerOnly(e.inner);
-  if (e.kind === "unary" && e.op === "!") return notCallerOnly(e.operand);
+ *  `&&` / `||` / `!` / parentheses.  A registry rung (`rung`) may also ask the
+ *  caller's permissions. */
+function notCallerOnly(e: ExprIR, rung: boolean): string | null {
+  if (e.kind === "paren") return notCallerOnly(e.inner, rung);
+  if (e.kind === "unary" && e.op === "!") return notCallerOnly(e.operand, rung);
   if (e.kind === "literal" && e.lit === "bool") return null;
   if (e.kind === "binary" && (e.op === "&&" || e.op === "||"))
-    return notCallerOnly(e.left) ?? notCallerOnly(e.right);
-  if (principalTerm(e)) return null;
+    return notCallerOnly(e.left, rung) ?? notCallerOnly(e.right, rung);
+  if (principalTerm(e) || (rung && principalMembership(e))) return null;
   let rowRead = false;
   walkExprDeep(e, (x) => {
     if (x.kind === "this" || x.kind === "exists" || (x.kind === "ref" && x.refKind === "this-prop"))

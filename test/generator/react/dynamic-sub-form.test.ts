@@ -13,6 +13,7 @@
 // `fieldArrays` context was threaded through `renderFormOpWiring`.
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
@@ -22,7 +23,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         items: LineItem[]
       }
@@ -31,20 +32,19 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page NewOrder {
       route: "/new"
       body: Stack { Heading { "New order", level: 1 }, CreateForm { of: Order } }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Shop: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
 `;
 
 async function pageTsx(design: string): Promise<string> {
-  const files = await generateSystemFiles(withPlurals(SRC(design)));
-  return files.get("web/src/pages/new_order.tsx")!;
+  const files = await generateSystemFiles(forReferencePair(withPlurals(SRC(design))));
+  return files.get("web/src/pages/new-order.tsx")!;
 }
 
 // mantine / mui / chakra destructure `control` off `useForm` (object shorthand);
@@ -95,18 +95,17 @@ describe.each(PACKS)("react dynamic sub-form rows — $design", ({ design, contr
 system S {
   api A has routes(of: Sub)
   subdomain Sub { context C has handlers {
-    aggregate Widget has crud { name: string  size: int }
+    aggregate Widget is optimisticallyConcurrent, has crud { name: string  size: int }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W { api Shop: A
-    page NewWidget { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Widget } } }
+  ui W {    page NewWidget { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Widget } } }
   }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web targets: api ui: W { Shop: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: W port: 3005 design: ${design} }
 }`;
-    const files = await generateSystemFiles(withPlurals(scalar));
-    const tsx = files.get("web/src/pages/new_widget.tsx")!;
+    const files = await generateSystemFiles(forReferencePair(withPlurals(scalar)));
+    const tsx = files.get("web/src/pages/new-widget.tsx")!;
     expect(tsx).not.toContain("useFieldArray");
   });
 });
@@ -123,7 +122,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         items: LineItem[]
         operation addItems(more: LineItem[]) { }
@@ -133,24 +132,23 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page OrderDetail {
       route: "/orders/:id"
       body: QueryView {
-        of: Shop.Order.byId(id), single: true,
+        of: ShopApi.Order.byId(id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: o => Stack { Heading { o.customer, level: 1 }, OperationForm { of: Order, op: addItems } }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 
   it("hoists useFieldArray for an array-of-VO op parameter", async () => {
-    const files = await generateSystemFiles(withPlurals(OP_SRC));
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const files = await generateSystemFiles(forReferencePair(withPlurals(OP_SRC)));
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toContain(
       'const { fields: moreFields, append: appendMore, remove: removeMore } = useFieldArray({ control, name: "more" });',
     );

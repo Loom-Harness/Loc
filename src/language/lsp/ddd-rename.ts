@@ -15,9 +15,13 @@ import {
   TextEdit,
   type WorkspaceEdit,
 } from "vscode-languageserver";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { composedFor } from "../composed-roots.js";
 import { qualifiedNameOf } from "../ddd-scope.js";
-import { isTargetable } from "../generated/ast.js";
+import { isLanguageTerm, isTargetable, type Model } from "../generated/ast.js";
 import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-refs.js";
+import { collectNameSites, declarationAt, termSubjects, USE_SITE_TYPES } from "./name-refs.js";
+import { newErrors, RenameRefused } from "./rename-check.js";
 
 // ---------------------------------------------------------------------------
 // DddRenameProvider — cross-reference renames (aggregate / value-object /
@@ -47,12 +51,85 @@ export class DddRenameProvider extends DefaultRenameProvider {
     params: RenameParams,
   ): Promise<WorkspaceEdit | undefined> {
     const target = this.targetAt(document, params.position);
-    const edit =
-      target && isRenameableMember(target)
-        ? this.renameMember(document, target, params.newName)
-        : await super.rename(document, params);
-    if (!target) return edit;
-    return this.renameDottedReferences(edit ?? { changes: {} }, target, params.newName);
+    if (!target) {
+      // Renaming just this token would cut it off from what it names.
+      const leaf = this.leafAt(document, params.position);
+      const use = leaf?.astNode;
+      // A glossary term no declaration carries is its own declaration.
+      const own = use && isLanguageTerm(use) && termSubjects(use).length === 0;
+      if (leaf && use && !own && USE_SITE_TYPES.has(use.$type))
+        throw new RenameRefused(leaf.text, params.newName, [
+          {
+            message: `'${leaf.text}' is bound by a construct this rename cannot follow; rename it and its uses by hand`,
+            line: leaf.range.start.line + 1,
+            uri: document.textDocument.uri,
+          },
+        ]);
+      return super.rename(document, params);
+    }
+    // Langium renames what stands under the cursor, so hand it the
+    // declaration's own name: the cursor may sit on a use.
+    const declName = this.nameProvider.getNameNode(target);
+    const atDeclaration =
+      declName && AstUtils.getDocument(target) === document
+        ? { ...params, position: declName.range.start }
+        : params;
+    const base = isRenameableMember(target)
+      ? this.renameMember(document, target, params.newName)
+      : await super.rename(document, atDeclaration);
+    const edit = this.renameDottedReferences(
+      this.renameNameSites(base ?? { changes: {} }, document, target, params.newName),
+      target,
+      params.newName,
+    );
+    await this.refuseIfBroken(document, edit, target, params.newName);
+    return edit;
+  }
+
+  /** The documents of the project `document` belongs to. */
+  private projectDocuments(document: LangiumDocument): LangiumDocument[] {
+    const root = document.parseResult.value as Model;
+    return [document, ...composedFor(root).map((m) => AstUtils.getDocument(m))];
+  }
+
+  /** Adds the sites the cross-reference index cannot see (`name-refs.ts`). */
+  private renameNameSites(
+    edit: WorkspaceEdit,
+    document: LangiumDocument,
+    target: AstNode,
+    newName: string,
+  ): WorkspaceEdit {
+    const changes = edit.changes ?? {};
+    for (const doc of this.projectDocuments(document)) {
+      const sites = collectNameSites(doc.parseResult.value, target, newName);
+      if (sites.length === 0) continue;
+      const uri = doc.textDocument.uri;
+      const mine = sites.map((s) => TextEdit.replace(s.cst.range, s.newText));
+      changes[uri] = dedupeEdits([...(changes[uri] ?? []), ...mine]);
+    }
+    return { ...edit, changes };
+  }
+
+  /** Refuses a rename whose result has an error the source does not, naming
+   *  each one: a site no resolver here can rewrite must not answer "done". */
+  private async refuseIfBroken(
+    document: LangiumDocument,
+    edit: WorkspaceEdit,
+    target: AstNode,
+    newName: string,
+  ): Promise<void> {
+    const before = this.projectDocuments(document).map((d) => ({
+      uri: d.textDocument.uri,
+      text: d.textDocument.getText(),
+    }));
+    const after = before.map(({ uri, text }) => {
+      const doc = TextDocument.create(uri, "ddd", 0, text);
+      return { uri, text: TextDocument.applyEdits(doc, edit.changes?.[uri] ?? []) };
+    });
+    const oldName = (target as { name?: unknown }).name;
+    if (typeof oldName !== "string") return;
+    const broken = await newErrors(before, after, oldName, newName);
+    if (broken.length > 0) throw new RenameRefused(oldName, newName, broken);
   }
 
   /** Rewrites, in every dotted reference to `target` or to a declaration
@@ -129,8 +206,8 @@ export class DddRenameProvider extends DefaultRenameProvider {
     const leaf = this.leafAt(document, position);
     if (!leaf) return undefined;
     const declared = this.references.findDeclarations(leaf)[0];
-    if (declared && declared.$type !== "MemberSuffix") return declared;
-    return memberDeclAt(leaf);
+    if (declared && !USE_SITE_TYPES.has(declared.$type)) return declared;
+    return memberDeclAt(leaf) ?? declarationAt(document.parseResult.value, leaf.offset, leaf.text);
   }
 }
 

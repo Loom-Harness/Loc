@@ -325,6 +325,40 @@ describe("ddd diff — baselines", SPAWNING, () => {
     expect(r.status).toBe(1);
   });
 
+  it("a derived index the chain does not have yet is compatible", () => {
+    const withFile = model(`${BASE_FIELDS}  scan: File?`)
+      .replace(
+        "storage pg { type: postgres }",
+        "storage pg { type: postgres }\n  storage up { type: localDisk }",
+      )
+      .replace(
+        "deployable api",
+        "resource fs { for: Sales, kind: objectStore, use: up }\n  deployable api",
+      )
+      .replace("dataSources: [st]", "dataSources: [st, fs]");
+    const dir = project({ "app.ddd": withFile });
+    expect(run(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
+    // The chain as a build without the index recorded it.
+    const recorded = fs
+      .readdirSync(path.join(dir, "migrations"), { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => path.join(dir, "migrations", f));
+    for (const f of recorded) {
+      const entry = JSON.parse(fs.readFileSync(f, "utf8"));
+      for (const t of entry.schema.tables)
+        t.indexes = t.indexes.filter((i: { using?: string }) => i.using === undefined);
+      fs.writeFileSync(f, JSON.stringify(entry, null, 2));
+    }
+    const r = run(["diff", "app.ddd", "--json"], dir);
+    const report = JSON.parse(r.stdout) as Report;
+    expect(report.migrations.map((m) => [m.class, m.steps.map((s) => s.op)])).toEqual([
+      ["compatible", ["addIndex"]],
+    ]);
+    expect(report.migrations[0]!.steps[0]!.sql).toContain('USING gin ("scan" jsonb_path_ops)');
+    expect(report.breaking).toBe(false);
+    expect(r.status).toBe(0);
+  });
+
   it("with no baseline at all it refuses (exit 2) rather than answer compatible", () => {
     const dir = project({ "app.ddd": model(BASE_FIELDS) });
     const r = run(["diff", "app.ddd"], dir);

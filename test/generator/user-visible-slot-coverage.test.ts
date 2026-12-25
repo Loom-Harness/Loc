@@ -71,6 +71,7 @@ import {
 } from "../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../src/util/user-visible-slots.js";
 import { forReferencePair } from "../_helpers/api-reads.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -201,7 +202,7 @@ const PROBES: readonly Probe[] = [
   { primitive: "Empty", body: `Empty { "SlotEmpty" }`, sentinels: { empty: "SlotEmpty" } },
   {
     primitive: "Anchor",
-    body: `Anchor { "SlotAnchor", to: "/x" }`,
+    body: `Anchor { "SlotAnchor", to: "#x" }`,
     sentinels: { anchor: "SlotAnchor" },
   },
   {
@@ -216,7 +217,7 @@ const PROBES: readonly Probe[] = [
   { primitive: "Badge", body: `Badge { "SlotBadge" }`, sentinels: { badge: "SlotBadge" } },
   {
     primitive: "Button",
-    body: `Button { "SlotButton", label: "SlotButtonAria", to: "/x" }`,
+    body: `Button { "SlotButton", label: "SlotButtonAria", to: "#x" }`,
     sentinels: { button: "SlotButton", buttonAria: "SlotButtonAria" },
   },
   {
@@ -345,8 +346,9 @@ const PROBES: readonly Probe[] = [
     // authors.  The grid path has its own per-slot test in the walker suite.
     primitive: "Column",
     body: `QueryView {
-      of: Shop.Product.all,
-      data: rows => Table { rows: rows, Column { "SlotColumnHeader", o => Text { o.name } } }
+      of: ShopApi.Product.all,
+      paged: true,
+      data: rows => Table { rows: rows.items, Column { "SlotColumnHeader", o => Text { o.name } } }
     }`,
     sentinels: { columnHeader: "SlotColumnHeader" },
   },
@@ -375,7 +377,8 @@ const TRANSLATION_WAIVERS: Readonly<Record<string, string>> = {
 
 /** Phoenix mounts its `ui:` on the elixir BACKEND deployable — there is no
  *  separate frontend host, so the two-deployable shape below doesn't apply. */
-const phoenixSystem = (t: Target, body: string, state: string): string => `
+const phoenixSystem = (t: Target, body: string, state: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -386,7 +389,6 @@ const phoenixSystem = (t: Target, body: string, state: string): string => `
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
-      api Shop: ShopApi
       page Home {
         route: "/"
         ${state}
@@ -397,12 +399,13 @@ const phoenixSystem = (t: Target, body: string, state: string): string => `
     resource catState { for: Cat, kind: state, use: loomDb }
     deployable phoenixApp {
       platform: elixir, contexts: [Cat], dataSources: [catState], serves: ShopApi,
-      design: "${t.pack}", ui: WebApp { Shop: phoenixApp }, port: 4000
+      design: "${t.pack}", ui: WebApp, port: 4000
     }
   }
-`;
+`);
 
-const system = (t: Target, body: string, state: string): string => `
+const system = (t: Target, body: string, state: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -414,7 +417,6 @@ const system = (t: Target, body: string, state: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       ${t.framework ? `framework: ${t.framework}` : ""}
-      api Shop: ShopApi
       page Home {
         route: "/"
         ${state}
@@ -426,11 +428,11 @@ const system = (t: Target, body: string, state: string): string => `
       platform: ${t.platform}
       ${t.pack ? `design: "${t.pack}"` : designClauseFor(t.platform)}
       targets: api
-      ui: WebApp { Shop: api }
+      ui: WebApp
       port: 3005
     }
   }
-`;
+`);
 
 /** The emitted page's SOURCE, with any co-located message catalog stripped.
  *

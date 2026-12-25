@@ -1,8 +1,9 @@
-// The label flow of a `mask unless` field: which masked members a value was
-// computed from.
+// The label flow of a hidden field: which `mask unless` and `secret` members a
+// value was computed from.
 //
-// A value's label is the set of masked members it carries, each with the
-// predicate a caller must satisfy to read it.  It flows through every operator
+// A value's label is the set of hidden members it carries, each with the
+// predicate a caller must satisfy to read it.  No caller satisfies a `secret`
+// one (`NOBODY`).  It flows through every operator
 // (`pay > 100` is as hidden as `pay`), through a `let`, and through a call: a
 // called body is entered with the caller's labels on its parameters, so its
 // result carries what the body reads of the row and what the arguments carried
@@ -21,20 +22,31 @@
 // compile until it says how a label passes through it.
 
 import type {
+  ApplyIR,
   DomainServiceOperationIR,
   ExprIR,
   FunctionIR,
   OperationIR,
   ParamIR,
+  ReturnTag,
   StmtIR,
   TypeIR,
+  ValueObjectIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { lineageInputs } from "../util/lineage-inputs.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { walkExprChildren } from "../util/walk.js";
 
 /** Masked member key → the predicate that reveals it, in first-read order. */
 export type Label = ReadonlyMap<string, ExprIR>;
+
+/** What reveals a `secret`: nothing does. */
+export const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
+/** True for the predicate no caller satisfies. */
+export const revealsToNobody = (pred: ExprIR): boolean =>
+  pred.kind === "literal" && pred.lit === "bool" && pred.value === "false";
 
 /** What an expression's names resolve against.  An `owner` is the entity a
  *  body belongs to or a value is typed as; undefined names the entity the
@@ -43,14 +55,18 @@ export interface FlowScope {
   /** The label of one member read off `owner`. */
   memberLabel: (owner: string | undefined, member: string) => Label;
   functionOf: (owner: string | undefined, name: string) => FunctionIR | undefined;
+  /** Set where `exposed(…)` hides nothing, in any body entered too: the asker
+   *  records that a value left, and a waiver accepts that it does. */
+  unwaived?: true;
 }
 
 /** What a routed body's names resolve against on top of that. */
 export interface BodyScope extends FlowScope {
   operationOf: (owner: string, name: string) => OperationIR | undefined;
   serviceOf: (service: string, op: string) => DomainServiceOperationIR | undefined;
+  valueObjectOf: (name: string) => ValueObjectIR | undefined;
   workflowFunctionOf: (workflow: string, name: string) => FunctionIR | undefined;
-  /** Every masked member inside `owner`, for an exit that takes it whole. */
+  /** Every hidden member inside `owner`, for an exit that takes it whole. */
   contentOf: (owner: string) => Label;
   /** Whether a result variant is a declared `error`. */
   isError: (tag: string) => boolean;
@@ -70,6 +86,11 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** The value is a whole row, `snapshot(row)`. */
+  snapshot?: true;
+  /** For an assignment, the hidden values among its recorded inputs
+   *  (`lineageInputs`), which the lineage of a `provenanced` field lists. */
+  named?: Label;
 }
 
 /** What a body does besides answering. */
@@ -92,7 +113,14 @@ export function entityNameOf(t: TypeIR | undefined): string | undefined {
   return cur?.kind === "entity" ? cur.name : undefined;
 }
 
-const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
+/** The record `t` names, an entity or a value object, through any optional. */
+function holderNameOf(t: TypeIR | undefined): string | undefined {
+  let cur = t;
+  while (cur?.kind === "optional") cur = cur.inner;
+  return cur?.kind === "entity" || cur?.kind === "valueobject" ? cur.name : undefined;
+}
+
+export const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
 
 /** The structural identity of an expression, source position aside. */
 export const exprKey = (e: ExprIR): string => JSON.stringify(e, withoutOrigin);
@@ -151,7 +179,7 @@ interface Frame {
   /** The predicates the present caller is known to satisfy here; undefined
    *  where the value is asked for whoever reads it later. */
   held?: ReadonlySet<string>;
-  /** Set inside a block that runs as another principal or in another org: a
+  /** Set inside a block that runs as another principal or in another tenant: a
    *  gate there says nothing of the caller. */
   judgesOther?: true;
   /** What the branches entered so far were decided by: whatever is written
@@ -162,6 +190,14 @@ interface Frame {
   sinks?: MaskSinks;
   /** The called body being read; undefined in the asked one. */
   at?: string;
+  /** Set where the label asked for is what the caller sent, which `exposed(…)`
+   *  says nothing about: it accepts that a value is read. */
+  callerSent?: true;
+  /** Set where `exposed(…)` hides nothing: an input of a lineage is recorded
+   *  whatever a waiver around it accepts. */
+  raw?: true;
+  /** Set on what a call hands to something outside the model. */
+  outside?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
   /** Told of the value an early `fail` in a workflow or handler body answers
@@ -180,14 +216,29 @@ const inBranch = (f: Frame, selects: Label): Frame =>
 /** Report a value written where somebody else reads it. */
 function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?: ExprIR): void {
   if (!f.sinks) return;
-  const carried = union(whole(v), taken ? contentTaken(taken, f) : NONE, f.decidedBy);
-  if (carried.size > 0) f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  const outside = to.exit === "resource" || to.exit === "remoteApi" || to.exit === "port";
+  const content = taken ? contentTaken(taken, f, outside) : NONE;
+  const carried = union(whole(v), content, f.decidedBy);
+  if (carried.size > 0 || (to.named?.size ?? 0) > 0) {
+    f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  }
 }
 
-/** The masks inside an entity handed over whole: no response serializer runs
- *  at an exit that takes one. */
-function contentTaken(e: ExprIR, f: Frame): Label {
-  if (e.kind === "paren") return e.exposed ? NONE : contentTaken(e.inner, f);
+/** The hidden values the lineage of an assigned expression would list: those of
+ *  each recorded input, a list or part with everything inside it. */
+function namedIn(e: ExprIR, f: Frame): Label {
+  const asked: Frame = { ...f, raw: true, sinks: undefined, echo: undefined };
+  return union(
+    ...lineageInputs(e).map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))),
+  );
+}
+
+/** What is hidden inside an entity handed over whole: no response serializer
+ *  runs at an exit that takes one.  A value object keeps its declaration, and
+ *  so its `secret` fields, inside the model; `outside` nothing reads it. */
+function contentTaken(e: ExprIR, f: Frame, outside = false): Label {
+  if (e.kind === "paren")
+    return e.exposed && !f.scope.unwaived ? NONE : contentTaken(e.inner, f, outside);
   if (e.kind === "this") return f.owner === undefined ? NONE : (f.body?.contentOf(f.owner) ?? NONE);
   let t: TypeIR | undefined =
     e.kind === "ref"
@@ -199,7 +250,9 @@ function contentTaken(e: ExprIR, f: Frame): Label {
           : undefined;
   while (t?.kind === "optional" || t?.kind === "array")
     t = t.kind === "optional" ? t.inner : t.element;
-  return t?.kind === "entity" ? (f.body?.contentOf(t.name) ?? NONE) : NONE;
+  return t?.kind === "entity" || (outside && t?.kind === "valueobject")
+    ? (f.body?.contentOf(t.name) ?? NONE)
+    : NONE;
 }
 
 /** The entity field an assignment path lands in: a member of the body's own
@@ -242,24 +295,31 @@ const hiddenFlow = (f: Frame, v: Flow): Flow => ({
     : {}),
 });
 
+/** The frame of an expression asked about on its own. */
+const alone = (scope: FlowScope): Frame => ({
+  scope,
+  owner: undefined,
+  locals: new Map(),
+  entered: new Set(),
+  decidedBy: NONE,
+  parts: new Map(),
+});
+
 /** The label of `e`, for whoever reads the value: every masked member it was
- *  computed from. */
+ *  computed from.  `accept` is told of each `exposed(…)` in it. */
 export function labelOf(
   e: ExprIR | undefined,
   scope: FlowScope,
-  locals: ReadonlyMap<string, Label> = new Map(),
+  accept?: MaskSinks["accept"],
 ): Label {
   if (!e) return NONE;
-  return whole(
-    flowOf(e, {
-      scope,
-      owner: undefined,
-      locals: new Map([...locals].map(([k, own]) => [k, { own }] as const)),
-      entered: new Set(),
-      decidedBy: NONE,
-      parts: new Map(),
-    }),
-  );
+  const sinks = accept ? { sinks: { accept, store: () => {} } } : {};
+  return whole(flowOf(e, { ...alone(scope), ...sinks }));
+}
+
+/** The label of what `fn` answers when it is called with clear arguments. */
+export function functionLabel(fn: FunctionIR, scope: FlowScope): Label {
+  return whole(callFunction(alone(scope), fn.name, undefined, fn, [], undefined));
 }
 
 // ── Calls ────────────────────────────────────────────────────────────────────
@@ -288,7 +348,16 @@ function enter(
   });
   const at = key.replace(/\(\)$/, "");
   const entered = new Set([...f.entered, key]);
-  return run({ ...f, owner, locals, entered, parts: new Map(), at });
+  return run({
+    ...f,
+    owner,
+    locals,
+    entered,
+    parts: new Map(),
+    at,
+    raw: undefined,
+    outside: undefined,
+  });
 }
 
 function callFunction(
@@ -348,13 +417,14 @@ type MatchIR = Extract<ExprIR, { kind: "match" }>;
 
 /** A value `match`.  `tags` names the declared variant of each arm, then of
  *  the `else`, where the answer is a union. */
-function matchFlow(e: MatchIR, f: Frame, tags: readonly (string | undefined)[] = []): Flow {
+function matchFlow(e: MatchIR, f: Frame, tags: readonly (ReturnTag | undefined)[] = []): Flow {
   const subject = e.subject ? flowOf(e.subject, f) : CLEAN;
   const count = e.arms.length + e.variantArms.length;
   const known = tags.length === count + (e.otherwise ? 1 : 0);
   const error = (i: number): boolean => {
     const tag = known ? tags[i] : undefined;
-    return tag !== undefined && f.body?.isError(tag) === true;
+    // A `match` in an arm answers successes only: an error is a `fail`.
+    return typeof tag === "string" && f.body?.isError(tag) === true;
   };
   const arms: Arm[] = [
     ...e.arms.map((a, i) => {
@@ -409,10 +479,10 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         return { own: hidden(f, f.scope.memberLabel(f.owner, e.member)) };
       }
       const receiver = flowOf(e.receiver, f);
-      const field = receiver.fields?.get(e.member);
-      if (field) return plus(field, receiver.own);
-      const owner = entityNameOf(e.receiverType);
+      const owner = holderNameOf(e.receiverType);
       const read = owner === undefined ? NONE : f.scope.memberLabel(owner, e.member);
+      const field = receiver.fields?.get(e.member);
+      if (field) return plus(field, union(hidden(f, read), receiver.own));
       return { own: union(hidden(f, read), whole(receiver)) };
     }
     case "method-call": {
@@ -428,7 +498,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           ? plus(receiver, by)
           : { own: union(whole(receiver), by) };
       }
-      const owner = e.receiver.kind === "this" ? f.owner : entityNameOf(e.receiverType);
+      const owner = e.receiver.kind === "this" ? f.owner : holderNameOf(e.receiverType);
       if (e.receiver.kind !== "this" && owner === undefined) {
         return { own: union(whole(receiver), mixed(args).own) };
       }
@@ -440,7 +510,9 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(result, whole(receiver));
     }
     case "call": {
-      const args = e.args.map((a) => flowOf(a, f));
+      const leaves =
+        e.callKind === "resource-op" || e.callKind === "remote-api-op" || e.callKind === "port-op";
+      const args = e.args.map((a) => flowOf(a, leaves ? { ...f, outside: true } : f));
       switch (e.callKind) {
         case "function":
           return callFunction(
@@ -474,16 +546,26 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           );
         }
         case "value-object-ctor": {
+          const vo = f.body?.valueObjectOf(e.name);
+          if (vo) echoValueObject(vo, args, e.argNames, f);
           const names = e.argNames;
           if (!names || names.length < args.length || names.some((n) => n === undefined)) {
             return mixed(args);
           }
-          return { own: NONE, fields: new Map(args.map((a, i) => [names[i]!, a] as const)) };
+          // A value object's `secret` field hides what is put into it.
+          const hides = (name: string): boolean =>
+            !f.raw && vo?.fields.find((x) => x.name === name)?.access === "secret";
+          return {
+            own: NONE,
+            fields: new Map(args.map((a, i) => [names[i]!, hides(names[i]!) ? CLEAN : a] as const)),
+          };
         }
         case "free": {
-          // `snapshot(row)` takes the row whole.
+          // `snapshot(row)` takes the row's response record, unredacted.  The
+          // record has no field nobody reads.
           const row = e.stdlibSnapshot?.aggregate;
-          const content = row === undefined ? NONE : (f.body?.contentOf(row) ?? NONE);
+          const inside = row === undefined ? NONE : (f.body?.contentOf(row) ?? NONE);
+          const content = new Map([...inside].filter(([, p]) => !revealsToNobody(p)));
           return plus(mixed(args), hidden(f, content));
         }
         // What these answer is not declared in the model: at least their
@@ -538,8 +620,8 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(flowOf(e.left, f), flowOf(e.fallback, f)), whole(flowOf(e.left, f)));
     case "paren": {
       const inner = flowOf(e.inner, f);
-      if (!e.exposed) return inner;
-      f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f)));
+      if (!e.exposed || f.callerSent || f.raw || f.scope.unwaived) return inner;
+      f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f, f.outside)));
       return CLEAN;
     }
     case "new":
@@ -627,6 +709,35 @@ function echoRule(s: Extract<StmtIR, { kind: "precondition" }>, f: Frame): void 
   }
 }
 
+/** The same for a value object built from labelled arguments: its constructor
+ *  checks its rules. */
+function echoValueObject(
+  vo: ValueObjectIR,
+  args: readonly Flow[],
+  argNames: ArgNames,
+  f: Frame,
+): void {
+  if (!f.echo) return;
+  const carried = new Map(
+    vo.fields.map((field, i) => {
+      const named = argNames?.indexOf(field.name) ?? -1;
+      return [field.name, whole(args[named >= 0 ? named : i] ?? CLEAN)] as const;
+    }),
+  );
+  const scope: FlowScope = {
+    memberLabel: (_, member) =>
+      carried.get(member) ?? labelOf(vo.derived.find((d) => d.name === member)?.expr, scope),
+    functionOf: (_, name) => vo.functions.find((fn) => fn.name === name),
+  };
+  for (const rule of vo.invariants) {
+    if (rule.message === undefined) continue;
+    for (const { ref } of ruleParamRefs(rule)) {
+      const read = labelOf(ref, scope);
+      if (read.size > 0) f.echo(read);
+    }
+  }
+}
+
 /** What a statement block returns. */
 function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
   let f = outer;
@@ -696,7 +807,11 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "assign":
       case "add":
       case "remove":
-        store(f, { exit: "field", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
+        store(
+          f,
+          { exit: "field", ...landsIn(f, s.target.segments), named: namedIn(s.value, f) },
+          flowOf(s.value, f),
+        );
         break;
       case "emit":
         for (const x of s.fields) {
@@ -706,7 +821,10 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         break;
       case "append":
         for (const x of s.args) {
-          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
+          const whole =
+            x.value.kind === "call" && x.value.callKind === "free" && x.value.stdlibSnapshot;
+          const to = { exit: "newRow", owner: s.aggName, field: x.name } as const;
+          store(f, whole ? { ...to, snapshot: true } : to, flowOf(x.value, f));
         }
         break;
       default: {
@@ -810,7 +928,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         afterWorkflow(s.elseBody ?? [], inner);
         break;
       }
-      case "with-org":
+      case "with-tenant":
       case "with-user":
         afterWorkflow(s.body, { ...f, judgesOther: true });
         break;
@@ -847,8 +965,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
 export interface AnswerFlow {
   /** Carried by the result. */
   result: Label;
-  /** Carried by an argument a called operation's rule names in the `params`
-   *  of its refusal. */
+  /** Carried by an argument the rule of a called operation, or of a value
+   *  object built here, names in the `params` of its refusal. */
   echoed: Label;
 }
 
@@ -889,7 +1007,7 @@ export function workflowAnswer(
   unit: {
     statements: readonly WorkflowStmtIR[];
     returnValue?: ExprIR;
-    returnTags?: readonly string[];
+    returnTags?: readonly ReturnTag[];
   },
   scope: BodyScope,
 ): AnswerFlow {
@@ -932,4 +1050,67 @@ export function followStores(
   if ("expr" in body) return whole(flowOf(body.expr, f));
   const after = afterWorkflow(body.workflow, f);
   return body.answers ? whole(flowOf(body.answers, after)) : NONE;
+}
+
+// ── What the caller sent ─────────────────────────────────────────────────────
+
+/** A field of an entity. */
+export interface FieldRef {
+  owner: string;
+  field: string;
+}
+
+/** The label of a value the caller sent. */
+const SENT: Label = new Map([["caller", { kind: "literal", lit: "bool", value: "true" }]]);
+
+/** The fields of the row that `op`, of `owner`, writes something its caller
+ *  sent into, in the order it reaches them.  An event `appliers` fold carries
+ *  the value on to the state the fold writes. */
+export function callerWrites(
+  op: OperationIR,
+  owner: string,
+  appliers: readonly ApplyIR[],
+  names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf">,
+): FieldRef[] {
+  const written: FieldRef[] = [];
+  const raised = new Map<string, Map<string, Flow>>();
+  const key = (o: string | undefined, field: string): string => partMemberKey(o ?? owner, field);
+  const scope: BodyScope = {
+    ...names,
+    // A field written earlier in the body answers what was written.
+    memberLabel: (o, member) =>
+      written.some((w) => key(w.owner, w.field) === key(o, member)) ? SENT : NONE,
+    serviceOf: () => undefined,
+    valueObjectOf: () => undefined,
+    workflowFunctionOf: () => undefined,
+    contentOf: () => NONE,
+    isError: () => false,
+  };
+  const f: Frame = {
+    scope,
+    body: scope,
+    owner,
+    locals: new Map(op.params.map((p) => [p.name, { own: SENT }] as const)),
+    entered: new Set([`${owner}.${op.name}()`]),
+    decidedBy: NONE,
+    parts: new Map(),
+    callerSent: true,
+    sinks: {
+      accept: () => {},
+      store(s) {
+        if (s.field === undefined || s.carried.size === 0) return;
+        if (s.exit === "field") written.push({ owner: s.owner, field: s.field });
+        if (s.exit !== "event") return;
+        const fields = raised.get(s.owner) ?? new Map<string, Flow>();
+        raised.set(s.owner, fields.set(s.field, { own: SENT }));
+      },
+    },
+  };
+  blockFlow(op.statements, f);
+  for (const a of appliers) {
+    const fields = raised.get(a.event);
+    if (fields)
+      blockFlow(a.statements, { ...f, locals: new Map([[a.param, { own: NONE, fields }]]) });
+  }
+  return written;
 }

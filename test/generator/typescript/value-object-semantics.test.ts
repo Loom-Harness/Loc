@@ -32,7 +32,7 @@ system PS {
         note: string?
         invariant title.length > 0
       }
-      aggregate Ad has crud {
+      aggregate Ad is optimisticallyConcurrent, has crud {
         code: string
         listing: Listing
       }

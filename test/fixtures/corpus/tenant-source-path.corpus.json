@@ -1,5 +1,5 @@
 {
-  "title": "`tenant: path` — the leading path segment names the org (no home org): a member enters it, a non-member is refused, and the tenant floor reads the named org",
+  "title": "`tenant: path` — the leading path segment names the tenant (no home tenant): a member enters it, a non-member is refused, and the tenant floor reads the named tenant",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -33,10 +33,19 @@
       "route:GET /api/members": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll"
+      "route:GET /api/me/memberships": "autoFindAll",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -70,12 +79,14 @@
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {
-      "n": 3,
-      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 5,
+      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null ||` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write",
+      "issue": "#8478"
     },
     "unknown{no-rule}": {
       "n": 4,

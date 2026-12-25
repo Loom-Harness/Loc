@@ -19,17 +19,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repo = path.resolve(__dirname, "../..");
 const src = path.join(repo, "src");
-
-function tsFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) return tsFiles(p);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [p] : [];
-  });
-}
 
 const rel = (p: string) => path.relative(repo, p).split(path.sep).join("/");
 
@@ -50,7 +43,7 @@ const PLAN = "src/ir/plan/server-default.ts";
 /** The reference backend's request doors: each binds a create request. */
 const REFERENCE_DOORS = [
   "src/platform/hono/shared/routes-builder.ts",
-  "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
 ];
 
 /** The readers of the bare predicate, each asking it something other than
@@ -59,27 +52,16 @@ const REFERENCE_DOORS = [
 const PREDICATE_READERS = [
   "src/generator/_frontend/client-prefill.ts",
   "src/generator/_frontend/server-default.ts",
-  "src/generator/dotnet/cqrs/controller.ts",
-  "src/generator/dotnet/emit/entity.ts",
-  "src/generator/dotnet/emit/tests.ts",
-  "src/generator/dotnet/wire-default.ts",
-  "src/generator/elixir/vanilla/api-emit.ts",
-  "src/generator/elixir/vanilla/changeset-emit.ts",
-  "src/generator/java/emit/entity.ts",
-  "src/generator/java/emit/service.ts",
-  "src/generator/java/emit/tests.ts",
-  "src/generator/java/explicit-handlers-emit.ts",
-  "src/generator/python/emit/aggregate.ts",
-  "src/generator/python/routes-builder.ts",
   "src/generator/typescript/emit/aggregate.ts",
+  "src/ir/plan/projection-fold.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 
 describe("server-sourced default census", () => {
-  const all = tsFiles(src).map(rel);
+  const all = liveSourceFiles(src).map(rel);
 
   it("the predicate is defined once, in the plan", () => {
-    expectReach("source files", all.length, 1500);
+    expectReach("source files", all.length, 1360);
     expect(filesMatching(/\bfunction\s+isServerSourcedDefault\b/, all)).toEqual([PLAN]);
   });
 

@@ -135,7 +135,7 @@ it("the emitted node snapshot line names the leaf behind the convert", async () 
 system ProvSys {
   subdomain Ordering {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         subtotal: decimal
         factor: decimal
@@ -156,7 +156,7 @@ system ProvSys {
 }`);
   const domain = [...files].find(([p]) => /ordering\/order\.ts$/.test(p))?.[1] ?? "";
   expect(domain, "no Order domain class emitted").not.toBe("");
-  const snapshot = domain.split("\n").find((l) => /const __prov_\d+ = \[/.test(l)) ?? "";
+  const snapshot = domain.split("\n").find((l) => /const ruleInputs\d* = \[/.test(l)) ?? "";
   expect(snapshot, "no provenance snapshot line emitted").not.toBe("");
   expect(snapshot, "the leaf behind `money(...)` is missing from the lineage").toContain(
     'path: "subtotal"',

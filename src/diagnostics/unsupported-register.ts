@@ -120,8 +120,19 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/observe-checks.ts#validateObservers",
     what:
       "an `observe` member on an aggregate a `persistence: mikroorm` node deployable hosts: the " +
-      "observer step renders in the drizzle repository's save and delete only",
+      "observer step renders in the drizzle repository's save and delete only.  A context with a " +
+      "read observer (`is readAudited`, `is disclosureAudited`) is refused there too " +
+      "(`read-observe-checks.ts`): a read is recorded through the drizzle repositories only",
     mission: "#7261",
+  },
+  {
+    code: "loom.disclosure-dead-letter-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/read-observe-checks.ts#validateDisclosures",
+    what:
+      "a disclosure-audited context that opens its dead letters while a parked event holds a " +
+      "`sensitive(…)` field: a read of a dead letter's `payload` is not recorded",
+    mission: "#8376",
   },
   {
     code: "loom.datasource-several-databases-unsupported",
@@ -141,25 +152,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "command outbox.  A send to another deployable is refused for good (ruling 783: ask " +
       "through the api, tell through events) and its text says so",
     mission: "#6232",
-  },
-  {
-    code: "loom.ui-multi-backend-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/ui-backend-binding-checks.ts#validateUiBackendBindings",
-    what:
-      "a `ui` may declare several api parameters and bind each to a DIFFERENT backend " +
-      "(`ui: U { O: apiOne, T: apiTwo }`), and the model layer accepts it — but a frontend is " +
-      "generated against the ONE backend in `targets:`: enrichment copies only that backend's " +
-      "`contextNames` onto the frontend, and the emitted client reads a single `API_BASE_URL`.  " +
-      "So the second handle's api module was never written while its page still imported one " +
-      "(`TS2307`), and every request that did go out went to the `targets:` backend, which does " +
-      "not serve that contract.  Refused rather than emitted half-wired.  The drain is per-handle " +
-      "api clients + a base URL per handle (`VITE_API_BASE_URL_<HANDLE>`), which touches the " +
-      "shared `api/*.hbs` client/config templates, the four JSX frontends' api-module builders and " +
-      "`composeService`; the frontend context set must also union each bound source deployable's " +
-      "contexts (`enrichDeployables`), which is a two-line change already proven to make the " +
-      "two-backend fixture typecheck",
-    mission: "#3333",
   },
   {
     code: "loom.elixir-match-stmt-unsupported",
@@ -220,14 +212,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "emitted yet.",
     mission: "#4804",
     verified: false,
-  },
-  {
-    code: "loom.audited-backend-unsupported",
-    kind: "seam",
-    site: "src/ir/validate/checks/storage-inheritance-checks.ts#validateAuditedOperationSupport",
-    what:
-      "audit-record emission (`operation … audited`, `audited create|destroy`) ships on every " +
-      "backend — fires only when no backend deployable hosts the context",
   },
   {
     code: "loom.auth-ui-unsupported-framework",
@@ -474,7 +458,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`GlobalKey<ScaffoldMessengerState>` installed on MaterialApp, the same shape " +
       "`navigate(…)` has used since Wave C1 packet 1e-ii, emitted use-driven off one marker so " +
       "a non-toasting app stays byte-identical.  A realtime handler's toast is IN the widget " +
-      "tree (`LoomRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
+      "tree (`AppRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
       "shapes emitted a `// TODO(flutter full-parity)` comment into the Dart before Wave C1 " +
       "1d-ii — the action was wired and silently did nothing." +
       "  Flutter is frozen, so the limit stands with no owning work while it is.",
@@ -620,7 +604,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "The six `walkBody` targets declare `renderFilteredRows` + `renderFilterInput`, and wave " +
       "HEEx's `renderTable` override renders the same pair — the bound " +
       '`<.input type="search">` (same `data-testid="table-filter"` the React seam uses) plus ' +
-      "`LoomTable.filter_rows/2` around the bound rows, which walks every row value " +
+      "`DataTable.filter_rows/2` around the bound rows, which walks every row value " +
       "case-insensitively exactly as React's `Object.values(row)` filter does.  No server-side " +
       "`list/4` filter param was needed: the client leg filters the bound list, and a " +
       "SERVER-paged table's filter is refused by the sibling code " +
@@ -806,17 +790,24 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/language/validators/callable-sites.ts#checkDroppedParamDefaults",
     what:
       "a parameter default on a `domainService` operation, `commandHandler`, " +
-      "`queryHandler` or `function` — those lowerers pass `defaults: false`, so the default " +
+      "`queryHandler`, `function` or `projection` — those lowerers pass `defaults: false`, so the default " +
       "would be silently dropped and every generated signature would still require the " +
       "argument.  Lifting it is a capability change on every target, not a fix at one site",
     mission: "#7259",
     verified: true,
   },
   {
+    code: "loom.tenancy-registry-event-sourced-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/tenancy-checks.ts#validateTenancy",
+    what: "the tenancy registry is stored as state: an event-stream read applies no tenant self-scope, so an event-sourced registry is refused until one has a use",
+    verified: true,
+  },
+  {
     code: "loom.tenancy-registry-remote-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",
-    what: "a header or path `tenant:` source resolves the org only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
+    what: "a header or path `tenant:` source resolves the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
     mission: "#7552",
     verified: true,
   },

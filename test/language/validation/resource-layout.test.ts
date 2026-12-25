@@ -146,7 +146,7 @@ describe("the aggregate-header spellings were removed", () => {
 
   it("a bare `shape:` on a binding names the per-aggregate map", async () => {
     const src = `
-      system S { subdomain M { context C { aggregate Cart { name: string } } }
+      system S { subdomain M { context C { aggregate Cart is optimisticallyConcurrent { name: string } } }
       storage pg { type: postgres }
       resource cState { for: C, kind: state, use: pg, shape: document }
       }

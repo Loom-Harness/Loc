@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { startIssuer } from "../../src/cli/conform/issuer.js";
 import { mintSuiteTokens } from "../../src/cli/conform/suite.js";
@@ -5,6 +6,7 @@ import { backendProbeSets } from "../../src/conformance/model.js";
 import { e2ePrincipalKey, e2ePrincipals } from "../../src/ir/plan/test-principal.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // `ddd conform --suite`: one token per `as { … }` principal the model's
 // backend `test e2e` blocks declare (ruling 906), found by the suite through
@@ -17,8 +19,8 @@ system H {
   subdomain S {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org { name: string }
-      aggregate Ticket is tenantOwned has crud { title: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud { title: string }
     }
   }
   api A has routes(of: S)
@@ -27,12 +29,12 @@ system H {
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 
   test e2e "a clerk" against d as { role: "clerk" } {
-    let t = api.tickets.create({ title: "a" })
+    let t = A.createTicket(title: "a")
     as { role: "agent", roles: ["x", "y"] }
-    let r = api.tickets.getById(t)
+    let r = A.getTicketById(id: t.id)
   }
   test e2e "a clerk again" against d as { role: "clerk" } {
-    let t = api.tickets.create({ title: "b" })
+    let t = A.createTicket(title: "b")
   }
 }`;
 
@@ -42,13 +44,24 @@ const payload = (jwt: string): Record<string, unknown> =>
 describe("conform --suite: principals", () => {
   it("collects each distinct principal once, by its claims", async () => {
     const loom = await buildLoomModel(withPlurals(SRC));
-    const keys = [...e2ePrincipals(loom.systems[0]!).keys()];
+    const keys = [...e2ePrincipals(theSystem(loom)).keys()];
     expect(keys).toEqual([`{"role":"clerk"}`, `{"role":"agent","roles":["x","y"]}`]);
+  });
+
+  it("leaves a member's role off the token: the suite seats the member instead", async () => {
+    const source = await readFile(
+      new URL("../fixtures/corpus/test-members.ddd", import.meta.url),
+      "utf8",
+    );
+    const loom = await buildLoomModel(source.replaceAll("__PLATFORM__", "node"));
+    const keys = [...e2ePrincipals(theSystem(loom)).keys()];
+    expect(keys).toContain(`{"id":"cleo","tenantId":"acme"}`);
+    expect(keys.filter((k) => k.includes("role"))).toEqual([]);
   });
 
   it("mints a token carrying the declared claims over the default identity", async () => {
     const loom = await buildLoomModel(withPlurals(SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const { set } = backendProbeSets(sys)[0]!;
     const issuer = await startIssuer({ clientId: "c" });
     try {
@@ -74,7 +87,7 @@ describe("conform --suite: principals", () => {
     const loom = await buildLoomModel(withPlurals(SRC));
     const files = await generateSystemFiles(withPlurals(SRC));
     const f = [...files.entries()].find(([p]) => p.endsWith(".e2e.test.ts"))![1];
-    const fn = /function __principalToken[\s\S]*?\n}\n/
+    const fn = /function principalToken[\s\S]*?\n}\n/
       .exec(f)![0]
       .replace("(p: Record<string, unknown>): string", "(p)")
       .replace("as Record<string, string>", "")
@@ -83,9 +96,9 @@ describe("conform --suite: principals", () => {
     // minted and no realm user is listed here.
     const run = new Function(
       "process",
-      `const __principalTokens = {}; const __DEV_IDP_USERS = []; ${fn}; return __principalToken;`,
+      `const principalTokens = {}; const DEV_IDP_USERS = []; ${fn}; return principalToken;`,
     ) as (p: unknown) => (claims: Record<string, unknown>) => string;
-    for (const [key, p] of e2ePrincipals(loom.systems[0]!)) {
+    for (const [key, p] of e2ePrincipals(theSystem(loom))) {
       const claims = Object.fromEntries(p.claims.map((c) => [c.name, c.value]));
       const tokenFor = run({ env: { E2E_PRINCIPAL_TOKENS: JSON.stringify({ [key]: "T" }) } });
       expect(tokenFor(claims)).toBe("T");
@@ -105,7 +118,7 @@ describe("conform --suite: running the suite", () => {
     const { runSuite } = await import("../../src/cli/conform/suite.js");
     const { withSuite, renderGateReport } = await import("../../src/conformance/gate.js");
     const loom = await buildLoomModel(withPlurals(SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const { set } = backendProbeSets(sys)[0]!;
     // The server answers with the role claim of the bearer token it was sent.
     const server = createServer((req, res) => {
@@ -124,9 +137,11 @@ describe("conform --suite: running the suite", () => {
 const tokens = JSON.parse(process.env.E2E_PRINCIPAL_TOKENS ?? "{}");
 const ask = async (jwt?: string) =>
   (await fetch(process.env.E2E_D_BASE!, { headers: jwt ? { authorization: "Bearer " + jwt } : {} })).text();
-it("clerk", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("clerk"));
-it("env principal", async () => expect(await ask(process.env.E2E_BEARER_TOKEN)).toBe("role"));
-it("wrong", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agent"));
+it("clerk against d", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("clerk"));
+it("env principal against d", async () => expect(await ask(process.env.E2E_BEARER_TOKEN)).toBe("role"));
+it("wrong against d", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agent"));
+// Another deployable's block: this server can't answer it, so it doesn't run.
+it("clerk against other", async () => expect(await ask()).toBe("other"));
 `,
     );
     const issuer = await startIssuer({ clientId: "c" });
@@ -141,9 +156,9 @@ it("wrong", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agen
       });
       expect(suite.error).toBeUndefined();
       expect(suite.tests.map((t) => `${t.name}:${t.verdict}`).sort()).toEqual([
-        "clerk:pass",
-        "env principal:pass",
-        "wrong:fail",
+        "clerk against d:pass",
+        "env principal against d:pass",
+        "wrong against d:fail",
       ]);
       const folded = withSuite(
         {
@@ -166,7 +181,7 @@ it("wrong", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agen
       );
       expect(folded.verdict).toBe("fail");
       const text = renderGateReport(folded);
-      expect(text).toContain("FAIL suite wrong");
+      expect(text).toContain("FAIL suite wrong against d");
       expect(text).toContain(`minted {"role":"clerk"}`);
     } finally {
       await issuer.stop();

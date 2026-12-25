@@ -28,9 +28,9 @@ function run(args: string[]): { stdout: string; stderr: string; status: number }
 /** One query-filtered column (`status`, via the `Held` criterion) with no
  *  covering index — exactly one `loom.index-suggestion`, nothing else. */
 const ONE_ADVISORY = `system S {
-  context C {
+  context C has handlers {
     enum St { Held, Released }
-    aggregate Dep has crud { amount: int
+    aggregate Dep is optimisticallyConcurrent, has crud { amount: int
       status: St }
     criterion Held of Dep = status == St.Held
     retrieval HeldDeps of Dep { where Held }

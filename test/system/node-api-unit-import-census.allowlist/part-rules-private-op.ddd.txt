@@ -1,0 +1,3 @@
+part-rules-private-op.ddd d/billing-api/invoice.routes.ts repository billing/invoice.repository
+part-rules-private-op.ddd d/billing-api/routes.ts host-schema host/schema
+part-rules-private-op.ddd d/billing-api/routes.ts repository billing/invoice.repository

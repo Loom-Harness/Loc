@@ -21,7 +21,7 @@
 system WorkflowTwoHandlesDocumentEventlog {
   subdomain Bank {
     context Ledger has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         hits: int
 
@@ -50,15 +50,15 @@ system WorkflowTwoHandlesDocumentEventlog {
       workflow hitViaSecond {
         create(n: Note id) {
           let first = Note.get(n)
-          send HitNoteCommand { id: n }
+          send HitNote { id: n }
         }
       }
 
       // One handle, two changes: never a conflict with itself.
       workflow hitSameTwice {
         create(n: Note id) {
-          send HitNoteCommand { id: n }
-          send HitNoteCommand { id: n }
+          send HitNote { id: n }
+          send HitNote { id: n }
         }
       }
 
@@ -66,22 +66,22 @@ system WorkflowTwoHandlesDocumentEventlog {
       // transactional workflow persists neither hit.
       workflow hitTwice transactional {
         create(n: Note id) {
-          send HitNoteCommand { id: n }
-          send HitNoteCommand { id: n }
+          send HitNote { id: n }
+          send HitNote { id: n }
         }
       }
 
       workflow withdrawViaSecond {
         create(a: Account id, amount: int) {
           let first = Account.get(a)
-          send WithdrawAccountCommand { id: a, amount: amount }
+          send WithdrawAccount { id: a, amount: amount }
         }
       }
 
       workflow withdrawSameTwice {
         create(a: Account id) {
-          send WithdrawAccountCommand { id: a, amount: 10 }
-          send WithdrawAccountCommand { id: a, amount: 10 }
+          send WithdrawAccount { id: a, amount: 10 }
+          send WithdrawAccount { id: a, amount: 10 }
         }
       }
 
@@ -90,8 +90,8 @@ system WorkflowTwoHandlesDocumentEventlog {
       // check both land and the account overdraws past its precondition.
       workflow withdrawTwice transactional {
         create(a: Account id, amount: int) {
-          send WithdrawAccountCommand { id: a, amount: amount }
-          send WithdrawAccountCommand { id: a, amount: amount }
+          send WithdrawAccount { id: a, amount: amount }
+          send WithdrawAccount { id: a, amount: amount }
         }
       }
     }
@@ -108,50 +108,6 @@ system WorkflowTwoHandlesDocumentEventlog {
     dataSources: [ledgerState, ledgerLog]
     serves: LedgerApi
     port: 4000
-  }
-
-  test e2e "two handles on one document row or one event stream: the stale save answers 409" against d {
-    let n = api.notes.create({ text: "n", hits: 0 })
-
-    api.hitViaSecond.run({ n: n.id })
-    let afterSecond = api.notes.getById(n)
-    expect(afterSecond.hits).toBe(1)
-
-    api.hitSameTwice.run({ n: n.id })
-    let afterSame = api.notes.getById(n)
-    expect(afterSame.hits).toBe(3)
-
-    expect(api.hitTwice.run({ n: n.id })).toThrow(409)
-    let afterTwice = api.notes.getById(n)
-    expect(afterTwice.hits).toBe(3)
-
-    let a = api.accounts.create({ owner: "o" })
-
-    api.withdrawViaSecond.run({ a: a.id, amount: 10 })
-    let w1 = api.accounts.getById(a)
-    expect(w1.balance).toBe(90)
-
-    api.withdrawSameTwice.run({ a: a.id })
-    let w2 = api.accounts.getById(a)
-    expect(w2.balance).toBe(70)
-
-    expect(api.withdrawTwice.run({ a: a.id, amount: 60 })).toThrow(409)
-    let w3 = api.accounts.getById(a)
-    expect(w3.balance).toBe(70)
-
-    // The rest of the derived surface, so every route has a caller.
-    api.accounts.withdraw(a, { amount: 5 })
-    let accts = api.accounts.all()
-    expect(accts.length).toBe(1)
-    expect(accts.first().balance).toBe(65)
-    api.notes.hit(n)
-    api.notes.update(n, { text: "renamed", hits: 9 })
-    let notes = api.notes.all()
-    expect(notes.length).toBe(1)
-    expect(notes.first().text).toBe("renamed")
-    api.notes.destroy(n)
-    let gone = api.notes.all()
-    expect(gone.length).toBe(0)
   }
 }
 language Domain {

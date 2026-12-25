@@ -58,15 +58,15 @@ const SYSTEM = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { total: int }
     }
   }
   api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable ordersApi { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }
-  ui web { api ordersApi: OrdersApi }
-  deployable webApp { platform: web design: mantine ui: web { ordersApi: ordersApi } targets: ordersApi port: 3000 }
+  ui web { }
+  deployable webApp { platform: web design: mantine ui: web targets: ordersApi port: 3000 }
 }`;
 
 // ---------------------------------------------------------------------------
@@ -200,7 +200,7 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     // not there.
     const files = await filesFor(`
 system Static {
-  subdomain S { context C has handlers { aggregate A has crud { n: int } } }
+  subdomain S { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { n: int } } }
   api Api has routes(of: S)
 }`);
     expect(files.has("docker-compose.obs.yml")).toBe(false);

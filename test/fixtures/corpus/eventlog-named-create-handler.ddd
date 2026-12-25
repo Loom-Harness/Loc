@@ -1,7 +1,7 @@
 // A scaffolded create handler of an event-sourced aggregate's NAMED create
 // calls that create by its name:
 //
-//   commandHandler OpenAccount(cmd: OpenAccountCommand): Account id {
+//   commandHandler OpenAccount(cmd: OpenAccount): Account id {
 //     let o = Account.open(owner: cmd.owner, opening: cmd.opening)
 //     return o.id
 //   }
@@ -40,14 +40,14 @@ system EventLogNamedCreate {
   }
 
   test e2e "a scaffolded handler of a named create runs that create" against d {
-    let a = api.accounts.openAccount({ owner: "alice", opening: 40 })
-    let read = api.accounts.getById(a)
+    let a = LedgerApi.openAccount(owner: "alice", opening: 40)
+    let read = LedgerApi.getAccountById(id: a.id)
     expect(read.owner).toBe("alice")
     expect(read.balance).toBe(40)
-    api.accounts.deposit(a, { amount: 2 })
-    expect(api.accounts.getById(a).balance).toBe(42)
-    expect(api.accounts.openAccount({ owner: "bob", opening: -1 })).toThrow(422)
-    expect(api.accounts.all().length).toBe(1)
+    LedgerApi.depositAccount(id: a.id, amount: 2)
+    expect(LedgerApi.getAccountById(id: a.id).balance).toBe(42)
+    expect(LedgerApi.openAccount(owner: "bob", opening: -1)).toThrow(422)
+    expect(LedgerApi.listAccounts().length).toBe(1)
   }
 }
 

@@ -46,7 +46,7 @@ system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
       }
@@ -68,21 +68,19 @@ system Tenancy {
 }`;
 
 describe("typescript generator — reified criteria principal binding (DEBT-24)", () => {
-  it("binds currentUser through requireCurrentUser() in the criterion fn", async () => {
+  it("reads currentUser off the caller the criterion fn is given", async () => {
     const files = await generateSystemFiles(withPlurals(PRINCIPAL_SYS));
     const repo = [...files.entries()].find(([k]) =>
       k.endsWith("/ledger/account.repository.ts"),
     )?.[1];
     expect(repo).toBeDefined();
-    // The module-level fn binds the ambient principal — no unbound `currentUser`.
+    // The module-level fn takes the caller — no unbound `currentUser`.
     expect(repo!).toMatch(
-      /const myTenantCriterion = \(\) => eq\(schema\.accounts\.tenantId, requireCurrentUser\(\)\.tenantId\);/,
+      /const myTenantCriterion = \(caller: [^)]*\) => eq\(schema\.accounts\.tenantId, userOf\(caller\)\.tenantId\);/,
     );
     expect(repo!).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\.tenantId\)/);
     // The accessor is imported, and both the find and the retrieval consume the fn.
-    expect(repo!).toMatch(
-      /import \{ requireCurrentUser \} from "\.\.\/platform\/auth\/middleware";/,
-    );
-    expect(repo!).toMatch(/\.where\(myTenantCriterion\(\)\)/);
+    expect(repo!).toMatch(/\buserOf\b[^}]*\} from "\.\.\/platform\/auth\/callers";/);
+    expect(repo!).toMatch(/\.where\(myTenantCriterion\(this\.work\.caller\)\)/);
   });
 });

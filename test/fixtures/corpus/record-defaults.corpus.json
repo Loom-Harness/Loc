@@ -1,0 +1,52 @@
+{
+  "title": "a construction that leaves a field out holds its declared default (value object, part, payload, command); an omitted optional command field reads as null",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "note": "node only: a frozen backend cannot read a field a constructed command leaves out; the declared defaults hold on python and elixir too",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8290",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "frozen target: a constructed command is an anonymous type without the fields left out, so reading one does not compile (CS1061)"
+      },
+      "dapper": {
+        "issue": "#8290",
+        "expect": "error",
+        "match": "dotnet build",
+        "reason": "frozen target: a constructed command is an anonymous type without the fields left out, so reading one does not compile (CS1061)"
+      },
+      "java": {
+        "issue": "#8290",
+        "expect": "error",
+        "match": "gradle",
+        "reason": "frozen target: a constructed command is a Map, so reading a field of it does not compile"
+      },
+      "python": {
+        "issue": "#8290",
+        "expect": "fail",
+        "tests": {
+          "a field a constructed command leaves out reads as null": "omitted → 500"
+        },
+        "reason": "frozen target: reading a field the constructed command leaves out raises, so the call answers 500"
+      },
+      "elixir": {
+        "issue": "#8290",
+        "expect": "fail",
+        "tests": {
+          "a field a constructed command leaves out reads as null": "omitted → 500"
+        },
+        "reason": "frozen target: reading a field the constructed command leaves out raises, so the call answers 500"
+      }
+    }
+  }
+}

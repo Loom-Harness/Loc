@@ -19,6 +19,7 @@
 // is that they AGREE, and a per-frontend copy is exactly how they drift.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -28,11 +29,13 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const hostFor = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
-/** A list page reading `rows.total` beside a `Table` over the same binding.
+/** A list page reading `rows.total` beside its rows, over the same binding.
  *  `explicitPaged` picks the two modes apart: with the flag the binding is the
  *  envelope (the scaffold's shape, `rows: rows.items`); without it the binding
- *  is auto-unwrapped to the row array (the hand-written shape, `rows: rows`). */
-const sys = (framework: string, explicitPaged: boolean): string => `
+ *  is unwrapped to the row array, which a `For` iterates (a `Table` declares its
+ *  pager, so it binds the envelope). */
+const sys = (framework: string, explicitPaged: boolean): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -43,24 +46,27 @@ system S {
   storage pg { type: postgres }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     page ProductList {
       route: "/products"
       body: QueryView {
-        of: Sales.Product.all,${explicitPaged ? "\n        paged: true," : ""}
+        of: SalesApi.Product.all,${explicitPaged ? "\n        paged: true," : ""}
         data: rows => Stack {
           Text { rows.page }, Text { rows.pageSize },
           Text { rows.total }, Text { rows.totalPages },
-          Table { rows: rows${explicitPaged ? ".items" : ""}, Column { "Name", o => Text { o.name } } }
+          ${
+            explicitPaged
+              ? 'Table { rows: rows.items, Column { "Name", o => Text { o.name } } }'
+              : "For { each: rows, o => Text { o.name } }"
+          }
         }
       }
     }
   }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp }
 }
-`;
+`);
 
 /** The emitted page source for `framework`.  Located by CONTENT rather than by
  *  path: the six frontends disagree about where a page lands (`pages/x.tsx`, a
@@ -76,7 +82,7 @@ async function pageSource(framework: string, explicitPaged: boolean): Promise<st
       // `+page.svelte`, or Feliz's single `App.fs` for the whole ui.
       (/\/pages?\//.test(p) || /\+page\./.test(p) || p.endsWith("App.fs")) &&
       /\.(tsx|vue|svelte|dart|fs|ts)$/.test(p) &&
-      /productAll|AllProducts/.test(src),
+      /products\b|ProductList/.test(src),
   );
   if (!hit) throw new Error(`no ${framework} page source found among: ${[...files.keys()]}`);
   return hit[1];
@@ -86,12 +92,12 @@ describe("paged envelope — page metadata off the QueryView binding", () => {
   // What each frontend must emit for `rows.total`, in BOTH paging modes.  The
   // rows expression differs per mode; `total` must not.
   const expected: Record<string, (m: string) => string> = {
-    react: (m) => `productAll.data.${m}`,
-    vue: (m) => `productAll.data.${m}`,
-    svelte: (m) => `productAll.data.${m}`,
-    angular: (m) => `productAll.data()!.${m}`,
-    feliz: (m) => `model.AllProductsPageMeta.${m[0]!.toUpperCase()}${m.slice(1)}`,
-    flutter: (m) => `productAll.${m}`,
+    react: (m) => `products.data.${m}`,
+    vue: (m) => `products.data.${m}`,
+    svelte: (m) => `products.data.${m}`,
+    angular: (m) => `products.data()!.${m}`,
+    feliz: (m) => `model.ProductsPageMeta.${m[0]!.toUpperCase()}${m.slice(1)}`,
+    flutter: (m) => `products.${m}`,
   };
 
   // ALL FOUR page-metadata members, not just `total`.  `page` is here because

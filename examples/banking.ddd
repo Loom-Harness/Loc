@@ -16,14 +16,14 @@ context Banking has handlers {
   event MoneyDeposited { account: Account id, amount: Money, at: datetime }
   event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
 
-  aggregate Customer has crud {
+  aggregate Customer is optimisticallyConcurrent, has crud {
     name: string check nameMustBeAtMostOneHundredCharacters: name.length <= 100
     email: string check emailMustBeAtMostOneHundredTwentyCharacters: email.length <= 120
     invariant nameIsRequired: name.trim().length > 0
     invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
   }
 
-  aggregate Account has crud {
+  aggregate Account is optimisticallyConcurrent, has crud {
     holder: Customer id
     status: AccountStatus immutable
     balance: Money

@@ -3,7 +3,7 @@ system W {
   user { id: string  role: string }
   subdomain S { context C has handlers {
     enum Priority { Low, High }
-    aggregate Ticket is auditable {
+    aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
       subject: string
       priority: Priority
       dueAt: datetime managed
@@ -13,13 +13,13 @@ system W {
       operation escalate() { priority := High  emit TicketEscalated { ticket: id } }
     }
     policy { read Ticket requires true }
-    aggregate Note {
+    aggregate Note is optimisticallyConcurrent {
       body: string
       writtenAt: datetime managed
       stamp onCreate { writtenAt := now() }
     }
-    aggregate Tag { label: string }
-    aggregate Pin {
+    aggregate Tag is optimisticallyConcurrent { label: string }
+    aggregate Pin is optimisticallyConcurrent {
       label: string
       touchedAt: datetime managed
       stamp onUpdate { touchedAt := now() }
@@ -35,13 +35,13 @@ system W {
     workflow openTicket {
       ticket: Ticket id
       create(subject: string, priority: Priority) {
-        send CreateTicketCommand { subject: subject, priority: priority }
+        send CreateTicket { subject: subject, priority: priority }
         send CreateTag { label: subject }
       }
     }
     workflow escalateTicket {
       create(id: Ticket id) {
-        send EscalateTicketCommand { id: id }
+        send EscalateTicket { id: id }
       }
     }
     command CreateNote { body: string }

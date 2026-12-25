@@ -21,7 +21,10 @@
 //   3. `maskedHistoryFields(payloads, agg)` — the fields whose change entry must be
 //      DROPPED for a caller who fails the field's `mask unless` predicate.
 //
-// (3) is the load-bearing one.  The snapshots are written server-side INSIDE
+// (3) covers the `audit_records` trail a frozen backend serves, which has no gate
+// of its own: `withChangeAuditAsAudited` hands it a change-audited aggregate as
+// one whose commands are `audited`.  A live backend reads the `AuditEntry` store
+// alone, under `read AuditEntry`, and shows it as recorded.  The snapshots are written server-side INSIDE
 // the command's transaction, where there is no caller to mask against, so they
 // hold RAW values for every field — including the ones `mask unless` redacts on
 // every other read surface.  A history endpoint that skips the masking pass
@@ -34,7 +37,7 @@
 // Platform-neutral and browser-safe: pure structural reads off the resolved IR.
 // -------------------------------------------------------------------------
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
-import { partContentMask } from "../enrich/mask-taint.js";
+import { partContentMask } from "../enrich/mask-members.js";
 import { isChangeAudited } from "../plan/change-audit.js";
 import type { AggregateIR, FindIR, PayloadIR, TypeIR, WireField } from "../types/loom-ir.js";
 import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
@@ -50,6 +53,10 @@ export {
   AUDIT_FIELD_CHANGE_TYPE,
   AUDIT_HISTORY_FIND,
 } from "../../util/audit-names.js";
+
+import { loweredWireField } from "../types/lowered.js";
+import { type MaskedWireField, maskedWireFields, wireMaskable } from "./mask-of.js";
+
 /** The fixed history wire shapes, which read no mask: re-exported from the
  *  leaf a frontend imports (`audit-wire.ts`). */
 export { auditEntryWireShape, auditFieldChangeWireShape } from "./audit-wire.js";
@@ -63,18 +70,31 @@ export { auditEntryWireShape, auditFieldChangeWireShape } from "./audit-wire.js"
  *  A containment whose part carries a `mask unless` member is diffed as a
  *  whole value, so its change entry holds that member in the clear: the entry
  *  carries the conjunction of every mask inside the part (`partContentMask`)
- *  and is dropped for a caller who could not read all of it. */
-export function historyDiffFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
+ *  and is dropped for a caller who could not read all of it.
+ */
+export function snapshotFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
   if (!declaredResponseFor(payloads, agg)) return [];
-  const rows = responseWireFor(payloads, agg).filter(
-    (f) => f.access !== "managed" && f.access !== "token",
-  );
-  return rows.map((wf) => {
-    if (wf.source !== "containment") return wf;
-    const part = agg.parts.find((p) => p.name === containedPartName(wf.type));
-    const mask = part ? partContentMask(part, agg.parts) : undefined;
-    return mask ? { ...wf, maskUnless: mask } : wf;
-  });
+  return responseWireFor(payloads, agg)
+    .filter((f) => f.access !== "managed" && f.access !== "token")
+    .map((wf) => {
+      if (wf.source !== "containment") return wf;
+      const part = agg.parts.find((p) => p.name === containedPartName(wf.type));
+      const mask = part ? partContentMask(part, agg.parts) : undefined;
+      return mask ? { ...wf, maskUnless: mask } : wf;
+    });
+}
+
+/** The fields the history read of `agg` diffs: `snapshotFields`, each with the
+ *  mask that decides its change entry.  The entries of a change-audited
+ *  aggregate carry none: they are `AuditEntry` rows, shown as recorded to
+ *  whoever `policy { read AuditEntry … }` admits, and the history read takes
+ *  that gate (`auditTrailGate`).  Only the history may read this list: a
+ *  `snapshot(row)` a body takes has no such gate and keeps the masks. */
+export function historyDiffFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
+  const rows = snapshotFields(payloads, agg);
+  return isChangeAudited(agg)
+    ? rows.map(loweredWireField).map(({ maskUnless: _shownAsRecorded, ...wf }) => wf)
+    : rows;
 }
 
 function containedPartName(t: TypeIR): string | undefined {
@@ -86,8 +106,11 @@ function containedPartName(t: TypeIR): string | undefined {
  *  entry is DROPPED (not redacted) when the caller fails the predicate.  Same
  *  predicate the aggregate's own read surface applies, so history can never
  *  disclose a field the entity read would have hidden. */
-export function maskedHistoryFields(payloads: readonly PayloadIR[], agg: AggregateIR): WireField[] {
-  return historyDiffFields(payloads, agg).filter((f) => f.maskUnless !== undefined);
+export function maskedHistoryFields(
+  payloads: readonly PayloadIR[],
+  agg: AggregateIR,
+): MaskedWireField[] {
+  return maskedWireFields(historyDiffFields(payloads, agg));
 }
 
 /** The diff fields with no mask — always visible to any caller who cleared the
@@ -96,7 +119,7 @@ export function unmaskedHistoryFields(
   payloads: readonly PayloadIR[],
   agg: AggregateIR,
 ): WireField[] {
-  return historyDiffFields(payloads, agg).filter((f) => f.maskUnless === undefined);
+  return historyDiffFields(payloads, agg).filter((f) => !wireMaskable(f));
 }
 
 /** True when this aggregate serves a history read: it has at least one audited
@@ -109,17 +132,6 @@ export function aggServesHistory(payloads: readonly PayloadIR[], agg: AggregateI
     (aggHasAuditedTarget(agg) || isChangeAudited(agg)) &&
     historyDiffFields(payloads, agg).length > 0
   );
-}
-
-/** Where a history read reads: the legacy `audit_records` of the audited
- *  commands, or the `change` entries of the built-in `audit_entries` store. */
-export type HistorySource = "audit-records" | "audit-entries";
-
-/** The store `agg`'s history read reads.  An aggregate is never both (an
- *  `audited` command beside a change-audit observer is refused,
- *  `loom.observe-audited`). */
-export function historySource(agg: AggregateIR): HistorySource {
-  return isChangeAudited(agg) ? "audit-entries" : "audit-records";
 }
 
 /** The compiler-synthesized `find history(id)` for an audited aggregate.

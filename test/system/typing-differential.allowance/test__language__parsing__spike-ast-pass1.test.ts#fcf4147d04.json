@@ -1,4 +1,0 @@
-{
-  "test/language/parsing/spike-ast-pass1.test.ts#fcf4147d04 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/language/parsing/spike-ast-pass1.test.ts#fcf4147d04 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

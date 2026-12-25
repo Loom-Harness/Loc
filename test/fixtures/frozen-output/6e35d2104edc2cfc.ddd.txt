@@ -3,10 +3,10 @@ system S {
   subdomain D {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         sku: string
         qty: int

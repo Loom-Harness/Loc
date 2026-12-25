@@ -1,6 +1,6 @@
 // `workflowWritePoint` is the one point where a workflow's command body
-// writes: its state row, every aggregate change and its durable emits' outbox
-// rows commit there together, and nothing is written before it.  Pinned on
+// writes: its state row and its durable emits' outbox rows commit there
+// together, and nothing is written before it.  Pinned on
 // corpus workflows that reach each shape: a body that sends commands (opened at
 // the first send), a `transactional` twin (held), a body that asks a query first (opened at the command), and a durable `emit` (its outbox row in the write).
 
@@ -34,25 +34,38 @@ const kinds = (p: { steps: readonly { kind: string }[] } | undefined) =>
 describe("workflowWritePoint", () => {
   it("opens the transaction at the first send, inside a branch too; the transactional twin holds it from the start", async () => {
     const p = await pointsOf("workflow-end-commit");
-    expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "from-send", stages: false });
-    expect(p["Shop.BumpThenFailAtomically"]).toMatchObject({ transaction: "held", stages: false });
+    expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "from-send" });
+    expect(p["Shop.BumpThenFailAtomically"]).toMatchObject({ transaction: "held" });
     for (const name of ["Shop.BumpThenFail", "Shop.BumpThenFailAtomically"])
       expect(kinds(p[name])).toEqual(["commit", "aggregate-events-flush"]);
   });
 
   it("a transactional body that only sends holds its transaction; one that asks a query first opens it at the command", async () => {
     const p = await pointsOf("workflow-send");
-    expect(p["Ledger.SendFails"]).toMatchObject({ transaction: "held", stages: false });
+    expect(p["Ledger.SendFails"]).toMatchObject({ transaction: "held" });
     expect(kinds(p["Ledger.TxOk"])).toEqual(["commit", "aggregate-events-flush"]);
     expect(p["Ledger.Doubled"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
   });
 
-  it("opens at the first command send of a body that says no `transactional`", async () => {
+  it("opens at the first command send of a stateless body that says no `transactional`", async () => {
     const p = await pointsOf("workflow-block-transaction");
-    expect(p["Ledger.Pair"]).toMatchObject({ transaction: "from-send", opensAt: 3 });
     expect(p["Ledger.Settle"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
-    expect(p["Ledger.Open"]?.transaction).toBe("end");
+    // Sends nothing and keeps nothing.
+    expect(p["Ledger.Quote"]?.transaction).toBe("end");
+    // Both keep a state row, one with sends after its reads and one without.
+    expect(p["Ledger.Pair"]?.transaction).toBe("held");
+    expect(p["Ledger.Open"]?.transaction).toBe("held");
     expect(p["Ledger.Transfer"]).toMatchObject({ transaction: "held", level: "serializable" });
+  });
+
+  it("holds the transaction from the load of a workflow that keeps a state row, without a level", async () => {
+    const p = await pointsOf("workflow-create-state");
+    const stateful = Object.values(p).filter((wp) => kinds(wp)?.includes("state-row-save"));
+    expect(stateful.length).toBeGreaterThan(0);
+    for (const wp of stateful) {
+      expect(wp).toMatchObject({ transaction: "held" });
+      expect(wp.level).toBeUndefined();
+    }
   });
 
   it("writes a durable emit's outbox row inside the transaction, whether or not the workflow is transactional", async () => {
@@ -70,7 +83,7 @@ describe("workflowWritePoint", () => {
     }
   });
 
-  it("is the legacy post-body plus the staged writes for a held body", async () => {
+  it("is the legacy post-body for a held body", async () => {
     for (const fixture of [
       "workflow-end-commit",
       "workflow-expected-failure",

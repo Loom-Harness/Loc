@@ -22,7 +22,7 @@ system ObserveWriteSys {
         invariant n >= 0
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         qty: int
         revision: int managed
@@ -74,44 +74,44 @@ system ObserveWriteSys {
   }
 
   test e2e "observers run after the write, in its transaction" against d {
-    let o = api.orders.create({ title: "first", qty: 2 })
-    expect(api.trail.byKey(o.id).opened).toBe(1)
-    expect(api.trail.byKey(o.id).lastAfter).toBe(2)
+    let o = ShopApi.createOrder(title: "first", qty: 2)
+    expect(ShopApi.getTrail(key: o.id).opened).toBe(1)
+    expect(ShopApi.getTrail(key: o.id).lastAfter).toBe(2)
     // The observer reads the stamped revision: 0 + 1 on create.
-    expect(api.trail.byKey(o.id).lastRevision).toBe(1)
+    expect(ShopApi.getTrail(key: o.id).lastRevision).toBe(1)
 
     // A quantity change fires the guarded observer with both quantities.
-    api.orders.update(o, { title: "first", qty: 5 })
-    expect(api.trail.byKey(o.id).changes).toBe(1)
-    expect(api.trail.byKey(o.id).lastBefore).toBe(2)
-    expect(api.trail.byKey(o.id).lastAfter).toBe(5)
-    expect(api.trail.byKey(o.id).lastRevision).toBe(2)
+    ShopApi.updateOrder(id: o.id, title: "first", qty: 5)
+    expect(ShopApi.getTrail(key: o.id).changes).toBe(1)
+    expect(ShopApi.getTrail(key: o.id).lastBefore).toBe(2)
+    expect(ShopApi.getTrail(key: o.id).lastAfter).toBe(5)
+    expect(ShopApi.getTrail(key: o.id).lastRevision).toBe(2)
 
     // A rename keeps the quantity, so the guard holds the event back.
-    api.orders.update(o, { title: "second", qty: 5 })
-    expect(api.trail.byKey(o.id).changes).toBe(1)
+    ShopApi.updateOrder(id: o.id, title: "second", qty: 5)
+    expect(ShopApi.getTrail(key: o.id).changes).toBe(1)
 
     // A failing observer fails the command; the write rolls back with it.
-    expect(api.orders.update(o, { title: "second", qty: -1 })).toThrow(422)
-    expect(api.orders.getById(o).qty).toBe(5)
-    expect(api.trail.byKey(o.id).changes).toBe(1)
+    expect(ShopApi.updateOrder(id: o.id, title: "second", qty: -1)).toThrow(422)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(5)
+    expect(ShopApi.getTrail(key: o.id).changes).toBe(1)
 
     // The precondition refuses before the write, so no observer runs.
-    api.orders.update(o, { title: "locked", qty: 6 })
-    expect(api.trail.byKey(o.id).changes).toBe(2)
-    expect(api.trail.byKey(o.id).lastRevision).toBe(4)
-    expect(api.orders.update(o, { title: "locked", qty: 7 })).toThrow(409)
-    expect(api.trail.byKey(o.id).changes).toBe(2)
-    expect(api.orders.getById(o).qty).toBe(6)
+    ShopApi.updateOrder(id: o.id, title: "locked", qty: 6)
+    expect(ShopApi.getTrail(key: o.id).changes).toBe(2)
+    expect(ShopApi.getTrail(key: o.id).lastRevision).toBe(4)
+    expect(ShopApi.updateOrder(id: o.id, title: "locked", qty: 7)).toThrow(409)
+    expect(ShopApi.getTrail(key: o.id).changes).toBe(2)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(6)
 
     // A delete fires the onDelete observer on the row as it was.
-    let p = api.orders.create({ title: "closing", qty: 1 })
-    api.orders.destroy(p)
-    expect(api.orders.getById(p)).toThrow(404)
-    expect(api.orders.all().total).toBe(1)
-    expect(api.trail.byKey(p.id).changes).toBe(1)
-    expect(api.trail.byKey(p.id).lastAfter).toBe(1)
-    expect(api.trail.list().count()).toBe(2)
+    let p = ShopApi.createOrder(title: "closing", qty: 1)
+    ShopApi.destroyOrder(id: p.id)
+    expect(ShopApi.getOrderById(id: p.id)).toThrow(404)
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.getTrail(key: p.id).changes).toBe(1)
+    expect(ShopApi.getTrail(key: p.id).lastAfter).toBe(1)
+    expect(ShopApi.listTrail().items.count()).toBe(2)
   }
 }
 

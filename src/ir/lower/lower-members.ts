@@ -32,6 +32,7 @@ import {
   isNamedType,
   isProperty,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
@@ -45,20 +46,20 @@ import type {
   FunctionBodyIR,
   FunctionIR,
   InvariantIR,
-  OperationIR,
   OperationKind,
   SensitivityTags,
   StmtIR,
   TypeIR,
-  UniqueKeyIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import type { LoweredFieldIR, LoweredOperationIR, LoweredUniqueKeyIR } from "../types/lowered.js";
 import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerBodyStatement, lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
@@ -86,10 +87,39 @@ export function lowerApply(a: Apply, env: Env): ApplyIR {
   let bodyEnv = inner;
   for (const s of a.body) {
     const result = lowerStatement(s, bodyEnv);
-    statements.push(result.stmt);
+    statements.push(scalarFold(result.stmt));
     bodyEnv = result.envAfter;
   }
   return { event: eventName, param: a.param, statements };
+}
+
+/** `n += v` / `n -= v` on a scalar in an applier is the assignment
+ *  `n := n + v`, so no backend's list `add` / `remove` arm ever sees it. */
+function scalarFold(st: StmtIR): StmtIR {
+  if (st.kind === "if") {
+    return {
+      ...st,
+      thenBody: st.thenBody.map(scalarFold),
+      ...(st.elseBody ? { elseBody: st.elseBody.map(scalarFold) } : {}),
+    };
+  }
+  if ((st.kind !== "add" && st.kind !== "remove") || st.collection) return st;
+  const { target, elementType: type, prov } = st;
+  if (target.segments.length !== 1) return st;
+  return {
+    kind: "assign",
+    target,
+    value: {
+      kind: "binary",
+      op: st.kind === "add" ? "+" : "-",
+      left: { kind: "ref", name: target.segments[0]!, refKind: "this-prop", type },
+      right: st.value,
+      leftType: type,
+      resultType: type,
+    },
+    targetType: type,
+    ...(prov ? { prov } : {}),
+  };
 }
 
 export function lowerEntityPart(part: EntityPart, agg: Aggregate, outer: Env): EntityPartIR {
@@ -113,7 +143,7 @@ export function lowerEntityPart(part: EntityPart, agg: Aggregate, outer: Env): E
 // Member lowerings
 // ---------------------------------------------------------------------------
 
-export function lowerField(p: Property, env?: Env): FieldIR {
+export function lowerField(p: Property, env?: Env): LoweredFieldIR {
   const sensitivity = fieldSensitivity(p);
   // Pass `env` so an unresolved id ref (a capability `Self id` rewritten to
   // `<Host> id`, whose plain ref the Linker skips) recovers the target's
@@ -138,6 +168,9 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
+    ...(p.sensitivity?.subject && p.sensitivity.subject !== "this"
+      ? { subjectField: p.sensitivity.subject }
+      : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.
@@ -240,7 +273,7 @@ export function lowerInvariant(i: Invariant, outer: Env): InvariantIR {
  *  Pure structural copy — the enforcement (DB unique index + 23505 → 409
  *  mapping) is derived downstream (migrations builder + backends), never
  *  here (uniqueness-and-indexes.md, D-UNIQUE-DOMAIN). */
-export function lowerUnique(u: Unique): UniqueKeyIR {
+export function lowerUnique(u: Unique): LoweredUniqueKeyIR {
   const source = `unique (${u.columns.join(", ")})${u.ignoring ? ` ignoring ${u.ignoring}` : ""}`;
   return { columns: [...u.columns], source, ...(u.ignoring ? { ignoring: u.ignoring } : {}) };
 }
@@ -301,7 +334,7 @@ export function lowerFunction(f: FunctionDecl, outer: Env): FunctionIR {
   };
 }
 
-export function lowerOperation(op: Operation, outer: Env): OperationIR {
+export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
   const env = domainBodyEnv(outer);
   const ir = lowerActionBody(
     {
@@ -312,7 +345,8 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
       body: op.body,
       visibility: op.private ? "private" : "public",
       extern: !!op.extern,
-      audited: !!op.audited,
+      // Set only by the frozen view (`plan/frozen-change-audit.ts`).
+      audited: false,
       returnType: op.returnType ? lowerType(op.returnType, env) : undefined,
       host: op.$container.name,
     },
@@ -322,6 +356,10 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
   // params are deliberately out of scope (criterion.md: arg-aware checks
   // belong to `from <Criterion>(args)`, not `when`); the validator reports
   // a param reference rather than letting it lower as a free name.
+  Object.assign(
+    ir,
+    lowerRateLimit(op.limits, env, `${env.ctx?.name}.${op.$container.name}.${op.name}`),
+  );
   if (op.when) {
     ir.when = lowerExpr(op.when, env);
     // The predicate as the author wrote it, for diagnostics that name the
@@ -356,6 +394,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
     ];
   }
   ir.origin = originFor(op);
+  if (op.body.some(isPatchStmt)) ir.patch = true;
   return ir;
 }
 
@@ -365,9 +404,9 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
 // — its synthesised IR `name` is the keyword itself, and `canonical` is
 // set so the Phase-2 route enrichment can route it to the bare
 // collection URL.  create / destroy are never `private` / `extern`, so
-// those default off; `audited` is read from the postfix grammar slot
-// (`create(...) audited { }` / `destroy audited { }`).
-export function lowerCreate(c: Create, env: Env): OperationIR {
+// those default off; `audited` is set by the frozen targets' audit plan
+// (`ir/plan/frozen-change-audit.ts`), never from source.
+export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
     {
       kind: "create",
@@ -377,7 +416,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
       body: gatedBody(c),
       visibility: "public",
       extern: false,
-      audited: c.audited ?? false,
+      audited: false,
     },
     env,
   );
@@ -385,7 +424,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
   return ir;
 }
 
-export function lowerDestroy(d: Destroy, env: Env): OperationIR {
+export function lowerDestroy(d: Destroy, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
     {
       kind: "destroy",
@@ -395,7 +434,7 @@ export function lowerDestroy(d: Destroy, env: Env): OperationIR {
       body: gatedBody(d),
       visibility: "public",
       extern: false,
-      audited: d.audited ?? false,
+      audited: false,
     },
     env,
   );
@@ -439,7 +478,7 @@ function fallThroughReturn(spec: ActionSpec, stmts: readonly StmtIR[]): StmtIR |
   return { kind: "return", value: { kind: "this" }, ...tag };
 }
 
-function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
+function lowerActionBody(spec: ActionSpec, env: Env): LoweredOperationIR {
   // Operation / create / destroy: defaults ARE lowered, against the
   // surrounding `this`-carrying env — see `lowerCallableParams`.
   const bound = lowerCallableParams(spec.params, env, { defaults: true });
@@ -513,11 +552,11 @@ function collectMutationTargets(statements: WorkflowStmtIR[], opCallTargets: Set
     if (st.kind === "op-call") {
       if (isGuardedCall(st)) continue;
       opCallTargets.add(st.target);
-    } else if (st.kind !== "if" && st.kind !== "with-org") {
+    } else if (st.kind !== "if" && st.kind !== "with-tenant" && st.kind !== "with-user") {
       // Every other nested body — a loop's, each branch of an `if let`, each
-      // `match` arm.  An `if` branch and a `with organizationContext.org`
-      // block save, at their own end, every binding they dirty
-      // (`ifBranchSaves`), so they owe the enclosing scope nothing.
+      // `match` arm.  An `if` branch and a `with` block save, at their own end,
+      // every binding they dirty (`ifBranchSaves`), so they owe the enclosing
+      // scope nothing.
       walkWorkflowStmtChildren(st, {
         workflowStmt: (c) => collectMutationTargets([c], opCallTargets),
       });

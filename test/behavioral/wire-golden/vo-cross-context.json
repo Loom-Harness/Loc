@@ -73,6 +73,7 @@
       "path": "/api/shippers/{id}",
       "status": 200,
       "body": {
+        "display": "S-1",
         "id": "<volatile:key>",
         "label": "S-1",
         "rowVersion": 1,
@@ -124,6 +125,7 @@
       "path": "/api/shippers/{id}",
       "status": 200,
       "body": {
+        "display": "S-1",
         "id": "<volatile:key>",
         "label": "S-1",
         "rowVersion": 2,
@@ -224,6 +226,7 @@
       "body": {
         "items": [
           {
+            "display": "S-1",
             "id": "<volatile:key>",
             "label": "S-1",
             "rowVersion": 2,
@@ -248,6 +251,7 @@
       "path": "/api/parties/{id}",
       "status": 200,
       "body": {
+        "display": "S-1",
         "id": "<volatile:key>",
         "label": "S-1",
         "rowVersion": 2,
@@ -269,6 +273,7 @@
       "body": {
         "items": [
           {
+            "display": "S-1",
             "id": "<volatile:key>",
             "label": "S-1",
             "rowVersion": 2,

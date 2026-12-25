@@ -1,6 +1,0 @@
-{
-  "test/system/generate-crash-residue.test.ts#9cda8cb15d :: ir-differs": {
-    "n": 2,
-    "why": "re-keyed: the document answers its error with `fail` (#6387)"
-  }
-}

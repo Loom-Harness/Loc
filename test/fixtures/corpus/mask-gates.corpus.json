@@ -1,5 +1,5 @@
 {
-  "title": "The gates of a `mask unless` field: a write handed on to a called operation, and a read through a service",
+  "title": "The gates of a `mask unless` field: a write handed on to a called operation, and a read through a service or an `exists`",
   "doc": "auth",
   "backends": "ALL",
   "typing": {
@@ -8,11 +8,6 @@
       "why": "the bare `null` in `Emp.find(…) != null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   },
-  "apiCaller": {
-    "unattributed": [
-      "api.adjust.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.",
     "find GET /api/emps": "maskIsNotAStatus",
@@ -20,7 +15,7 @@
   },
   "authzLadder": {
     "//": [
-      "`regrade` hands the caller's value to the private operation that writes the masked `pay`, and `anyOver` answers with a service's read that filters on it: both require the mask."
+      "`regrade` hands the caller's value to the private operation that writes the masked `pay`; `anyOver` answers with a service's read that filters on it; `desksOver` asks an `exists` over it.  Each requires the mask."
     ],
     "seed": [
       {
@@ -46,9 +41,32 @@
         }
       },
       {
+        "label": "a masked field written from another field the caller just set",
+        "method": "POST",
+        "path": "/api/emps/{id}/propose",
+        "body": {
+          "to": 30
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
         "label": "a masked field read by an answered service call",
         "method": "GET",
         "path": "/api/any-over?over=5",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "a masked field read by an `exists` from another aggregate",
+        "method": "GET",
+        "path": "/api/desks-over?over=5",
         "arms": {
           "anonymous": null,
           "unauthorized": 403,

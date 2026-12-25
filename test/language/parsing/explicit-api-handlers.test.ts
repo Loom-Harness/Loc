@@ -18,7 +18,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           status: string
           operation abandon() { status := "cancelled" }
@@ -87,7 +87,7 @@ const EXTERN_SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
 
         commandHandler PlaceOrder(code: string): Order id extern;
         queryHandler   GetQuote(orderId: Order id): string extern;
@@ -123,11 +123,11 @@ describe("extern commandHandler / queryHandler — bodyless grammar surface", ()
   });
 });
 
-// The modifiers `extern` / `audited` have one place at every callable: after
+// The modifier `extern` has one place at every callable: after
 // the whole signature (parameters, then return type), before the gates and the
 // body.  The handler prefix and the before-the-return-type spellings do not
 // parse.
-describe("`extern` / `audited` after the whole signature is the only spelling", () => {
+describe("`extern` after the whole signature is the only spelling", () => {
   // EXTERN_SRC with its two handlers replaced by the one under test, so the
   // rest of the source parses under any spelling.
   const withHandler = (decl: string) =>
@@ -138,11 +138,11 @@ describe("`extern` / `audited` after the whole signature is the only spelling", 
 
   it("parses on a handler and an operation, with or without a return type", () => {
     const src = EXTERN_SRC.replace(
-      /aggregate Order \{ code: string \}/,
-      `aggregate Order {
+      /aggregate Order is optimisticallyConcurrent \{ code: string \}/,
+      `aggregate Order is optimisticallyConcurrent {
           code: string
           operation ship() extern { precondition code != "" }
-          operation quote(n: int): int extern audited requires true { precondition n > 0 }
+          operation quote(n: int): int extern requires true { precondition n > 0 }
         }`,
     );
     expect(src).toContain("operation quote");
@@ -169,17 +169,8 @@ describe("`extern` / `audited` after the whole signature is the only spelling", 
 
   it("does not parse an operation's `extern` before its return type", () => {
     const src = withHandler("").replace(
-      /aggregate Order \{ code: string \}/,
-      "aggregate Order {\n code: string\n operation quote(n: int) extern: int { precondition n > 0 }\n }",
-    );
-    expect(src).toContain("operation quote");
-    expect(parseErrorsOf(src).length).toBeGreaterThan(0);
-  });
-
-  it("does not parse `audited` before a return type", () => {
-    const src = withHandler("").replace(
-      /aggregate Order \{ code: string \}/,
-      "aggregate Order {\n code: string\n operation quote(n: int) audited: int { return n }\n }",
+      /aggregate Order is optimisticallyConcurrent \{ code: string \}/,
+      "aggregate Order is optimisticallyConcurrent {\n code: string\n operation quote(n: int) extern: int { precondition n > 0 }\n }",
     );
     expect(src).toContain("operation quote");
     expect(parseErrorsOf(src).length).toBeGreaterThan(0);

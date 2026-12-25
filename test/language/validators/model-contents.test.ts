@@ -19,12 +19,12 @@ import { parseString } from "../../_helpers/index.js";
 const SOURCE = `
 system S {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       total: int
       note: string?
       operation bump(by: int) { total := total + by }
     }
-    aggregate Customer { name: string }
+    aggregate Customer is optimisticallyConcurrent { name: string }
   }
 }
 `;

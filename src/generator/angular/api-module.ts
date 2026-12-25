@@ -22,7 +22,7 @@ import {
 import type { ContractResponse } from "../../ir/util/declared-response.js";
 import { enumPool, type TypeScope, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
-import { lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import {
@@ -33,6 +33,7 @@ import { historyHookName, responseWireType } from "../_frontend/api-module.js";
 import type { ClientFind } from "../_frontend/contract.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
+import { hookFnName } from "../_walker/js-target-helpers.js";
 
 // ---------------------------------------------------------------------------
 // Per-aggregate Angular API module (`src/api/<agg>.ts`).
@@ -378,7 +379,7 @@ export function buildAngularApiModule(
   const createName = `Create${single}Request`;
   const tag = routeSegmentFor(single);
   const oneTag = snake(single);
-  const allFn = `useAll${plural(single)}`;
+  const allFn = hookFnName(single, "all");
   const allVar = `${lowerFirst(single)}All`;
   const byIdFn = `use${single}ById`;
   const createFn = `useCreate${single}`;
@@ -532,17 +533,17 @@ export function buildAngularApiModule(
       `  const service = inject(${serviceName});`,
       "  const queryClient = inject(QueryClient);",
       "  return injectMutation(() => ({",
-      `    mutationFn: (vars: { id: string; input: ${reqType} }) =>`,
+      `    mutationFn: ({ id, input }: { id: string; input: ${reqType} }) =>`,
       ...(sendsIfMatch(op.name)
         ? [
             `      firstValueFrom(`,
-            `        service.${op.name}(vars.id, vars.input, ifMatch(queryClient.getQueryData<${responseName}>(["${oneTag}", vars.id])?.${ROW_VERSION_FIELD})),`,
+            `        service.${op.name}(id, input, ifMatch(queryClient.getQueryData<${responseName}>(["${oneTag}", id])?.${ROW_VERSION_FIELD})),`,
             `      ),`,
           ]
-        : [`      firstValueFrom(service.${op.name}(vars.id, vars.input)),`]),
-      "    onSuccess: (_data, vars) =>",
+        : [`      firstValueFrom(service.${op.name}(id, input)),`]),
+      "    onSuccess: (_, { id }) =>",
       `      queryClient`,
-      `        .invalidateQueries({ queryKey: ["${oneTag}", vars.id] })`,
+      `        .invalidateQueries({ queryKey: ["${oneTag}", id] })`,
       `        .then(() => queryClient.invalidateQueries({ queryKey: ["${tag}"] })),`,
       "  }));",
       "}",
@@ -593,10 +594,10 @@ export function buildAngularApiModule(
     return [
       "",
       `  ${f.name}(query: ${findQueryType(f)}) {`,
-      "    const qs = new URLSearchParams(",
+      "    const search = new URLSearchParams(",
       "      Object.entries(query).map(([k, v]) => [k, String(v)]),",
       "    ).toString();",
-      `    return this.http.get<${findReturnTs(f)}>(\`\${API_BASE_URL}${path}\${qs ? "?" + qs : ""}\`);`,
+      `    return this.http.get<${findReturnTs(f)}>(\`\${API_BASE_URL}${path}\${search ? "?" + search : ""}\`);`,
       "  }",
     ];
   });
@@ -715,7 +716,7 @@ export function buildAngularApiModule(
       : []),
     ...(allPaged
       ? [
-          "export interface AllQuery {",
+          "export interface ListQuery {",
           "  page?: number;",
           "  pageSize?: number;",
           "  sort?: string;",
@@ -730,12 +731,12 @@ export function buildAngularApiModule(
     "",
     ...(allPaged
       ? [
-          `  findAll(query: AllQuery = {}) {`,
-          `    const q = { page: ${PAGED_DEFAULT_PAGE}, pageSize: ${PAGED_DEFAULT_PAGE_SIZE}, sort: "id", dir: "asc", ...query };`,
-          "    const qs = new URLSearchParams(",
-          "      Object.entries(q).map(([k, v]) => [k, String(v)]),",
+          `  findAll(query: ListQuery = {}) {`,
+          `    const params = { page: ${PAGED_DEFAULT_PAGE}, pageSize: ${PAGED_DEFAULT_PAGE_SIZE}, sort: "id", dir: "asc", ...query };`,
+          "    const search = new URLSearchParams(",
+          "      Object.entries(params).map(([k, v]) => [k, String(v)]),",
           "    ).toString();",
-          `    return this.http.get<${pagedName}>(\`\${API_BASE_URL}/${tag}\${qs ? "?" + qs : ""}\`);`,
+          `    return this.http.get<${pagedName}>(\`\${API_BASE_URL}/${tag}\${search ? "?" + search : ""}\`);`,
           "  }",
         ]
       : [
@@ -771,7 +772,7 @@ export function buildAngularApiModule(
     " *  to `[]` at the read site) / `isLoading` / `isError` are read via `()`. */",
     ...(allPaged
       ? [
-          `export function ${allFn}(query: () => AllQuery = () => ({})) {`,
+          `export function ${allFn}(query: () => ListQuery = () => ({})) {`,
           `  const service = inject(${serviceName});`,
           `  return injectQuery(() => ({`,
           `    queryKey: ["${tag}", "list", query()] as const,`,
@@ -792,7 +793,7 @@ export function buildAngularApiModule(
     "/** Every row of the collection, for a form's reference picker — a paged read",
     " *  is walked page by page at the largest page size the list route accepts,",
     " *  so a picker offers row 21 and row 2,001 alike.  `data` is the bare array. */",
-    `export function use${plural(single)}Options() {`,
+    `export function use${single}Options() {`,
     `  const service = inject(${serviceName});`,
     `  return injectQuery(() => ({`,
     `    queryKey: ["${tag}", "options"] as const,`,
@@ -801,9 +802,9 @@ export function buildAngularApiModule(
           `    queryFn: async () => {`,
           `      const rows: ${responseName}[] = [];`,
           `      for (let page = 1; ; page++) {`,
-          `        const r = await firstValueFrom(service.findAll({ page, pageSize: ${PAGED_MAX_PAGE_SIZE} }));`,
-          `        rows.push(...r.items);`,
-          `        if (page >= r.totalPages) return rows;`,
+          `        const batch = await firstValueFrom(service.findAll({ page, pageSize: ${PAGED_MAX_PAGE_SIZE} }));`,
+          `        rows.push(...batch.items);`,
+          `        if (page >= batch.totalPages) return rows;`,
           `      }`,
           `    },`,
         ]

@@ -68,7 +68,7 @@ describe("java — computed date grouping key", () => {
 describe("elixir — computed date grouping key", () => {
   it("emits the normaliser ONLY when a transformed datetime key needs it", async () => {
     const plain = file(await buildPlainKey(), "by_code.ex");
-    expect(plain).toContain("group_by: record.code");
+    expect(plain).toContain("group_by: order.code");
     expect(plain).not.toContain("group_key_utc");
   });
 });
@@ -78,7 +78,7 @@ describe("elixir — computed date grouping key", () => {
 async function buildPlainKey(): Promise<Map<string, string>> {
   return generateSystemFiles(`system Plain {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { code: string  placedAt: datetime  total: money }
+    aggregate Order is optimisticallyConcurrent { code: string  placedAt: datetime  total: money }
     projection ByCode { code: string  orders: int
       from Order as o
       group by o.code

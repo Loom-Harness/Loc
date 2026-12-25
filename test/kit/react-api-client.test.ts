@@ -1,6 +1,12 @@
 // The React kit's API client run as the real source the project ships.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, CORRELATION_ID, ifMatch, seg } from "../../kit/react/src/api/client";
+import {
+  ApiError,
+  api,
+  CORRELATION_ID,
+  ifMatch,
+  pathSegment,
+} from "../../kit/react/src/api/client";
 
 const reply = (status: number, body: string) =>
   vi.fn().mockResolvedValue({
@@ -21,6 +27,13 @@ describe("react kit: api client", () => {
     await expect(api.get("/orders/1")).rejects.toMatchObject({
       status: 409,
       message: "Still referenced.",
+    });
+  });
+
+  it("reads a find's miss token as words", async () => {
+    vi.stubGlobal("fetch", reply(404, JSON.stringify({ detail: "not_found" })));
+    await expect(api.get("/orders/by_code")).rejects.toMatchObject({
+      message: "No matching record was found.",
     });
   });
 
@@ -46,7 +59,7 @@ describe("react kit: api client", () => {
   });
 
   it("encodes path segments and quotes the If-Match version", () => {
-    expect(seg("a/b?c")).toBe("a%2Fb%3Fc");
+    expect(pathSegment("a/b?c")).toBe("a%2Fb%3Fc");
     expect(ifMatch(3)).toEqual({ "If-Match": '"3"' });
     expect(ifMatch(undefined)).toBeUndefined();
   });

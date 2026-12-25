@@ -35,8 +35,8 @@ describe("`has sharing` macro", () => {
     const aggs = new Map(
       [...AstUtils.streamAllContents(model)].filter(isAggregate).map((a) => [a.name, a]),
     );
-    expect(tagsOf(aggs.get("Doc")!)).toEqual(["tenantOwned", "shareable", "versioned"]);
-    expect(tagsOf(aggs.get("DocShare")!)).toEqual(["tenantOwned", "versioned"]);
+    expect(tagsOf(aggs.get("Doc")!)).toEqual(["tenantOwned", "shareable"]);
+    expect(tagsOf(aggs.get("DocShare")!)).toEqual(["tenantOwned"]);
   });
 
   it("is refused without a `tenancy by`", async () => {
@@ -47,11 +47,15 @@ context C {
     expect(diagnostics.map((d) => d.code)).toContain("loom.shareable-no-tenancy");
   });
 
-  it("refuses `implements shareable`", async () => {
-    const { diagnostics } = await parseString(
-      system("", "aggregate Doc is tenantOwned { title: string  implements shareable }"),
+  it("takes `is shareable` written beside it, once", async () => {
+    const { model, errors } = await parseString(
+      system("", "aggregate Doc is tenantOwned, shareable has sharing { title: string }"),
     );
-    expect(diagnostics.map((d) => d.code)).toContain("loom.unknown-capability");
+    expect(errors).toEqual([]);
+    const doc = [...AstUtils.streamAllContents(model)]
+      .filter(isAggregate)
+      .find((a) => a.name === "Doc")!;
+    expect(tagsOf(doc)).toEqual(["tenantOwned", "shareable"]);
   });
 
   it("refuses `has sharing` on a context", async () => {

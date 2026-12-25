@@ -1,7 +1,7 @@
 system MoneyReturn {
   subdomain Core {
     context Billing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         subtotal: money
         operation quote(): money {
           return subtotal

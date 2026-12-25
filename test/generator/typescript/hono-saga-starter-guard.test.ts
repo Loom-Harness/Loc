@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 // create + on on DIFFERENT events — no pairing, so the starter must NOT guard.
 const UNPAIRED = `system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }
@@ -44,6 +44,6 @@ describe("hono event-sourced saga starter guard (S5b)", () => {
     const starter = fn(src, "tallyStartOrderPlaced");
     // The starter is read from the emitted module, so its absence check means something.
     expect(src).toContain("function tallyStartOrderPlaced");
-    expect(starter).not.toContain("if (__stream.length !== 0)");
+    expect(starter).not.toContain("if (history.length !== 0)");
   });
 });

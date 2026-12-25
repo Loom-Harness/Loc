@@ -6,14 +6,19 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
+import { MACROS_WITH_REQUIRES_PARAM } from "../../../util/macro-gate-params.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
-import type { SystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
-import { deriveContextOperations, isAllFind } from "../../util/api-surface.js";
+import { aggregateSegment } from "../../util/api-surface.js";
+import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
+import { byIdRouteFind } from "../../util/read-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { skippedReadGate } from "./projection-read-gate-checks.js";
 // Page/component `derived name: T = expr` bindings are supported on every
 // frontend now — React/Vue/Svelte/Angular hoist a reactive computed
 // (`useMemo` / `computed` / `$derived` / `computed`); Phoenix/HEEx
@@ -44,7 +49,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // operation's in-handler 403).  An ungated read under denyByDefault serves to
 // any caller; `requires true` is the explicit intentionally-public escape.
 
-export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   if (sys.auth?.enforcement !== "denyByDefault") return;
   // Contexts hosted by any `auth: required` backend deployable.  A frontend
   // (auth: ui) has `auth.required === false`, so it's excluded here.
@@ -66,6 +71,7 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
     }
   }
   if (guarded.size === 0) return;
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   // A handler's enrichment-added read gate authorizes the read, not the
   // exposure, so it is not the handler's own `requires`.
   // An operation's enrichment-added mask WRITE gate (`maskWriteOf`) authorizes
@@ -169,6 +175,21 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
               });
               continue;
             }
+            // Only some macros take a `requires:` argument; naming one the
+            // macro does not declare sends the author to a parse refusal.
+            if (macroName && !MACROS_WITH_REQUIRES_PARAM.has(macroName)) {
+              diags.push({
+                severity: "error",
+                code: "loom.default-deny-ungated",
+                message: diagMessage(
+                  "loom.default-deny-ungated#denybydefault-is-reachable-macro-no-gate-arg",
+                  { name: a.name, opName: op.name, macroName },
+                ),
+                source: `${a.name}/${op.name}`,
+                origin: op.origin,
+              });
+              continue;
+            }
             diags.push({
               severity: "error",
               code: "loom.default-deny-ungated",
@@ -213,65 +234,65 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       // Both are gated by the aggregate's policy read gate —
       //     policy { read T requires <expr> }
       // — and every backend's route renders that gate before the load.  Under
-      // denyByDefault an ungated one is REFUSED AT RUNTIME (403) on all five
-      // backends: the route fails closed.
+      // denyByDefault an ungated one is refused at runtime (403) and is an
+      // ERROR here, as an ungated write is: the model does not say who may
+      // read the aggregate, and the message names the line that says it
+      // (`requires false` to keep it closed).
       //
-      // The diagnostics are WARNINGS for one release (owner decision
-      // 2026-10-11): the runtime 403 ships now, the build stays non-breaking,
-      // and the message tells the author exactly which line restores access.
-      // Promotion to error is a tracked follow-up (~2026-11-01).
+      // A built-in (`AccessRecord`, `AuditEntry`) stays a WARNING: it is not
+      // the author's aggregate, and refused-until-gated is its posture under
+      // every enforcement.  So does the erasure request a `membership using`
+      // entry writes beside the member aggregate: the author declares nothing,
+      // and its reads stay refused until a `policy` line opens them.
       //
-      // Read off `deriveContextOperations` — the same derivation every backend
-      // route builder renders — so the check covers exactly the per-aggregate
-      // routes.  An abstract base's polymorphic reads need no warning of their
-      // own: they check every concrete's list-read gate before loading
+      // One pass per concrete aggregate: its by-id read, then its list read.  An
+      // abstract base's polymorphic reads need no warning of their own: they
+      // check every concrete's list-read gate before loading
       // (`polymorphicReadGates`), so each concrete's warning covers them.
-      for (const op of deriveContextOperations(c)) {
-        const aggregateOrigin = (name: string) =>
-          c.aggregates.find((a) => a.name === name)?.origin ?? c.origin;
-        if (isAllFind(op)) {
-          // A declared `find all` reports here too — the declared-find loop
-          // below skips `all`, so it is this warning or nothing.
-          // `defaultDenied` = the deny gate enrichment stamped, not the
-          // author's: the read is refused at runtime, still worth the warning.
-          if (op.find?.requires && !op.find.defaultDenied) continue;
+      for (const agg of c.aggregates) {
+        if (agg.isAbstract) continue;
+        const repo = c.repositories.find((r) => r.aggregateName === agg.name);
+        const readSeverity = agg.builtin || writtenByMembershipEntry(agg) ? "warning" : "error";
+        // The aggregate whose read this is — not the context, which would put
+        // every aggregate's warning on one line.  The silencing gate is a
+        // `policy { read X requires … }` line about the aggregate.
+        const origin = agg.origin ?? c.origin;
+        const path = `${API_BASE_PATH}/${aggregateSegment(agg.name)}`;
+        // A declared by-id find is reported (if ungated) by the named-find loop
+        // below — it also serves its own `/by_id` route — so only the
+        // undeclared read (no gate, or the synthesised deny one) is reported
+        // here.
+        const byId = byIdRouteFind(repo);
+        if (!byId || byId.defaultDenied) {
           diags.push({
-            severity: "warning",
-            code: "loom.default-deny-list-ungated",
-            message: diagMessage("loom.default-deny-list-ungated", {
-              name: op.aggregate,
-              path: op.path,
+            severity: readSeverity,
+            code: "loom.default-deny-by-id-ungated",
+            message: diagMessage("loom.default-deny-by-id-ungated", {
+              name: agg.name,
+              path: `${path}/{id}`,
             }),
-            source: `${c.name}/${op.aggregate}/all`,
-            // The silencing gate is a `policy { read X requires … }` line
-            // about the aggregate, so the warning points at the aggregate.
-            origin: aggregateOrigin(op.aggregate),
+            source: `${c.name}/${agg.name}`,
+            origin,
           });
-          continue;
         }
-        if (op.kind !== "getById") continue;
-        // A DECLARED by-id find is reported (if ungated) by the named-find
-        // loop below — it also serves its own `/by_id` route — so only the
-        // undeclared case (whose entry carries the synthesised deny find,
-        // `byIdRouteFind`) is reported here, once.
-        if (op.find && !op.find.defaultDenied) continue;
-        diags.push({
-          severity: "warning",
-          code: "loom.default-deny-by-id-ungated",
-          message: diagMessage("loom.default-deny-by-id-ungated", {
-            name: op.aggregate,
-            path: op.path,
-          }),
-          source: `${c.name}/${op.aggregate}`,
-          // The aggregate whose synthesised read this is — not the context,
-          // which would put every aggregate's warning on one line.
-          origin: aggregateOrigin(op.aggregate),
-        });
+        // A declared `find all` reports here too — the declared-find loop below
+        // skips `all`.  `defaultDenied` = the deny gate enrichment stamped, not
+        // the author's: the read is refused at runtime, still worth reporting.
+        const all = repo?.finds.find((f) => f.name === "all");
+        if (all && (!all.requires || all.defaultDenied)) {
+          diags.push({
+            severity: readSeverity,
+            code: "loom.default-deny-list-ungated",
+            message: diagMessage("loom.default-deny-list-ungated", { name: agg.name, path }),
+            source: `${c.name}/${agg.name}/all`,
+            origin,
+          });
+        }
       }
       // Repository finds: each author-declared named find is its own GET route
       // and is gated by the aggregate's policy read gate.  The list read
       // (`find all`, injected or declared) is reported by the
-      // `loom.default-deny-list-ungated` warning above, not here.  Internal
+      // `loom.default-deny-list-ungated` diagnostic above, not here.  Internal
       // synthesized finds (paged-run helpers) are never their own route.
       for (const repo of c.repositories) {
         for (const find of repo.finds) {
@@ -320,6 +341,8 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       // demanding one is satisfiable.
       for (const proj of c.projections) {
         if (proj.query?.requires) continue;
+        // One that reads past a gate is refused by the rule that names the gate.
+        if (skippedReadGate(proj, c, contexts)) continue;
         // A MACRO-emitted projection has no declaration header, so "add a
         // `requires` after its declaration header" names a line the author
         // cannot open.  `dashboard` copies the source aggregate's

@@ -16,7 +16,7 @@ system PrincipalRoutes {
   user { id: guid  name: string }
   subdomain Field {
     context Work has handlers {
-      aggregate Job has crud {
+      aggregate Job is optimisticallyConcurrent, has crud {
         owner: guid
         title: string
       }
@@ -68,20 +68,20 @@ system PrincipalRoutes {
   }
 
   test e2e "a paged read and a projection reach the request principal" against d {
-    api.jobs.create({ owner: "00000000-0000-0000-0000-000000000000", title: "Boiler" })
-    api.jobs.create({ owner: "00000000-0000-0000-0000-000000000000", title: "Pump" })
-    api.jobs.create({ owner: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler" })
+    WorkApi.createJob(owner: "00000000-0000-0000-0000-000000000000", title: "Boiler")
+    WorkApi.createJob(owner: "00000000-0000-0000-0000-000000000000", title: "Pump")
+    WorkApi.createJob(owner: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler")
 
-    expect(api.work.byArgument().total).toBe(2)
-    expect(api.work.byBody().total).toBe(2)
-    expect(api.work.byBody().items.length).toBe(2)
-    expect(api.work.byComposed().total).toBe(1)
-    expect(api.work.byComposed().items.first().title).toBe("Boiler")
-    expect(api.work.byRetrieval().total).toBe(2)
+    expect(WorkApi.byArgument().total).toBe(2)
+    expect(WorkApi.byBody().total).toBe(2)
+    expect(WorkApi.byBody().items.length).toBe(2)
+    expect(WorkApi.byComposed().total).toBe(1)
+    expect(WorkApi.byComposed().items.first().title).toBe("Boiler")
+    expect(WorkApi.byRetrieval().total).toBe(2)
 
-    let readers = api.jobReaders.list()
-    expect(readers.count()).toBe(3)
-    expect(readers.first().reader).toBe("admin")
+    let readers = WorkApi.listJobReaders()
+    expect(readers.items.count()).toBe(3)
+    expect(readers.items.first().reader).toBe("admin")
   }
 }
 

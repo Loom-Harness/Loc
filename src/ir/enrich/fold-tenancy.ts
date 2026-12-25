@@ -16,20 +16,20 @@
 //     floor over the row's `tenantId`, exactly the predicate a `tenantOwned`
 //     table read applies.
 //
-// The verdict (`foldTenancyVerdict`) reads each folded event's org from the
-// one event-org fact (`eventOrg`, `src/ir/util/tenant-stance.ts`), across the whole system (a
+// The verdict (`foldTenancyVerdict`) reads each folded event's tenant from the
+// one event-tenant fact (`eventOrg`, `src/ir/util/tenant-stance.ts`), across the whole system (a
 // fold may consume another context's events over a channel):
 //
 //   - `unscoped` — no tenancy;
-//   - `exempt`   — every folded event is org-less (`crossTenant`): there is no
+//   - `exempt`   — every folded event is tenant-less (`crossTenant`): there is no
 //                  tenant to leak, so the fold carries no tenant column and
 //                  reads unscoped;
-//   - `mixed`    — some folded event is org-less and some carries an org: one
+//   - `mixed`    — some folded event is tenant-less and some carries a tenant: one
 //                  row would fold both under one key, so the shape is refused
 //                  (`loom.tenancy-folded-projection-mixed`);
-//   - `scoped`   — every folded event carries an org.
+//   - `scoped`   — every folded event carries a tenant.
 //
-// An event a fold names but no context declares counts as carrying an org:
+// An event a fold names but no context declares counts as carrying a tenant:
 // scoping is the fail-closed default.
 
 import type { EventIR, ProjectionIR, SystemIR } from "../types/loom-ir.js";
@@ -40,8 +40,8 @@ import { STREAM_TENANT_METADATA, type StreamTenantMetadataField } from "./stream
 
 export type FoldTenancyVerdict = "unscoped" | "exempt" | "mixed" | "scoped";
 
-/** The events a fold consumes, split by their org (`Ctx.Event` names; an
- *  event no context declares is listed under `org` by its bare name). */
+/** The events a fold consumes, split by their tenant (`Ctx.Event` names; an
+ *  event no context declares is listed under `tenant` by its bare name). */
 export interface FoldEventOrgs {
   org: string[];
   none: string[];
@@ -59,7 +59,7 @@ export interface FoldTenancy {
   scope: ReadScope;
 }
 
-/** The events `proj` folds, split by the org each carries under `sys`. */
+/** The events `proj` folds, split by the tenant each carries under `sys`. */
 export function foldEventOrgs(
   proj: ProjectionIR,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,

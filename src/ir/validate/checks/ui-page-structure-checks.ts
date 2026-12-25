@@ -9,10 +9,19 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import {
+  camelId,
+  listCallName,
+  opCreate,
+  opDestroy,
+  opGetById,
+  opOperation,
+} from "../../../util/openapi-ids.js";
+import {
   isWalkerPrimitive,
   WALKER_READ_PRIMITIVES,
   WALKER_SUB_PRIMITIVE_PARENTS,
 } from "../../../util/walker-primitive-names.js";
+import { createRequestRecord } from "../../plan/create-request.js";
 import type {
   ActionIR,
   AggregateIR,
@@ -20,6 +29,7 @@ import type {
   ExprIR,
   FindIR,
   PageIR,
+  PayloadIR,
   StmtIR,
   TypeIR,
 } from "../../types/loom-ir.js";
@@ -78,6 +88,10 @@ function pageRouteHasParam(route: string | undefined): boolean {
  *  the author is telling them to rename something they did not write. */
 const UNNAMED_CALLEE = "<expr>";
 
+/** View effects that run once when called.  A body is rendered any number of
+ *  times, so there they have no moment to run. */
+const RENDER_EFFECTS: ReadonlySet<string> = new Set(["navigate", "toast"]);
+
 /** Names a free call in a render-tree position may legitimately carry. */
 
 export interface CallableNames {
@@ -97,10 +111,35 @@ export function checkUnknownPageElements(
 ): void {
   const flagged = new Set<string>();
   for (const root of walkerRenderedExprs(host)) {
+    // What runs on an event and not on render: a command's `then:`, a form's
+    // `onResult:` arms, and a handler lambda (`loom.effect-in-lambda`'s, or a
+    // callback an extern component runs).
+    const onEvent = new Set<ExprIR>();
+    walkExprDeep(root, (e) => {
+      const handlers =
+        e.kind === "lambda"
+          ? [e]
+          : e.kind === "call"
+            ? ["then", "onResult"].flatMap((slot) => namedArg(e, slot) ?? [])
+            : [];
+      for (const h of handlers) walkExprDeep(h, (inner) => onEvent.add(inner));
+    });
     walkExprDeep(root, (e) => {
       if (e.kind !== "call" || e.callKind !== "free") return;
       const name = e.name;
       if (flagged.has(name)) return;
+      // `signOut()` outside an action is `loom.action-sign-out`'s.
+      if (RENDER_EFFECTS.has(name) && !onEvent.has(e)) {
+        flagged.add(name);
+        diags.push({
+          severity: "error",
+          code: "loom.ui-effect-in-body",
+          message: diagMessage("loom.ui-effect-in-body", { name }),
+          source: where,
+          origin: host.origin,
+        });
+        return;
+      }
       if (
         isWalkerPrimitive(name) ||
         names.components.has(name) ||
@@ -422,7 +461,9 @@ export function checkDestroyFormOf(
 // that serves no create.  The form submits the aggregate's create request,
 // and `X` has none: no create record, no create route, no create hook or
 // context function.  Every target would render a form calling something that
-// was never emitted, so the model is refused here instead.  An `of:` that is
+// was never emitted, so the model is refused here instead.  One whose context
+// writes its records by hand and leaves the create record out is refused too:
+// the form shows that record's fields.  An `of:` that is
 // not a resolved aggregate is the walker's own give-up, not this check's.
 // -------------------------------------------------------------------------
 
@@ -432,6 +473,7 @@ export function checkCreateFormOf(
   host: PageIR | ComponentIR,
   where: string,
   aggByName: ReadonlyMap<string, AggregateIR>,
+  payloads: readonly PayloadIR[],
   diags: LoomDiagnostic[],
 ): void {
   const flagged = new Set<string>();
@@ -441,12 +483,15 @@ export function checkCreateFormOf(
       const of = namedArg(e, "of");
       if (of?.kind !== "ref") return;
       const agg = aggByName.get(of.name);
-      if (agg === undefined || emitsRestCreate(agg) || flagged.has(agg.name)) return;
+      if (agg === undefined || flagged.has(agg.name)) return;
+      if (emitsRestCreate(agg) && createRequestRecord(payloads, agg)) return;
       flagged.add(agg.name);
       diags.push({
         severity: "error",
         code: "loom.create-form-no-create",
-        message: diagMessage("loom.create-form-no-create", { name: agg.name }),
+        message: emitsRestCreate(agg)
+          ? diagMessage("loom.create-form-no-create#record", { name: agg.name })
+          : diagMessage("loom.create-form-no-create", { name: agg.name }),
         source: where,
         origin: host.origin,
       });
@@ -638,6 +683,9 @@ function resolveInstanceOpSubject(
   return null;
 }
 
+/** Every statement of a page's or component's actions. */
+const actionStmts = (actions: readonly ActionIR[]): StmtIR[] => actions.flatMap((a) => a.body);
+
 /** Walk a `variant-match` subject at every depth in an action body. */
 
 function forEachVariantMatch(
@@ -662,21 +710,19 @@ export function checkInstanceEffectRouteId(
   diags: LoomDiagnostic[],
 ): void {
   if (pageRouteHasParam(page.route)) return;
-  for (const action of page.actions) {
-    forEachVariantMatch(action.body, (s) => {
-      if (!resolveInstanceOpSubject(s.subject, apiParamNames, aggNames)) return;
-      diags.push({
-        severity: "error",
-        code: "loom.instance-effect-needs-route-id",
-        message: diagMessage("loom.instance-effect-needs-route-id", {
-          name: page.name,
-          route: page.route ?? "/",
-        }),
-        source: `page '${page.name}'`,
-        origin: page.origin,
-      });
+  forEachVariantMatch(actionStmts(page.actions), (s) => {
+    if (!resolveInstanceOpSubject(s.subject, apiParamNames, aggNames)) return;
+    diags.push({
+      severity: "error",
+      code: "loom.instance-effect-needs-route-id",
+      message: diagMessage("loom.instance-effect-needs-route-id", {
+        name: page.name,
+        route: page.route ?? "/",
+      }),
+      source: `page '${page.name}'`,
+      origin: page.origin,
     });
-  }
+  });
 }
 
 /** `loom.match-await-arg-mismatch` — the awaited op call's arguments must match
@@ -694,62 +740,60 @@ export function checkAsyncEffectArgs(
   aggNames: ReadonlySet<string>,
   diags: LoomDiagnostic[],
 ): void {
-  for (const action of actions) {
-    forEachVariantMatch(action.body, (s) => {
-      if (s.subject.kind !== "method-call") return;
-      const resolved = resolveInstanceOpSubject(s.subject, apiParamNames, aggNames);
-      const agg = resolved && aggByName.get(resolved.aggregate);
-      const op = agg?.operations.find((o) => o.name === resolved!.op);
-      if (!op) return; // not a resolvable aggregate op — nothing to arity-check
-      const args = s.subject.args;
-      const params = op.params;
-      const sig = params.map((p) => `${p.name}: ${typeLabel(p.type)}`).join(", ");
-      // Arity — the request payload index-aligns args → params.
-      const tooMany = args.length > params.length;
-      const missingRequired = params.slice(args.length).some((p) => p.type.kind !== "optional");
-      if (tooMany || missingRequired) {
-        diags.push({
-          severity: "error",
-          code: "loom.match-await-arg-mismatch",
-          message: diagMessage("loom.match-await-arg-mismatch", {
-            where,
-            aggregate: resolved!.aggregate,
-            op: resolved!.op,
-            length: args.length,
-            sig,
-            paramsLength: params.length,
-            length2: params.filter((p) => p.type.kind !== "optional").length,
-          }),
-          source: where,
-        });
-      }
-      // Type — for the args we can PROVE a type of (literals), the family must
-      // match the param's.  Refs / computed exprs are skipped (no false positive);
-      // full expr-type inference over the args is the language-type-checker's job.
-      for (let i = 0; i < Math.min(args.length, params.length); i++) {
-        const arg = args[i]!;
-        if (arg.kind !== "literal") continue;
-        const argFam = literalFamily(arg.lit);
-        const paramFam = typeFamily(params[i]!.type);
-        if (!argFam || !paramFam || argFam === paramFam) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.match-await-arg-type",
-          message: diagMessage("loom.match-await-arg-type", {
-            where,
-            aggregate: resolved!.aggregate,
-            op: resolved!.op,
-            argFam,
-            value: arg.value,
-            name: params[i]!.name,
-            type: typeLabel(params[i]!.type),
-            paramFam,
-          }),
-          source: where,
-        });
-      }
-    });
-  }
+  forEachVariantMatch(actionStmts(actions), (s) => {
+    if (s.subject.kind !== "method-call") return;
+    const resolved = resolveInstanceOpSubject(s.subject, apiParamNames, aggNames);
+    const agg = resolved && aggByName.get(resolved.aggregate);
+    const op = agg?.operations.find((o) => o.name === resolved!.op);
+    if (!op) return; // not a resolvable aggregate op — nothing to arity-check
+    const args = s.subject.args;
+    const params = op.params;
+    const sig = params.map((p) => `${p.name}: ${typeLabel(p.type)}`).join(", ");
+    // Arity — the request payload index-aligns args → params.
+    const tooMany = args.length > params.length;
+    const missingRequired = params.slice(args.length).some((p) => p.type.kind !== "optional");
+    if (tooMany || missingRequired) {
+      diags.push({
+        severity: "error",
+        code: "loom.match-await-arg-mismatch",
+        message: diagMessage("loom.match-await-arg-mismatch", {
+          where,
+          aggregate: resolved!.aggregate,
+          op: resolved!.op,
+          length: args.length,
+          sig,
+          paramsLength: params.length,
+          length2: params.filter((p) => p.type.kind !== "optional").length,
+        }),
+        source: where,
+      });
+    }
+    // Type — for the args we can PROVE a type of (literals), the family must
+    // match the param's.  Refs / computed exprs are skipped (no false positive);
+    // full expr-type inference over the args is the language-type-checker's job.
+    for (let i = 0; i < Math.min(args.length, params.length); i++) {
+      const arg = args[i]!;
+      if (arg.kind !== "literal") continue;
+      const argFam = literalFamily(arg.lit);
+      const paramFam = typeFamily(params[i]!.type);
+      if (!argFam || !paramFam || argFam === paramFam) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.match-await-arg-type",
+        message: diagMessage("loom.match-await-arg-type", {
+          where,
+          aggregate: resolved!.aggregate,
+          op: resolved!.op,
+          argFam,
+          value: arg.value,
+          name: params[i]!.name,
+          type: typeLabel(params[i]!.type),
+          paramFam,
+        }),
+        source: where,
+      });
+    }
+  });
 }
 
 /** Coarse type family of a literal, or undefined when it doesn't constrain
@@ -1110,35 +1154,183 @@ export function checkOfReadBinds(
   }
 }
 
-/** Refuse an `of:` read written on an aggregate or a workflow's instances
- *  (`Order.all`, `Api.Order.byId(id)`, `Fulfillment.instances.all`) on a ui the
- *  reference pair renders: a page there reads an api's operation or route
- *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`).  A read of a name
- *  lowering resolved, or of a projection, is not this shape. */
-export function checkOfReadApiShaped(
+/** The names a page's aggregate-shaped spelling can be rooted at. */
+export interface AggregateShapedNames {
+  readonly apiParamNames: ReadonlySet<string>;
+  readonly aggNames: ReadonlySet<string>;
+  readonly workflowNames: ReadonlySet<string>;
+  readonly projectionNames: ReadonlySet<string>;
+  /** The projections that answer rows, routed as `list<Name>` rather than `get<Name>`. */
+  readonly listProjections: ReadonlySet<string>;
+  /** Each workflow's start, as the operation a served api names it. */
+  readonly workflowStarts: ReadonlyMap<string, string>;
+  readonly allWorkflowNames: ReadonlySet<string>;
+}
+
+/** The api operation an aggregate-shaped spelling stands for, written as the
+ *  page would call it. */
+function apiForm(root: string, member: string, names: AggregateShapedNames): string {
+  if (names.projectionNames.has(member) && !names.aggNames.has(root)) {
+    return `SalesApi.${names.listProjections.has(member) ? "list" : "get"}${member}()`;
+  }
+  if (names.workflowNames.has(root)) {
+    return member === "byId"
+      ? `SalesApi.get${root}Instance(id: id)`
+      : `SalesApi.list${root}Instances()`;
+  }
+  if (member === "all") return `SalesApi.${listCallName(root)}()`;
+  if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
+  if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
+  if (member === "history") return `SalesApi.get${root}History(id: id)`;
+  return `SalesApi.${camelId(opOperation(root, member))}(id: id, …)`;
+}
+
+/** Whether `e` names an aggregate, a workflow's instances or a projection where
+ *  a page calls an api: `Order.all`, `Sales.Order.byId(id)`,
+ *  `Order.history(id)`, `Fulfillment.instances.all`, `SalesTotals`.  A name
+ *  lowering bound (a state field, a lambda binding, an enum) is none of these. */
+function aggregateShaped(
+  e: ExprIR,
+  names: AggregateShapedNames,
+): { spelling: string; form: string } | null {
+  const unbound = (r: ExprIR): r is Extract<ExprIR, { kind: "ref" }> =>
+    r.kind === "ref" && r.refKind === "unknown";
+  if (unbound(e) && names.projectionNames.has(e.name)) {
+    return { spelling: e.name, form: apiForm(e.name, e.name, names) };
+  }
+  if (e.kind !== "member" && e.kind !== "method-call") return null;
+  const recv = e.receiver;
+  if (unbound(recv)) {
+    if (names.aggNames.has(recv.name)) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.name, e.member, names) };
+    }
+    if (
+      e.kind === "member" &&
+      names.apiParamNames.has(recv.name) &&
+      names.projectionNames.has(e.member)
+    ) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.name, e.member, names) };
+    }
+  }
+  if (recv.kind === "member" && unbound(recv.receiver)) {
+    if (recv.member === "instances" && names.workflowNames.has(recv.receiver.name)) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.receiver.name, e.member, names) };
+    }
+    if (names.apiParamNames.has(recv.receiver.name) && names.aggNames.has(recv.member)) {
+      return { spelling: ofSpelling(e), form: apiForm(recv.member, e.member, names) };
+    }
+  }
+  return null;
+}
+
+/** A form that names its aggregate or workflow instead of an api operation:
+ *  `CreateForm { of: Order }`, `DestroyForm { of: Order }`,
+ *  `OperationForm { of: Order, op: ship }`,
+ *  `WorkflowForm { runs: Fulfil }`. */
+function formSpelling(
+  e: Extract<ExprIR, { kind: "call" }>,
+  names: AggregateShapedNames,
+): { spelling: string; form: string } | null {
+  if (e.callKind !== "free") return null;
+  const operand = e.args.find((_, i) => !e.argNames?.[i]);
+  const viaApi = operand?.kind === "call" && operand.callKind === "page-api-op";
+  if (viaApi) return null;
+  const refName = (arg: string): string | undefined => {
+    const v = namedArg(e, arg);
+    return v?.kind === "ref" ? v.name : undefined;
+  };
+  const agg = refName("of");
+  if (e.name === "CreateForm" && agg && names.aggNames.has(agg)) {
+    return {
+      spelling: `CreateForm { of: ${agg} }`,
+      form: `CreateForm { SalesApi.${camelId(opCreate(agg))} }`,
+    };
+  }
+  if (e.name === "DestroyForm" && agg && names.aggNames.has(agg)) {
+    return {
+      spelling: `DestroyForm { of: ${agg} }`,
+      form: `DestroyForm { SalesApi.${camelId(opDestroy(agg))} }`,
+    };
+  }
+  if (e.name === "OperationForm") {
+    const op = refName("op");
+    if (agg && op) {
+      return {
+        spelling: `OperationForm { of: ${agg}, op: ${op} }`,
+        form: `OperationForm { SalesApi.${camelId(opOperation(agg, op))} }`,
+      };
+    }
+  }
+  const runs = refName("runs");
+  if (e.name === "WorkflowForm" && runs && names.allWorkflowNames.has(runs)) {
+    return {
+      spelling: `WorkflowForm { runs: ${runs} }`,
+      form: `WorkflowForm { SalesApi.${names.workflowStarts.get(runs) ?? `start${runs}`} }`,
+    };
+  }
+  return null;
+}
+
+/** Refuse an aggregate-shaped spelling anywhere on a ui the reference pair
+ *  renders: a page there calls an api's operation or route
+ *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), in a read
+ *  primitive's `of:`, an action, or any other expression. */
+export function checkPageApiShaped(
   host: PageIR | ComponentIR,
   where: string,
-  apiParamNames: ReadonlySet<string>,
-  aggNames: ReadonlySet<string>,
-  workflowNames: ReadonlySet<string>,
+  names: AggregateShapedNames,
   diags: LoomDiagnostic[],
 ): void {
   const seen = new Set<string>();
-  for (const root of walkerRenderedExprs(host)) {
-    walkExprDeep(root, (e) => {
-      if (e.kind !== "call" || !WALKER_READ_PRIMITIVES.has(e.name)) return;
+  const covered = new Set<ExprIR>();
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "call" && WALKER_READ_PRIMITIVES.has(e.name)) {
       const of = namedArg(e, "of");
-      if (!of || rootRefOf(of)?.refKind !== "unknown") return;
-      if (!ofReadBinds(of, apiParamNames, aggNames, workflowNames, new Set())) return;
-      const spelling = ofSpelling(of);
-      if (seen.has(spelling)) return;
-      seen.add(spelling);
+      const hit = of && aggregateShaped(of, names);
+      if (of && hit) {
+        covered.add(of);
+        if (!seen.has(hit.spelling)) {
+          seen.add(hit.spelling);
+          diags.push({
+            severity: "error",
+            code: "loom.ui-read-api-shaped",
+            message: diagMessage("loom.ui-read-api-shaped", {
+              primitive: e.name,
+              spelling: hit.spelling,
+              form: hit.form,
+            }),
+            source: where,
+          });
+        }
+      }
+      return;
+    }
+    const form = e.kind === "call" ? formSpelling(e, names) : null;
+    if (form && !seen.has(form.spelling)) {
+      seen.add(form.spelling);
       diags.push({
         severity: "error",
-        code: "loom.ui-read-api-shaped",
-        message: diagMessage("loom.ui-read-api-shaped", { primitive: e.name, spelling }),
+        code: "loom.ui-call-api-shaped",
+        message: diagMessage("loom.ui-call-api-shaped", {
+          spelling: form.spelling,
+          form: form.form,
+        }),
         source: where,
       });
+    }
+    if (covered.has(e)) return;
+    const hit = aggregateShaped(e, names);
+    if (!hit || seen.has(hit.spelling)) return;
+    seen.add(hit.spelling);
+    diags.push({
+      severity: "error",
+      code: "loom.ui-call-api-shaped",
+      message: diagMessage("loom.ui-call-api-shaped", { spelling: hit.spelling, form: hit.form }),
+      source: where,
     });
-  }
+  };
+  const roots = walkerRenderedExprs(host);
+  if ("requires" in host && host.requires) roots.push(host.requires);
+  for (const root of roots) walkExprDeep(root, visit);
+  for (const stmt of actionStmts(host.actions)) walkStmtExprsDeep(stmt, visit);
 }

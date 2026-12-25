@@ -2,7 +2,7 @@
 system RealtimeSvelteShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order { customerId: string  status: string  total: int }
+    aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
 
     published event OrderPlaced { order: Order id, at: datetime }
 
@@ -16,7 +16,6 @@ system RealtimeSvelteShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     framework: svelte
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -32,7 +31,7 @@ system RealtimeSvelteShop {
     platform: web
     design: shadcnSvelte
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
   }
 }

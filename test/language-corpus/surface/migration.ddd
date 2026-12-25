@@ -6,7 +6,7 @@ version 0
 
 system Ledger {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       quantity: int
       status: string
       rank: int
@@ -22,10 +22,10 @@ system Ledger {
       rank: int = 0
       on(e: Ranked) { rank := e.rank }
     }
-    aggregate PurchaseNote { text: string }
+    aggregate PurchaseNote is optimisticallyConcurrent { text: string }
   }
   context Archive {
-    aggregate Memo { text: string }
+    aggregate Memo is optimisticallyConcurrent { text: string }
   }
 }
 

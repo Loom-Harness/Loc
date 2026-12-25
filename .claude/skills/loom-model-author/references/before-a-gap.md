@@ -22,7 +22,6 @@ Re-check the state with `gh api repos/Loom-Harness/Loc/issues/<n> --jq .state` b
 | A `for` loop in an operation body | `map`/`where`/`sum`, or a workflow | #3380 |
 | Change a field of one part through `let` | Rebuild the part list, or remove + re-add | #5179 |
 | `create` that takes a list, assigns, or a named create | Create, then an operation; or a workflow | #5809 |
-| `allow own` / row rules without tenancy | Criterion + `queryHandler`; derived list routes still show all rows | #7422 |
 | Optional sign-in (`currentUser` maybe absent on a public route) | Two routes, or require sign-in | #7423 |
 | `.any(…)` over parts inside a query | Make the part its own aggregate, or filter in memory | #7424 |
 | Optional-parameter filters in a query | One criterion per combination | #4160 |
@@ -41,4 +40,3 @@ Re-check the state with `gh api repos/Loom-Harness/Loc/issues/<n> --jq .state` b
 | `xs.first(pred)` | Predicate dropped | #7426 |
 | `"${x}"` | Emitted literally | #7443 |
 | `header "Authorization"` binding | Accepted against the target language | #7445 |
-| `is versioned` on node | No-op | #7448 |

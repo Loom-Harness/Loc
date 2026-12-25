@@ -13,7 +13,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  subdomain D { context C has handlers { aggregate Thing has crud { label: string } } }
+  subdomain D { context C has handlers { aggregate Thing is optimisticallyConcurrent, has crud { label: string } } }
   api A has routes(of: D)
   storage primary { type: postgres }
   storage hot { type: inMemory }

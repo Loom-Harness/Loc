@@ -11,7 +11,7 @@ const VALID = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       event OrderPlaced  { order: string, at: string }
       event OrderShipped { order: string, at: string }
       channel Lifecycle {

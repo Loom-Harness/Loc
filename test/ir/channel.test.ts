@@ -10,7 +10,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced  { order: string, at: string }
       event OrderShipped { order: string, at: string }
       channel Lifecycle {
@@ -164,7 +164,7 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
     expect(codes).toEqual([]);
   });
 
-  it("warns loom.deployable-channel-unrelated on a deployable with no stake in the channel", async () => {
+  it("errors loom.deployable-channel-unrelated on a deployable with no stake in the channel", async () => {
     const src = `
       system Acme {
         subdomain Sales {
@@ -197,13 +197,13 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
     const src = `
       system Acme {
         subdomain Sales {
-          context Orders {
-            aggregate Order { customerId: string }
+          context Orders has handlers {
+            aggregate Order is optimisticallyConcurrent { customerId: string }
             published event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
-          context Shipping {
-            aggregate Shipment {
+          context Shipping has handlers {
+            aggregate Shipment is optimisticallyConcurrent {
               orderRef: Orders.Order id
               status: string
             }
@@ -245,5 +245,77 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
     );
     const yaml = renderAsyncApi(loom.systems[0]);
     expect(yaml).toContain('wiredBy: ["salesApi", "shipApi"]');
+  });
+});
+
+// Every way a deployable's `channels:` can disagree with what it raises and
+// listens to (docs/channels.md, "Listing errors").
+describe("channel listing errors", () => {
+  const drift = `
+system D {
+  subdomain S {
+    context Sales has handlers {
+      aggregate Order has crud { code: string
+        operation place() { emit Placed { order: id }  emit Shipped { order: id } } }
+      published event Placed { order: Order id }
+      published event Shipped { order: Order id }
+      published event Lost { order: Order id }
+      channel A { carries: [Placed]  delivery: queue  retention: work }
+      channel B { carries: [Placed]  delivery: broadcast  retention: log }
+      channel C { carries: [Shipped]  delivery: queue  retention: work }
+      aggregate Spare has crud { x: int  operation lose(o: Order id) { emit Lost { order: o } } }
+    }
+    context Billing {
+      workflow Invoice { o: Sales.Order id  create(e: Sales.Placed) by e.order { o := e.order }  on(x: Sales.Lost) by x.order { o := x.order } }
+      workflow Bad { o: Sales.Order id  create(e: Sales.Shipped) { o := e.order } }
+    }
+  }
+  api X has routes(of: S)
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  storage k { type: kafka }
+  resource s1 { for: Sales, kind: state, use: pg }
+  resource s2 { for: Billing, kind: state, use: pg }
+  channelSource a { for: A, use: bus }
+  channelSource b { for: B, use: k }
+  channelSource c { for: C, use: bus }
+  deployable sales { platform: node, contexts: [Sales], dataSources: [s1], serves: X, port: 4000 }
+  deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
+  deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
+}
+`;
+
+  it("reports each mismatch on the deployable that has it", async () => {
+    const found = validateLoomModel(await buildLoomModel(drift))
+      .filter((d) => /loom\.(channel-|deployable-channel|workflow-event-create)/.test(d.code ?? ""))
+      .map((d) => `${d.code} ${d.source}`)
+      .sort();
+    expect(found).toEqual([
+      "loom.channel-consumer-unwired D/bill",
+      "loom.channel-consumer-unwired D/idle",
+      "loom.channel-duplicate-carrier D/bill",
+      "loom.channel-producer-unlisted D/sales",
+      "loom.channel-producer-unlisted D/sales",
+      "loom.channel-producer-unlisted D/sales",
+      "loom.deployable-channel-unrelated D/idle",
+      "loom.workflow-event-create-without-by Billing/Bad",
+    ]);
+  });
+
+  it("lets the browser backplane sit beside the durable channel of one event", async () => {
+    const backplane = drift
+      .replace("delivery: broadcast  retention: log", "delivery: broadcast  retention: ephemeral")
+      .replace("storage k { type: kafka }", "storage k { type: redis }");
+    const codes = validateLoomModel(await buildLoomModel(backplane)).map((d) => d.code);
+    expect(codes).not.toContain("loom.channel-duplicate-carrier");
+  });
+
+  it("does not exempt the backplane beside a second ephemeral channel", async () => {
+    const two = drift
+      .replace("delivery: queue  retention: work", "delivery: queue  retention: ephemeral")
+      .replace("delivery: broadcast  retention: log", "delivery: broadcast  retention: ephemeral")
+      .replace("storage k { type: kafka }", "storage k { type: redis }");
+    const codes = validateLoomModel(await buildLoomModel(two)).map((d) => d.code);
+    expect(codes).toContain("loom.channel-duplicate-carrier");
   });
 });

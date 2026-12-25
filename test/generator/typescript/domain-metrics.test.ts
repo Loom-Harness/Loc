@@ -15,7 +15,7 @@ const SYSTEM = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation confirm() { status := "confirmed" }
       }

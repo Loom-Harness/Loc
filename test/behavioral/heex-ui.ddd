@@ -51,7 +51,7 @@ system HeexUiSystem {
   subdomain Catalog {
     context Catalog has handlers {
 
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         rank: int
         invariant name.length > 0
@@ -70,7 +70,7 @@ system HeexUiSystem {
       // role — and stores what it showed (D-FORM-PREFILL).  `auditable`
       // stamps `createdBy` from the principal, so the LiveView create has to
       // hand the context its session principal even though no gate reads it.
-      aggregate Meter is auditable has crud {
+      aggregate Meter is timestamped, attributed, optimisticallyConcurrent has crud {
         reading: int
         fee: money
         spare: int?
@@ -90,7 +90,7 @@ system HeexUiSystem {
       enum ClaimStatus { Open, Settled }
       valueObject Reserve { amount: decimal  note: string }
 
-      aggregate Claim has crud {
+      aggregate Claim is optimisticallyConcurrent, has crud {
         title: string
         severity: int immutable
         status: ClaimStatus immutable
@@ -120,7 +120,7 @@ system HeexUiSystem {
       // An OPTIONAL value object left blank in the create form is absent (nil),
       // and the detail page renders its leaves as empty — a dot read on the
       // nil value crashed the detail LiveView.
-      aggregate Memo has crud {
+      aggregate Memo is optimisticallyConcurrent, has crud {
         subject: string
         reserve: Reserve?
       }
@@ -144,7 +144,7 @@ system HeexUiSystem {
       // A write-denied aggregate whose operation a LiveView `Action` button
       // invokes: the button's handler must load the row through the write
       // scope, as the REST op route does, so the click changes nothing.
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         tally: int
         operation bump() { tally := tally + 1 }
       }
@@ -154,7 +154,7 @@ system HeexUiSystem {
       // invariant on its second run, and `held` refuses the delete.  Neither
       // gate reads the record before the click, so both buttons stay enabled
       // and the server answers.
-      aggregate Lock {
+      aggregate Lock is optimisticallyConcurrent {
         label: string
         held: bool
         count: int managed = 0
@@ -170,7 +170,7 @@ system HeexUiSystem {
       // A field named like a collection op: on a record, `.count` reads the
       // field.  Rendered as `Enum.count(@record)`, every read page of the
       // aggregate raised `Protocol.UndefinedError` (500).
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         label: string
         count: int
       }
@@ -194,7 +194,7 @@ system HeexUiSystem {
       // cast by its type (`age + 1` is integer arithmetic, `vip` a flag).
       valueObject Postal { city: string  zip: string?  floor: int }
       payload ContactInput { email: string  age: int  vip: bool  postal: Postal }
-      aggregate Dossier has crud {
+      aggregate Dossier is optimisticallyConcurrent, has crud {
         label: string
         score: int
         vip: bool
@@ -202,7 +202,7 @@ system HeexUiSystem {
       }
       workflow Enrol {
         create(name: string, contact: ContactInput) {
-          send CreateDossierCommand { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
+          send CreateDossier { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
         }
       }
 
@@ -211,7 +211,7 @@ system HeexUiSystem {
       // form text rule before the workflow runs.
       workflow Escalate {
         create(title: string, severity: int) requires currentUser.role == adjuster {
-          send CreateClaimCommand { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
+          send CreateClaim { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
         }
       }
     }
@@ -224,7 +224,6 @@ system HeexUiSystem {
   resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
   ui Web has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
-    api C: CatalogApi
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.
     on Catalog.Triaged(e) { toast("Claim triaged") }
@@ -236,7 +235,7 @@ system HeexUiSystem {
       route: "/ledger-bumps/:id"
       title: "Bump ledger"
       body: QueryView {
-        of: C.Ledger.byId(id),
+        of: CatalogApi.Ledger.byId(id),
         single: true,
         data: ledger => Stack {
           Text { ledger.tally, testid: "ledger-tally" },
@@ -249,7 +248,7 @@ system HeexUiSystem {
       route: "/lock-desk/:id"
       title: "Lock desk"
       body: QueryView {
-        of: C.Lock.byId(id),
+        of: CatalogApi.Lock.byId(id),
         single: true,
         data: lock => Stack {
           Text { lock.label, testid: "lock-label" },
@@ -263,7 +262,7 @@ system HeexUiSystem {
       route: "/widget-bumps/:id"
       title: "Bump widget"
       body: QueryView {
-        of: C.Widget.byId(id),
+        of: CatalogApi.Widget.byId(id),
         single: true,
         data: widget => Stack {
           Text { widget.rank, testid: "bump-rank" },
@@ -283,7 +282,7 @@ system HeexUiSystem {
     contexts: [Catalog]
     dataSources: [catalogState, catalogLog]
     serves: CatalogApi
-    ui: Web { C: phoenixApp }
+    ui: Web { CatalogApi: phoenixApp }
     port: 4000
     auth: required
   }

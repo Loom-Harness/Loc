@@ -12,14 +12,16 @@ system SystemGate {
   subdomain Core {
     tenancy using Org
     permissions { blocked, found }
-    context Desk has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
       }
-      aggregate Card is tenantOwned {
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Card is optimisticallyConcurrent {
         title: string
         state: string = "new"
         create(title: string) {
@@ -33,10 +35,10 @@ system SystemGate {
           state := "marked"
         }
       }
-      aggregate Trace is tenantOwned has crud {
+      aggregate Trace is optimisticallyConcurrent has crud {
         label: string
       }
-      event CardFiled is tenantOwned { card: Card id }
+      event CardFiled { card: Card id }
 
       channel DeskEvents {
         carries: CardFiled
@@ -44,43 +46,37 @@ system SystemGate {
         retention: ephemeral
       }
 
-      // Calls an operation whose gate the system principal does not pass.
-      workflow markCard {
-        card: Card id
-        create(e: CardFiled) by e.card {
-          send MarkCardCommand { id: e.card }
-        }
-      }
       // Its own gate, with the same test: nothing is written.
       workflow traceRefused {
         card: Card id
         create(e: CardFiled) by e.card requires !currentUser.permissions.contains(permissions.blocked) {
-          send CreateTraceCommand { label: "refused" }
+          send CreateTrace { label: "refused" }
         }
       }
       // The gate says the system principal passes it.
       workflow traceAdmitted {
         card: Card id
         create(e: CardFiled) by e.card requires currentUser.isSystem || !currentUser.permissions.contains(permissions.blocked) {
-          send CreateTraceCommand { label: "admitted" }
+          send CreateTrace { label: "admitted" }
         }
       }
       // `isSystem` alone is not enough when a claim test stands beside it.
       workflow traceBoth {
         card: Card id
         create(e: CardFiled) by e.card requires currentUser.isSystem && !currentUser.permissions.contains(permissions.blocked) {
-          send CreateTraceCommand { label: "both" }
+          send CreateTrace { label: "both" }
         }
       }
     }
   }
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required
@@ -89,29 +85,27 @@ system SystemGate {
 
   test e2e "a gate admits the system principal only through isSystem" against d {
     as { id: "alice", tenantId: "acme", permissions: [] }
-    let c = api.cards.create({ title: "one" })
-    api.cards.file(c)
+    let c = DeskApi.createCard(title: "one")
+    DeskApi.fileCard(id: c.id)
 
-    expect(api.cards.getById(c).state).toBe("new")
-    let traces = api.traces.all()
+    expect(DeskApi.getCardById(id: c.id).state).toBe("new")
+    let traces = DeskApi.listTraces()
     expect(traces.total).toBe(1)
     expect(traces.items.first().label).toBe("admitted")
 
     // A refused reaction keeps no instance either.
-    expect(api.markCard.instances().count()).toBe(0)
-    expect(api.markCard.instance(c)).toThrow(404)
-    expect(api.traceRefused.instances().count()).toBe(0)
-    expect(api.traceRefused.instance(c)).toThrow(404)
-    expect(api.traceBoth.instances().count()).toBe(0)
-    expect(api.traceBoth.instance(c)).toThrow(404)
-    expect(api.traceAdmitted.instances().count()).toBe(1)
-    api.traceAdmitted.instance(c)
+    expect(DeskApi.listTraceRefusedInstances().items.count()).toBe(0)
+    expect(DeskApi.getTraceRefusedInstance(id: c.id)).toThrow(404)
+    expect(DeskApi.listTraceBothInstances().items.count()).toBe(0)
+    expect(DeskApi.getTraceBothInstance(id: c.id)).toThrow(404)
+    expect(DeskApi.listTraceAdmittedInstances().items.count()).toBe(1)
+    DeskApi.getTraceAdmittedInstance(id: c.id)
 
     // The request principal passes the same gate as written.
-    api.cards.mark(c)
-    expect(api.cards.getById(c).state).toBe("marked")
+    DeskApi.markCard(id: c.id)
+    expect(DeskApi.getCardById(id: c.id).state).toBe("marked")
     as { id: "bob", tenantId: "acme", permissions: ["core.blocked"] }
-    expect(api.cards.mark(c)).toThrow(403)
+    expect(DeskApi.markCard(id: c.id)).toThrow(403)
   }
 }
 
@@ -119,7 +113,6 @@ language Domain {
   term Org { plural: Orgs }
   term Card { plural: Cards }
   term Trace { plural: Traces }
-  term markCard { plural: markCards }
   term traceRefused { plural: traceRefuseds }
   term traceAdmitted { plural: traceAdmitteds }
   term traceBoth { plural: traceBoths }

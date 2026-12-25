@@ -2,12 +2,12 @@
 // read in it returns the rows as the body has already changed them: a row read
 // twice is the same copy, a row it created is found by its id, and a list
 // returns its own copies too.  Two changes to one row through two reads are
-// both written, once, at the end — on a `versioned` row too, without a
+// both written, once, at the end — on an `optimisticallyConcurrent` row too, without a
 // concurrency conflict.  A row it deleted: workflow-reads-after-delete.ddd.
 system WorkflowReadsOwnWrites {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         qty: int
         operation touch() {
@@ -18,7 +18,7 @@ system WorkflowReadsOwnWrites {
         }
       }
 
-      aggregate Note is versioned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         n: int
         operation touch() {
           n := n + 1
@@ -30,33 +30,33 @@ system WorkflowReadsOwnWrites {
       // The second read sees the first change: qty + 2, not + 1.
       workflow ReadTwice {
         create(o: Order id) {
-          if let first = Order.find(o) { send TouchOrderCommand { id: first.id } }
+          if let first = Order.find(o) { send TouchOrder { id: first.id } }
           let again = Order.find(o)
-          if let a = again { send TouchOrderCommand { id: a.id } }
+          if let a = again { send TouchOrder { id: a.id } }
         }
       }
 
       // The same on a versioned row: both changes, one write, no 409.
       workflow ReadNoteTwice {
         create(id: Note id) {
-          send TouchNoteCommand { id: id }
-          send TouchNoteCommand { id: id }
+          send TouchNote { id: id }
+          send TouchNote { id: id }
         }
       }
 
       // A list read returns the body's own copies as well.
       workflow TouchThenList {
         create(o: Order id, code: string) {
-          send TouchOrderCommand { id: o }
-          for each in Order.all(WithCode(code), page: { offset: 0, limit: 50 }) { send TouchOrderCommand { id: each.id } }
+          send TouchOrder { id: o }
+          for each in Order.all(WithCode(code), page: { offset: 0, limit: 50 }) { send TouchOrder { id: each.id } }
         }
       }
 
       // A created row is found by its id before the end write.
       workflow CreateThenRead {
         create(code: string) {
-          let made: Order id = send CreateOrderCommand { code: code, qty: 0 }
-       send TouchOrderCommand { id: made }
+          let made: Order id = send CreateOrder { code: code, qty: 0 }
+       send TouchOrder { id: made }
         }
       }
     }
@@ -74,30 +74,30 @@ system WorkflowReadsOwnWrites {
   }
 
   test e2e "a workflow body reads the rows it has already changed" against d {
-    let o = api.orders.create({ code: "a", qty: 0 })
-    api.readTwice.run({ o: o.id })
-    expect(api.orders.getById(o).qty).toBe(2)
+    let o = ShopApi.createOrder(code: "a", qty: 0)
+    ShopApi.startReadTwice(o: o.id)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(2)
 
-    let n = api.notes.create({ n: 0 })
-    api.readNoteTwice.run({ id: n.id })
-    expect(api.notes.getById(n).n).toBe(2)
+    let n = ShopApi.createNote(n: 0)
+    ShopApi.startReadNoteTwice(id: n.id)
+    expect(ShopApi.getNoteById(id: n.id).n).toBe(2)
 
-    api.touchThenList.run({ o: o.id, code: "a" })
-    expect(api.orders.getById(o).qty).toBe(4)
+    ShopApi.startTouchThenList(o: o.id, code: "a")
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(4)
 
-    api.createThenRead.run({ code: "c" })
-    expect(api.orders.all().total).toBe(2)
+    ShopApi.startCreateThenRead(code: "c")
+    expect(ShopApi.listOrders().total).toBe(2)
 
     // The remaining derived routes.
-    api.orders.touch(o, {})
-    expect(api.orders.boom(o, {})).toThrow(422)
-    api.orders.update(o, { code: "a", qty: 9 })
-    expect(api.orders.getById(o).qty).toBe(9)
-    api.notes.touch(n, {})
-    api.notes.update(n, { n: 7 })
-    expect(api.notes.all().total).toBe(1)
-    api.orders.destroy(o)
-    api.notes.destroy(n)
+    ShopApi.touchOrder(id: o.id)
+    expect(ShopApi.boomOrder(id: o.id)).toThrow(422)
+    ShopApi.updateOrder(id: o.id, code: "a", qty: 9)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(9)
+    ShopApi.touchNote(id: n.id)
+    ShopApi.updateNote(id: n.id, n: 7)
+    expect(ShopApi.listNotes().total).toBe(1)
+    ShopApi.destroyOrder(id: o.id)
+    ShopApi.destroyNote(id: n.id)
   }
 }
 

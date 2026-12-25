@@ -10,6 +10,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import { type Model, reflection } from "../../src/language/generated/ast.js";
 import { repoRoot } from "../_helpers/examples.js";
 import { extractErrors } from "../_helpers/parse.js";
+import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 
 // ---------------------------------------------------------------------------
 // Conformance completeness guard for `examples/showcase.ddd`.
@@ -65,7 +66,11 @@ function abstractSupertypes(): Set<string> {
  */
 const REFERENCE_ONLY = new Set<string>(["LValue", "NamedType"]);
 
-const UNION_SUPERTYPES = new Set<string>([...abstractSupertypes(), ...REFERENCE_ONLY]);
+const UNION_SUPERTYPES = new Set<string>([
+  ...abstractSupertypes(),
+  ...REFERENCE_ONLY,
+  ...SYNTHETIC_NODES,
+]);
 
 /**
  * Concrete AST kinds intentionally excluded from the coverage requirement —
@@ -79,49 +84,32 @@ const ALLOWLIST = new Set<string>([
   // and `frontend-showcase-render.test.ts` renders this fixture through all of
   // them.  Covered by `test/language/validation/frame.test.ts` and the
   // `frame-ui` behavioral fixture.
-  // `implements <Cap>` is a removed spelling of `is <Cap>`, refused by
-  // `loom.removed-implements`; a macro-applied capability carries no source text.
-  "ImplementsDecl",
   // The initial fill of a folded projection, and showcase.ddd holds no folded
   // projection.  Covered by `test/language-corpus/surface/migration.ddd`,
   // `test/system/migration-projection-fill.test.ts` and the migration-evolution
   // e2e.  Draining it: #8011.
   "ProjectionFill",
-  // The removed `layout` and `menu { }` forms parse only to be refused
-  // (`loom.removed-layout`, `loom.removed-menu`), so showcase.ddd never parses
-  // their nodes (#7674).
-  "Layout",
-  "LayoutMainSlot",
-  "LayoutNamedSlot",
-  "LayoutProp",
-  "MenuBlock",
-  "MenuLink",
-  "MenuLinkProp",
-  "MenuSection",
   // A binding's per-aggregate `shape: { … }` / `inheritanceUsing: { … }` map
   // entries move a table layout, which no conformance probe observes.  Covered by
   // `test/language/validation/resource-layout.test.ts` and the persistence
   // corpus fixtures.
   "ShapeEntry",
   "LayoutEntry",
-  "FrameClause",
   "SubframeClause",
+  // The menu entries a scaffolded page carries for the generated shell's
+  // sidebar.  The showcase's scaffolded ui is React/shadcn, whose written frame
+  // replaces them.  Covered by `test/generator/_frontend/nav-labels.test.ts`.
+  "PageMenuMeta",
+  "MenuMetaEntry",
   // `StepStmt` is refused (`loom.workflow-steps-later-version`), so no showcase
   // can carry it.
   "StepStmt",
-  // The removed ui `channel` parameter parses only to be refused
-  // (`loom.removed-ui-channel`).
-  "UiChannelParam",
-  // `as tenant o { … }` is the removed spelling of the `with` block: it parses
-  // only so the error lands on the keyword, and a model that writes it is
-  // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
-  "AsTenantStmt",
-  // A deployable's `tenant:` source and a test's `in { org }` line name an org
+  // A deployable's `tenant:` source and a test's `in { tenant }` line name a tenant
   // of a tenant registry, which showcase.ddd does not declare; the corpus
   // fixtures tenant-source.ddd and tenant-source-path.ddd and their wire
   // goldens exercise them on node.
   "TenantSource",
-  "TestOrgContext",
+  "TestTenantContext",
   "TestInEntry",
   // `advance <duration>` renders on the live targets only, and showcase.ddd
   // replays its suite on frozen backends too; the corpus fixture test-clock.ddd
@@ -129,7 +117,7 @@ const ALLOWLIST = new Set<string>([
   "TestAdvance",
   // `fail send`, the same way (corpus fixture test-delivery.ddd).
   "TestFailSend",
-  // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
+  // `with currentTenant = x { … }` needs `tenancy by` too; the corpus
   // fixture tenant-with.ddd and its wire golden exercise it on node.
   "WithStmt",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
@@ -144,18 +132,10 @@ const ALLOWLIST = new Set<string>([
   // isolated `build([showcase])` here wouldn't resolve it). Multi-file imports
   // are covered by web/src/examples/multifile-*.ddd instead.
   "ImportStmt",
-  // `tenancy by` is whole-system: it imposes the explicit-stance rule on EVERY
-  // aggregate (loom.tenancy-stance-unmarked is an error) and AND-s a per-tenant
-  // filter into every generated read — wiring it into showcase.ddd would
-  // change the semantics of every conformance dimension rather than add one.
-  // Tenancy is covered by its dedicated corpus fixtures
-  // (test/fixtures/corpus/tenancy-owned.ddd + tenancy-filter.ddd) instead.
-  // Tenancy-izing the showcase is a deliberate follow-up, not a drive-by
-  // (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md).
-  "TenancyDecl",
-  // The tenancy block names the registry of a `tenancy by` system, so it
-  // waives for the same reason; the tenancy-block validation tests and the
-  // tenancy corpus fixtures cover it.
+  // A tenancy is whole-system: a context's data becomes tenant data and a
+  // per-tenant filter goes into every generated read, so wiring it into
+  // showcase.ddd would change every conformance dimension rather than add one.
+  // The tenancy-block validation tests and the tenancy corpus fixtures cover it.
   "TenancyBlock",
   "TenancyEntry",
   // Folded projections (materialized read models folded from events) now emit
@@ -169,7 +149,7 @@ const ALLOWLIST = new Set<string>([
   // route to the ONE shared system would perturb every conformance dimension
   // (and risk parity drift on the new endpoints) rather than add one honestly.
   // Dedicated compile-tier coverage lives in test/fixtures/corpus/projection.ddd
-  // (backends: ALL), the same isolation reason `TenancyDecl` uses above.
+  // (backends: ALL), the same isolation reason `TenancyBlock` uses above.
   "Projection",
   "ProjectionOn",
   // The query-time projection comprehension (read-path-architecture.md rev.13,
@@ -185,7 +165,7 @@ const ALLOWLIST = new Set<string>([
   // each aggregate's read / write filters, which every backend then emits; the
   // rows are validated by the `loom.policy-*` gates.  It only validates on a `tenancy
   // by` system with `tenantOwned` aggregates, so adding it to showcase.ddd would
-  // require tenancy-izing the whole fixture — the same reason `TenancyDecl` is
+  // require tenancy-izing the whole fixture — the same reason `TenancyBlock` is
   // excluded above.  Covered end-to-end across all five backends by
   // test/fixtures/corpus/tenancy-hierarchy.ddd (`allow local` / `deny write`),
   // plus test/ir/policy-levels.test.ts.
@@ -264,6 +244,14 @@ const ALLOWLIST = new Set<string>([
   "PortOperation",
   "Adapter",
   "AdapterParam",
+  // A `rateLimited` clause renders on the reference backend only, likewise;
+  // covered on node by test/fixtures/corpus/rate-limited.ddd.
+  "RateLimit",
+  // A ui's `on <Projection>.updated(k)` listener is refused on the frozen
+  // targets (`loom.target-frozen-unsupported`), and showcase.ddd must generate
+  // on all five; covered on node by test/behavioral/browser-backplane.ddd
+  // (booted) and parsed in test/language-corpus/surface/frame.ddd.
+  "UiReadModelUpdate",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {
@@ -306,7 +294,7 @@ function invokedNames(model: Model): Set<string> {
  *  fixture for a different reason: putting a `provenanced` field in
  *  `showcase.ddd` would add the provenance runtime to every cross-backend
  *  deployable (perturbing every conformance dimension, like
- *  `TenancyDecl`/`Projection`). It's covered by its own fixtures instead
+ *  `TenancyBlock`/`Projection`). It's covered by its own fixtures instead
  *  (`examples/provenance.ddd` + `web/src/examples/provenance-system.ddd` +
  *  the cross-target render gate `provenance-info-cross-target.test.ts`).
  *
@@ -361,8 +349,7 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // and the driven-primitive census.  Remove when every frontend renders it.
   "Dropdown",
   // Frame / Nav / NavSection / NavLink — the frame's primitives render on React
-  // with the shadcn pack only; the cross-frontend fixture can't carry one (see
-  // the `FrameClause` entry in ALLOWLIST).  Covered by
+  // with the shadcn pack only; the cross-frontend fixture can't carry one.  Covered by
   // `test/language/validation/frame.test.ts` and the `frame-ui` behavioral
   // fixture.
   "Frame",
@@ -374,7 +361,7 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // driven-primitive census and the `instance-view-ui` behavioral fixture.
   "InstanceView",
   // OrgSwitch renders on React with the shadcn pack only, in a tenancy with a
-  // membership.  Covered by `test/ir/org-switch.test.ts` and the `org-switch-ui`
+  // membership.  Covered by `test/ir/tenant-switch.test.ts` and the `tenant-switch-ui`
   // behavioral fixture.
   "OrgSwitch",
 ]);

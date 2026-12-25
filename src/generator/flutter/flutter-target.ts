@@ -87,6 +87,7 @@ import {
 } from "./forms-emit.js";
 import { dartStringLit } from "./i18n.js";
 import { FLUTTER_INVALIDATE_MARKER } from "./reads-emit.js";
+import { readLocal } from "./spell-names.js";
 import { storeProviderName } from "./store-names.js";
 
 /** True when a value is provably a `string` already, so a `Text(…)` child can
@@ -309,13 +310,6 @@ export function dartNavigateArgs(
   return `${path}${argMap}`;
 }
 
-/** The provider-local var a detected api call resolves to (`Customer` + `all` →
- *  `customerAll`).  Track D wires the matching Riverpod provider; the view only
- *  names the local it reads. */
-function apiVarName(aggregateName: string, operation: string): string {
-  return `${lowerFirst(aggregateName)}${upperFirst(operation)}`;
-}
-
 /** Assemble a guarded Dart-3 `switch` EXPRESSION from predicate arms — the
  *  Flutter analogue of Feliz's `if/elif/else` chain (Dart has no
  *  predicate-arm-without-subject match, so `switch (0) { _ when p => v, … }`
@@ -412,10 +406,10 @@ export const flutterTarget: WalkerTarget = {
   ) => `${ref.local}(${renderedArgs})`,
 
   // --- API seam — thin Riverpod projection ---------------------------------
-  // A detected api call resolves to a provider-local (`customerAll`); the args
+  // A detected api call resolves to a provider-local (`customers`); the args
   // render through the walker context so param/state refs propagate.
   bindDataAccess: (detected, renderArg) => {
-    const varName = apiVarName(detected.aggregateName, detected.operation);
+    const varName = readLocal(detected.aggregateName, detected.operation);
     return {
       varName,
       hookName: varName,
@@ -426,21 +420,21 @@ export const flutterTarget: WalkerTarget = {
   // The IR call site emits the provider local (the FutureBuilder / `ref.watch`
   // reads it — hoisted below); chained `.data` / `.value` come from the walk.
   renderApiCall: (call: ApiCallSite) =>
-    call.varName ?? apiVarName(call.aggregateName, call.operation),
+    call.varName ?? readLocal(call.aggregateName, call.operation),
   // The magic route `id` (`Order.byId(id)`) resolves to the local `id` the page
   // shell binds from its route arguments.
   renderRouteId: () => "id",
   // Per-page hoist: one `ref.watch(<var>Provider)` per distinct read, yielding
   // an `AsyncValue<…>` the QueryView widget dispatches on via `.when`.  A
   // parameterised (byId) read watches the matching `.family` provider with its
-  // rendered args (`ref.watch(orderByIdProvider(id))`); a paramless list read
+  // rendered args (`ref.watch(orderProvider(id))`); a paramless list read
   // watches the bare provider.  The provider itself (fetch + `fromJson`) is
   // emitted by `reads-emit.ts`.
   renderDataBindings: (uses: ApiCallSite[]) => {
     const seen = new Set<string>();
     const lines: string[] = [];
     for (const u of uses) {
-      const v = u.varName ?? apiVarName(u.aggregateName, u.operation);
+      const v = u.varName ?? readLocal(u.aggregateName, u.operation);
       if (seen.has(v)) continue;
       seen.add(v);
       const args = (u.argsRendered ?? []).join(", ");
@@ -450,17 +444,17 @@ export const flutterTarget: WalkerTarget = {
     return lines;
   },
   // A QueryView `data:` lambda param binds to the LOADED value the `.when(data:
-  // …)` callback yields — the `AsyncValue`'s var name (`orderAll` / `orderById`)
+  // …)` callback yields — the `AsyncValue`'s var name (`orders` / `order`)
   // shadowed inside the callback as the unwrapped value.
   //
   // An UNPAGED list provider yields a bare `List<T>`, so the handle is the
-  // binding itself.  A PAGED one yields a `LoomPage<T>` (rows + page count), so
+  // binding itself.  A PAGED one yields a `AppPage<T>` (rows + page count), so
   // an auto-paged body — one that binds `rows` and maps over it — takes
   // `.items`; a body that keeps the envelope (the scaffold, which also reads
   // `rows.totalPages` for its pager) keeps the whole page.
   renderQueryDataAccess: (handle: string, _single, _paged, autoPaged) =>
     autoPaged ? `${lowerFirst(handle)}.items` : lowerFirst(handle),
-  // A paged read's provider yields `LoomPage<T>`, and the `.when(data: …)`
+  // A paged read's provider yields `AppPage<T>`, and the `.when(data: …)`
   // callback always binds that carrier — so EVERY member of the envelope,
   // `items` included, is a field of it.  Named off the read's HANDLE rather
   // than off `binding`: an auto-paged body has already narrowed `binding` to
@@ -579,7 +573,7 @@ export const flutterTarget: WalkerTarget = {
     const arms = spec.columns
       .map((f) =>
         money.has(f)
-          ? `${dartString(f)} => LoomMoney.compare(a.${dartMember(f)}, b.${dartMember(f)})`
+          ? `${dartString(f)} => __Money.compare(a.${dartMember(f)}, b.${dartMember(f)})`
           : `${dartString(f)} => (a.${dartMember(f)} as Comparable).compareTo(b.${dartMember(f)} as Comparable)`,
       )
       .join(", ");
@@ -592,7 +586,7 @@ export const flutterTarget: WalkerTarget = {
   /** A `Chart`'s plotted rows.  The shared default is literal JavaScript
    *  (`?? []`, `.map`, an object literal, `Number(...)`), none of which is
    *  Dart; and the per-row projection it builds for the JS chart libraries
-   *  buys nothing here, because the pack maps straight into `LoomChartPoint`.
+   *  buys nothing here, because the pack maps straight into `AppChartPoint`.
    *  What this seam owns is unwrapping the read: `of:` renders to the Riverpod
    *  `AsyncValue` the page watches, so the chart takes its loaded rows and
    *  paints empty until they arrive — the same "no loading arm" contract the
@@ -654,7 +648,7 @@ export const flutterTarget: WalkerTarget = {
    *  with no separator are a parse error, not a layout quirk. */
   joinRoots: (parts: readonly string[]) => columnOf(parts),
 
-  /** The server's page COUNT.  `LoomPage.fromJson` already clamps it to at
+  /** The server's page COUNT.  `AppPage.fromJson` already clamps it to at
    *  least 1, so unlike the JS default (`Math.max(1, …)`) no extra guard is
    *  needed — the clamp lives where the value is decoded, once. */
   renderServerTotalPages: (totalPagesExpr: string) => totalPagesExpr,
@@ -835,13 +829,13 @@ export const flutterTarget: WalkerTarget = {
     // page stays as it was and no `then:` step runs.
     const press =
       `() async { ` +
-      `final res = await (() async { try { return await http.post(apiUri('/${coll}/\${${id}}/${opPath}'), ` +
+      `final __response__0 = await (() async { try { return await http.post(apiUri('/${coll}/\${${id}}/${opPath}'), ` +
       `headers: const {'Content-Type': 'application/json'}, body: '{}'); } catch (_) { return null; } })(); ` +
       `if (!context.mounted) return; ` +
-      `if (res == null) { ${FLUTTER_REFUSAL_TOAST_MARKER}context, ServerIssue.unreachable); return; } ` +
-      `if (res.statusCode >= 200 && res.statusCode < 300) { ` +
+      `if (__response__0 == null) { ${FLUTTER_REFUSAL_TOAST_MARKER}context, ServerIssue.unreachable); return; } ` +
+      `if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) { ` +
       `${onSuccess} ` +
-      `} else { ${FLUTTER_REFUSAL_TOAST_MARKER}context, refusalOf(res.statusCode, res.body)); } }`;
+      `} else { ${FLUTTER_REFUSAL_TOAST_MARKER}context, refusalOf(__response__0.statusCode, __response__0.body)); } }`;
     const button = gate
       ? `Consumer(builder: (context, ref, _) { ` +
         `final opBlocked = ref.watch(${provider}(id)).valueOrNull == false; ` +
@@ -881,7 +875,7 @@ export const flutterTarget: WalkerTarget = {
     const trigger = namedArg(call, "trigger");
     // Not the op-dialog shape → return null so the shared `emitModal` can try
     // the STATE-CONTROLLED one (`Modal { …, open: <state bool> }`), which
-    // Flutter renders through `LoomModalHost`.  Claiming the primitive with a
+    // Flutter renders through `AppModalHost`.  Claiming the primitive with a
     // comment here would degrade a controlled Modal to `/* … */` — silently
     // dropping the dialog AND its content, under a comment describing a shape
     // the author never wrote.  `emitModal` emits its own explanatory comment
@@ -955,9 +949,9 @@ export const flutterTarget: WalkerTarget = {
   //
   // A `File` wire field decodes to `FileRef?` (always nullable — `dart-types.ts`),
   // and a property read off a model class is NOT type-promotable in Dart, so the
-  // guard has to BIND: a null-check pattern (`final __f?`) does that without
+  // guard has to BIND: a null-check pattern (`final __file?`) does that without
   // naming `FileRef`, which the page files do not import (`models.dart` is
-  // reached only transitively, through `reads.dart`).
+  // reached only transitively, through `providers.dart`).
   //
   // The label is the storage `key` with the download `url` on the tooltip, and
   // it is SELECTABLE rather than tappable: opening a URL from Dart needs
@@ -973,9 +967,9 @@ export const flutterTarget: WalkerTarget = {
     if (!arg) return null;
     const recv = emitExpr(arg, ctx);
     const link =
-      `Tooltip(message: __f.url, child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[` +
-      `const Icon(Icons.attach_file, size: 16), Flexible(child: SelectableText(__f.key))]))`;
-    return `(switch (${recv}) { final __f? => ${link}, _ => const Text(${dartString("—")}) })`;
+      `Tooltip(message: __file.url, child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[` +
+      `const Icon(Icons.attach_file, size: 16), Flexible(child: SelectableText(__file.key))]))`;
+    return `(switch (${recv}) { final __file? => ${link}, _ => const Text(${dartString("—")}) })`;
   },
 
   // `ProvenanceInfo(of: <record>, field: "<name>")` → a native disclosure over
@@ -1257,13 +1251,13 @@ export const flutterTarget: WalkerTarget = {
   // placeholder never varies.
   renderOptionalSplit: ({ value, bound, present }) =>
     `(switch (${value}) { final ${bound}? => ${present}, _ => const Text(${dartString("—")}) })`,
-  // `LoomRefLabel` (`lib/ref_label.dart`, `flutter/ref-label-runtime.ts`) — the
+  // `RefLabel` (`lib/ref_label.dart`, `flutter/ref-label-runtime.ts`) — the
   // pack's id `Text` becomes its `fallback`.  The page imports the library off
-  // this call (the `LoomChart(` marker discipline).
+  // this call (the `AppChart(` marker discipline).
   // The path INTERPOLATES the id (a `+` concat is a `prefer_interpolation_to_
   // compose_strings` info on every wrapped cell).
   renderRefLabelWrap: ({ apiPath, idExpr }) => ({
-    open: `LoomRefLabel(path: ${dartString(apiPath).slice(0, -1)}\${${idExpr}}', fallback: `,
+    open: `RefLabel(path: ${dartString(apiPath).slice(0, -1)}\${${idExpr}}', fallback: `,
     close: ")",
   }),
   // Flutter has no CSS `style` attribute — styling is per-widget.  Empty, like
@@ -1314,10 +1308,10 @@ export const flutterTarget: WalkerTarget = {
   exprTemporalBinary: (left, right, e) => dartTemporalBinary(left, right, e),
   // `money` is a Dart `String` here (the wire's own digits — M-T1.21), so the
   // host's operators mean the wrong thing: `+` concatenates and `<` does not
-  // compile.  Every money-involving operator routes through `LoomMoney`.
+  // compile.  Every money-involving operator routes through `Money`.
   exprMoneyBinary: (left, right, e) => dartMoneyBinary(left, right, e),
   // The wire models declare no `operator ==`, so Dart's `==` on two value
-  // objects is identity.  `loomValueEquals` (`lib/value_equals.dart`) compares
+  // objects is identity.  `valueEquals` (`lib/value_equals.dart`) compares
   // their fields.
   exprValueEquality: (left, right, e) => renderValueEqualsCall(left, right, e.op),
 

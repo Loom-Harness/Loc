@@ -1,0 +1,64 @@
+// An operation that answers a union and writes a provenanced field.  Its save
+// sits inside the success arm, so the lineage it drains is written there: the
+// rows go to the store the deployable has, whichever ORM keeps it, and a
+// failed answer writes none.
+system ProvenanceResultOp {
+  subdomain Billing {
+    context Ledger has handlers {
+      error Settled { reference: string }
+      aggregate Invoice is optimisticallyConcurrent, has crud {
+        reference: string
+        total: int provenanced
+        settled: bool = false
+        operation settle(fee: int): Invoice or Settled {
+          if settled {
+            fail Settled { reference: reference }
+          }
+          total := total + fee
+          settled := true
+          return this
+        }
+      }
+    }
+  }
+  api LedgerApi has routes(of: Billing) {
+    httpStatus Settled -> 409
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4000
+  }
+
+  test e2e "a union-answering operation keeps the lineage of what it wrote" against d {
+    let i = LedgerApi.createInvoice(reference: "I1", total: 100)
+    let done = LedgerApi.settleInvoice(id: i.id, fee: 5)
+    expect(done.type).toBe("Invoice")
+    expect(done.total.value).toBe(105)
+
+    let stored = LedgerApi.getInvoiceById(id: i.id)
+    expect(stored.total.value).toBe(105)
+    expect(stored.total.lineage.target.field).toBe("total")
+    expect(stored.total.lineage.inputs.length).toBe(2)
+
+    // The other arm saves nothing.
+    expect(LedgerApi.settleInvoice(id: i.id, fee: 7)).toThrow(409)
+    expect(LedgerApi.getInvoiceById(id: i.id).total.value).toBe(105)
+
+    LedgerApi.updateInvoice(id: i.id, reference: "I2", total: 40)
+    let updated = LedgerApi.getInvoiceById(id: i.id)
+    expect(updated.total.value).toBe(40)
+    let all = LedgerApi.listInvoices()
+    expect(all.total).toBe(1)
+    LedgerApi.destroyInvoice(id: i.id)
+    expect(LedgerApi.getInvoiceById(id: i.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

@@ -20,6 +20,7 @@ import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
   humanize,
+  kebabFile,
   lowerFirst,
   plural,
   snake,
@@ -44,8 +45,9 @@ import {
 import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { LoadedPack } from "../../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
-import { chromeMessage, opDialogChrome, sentenceChromeName } from "../../_walker/i18n-chrome.js";
+import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import { storeHookName, storeMemberLocal } from "../../_walker/js-target-helpers.js";
 import {
@@ -54,7 +56,7 @@ import {
   needsPackChromeT,
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
-import { collectStoreReads } from "../../_walker/shared/store-reads.js";
+import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
 import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
@@ -71,6 +73,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
 import { indentJsx } from "./shared/args.js";
@@ -198,10 +201,17 @@ export function renderCustomLayoutPage(
   /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
    *  renders behind the gate, which binds `currentUser` like an action gate. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** Declared value objects by name — a cell of one is spelled from its fields. */
+  valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
+  const cells = isBuiltinFrozenPack(pack.manifest.name)
+    ? undefined
+    : new StateTypes(aggregatesByName, valueObjects);
   const stateNames = new Set(state.map((s) => s.name));
   const derivedNames = new Set(derived.map((d) => d.name));
+  // Planned before the walk, so every use site and the hoisted binding agree.
+  const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
   const {
     tsx,
     imports,
@@ -237,6 +247,7 @@ export function renderCustomLayoutPage(
     authUi,
     i18nPrefix,
     navGates,
+    storeReserved,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -254,25 +265,13 @@ export function renderCustomLayoutPage(
   // fix: `store.decls` is spliced above `derivedLines`, so the binding is
   // already in scope by the time the memo reads it.
   const storeUses: Map<string, Set<string>> = usedStores ?? new Map();
-  // The same reserved set `renderStoreWiring` names the bindings with, so a
-  // derived's use site and the hoisted `const` always agree.
-  const storeReserved = new Set([...stateNames, ...paramNames, ...derivedNames]);
   let derivedLines = "";
   let usesMemo = false;
   let usesStateForDerived = false;
   let usesCurrentUserOutsideBody = false;
   const seenDerived = new Set<string>();
   for (const d of derived) {
-    // `storeLocalFor` reserves the page's own binding names when it picks a
-    // store member's local, and the shell's `renderStoreWiring` reserves the
-    // FULL derived set.  A context scoped to the derived seen SO FAR would
-    // disagree with it for a member whose name matches a LATER derived, so the
-    // colliding names are folded in — the two sides then name the same local by
-    // construction.
     const storeReads = collectStoreReads(d.expr);
-    const collidingDerived = storeReads
-      .map((r) => r.member)
-      .filter((m) => derivedNames.has(m) && !seenDerived.has(m));
     const dctx: WalkContext = {
       target: tsxTarget,
       imports,
@@ -281,7 +280,8 @@ export function renderCustomLayoutPage(
       usedParams,
       usesNavigate,
       stateNames,
-      derivedNames: new Set([...seenDerived, ...collidingDerived]),
+      derivedNames: new Set(seenDerived),
+      storeReserved,
       usedStores: storeUses,
       authUi: false,
       usesState: false,
@@ -332,6 +332,8 @@ export function renderCustomLayoutPage(
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
       target: tsxTarget,
+      storeReserved,
+      ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
       paramNames,
@@ -536,7 +538,7 @@ export function renderCustomLayoutPage(
     .join("");
   // RHF wiring when the body included `CreateForm(of:)` /
   // `WorkflowForm(runs:)` / `OperationForm(of:, op:)` primitives.  Emits the
-  // mutation-hook import, per-X id target `useAllX()` hooks, the
+  // mutation-hook import, per-X id target `useXList()` hooks, the
   // `useForm` declaration, and the `react-hook-form` import.  A
   // detail page can host several forms (one per operation modal)
   // plus its QueryView, so wiring is concatenated across every
@@ -582,7 +584,7 @@ export function renderCustomLayoutPage(
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -591,7 +593,9 @@ export function renderCustomLayoutPage(
   // above, so if the body scan below can't see the template's own `Decimal`
   // use, this is the only thing left to bind it.
   const decimalImport =
-    (effectiveUsesState && state.some((f) => typeUsesMoney(f.type))) || packDeclaresDecimal
+    (effectiveUsesState && state.some((f) => typeUsesMoney(f.type))) ||
+    packDeclaresDecimal ||
+    cells?.decimal
       ? `import Decimal from "decimal.js";\n`
       : "";
   const typeEntries = params.map((p) => `${p.name}: ${typeRefAsTsString(p)}`);
@@ -649,7 +653,7 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** The page file's decimal.js import.
@@ -701,7 +705,7 @@ function renderPageGate(
 ): { import: string; binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { import: "", binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
-  // chained claim access (`currentUser.org.tier`) and membership (`.includes`)
+  // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
   const binding = `  const currentUser = useSession().user as Record<string, any>;`;
@@ -732,10 +736,10 @@ function renderPageGate(
  *  per used member (`const lines = useCart((s) => s.lines)`).  Field reads and
  *  action calls share the SAME Zustand selector form, so the shell binds every
  *  used member uniformly — the body / action handlers reference the bare local. */
-function renderStoreWiring(
+export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
   srcImportPrefix: string,
-  /** Page-level binding names (state / params / derived).  A store member whose
+  /** The names planned for the file (`storeReservedNames`).  A store member whose
    *  name collides with one of these binds a store-qualified local (`cartLines`)
    *  so the selector binding doesn't shadow/duplicate the page declaration —
    *  matching the body use-site (`storeLocalFor` in walker-core). */
@@ -746,7 +750,9 @@ function renderStoreWiring(
   const declLines: string[] = [];
   for (const storeName of [...usedStores.keys()].sort()) {
     const hook = storeHookName(storeName);
-    importLines.push(`import { ${hook} } from "${srcImportPrefix}stores/${snake(storeName)}";`);
+    importLines.push(
+      `import { ${hook} } from "${srcImportPrefix}stores/${kebabFile(snake(storeName))}";`,
+    );
     for (const member of [...usedStores.get(storeName)!].sort()) {
       const local = storeMemberLocal(storeName, member, reserved);
       declLines.push(`  const ${local} = ${hook}((s) => s.${member});`);
@@ -783,7 +789,7 @@ function formGenericsFor(requestType: string, formStateType: string | undefined)
 
 type FormWiring = {
   /** Page-scope const declarations (the `useForm` destructure, the
-   *  mutation hook, idTarget `useAll<X>` calls) emitted above the
+   *  mutation hook, idTarget `use<X>List` calls) emitted above the
    *  `return (` JSX in the page component.  Imports are NOT
    *  carried here — every form variant routes its imports through
    *  the structured `ctx.imports` set (via `addImport` in the
@@ -881,8 +887,9 @@ function renderFormOpWiring(
     // `humanOp`.
     successMessage:
       state.successMessage ??
-      JSON.stringify(chromeMessage(sentenceChromeName("operationSucceeded", op.name))),
+      JSON.stringify(chromeMessage(operationToastName(pack.manifest.sentenceChrome, op.name))),
     onResultSuccessJs: state.onResultSuccessJs,
+    onResultReadsResponse: state.onResultReadsResponse,
     onResultCatchJs: state.onResultCatchJs,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
     closeLabelExpr:
@@ -1044,8 +1051,13 @@ export function renderUserComponentFile(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
+  const cells = isBuiltinFrozenPack(pack.manifest.name)
+    ? undefined
+    : new StateTypes(aggregatesByName, valueObjects);
   const stateNames = new Set(state.map((s) => s.name));
   const derivedNames = new Set(derived.map((d) => d.name));
+  // Planned before the walk, so every use site and the hoisted binding agree.
+  const storeReserved = storeReservedNames({ stateNames, paramNames, derived, actions, body });
   const {
     tsx,
     imports,
@@ -1081,6 +1093,7 @@ export function renderUserComponentFile(
     authUi,
     i18nPrefix,
     navGates,
+    storeReserved,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1088,7 +1101,6 @@ export function renderUserComponentFile(
   // walk filled, so the shell hoists its selector binding — see the page
   // shell's twin for why (F9).
   const storeUses: Map<string, Set<string>> = usedStores ?? new Map();
-  const storeReserved = new Set([...stateNames, ...paramNames, ...derivedNames]);
   let derivedLines = "";
   let usesMemo = false;
   let usesStateForDerived = false;
@@ -1096,9 +1108,6 @@ export function renderUserComponentFile(
   const seenDerived = new Set<string>();
   for (const d of derived) {
     const storeReads = collectStoreReads(d.expr);
-    const collidingDerived = storeReads
-      .map((r) => r.member)
-      .filter((m) => derivedNames.has(m) && !seenDerived.has(m));
     const dctx: WalkContext = {
       target: tsxTarget,
       imports,
@@ -1107,7 +1116,8 @@ export function renderUserComponentFile(
       usedParams,
       usesNavigate,
       stateNames,
-      derivedNames: new Set([...seenDerived, ...collidingDerived]),
+      derivedNames: new Set(seenDerived),
+      storeReserved,
       usedStores: storeUses,
       authUi: false,
       usesState: false,
@@ -1154,6 +1164,8 @@ export function renderUserComponentFile(
   if (actions.length > 0 && usedActions && usedActions.size > 0) {
     const actx: WalkContext = {
       target: tsxTarget,
+      storeReserved,
+      ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
       paramNames,
@@ -1342,29 +1354,40 @@ export function renderUserComponentFile(
     // `component Badge(level: int)` as `level: string`, making `level > 2` a
     // TS2365 and `<Badge level={count} />` a TS2322.  Shared with Vue and
     // Svelte — all three emit the same language.
-    return componentPropTsType(p.type, aggregatesByName, dtoImports, valueObjects);
+    return componentPropTsType(
+      p.type,
+      aggregatesByName,
+      dtoImports,
+      valueObjects,
+      cells ? ABSENT : undefined,
+    );
   };
   const propLines = params.map((p) => {
-    // `slot?` / `action?` → optional prop (`name?: ReactNode`) so the
-    // caller can omit it.  Required (`name: slot`) stays mandatory.
-    const optional =
-      p.type.kind === "optional" &&
-      (p.type.inner.kind === "slot" || p.type.inner.kind === "action");
-    const sep = optional ? "?:" : ":";
-    return `  ${p.name}${sep} ${propType(p)};`;
+    // An optional parameter is an optional prop: the caller may leave it out,
+    // or pass a value that is absent, which is `null`.
+    if (p.type.kind !== "optional") return `  ${p.name}: ${propType(p)};`;
+    return absentAsNull(p)
+      ? `  ${p.name}?: ${propType({ ...p, type: p.type.inner })} | null;`
+      : `  ${p.name}?: ${propType(p)};`;
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
+  const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
+  const stateLines = compUsesState
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    : "";
   // A `money` prop types as `Decimal`, and asks for decimal.js through a
   // sentinel rather than an import line — the file binds that name ONCE, with
   // the default import below, so a second `import type { Decimal }` would be
   // TS2300.  Drain it here or it serializes as a garbage import.
-  const moneyProp = takeMoneyPropImport(dtoImports);
+  const moneyProp = takeMoneyPropImport(dtoImports) || cells?.decimal === true;
+  for (const [type, mod] of cells?.dtos ?? []) dtoImports.set(type, mod);
   const dtoImportLines = [...dtoImports.entries()]
     .map(([type, mod]) => `import type { ${type} } from "${mod}";\n`)
     .join("");
   const propsType =
     propLines.length > 0 ? `\nexport interface ${name}Props {\n${propLines.join("\n")}\n}\n` : "";
-  const destructureNames = params.map((p) => p.name);
+  // The body tests an absent value as `=== null`, so an omitted prop reads so.
+  const destructureNames = params.map((p) => (absentAsNull(p) ? `${p.name} = null` : p.name));
   if (usesChildren) destructureNames.push("children");
   const propDestructure =
     destructureNames.length > 0 ? `{ ${destructureNames.join(", ")} }: ${name}Props` : "";
@@ -1372,10 +1395,6 @@ export function renderUserComponentFile(
     usesNavigate || usesNavigateForActions || form.usesNavigate
       ? `  const navigate = useNavigate();\n`
       : "";
-  const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session)}\n`).join("")
-    : "";
   // currentUser binding for any gated `Action(...)` button in the body
   // (the action-level mirror of the page `requires` guard).  A component
   // never has a page-level `requires`, so this is binding-only — no
@@ -1411,6 +1430,14 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
 `;
   return `// Auto-generated.  Do not edit by hand.
 ${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+}
+
+/** An optional parameter that holds a value, as opposed to markup or a callback,
+ *  whose absence nothing in the body compares. */
+function absentAsNull(p: ParamIR): boolean {
+  return (
+    p.type.kind === "optional" && p.type.inner.kind !== "slot" && p.type.inner.kind !== "action"
+  );
 }
 
 /** True when a param type is `slot` or `slot?` — both render as
@@ -1476,11 +1503,8 @@ export function renderExternComponentProps(
     return componentPropTsType(p.type, aggregatesByName, dtoImports, valueObjects);
   };
   const propLines = params.map((p) => {
-    // `slot?` / `action?` → optional prop so the caller can omit it.
-    const optional =
-      p.type.kind === "optional" &&
-      (p.type.inner.kind === "slot" || p.type.inner.kind === "action");
-    return `  ${p.name}${optional ? "?:" : ":"} ${propType(p)};`;
+    // An optional parameter is an optional prop: the caller may leave it out.
+    return `  ${p.name}${p.type.kind === "optional" ? "?:" : ":"} ${propType(p)};`;
   });
   const needsReactNode = params.some((p) => isSlotShape(p.type));
   const reactTypesImport = needsReactNode ? `import type { ReactNode } from "react";\n` : "";
@@ -1556,9 +1580,10 @@ function renderUseState(
   field: StateFieldIR,
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
+  cells: StateTypes | undefined,
 ): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
-  const tsType = stateTypeAsTsString(field.type);
+  const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,
     field.init !== undefined
@@ -1616,37 +1641,12 @@ function renderInitExpr(
 }
 
 /** Map a Loom `TypeIR` to the TS type used in `useState<T>(...)`.
- *  v0 covers the primitives that show up in click-counter-shaped
- *  toy pages; complex types fall back to `any`. */
+ *  on a frozen design pack (a live one: `StateTypes`): a type with fields is
+ *  `any`. */
 function stateTypeAsTsString(type: TypeIR): string {
-  if (type.kind === "primitive") {
-    switch (type.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return "Decimal";
-      case "bool":
-        return "boolean";
-      case "string":
-      case "date":
-      case "datetime":
-      case "guid":
-        return "string";
-    }
-  }
-  if (type.kind === "id" || type.kind === "enum") return "string";
-  if (type.kind === "optional") {
-    // `| null` too: an optional cell initialised `= null` (the absent value a
-    // `.ddd` author writes) holds `null`, not `undefined`.
-    return `${stateTypeAsTsString(type.inner)} | null | undefined`;
-  }
-  // `string[]` / `int[]` state — without this arm an array-typed field widened
-  // to `any`, which silently disables type-checking on every read of it (the
-  // generated-react-build `tsc` gate can't catch a bug behind `any`).
-  if (type.kind === "array") return `${stateTypeAsTsString(type.element)}[]`;
-  return "any";
+  // `| null` too: an optional cell initialised `= null` (the absent value a
+  // `.ddd` author writes) holds `null`, not `undefined`.
+  return stateType(type, { opaque: "any", named: () => "any", absent: " | null | undefined" });
 }
 
 /** Default initial value for a state field that doesn't declare an

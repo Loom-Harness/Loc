@@ -10,10 +10,16 @@ system TenantOwned {
 
   subdomain Core {
     tenancy using Organization
-    context Billing has handlers {
+    context Plans has handlers {
+      aggregate Plan is optimisticallyConcurrent, has crud {
+        code: string
+        monthlyPrice: int
+      }
+    }
+    context Billing has handlers, multitenancy {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is optimisticallyConcurrent has crud {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -25,25 +31,21 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan has crud {
-        code: string
-        monthlyPrice: int
-      }
       // Request-supplied references (docs/tenancy.md → "Reference
       // admission"): every `X id` that enters through a create, an update, an
       // operation parameter or a workflow parameter resolves in the target's
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment is tenantOwned has crud {
+      aggregate Payment is optimisticallyConcurrent has crud {
         invoice: Invoice id
-        plan: Plan id?
+        plan: Plans.Plan id?
         amount: int
         operation relink(to: Invoice id) { invoice := to }
       }
       workflow payInvoice {
         create(inv: Invoice id, amt: int) {
-          send CreatePaymentCommand { invoice: inv, amount: amt }
+          send CreatePayment { invoice: inv, amount: amt }
         }
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
@@ -53,10 +55,10 @@ system TenantOwned {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin || currentUser.role == agent }
     }
   }
@@ -64,12 +66,13 @@ system TenantOwned {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }
+  resource plansState { for: Plans, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing, Accounts]
-    dataSources: [billingState, accountsState]
+    contexts: [Plans, Billing, Accounts]
+    dataSources: [plansState, billingState, accountsState]
     serves: BillingApi
     port: 4000
     auth: required
@@ -87,11 +90,11 @@ system TenantOwned {
   // built-in default) or over-filters returns 0 — the capability is broken
   // there.  `crossTenant Plan` carries NO filter, so it round-trips too.
   test e2e "tenantOwned stamps the principal's tenant so same-tenant reads round-trip" against d {
-    let inv = api.invoices.create({ number: "INV-1", amountDue: 100 })
-    let mine = api.billing.listInvoicesByNumber("INV-1")
+    let inv = BillingApi.createInvoice(number: "INV-1", amountDue: 100)
+    let mine = BillingApi.listInvoicesByNumber(n: "INV-1")
     expect(mine.length).toBe(1)
-    let p = api.plans.create({ code: "PRO", monthlyPrice: 50 })
-    let readPlan = api.plans.getById(p)
+    let p = BillingApi.createPlan(code: "PRO", monthlyPrice: 50)
+    let readPlan = BillingApi.getPlanById(id: p.id)
     expect(readPlan.code).toBe("PRO")
 
     // The canonical `update` on a `tenantOwned` aggregate: the tenant column is
@@ -99,14 +102,14 @@ system TenantOwned {
     // stamp alone while still being scoped by it.  The read-back through
     // `GET /{id}` (also tenant-filtered, and also previously uncalled) is what
     // proves the row stayed inside the tenant after the write.
-    api.invoices.update(inv, { number: "INV-1B", amountDue: 250 })
-    let updatedInv = api.invoices.getById(inv)
+    BillingApi.updateInvoice(id: inv.id, number: "INV-1B", amountDue: 250)
+    let updatedInv = BillingApi.getInvoiceById(id: inv.id)
     expect(updatedInv.number).toBe("INV-1B")
     expect(updatedInv.amountDue).toBe(250)
     // …and the `crossTenant` sibling, which carries NO filter, updates through
     // the same route with no scoping at all.
-    api.plans.update(p, { code: "PRO-PLUS", monthlyPrice: 60 })
-    let updatedPlan = api.plans.getById(p)
+    BillingApi.updatePlan(id: p.id, code: "PRO-PLUS", monthlyPrice: 60)
+    let updatedPlan = BillingApi.getPlanById(id: p.id)
     expect(updatedPlan.code).toBe("PRO-PLUS")
     expect(updatedPlan.monthlyPrice).toBe(60)
 
@@ -115,52 +118,52 @@ system TenantOwned {
     // question asked twice.  `total` matters as much as `items`: it is a second
     // query, and a count that skipped the tenant predicate is a cross-tenant
     // COUNT leak no `items`-only assertion can see.
-    let invoices = api.invoices.all()
+    let invoices = BillingApi.listInvoices()
     expect(invoices.items.length).toBe(1)
     expect(invoices.total).toBe(1)
-    let plans = api.plans.all()
+    let plans = BillingApi.listPlans()
     expect(plans.items.length).toBe(1)
     expect(plans.total).toBe(1)
 
     // A union-returning and a scalar-returning operation on the tenant's own
     // row: the load carries the principal, so the row is found and the
     // success variant / value answers 200.
-    let deferred = api.invoices.defer(inv, { reason: "parts" })
+    let deferred = BillingApi.deferInvoice(id: inv.id, reason: "parts")
     expect(deferred.type).toBe("Deferred")
     expect(deferred.reason).toBe("parts")
-    expect(api.invoices.owed(inv)).toBe(250)
+    expect(BillingApi.owedInvoice(id: inv.id)).toBe(250)
 
     // Reference admission, as the single principal sees it: its own invoice and
     // any `crossTenant` plan are admitted on every write path.  The refusals —
     // another tenant's invoice answered exactly like a missing one — need two
     // tenants, so they are the isolation e2e's rung.
-    let pay = api.payments.create({ invoice: inv.id, plan: p.id, amount: 3 })
-    let readPay = api.payments.getById(pay)
+    let pay = BillingApi.createPayment(invoice: inv.id, plan: p.id, amount: 3)
+    let readPay = BillingApi.getPaymentById(id: pay.id)
     expect(readPay.invoice).toBe(inv.id)
     expect(readPay.plan).toBe(p.id)
-    api.payments.update(pay, { invoice: inv.id, amount: 4 })
-    api.payments.relink(pay, { to: inv.id })
-    expect(api.payments.getById(pay).amount).toBe(4)
-    expect(api.payments.all().total).toBe(1)
+    BillingApi.updatePayment(id: pay.id, invoice: inv.id, amount: 4)
+    BillingApi.relinkPayment(id: pay.id, to: inv.id)
+    expect(BillingApi.getPaymentById(id: pay.id).amount).toBe(4)
+    expect(BillingApi.listPayments().total).toBe(1)
     // A well-formed id naming no invoice is refused on every write path with
     // the dangling-reference class body, not a field-invalid envelope.
-    expect(api.payments.create({ invoice: "00000000-0000-4000-8000-000000000001", amount: 1 })).toThrow(422)
-    expect(api.payments.relink(pay, { to: "00000000-0000-4000-8000-000000000001" })).toThrow(422)
-    api.payments.destroy(pay)
+    expect(BillingApi.createPayment(invoice: "00000000-0000-4000-8000-000000000001", amount: 1)).toThrow(422)
+    expect(BillingApi.relinkPayment(id: pay.id, to: "00000000-0000-4000-8000-000000000001")).toThrow(422)
+    BillingApi.destroyPayment(id: pay.id)
 
     // DELETE on both stances.  The tenant-owned delete must load through the
     // tenant scope before removing (the same narrowing the update above proved
     // on the write path); the `crossTenant` one has no scope to narrow.
-    api.invoices.destroy(inv)
-    expect(api.invoices.getById(inv)).toThrow(404)
-    let noInvoices = api.invoices.all()
+    BillingApi.destroyInvoice(id: inv.id)
+    expect(BillingApi.getInvoiceById(id: inv.id)).toThrow(404)
+    let noInvoices = BillingApi.listInvoices()
     expect(noInvoices.items.length).toBe(0)
     expect(noInvoices.total).toBe(0)
-    let goneFromFind = api.billing.listInvoicesByNumber("INV-1B")
+    let goneFromFind = BillingApi.listInvoicesByNumber(n: "INV-1B")
     expect(goneFromFind.length).toBe(0)
-    api.plans.destroy(p)
-    expect(api.plans.getById(p)).toThrow(404)
-    let noPlans = api.plans.all()
+    BillingApi.destroyPlan(id: p.id)
+    expect(BillingApi.getPlanById(id: p.id)).toThrow(404)
+    let noPlans = BillingApi.listPlans()
     expect(noPlans.items.length).toBe(0)
     expect(noPlans.total).toBe(0)
 
@@ -174,9 +177,9 @@ system TenantOwned {
     // Postgres reject the statement and answers 500 (M-T3.7(c)).  The row
     // exists; the self-scope is what hides it, on the by-id read, the list,
     // and the list's count.
-    let org = api.organizations.create({ name: "Acme" })
-    expect(api.organizations.getById(org)).toThrow(404)
-    let orgs = api.organizations.all()
+    let org = BillingApi.createOrganization(name: "Acme")
+    expect(BillingApi.getOrganizationById(id: org.id)).toThrow(404)
+    let orgs = BillingApi.listOrganizations()
     expect(orgs.items.length).toBe(0)
     expect(orgs.total).toBe(0)
   }

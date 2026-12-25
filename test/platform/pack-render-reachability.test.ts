@@ -96,6 +96,7 @@ import {
 } from "../../src/generator/_packs/required-primitives.js";
 import { BUILTIN_PACK_FORMATS, type PackFormat } from "../../src/util/builtin-formats.js";
 import { POST_FREEZE_PRIMITIVES } from "../../src/util/post-freeze-constructs.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -438,7 +439,8 @@ describe("pack-render reachability — static", () => {
  *  render `primitive-modal-controlled`.  Without it this half asserted the
  *  exemptions only along paths the fork always claims, i.e. it could not have
  *  observed the fall-through it exists to bound. */
-const FORM_HEAVY = (framework: string, design: string) => `
+const FORM_HEAVY = (framework: string, design: string) =>
+  bindUiApis(`
 system Shop {
   api ShopApi has routes(of: Sales)
   subdomain Sales {
@@ -446,8 +448,8 @@ system Shop {
       enum Status { draft, placed }
       valueObject Address { street: string  city: string }
       valueObject LineItem { sku: string  qty: int }
-      aggregate Customer { name: string  derived display: string = name }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         qty: int
         rate: decimal
@@ -467,7 +469,7 @@ system Shop {
           placedAt: datetime, status: Status, customer: Customer id,
           ship: Address, items: LineItem[], doc: File
         ) {
-          send CreateOrderCommand { reference: reference, qty: qty, rate: rate, price: price, active: active, placedAt: placedAt, status: status, customer: customer, ship: ship, items: items, doc: doc }
+          send CreateOrder { reference: reference, qty: qty, rate: rate, price: price, active: active, placedAt: placedAt, status: status, customer: customer, ship: ship, items: items, doc: doc }
         }
       }
     }
@@ -478,7 +480,6 @@ system Shop {
   resource ordFiles { for: Ordering, kind: objectStore, use: blobs }
   ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) {
     framework: ${framework}
-    api Shop: ShopApi
     page Board {
       route: "/board"
       state { boxOpen: bool = false }
@@ -490,9 +491,9 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState, ordFiles] serves: ShopApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Shop: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
-`;
+`);
 
 /** Generate the fixture and return every template name the walk asked the
  *  pack to render — recorded by the instrumented `loadPack` above, which

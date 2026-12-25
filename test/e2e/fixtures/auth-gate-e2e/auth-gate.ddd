@@ -18,7 +18,7 @@ system Gatekeeper {
 
   subdomain Ops {
     context Work has handlers {
-      aggregate Job {
+      aggregate Job is optimisticallyConcurrent {
         title: string
         status: string
         operation approve() requires currentUser.role == admin {
@@ -45,14 +45,13 @@ system Gatekeeper {
 
   ui WebApp {
     framework: svelte
-    api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
     page Job {
       route: "/jobs/:id"
       body: QueryView {
-        of: Ops.Job.byId(id),
+        of: OpsApi.Job.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "Not found" },
@@ -67,7 +66,7 @@ system Gatekeeper {
     platform: web
     design: shadcnSvelte
     targets: api
-    ui: WebApp { Ops: api }
+    ui: WebApp { OpsApi: api }
     port: 3001
     auth: ui
   }

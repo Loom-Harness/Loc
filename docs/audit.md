@@ -1,11 +1,10 @@
 # Command audit & entity history
 
 Loom's audit facility has two halves: a **write** side that records every
-successful public command as an append-only row, and a **read** side that
-exposes those rows as an entity's change history.
+written row as an append-only entry, and a **read** side that exposes those
+entries as an entity's change history.
 
-- Write side — `aggregate X audited { … }` / `operation f() audited`. Ships on
-  all five backends.
+- Write side — `is changeAudited` on an aggregate or a context.
 - Read side — `GET /<aggregates>/{id}/history`. Served by a subset of the
   backends (§3 — the list lives in the corpus manifest, not in prose), and
   consumed by the api clients and the scaffolded Detail page on the four
@@ -17,112 +16,167 @@ exposes those rows as an entity's change history.
 ## 1. Declaring audit
 
 ```ddd
-aggregate Order audited {
+aggregate Order is changeAudited has crud {
   reference: string
   quantity: int
-  create(reference: string, quantity: int) { … }
   operation cancel(reason: int) { … }
-  private operation recalc() { … }      // NOT audited — `private` is the opt-out
-  destroy { }
 }
 ```
 
-`audited` on the aggregate header marks **every public command action** —
-`create`, `operation`, `destroy`. A `private operation` is never audited; that
-is the opt-out for an internal or high-churn command (there is no negation
-keyword). The per-command form marks exactly one action:
-
-```ddd
-operation dispatch() audited { dispatched := true }
-```
-
-Both forms resolve to the same per-command flag during lowering, so every
-backend gate reads one thing.
+Audit is a property of the data, not of a command: `changeAudited` records every
+row change of its aggregate, whichever operation, handler, workflow or reaction
+wrote it. There is no `audited` modifier on an operation, `create` or
+`destroy`; writing one is `loom.removed-audited`. `unfold` shows the capability
+as the three `observe` members it is
+([capabilities](language-reference/11-capabilities-filters-stamps.md)).
 
 ## 2. What a row records
 
-One row per **successful** command, written inside the *same transaction* as
-the aggregate save — the row and the state change commit or roll back
-together. The table (`audit_records`, one per context with an audited target,
-in the context's schema and migration chain, derived from `auditTableShape`
-in `src/system/migrations-builder.ts`; a row goes to its target's context's
-table) carries:
+The reference backend (node) appends one built-in `AuditEntry` per written row,
+**in the write's transaction**, to the context's `audit_entries` table:
 
-| Column | Meaning |
+| Field | Meaning |
 |---|---|
-| `audit_id` | PK |
-| `operation_id` | Stable id of the command that ran |
-| `action` | The command's name |
-| `target_type` / `target_id` | The aggregate and row it changed |
-| `actor` | The principal in its declared `user { … }` shape, by declared name — the `/api/auth/me` body (RS-45); null without auth. The history read shows it as the tenant that owns the row may see it: another tenant's actor as an opaque id (null without `HISTORY_PSEUDONYM_KEY`), and a member by name in a system that binds a membership ([`tenancy.md`](tenancy.md#who-acted-in-a-tenants-history)) |
-| `before` / `after` | Full wire-DTO snapshots (`repoTx.toWire`), nullable |
+| `kind` | `change` for these entries |
+| `targetType` / `targetId` | The aggregate and row that changed |
+| `action` / `commandId` | The command that caused the write; a handler that writes two rows records two entries with one `commandId` |
+| `before` / `after` | Snapshots of the row (`null` on a create / a delete respectively) |
+| `subjectType` / `subjectId` | Whose data was disclosed; `null` on every entry but a `disclosure` |
+| `actor` | A copy of the caller (`currentUser.copy`) |
+| `operatingTenant` / `correlationId` | The tenant the command ran in and the request's correlation id, filled from the request frame |
 | `at` | When |
-| `status` | Always `"ok"` — see below |
-| `correlation_id` / `scope_id` / `parent_id` | Execution-context linkage |
 
-Indexed on `(target_type, target_id)` — the per-entity history read — and on
-`correlation_id`, for tracing one command across aggregates.
+A command that fails rolls back its entries with it, and a command that writes
+nothing records nothing: its `change` entries answer **what changed**, never who
+tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
+The store is read as ordinary data (`AuditEntries.all()`), gated by
+`policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
+the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
+observer and refuses the capability
+(`loom.observe-persistence-unsupported`).
 
-### How the snapshots are stored — one rule, all five backends
+### Entries into another tenant
 
-`before` / `after` are **`jsonb`** everywhere. There is no per-backend DDL: the
-column comes from the single shared `auditTableShape` above (`{ kind: "json" }`),
-rendered once by `sql-pg.ts`.
+A `with currentTenant = x { … }` block in a context that uses the audit store
+writes one entry of kind `override`, each time it is entered:
 
-Every backend binds them as a **JSON object**, never as a serialized string. A
-porter indexes the snapshot directly; nobody parses.
+```ddd
+context Billing has handlers, multitenancy {
+  policy { read AuditEntry requires currentUser.role == auditor }
+  commandHandler RemindOrgHandler(cmd: RemindOrg): int {
+    with currentTenant = cmd.org { let r = Reminder.create(invoice: "x", note: cmd.note) }
+    return 1
+  }
+}
+```
 
-| Backend | CLR / runtime binding |
+```ts
+await runInOrg(cmd.org, { site: "Billing:1190" }, async (currentUser) => {
+  void currentUser;
+  recordOverride();
+  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
+  await reminders.save(reminder);
+}, tx);
+```
+
+- The entry belongs to the tenant entered, so that tenant's auditor reads it.
+  `targetType` and `targetId` name that tenant's registry row, `action` the
+  running command. An actor from another tenant is shown as a pseudonym, and the
+  entry does not name the tenant they came from.
+- It is kept when the command fails and its writes are rolled back: entering
+  happened either way. It is written once the outermost transaction has settled,
+  before the answer goes out (`platform/settled-writes.ts`).
+- A process that dies between the block and the end of the command loses the
+  entry. The `tenant-override` log line, written on entry, stays.
+- A command whose work is stored but whose entry cannot be written answers 500.
+  Such a request is safe to retry only with an idempotency key.
+- A context that does not use the store writes the log line alone.
+
+### Who may read the trail
+
+`read AuditEntry` is a strong grant. Without that policy every read of the store
+answers 403; with it, the admitted caller sees:
+
+| Field | Shown |
 |---|---|
-| node (drizzle, MikroORM) | `jsonb` column → plain object |
-| .NET (EF, Dapper) | `System.Text.Json.Nodes.JsonNode?` |
-| Python (SQLAlchemy) | `Mapped[object \| None]` (`JSONB`) |
-| Java (Hibernate) | `@JdbcTypeCode(SqlTypes.JSON) Object` (a `Map`) |
-| Elixir (Ecto) | `:map` |
+| `before` / `after` | As recorded. A source field's `mask unless` is **not** applied again; `secret` and `internal` fields never enter a snapshot |
+| `actor` | As the entry's tenant may see it, by the rule of [the history read](tenancy.md#who-acted-in-a-tenants-history): another tenant's caller is an opaque id with no role, permissions or home tenant |
 
-Two consequences worth stating outright:
+The rule on `actor` holds for every read: the list and by-id routes, a criterion
+read, and a handler that takes `.actor` off a row. A criterion or row rule may
+test `actor` only for absence (`actor == null`); comparing it is refused
+(`loom.audit-actor-compared`), since the predicate runs over the stored copy.
 
-- **Both sides are genuinely nullable** — a `create` has no `before`, a
-  `destroy` has no `after` — and that absence is a real SQL `NULL`, never the
-  string `"null"`.
-- **Snapshots are not comparable byte-for-byte across backends.** Reading back
-  from `jsonb` yields Postgres-normalized values: keys sorted, whitespace
-  stripped, duplicate keys collapsed. The cross-backend contract is the
-  **derived `changes` output** (§3), pinned by
-  `test/behavioral/wire-golden/audit-history.json` — never the stored bytes.
+### Reads and disclosures
 
-### Only successful commands are recorded
+`is readAudited` and `is disclosureAudited` record who read a row and whose
+sensitive values were shown, in the same store (kinds `read` and `disclosure`).
+The entries are written before the answer goes out, in one statement, and a read
+whose entries cannot be written answers 500. A `persistence: mikroorm`
+deployable renders neither and refuses both
+(`loom.observe-persistence-unsupported`).
 
-`status` is hardcoded `"ok"` and the insert rides the command's transaction. A
-command that throws, trips a `precondition`, or is denied by a `requires` gate
-**writes no row** — its transaction rolls back, taking any audit insert with
-it.
+An entry belongs to the tenant whose row was read, also when the reader stood in
+another one (`ignoring tenantOwned`). That tenant's auditor sees that the read
+happened, when, which row and fields it served, and the id of the tenant the
+reader worked in (`operatingTenant`); not who read it: `actor` is an opaque id.
+The reader's own tenant gets no entry. A workflow's instance is read only in the
+tenant that started it, so its entry is in that trail. An instance no tenant
+started is recorded in the trail of the tenant the reader works in, where that
+tenant's callers whom the `read AuditEntry` line admits see it.
 
-So this facility answers **"what changed"**, not **"who tried"**. If you need
-denied-attempt forensics, that is a different record with a different trigger
-point (the authorization decision, not the command boundary) and a different
-volume profile; it is not what `audited` gives you. Read the trail as a
-complete history of *changes*, and never as a complete history of *access*.
+A read of a dead letter is not recorded. A context that records disclosures and
+opens its dead letters is refused while one can show a `sensitive(…)` field of
+its event (`loom.disclosure-dead-letter-unsupported`); under `is readAudited`
+reading one leaves no `read` entry, as with every built-in store.
+
+A list pays for each row it serves. Measured on one machine with a local
+PostgreSQL 16, a 50-row page with one tagged field per row went from a median of
+1.6 ms to 7.8 ms (500 sequential requests, three runs): 50 `read` and 50
+`disclosure` entries in one `INSERT`. The trail grows by as many rows on every
+request, so weigh `is readAudited` on an aggregate whose list is polled. See
+[the read join points](language-reference/11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves).
+
+### Frozen backends
+
+.NET, Java, Python and Elixir read a change-audited aggregate as one whose
+public operations, creates and destroys are recorded in an `audit_records`
+table (`src/util/audit-records-table.ts` holds its columns), and say so with a
+warning (`loom.observe-frozen-public-only`): a row written by a workflow, a
+reaction or a handler's own body is not recorded there.
 
 ---
 
 ## 3. Reading history
 
-An `audited` aggregate automatically serves its own change history:
+A `changeAudited` aggregate automatically serves its own change history:
 
 ```
-GET /<aggregates>/{id}/history  →  AuditEntry[]
+GET /<aggregates>/{id}/history?page=1&pageSize=20  →  AuditEntry paged
 ```
+
+The answer is one page of the trail, oldest entry first:
+`{ items, page, pageSize, total, totalPages }`. `total` counts the whole trail,
+and a page past the end has no items. The count and the entries are read one after the
+other, so `total` can be one command behind or ahead while the row is being changed. Entries of the same instant are ordered by
+their id, so none falls between two pages. The route is the one
+[`has handlers`](scaffold-macros.md#the-history-and-projection-reads) writes. It
+answers a page where every backend that hosts the context is node and every ui
+over it is React with the `shadcn` pack; there a handler that returns the whole
+trail as `AuditEntry[]` is refused (`loom.history-read-unpaged`). Anywhere else
+the read answers the whole trail as a plain list, which is a listed known
+difference of the frozen targets.
 
 Nothing is declared for it. Enrichment derives a `history(id)` read for the
 aggregate — the auto-`findAll` analog, in the same pure pass — and
-the backend serves it from `audit_records`.
+the backend serves it from the aggregate's `change` entries in `audit_entries` (a
+frozen backend, from `audit_records`).
 
 A handler reads the same trail with the read verb `history(id)`
 (`let h = Order.history(orderId)` in a `queryHandler` body — see
 [the repository verbs](language-reference/10-repositories-and-queries.md#the-repository-verbs)).
 Each backend serves the route and the verb through one reader, so the gate,
-the reachability probe and the mask below hold for both.
+the reachability probe and the values shown are the same for both.
 
 > **Backend support — all five, and don't take that from prose.** The
 > `audit-history` row (`test/fixtures/corpus/audit-history.corpus.json`) names exactly the
@@ -141,13 +195,15 @@ the reachability probe and the mask below hold for both.
 
 ### The entry shape
 
+The entries of a page (`items`):
+
 ```jsonc
 [
   {
     "auditId": "…",
     "at": "2026-08-03T05:19:50.554Z",
     "action": "cancel",
-    "operationId": "cancelOrder",
+    "operationId": "…",                      // the entry's command id
     "actor": { "id": "u-17", "role": "clerk" },  // the declared user shape at command time (RS-45)
     "correlationId": "…",
     "changes": [
@@ -172,7 +228,7 @@ listed — a field that did not move is not a change. A `create` has no `before`
 so every field reads `null → value`; a `destroy` has no `after`.
 
 **Managed and token fields are excluded.** `after` is captured *post-save*, so a
-lifecycle stamp (`auditable`'s `updatedAt` / `updatedBy`) and the `versioned`
+lifecycle stamp (`timestamped` / `attributed`'s `updatedAt` / `updatedBy`) and the `optimisticallyConcurrent`
 counter differ on every single entry. Left in, they would be most of the
 timeline and would bury the change the reader came for. The surviving set is
 exactly what a caller can influence — which is what "what changed" means.
@@ -183,40 +239,51 @@ body, so it does not hold them.
 
 The snapshots are written server-side **inside the command's transaction**,
 where there is no caller to mask against. They therefore hold **raw, unmasked**
-values for every wire field. History is a read surface over already-collected
-unmasked data, so each guard the entity read has is re-established on it
-explicitly:
+values for every wire field, and reading them is a grant of its own:
 
 | Guard | How history gets it |
 |---|---|
-| **Read gate** | The aggregate's read gate (`policy { read X requires … }`) covers history too — the synthesized find copies it from the list read `all`. Fails → `403`, before any query runs. Under `enforcement: denyByDefault`, an audited aggregate with no read gate is a compile error (`loom.audit-history-ungated`) — write the policy line and history is gated with every other read. |
-| **Capability filters** (`tenantOwned`, and any `filter` capability) | `audit_records` is machinery: it carries `target_type`/`target_id` and **no tenant column**, so there is nothing on it for a query-filter to scope. Scoping rides the **entity** instead — the handler resolves the row through `findById`, which already carries every capability predicate. A row the caller cannot read yields `404`, the same answer the entity read gives, so history discloses nothing about another tenant's rows, not even their existence. The find's `ignoring` stance is copied from the list read too, so widening one widens both. |
-| **`mask unless`** | The same predicate composes into every entry. |
+| **The trail's gate** | `policy { read AuditEntry requires … }`, the same line that gates the store. Fails → `403`, before any query runs. With no such line the answer is `403` for everyone: a row's history is closed until the model says who reads the trail, and the build warns that it is (`loom.audit-history-closed`). |
+| **Read gate** | The aggregate's own read gate (`policy { read X requires … }`) holds as well: the synthesized find joins it, taken from the list read `all`, with the trail's gate, and a caller has to pass both. |
+| **Capability filters** (`tenantOwned`, and any `filter` capability) | The history read addresses the store by `target_type`/`target_id` and applies no tenant predicate of its own. Scoping rides the **entity** instead — the handler resolves the row through `findById`, which already carries every capability predicate. A row the caller cannot read yields `404`, the same answer the entity read gives, so history discloses nothing about another tenant's rows, not even their existence. The find's `ignoring` stance is copied from the list read too, so widening one widens both. |
 
-#### A masked field's change is dropped, not redacted
+```ddd
+policy {
+  read Order       requires currentUser.role == clerk || currentUser.role == auditor
+  read AuditEntry  requires currentUser.role == auditor
+}
+```
 
-When the caller fails a field's `mask unless` predicate, that field's
-`FieldChange` is **omitted from `changes` entirely** — not emitted with a
-redacted value.
+A clerk reads the orders and gets `403` from `GET /orders/{id}/history`; the
+auditor reads both.
 
-A redacted-but-present entry would still disclose *that* the field changed,
-*when*, and *by whom*. "The admin changed `salary` on the 3rd" is itself the
-leak; the number is only part of it. Masking is fail-closed: an unauthenticated
-caller has a null principal, so every masked field's entries drop.
+#### Values are shown as recorded
+
+A caller the gate admits sees every value the entry holds. A field's
+`mask unless` is not applied again, and a `sensitive(…)` field shows its values,
+inside a value object too. Whoever may read the trail reads what the mask hides
+on the row itself, so grant `read AuditEntry` accordingly. `internal` and
+`secret` fields are not in an entry at all. The runtime proof is
+`test/behavioral/history-read-gate.mjs`.
+
+A frozen backend has no `AuditEntry` store. A `read AuditEntry` line gates its
+history route all the same, but with no such line only the aggregate's read gate
+holds, and a masked field's change is left out of `changes` for a caller who
+fails the predicate.
 
 #### Why the raw snapshots are not exposed
 
 `AuditEntry` carries the derived `changes` list and not the `before`/`after`
-blobs. Publishing them whole would need a recursive redaction pass over
-arbitrary JSON with no schema to guarantee it reached every masked key. The
-field-keyed diff is a typed projection where the masking rule is exact and
-checkable. Point-in-time state reconstruction ("time travel") is a separate
+blobs. The field-keyed diff is a typed projection: it lists the fields a caller
+can influence and leaves out the stamps and counters every entry moves. The
+blobs are read through the store (`AuditEntries.all()`). Point-in-time state reconstruction ("time travel") is a separate
 feature and would need its own authorization story.
 
 ### Rendering it
 
-The `Timeline` page primitive renders an `AuditEntry[]` as an ordered list of
-what changed, when, and by whom:
+The `Timeline` page primitive renders a list of `AuditEntry` (a page's `items`) as an ordered list of
+what changed, when, and by whom. The scaffolded Detail page shows its History section
+this way, 20 entries at a time, and leaves the section out for a caller the read refuses:
 
 ```ddd
 page OrderHistory {
@@ -273,7 +340,7 @@ precisely so `__c.field` resolves in the timeline.
 
 It is a read of its own rather than an arm of the generic find loop, because
 `historyFind` deliberately sits **beside** `finds` (§3): a find reads the
-aggregate's own table at `/<name>`, and this one reads `audit_records` at a
+aggregate's own table at `/<name>`, and this one reads the audit entries at a
 path-nested `/{id}/history`. An aggregate with no audit trail emits neither the
 DTOs nor the hook.
 
@@ -286,12 +353,12 @@ QueryView { of: Order.history(id),        data: entries => Timeline { of: entrie
 QueryView { of: Sales.Order.history(id),  data: entries => Timeline { of: entries } }
 ```
 
-The second — routed through the ui's api handle — is the one the scaffold itself
+The second — read through the api — is the one the scaffold itself
 emits. It is worth stating because for a while it was the one the validator
 *refused*: `listValidApiOperations` (the phase-④ allowlist behind
 `checkApiBodyRefs`) knew the CRUD verbs, the public operations and the declared
 finds, and `history` is none of those — it is synthesized at phase ⑥. Membership
-is now derived from the `audited` AST flag through the same predicate the
+is now derived from the aggregate's `changeAudited` capability through the same predicate the
 scaffold macro uses to decide whether to emit the section at all
 (`aggregateServesHistory`, `src/util/audit-ast.ts`), so "the macro emits it" and
 "the validator accepts it" are one answer. On a non-audited aggregate — or one

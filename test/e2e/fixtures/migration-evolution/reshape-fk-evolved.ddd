@@ -1,10 +1,12 @@
 // Reshape FK gate — EVOLVED model (v2): `Cart` is reshaped to a document; `Order`
-// survives and still references it.
+// survives and still references it, also through `spare`, a reference an entry
+// between the two adds.
 system ReshapeFk {
   subdomain Sales {
     context Ord has handlers {
-      aggregate Cart { label: string }
-      aggregate Order { code: string  cart: Cart id }
+      aggregate Owner { name: string }
+      aggregate Cart is optimisticallyConcurrent { label: string  owner: Owner id }
+      aggregate Order is optimisticallyConcurrent { code: string  cart: Cart id  spare: Cart id? }
     }
   }
   api OrdApi has routes(of: Sales)
@@ -21,5 +23,6 @@ system ReshapeFk {
 
 language Domain {
   term Cart { plural: Carts }
+  term Owner { plural: Owners }
   term Order { plural: Orders }
 }

@@ -2,8 +2,8 @@ system Acme {
   user { id: string }
   subdomain Core {
     context Ops has handlers {
-      aggregate Tech has crud { name: string }
-      aggregate WorkOrder has crud {
+      aggregate Tech is optimisticallyConcurrent, has crud { name: string }
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         technicianId: Tech id?
         technicianUserId: string

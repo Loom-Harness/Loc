@@ -4,13 +4,13 @@
 system WorkflowParentFirst {
   subdomain Fanout {
     context Fanout has handlers {
-      aggregate Batch has crud {
+      aggregate Batch is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Seed has crud {
+      aggregate Seed is optimisticallyConcurrent, has crud {
         label: string
       }
-      aggregate Line has crud {
+      aggregate Line is optimisticallyConcurrent, has crud {
         batch: Batch id
         label: string
       }
@@ -18,10 +18,10 @@ system WorkflowParentFirst {
 
       workflow fanOut {
         create(name: string) {
-          let b: Batch id = send CreateBatchCommand { name: name }
+          let b: Batch id = send CreateBatch { name: name }
           let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
           for s in rows {
-            send CreateLineCommand { batch: b, label: s.label }
+            send CreateLine { batch: b, label: s.label }
           }
         }
       }
@@ -37,37 +37,6 @@ system WorkflowParentFirst {
     dataSources: [fanoutState]
     serves: FanoutApi
     port: 4000
-  }
-
-  test e2e "a created aggregate is saved before the loop whose rows reference it" against d {
-    api.seeds.create({ label: "a" })
-    api.seeds.create({ label: "b" })
-    api.fanOut.run({ name: "first" })
-    let batches = api.batches.all()
-    expect(batches.total).toBe(1)
-    let lines = api.lines.all()
-    expect(lines.total).toBe(2)
-
-    // The remaining CRUD routes.
-    let batch = batches.items.first()
-    expect(batch.name).toBe("first")
-    api.batches.update(batch.id, { name: "renamed" })
-    let renamed = api.batches.getById(batch.id)
-    expect(renamed.name).toBe("renamed")
-    let other = api.batches.create({ name: "other" })
-    api.batches.destroy(other.id)
-    let line = lines.items.first()
-    api.lines.update(line.id, { batch: batch.id, label: "kept" })
-    let kept = api.lines.getById(line.id)
-    expect(kept.label).toBe("kept")
-    let spare = api.lines.create({ batch: batch.id, label: "spare" })
-    api.lines.destroy(spare.id)
-    let seeds = api.seeds.all()
-    let seed = seeds.items.first()
-    api.seeds.update(seed.id, { label: "z" })
-    let gone = api.seeds.create({ label: "gone" })
-    api.seeds.destroy(gone.id)
-    expect(api.seeds.getById(seed.id).label).toBe("z")
   }
 }
 

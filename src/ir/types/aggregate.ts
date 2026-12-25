@@ -12,7 +12,15 @@ import type {
   UniqueKeyIR,
 } from "./members.js";
 import type { StmtIR } from "./stmt.js";
-import type { Sourced } from "./types.js";
+import type { SensitivityTags, Sourced } from "./types.js";
+
+/** See {@link AggregateIR.rowScopeSplit}. */
+export interface RowScopeSplit {
+  /** Absent when no level rule narrows the read. */
+  read?: { floor: ExprIR; reach: ExprIR };
+  /** The whole write scope.  Absent when no level rule narrows the write. */
+  write?: ExprIR;
+}
 
 export interface AggregateIR extends Sourced {
   name: string;
@@ -26,6 +34,12 @@ export interface AggregateIR extends Sourced {
    * index (partial under `softDeletable`) from each entry; backends derive
    * the constraint-name → field map for the 23505 → 409 conflict mapping. */
   uniqueKeys: UniqueKeyIR[];
+  /** A uniqueness that holds over the rows `where` selects only, as a partial
+   *  unique index (`fields` are the aggregate's, `where` the Postgres predicate
+   *  over its columns).  Enrichment sets it on the system's membership table: a
+   *  tenant holds one ACTIVE membership of a person.  It follows from the
+   *  tenancy binding, which an emitter holding one aggregate cannot read. */
+  activeUniqueKey?: { fields: readonly string[]; where: string };
   functions: FunctionIR[];
   /** Mutate-kind actions only (the legacy `operation` keyword).
    * `create` / `destroy` actions are intentionally NOT here — they live
@@ -75,7 +89,7 @@ export interface AggregateIR extends Sourced {
    *  satisfy, on top of the read filter the load already reuses on every
    *  backend.  Set by enrichment for a `policy { deny write on X }` carve-out
    *  (the always-false `buildDenyFilter` sentinel), a policy-composed write
-   *  scope, and the registry's member read (a write keeps the operating org's
+   *  scope, and the registry's member read (a write keeps the operating tenant's
    *  row); `undefined` keeps the mutation seam identical to a read. */
   writeScopeFilter?: ExprIR;
   /** The tenancy restriction exactly as `tenantOwned` (or the registry
@@ -84,6 +98,19 @@ export interface AggregateIR extends Sourced {
    *  restriction's `contextFilters` slot with the `policy {}` composite, so the
    *  input the composite was built from stays readable. */
   tenancyFloor?: ExprIR;
+  /** The tenancy restriction and the write scope in the form a live backend
+   *  renders (`rowScopeRestrictions` / `rowScopeWriteGuard` with `split`): the
+   *  floor apart from the caller's reach, so `ignoring tenantOwned` drops the
+   *  floor alone, and a reach that admits the system principal.  Set where
+   *  `policy {}` levels give the aggregate a reach; elsewhere the stored filters
+   *  already say all of it. */
+  rowScopeSplit?: RowScopeSplit;
+  /** The index in `contextFilters` of the caller's reach on an aggregate with
+   *  no tenancy restriction whose `policy {}` levels narrow its reads.  Its
+   *  floor is every row, so the reach is a filter of its own, with no
+   *  provenance: no `ignoring` drops it.  Only a live backend renders one
+   *  (`policy:levelWithoutTenant@context`). */
+  reachSlot?: number;
   /** Lifecycle stamping rules contributed by `stamp onCreate { ... }`
    * / `stamp onUpdate { ... }` declarations (hand-written or
    * macro-emitted) on the aggregate, plus any propagated from the
@@ -96,14 +123,12 @@ export interface AggregateIR extends Sourced {
    * Composes additively — N stamping declarations yield N rule sets
    * concatenated per event. */
   contextStamps: ContextStampIR[];
-  /** Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
-   * <Error>]`), hand-written on the aggregate, spliced from a capability, or
-   * propagated from the enclosing context — inherited first, then own.  Read
-   * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
-  savePreconditions: SavePreconditionIR[];
   /** `observe` members: bodies run after the write of their join points, in
    *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
   observers?: ObserverIR[];
+  /** `observe onRead | onDisclose` members of the aggregate itself.  Read
+   *  through `src/ir/plan/read-observers.ts`, which adds the context's. */
+  readObservers?: ReadObserverIR[];
   /** Typed capabilities this aggregate implements (via `with <Cap>` /
    * `implements <Cap>`, at aggregate or context scope).  Sorted + deduped at
    * lowering time; empty when the aggregate implements none.  Capability
@@ -157,7 +182,9 @@ export interface AggregateIR extends Sourced {
    *  mounts none of its derived REST surface; `{ api }` naming the api whose
    *  surface the derived routes belong to, which is their OpenAPI tag.  Absent
    *  outside a deployable's view. */
-  derivedSurface?: "unmounted" | { readonly api: string };
+  derivedSurface?:
+    | "unmounted"
+    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
   /** Set on a built-in aggregate (`src/util/builtin-aggregates.ts`): the
    *  runtime's own rows, read through the ordinary aggregate surface.  It has
    *  no table of its own, no Loom source, and its operations' effects are the
@@ -252,6 +279,25 @@ export interface ObserverIR extends Sourced {
   capabilityOrigin?: string;
 }
 
+/** A read join point: `read` fires for each row an answer serves, `disclose`
+ *  for the `sensitive(…)` fields of it served in clear. */
+export type ReadEventIR = "read" | "disclose";
+
+/** An `observe onRead | onDisclose` member: a body run at the response, before
+ *  it is sent.  It has no host row: a `ref` with `refKind: "served"` is the row
+ *  served (`src/util/observe-ambient.ts`), so one member declared on a context
+ *  reaches every shape the context serves.  Read through
+ *  `src/ir/plan/read-observers.ts`. */
+export interface ReadObserverIR extends Sourced {
+  events: ReadEventIR[];
+  /** `onDisclose(phi, …)`: only fields carrying one of these tags. */
+  tags?: SensitivityTags;
+  guard?: ExprIR;
+  body: StmtIR[];
+  /** The capability that contributed this observer, else undefined. */
+  capabilityOrigin?: string;
+}
+
 export interface ContextStampAssignmentIR {
   /** Field name on the aggregate that gets stamped.  Must match a
    * declared field (validated when the IR is consumed; an unknown
@@ -259,6 +305,10 @@ export interface ContextStampAssignmentIR {
   field: string;
   /** Lowered expression whose result is assigned to `field`. */
   value: ExprIR;
+  /** The capability that contributed this assignment (set when the expander
+   *  spliced it from a `capability`), else undefined.  What an `ignoring` on a
+   *  create resolves against. */
+  capability?: string;
 }
 
 /** The clauses every test block may carry, declared once.  Both are
@@ -302,8 +352,8 @@ export type TestStmtIR =
    *  until the next such line.  Context integration and api e2e tests only
    *  (`loom.test-principal-placement` / `loom.e2e-principal-ui`). */
   | { kind: "principal"; principal: TestPrincipalIR }
-  /** An `in { org: <seed name>, reason: "…" }` line: the requests after it
-   *  operate in that org (e2e only).  `org` is the registry seed row's `name`. */
+  /** An `in { tenant: <seed name>, reason: "…" }` line: the requests after it
+   *  operate in that tenant (e2e only).  `tenant` is the registry seed row's `name`. */
   | { kind: "org-context"; org?: string; reason?: string }
   /** `advance 31d` — the runtime's clock moves forward by `ms` (e2e only).
    *  `text` is the authored duration literal. */

@@ -41,7 +41,9 @@ export type RecordShape =
   | { of: "aggregate"; ref: Aggregate }
   | { of: "part"; ref: EntityPart }
   | { of: "event"; ref: EventDecl }
-  | { of: "payload"; ref: PayloadDecl }
+  /** `fields` answers the record's field types, for the structural fit
+   *  (`isAssignable`); absent on records the runtime builds itself. */
+  | { of: "payload"; ref: PayloadDecl; fields?: () => Readonly<Record<string, Ty>> }
   | { of: "workflow"; ref: Workflow }
   | { of: "projection"; ref: Projection }
   /** The authentication principal (`currentUser`). `ref` is undefined when the
@@ -208,8 +210,8 @@ function recordDeclKind(shape: RecordShape): EntityDeclKind {
 /** `t` as a `test e2e` client holds it: the JSON value the backend sends.
  *  A scalar is its wire kind (`SCALAR_WIRE_JSON`): a JSON string for `money`,
  *  the calendar / instant types and `guid`; a JSON number keeps its numeric
- *  type.  An id is its uuid string, an enum its value's name; a record or
- *  value object is viewed member by member (`{ of: "wire" }`). */
+ *  type.  An id is its uuid string; an enum keeps its type, so a body writes
+ *  its values by name as every other body does; a record or value object is viewed member by member (`{ of: "wire" }`). */
 export function wireOf(t: Ty): Ty {
   switch (t.kind) {
     case "primitive": {
@@ -217,7 +219,6 @@ export function wireOf(t: Ty): Ty {
       return SCALAR_WIRE_JSON[t.name] === "string" ? Ty.prim("string") : t;
     }
     case "id":
-    case "enum":
       return Ty.prim("string");
     case "valueobject":
       return Ty.record({ of: "wire", ref: t });

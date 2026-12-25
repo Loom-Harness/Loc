@@ -24,7 +24,7 @@ system Helpdesk {
   }
   subdomain S {
     context C has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         operation close() requires currentUser.role == agent {
         }
@@ -46,7 +46,7 @@ system Helpdesk {
   user { id: string role: string }
   subdomain S {
     context C has handlers {
-      aggregate Ticket has crud { subject: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string }
     }
   }
   api SApi has routes(of: S)
@@ -264,7 +264,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     // Login mints a verifier + sends only the SHA-256 challenge.
     expect(hs).toContain('createHash("sha256")');
     expect(hs).toContain('url.searchParams.set("code_challenge_method", "S256")');
-    expect(hs).toContain('setCookie(c, "oidc_verifier"');
+    expect(hs).toContain("setCookie(c, `oidc_verifier.${state}`");
     // The callback proves possession with the stored verifier.
     expect(hs).toContain("code_verifier: verifier");
   });
@@ -302,7 +302,7 @@ describe("hono OIDC turnkey auth — codegen", () => {
     expect(boot).toMatch(
       /if \(opts\.verifier === "dev-stub"\) \{\n\s+registerDevStubVerifier\(true\);\n\s+baseLogger\.warn\(\{ event: "auth_dev_stub_registered" \}\);\n\s+\} else \{\n\s+registerOidcVerifier\(\);/,
     );
-    expect(entryIndex(files)).toContain("await bootApp(db);");
+    expect(entryIndex(files)).toContain("await underBootLock(() => bootApp(db));");
   });
 
   // The playground preview boots in a browser worker, where no IdP is

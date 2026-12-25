@@ -10,12 +10,17 @@ import {
 } from "../generator/_walker/i18n-chrome.js";
 import { collectUiMessages } from "../generator/_walker/i18n-extract.js";
 import { walkerModelOf } from "../generator/_walker/walker-model-enriched.js";
-import type { BoundedContextIR, EnrichedSystemIR, UiIR } from "../ir/types/loom-ir.js";
+import { replacesShell } from "../ir/plan/page-frame.js";
+import type { BoundedContextIR, EnrichedDeclaredSystemIR, UiIR } from "../ir/types/loom-ir.js";
 import { isMacroEmitted, type OriginRef, type SourceRef } from "../ir/types/origin.js";
 import { gatewayAppMessages } from "../ir/util/gateway.js";
 import { factsFor } from "../platform/metadata.js";
 import { frameworkFacts, frameworkFactsForPackFormat } from "../platform/target-facts.js";
-import { packFormatForBuiltin } from "../util/builtin-formats.js";
+import {
+  PACK_FAMILY_FACTS,
+  packFormatForBuiltin,
+  parseBuiltinDesignRef,
+} from "../util/builtin-formats.js";
 import { isModelTextKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
 
 // ---------------------------------------------------------------------------
@@ -47,7 +52,7 @@ import { isModelTextKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
  *  no unresolvable `design:` can throw here.  An out-of-tree custom pack's
  *  chrome still reaches the generated app's own `locales/en.json` (that path
  *  has the loaded pack in hand); it does not reach `contracts/messages.en.json`. */
-function packChromeForUi(sys: EnrichedSystemIR, ui: UiIR): Record<string, string> {
+function packChromeForUi(sys: EnrichedDeclaredSystemIR, ui: UiIR): Record<string, string> {
   const out: Record<string, string> = {};
   for (const dep of sys.deployables) {
     const design = dep.design;
@@ -60,7 +65,9 @@ function packChromeForUi(sys: EnrichedSystemIR, ui: UiIR): Record<string, string
     if (packFormatForBuiltin(design) === undefined) continue;
     Object.assign(
       out,
-      packChromeCatalog(loadPack(resolvePackDir(design, dep.designBaseDir)).manifest),
+      packChromeCatalog(loadPack(resolvePackDir(design, dep.designBaseDir)).manifest, {
+        ownFrame: replacesShell(ui),
+      }),
     );
   }
   return out;
@@ -68,7 +75,7 @@ function packChromeForUi(sys: EnrichedSystemIR, ui: UiIR): Record<string, string
 
 /** The sentence bases (`PackManifest.sentenceChrome`) the packs rendering a UI
  *  read — the per-operation / per-item-type sentences those packs consume. */
-function packSentencesForUi(sys: EnrichedSystemIR, ui: UiIR): string[] {
+function packSentencesForUi(sys: EnrichedDeclaredSystemIR, ui: UiIR): string[] {
   const out = new Set<string>();
   for (const dep of sys.deployables) {
     const design = dep.design;
@@ -118,7 +125,9 @@ const SPA_NAV_FORMATS = ["tsx", "vue", "svelte", "angular"] as const;
 /** The frontend format a deployable renders its UI in: its platform's
  *  `selfRenderedUiFormat` for a pack-less frontend, else its design pack's format (a
  *  pack that names none is React), else none. */
-function deployableUiFormat(dep: EnrichedSystemIR["deployables"][number]): string | undefined {
+function deployableUiFormat(
+  dep: EnrichedDeclaredSystemIR["deployables"][number],
+): string | undefined {
   const selfRendered = factsFor(dep.platform)?.selfRenderedUiFormat;
   if (selfRendered !== undefined) return selfRendered;
   if (dep.design === undefined) return undefined;
@@ -127,7 +136,7 @@ function deployableUiFormat(dep: EnrichedSystemIR["deployables"][number]): strin
 
 /** The formats, among {@link IMPLICIT_MODEL_TEXT_FORMATS}, of the frontends
  *  that render `ui` — empty when none keys its implicit model text. */
-function implicitModelTextFormats(sys: EnrichedSystemIR, ui: UiIR): Set<string> {
+function implicitModelTextFormats(sys: EnrichedDeclaredSystemIR, ui: UiIR): Set<string> {
   const out = new Set<string>();
   for (const dep of sys.deployables) {
     if (dep.uiName !== ui.name && !(dep.hostedUiNames ?? []).includes(ui.name)) continue;
@@ -137,11 +146,29 @@ function implicitModelTextFormats(sys: EnrichedSystemIR, ui: UiIR): Set<string> 
   return out;
 }
 
+/** Which of the frontends rendering `ui` label a picker without the "Id": a
+ *  React app on a live design pack does, a frozen target keeps the field's own
+ *  text. */
+function pickerLabelsFor(sys: EnrichedDeclaredSystemIR, ui: UiIR): "all" | "some" | undefined {
+  const live = sys.deployables
+    .filter((dep) => dep.uiName === ui.name || (dep.hostedUiNames ?? []).includes(ui.name))
+    .filter((dep) => deployableUiFormat(dep) !== undefined)
+    .map((dep) => {
+      const family = dep.design && parseBuiltinDesignRef(dep.design)?.family;
+      return deployableUiFormat(dep) === "tsx" && !(family && PACK_FAMILY_FACTS[family].frozen);
+    });
+  if (!live.includes(true)) return undefined;
+  return live.includes(false) ? "some" : "all";
+}
+
 /** The deployables rendering `ui` that draw a generated session gate: each
  *  opts in with `auth: ui`, its target backend enforces auth, and the system
  *  declares a `user { }` claim shape — the conjunction every frontend
  *  generator calls `authUi`. */
-function authUiDeployables(sys: EnrichedSystemIR, ui: UiIR): EnrichedSystemIR["deployables"] {
+function authUiDeployables(
+  sys: EnrichedDeclaredSystemIR,
+  ui: UiIR,
+): EnrichedDeclaredSystemIR["deployables"] {
   return sys.deployables.filter((dep) => {
     if (dep.uiName !== ui.name && !(dep.hostedUiNames ?? []).includes(ui.name)) return false;
     const target = sys.deployables.find((d) => d.name === dep.targetName);
@@ -151,7 +178,7 @@ function authUiDeployables(sys: EnrichedSystemIR, ui: UiIR): EnrichedSystemIR["d
 
 /** Whether a self-rendered (Feliz or Flutter) deployable rendering `ui` draws
  *  the session gate, forbidden view included. */
-function uiDrawsAuthGate(sys: EnrichedSystemIR, ui: UiIR): boolean {
+function uiDrawsAuthGate(sys: EnrichedDeclaredSystemIR, ui: UiIR): boolean {
   return authUiDeployables(sys, ui).some(
     (dep) => factsFor(dep.platform)?.selfRenderedUiFormat !== undefined,
   );
@@ -159,7 +186,7 @@ function uiDrawsAuthGate(sys: EnrichedSystemIR, ui: UiIR): boolean {
 
 /** Whether a frontend rendering `ui` draws the crash panel: a pack whose
  *  manifest says so (`crashPanel`, the reference pack's shell). */
-function uiDrawsCrashPanel(sys: EnrichedSystemIR, ui: UiIR): boolean {
+function uiDrawsCrashPanel(sys: EnrichedDeclaredSystemIR, ui: UiIR): boolean {
   return sys.deployables.some((dep) => {
     const design = dep.design;
     if (dep.uiName !== ui.name && !(dep.hostedUiNames ?? []).includes(ui.name)) return false;
@@ -173,14 +200,14 @@ function uiDrawsCrashPanel(sys: EnrichedSystemIR, ui: UiIR): boolean {
 const SESSION_VIEW_FORMATS: ReadonlySet<string> = new Set(["tsx", "vue", "svelte", "angular"]);
 
 /** Whether a pack-rendered frontend rendering `ui` ships the session view. */
-function uiDrawsSessionView(sys: EnrichedSystemIR, ui: UiIR): boolean {
+function uiDrawsSessionView(sys: EnrichedDeclaredSystemIR, ui: UiIR): boolean {
   return authUiDeployables(sys, ui).some((dep) =>
     SESSION_VIEW_FORMATS.has(deployableUiFormat(dep) ?? ""),
   );
 }
 
 /** Build the flat, key-sorted `{ key: message }` catalog for a system. */
-export function buildMessageCatalog(sys: EnrichedSystemIR): Record<string, string> {
+export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<string, string> {
   const byKey = new Map<string, string>();
   for (const ui of sys.uis) {
     for (const { key, message } of collectUiMessages(ui)) {
@@ -207,10 +234,13 @@ export function buildMessageCatalog(sys: EnrichedSystemIR): Record<string, strin
         // The HEEx create form renders optional inputs too (it has no update
         // flow to defer them to), so their labels are catalogued.
         optionalCreateInputs: formats.has("heex"),
+        pickerLabels: pickerLabelsFor(sys, ui),
         flashOnCustomSubmit: formats.has("heex"),
         authGate: uiDrawsAuthGate(sys, ui),
         sessionView: uiDrawsSessionView(sys, ui),
+        signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
         crashPanel: uiDrawsCrashPanel(sys, ui),
+        liveProblems: formats.has("tsx"),
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")
@@ -248,7 +278,7 @@ export function buildMessageCatalog(sys: EnrichedSystemIR): Record<string, strin
 }
 
 /** Render the `contracts/messages.en.json` artifact for a system. */
-export function renderMessageCatalog(sys: EnrichedSystemIR): string {
+export function renderMessageCatalog(sys: EnrichedDeclaredSystemIR): string {
   return JSON.stringify(buildMessageCatalog(sys), null, 2) + "\n";
 }
 
@@ -307,7 +337,7 @@ function declarationIn(bc: BoundedContextIR, key: string): OriginRef | undefined
  *  the translator reads the model element, not a page that happens to show it —
  *  and otherwise the `label(…)` call that names it.  Text no source wrote
  *  (design-pack chrome, app-shell chrome) has no entry. */
-export function buildMessageSites(sys: EnrichedSystemIR): Map<string, SourceRef[]> {
+export function buildMessageSites(sys: EnrichedDeclaredSystemIR): Map<string, SourceRef[]> {
   const contexts = sys.subdomains.flatMap((sub) => sub.contexts);
   const sites = new Map<string, SourceRef[]>();
   const add = (key: string, ref: SourceRef | undefined): void => {

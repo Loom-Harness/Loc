@@ -53,7 +53,7 @@ system ProjectionAggFilters {
 
   subdomain Sales {
     tenancy using Organization
-    context Orders has handlers {
+    context Orders has handlers, multitenancy {
       enum OrderStatus { Draft Confirmed Cancelled }
 
       // `softDelete` (the MACRO) joins the capability deliberately.  A
@@ -64,7 +64,7 @@ system ProjectionAggFilters {
       // runtime: `crud`'s `destroy` is a hard delete, which removes the row
       // and moves every count equally whether the predicate is emitted or not.
       // Same shape, same fix, same reason as `scaffold-macros`' `Item` (#2468).
-      aggregate Order is tenantOwned, softDeletable has softDelete, crud {
+      aggregate Order is softDeletable, optimisticallyConcurrent has softDelete, crud {
         code: string
         total: money
         lineCount: int
@@ -118,10 +118,10 @@ system ProjectionAggFilters {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == agent }
     }
   }
@@ -171,39 +171,39 @@ system ProjectionAggFilters {
   // second principal.
   test e2e "capability predicates ride the aggregation reads — and `ignoring` drops exactly one" against d {
     // Empty table: `count()` zero-defaults on both shapes.
-    let empty = api.orderVolume.list()
+    let empty = OrdersApi.getOrderVolume()
     expect(empty.total).toBe(0)
-    let emptyAll = api.allTimeVolume.list()
+    let emptyAll = OrdersApi.getAllTimeVolume()
     expect(emptyAll.total).toBe(0)
 
     // Two Confirmed, one Draft.  The criterion `where` is the pre-existing
     // predicate the capability conjuncts must AND with rather than replace.
-    let a = api.orders.create({ code: "O-1", total: money("10.00"), lineCount: 2, status: "Confirmed" })
-    let b = api.orders.create({ code: "O-2", total: money("30.00"), lineCount: 4, status: "Confirmed" })
-    let draft = api.orders.create({ code: "O-3", total: money("5.00"), lineCount: 1, status: "Draft" })
+    let a = OrdersApi.createOrder(code: "O-1", total: money("10.00"), lineCount: 2, status: Confirmed)
+    let b = OrdersApi.createOrder(code: "O-2", total: money("30.00"), lineCount: 4, status: Confirmed)
+    let draft = OrdersApi.createOrder(code: "O-3", total: money("5.00"), lineCount: 1, status: Draft)
 
-    let totals = api.salesTotals.list()
+    let totals = OrdersApi.getSalesTotals()
     expect(totals.orders).toBe(2)
     expect(decimal(totals.revenue)).toBe(40)
-    let volume = api.orderVolume.list()
+    let volume = OrdersApi.getOrderVolume()
     expect(volume.total).toBe(3)
-    let allTime = api.allTimeVolume.list()
+    let allTime = OrdersApi.getAllTimeVolume()
     expect(allTime.total).toBe(3)
 
     // ── the soft delete ───────────────────────────────────────────────────
     // `softDeletable` turns this into an UPDATE, so the row stays in the table
     // and only the capability predicate hides it.  That is what makes the next
     // four assertions a test of the emitted WHERE clause rather than of DELETE.
-    api.orders.softDelete(b)
+    OrdersApi.softDeleteOrder(id: b.id)
 
     // The filtered reads move; the `ignoring` read does not.
-    let volumeAfter = api.orderVolume.list()
+    let volumeAfter = OrdersApi.getOrderVolume()
     expect(volumeAfter.total).toBe(2)
-    let allTimeAfter = api.allTimeVolume.list()
+    let allTimeAfter = OrdersApi.getAllTimeVolume()
     expect(allTimeAfter.total).toBe(3)
 
     // The same predicate has to ride the criterion-filtered read…
-    let totalsAfter = api.salesTotals.list()
+    let totalsAfter = OrdersApi.getSalesTotals()
     expect(totalsAfter.orders).toBe(1)
     expect(decimal(totalsAfter.revenue)).toBe(10)
 
@@ -261,16 +261,16 @@ system ProjectionAggFilters {
     // which the capability's own filter hides, so the only honest assertion is
     // the 404.  Recorded here too because this fixture now drives the identical
     // lifecycle, and a fix that lifts the restriction must flip BOTH.
-    expect(api.orders.restore(b)).toThrow(404)
+    expect(OrdersApi.restoreOrder(id: b.id)).toThrow(404)
 
     // The row-shaped routes beside the aggregations — the same predicates on
     // the path that already worked, as the control for the aggregation half.
-    let readBack = api.orders.getById(a)
+    let readBack = OrdersApi.getOrderById(id: a.id)
     expect(readBack.code).toBe("O-1")
-    api.orders.update(a, { code: "O-1b", total: money("20.00"), lineCount: 2, status: "Confirmed" })
-    let afterUpdate = api.salesTotals.list()
+    OrdersApi.updateOrder(id: a.id, code: "O-1b", total: money("20.00"), lineCount: 2, status: Confirmed)
+    let afterUpdate = OrdersApi.getSalesTotals()
     expect(decimal(afterUpdate.revenue)).toBe(20)
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.items.length).toBe(2)
     expect(listed.total).toBe(2)
 
@@ -278,8 +278,8 @@ system ProjectionAggFilters {
     // the `ignoring softDeletable` read loses it.  That is the distinction the
     // soft-delete assertions above rest on — one hides a row that is still
     // there, the other takes it away.
-    api.orders.destroy(draft)
-    let allTimeHard = api.allTimeVolume.list()
+    OrdersApi.destroyOrder(id: draft.id)
+    let allTimeHard = OrdersApi.getAllTimeVolume()
     expect(allTimeHard.total).toBe(2)
 
     // The registry aggregate, and the one assertion its scope admits.
@@ -289,8 +289,8 @@ system ProjectionAggFilters {
     // to the caller that just created it: the collection read must come back
     // empty, and every id-taking route on it 404s.  That is the documented
     // `tenantRegistryRow` class, pinned rather than called.
-    api.organizations.create({ name: "Acme" })
-    let orgs = api.organizations.all()
+    OrdersApi.createOrganization(name: "Acme")
+    let orgs = OrdersApi.listOrganizations()
     expect(orgs.total).toBe(0)
   }
 }

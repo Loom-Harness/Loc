@@ -6,8 +6,9 @@ import { Box, Button, Drawer, Group, NumberInput, ScrollArea, Select, Stack, Swi
 // Mantine palette names offered in the `color`-kind dropdown (the current value
 // is always included too, so custom colours round-trip).
 const PALETTE = ["blue", "red", "green", "yellow", "grape", "teal", "gray", "orange", "cyan", "pink", "violet", "indigo", "lime"];
-import { resolver, resolverWithComponents } from "./components";
+import { NodeDiagnosticsContext, resolver, resolverWithComponents } from "./components";
 import { PALETTE_PRIMITIVES, SINGLE_CHILD_NODES, canReceive, defaultForItemLambda, defaultNode, expectedAssignEnum, propFields, syntheticDefaultProps, type PrimitiveName } from "./model";
+import type { NodeDiagnostics } from "./node-diagnostics";
 import { parseDdd } from "../parse";
 import type { Diagnostic } from "../../lsp/protocol";
 import { InlineConfirm, confirmSites } from "../../util/confirm";
@@ -111,6 +112,8 @@ interface PageBuilderProps {
   pageEnumFields?: ReadonlyMap<string, string>;
   /** LSP diagnostics scoped to this body, shown as a problems bar. */
   diagnostics?: Diagnostic[];
+  /** The same diagnostics per canvas node — outlines the offending node. */
+  diagnosticsByNode: NodeDiagnostics;
   onSelectPage: (name: string) => void;
   onApply: (nodes: SerializedNodes) => void;
   /** Narrow-viewport layout: full-width canvas with the palette and
@@ -121,29 +124,31 @@ interface PageBuilderProps {
 // Structural page-body editor.  Palette (add) | canvas (arrange/select) |
 // settings (edit props).  "Apply to source" hands the serialized tree back to
 // BuilderPane, which regenerates the `body:` and splices it into `.ddd`.
-export default function PageBuilder({ initialNodes, liveNodes, pages, pageName, options, operations = {}, componentNames = [], enumCases, pageEnumFields, diagnostics = [], onSelectPage, onApply, compact = false }: PageBuilderProps): JSX.Element {
+export default function PageBuilder({ initialNodes, liveNodes, pages, pageName, options, operations = {}, componentNames = [], enumCases, pageEnumFields, diagnostics = [], diagnosticsByNode, onSelectPage, onApply, compact = false }: PageBuilderProps): JSX.Element {
   const editorResolver = useMemo(() => resolverWithComponents(componentNames), [componentNames]);
   return (
-    <Editor resolver={editorResolver} key={pageName}>
-      {compact ? (
-        <CompactLayout initialNodes={initialNodes} liveNodes={liveNodes} pages={pages} pageName={pageName} options={options} operations={operations} enumCases={enumCases} pageEnumFields={pageEnumFields} diagnostics={diagnostics} onSelectPage={onSelectPage} onApply={onApply} />
-      ) : (
-        <Box style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-          <Toolbar pages={pages} pageName={pageName} onSelectPage={onSelectPage} onApply={onApply} />
-          <LiveSync nodes={liveNodes} />
-          <DiagnosticsBar diagnostics={diagnostics} />
-          <Box style={{ flex: 1, minHeight: 0, display: "flex" }}>
-            <Palette />
-            <ScrollArea style={{ flex: 1, minWidth: 0 }}>
-              <Box style={{ padding: 8 }}>
-                <Frame data={initialNodes} />
-              </Box>
-            </ScrollArea>
-            <SettingsPanel options={options} operations={operations} enumCases={enumCases} pageEnumFields={pageEnumFields} />
+    <NodeDiagnosticsContext.Provider value={diagnosticsByNode}>
+      <Editor resolver={editorResolver} key={pageName}>
+        {compact ? (
+          <CompactLayout initialNodes={initialNodes} liveNodes={liveNodes} pages={pages} pageName={pageName} options={options} operations={operations} enumCases={enumCases} pageEnumFields={pageEnumFields} diagnostics={diagnostics} onSelectPage={onSelectPage} onApply={onApply} />
+        ) : (
+          <Box style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+            <Toolbar pages={pages} pageName={pageName} onSelectPage={onSelectPage} onApply={onApply} />
+            <LiveSync nodes={liveNodes} />
+            <DiagnosticsBar diagnostics={diagnostics} />
+            <Box style={{ flex: 1, minHeight: 0, display: "flex" }}>
+              <Palette />
+              <ScrollArea style={{ flex: 1, minWidth: 0 }}>
+                <Box style={{ padding: 8 }}>
+                  <Frame data={initialNodes} />
+                </Box>
+              </ScrollArea>
+              <SettingsPanel options={options} operations={operations} enumCases={enumCases} pageEnumFields={pageEnumFields} />
+            </Box>
           </Box>
-        </Box>
-      )}
-    </Editor>
+        )}
+      </Editor>
+    </NodeDiagnosticsContext.Provider>
   );
 }
 
@@ -240,7 +245,7 @@ function LiveSync({ nodes }: { nodes: SerializedNodes }): JSX.Element | null {
 // Mobile layout: full-width canvas; the palette ("Add") and settings ("Edit")
 // move into bottom drawers reachable from the toolbar.  The settings drawer
 // auto-opens on selection so tap-to-select flows straight into editing.
-function CompactLayout({ initialNodes, liveNodes, pages, pageName, options, operations = {}, enumCases, pageEnumFields, diagnostics = [], onSelectPage, onApply }: Omit<PageBuilderProps, "compact">): JSX.Element {
+function CompactLayout({ initialNodes, liveNodes, pages, pageName, options, operations = {}, enumCases, pageEnumFields, diagnostics = [], onSelectPage, onApply }: Omit<PageBuilderProps, "compact" | "diagnosticsByNode">): JSX.Element {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { selectedId } = useEditor((state) => ({ selectedId: [...state.events.selected][0] }));

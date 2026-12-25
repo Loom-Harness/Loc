@@ -16,7 +16,7 @@ system MatchAwait {
       error Rejected { reason: string }
       error Blocked { code: int }
       payload Held { code: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm(): Order or Rejected or Blocked { fail Rejected { reason: code } }
         operation hold(): Held or Rejected { return Held { code: code } }
@@ -25,19 +25,18 @@ system MatchAwait {
   }
   api OrdersApi has routes(of: Sales)
   ui Console {
-    api Orders: OrdersApi
     page OrderDetail {
       route: "/orders/:id"
       state { message: string = "" }
       action confirmNow() {
-        match await Orders.Order.confirm() {
+        match await OrdersApi.Order.confirm() {
           Order o    => { message := o.code }
           Rejected r => { message := r.reason }
           Blocked b  => { message := "blocked" }
         }
       }
       action holdNow() {
-        match await Orders.Order.hold() {
+        match await OrdersApi.Order.hold() {
           Held h     => { message := h.code }
           Rejected r => { message := r.reason }
         }
@@ -57,7 +56,7 @@ system MatchAwait {
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
-    ui: Console { Orders: phoenixApp }
+    ui: Console { OrdersApi: phoenixApp }
     port: 4000
   }
 }

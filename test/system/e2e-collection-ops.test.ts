@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `system S {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         quantity: int
         create(reference: string, quantity: int) {
@@ -46,8 +46,8 @@ const SRC = `system S {
   }
 
   test e2e "collection ops lower to real JS" against d {
-    let a = api.orders.create({ reference: "R1", quantity: 2 })
-    let all = api.orders.all()
+    let a = A.createOrder(reference: "R1", quantity: 2)
+    let all = A.listOrders()
     expect(all.items.count).toBe(1)
     expect(all.items.first().reference).toBe("R1")
     expect(all.items.map(o => o.quantity).sum()).toBe(2)
@@ -101,17 +101,17 @@ describe("e2e collection ops — emission", () => {
     // body is placeholder-typed — so it is ambiguous between the op and a field
     // named `count`.  Guessing either way at emit time is wrong for the other
     // case; the runtime value knows.
-    expect(f).toContain("__count(");
+    expect(f).toContain("count(");
     expect(f).not.toMatch(/\.count\)/);
   });
 
   it("emits the wire comparison helpers the ordering ops call", async () => {
     const f = await e2eFile();
-    expect(f).toContain("function __cmpKey(");
-    expect(f).toContain("function __num(");
-    // `sortBy` compares through `__cmpKey` so a money/decimal STRING orders
+    expect(f).toContain("function compareKey(");
+    expect(f).toContain("function toNumber(");
+    // `sortBy` compares through `compareKey` so a money/decimal STRING orders
     // numerically — plain `<` would put "10.0000" before "9.0000".
-    expect(f).toContain("__cmpKey(");
+    expect(f).toContain("compareKey(");
   });
 
   it("never references decimal.js — the emitted suite imports only vitest", async () => {

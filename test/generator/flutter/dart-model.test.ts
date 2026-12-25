@@ -16,6 +16,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 // One aggregate with a couple of typed fields (incl. an optional, a
 // value-object property, and BOTH decimal-ish primitives) and one value object.
@@ -48,7 +49,7 @@ const SRC = `
 async function salesContract() {
   const { model } = await parseString(withBackendSystem(SRC, "node").source, { validate: false });
   const enriched = enrichLoomModel(lowerModel(model));
-  return buildFrontendContract(enriched, enriched.systems[0]!);
+  return buildFrontendContract(enriched, theSystem(enriched));
 }
 
 describe("flutter Dart wire-model emitter", () => {

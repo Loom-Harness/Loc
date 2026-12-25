@@ -15,7 +15,7 @@ system GridDemo {
         context Orders has handlers {
             enum Tier { Bronze, Silver, Gold }
 
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
                 name: string
                 tier: Tier
                 sequence: int
@@ -30,8 +30,6 @@ system GridDemo {
     resource ordersState { for: Orders, kind: state, use: primary }
 
     ui Console {
-        api Sales: SalesApi
-
         page CustomerGrid {
             route: "/customers"
             title: "Customers"
@@ -43,7 +41,7 @@ system GridDemo {
                 // A sibling reading the selection is the whole reason
                 // `selection:` exists.
                 Text { `Selected: {selectedIds.length}` },
-                QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+                QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
                     // Simple member accessors become TanStack `accessorKey`s,
                     // which is what makes sort + filter work by value.
                     Column { "Name", o => o.name, sortable: true, filterable: true },
@@ -76,7 +74,7 @@ system GridDemo {
     deployable webApp {
         platform: web
         targets: api
-        ui: Console { Sales: api }
+        ui: Console { SalesApi: api }
         design: mantine
         port: 3001
     }

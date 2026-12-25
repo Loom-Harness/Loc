@@ -21,9 +21,36 @@ export function jsRichTranslateCall(spec: TranslateSpec): string {
   return `tRich(${args.join(", ")})`;
 }
 
-/** Hook local-variable name: `customerAll`, `orderCreate`. */
-export function hookVarName(aggregate: string, op: string): string {
-  return `${lowerFirstName(aggregate)}${upperFirstName(op)}`;
+/** Hook local-variable name: `customerList`, `orderCreate`. */
+function hookVarName(aggregate: string, op: string): string {
+  return `${lowerFirstName(aggregate)}${op === "all" ? "List" : upperFirstName(op)}`;
+}
+
+/** What a criterion read returns, as a noun: `findAllByOrdersByTotal` →
+ *  `ordersByTotal`, `findAllByEmail` → `customersByEmail`. */
+function matchedLocal(aggregate: string, criterion: string): string {
+  const collection = plural(upperFirstName(aggregate));
+  if (criterion.includes(collection)) return lowerFirstName(criterion);
+  const link = /^(?:By|For|From|In|Of|With|Without)[A-Z]/.test(criterion) ? "" : "By";
+  return `${lowerFirstName(collection)}${link}${criterion}`;
+}
+
+/** The local a page hoists a query or mutation hook into: `orders`, `order`,
+ *  `createOrder`, `ordersByTotal`, `orderHistory`.  Reserved spelling, settled
+ *  by `spellLocals` / `spellComponent`: a page's own state may already be called `order`. */
+export function queryLocal(aggregate: string, op: string): string {
+  const word = (): string => {
+    if (op === "all") return lowerFirstName(plural(upperFirstName(aggregate)));
+    if (op === "byId") return lowerFirstName(aggregate);
+    if (op === "history" || /^by[A-Z]/.test(op)) return hookVarName(aggregate, op);
+    const criterion = /^findAllBy([A-Z]\w*)$/.exec(op)?.[1];
+    if (criterion) return matchedLocal(aggregate, criterion);
+    // `placeOrder` on Order already names it.
+    return (
+      lowerFirstName(op) + (op.endsWith(upperFirstName(aggregate)) ? "" : upperFirstName(aggregate))
+    );
+  };
+  return `__${word()}__0`;
 }
 
 /** TanStack-Query hook fn name — the `use<Op><Single>` family shared
@@ -31,12 +58,19 @@ export function hookVarName(aggregate: string, op: string): string {
  *  `walker/api-hooks.ts`). */
 export function hookFnName(aggregate: string, op: string): string {
   const single = upperFirstName(aggregate);
-  if (op === "all") return `useAll${plural(single)}`;
+  if (op === "all") return `use${single}List`;
   if (op === "byId") return `use${single}ById`;
   if (op === "create") return `useCreate${single}`;
   if (op === "update") return `useUpdate${single}`;
   if (op === "delete") return `useDelete${single}`;
   return `use${upperFirstName(op)}${single}`;
+}
+
+/** The query schema of a read, in the aggregate's api module: `OrderListQuery`
+ *  for the list `useOrderList` reads (`ListQuery` would be a find named
+ *  `list`), else the find's own name. */
+export function querySchemaName(aggregate: string, op: string): string {
+  return op === "all" ? `${upperFirstName(aggregate)}ListQuery` : `${upperFirstName(op)}Query`;
 }
 
 /** Zero value per type — JS literals; same table for every JS-family
@@ -183,6 +217,28 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
   const resultType = spec.resultType ?? "{ type: string }";
   const errs = spec.errorVariants ?? [];
   const lines: string[] = [];
+  if (spec.okBody) {
+    // Nothing is answered, so the outcome is whether the write was refused.
+    if (!spec.elseBody) {
+      return ["{", `  await ${mutate};`, ...spec.okBody.map((s) => `  ${s}`), "}"].join("\n");
+    }
+    return [
+      "{",
+      "  let refused = false;",
+      "  try {",
+      `    await ${mutate};`,
+      "  } catch (e) {",
+      "    if (!(e instanceof ApiError)) throw e;",
+      "    refused = true;",
+      "  }",
+      "  if (refused) {",
+      ...spec.elseBody.map((s) => `    ${s}`),
+      "  } else {",
+      ...spec.okBody.map((s) => `    ${s}`),
+      "  }",
+      "}",
+    ].join("\n");
+  }
   lines.push("{");
   if (errs.length > 0) {
     lines.push(`  let result: ${resultType};`);

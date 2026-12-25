@@ -84,7 +84,7 @@ import { macroNameOf } from "../../types/origin.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type {
   EnrichedAggregateIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   ExprIR,
   OperationIR,
   StmtIR,
@@ -149,7 +149,7 @@ function gateKind(op: OperationIR, fName: string): Gate | undefined {
 }
 
 export function validateUpdateGateSuggestions(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   for (const mod of sys.subdomains) {

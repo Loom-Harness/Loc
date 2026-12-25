@@ -13,7 +13,7 @@ system DapperEmbedded {
     context Carts has handlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         customer: string
         total:    Money
         note:     string?

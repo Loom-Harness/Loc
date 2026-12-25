@@ -1,0 +1,6 @@
+mask-reads.ddd d/people-api/employee.routes.ts host-schema host/schema
+mask-reads.ddd d/people-api/employee.routes.ts repository staff/employee.repository
+mask-reads.ddd d/people-api/routes.ts host-schema host/schema
+mask-reads.ddd d/people-api/routes.ts repository staff/employee.repository
+mask-reads.ddd d/people-api/routes.ts repository staff/ticket.repository
+mask-reads.ddd d/people-api/ticket.routes.ts repository staff/ticket.repository

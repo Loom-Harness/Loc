@@ -1,0 +1,3 @@
+auth-oidc.ddd d/support-api/routes.ts host-schema host/schema
+auth-oidc.ddd d/support-api/routes.ts repository tickets/ticket.repository
+auth-oidc.ddd d/support-api/ticket.routes.ts repository tickets/ticket.repository

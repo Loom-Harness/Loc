@@ -1,13 +1,14 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
-import { contextMembers } from "../../language/builtin-libraries.js";
-import { callArgOrder } from "../../language/call-args.js";
+import { builtinsUsedIn, contextMembers } from "../../language/builtin-libraries.js";
+import { bindCallArgs, callArgOrder } from "../../language/call-args.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import type {
   Aggregate,
   AggregateMember,
   BinaryChain,
   BuilderCall,
+  CallArg,
   CanExpr,
   Criterion,
   EntityPart,
@@ -67,7 +68,11 @@ import {
   isValueObject,
   type TemplateStr,
 } from "../../language/generated/ast.js";
-import { type ModelTextIndex, resolveModelText } from "../../language/model-text.js";
+import {
+  contextsReadBy,
+  type ModelTextIndex,
+  resolveModelText,
+} from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
 import {
@@ -77,6 +82,7 @@ import {
   type ResolvedPageLink,
   resolvePageLink,
 } from "../../language/page-link.js";
+import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
@@ -94,14 +100,14 @@ import {
   COMMAND_NAME,
   type CommandMember,
   isCommandMember,
+  isServedMember,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
+  type ServedMember,
 } from "../../util/observe-ambient.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
-import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
-  PRINCIPAL_OPERATING_ORG,
-} from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR, PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { QUEUE_STATS_TYPE } from "../../util/queue-stats.js";
 import {
   CHANGES_FN,
@@ -157,10 +163,13 @@ import {
   findPortByName,
   findValueObjectByName,
   inAggregate,
+  inheritedFunction,
+  isOkArm,
   lowerAtom,
   lowerCandidate,
   lowerType,
   markUnchecked,
+  SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
 } from "./lower-types.js";
@@ -204,6 +213,29 @@ const RESOURCE_HANDLE_SHAPE = "__ResourceHandle";
 // genuinely context-free case instead of silently picking.
 let ambientEnumIndex: ReadonlyMap<string, readonly string[]> = new Map();
 
+/** The files of the project, and every enum any of their contexts declares or
+ *  uses from a built-in library, by value.  A `test e2e` body stands in no
+ *  context and calls several, so an enum of any of them may name its values. */
+let projectRoots: readonly AstNode[] = [];
+let projectEnumIndex: ReadonlyMap<string, readonly string[]> | undefined;
+
+export function setProjectRoots(roots: readonly AstNode[]): void {
+  projectRoots = roots;
+  projectEnumIndex = undefined;
+}
+
+function projectEnumOwnersFor(name: string): readonly string[] {
+  if (!projectEnumIndex) {
+    const index = new Map<string, string[]>();
+    const declared = projectRoots.flatMap((r) => AstUtils.streamAllContents(r).toArray());
+    for (const n of [...declared, ...builtinsUsedIn(projectRoots)]) {
+      if (isEnumDecl(n)) for (const v of n.values) pushCandidate(index, v.name, n.name);
+    }
+    projectEnumIndex = index;
+  }
+  return projectEnumIndex.get(name) ?? [];
+}
+
 export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]>): void {
   ambientEnumIndex = index;
 }
@@ -214,10 +246,13 @@ export function setAmbientEnumIndex(index: ReadonlyMap<string, readonly string[]
 // `ambientEnumIndex`).  The validator resolves through the SAME
 // `src/language/model-text.ts`, so a path it accepted lowers to the key it
 // checked.
-let modelTextIndex: ModelTextIndex = new Map();
+let modelTextIndex: { index: ModelTextIndex; roots: readonly AstNode[] } = {
+  index: new Map(),
+  roots: [],
+};
 
-export function setModelTextIndex(index: ModelTextIndex): void {
-  modelTextIndex = index;
+export function setModelTextIndex(index: ModelTextIndex, roots: readonly AstNode[]): void {
+  modelTextIndex = { index, roots };
 }
 
 // Project-global index of TOP-LEVEL (ambient) helper `function`s, name →
@@ -599,10 +634,9 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     const sub = subdomainNamed(chain, chain.head.name);
     if (sub) {
       const decl = subdomainPermissions(sub).find((d) => d.name === second.member);
-      let recv: ExprIR = lit(
-        "string",
-        decl ? decl.runtimeString : `__unknown_permission__:${second.member}`,
-      );
+      let recv: ExprIR = decl
+        ? lit("string", decl.runtimeString)
+        : unknownPermissionLit(second.member, chain);
       let recvType: TypeIR = { kind: "primitive", name: "string" };
       for (let i = 2; i < chain.suffixes.length; i++) {
         const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
@@ -633,7 +667,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
       // Unknown permission name — leave a sentinel string so the
       // validator surfaces a clear diagnostic; downstream rendering
       // still has a typed expression.
-      permIR = lit("string", `__unknown_permission__:${first.member}`);
+      permIR = unknownPermissionLit(first.member, chain);
     }
     let recv = permIR;
     let recvType: TypeIR = { kind: "primitive", name: "string" };
@@ -644,7 +678,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     }
     return recv;
   }
-  // Probe: `command.<member>` and `currentUser.copy` in an `observe` body,
+  // Probe: `served.<member>`, `command.<member>` and `currentUser.copy` in an `observe` body,
   // where `command` is bound (`src/util/observe-ambient.ts`).  `command.<m>`
   // is a typed member of the invocation; `currentUser.copy` is its own ref,
   // not a principal member: it is null with no principal bound, so it
@@ -656,11 +690,23 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     isNameRef(chain.head) &&
     env.locals.get(COMMAND_NAME)?.kind === "command" &&
     ((chain.head.name === COMMAND_NAME && isCommandMember(first.member)) ||
+      (chain.head.name === SERVED_NAME &&
+        env.locals.get(SERVED_NAME)?.kind === "served" &&
+        isServedMember(first.member)) ||
       (chain.head.name === "currentUser" && first.member === PRINCIPAL_COPY_MEMBER))
   ) {
     let recv: ExprIR;
     let recvType: TypeIR;
-    if (chain.head.name === COMMAND_NAME) {
+    if (chain.head.name === SERVED_NAME) {
+      recvType = { kind: "primitive", name: SERVED_MEMBERS[first.member as ServedMember] };
+      recv = {
+        kind: "member",
+        receiver: { kind: "ref", name: SERVED_NAME, refKind: "served", type: SERVED_TYPE },
+        member: first.member,
+        receiverType: SERVED_TYPE,
+        memberType: recvType,
+      };
+    } else if (chain.head.name === COMMAND_NAME) {
       recvType = { kind: "primitive", name: COMMAND_MEMBERS[first.member as CommandMember] };
       recv = {
         kind: "member",
@@ -678,40 +724,6 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
         type: recvType,
       };
     }
-    for (let i = 1; i < chain.suffixes.length; i++) {
-      const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
-      recv = out.recv;
-      recvType = out.recvType;
-    }
-    return recv;
-  }
-  // Probe: `organizationContext.org` — the OPERATING-scope accessor.  One
-  // accessor on the surface, one execution-context frame underneath: `.org`
-  // lowers to the derived principal member `currentUser.operatingOrg`, so every
-  // backend's existing principal threading (the `current-user` ref — auth params, ambient
-  // accessors, `usesUser` detection) carries it with no new plumbing, and the
-  // value itself is set in exactly one place per backend — the auth
-  // middleware's fail-closed switch gate.  Unshadowable, like `currentUser`.
-  // Any other shape (a bare `organizationContext`, another member, a call) is
-  // refused at the AST (`loom.org-context-surface`) and left to fall through.
-  if (
-    first &&
-    isMemberSuffix(first) &&
-    !first.call &&
-    isNameRef(chain.head) &&
-    chain.head.name === ORG_CONTEXT_ACCESSOR &&
-    first.member === ORG_CONTEXT_ORG
-  ) {
-    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
-    const memberType: TypeIR = { kind: "primitive", name: "string" };
-    let recv: ExprIR = {
-      kind: "member",
-      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_ORG,
-      receiverType: userShape,
-      memberType,
-    };
-    let recvType: TypeIR = memberType;
     for (let i = 1; i < chain.suffixes.length; i++) {
       const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
       recv = out.recv;
@@ -874,7 +886,7 @@ function applySuffixToRecv(
     // surface the same IR shape downstream.
     const styleHoist = hoistStyleArg(suffix.args, env);
     const callArgs = styleHoist.remainingEntries;
-    const args = callArgs.map((a) => lowerExpr(a.value, env));
+    const args = callArgs.map((a) => asHandlerRef(lowerExpr(a.value, env), env));
     const argNames = callArgs.map((a) => a.name || undefined);
     const named = argNames.some((n) => n !== undefined);
     // When the receiver IR is a `ref` (we lowered a bare NameRef
@@ -1080,10 +1092,11 @@ function applySuffixToRecv(
   }
   // `<Api>.<handler>` without parentheses, in a page or component: a named
   // route as a value (`OrgSwitch { mine: DeskApi.myMemberships }`), supplied
-  // its arguments by whoever reads it.
+  // its arguments by whoever reads it.  A workflow's start route is a form's
+  // operand, lowered below.
   if (!ms.call && env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
     const route = findApiRouteOperation(recv.name, ms.member);
-    if (route) {
+    if (route && !route.startsWorkflow) {
       return {
         recv: routeOpCall(recv.name, route, [], []),
         recvType: route.responseType ?? { kind: "primitive", name: "string" },
@@ -1218,34 +1231,14 @@ function applySuffixToRecv(
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
-      const ops = findApiOperations(recv.resourceApiName);
-      const opDef = ops?.find((o) => operationCallName(o) === ms.member);
-      if (opDef) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "remote-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          remoteApiOp: {
-            resourceName: recv.resourceName ?? recv.name,
-            apiName: recv.resourceApiName,
-            operationId: opDef.id,
-            method: opDef.method,
-            path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
-            errorStatuses: [...opDef.errorStatuses],
-          },
-        };
-        // A 204 (destroy) has no success body.  There is no `void` primitive in
-        // the IR, so it falls back to `string` exactly as the existing void
-        // resource verbs (`put` / `enqueue` / `send`) do in `verbResultType`.
-        // Consistent, but a known wart: `let x = orders.destroyOrder(id)` will
-        // type-check against a value that isn't there.  Minting a real `void`
-        // primitive touches every backend's TypeTarget — its own change.
-        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
-        return { recv: callIR, recvType: resultType };
-      }
+      const remote = remoteApiCall(
+        recv.resourceApiName,
+        recv.resourceName ?? recv.name,
+        ms.member,
+        args,
+        argNames,
+      );
+      if (remote) return { recv: remote.call, recvType: remote.resultType };
       // Unknown operation: fall through so the call lowers as a `free` call and
       // the IR validator reports it precisely, rather than lowering silently.
     }
@@ -1394,7 +1387,7 @@ function applySuffixToRecv(
     // (src/util/value-object-intrinsics.ts).  It lowers to the SAME
     // `binary ==` node a `vo == other` writes, so every backend renders it
     // through its one value-equality leaf (python `==` on the frozen
-    // dataclass, java `Objects.equals`, .NET record `==`, elixir `Loom.ValueObject.equal?/2`,
+    // dataclass, java `Objects.equals`, .NET record `==`, elixir `<App>.ValueObject.equal?/2`,
     // node `.equals(…)`) instead of each emitter meeting a `method-call` named
     // `equals` it has no idiom for — python rendered `x.equals(…)` (no such
     // attribute; mypy rejects it) and elixir's test emitter threw.  A value
@@ -1464,9 +1457,10 @@ function applySuffixToRecv(
     // positional and named spellings are one IR shape.
     // `Account.open(…)` — the event-sourced aggregate's named create — is the
     // same factory (the aggregate has one create), lowered as `create`.
+    const patched = patchCallArgs(ms.member, ms.args, args, recv, recvType, env);
     const factory = recv.kind === "ref" && isFactoryCall(recv.name, ms.member, env);
     const factoryRecord = factory ? factoryInputRecord(recv.name, ms, args, env) : undefined;
-    const callArgs = factoryRecord ? [factoryRecord] : args;
+    const callArgs = factoryRecord ? [factoryRecord] : (patched?.args ?? args);
     const mcIR: ExprIR = {
       kind: "method-call",
       receiver: recv,
@@ -1482,7 +1476,7 @@ function applySuffixToRecv(
       // verbatim; `expectStmtIR` lifts it onto the `expect-throws` node and the
       // validator refuses it anywhere but a unit-tier `toThrow`.
       ...(ms.throwKind && isThrowKind(ms.throwKind) ? { throwKind: ms.throwKind } : {}),
-      ...(!factoryRecord && argNames.some((n) => n !== undefined) ? { argNames } : {}),
+      ...(!factoryRecord && !patched && argNames.some((n) => n !== undefined) ? { argNames } : {}),
     };
     const resultType = resolvedPassType(suffix, env);
     if (resultType && mcIR.kind === "method-call") mcIR.resultType = resultType;
@@ -1509,11 +1503,11 @@ function applySuffixToRecv(
     // `ctx` to scan and the root-level index is blind to a context-nested enum,
     // so resolve through the document-wide index the BARE form uses below —
     // otherwise the receiver stays unresolved and the frontends emit
-    // `undefined.Public`.  Gated to ui bodies for the same reason the bare form
-    // is (see `resolveNameRef`): an `e2e` body must keep reporting instead.
+    // `undefined.Public`.  Gated to ui bodies and to test bodies that call an api, as the
+    // bare form is (`enumCandidatesFor`).
     const uiEnum =
       !env.ctx &&
-      (env.actions !== undefined || env.stores !== undefined) &&
+      (env.actions !== undefined || env.stores !== undefined || env.wireValues === true) &&
       uiEnumOwnersFor(ms.member, suffix).includes(enumName);
     // `Kind.Fire` naming a sibling context's enum — see `enumCandidatesFor`.
     const siblingEnum = !!env.ctx && siblingEnumOwnersFor(ms.member, env.ctx).includes(enumName);
@@ -1593,6 +1587,32 @@ function applySuffixToRecv(
           },
         },
         recvType: opDef.responseType ?? { kind: "primitive", name: "string" },
+      };
+    }
+    // `<Api>.start<W>` named, as the operand of a `WorkflowForm`.
+    const start = findApiRouteOperation(recv.name, ms.member);
+    if (start?.startsWorkflow) {
+      return {
+        recv: {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args: [],
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: start.id,
+            method: start.method,
+            path: start.path,
+            params: [],
+            errorStatuses: [],
+            kind: "route",
+            aggregate: "",
+            verb: start.id,
+            startsWorkflow: start.startsWorkflow,
+            bare: true,
+          },
+        },
+        recvType: { kind: "primitive", name: "string" },
       };
     }
   }
@@ -1815,7 +1835,9 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isNullLit(expr)) return lit("null", "null");
   if (isNowExpr(expr)) return lit("now", "now");
   if (isModelText(expr)) {
-    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex);
+    const r = resolveModelText(expr.kind ?? "label", expr.path, modelTextIndex.index, () =>
+      contextsReadBy(expr, modelTextIndex.roots),
+    );
     // An unresolved path is already a `loom.model-text-*` error; lower to its
     // spelling so the rest of the pipeline stays total.
     if (!r.ok) return lit("string", expr.path.join("."));
@@ -1951,7 +1973,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
         ...(absenceSubject ? { subjectShape: "absence" as const } : {}),
         arms: [],
         variantArms: expr.varArms.map((arm) => {
-          const varType = lowerAtom(arm.varType, env);
+          const ok = isOkArm(arm.varType);
+          const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
           // Absence subject: the binding is an alias of the subject itself,
           // narrowed to the matched variant — lower references to it as a
           // subject ref typed at `varType` (Env.refAliases), so backends see
@@ -1976,7 +1999,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
             // representation (variant-match.md).  An error payload in the
             // enclosing context tags as `{:error, …}`; everything else is the
             // `{:ok, …}` success carrier.  Other backends ignore this.
-            isError: isErrorVariantTag(variantTag(varType), env),
+            isError: !ok && isErrorVariantTag(variantTag(varType), env),
+            ...(ok ? { ok: true as const } : {}),
           };
         }),
         otherwise: expr.elseExpr ? lowerExpr(expr.elseExpr, env) : undefined,
@@ -2057,10 +2081,14 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
       fieldNames,
       slotTypes,
     );
-    const optional = new Set(
-      props.filter((p) => slotTypes.get(p.name)?.kind === "optional").map((p) => p.name),
-    );
-    return completeValueObjectArgs(call, fieldNames, optional);
+    const omitted = (field: string): ExprIR | undefined => {
+      const p = props.find((q) => q.name === field)!;
+      return (
+        declaredDefault(p, slotTypes.get(field), env) ??
+        (slotTypes.get(field)?.kind === "optional" ? lit("null", "null") : undefined)
+      );
+    };
+    return completeValueObjectArgs(call, fieldNames, omitted);
   }
   const ent = findEntityByName(env, name);
   if (ent && isEntityPart(ent)) {
@@ -2078,6 +2106,13 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
         name: e.name as string,
         value: lowerInSlot(e.value, partSlots.get(e.name as string), env),
       }));
+    // A defaulted field the construction leaves out holds its declared default.
+    for (const p of ent.members.filter(isProperty)) {
+      const value = fields.some((f) => f.name === p.name)
+        ? undefined
+        : declaredDefault(p, partSlots.get(p.name), env);
+      if (value) fields.push({ name: p.name, value });
+    }
     // A part contained by a SIBLING part (not the aggregate root) is nested:
     // its enclosing parent has no id at construction time, so the FK is stamped
     // from tree position on save rather than passed here (tree-position parentId,
@@ -2098,16 +2133,23 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
-    // An optional field the construction leaves out is an explicit `null`, as
-    // in a value object or an `emit`: the record type declares the field and
-    // the wire carries the key.  A `command` keeps it absent: absence is what a
-    // partial update reads as "keep the stored value", and `null` as "clear".
+    // A field the construction leaves out holds its declared default; an
+    // optional one without a default is an explicit `null`, as in a value
+    // object or an `emit`: the record type declares the field and the wire
+    // carries the key.  A `command` keeps it absent: absence is what a partial
+    // update reads as "keep the stored value", and `null` as "clear".
     const given = new Set(fields.map((f) => f.name));
+    const absent: { name: string; type: TypeIR }[] = [];
     for (const f of payload.fields) {
-      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
-        fields.push({ name: f.name, value: lit("null", "null") });
+      if (given.has(f.name)) continue;
+      const type = lowerType(f.type, env);
+      const value = declaredDefault(f, type, env);
+      if (value) fields.push({ name: f.name, value });
+      else if (!f.type.optional) continue;
+      else if (payload.kind === "command") absent.push({ name: f.name, type });
+      else fields.push({ name: f.name, value: lit("null", "null") });
     }
-    return { kind: "object", fields };
+    return { kind: "object", fields, ...(absent.length > 0 ? { absent } : {}) };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
   return env.ui ? withNavLinkLabel(expr, call) : call;
@@ -2199,29 +2241,51 @@ function rowBindingEnv(
   return { ...env, rowElem: element };
 }
 
+/** The declared `= default` of a record field a construction leaves out.  It
+ *  reads the declaration's own scope: a local of the constructing body never
+ *  captures a name in it. */
+function declaredDefault(
+  field: { readonly default?: Expression },
+  slot: TypeIR | undefined,
+  env: Env,
+): ExprIR | undefined {
+  if (!field.default) return undefined;
+  const declared: Env = {
+    ...env,
+    locals: new Map(),
+    aggregate: undefined,
+    part: undefined,
+    valueObject: undefined,
+    workflow: undefined,
+    projection: undefined,
+  };
+  return lowerInSlot(field.default, slot, declared);
+}
+
 /** A value-object construction as one argument per declared field, in
  *  declaration order: every positional backend (TS / .NET / Java constructors)
  *  takes the full parameter list, so a literal that names its fields out of
- *  order or omits an optional one (`Audit { made: s }`) must not reach them
- *  as spelled.  An omitted optional field is an explicit `null`.  Left as
+ *  order or omits one (`Audit { made: s }`) must not reach them as spelled.
+ *  `omitted` is the value of a field left out: its default, or `null` when it
+ *  is optional; undefined for a required one.  Left as
  *  spelled when the names cannot be mapped (a mixed positional/named
  *  construction that repeats a slot, or a name that is not a field) or a
  *  required field is missing — the validator reports those. */
 function completeValueObjectArgs(
   call: ExprIR,
   fieldNames: string[],
-  optional: ReadonlySet<string>,
+  omitted: (field: string) => ExprIR | undefined,
 ): ExprIR {
   if (call.kind !== "call" || !call.argNames) return call;
   const names = call.argNames;
   if (names.some((n) => n === undefined || !fieldNames.includes(n))) return call;
   if (new Set(names).size !== names.length) return call;
-  if (fieldNames.some((f) => !names.includes(f) && !optional.has(f))) return call;
   const byName = new Map(names.map((n, i) => [n as string, call.args[i]!]));
-  const nullLit: ExprIR = { kind: "literal", lit: "null", value: "null" };
+  const args = fieldNames.map((f) => byName.get(f) ?? omitted(f));
+  if (args.some((a) => a === undefined)) return call;
   return {
     ...call,
-    args: fieldNames.map((f) => byName.get(f) ?? nullLit),
+    args: args as ExprIR[],
     argNames: [...fieldNames],
   };
 }
@@ -2258,7 +2322,7 @@ function lowerBuilderCallAsCall(
   const args = entries.map((e, i) => {
     return slotTypes && unambiguous
       ? lowerInSlot(e.value, slotTypes.get(argNames[i] ?? ""), bodyEnv)
-      : lowerExpr(e.value, bodyEnv);
+      : asHandlerRef(lowerExpr(e.value, bodyEnv), env);
   });
   const named = argNames.some((n) => n !== undefined);
   return {
@@ -2268,6 +2332,22 @@ function lowerBuilderCallAsCall(
     args,
     ...(named ? { argNames } : {}),
     ...(styleHoist.style ? { style: styleHoist.style } : {}),
+  };
+}
+
+/** `onClick: Cart.add(row.id)`: a store action returns nothing, so its call as
+ *  an ARGUMENT is a handler with the arguments its control supplies, as
+ *  `onClick: ship(row.id)` is for a page action. */
+function asHandlerRef(e: ExprIR, env: Env): ExprIR {
+  if (e.kind !== "call" || e.callKind !== "store-action") return e;
+  const { store, action } = e.storeAction;
+  const paramType = env.stores?.get(store)?.actions.get(action)?.paramType;
+  return {
+    kind: "action-ref",
+    actionName: action,
+    storeName: store,
+    callArgs: e.args,
+    ...(paramType ? { paramType } : {}),
   };
 }
 
@@ -2454,14 +2534,20 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
         type: { kind: "primitive", name: "bool" },
       };
     }
-    const args = expr.args.map((a) => lowerExpr(a, env));
+    // The probe answers from the arguments its gate reads.  One the write takes and
+    // the probe does not is legal and left out.
+    const takes = (o: ApiOperationIR | undefined, name: string | undefined): boolean =>
+      o?.params.some((p) => p.name === name) ?? false;
+    const write = findApiOperations(receiver.name)?.find((o) => o.id === expr.op);
+    const passed = expr.args.filter((a) => takes(probe, a.name) || !takes(write, a.name));
+    const args = passed.map((a) => lowerExpr(a.value, env));
     const bool: TypeIR = { kind: "primitive", name: "bool" };
     const call: ExprIR = {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
       args,
-      argNames: args.map(() => "id"),
+      argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
         operationId: probe.id,
@@ -2503,11 +2589,14 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   if (!agg || !isAggregate(agg)) return unresolved;
   const op = agg.members.find((m): m is Operation => isOperation(m) && m.name === expr.op);
   if (!op) return unresolved;
-  const args = expr.args.map((a) => lowerExpr(a, env));
+  const { byParam } = bindCallArgs(
+    op.params.map((p) => p.name),
+    expr.args,
+  );
   const argMap = new Map<string, ExprIR>();
   op.params.forEach((p, i) => {
-    const a = args[i];
-    if (a) argMap.set(p.name, a);
+    const a = expr.args[byParam[i] ?? -1];
+    if (a) argMap.set(p.name, lowerExpr(a.value, env));
   });
   const opEnv: Env = {
     ...inAggregate(
@@ -2746,6 +2835,10 @@ function enumCandidatesFor(name: string, env: Env, node?: AstNode): readonly str
   // A `ui` body has no enclosing context — see the ui arm of `resolveNameRef`
   // for why this is gated to ui bodies rather than every ctx-less body.
   if (env.actions !== undefined || env.stores !== undefined) return uiEnumOwnersFor(name, node);
+  if (env.wireValues) {
+    const own = uiEnumOwnersFor(name, node);
+    return (own.length > 0 ? own : projectEnumOwnersFor(name)).slice(0, 1);
+  }
   return [];
 }
 
@@ -2902,6 +2995,68 @@ function bindNamedArgs<T>(
   return { args: order.map((i) => args[i]!), argNames: params.map((p) => p.name) };
 }
 
+/** The arguments `receiver.op(…)` passes to a `patch(…)` operation, one per
+ *  parameter: the record's fields for `op(cmd)`, and the row's own value for
+ *  a parameter the call leaves out.  `undefined` for every other call. */
+export function patchCallArgs(
+  opName: string,
+  callArgs: readonly CallArg[],
+  lowered: ExprIR[],
+  receiver: ExprIR,
+  receiverType: TypeIR,
+  env: Env,
+): { args: ExprIR[]; fromRecord?: true } | undefined {
+  const t = receiverType.kind === "optional" ? receiverType.inner : receiverType;
+  if (t.kind !== "entity") return undefined;
+  const agg = findEntityByName(env, t.name);
+  if (!agg || !isAggregate(agg)) return undefined;
+  const op = agg.members.find((m) => m.$type === "Operation" && m.name === opName);
+  if (!op || !isPatchOperation(op)) return undefined;
+  const member = (of: ExprIR, ofType: TypeIR, name: string, type: TypeIR): ExprIR => ({
+    kind: "member",
+    receiver: of,
+    member: name,
+    receiverType: ofType,
+    memberType: type,
+  });
+  const fieldType = (name: string): TypeIR => {
+    const p = agg.members.find((m) => isProperty(m) && m.name === name);
+    return p && isProperty(p) ? lowerType(p.type, env) : UNRESOLVED_PLACEHOLDER;
+  };
+  const stored = (name: string): ExprIR =>
+    member(structuredClone(receiver), t, name, fieldType(name));
+  const [only] = lowered;
+  if (
+    lowered.length === 1 &&
+    !callArgs[0]?.name &&
+    only?.kind === "ref" &&
+    only.type?.kind === "entity" &&
+    only.type.declKind !== "aggregate" &&
+    only.type.declKind !== undefined
+  ) {
+    const record = findPayloadByName(env, only.type.name);
+    if (record) {
+      const recordType = only.type;
+      return {
+        args: op.params.map((p) => {
+          const f = record.fields.find((x) => x.name === p.name);
+          return f
+            ? member(structuredClone(only), recordType, p.name, lowerType(f.type, env))
+            : stored(p.name);
+        }),
+        fromRecord: true,
+      };
+    }
+  }
+  if (lowered.length >= op.params.length || !callArgs.every((a) => a.name)) return undefined;
+  return {
+    args: op.params.map((p) => {
+      const i = callArgs.findIndex((a) => a.name === p.name);
+      return i >= 0 ? lowered[i]! : stored(p.name);
+    }),
+  };
+}
+
 /** `bindNamedArgs` for a call to the aggregate-local function / operation `name`. */
 export function bindLocalCallArgs<T>(
   name: string,
@@ -3038,6 +3193,43 @@ function hasIdBinding(env: Env): boolean {
   );
 }
 
+/** The typed call `<resource>.<operationId>(…)` on a resource bound to an
+ *  in-system api, or `undefined` when the api serves no such operation.  Read
+ *  by the expression path and by a workflow's bare call statement, so the two
+ *  lower to the same node. */
+export function remoteApiCall(
+  apiName: string,
+  resourceName: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): { call: ExprIR; resultType: TypeIR } | undefined {
+  const opDef = findApiOperations(apiName)?.find((o) => operationCallName(o) === operationId);
+  if (!opDef) return undefined;
+  const call: ExprIR = {
+    kind: "call",
+    callKind: "remote-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    remoteApiOp: {
+      resourceName,
+      apiName,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+      ...(opDef.kind === "create" ? { answersId: true as const } : {}),
+    },
+  };
+  // A 204 (destroy) has no success body.  There is no `void` primitive in the
+  // IR, so it falls back to `string` as the void resource verbs (`put` /
+  // `enqueue` / `send`) do in `verbResultType`: `let x = orders.destroyOrder(id)`
+  // type-checks against a value that is not there.
+  return { call, resultType: opDef.responseType ?? { kind: "primitive", name: "string" } };
+}
+
 /** `{ boundApi }` when the resource handle `name` binds an in-system `api`
  *  (M-T4.8), else `{}` — spread into a `resourceOp` so the IR validator can
  *  refuse a raw verb on such a resource (`loom.resource-verb-invalid`). */
@@ -3047,14 +3239,19 @@ export function boundApiOf(name: string, env: Env): { boundApi?: string } {
 }
 
 /** The kind of the ambient resource handle `name` names, or `undefined` when
- *  no resource of that name is in scope OR a lexical binder (a param, a `let`,
- *  an absence-match alias) shadows it — ruling D7.  The single test every
- *  "is this head a resource handle" site asks, so the expression path and the
- *  two statement paths (`lower-stmt.ts`, `lower-workflow.ts`) cannot disagree
- *  about what a shadowed name means. */
+ *  no resource of that name is in scope or an inner name shadows it: a lexical
+ *  binder (a param, a `let`, an absence-match alias), or a data member of the
+ *  enclosing aggregate / part / value object / workflow / projection.  The
+ *  single test every "is this head a resource handle" site asks, so the
+ *  expression path and the two statement paths (`lower-stmt.ts`,
+ *  `lower-workflow.ts`) cannot disagree about what a shadowed name means. */
 export function ambientResourceKind(name: string, env: Env): DataSourceKind | undefined {
-  if (env.locals.has(name) || env.refAliases?.has(name)) return undefined;
-  return env.resources?.get(name);
+  const kind = env.resources?.get(name);
+  if (!kind || env.locals.has(name) || env.refAliases?.has(name)) return undefined;
+  const owner = ownerOfEnv(env);
+  const shadowed =
+    owner && ownerMembersOf(owner, env).some((m) => dataMemberRef(m, name, false) !== undefined);
+  return shadowed ? undefined : kind;
 }
 
 /** The enclosing entity / value object / workflow / projection a bare name or `this.` read resolves against. */
@@ -3092,9 +3289,12 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
   }
   if (isContainment(m) && m.name === name) {
     const partName = m.partType?.ref?.name ?? "Unknown";
+    const part: TypeIR = { kind: "entity", name: partName, declKind: "part" };
     const t: TypeIR = m.collection
-      ? { kind: "array", element: { kind: "entity", name: partName, declKind: "part" } }
-      : { kind: "entity", name: partName, declKind: "part" };
+      ? { kind: "array", element: part }
+      : m.optional
+        ? { kind: "optional", inner: part }
+        : part;
     return { kind: "ref", name, refKind: "this-prop", type: t };
   }
   if (isDerivedProp(m) && m.name === name) {
@@ -3128,6 +3328,25 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // A page's `use` handle is the read it names.
   const use = env.uses?.get(name);
   if (use) return use;
+  // `currentTenant` — the OPERATING-scope accessor: the id of the tenant the
+  // request operates in.  One accessor on the surface, one execution-context
+  // frame underneath: it lowers to the derived principal member
+  // `currentUser.operatingTenant`, so every backend's existing principal
+  // threading (the `current-user` ref — auth params, ambient accessors,
+  // `usesUser` detection) carries it with no new plumbing, and the value is set
+  // in exactly one place per backend — the auth middleware's fail-closed switch
+  // gate.  Unshadowable, like `currentUser`.  A member or call on it is refused
+  // at the AST (`loom.tenant-context-surface`).
+  if (name === CURRENT_TENANT_ACCESSOR) {
+    const userShape: TypeIR = { kind: "entity", name: USER_SHAPE_NAME, declKind: "principal" };
+    return {
+      kind: "member",
+      receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
+      member: PRINCIPAL_OPERATING_TENANT,
+      receiverType: userShape,
+      memberType: { kind: "primitive", name: "string" },
+    };
+  }
   // `currentUser` magic identifier — resolves to a synthetic entity
   // shape backed by the system's `user { ... }` block.  Always wins
   // over locals so a let-binding can't shadow it.  When no user block
@@ -3153,20 +3372,17 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // to `this.region` and stays SQL-queryable.
   if (name === env.candidateAlias) return { kind: "this" };
   const local = env.locals.get(name);
-  if (local) {
+  // A component's `action` param is a handler, not a value: it falls through to
+  // the action-ref arm, so every handler slot binds it.
+  const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
+  if (local && !handlerParam) {
     const refKind = local.kind;
     return { kind: "ref", name, refKind, type: local.type };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
-  // <thisCtx>, … }` declaration in scope.  Resolved AFTER the lexical binders
-  // above (ruling D7): a param or `let` named like a resource shadows it, the
-  // way any inner binding shadows an outer name.  It used to be resolved
-  // first ("not shadowable"), so `create(name, st) { st := st }` next to a
-  // `resource st` lowered the RHS to the resource handle and the lifecycle
-  // gate reported a spurious `loom.lifecycle-body-dropped`.  Still ahead of
-  // the enclosing entity's fields.  The type is a synthetic marker; a
-  // `.verb(...)` call on this ref lowers to a `resource-op` (see
-  // `applySuffixToRecv`).
+  // <thisCtx>, … }` declaration in scope, unless an inner name shadows it
+  // (`ambientResourceKind`).  The type is a synthetic marker; a `.verb(...)`
+  // call on this ref lowers to a `resource-op` (see `applySuffixToRecv`).
   const resourceKind = ambientResourceKind(name, env);
   if (resourceKind) {
     const boundApi = env.resourceApis?.get(name);
@@ -3260,13 +3476,15 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // locals / params / state / derived / actions / criteria, so a same-named
   // binding still shadows the enum member exactly as before.
   //
-  // Gated to UI bodies: an `e2e` test body is likewise ctx-less, and there a
-  // bare domain name must STAY unresolved so `loom.e2e-unresolved-ref` can
-  // tell the author to write the wire string (test/ir/e2e-unresolved-ref).
+  // Gated to ui bodies and to `test e2e` bodies that call an api
+  // (`wireValues`), where the value is its wire string.
   // The two ui-only Env indices mark the body: `actions` is set on every
   // page/component/store body env, `stores` on every body of a ui that
   // declares one (a store's own state inits lower before `actions` binds).
-  if (!env.ctx && (env.actions !== undefined || env.stores !== undefined)) {
+  if (
+    !env.ctx &&
+    (env.actions !== undefined || env.stores !== undefined || env.wireValues === true)
+  ) {
     const ref = enumValueRef(name, enumCandidatesFor(name, env, node));
     if (ref) return ref;
   }
@@ -3287,7 +3505,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X is auditable` on a deployable with no auth then validated
+  //   `aggregate X is attributed` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a
@@ -3320,6 +3538,17 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     };
   }
   return { kind: "ref", name, refKind: "unknown" };
+}
+
+/** The literal an undeclared `permissions.<name>` lowers to: a sentinel string
+ *  no principal holds, which `loom.unknown-permission` refuses. */
+function unknownPermissionLit(name: string, node: AstNode): ExprIR {
+  return {
+    kind: "literal",
+    lit: "string",
+    value: `__unknown_permission__:${name}`,
+    origin: originFor(node),
+  };
 }
 
 /** The target of a call `resolveCallKind` classified, with the payload its
@@ -3376,6 +3605,7 @@ function resolveCallKind(
       }
     }
   }
+  if (inheritedFunction(env.aggregate, name)) return "function";
   // Value-object constructor (only when a context is in scope).
   if (env.ctx) {
     for (const m of env.ctx.members) {

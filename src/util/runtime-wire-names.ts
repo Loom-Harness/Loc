@@ -10,7 +10,7 @@
 // `test/system/runtime-wire-name-census.test.ts` refuses a spelled-out copy
 // anywhere else in `src/`.
 
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "./principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "./principal.js";
 
 /** HTTP headers (lower-case, as HTTP/2 carries them). */
 export const RUNTIME_HEADERS = {
@@ -30,7 +30,7 @@ export const RUNTIME_HEADERS = {
 } as const;
 
 /** Headers a route's binding block may not name, on the request or the reply
- *  side: the runtime reads or writes them itself (credentials, the org switch,
+ *  side: the runtime reads or writes them itself (credentials, the tenant switch,
  *  request dedupe, tracing, framing), so a record field bound to one would
  *  either shadow the runtime or be overwritten by it.  Lower-case; compared
  *  case-insensitively.  There is no `cookie` source for the same reason. */
@@ -43,7 +43,7 @@ export const RESERVED_WIRE_HEADERS: ReadonlySet<string> = new Set([
   "content-disposition",
   "traceparent",
   "tracestate",
-  ORG_CONTEXT_HEADER,
+  CURRENT_TENANT_HEADER,
   ACCESS_REASON_HEADER,
   ...Object.values(RUNTIME_HEADERS),
 ]);
@@ -55,6 +55,7 @@ export const RUNTIME_ROUTES = {
   testClock: "/__test/clock",
   testSettle: "/__test/settle",
   testFailSend: "/__test/fail-send",
+  testMember: "/__test/member",
 } as const;
 
 /** Environment variables a generated deployable reads. */
@@ -76,9 +77,20 @@ export const RUNTIME_ENV = {
   testDatabaseUrl: "TEST_DATABASE_URL",
   /** Days a dispatched outbox row is kept before the purge deletes it. */
   outboxRetentionDays: "OUTBOX_RETENTION_DAYS",
+  /** Days an audit entry is kept: read by the audit purge job alone, which has
+   *  no default. */
+  auditRetentionDays: "AUDIT_RETENTION_DAYS",
   /** The bearer token `/metrics` and `/openapi.json` answer to; unset, they
    *  answer every request with 401. */
   scrapeToken: "SCRAPE_TOKEN",
+  /** The database connections one process holds. */
+  dbPoolMax: "DATABASE_POOL_MAX",
+  /** Milliseconds a caller waits for a free database connection. */
+  dbPoolTimeoutMs: "DATABASE_POOL_TIMEOUT_MS",
+  /** The largest request body in bytes, uploads aside. */
+  maxBodyBytes: "MAX_BODY_BYTES",
+  /** The largest file upload in bytes. */
+  maxUploadBytes: "MAX_UPLOAD_BYTES",
 } as const;
 
 /** The scrape token the generated compose stack sets on each live backend and

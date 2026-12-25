@@ -3,7 +3,7 @@ system S {
   subdomain O {
     context O has handlers {
       error NotFound { resource: string }
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         count: int
         // Guarded NAMED (mutating scalar) op.

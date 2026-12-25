@@ -766,8 +766,8 @@ export function renderAngularPage(input: AngularPageShellInput): string {
   // like a hoisted `DataGrid` child.  Marker-keyed off the emitted tag so the
   // file and its registration cannot dangle apart.
   if (result.tsx.includes("<app-chart")) {
-    imports.push(`import { LoomChart } from "../components/app-chart.component";`);
-    componentImports.add("LoomChart");
+    imports.push(`import { AppChart } from "../components/app-chart.component";`);
+    componentImports.add("AppChart");
   }
   // The language picker — same marker discipline (`angular/locale-switcher.ts`).
   if (result.tsx.includes("<app-locale-switcher")) {
@@ -962,8 +962,8 @@ export function renderAngularPage(input: AngularPageShellInput): string {
         `  async ${form.submitMethod}(): Promise<void> {`,
         invalidGuard(form),
         ...submitBody(form.formVar, [
-          `    const out = await this.${form.mutationVar}.mutateAsync(${submitInputExpr(form.formVar, form.nullable, optionalGroupNames(form), form.controls, form)});`,
-          `    this.router.navigateByUrl(\`/${form.redirectSlug}/\${out.id}\`);`,
+          `    const created = await this.${form.mutationVar}.mutateAsync(${submitInputExpr(form.formVar, form.nullable, optionalGroupNames(form), form.controls, form)});`,
+          `    this.router.navigateByUrl(\`/${form.redirectSlug}/\${created.id}\`);`,
         ]),
         "  }",
       ].join("\n"),
@@ -987,8 +987,8 @@ export function renderAngularPage(input: AngularPageShellInput): string {
         ...submitBody(form.formVar, [
           ...(form.resultSegment
             ? [
-                `    const out = await this.${form.mutationVar}.mutateAsync(${submitInputExpr(form.formVar, form.nullable, optionalGroupNames(form), form.controls, form)});`,
-                `    this.router.navigateByUrl(\`/${form.resultSegment}/\${out}\`);`,
+                `    const id = await this.${form.mutationVar}.mutateAsync(${submitInputExpr(form.formVar, form.nullable, optionalGroupNames(form), form.controls, form)});`,
+                `    this.router.navigateByUrl(\`/${form.resultSegment}/\${id}\`);`,
               ]
             : [
                 `    await this.${form.mutationVar}.mutateAsync(${submitInputExpr(form.formVar, form.nullable, optionalGroupNames(form), form.controls, form)});`,
@@ -1144,7 +1144,7 @@ export function renderAngularPage(input: AngularPageShellInput): string {
     ]);
     for (const m of angularModals) {
       members.push(`  readonly ${m.openSig} = signal(false);`);
-      members.push(`  readonly ${m.idSig} = signal("");`);
+      members.push(`  readonly ${m.targetSig} = signal("");`);
       members.push(`  readonly ${m.mutationVar} = ${m.mutationFn}();`);
       if (m.gate) {
         // The trigger's id is a TEMPLATE-scope expression (`taskById.data()!.id`,
@@ -1162,7 +1162,7 @@ export function renderAngularPage(input: AngularPageShellInput): string {
           `  async ${m.submitMethod}(): Promise<void> {`,
           invalidGuard(m),
           ...submitBody(m.formVar, [
-            `    await this.${m.mutationVar}.mutateAsync({ id: this.${m.idSig}(), input: ${submitInputExpr(m.formVar, m.nullable, optionalGroupNames(m), m.controls, m)} });`,
+            `    await this.${m.mutationVar}.mutateAsync({ id: this.${m.targetSig}(), input: ${submitInputExpr(m.formVar, m.nullable, optionalGroupNames(m), m.controls, m)} });`,
             `    this.${m.openSig}.set(false);`,
           ]),
           "  }",
@@ -1171,9 +1171,9 @@ export function renderAngularPage(input: AngularPageShellInput): string {
     }
   }
 
-  // `X id` Select fields — every form fork records the `useAll<X>()` queries
+  // `X id` Select fields — every form fork records the `use<X>List()` queries
   // its reference fields need (`idTargets`).  Hoist each distinct query once as
-  // a class field (`readonly <hookVar> = useAll<X>();`) and import its factory;
+  // a class field (`readonly <hookVar> = use<X>List();`) and import its factory;
   // the field markup (`form-fields.ts`) reads its options off `<hookVar>.data()`.
   // Deduped across all forms on the page so two forms sharing a target share the
   // single hoisted query.

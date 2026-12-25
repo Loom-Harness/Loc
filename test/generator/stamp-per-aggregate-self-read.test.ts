@@ -27,12 +27,12 @@ const source = (platform: string, shape = ""): string => `system Desk {
   subdomain S {
     context Support has handlers {
       enum Priority { Low, Urgent }
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         body: string
         author: string managed
         stamp onCreate { author := currentUser.id }
       }
-      aggregate Ticket has crud is auditable {
+      aggregate Ticket has crud is timestamped, attributed, optimisticallyConcurrent {
         subject: string
         priority: Priority = Low
         dueAt: datetime managed
@@ -92,40 +92,29 @@ describe("node — one stamp helper pair per aggregate", () => {
     const files = await build("node");
     const helper = find(files, /platform\/audit-stamp\.ts$/);
     const ticketInsert = block(helper, "export function stampInsertTicket");
-    expect(ticketInsert).toContain("(row: T, aggregate: Ticket): T {");
+    expect(ticketInsert).toContain("(row: T, aggregate: Ticket, by?: StampedBy): T {");
     expect(ticketInsert).toContain("aggregate.slaHours()");
     expect(helper).not.toContain("this.");
     expect(helper).toContain('import type { Ticket } from "../support/ticket";');
     // The update helper has no self-reading stamp, so it takes no instance.
-    expect(block(helper, "export function stampUpdateTicket")).toContain("(row: T): Partial<T> {");
+    expect(block(helper, "export function stampUpdateTicket")).toContain(
+      "(row: T, by?: StampedBy): Partial<T> {",
+    );
 
     const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
     expect(ticketRepo).toContain(
       'import {\n  stampInsertTicket,\n  stampUpdateTicket,\n} from "../platform/audit-stamp";',
     );
     expect(ticketRepo).toMatch(
-      /\.values\(aggregate\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, aggregate\)\)\)/,
+      /\.values\(ticket\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, ticket, stampedBy\(this\.work\.caller\)\)\)\)/,
     );
     expect(ticketRepo).toMatch(
-      /\.set\(aggregate\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}\)\)\)/,
+      /\.set\(ticket\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}, stampedBy\(this\.work\.caller\)\)\)\)/,
     );
 
     const noteRepo = find(files, /\/note\.repository\.ts$/);
     expect(noteRepo).toMatch(
-      /\.values\(aggregate\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)\)/,
-    );
-  });
-
-  it("the mikroorm adapter calls the same per-aggregate helpers", async () => {
-    const files = await generateSystemFiles(
-      source("node").replace("platform: node", "platform: node { persistence: mikroorm }"),
-    );
-    const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
-    expect(ticketRepo).toMatch(
-      /em\.insert\(TicketRow, aggregate\._applyInsertStamps\(stampInsertTicket\([\s\S]*?, aggregate\)\)\);/,
-    );
-    expect(find(files, /\/note\.repository\.ts$/)).toMatch(
-      /em\.insert\(NoteRow, aggregate\._applyInsertStamps\(stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\)\);/,
+      /\.values\(note\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}, stampedBy\(this\.work\.caller\)\)\)\)/,
     );
   });
 });

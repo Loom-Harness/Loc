@@ -4,6 +4,11 @@ import type { OriginRef } from "./origin.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { WorkflowStmtIR } from "./workflow-stmt.js";
 
+/** The declared variant of one answered value of a `T or E` result, or — where
+ *  the value is a `match` — one entry per arm, then its `else`, each tagged the
+ *  same way. */
+export type ReturnTag = string | ReturnTag[];
+
 /** SQL-92 isolation levels — optional on `transactional` workflows.
  *  When omitted, the connection's default level applies (Postgres
  *  defaults to `readCommitted`). */
@@ -101,7 +106,7 @@ export interface WorkflowIR extends Sourced, Correlating {
    *  stateless workflows (no correlation field ⇒ no instance to read). */
   instanceWireShape?: WireField[];
   /** Set by enrichment under a system tenancy: the instance rows carry the
-   *  starting org (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`). */
+   *  starting tenant (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`). */
   instanceTenancy?: { readonly tenantlessReadable: boolean };
   /** The instance-READ authorization gate — the header `workflow X requires
    *  <expr> { … }` clause.  Evaluated before `GET /workflows/<wf>/instances`
@@ -123,7 +128,19 @@ export interface WorkflowIR extends Sourced, Correlating {
  *  (a `commandHandler` may omit it, `: void`-equivalent).  Body statements are
  *  `WorkflowStmtIR` (load → mutate → save → return), same as a workflow
  *  `create`.  Every backend's explicit-handlers emitter reads these. */
+/** A `rateLimited(n, per: …, by: …)` clause: at most `max` calls per `windowMs`
+ *  for one value of `key`, counted in bucket `bucket` (`<Context>.<Name>`).
+ *  Taken after every other gate, before the body's transaction. */
+export interface RateLimitIR {
+  bucket: string;
+  max: number;
+  windowMs: number;
+  key: ExprIR;
+}
+
 export interface CommandHandlerIR extends Answering {
+  /** Its header's `rateLimited(…)` clause. */
+  rateLimit?: RateLimitIR;
   name: string;
   /** The macro that wrote this handler (`handlers`); absent for one the
    *  author wrote. */
@@ -148,7 +165,10 @@ export interface CommandHandlerIR extends Answering {
    *  `match` over the same subject — the value is answered after the body.
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
-  returnTags: string[];
+  returnTags: ReturnTag[];
+  /** The body answers from the branches of its last statement in a form only
+   *  the live targets render (`result:branchReturn@entry`). */
+  branchAnswer?: true;
   /** `isolation(<level>)`: the level the handler's own transaction pins.  Read
    *  through `bodyIsolation` (src/ir/plan/workflow-transaction.ts). */
   isolation?: IsolationLevel;
@@ -159,6 +179,8 @@ export interface CommandHandlerIR extends Answering {
  *  `returnType` is REQUIRED (a query always produces a response) and the body
  *  must not mutate/save (validator `loom.query-handler-saves`). */
 export interface QueryHandlerIR extends Answering {
+  /** See {@link CommandHandlerIR.rateLimit}. */
+  rateLimit?: RateLimitIR;
   name: string;
   /** The macro that wrote this handler (`handlers`); absent for one the
    *  author wrote. */
@@ -181,7 +203,10 @@ export interface QueryHandlerIR extends Answering {
    *  `match` over the same subject — the value is answered after the body.
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
-  returnTags: string[];
+  returnTags: ReturnTag[];
+  /** The body answers from the branches of its last statement in a form only
+   *  the live targets render (`result:branchReturn@entry`). */
+  branchAnswer?: true;
 }
 
 /** A workflow starter declared via `create [name](params) [by <expr>] { … }`
@@ -189,6 +214,8 @@ export interface QueryHandlerIR extends Answering {
  *  from the param shape: a sole param whose type is an event reference →
  *  `"event"` (allocate-if-correlation-misses); otherwise `"command"`. */
 export interface CreateIR extends Answering, Correlated {
+  /** See {@link CommandHandlerIR.rateLimit} (a command-triggered create). */
+  rateLimit?: RateLimitIR;
   /** Declared name, or null for the canonical unnamed create (the legacy
    *  paren-body migrates to one of these). */
   name: string | null;
@@ -208,7 +235,10 @@ export interface CreateIR extends Answering, Correlated {
    *  `match` over the same subject — the value is answered after the body.
    *  Read through `entryResult` (src/ir/util/entry-result.ts).  Empty when
    *  the result declares no expected failure. */
-  returnTags: string[];
+  returnTags: ReturnTag[];
+  /** The body answers from the branches of its last statement in a form only
+   *  the live targets render (`result:branchReturn@entry`). */
+  branchAnswer?: true;
 }
 
 /** A `on(e: Event) [by <expr>] { … }` reactor on a workflow — an extrinsic

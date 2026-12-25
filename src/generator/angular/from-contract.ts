@@ -7,7 +7,7 @@ import { type PageNameCtx, pageConstructId } from "../../ir/util/page-kind.js";
 import { menuMetaString } from "../../ir/util/page-menu.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst } from "../../util/naming.js";
 import {
   e2ePackageName,
   projectPackageName,
@@ -88,6 +88,7 @@ import { workflowsModuleScopeOfContract } from "../_frontend/workflows-module.js
 import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
+import { spellFileLocals } from "../_symbols/component-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { HAND_BUILT_FORM_SENTENCES } from "../_walker/i18n-chrome.js";
 import { collectUiMessages, pageKeyPrefix } from "../_walker/i18n-extract.js";
@@ -283,7 +284,7 @@ export function generateAngularFromContract(
   // renders the call verbatim, exactly like `navigate(…)`, so without an
   // emitted module and a matching import the component references a symbol the
   // project never declares (TS2304).  This is the same framework-neutral,
-  // DI-free module React and Svelte emit; Angular's `LoomToastService` is NOT
+  // DI-free module React and Svelte emit; Angular's `AppToastService` is NOT
   // it — that one is injectable, so a bare call in a method body cannot reach
   // it, and it serves only the realtime `on <chan>.<Event>` path.  Two
   // self-mounting implementations is one more than wanted; folding the service
@@ -307,7 +308,7 @@ export function generateAngularFromContract(
   // renders the call verbatim, exactly like `navigate(…)`, so without an
   // emitted module and a matching import the component references a symbol the
   // project never declares (TS2304).  This is the same framework-neutral,
-  // DI-free module React and Svelte emit; Angular's `LoomToastService` is NOT
+  // DI-free module React and Svelte emit; Angular's `AppToastService` is NOT
   // it — that one is injectable, so a bare call in a method body cannot reach
   // it, and it serves only the realtime `on <chan>.<Event>` path.  Two
   // self-mounting implementations is one more than wanted, but folding the
@@ -439,7 +440,7 @@ export function generateAngularFromContract(
   // Walk context shared across every page: the walker model (the aggregates,
   // workflows and their type scopes the ui reaches) + the ui's api params
   // power the shared walker's api-hook detection (`<handle>.<Agg>.all` →
-  // `useAll<Agg>s`) and form/IdLink resolution.  Mirrors the React/Vue/Svelte
+  // `use<Agg>Lists`) and form/IdLink resolution.  Mirrors the React/Vue/Svelte
   // generators' assembly.
   const walkerModel = walkerModelOfContract(contract, contextNames);
   const aggregatesByName: AggregateNames = new Set(walkerModel.aggregates.keys());
@@ -702,10 +703,10 @@ export function generateAngularFromContract(
   // boundary and its DEFAULT `ErrorHandler` only logs, so a component that
   // threw while rendering left a torn-down view and a blank page — the exact
   // failure React's `src/ErrorBoundary.tsx` has covered since it shipped.
-  // `LoomErrorHandler` records the error in a signal; the shell renders it as
+  // `AppErrorHandler` records the error in a signal; the shell renders it as
   // the banner spliced in at `errorBanner` below.  Unconditional: an app that
   // cannot fail is not a thing.
-  appClassMembers.push("  readonly errors = inject(LoomErrorHandler);");
+  appClassMembers.push("  readonly errors = inject(AppErrorHandler);");
   // The shell injects the session for two consumers: the gated nav links
   // (`currentUser`) and the `auth: ui` Sign out control in the shell chrome
   // (the AuthGate wraps only the router outlet, so it cannot host it).
@@ -887,6 +888,7 @@ export function generateAngularFromContract(
       // No walker target, so no custom-page objects: Angular forms render
       // inline (no pack form templates).  Scaffold-archetype page objects
       // (framework-neutral) still emit.
+      { spellPath: kebabFile },
     );
     for (const [p, content] of pageObjects) out.set(p, content);
     for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -915,13 +917,15 @@ export function generateAngularFromContract(
     out.set(ANGULAR_REF_LABEL_PATH, ANGULAR_REF_LABEL);
   }
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
-  emitJsValueEqualsHelpers(out);
+  emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
   // Fullstack embed: relocate the whole project under the host's prefix
   // (e.g. `ClientApp/`).  Mirrors react/svelte/vue's post-pass.
   const pathPrefix = options.pathPrefix ?? "";
+  // The locals the emitters reserve are spelled as words.
+  for (const [path, content] of [...out]) out.replace(path, spellFileLocals(path, content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/angular/from-contract");
   for (const [path, content] of out) prefixed.set(`${pathPrefix}${path}`, content);
@@ -972,7 +976,7 @@ export class NotFoundComponent {${i18nEnabled ? "\n  protected readonly t = t;\n
  *
  *  Chrome, not theme — all three packs render the identical banner — so it is
  *  built once here rather than copied into three `app-shell.hbs` files.  Bound
- *  to `LoomErrorHandler.lastError`, an Angular signal, so the banner appears
+ *  to `AppErrorHandler.lastError`, an Angular signal, so the banner appears
  *  the moment an uncaught render error reaches the app's `ErrorHandler` and
  *  disappears when the user dismisses it. */
 function renderAngularErrorBanner(errorTitleText: string): string {
@@ -992,7 +996,7 @@ function renderAngularErrorBanner(errorTitleText: string): string {
 
 /** True when an emitted Angular source renders the chart component — the
  *  signal that `app-chart.component.ts` has to be written alongside it.  The
- *  page shell lifts the `LoomChart` import + `imports: []` entry whenever the
+ *  page shell lifts the `AppChart` import + `imports: []` entry whenever the
  *  walk produced the element, and it does that in component mode too, so every
  *  emitted source is asked, not just the page ones. */
 function rendersChart(source: string): boolean {

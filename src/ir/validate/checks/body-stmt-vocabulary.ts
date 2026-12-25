@@ -33,20 +33,14 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type {
-  ApplyIR,
-  BoundedContextIR,
-  ExprIR,
-  FunctionIR,
-  StmtIR,
-  WorkflowStmtIR,
-} from "../../types/loom-ir.js";
-import type { OriginRef } from "../../types/origin.js";
+import type { BoundedContextIR, ExprIR, StmtIR } from "../../types/loom-ir.js";
+import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import {
   walkExprDeep,
   walkStmtChildren,
   walkStmtExprsDeep,
   walkStmtsDeep,
+  walkTestStmtExprsDeep,
   walkWorkflowStmtExprsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -141,96 +135,92 @@ function applierImpureExprs(ctx: BoundedContextIR, statements: readonly StmtIR[]
  *  applier body is a pure fold.  Deep, so a refused kind inside a branch is
  *  caught exactly like one at the top of the body. */
 export function validateApplierBodies(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const check = (
-    owner: string,
-    appliers: readonly ApplyIR[],
-    source: string,
-    origin: OriginRef | undefined,
-  ): void => {
-    for (const ap of appliers) {
-      // The impurity codes look everywhere, lambda blocks included (an `emit`
-      // is impure wherever it sits); the vocabulary looks at the fold's own
-      // statements and their branches.
-      const deep: StmtIR[] = [];
-      for (const top of ap.statements) walkStmtsDeep(top, (n) => deep.push(n));
-      const own: StmtIR[] = [];
-      for (const top of ap.statements) branchStmtsDeep(top, own);
-      const ownSet = new Set(own);
-      for (const what of new Set(applierImpureExprs(ctx, ap.statements))) {
+  // The fold discipline is an applier's alone: every other kind of body may
+  // emit, call and guard.
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "applier" || b.form !== "stmts") return;
+    // A non-event-sourced aggregate's appliers are refused whole
+    // (`loom.applier-on-non-event-sourced`); their bodies are not checked.
+    const wf = b.workflow;
+    const agg = b.aggregate;
+    if (wf ? !wf.eventSourced : agg?.persistedAs !== "eventLog") return;
+    const owner = wf ? `workflow '${wf.name}'` : `aggregate '${agg?.name}'`;
+    const source = `${ctx.name}/${wf?.name ?? agg?.name}`;
+    const origin = wf ? wf.origin : agg?.origin;
+    const statements = b.stmts;
+    const { event } = b.decl;
+    // The impurity codes look everywhere, lambda blocks included (an `emit`
+    // is impure wherever it sits); the vocabulary looks at the fold's own
+    // statements and their branches.
+    const deep: StmtIR[] = [];
+    for (const top of statements) walkStmtsDeep(top, (n) => deep.push(n));
+    const own: StmtIR[] = [];
+    for (const top of statements) branchStmtsDeep(top, own);
+    const ownSet = new Set(own);
+    for (const what of new Set(applierImpureExprs(ctx, statements))) {
+      diags.push({
+        severity: "error",
+        code: "loom.applier-impure-call",
+        message: diagMessage("loom.applier-impure-call#expression", {
+          owner,
+          event: event,
+          what,
+        }),
+        source,
+        origin,
+      });
+    }
+    for (const stmt of deep) {
+      const r = applierRefusal(stmt);
+      const refusal = r === "vocabulary" && !ownSet.has(stmt) ? null : r;
+      if (refusal === "emit") {
+        diags.push({
+          severity: "error",
+          code: "loom.applier-emits",
+          message: diagMessage("loom.applier-emits", { owner, event: event }),
+          source,
+          origin,
+        });
+      } else if (refusal === "call" && stmt.kind === "call") {
         diags.push({
           severity: "error",
           code: "loom.applier-impure-call",
-          message: diagMessage("loom.applier-impure-call#expression", {
+          message: diagMessage("loom.applier-impure-call", {
             owner,
-            event: ap.event,
-            what,
+            event: event,
+            stmtName: stmt.name,
+          }),
+          source,
+          origin,
+        });
+      } else if (refusal === "guard") {
+        diags.push({
+          severity: "error",
+          code: "loom.applier-guard",
+          message: diagMessage("loom.applier-guard", {
+            owner,
+            event: event,
+            kind: stmt.kind,
+          }),
+          source,
+          origin,
+        });
+      } else if (refusal === "vocabulary") {
+        diags.push({
+          severity: "error",
+          code: "loom.applier-stmt-invalid",
+          message: diagMessage("loom.applier-stmt-invalid", {
+            owner,
+            event: event,
+            kind: kindLabel(stmt),
+            allowed: [...APPLIER_STMT_KINDS].join(" / "),
           }),
           source,
           origin,
         });
       }
-      for (const stmt of deep) {
-        const r = applierRefusal(stmt);
-        const refusal = r === "vocabulary" && !ownSet.has(stmt) ? null : r;
-        if (refusal === "emit") {
-          diags.push({
-            severity: "error",
-            code: "loom.applier-emits",
-            message: diagMessage("loom.applier-emits", { owner, event: ap.event }),
-            source,
-            origin,
-          });
-        } else if (refusal === "call" && stmt.kind === "call") {
-          diags.push({
-            severity: "error",
-            code: "loom.applier-impure-call",
-            message: diagMessage("loom.applier-impure-call", {
-              owner,
-              event: ap.event,
-              stmtName: stmt.name,
-            }),
-            source,
-            origin,
-          });
-        } else if (refusal === "guard") {
-          diags.push({
-            severity: "error",
-            code: "loom.applier-guard",
-            message: diagMessage("loom.applier-guard", {
-              owner,
-              event: ap.event,
-              kind: stmt.kind,
-            }),
-            source,
-            origin,
-          });
-        } else if (refusal === "vocabulary") {
-          diags.push({
-            severity: "error",
-            code: "loom.applier-stmt-invalid",
-            message: diagMessage("loom.applier-stmt-invalid", {
-              owner,
-              event: ap.event,
-              kind: kindLabel(stmt),
-              allowed: [...APPLIER_STMT_KINDS].join(" / "),
-            }),
-            source,
-            origin,
-          });
-        }
-      }
     }
-  };
-  for (const agg of ctx.aggregates) {
-    // A non-event-sourced aggregate's appliers are refused whole
-    // (`loom.applier-on-non-event-sourced`); their bodies are not checked.
-    if (agg.persistedAs !== "eventLog") continue;
-    check(`aggregate '${agg.name}'`, agg.appliers ?? [], `${ctx.name}/${agg.name}`, agg.origin);
-  }
-  for (const wf of ctx.workflows) {
-    if (!wf.eventSourced) continue;
-    check(`workflow '${wf.name}'`, wf.appliers ?? [], `${ctx.name}/${wf.name}`, wf.origin);
-  }
+  });
 }
 
 /** An entity part is constructed (`Line { … }`) only inside the aggregate that
@@ -246,61 +236,67 @@ export function validatePartConstructionOwner(
   diags: LoomDiagnostic[],
 ): void {
   const ownerOf = new Map<string, string>();
-  for (const agg of ctx.aggregates) for (const p of agg.parts) ownerOf.set(p.name, agg.name);
-  const check = (where: string, own: ReadonlySet<string>, exprs: readonly ExprIR[]): void => {
-    const seen = new Set<string>();
-    for (const root of exprs) {
+  const partsOf = new Map<string, ReadonlySet<string>>();
+  for (const agg of ctx.aggregates) {
+    for (const p of agg.parts) ownerOf.set(p.name, agg.name);
+    partsOf.set(agg.name, new Set(agg.parts.map((p) => p.name)));
+  }
+  const reported = new Set<string>();
+  eachContextBody(ctx, {}, (b) => {
+    // A seed row states the aggregate it builds, parts included.
+    const owner = b.aggregate?.name ?? (b.kind === "seed" ? b.decl.aggregate : undefined);
+    const own = (owner && partsOf.get(owner)) || new Set<string>();
+    const where = holderOf(ctx, b);
+    for (const root of bodyExprs(b)) {
       walkExprDeep(root, (e) => {
-        if (e.kind !== "new" || own.has(e.partName) || seen.has(e.partName)) return;
-        const owner = ownerOf.get(e.partName);
-        if (!owner) return;
-        seen.add(e.partName);
+        if (e.kind !== "new" || own.has(e.partName)) return;
+        const partOwner = ownerOf.get(e.partName);
+        const key = `${where}|${e.partName}`;
+        if (!partOwner || reported.has(key)) return;
+        reported.add(key);
         diags.push({
           severity: "error",
           code: "loom.cross-aggregate-entity-part",
           message: diagMessage("loom.cross-aggregate-entity-part#construct", {
             where,
             name: e.partName,
-            ownerName: owner,
+            ownerName: partOwner,
           }),
           source: `${ctx.name}/${where}`,
         });
       });
     }
+  });
+}
+
+/** Who holds a body, as the diagnostic names it. */
+function holderOf(ctx: BoundedContextIR, b: Body): string {
+  if (b.workflow) return `workflow '${b.workflow.name}'`;
+  if (b.aggregate) return `aggregate '${b.aggregate.name}'`;
+  if (b.kind === "command-handler") return `commandHandler '${entryName(b)}'`;
+  if (b.kind === "query-handler") return `queryHandler '${entryName(b)}'`;
+  return `'${b.source.slice(ctx.name.length + 1)}'`;
+}
+
+/** The root expressions of a body, whatever its form. */
+function bodyExprs(b: Body): ExprIR[] {
+  const out: ExprIR[] = [];
+  const add = (e: ExprIR): void => {
+    out.push(e);
   };
-  const stmtExprs = (stmts: readonly StmtIR[]): ExprIR[] => {
-    const out: ExprIR[] = [];
-    for (const s of stmts) walkStmtExprsDeep(s, (e) => out.push(e));
-    return out;
-  };
-  const fnExprs = (fn: FunctionIR): ExprIR[] =>
-    "expr" in fn.body ? [fn.body.expr] : stmtExprs(fn.body.stmts);
-  for (const agg of ctx.aggregates) {
-    const own = new Set(agg.parts.map((p) => p.name));
-    const bodies = [
-      ...agg.operations,
-      ...(agg.creates ?? []),
-      ...(agg.destroys ?? []),
-      ...(agg.appliers ?? []),
-    ];
-    check(`aggregate '${agg.name}'`, own, [
-      ...bodies.flatMap((b) => stmtExprs(b.statements)),
-      ...agg.functions.flatMap(fnExprs),
-    ]);
+  switch (b.form) {
+    case "expr":
+      add(b.expr);
+      break;
+    case "stmts":
+      for (const s of b.stmts) walkStmtExprsDeep(s, add);
+      break;
+    case "workflow":
+      for (const s of b.stmts) walkWorkflowStmtExprsDeep(s, add);
+      break;
+    case "test":
+      for (const s of b.stmts) walkTestStmtExprsDeep(s, add);
+      break;
   }
-  const none: ReadonlySet<string> = new Set();
-  for (const wf of ctx.workflows) {
-    const exprs: ExprIR[] = [];
-    const wfBodies: readonly (readonly WorkflowStmtIR[])[] = [
-      wf.statements,
-      ...wf.creates.map((c) => c.statements),
-      ...(wf.subscriptions ?? []).map((o) => o.statements),
-    ];
-    for (const body of wfBodies) {
-      for (const s of body) walkWorkflowStmtExprsDeep(s, (e) => exprs.push(e));
-    }
-    exprs.push(...(wf.appliers ?? []).flatMap((ap) => stmtExprs(ap.statements)));
-    exprs.push(...(wf.functions ?? []).flatMap(fnExprs));
-    check(`workflow '${wf.name}'`, none, exprs);
-  }
+  return out;
 }

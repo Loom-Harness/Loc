@@ -23,11 +23,11 @@ import { findVerb } from "../../util/resource-verbs.js";
 import type {
   AdapterIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   PortIR,
   PortRefIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
@@ -111,7 +111,7 @@ export interface PortBinding {
 
 /** Every port of every context `d` hosts, with the adapters `d` binds to it
  *  (`adapters:`), in context then declaration order. */
-export function portBinding(sys: SystemIR, d: DeployableIR): PortBinding[] {
+export function portBinding(sys: DeclaredSystemIR, d: DeployableIR): PortBinding[] {
   const listed = (d.adapterNames ?? [])
     .map((n) => (sys.adapters ?? []).find((a) => a.name === n))
     .filter((a): a is AdapterIR => a !== undefined);
@@ -155,7 +155,7 @@ export function adapterSettings(a: AdapterIR): AdapterSetting[] {
  *  `<STORAGE>_URL` when set, else its declared `baseUrl`. */
 export function adapterBaseUrl(
   a: AdapterIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
 ): { env: string; fallback: string } | undefined {
   if (!a.use) return undefined;
   const storage = sys.storages.find((s) => s.name === a.use);
@@ -169,8 +169,9 @@ export const PORT_CALL_TIMEOUT_MS = 10_000;
 /** Where the base of a port effect's key comes from, in the order a body
  *  takes the first one it has (target-language.md §7): the id of the message
  *  that started it, else its request's `Idempotency-Key`, else a fresh id for
- *  the one execution.  The key is then `<base>:<Port>.<op>:<position>`
- *  (`effectKeyOf`), the position counting the body's port effects from 0. */
+ *  the one execution; `effectKeyBase` says what each is told apart by.  The key
+ *  is then `<base>:<Port>.<op>:<position>` (`effectKeyOf`), the position counting
+ *  the body's port effects from 0. */
 export const PORT_EFFECT_KEY_BASES = ["message", "request-key", "execution"] as const;
 
 /** The step part of a port effect's key: `<Port>.<op>`. */
@@ -178,8 +179,9 @@ export function portEffectStep(ref: PortRefIR): string {
   return `${ref.port}.${ref.op}`;
 }
 
-/** The answer to a port call that failed in a way its operation does not
- *  declare: it threw, or it ran past `PORT_CALL_TIMEOUT_MS`.  A declared `E`
+/** The answer to a call on an outside system that failed: a port call in a way
+ *  its operation does not declare (it threw, or it ran past
+ *  `PORT_CALL_TIMEOUT_MS`), or a mail that was refused or not delivered.  A declared `E`
  *  is a value the body matches; this is the request's answer. */
 export const UPSTREAM_FAILED = {
   status: 502,

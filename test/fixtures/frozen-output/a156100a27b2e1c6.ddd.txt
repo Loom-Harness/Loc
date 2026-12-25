@@ -2,7 +2,7 @@
 system S {
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Thing {
+      aggregate Thing is optimisticallyConcurrent {
         active: bool
         name: string
         // match → cond do … end (block body)

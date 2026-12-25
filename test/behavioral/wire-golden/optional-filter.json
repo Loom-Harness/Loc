@@ -1,0 +1,409 @@
+{
+  "case": "optional-filter",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/search",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "category": "book",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          },
+          {
+            "category": "book",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "used"
+          },
+          {
+            "category": "pen",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/search?category=book",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "category": "book",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          },
+          {
+            "category": "book",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "used"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/search?tag=new",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "category": "book",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          },
+          {
+            "category": "pen",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/search?category=book&tag=used",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "category": "book",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "used"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/search?category=cup",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/items/{id}/claim",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "category": "book",
+        "claimed": true,
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "tag": "new"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "category": "book",
+        "claimed": true,
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "tag": "used"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "category": "pen",
+        "claimed": false,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "tag": "new"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/items/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "category": "book",
+            "claimed": true,
+            "id": "<volatile:key>",
+            "rowVersion": 3,
+            "tag": "old"
+          },
+          {
+            "category": "book",
+            "claimed": true,
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "tag": "used"
+          },
+          {
+            "category": "pen",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "DELETE",
+      "path": "/api/items/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "category": "book",
+            "claimed": true,
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "tag": "used"
+          },
+          {
+            "category": "pen",
+            "claimed": false,
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "tag": "new"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "PATCH",
+      "path": "/api/items",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/items",
+        "instance": "/api/items",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/items",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/claim",
+        "params": {
+          "type": "Orders.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/claim",
+        "params": {
+          "type": "Orders.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 415,
+      "body": {
+        "code": "problem.unsupported-media-type",
+        "detail": "Content-Type must be application/json",
+        "instance": "/api/items/{id}/claim",
+        "status": 415,
+        "title": "Unsupported Media Type",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/items/{id}/claim",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/claim",
+        "params": {
+          "type": "Orders.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

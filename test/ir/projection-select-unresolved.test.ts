@@ -18,6 +18,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { aggregateArg, allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { TARGET_CAPABILITIES } from "../../src/util/target-capabilities.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -39,7 +40,8 @@ async function projectionQuery(src: string, name: string) {
 
 /** A context-only fixture — no deployable, so the per-backend gate is silent
  *  and only the context-level checks speak. */
-const context = (body: string) => `system S {
+const context = (body: string) =>
+  bindUiApis(`system S {
   subdomain Sales { context Orders has handlers {
     aggregate Customer { name: string }
     aggregate Order {
@@ -47,11 +49,12 @@ const context = (body: string) => `system S {
       total: money
       lineCount: int
       customerId: Customer id
+      note: string?
       derived display: string = code
     }
     ${body}
   } }
-}`;
+}`);
 
 const TOTALS = `projection SalesTotals { orders: int
   from Order as o
@@ -220,7 +223,8 @@ describe("loom.projection-select-unresolved", () => {
 });
 
 describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target)", () => {
-  const withProjection = (decl: string, readExpr: string) => `system S {
+  const withProjection = (decl: string, readExpr: string) =>
+    bindUiApis(`system S {
   subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  total: money  derived display: string = code }
     ${decl}
@@ -231,7 +235,6 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dash"
@@ -240,8 +243,8 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3002 }
-}`;
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3002 }
+}`);
 
   const SINGLETON = `projection SalesTotals { orders: int
     from Order as o
@@ -249,7 +252,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
 
   it("ACCEPTS a singleton query-time projection — the shape Phase 1 ships", async () => {
     // Was: `/* unresolved: Sales */ undefined.SalesTotals.isLoading`.
-    expect(await codes(withProjection(SINGLETON, "Sales.SalesTotals"))).not.toContain(
+    expect(await codes(withProjection(SINGLETON, "SalesApi.SalesTotals"))).not.toContain(
       "loom.ui-projection-read-unsupported",
     );
   });
@@ -261,7 +264,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
           `projection OrderBoard keyed by order { order: Order id
             from Order as o
             select order = o.id }`,
-          "Sales.OrderBoard",
+          "SalesApi.OrderBoard",
         ),
       ),
     ).toContain("loom.ui-projection-read-unsupported");
@@ -274,7 +277,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
           `event OrderPlaced { order: Order id }
            projection OrderBook keyed by order { order: Order id
              on(e: OrderPlaced) { } }`,
-          "Sales.OrderBook",
+          "SalesApi.OrderBook",
         ),
       ),
     ).toContain("loom.ui-projection-read-unsupported");
@@ -283,7 +286,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   it("leaves an aggregate read alone — the same receiver shape, a supported member", async () => {
     // F2 exempts an api-handle root, which is why the projection member slipped
     // through; this pins that the exemption still holds for aggregates.
-    const reported = await codes(withProjection(SINGLETON, "Sales.Order.all"));
+    const reported = await codes(withProjection(SINGLETON, "SalesApi.Order.all"));
     expect(reported).not.toContain("loom.ui-projection-read-unsupported");
     expect(reported).not.toContain("loom.method-call-unresolved-receiver");
   });
@@ -293,7 +296,8 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
   /** The static-bundle frameworks render on `platform: web`, named by the
    *  ui's `framework:`; feliz and flutter are their own platforms. */
   const isWeb = (framework: string): boolean => framework !== "feliz" && framework !== "flutter";
-  const onFrontend = (framework: string) => `system S {
+  const onFrontend = (framework: string) =>
+    bindUiApis(`system S {
   subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  derived display: string = code }
     projection SalesTotals { orders: int  from Order as o  select orders = count }
@@ -305,17 +309,16 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
 
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dash"
-      body: Stack { QueryView { of: Sales.SalesTotals, data: r => Text { "x" } } }
+      body: Stack { QueryView { of: SalesApi.SalesTotals, data: r => Text { "x" } } }
     }
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3002 }
-}`;
+  deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)} targets: api ui: WebApp port: 3002 }
+}`);
 
   // Both lists shift one framework at a time as the ports land (#2324 react,
   // #2366 vue, #2369 svelte, #2376 angular, #2467 feliz, …).  A sibling port
@@ -364,5 +367,34 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
       flutterRow["read:projection@body"] = supported;
     }
     expect(await codes(onFrontend("flutter"))).not.toContain("loom.ui-projection-read-unsupported");
+  });
+});
+
+describe("loom.projection-select-optional", () => {
+  const code = "loom.projection-select-optional";
+
+  it("refuses a value that can be absent in a field the row declares required", async () => {
+    expect(
+      await codes(
+        context("projection Rows { note: string  from Order as o select note = o.note }"),
+      ),
+    ).toContain(code);
+    expect(
+      await codes(
+        context(
+          "projection Rows { note: string  n: int  from Order as o group by o.note select note = o.note, n = count() }",
+        ),
+      ),
+    ).toContain(code);
+  });
+
+  it("accepts it with a fallback, behind a null test, or in an optional field", async () => {
+    for (const p of [
+      'projection Rows { note: string  from Order as o select note = o.note ?? "none" }',
+      'projection Rows { note: string  from Order as o select note = o.note != null ? o.note : "none" }',
+      "projection Rows { note: string?  from Order as o select note = o.note }",
+      "projection Rows { from Order as o select note = o.note }",
+    ])
+      expect(await codes(context(p)), p).toEqual(await codes(context("")));
   });
 });

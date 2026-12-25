@@ -414,9 +414,9 @@ export const FEATURE_AXES = {
   /** A prelude capability applied with `with <cap>`; `provenanced` is a field
    *  modifier, counted when any field of the aggregate carries it. */
   capability: [
-    "versioned",
+    "optimisticallyConcurrent",
     "softDeletable",
-    "auditable",
+    "timestamped",
     "tenantOwned",
     "provenanced",
     "shareable",
@@ -572,11 +572,11 @@ const UNWITNESSED: CompositionVerdict = {
   verdict: "refused",
   slug: "feature-composition-unwitnessed",
 };
-/** Refused by the stamp check: an event-sourced aggregate has no state row to
- *  carry a stamped column. */
-const STAMP_ON_EVENT_SOURCED: CompositionVerdict = {
+/** Refused in the model, on every target: an event-sourced aggregate has no
+ *  stored row for the capability's field. */
+const NEEDS_STORED_ROW: CompositionVerdict = {
   verdict: "owned",
-  code: "loom.stamp-on-event-sourced-invalid",
+  code: "loom.capability-event-sourced",
 };
 
 /** Owned by the `exists` check: the share rules quantify over the shared row. */
@@ -597,19 +597,19 @@ const SHARE_RULES_ON_HIERARCHY: CompositionVerdict = {
  *  so nothing proves the generated code right.  Either moves to `witnessed`
  *  when a corpus fixture that reaches the pair passes on that backend. */
 const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = {
-  "persistence:state+capability:versioned": witnessed("core-domain"),
+  "persistence:state+capability:optimisticallyConcurrent": witnessed("core-domain"),
   "persistence:state+capability:softDeletable": witnessed("tph-crossings"),
-  "persistence:state+capability:auditable": witnessed("stamps"),
+  "persistence:state+capability:timestamped": witnessed("stamps"),
   "persistence:state+capability:tenantOwned": witnessed("inheritance-read-restrictions"),
   "persistence:state+capability:provenanced": witnessed("if-branch-shapes"),
   // The stream is the concurrency control: no backend folds or bumps the
   // spliced `version` field, so the ETag / If-Match protocol answers a value
   // that never moves.
-  "persistence:eventLog+capability:versioned": BROKEN,
+  "persistence:eventLog+capability:optimisticallyConcurrent": NEEDS_STORED_ROW,
   // No event-sourced repository reads `isDeleted`: a deleted stream stays
   // readable by id, in the list and through every find.
-  "persistence:eventLog+capability:softDeletable": BROKEN,
-  "persistence:eventLog+capability:auditable": STAMP_ON_EVENT_SOURCED,
+  "persistence:eventLog+capability:softDeletable": NEEDS_STORED_ROW,
+  "persistence:eventLog+capability:timestamped": NEEDS_STORED_ROW,
   // The stream carries its tenant as event metadata.
   "persistence:eventLog+capability:tenantOwned": {
     verdict: "supported",
@@ -624,23 +624,23 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
   },
   "persistence:eventLog+capability:shareable": SHARE_RULES_UNRENDERED,
   "persistence:document+capability:shareable": SHARE_RULES_UNRENDERED,
-  "persistence:document+capability:versioned": witnessed("paged-nonrelational"),
+  "persistence:document+capability:optimisticallyConcurrent": witnessed("paged-nonrelational"),
   "persistence:document+capability:softDeletable": witnessed("find-bypass"),
-  "persistence:document+capability:auditable": UNWITNESSED,
+  "persistence:document+capability:timestamped": UNWITNESSED,
   "persistence:document+capability:tenantOwned": witnessed("policy-document"),
   "persistence:document+capability:provenanced": UNWITNESSED,
-  "capability:versioned+inheritance:tph-base": witnessed("inheritance"),
-  "capability:versioned+inheritance:tph-subtype": witnessed("inheritance"),
-  "capability:versioned+inheritance:tpc-base": witnessed("inheritance"),
-  "capability:versioned+inheritance:tpc-subtype": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tph-base": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tph-subtype": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tpc-base": witnessed("inheritance"),
+  "capability:optimisticallyConcurrent+inheritance:tpc-subtype": witnessed("inheritance"),
   "capability:softDeletable+inheritance:tph-base": UNWITNESSED,
   "capability:softDeletable+inheritance:tph-subtype": witnessed("tph-crossings"),
   "capability:softDeletable+inheritance:tpc-base": UNWITNESSED,
   "capability:softDeletable+inheritance:tpc-subtype": witnessed("inheritance-read-restrictions"),
-  "capability:auditable+inheritance:tph-base": UNWITNESSED,
-  "capability:auditable+inheritance:tph-subtype": UNWITNESSED,
-  "capability:auditable+inheritance:tpc-base": UNWITNESSED,
-  "capability:auditable+inheritance:tpc-subtype": UNWITNESSED,
+  "capability:timestamped+inheritance:tph-base": UNWITNESSED,
+  "capability:timestamped+inheritance:tph-subtype": UNWITNESSED,
+  "capability:timestamped+inheritance:tpc-base": UNWITNESSED,
+  "capability:timestamped+inheritance:tpc-subtype": UNWITNESSED,
   "capability:tenantOwned+inheritance:tph-base": witnessed("inheritance-read-restrictions"),
   "capability:tenantOwned+inheritance:tph-subtype": witnessed("inheritance-read-restrictions"),
   "capability:tenantOwned+inheritance:tpc-base": witnessed("inheritance-read-restrictions"),
@@ -994,7 +994,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         "primitive:Chart@body": SUPPORTED,
         // No target renders the menu button yet; each lands with its packs.
         "primitive:Dropdown@body": refused("dropdown"),
-        // `LoomMoney.display` splices the digit string into `intl`'s pattern.
+        // `Money.display` splices the digit string into `intl`'s pattern.
         "primitive:Money-locale-format@body": SUPPORTED,
         "read:entity-history@body": SUPPORTED,
         "form:payload-array-param@workflow-form": SUPPORTED,

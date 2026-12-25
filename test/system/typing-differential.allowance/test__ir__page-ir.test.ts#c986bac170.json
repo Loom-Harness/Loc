@@ -1,3 +1,0 @@
-{
-  "test/ir/page-ir.test.ts#c986bac170 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

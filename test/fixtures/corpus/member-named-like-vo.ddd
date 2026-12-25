@@ -24,7 +24,7 @@ system MemberNamedLikeVo {
     context Claiming has handlers {
       valueObject Amount { scale: int }
 
-      aggregate Claim has crud {
+      aggregate Claim is optimisticallyConcurrent, has crud {
         amount: decimal
         price: Amount
       }
@@ -37,16 +37,16 @@ system MemberNamedLikeVo {
   resource claimingState { for: Claiming, kind: state, use: primary }
 
   test e2e "a scalar amount and an Amount value object round-trip side by side" against d {
-    let c = api.claims.create({ amount: 12.5, price: { scale: 2 } })
-    let read = api.claims.getById(c)
+    let c = ClaimsApi.createClaim(amount: 12.5, price: { scale: 2 })
+    let read = ClaimsApi.getClaimById(id: c.id)
     expect(read.amount).toBe(12.5)
     expect(read.price.scale).toBe(2)
-    let all = api.claims.all({})
-    api.claims.update(c, { amount: 7, price: { scale: 3 } })
-    let after = api.claims.getById(c)
+    let all = ClaimsApi.listClaims()
+    ClaimsApi.updateClaim(id: c.id, amount: 7, price: { scale: 3 })
+    let after = ClaimsApi.getClaimById(id: c.id)
     expect(after.amount).toBe(7)
     expect(after.price.scale).toBe(3)
-    api.claims.destroy(c)
+    ClaimsApi.destroyClaim(id: c.id)
   }
 
   deployable d {

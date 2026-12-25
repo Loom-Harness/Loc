@@ -14,6 +14,7 @@ import {
   type PackFormat,
   packFormatForBuiltin,
 } from "../util/builtin-formats.js";
+import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
@@ -173,7 +174,7 @@ function blankDomain(): DomainBlock {
     api: { name: "NotesApi", source: `  api NotesApi has routes(of: Core) { }` },
     source: `  subdomain Core {
     context Notes has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         body: string
         invariant title.length > 0
@@ -198,13 +199,13 @@ function crudDomain(): DomainBlock {
     // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
     context Projects has handlers, pagedHandler(of: TasksInProject) {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
         project: Project id
@@ -242,7 +243,7 @@ function renderDeployment(
     platform: elixir,
     contexts: [${context}],
     dataSources: [appState],${serves}
-    ui: WebApp,
+    ui: WebApp { ${api}: app },
     port: ${BACKEND_PORT.elixir},
     design: ${design}
   }`;
@@ -265,7 +266,7 @@ function renderDeployment(
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { ${api}: api },
     port: ${frontendPort(frontendFramework)},
     design: ${design}
   }`;
@@ -340,10 +341,10 @@ system ${sys} {
   // \`cd e2e && npm install && npx vitest run\`.
   test e2e "one organization cannot read another's projects" against api {
     as { permissions: ["core.manage"] }
-    let ours = api.projects.create({ name: "Ours" })
-    expect(api.projects.getById(ours).name).toBe("Ours")
+    let ours = ${sys}Api.createProject(name: "Ours")
+    expect(${sys}Api.getProjectById(id: ours.id).name).toBe("Ours")
     as { tenantId: "00000000-0000-4000-8000-00000000de41" }
-    expect(api.projects.getById(ours)).toThrow(404)
+    expect(${sys}Api.getProjectById(id: ours.id)).toThrow(404)
   }
 
   storage primary { type: postgres }
@@ -364,7 +365,7 @@ system ${sys} {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { ${sys}Api: api },
     auth: ui,
     port: ${frontendPort("react")},
     design: shadcn
@@ -434,6 +435,10 @@ auth {
 }
 \`\`\`
 
+\`docker compose up\` then brings a dev Keycloak with a \`demo\`/\`demo\` user, at
+\`http://keycloak.localhost:8081\` on a node backend; if your browser does not
+resolve that name (Safari), add \`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.
+
 An \`auth\` block is **deny-by-default** unless it says otherwise: every
 client-reachable command (operations, creates, destroys, workflow starters and
 handlers) and every *declared* read (repository finds, projections) must carry
@@ -444,10 +449,9 @@ a \`requires <expr>\` gate, or the build fails with
 - Reads need a gate too — one line per aggregate in the context's
   \`policy\` block, \`policy { read <T> requires <expr> }\`, gates every read
   of it (\`GET /api/<plural>\`, \`GET /api/<plural>/{id}\`, each find).
-  Ungated, the list and by-id reads are refused at runtime (403) and the
-  build *warns*
+  Without that line the build fails
   (\`loom.default-deny-list-ungated\` / \`loom.default-deny-by-id-ungated\`);
-  the warnings become errors in a later release.
+  \`requires false\` keeps a read closed.
 - An aggregate marked \`changeAudited\` appends every change to the built-in
   \`AuditEntry\` trail; gate the trail like any read, with a permission only
   auditors hold: \`policy { read AuditEntry requires
@@ -476,7 +480,9 @@ authorization layer (\`permissions\`, \`policy\`, \`mask unless\`).
 /** README § for `--template tenant`, which ships signed-in. */
 const TENANT_README_SECTION = `## Sign in
 
-The stack includes a development Keycloak (port 8081).  Sign in at the
+The stack includes a development Keycloak, at \`http://keycloak.localhost:8081\`
+on a node backend; if your browser does not resolve that name (Safari), add
+\`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.  Sign in at the
 frontend as one of these (each password is the user name):
 
 | User | Organization | \`manage\` permission |
@@ -507,6 +513,16 @@ needs a \`requires\` gate (the \`policy\` lines in \`main.ddd\`).
 See https://github.com/Loom-Harness/loc/blob/main/docs/tenancy.md and
 https://github.com/Loom-Harness/loc/blob/main/docs/auth.md.
 `;
+
+/** Where the README sends a reader for the whole API.  The node backend
+ *  serves its OpenAPI document to the scrape token alone. */
+function surfaceLine(platform: StarterPlatform, port: number): string {
+  const served =
+    platform === "node"
+      ? `\`curl -H 'Authorization: Bearer ${DEV_SCRAPE_TOKEN}' localhost:${port}/openapi.json\`\n(the \`${RUNTIME_ENV.scrapeToken}\` in docker-compose.yml)`
+      : "`GET /openapi.json`";
+  return `The full surface is in \`contracts/api.openapi.json\` once generated, and\nserved at ${served}.`;
+}
 
 /** The project README — platform-aware run instructions. */
 export function renderReadme(opts: {
@@ -559,7 +575,7 @@ ${frontendLine}
 Every REST route is mounted under \`/api\`, named by the aggregate's
 snake_cased plural — \`curl localhost:${backendPort}/api/<aggregates>\`, e.g. a
 \`Project\` aggregate serves \`GET /api/projects\` and \`GET /api/projects/{id}\`.
-The full surface is always \`GET /openapi.json\`.
+${surfaceLine(opts.platform, backendPort)}
 
 ## Edit the model
 
@@ -576,6 +592,10 @@ change, \`${opts.invocation} migrate add <what-changed> main.ddd\` (kebab-case).
 Each run writes the change to \`migrations/\` — **commit that directory**.
 \`generate\` renders every backend's migrations from it, and refuses to run
 while the model has a schema change that is not recorded there.
+
+The first \`migrate add\` renames the initial migration files.  The ones
+generated before it (\`…_initial.sql\` under \`api/migrations/\`, not listed in
+their folder's \`meta/_journal.json\`) are no longer run; delete them.
 
 ${opts.template === "tenant" ? TENANT_README_SECTION : STARTER_README_AUTH_SECTION}
 ## Learn more

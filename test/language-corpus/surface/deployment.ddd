@@ -1,33 +1,41 @@
 // Surface fixture: the deployment and storage knobs no shipped model writes —
 // a state binding with a `schema`, `tablePrefix` and an `isolationLevel` at
 // each level, a `cache` binding with `keyPrefix` and `ttl`, the `persistence:`
-// axis, and the `java` and `python` backends.
+// axis, the `java` and `python` backends, and a ui mounted with `hosts:`.
 version 0
 
 system Fleet {
   context Garage {
-    aggregate Truck {
+    aggregate Truck is optimisticallyConcurrent {
       plate: string
       create(plate: string)
     }
+    response TruckResponse { plate: string, rowVersion: int }
+    command CreateTruck { plate: string }
   }
   context Depot {
-    aggregate Bay {
+    aggregate Bay is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
+    response BayResponse { label: string, rowVersion: int }
+    command CreateBay { label: string }
   }
   context Yard {
-    aggregate Slot {
+    aggregate Slot is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
+    response SlotResponse { label: string, rowVersion: int }
+    command CreateSlot { label: string }
   }
   context Dock {
-    aggregate Berth {
+    aggregate Berth is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
+    response BerthResponse { label: string, rowVersion: int }
+    command CreateBerth { label: string }
   }
 
   storage primarySql { type: postgres }
@@ -41,6 +49,11 @@ system Fleet {
   resource depotState { for: Depot, kind: state, use: primarySql, isolationLevel: readCommitted }
   resource yardState { for: Yard, kind: state, use: primarySql, isolationLevel: readUncommitted }
   resource dockState { for: Dock, kind: state, use: primarySql, isolationLevel: repeatableRead }
+
+  // Names no api, so `hosts:` can mount it: that form has no binding block.
+  ui Signpost {
+    page Home { route: "/" body: Text { "Fleet" } }
+  }
 
   deployable fleetNode {
     platform: node { persistence: drizzle }
@@ -66,6 +79,13 @@ system Fleet {
     contexts: [Dock]
     dataSources: [dockState]
     serves: none
+  }
+  deployable signpost {
+    platform: web
+    design: shadcn
+    port: 3011
+    targets: fleetNode
+    hosts: Signpost
   }
 }
 

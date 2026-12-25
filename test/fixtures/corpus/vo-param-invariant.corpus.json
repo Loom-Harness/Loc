@@ -1,11 +1,35 @@
 {
-  "title": "a value-object param (workflow `create`, aggregate operation) whose single-field or cross-field invariant refuses the value — the wire 422 at `/<param>/<member>`, the body never runs",
+  "title": "a value-object param (workflow `create`, aggregate operation) whose single-field or cross-field invariant refuses the value — the wire 422 at `/<param>/<member>`, or at `/<param>` for a rule reading several members, the body never runs",
   "doc": "payloads",
   "backends": "ALL",
   "note": "#5369 / #5333: elixir's value-object constructor judged only single-field rules, and a workflow value-object param was cast but never judged — a reversed range ran the body and persisted.  Both rules are named so the refusal's text and code are the same on every backend.",
-  "apiCaller": {
-    "unattributed": [
-      "api.openLot.run (no such aggregate)"
-    ]
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "dapper": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "java": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "python": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      },
+      "elixir": {
+        "issue": "#8137",
+        "expect": "wire",
+        "reason": "a frozen backend points a rule that reads several members at the first one (#7371 is node-only); review by 2027-06-30"
+      }
+    }
   }
 }

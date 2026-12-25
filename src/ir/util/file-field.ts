@@ -8,7 +8,13 @@
 // field?" predicate, so it lives here (at the layer both consumers sit above),
 // not duplicated per call site.
 
-import type { AggregateIR, TypeIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  FieldIR,
+  TypeIR,
+  ValueObjectIR,
+} from "../types/loom-ir.js";
 
 /** True iff `t` is the `File` primitive, unwrapping `T?` / `T[]` wrappers. */
 export function typeIsFile(t: TypeIR): boolean {
@@ -18,16 +24,53 @@ export function typeIsFile(t: TypeIR): boolean {
 }
 
 /** The name of the first `File`-typed field on an aggregate — scanning its
- *  declared properties and contained entity parts — or `undefined` when it has
- *  none.  Part fields surface as `<part>.<field>`. */
-export function aggregateFileField(agg: AggregateIR): string | undefined {
-  for (const f of agg.fields) if (typeIsFile(f.type)) return f.name;
-  for (const part of agg.parts)
-    for (const f of part.fields) if (typeIsFile(f.type)) return `${part.name}.${f.name}`;
+ *  declared properties and contained entity parts, and the fields of the value
+ *  objects among `valueObjects` they hold — or `undefined` when it has none.
+ *  Part fields surface as `<part>.<field>`, value-object fields as
+ *  `<field>.<inner>`. */
+export function aggregateFileField(
+  agg: AggregateIR,
+  valueObjects: readonly ValueObjectIR[] = [],
+): string | undefined {
+  const inFields = (fields: readonly FieldIR[], seen: ReadonlySet<string>): string | undefined => {
+    for (const f of fields) {
+      if (typeIsFile(f.type)) return f.name;
+      let t = f.type;
+      while (t.kind === "array" || t.kind === "optional") {
+        t = t.kind === "array" ? t.element : t.inner;
+      }
+      if (t.kind !== "valueobject" || seen.has(t.name)) continue;
+      const vo = valueObjects.find((v) => v.name === (t as { name: string }).name);
+      const inner = vo && inFields(vo.fields, new Set([...seen, vo.name]));
+      if (inner) return `${f.name}.${inner}`;
+    }
+    return undefined;
+  };
+  const own = inFields(agg.fields, new Set());
+  if (own) return own;
+  for (const part of agg.parts) {
+    const inPart = inFields(part.fields, new Set());
+    if (inPart) return `${part.name}.${inPart}`;
+  }
   return undefined;
 }
 
 /** True iff the aggregate has any `File`-typed field. */
-export function aggregateHasFileField(agg: AggregateIR): boolean {
-  return aggregateFileField(agg) !== undefined;
+export function aggregateHasFileField(
+  agg: AggregateIR,
+  valueObjects: readonly ValueObjectIR[] = [],
+): boolean {
+  return aggregateFileField(agg, valueObjects) !== undefined;
+}
+
+/** The value objects an aggregate of a context may hold, declared there or in a
+ *  sibling context. */
+export type FileHolderContext = Pick<BoundedContextIR, "aggregates" | "valueObjects"> & {
+  readonly siblingValueObjects?: readonly ValueObjectIR[];
+};
+
+/** Whether `agg`, declared in `ctx`, has a `File` field of its own or in a value
+ *  object it holds. */
+export function holdsFiles(agg: AggregateIR, ctx: FileHolderContext): boolean {
+  return aggregateHasFileField(agg, [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])]);
 }

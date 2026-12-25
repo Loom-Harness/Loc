@@ -6,7 +6,7 @@
 //   - the create gate reads `Pass` through its own repository and answers 403
 //     when the caller holds no open pass;
 //   - the `Passed` criterion compiles to one SQL EXISTS over `passes`;
-//   - both apply `Pass`'s own read scope, so another org's pass counts for
+//   - both apply `Pass`'s own read scope, so another tenant's pass counts for
 //     nobody here.
 //
 // The deployable platform is substituted per leg.
@@ -16,18 +16,20 @@ system ExistsCrossContext {
 
   subdomain Core {
     tenancy using Org
-    context Desk has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Pass is tenantOwned, has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Pass is optimisticallyConcurrent, has crud {
         holder: string
         topic: string
         open: bool
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == admin }
     }
-    context Docs has handlers {
-      aggregate Doc is tenantOwned {
+    context Docs has handlers, multitenancy {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         create(title: string) requires exists Pass as p where p.holder == currentUser.id && p.open {
         }
@@ -43,12 +45,13 @@ system ExistsCrossContext {
     route GET "/docs/passed" -> Docs.PassedDocs
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk, Docs]
-    dataSources: [deskState, docsState]
+    contexts: [Directory, Desk, Docs]
+    dataSources: [directoryState, deskState, docsState]
     serves: CoreApi
     port: 4000
     auth: required
@@ -58,26 +61,26 @@ system ExistsCrossContext {
   test e2e "an exists in one context reads another context's rows, inside their read scope" against d {
     // Globex's pass names dan and topic Q4; acme cannot see it.
     as { id: "carl", tenantId: "globex", role: "clerk" }
-    api.passes.create({ holder: "dan", topic: "Q4", open: true })
+    CoreApi.createPass(holder: "dan", topic: "Q4", open: true)
 
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    let q3 = api.passes.create({ holder: "ann", topic: "Q3", open: true })
-    expect(api.desk.getPassById({ id: q3.id }).holder).toBe("ann")
-    api.desk.updatePass({ id: q3.id, holder: "ann", topic: "Q3", open: true })
-    api.passes.create({ holder: "bob", topic: "Q4", open: false })
+    let q3 = CoreApi.createPass(holder: "ann", topic: "Q3", open: true)
+    expect(CoreApi.getPassById(id: q3.id).holder).toBe("ann")
+    CoreApi.updatePass(id: q3.id, holder: "ann", topic: "Q3", open: true)
+    CoreApi.createPass(holder: "bob", topic: "Q4", open: false)
 
     // The create gate: ann holds an open pass, bob's is closed, and dan's
-    // pass belongs to another org.
-    api.docs.create({ title: "Q3" })
-    api.docs.create({ title: "Q4" })
+    // pass belongs to another tenant.
+    CoreApi.createDoc(title: "Q3")
+    CoreApi.createDoc(title: "Q4")
     as { id: "bob", tenantId: "acme", role: "clerk" }
-    expect(api.docs.create({ title: "Q5" })).toThrow(403)
+    expect(CoreApi.createDoc(title: "Q5")).toThrow(403)
     as { id: "dan", tenantId: "acme", role: "clerk" }
-    expect(api.docs.create({ title: "Q6" })).toThrow(403)
+    expect(CoreApi.createDoc(title: "Q6")).toThrow(403)
 
     // The criterion: only Q3 has an open pass on its topic in acme.
-    expect(api.docs.passedDocs().count()).toBe(1)
-    expect(api.docs.passedDocs().first().title).toBe("Q3")
+    expect(CoreApi.passedDocs().count()).toBe(1)
+    expect(CoreApi.passedDocs().first().title).toBe("Q3")
   }
 }
 

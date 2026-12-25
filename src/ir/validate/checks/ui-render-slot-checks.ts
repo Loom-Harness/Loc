@@ -41,6 +41,7 @@ import type {
   StoreIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { walkExprChildren, walkExprDeep, walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { positionalArgsOf } from "./ui-collection-display-checks.js";
@@ -112,7 +113,9 @@ export function checkMarkupInCollectionLambda(
   };
   const visitStmt = (s: StmtIR): void => walkStmtChildren(s, visit, visitStmt);
   for (const e of renderedExprs(host)) visit(e);
-  for (const action of host.actions) for (const s of action.body) visitStmt(s);
+  allHostBodies(host, (b) => {
+    if (b.kind === "action" && b.form === "stmts") for (const s of b.stmts) visitStmt(s);
+  });
 }
 
 // =========================================================================
@@ -156,12 +159,12 @@ type RowScope = ReadonlyMap<string, AggregateIR>;
 export interface MoneySlotCtx {
   /** Every declared aggregate, by name — the `of:` receiver resolves into it. */
   aggByName: ReadonlyMap<string, AggregateIR>;
-  /** The ui's `api X: Y` handle names, so `Catalog.Item.all` resolves like
+  /** The apis the ui names, so `CatalogApi.Item.all` resolves like
    *  `Item.all` does (the walker's api-hook patterns A and D). */
   apiParamNames: ReadonlySet<string>;
 }
 
-/** `loom.money-in-text-slot` — a `money`-typed field read into a slot that
+/** `loom.money-in-text-slot` — a `money` value read into a slot that
  *  renders it as text. */
 export function checkMoneyInTextSlot(
   host: PageIR | ComponentIR,
@@ -197,7 +200,7 @@ export function checkMoneyInTextSlot(
           });
         }
       }
-      const field = arg && !nestedPrimitive ? moneyFieldRead(arg, scope) : undefined;
+      const field = arg && !nestedPrimitive ? moneyRead(arg, scope) : undefined;
       if (slot !== undefined && field !== undefined) {
         const key = `${e.name}:${field.path}`;
         if (!flagged.has(key)) {
@@ -217,12 +220,12 @@ export function checkMoneyInTextSlot(
               ? diagMessage("loom.money-in-text-slot#wrap", {
                   primitive: e.name,
                   path: field.path,
-                  aggregate: field.aggregate,
+                  value: field.value,
                 })
               : diagMessage("loom.money-in-text-slot#replace", {
                   primitive: e.name,
                   path: field.path,
-                  aggregate: field.aggregate,
+                  value: field.value,
                 }),
             source: where,
             origin: host.origin,
@@ -312,39 +315,44 @@ function aggregateOfRead(e: ExprIR, ctx: MoneySlotCtx): AggregateIR | undefined 
   return undefined;
 }
 
-/** `<boundRow>.<field>` where `<field>` is `money` on that row's aggregate. */
-function moneyFieldRead(
-  e: ExprIR,
-  scope: RowScope,
-): { path: string; aggregate: string } | undefined {
-  if (e.kind !== "member" || e.receiver.kind !== "ref") return undefined;
-  // FAST PATH — ask the IR.  Since M-T5.33 a page-body row binding carries a
-  // real element type, so the member access already says it is money and says
-  // what it is money ON.  This is the IR's central promise (consumers never
-  // re-resolve), and it is what extends the gate to a row shape the scope
-  // machinery below cannot express: a `QueryView` over a PROJECTION, whose
-  // row is not an aggregate at all and so has no members to look up.
-  // For an aggregate row it answers identically to the scope path — same
-  // path, same owner name — so nothing that fired before changes.
-  if (
-    e.receiverType?.kind === "entity" &&
-    e.memberType?.kind === "primitive" &&
-    e.memberType.name === "money"
-  ) {
-    return { path: `${e.receiver.name}.${e.member}`, aggregate: e.receiverType.name };
+/** A read of a `money` value: as written, and what it is money ON.  A member
+ *  carries its type, and so do a parameter, a state field and a lambda's
+ *  binding; a row whose type lowering could not say is looked up by the scope. */
+function moneyRead(e: ExprIR, scope: RowScope): { path: string; value: string } | undefined {
+  const path = readPath(e);
+  if (path === undefined) return undefined;
+  if (e.kind === "ref") return isMoney(e.type) ? { path, value: path } : undefined;
+  if (e.kind !== "member") return undefined;
+  if (isMoney(e.memberType)) {
+    const owner =
+      e.receiverType.kind === "entity" || e.receiverType.kind === "valueobject"
+        ? e.receiverType.name
+        : undefined;
+    return { path, value: owner ? `${owner}.${e.member}` : path };
   }
-  const agg = scope.get(e.receiver.name);
-  if (!agg) return undefined;
-  const t = memberValueType(agg, e.member);
-  if (t?.kind !== "primitive" || t.name !== "money") return undefined;
-  return { path: `${e.receiver.name}.${e.member}`, aggregate: agg.name };
+  const agg = e.receiver.kind === "ref" ? scope.get(e.receiver.name) : undefined;
+  if (!agg || !isMoney(memberValueType(agg, e.member))) return undefined;
+  return { path, value: `${agg.name}.${e.member}` };
+}
+
+/** `a.b.c` as written, for a chain of member reads off one name. */
+function readPath(e: ExprIR): string | undefined {
+  if (e.kind === "ref") return e.refKind === "store-field" ? `${e.storeName}.${e.name}` : e.name;
+  if (e.kind !== "member") return undefined;
+  const receiver = readPath(e.receiver);
+  return receiver && `${receiver}.${e.member}`;
+}
+
+function isMoney(t: TypeIR | undefined): boolean {
+  const value = t?.kind === "optional" ? t.inner : t;
+  return value?.kind === "primitive" && value.name === "money";
 }
 
 /** `<boundRow>.<field>` where `<field>` is a VALUE OBJECT (or an optional
  *  one) on that row — `loom.valueobject-in-text-slot` (M-T5.42, V7).  A value
  *  object crosses the wire as a JSON OBJECT, which no frontend renders as a
  *  text child (`TS2322: Type 'Address' is not assignable to type
- *  'ReactNode'`).  Same two resolution paths as `moneyFieldRead`. */
+ *  'ReactNode'`).  Same two resolution paths as `moneyRead`. */
 function valueObjectFieldRead(
   e: ExprIR,
   scope: RowScope,
@@ -377,13 +385,16 @@ function namedOf(e: Extract<ExprIR, { kind: "call" }>, name: string): ExprIR | u
  *  only state initialisers). */
 function renderedExprs(host: PageIR | ComponentIR | StoreIR): ExprIR[] {
   const out: ExprIR[] = [];
-  const push = (e?: ExprIR) => {
-    if (e) out.push(e);
-  };
-  if ("body" in host) push(host.body);
-  if ("title" in host) push(host.title);
-  if ("derived" in host) for (const d of host.derived) push(d.expr);
-  for (const s of host.state) push(s.init);
+  allHostBodies(host, (b) => {
+    // Gates, menu entries and parameter defaults render into no slot.
+    const rendered =
+      b.kind === "page-body" ||
+      b.kind === "component-body" ||
+      b.kind === "page-title" ||
+      b.kind === "derived" ||
+      b.kind === "state-init";
+    if (rendered && b.form === "expr") out.push(b.expr);
+  });
   return out;
 }
 

@@ -2,7 +2,7 @@
 // does a workflow's command route declare": the shared base table, with the
 // 403 and 404 of the handlers the body sends to, the expected-failure arms'
 // split statuses, and the still-referenced refusal of a body that sends to a
-// deleting handler (`referenced-delete.ts`).  This pins the plan fact to that
+// deleting handler (`referenced-delete.ts`), and the taken `unique` key.  This pins the plan fact to that
 // answer over every command workflow the corpus declares.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -16,6 +16,7 @@ import {
   workflowReachesDelete,
 } from "../../../src/ir/plan/referenced-delete.js";
 import { sentHandler } from "../../../src/ir/plan/route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "../../../src/ir/plan/unique-conflict.js";
 import { sendsIn } from "../../../src/ir/plan/workflow-sends.js";
 import { workflowCanAnswerNotFound, workflowIsGuarded } from "../../../src/ir/types/queries.js";
 import { mergeContexts } from "../../../src/ir/util/merge-contexts.js";
@@ -83,6 +84,13 @@ describe("workflowRouteErrorStatuses", () => {
               ),
               ...(split?.errorStatuses.map((s) => s.status) ?? []),
               ...(workflowReachesDelete(wf, [ctx]) ? [referencedDeleteAnswer(ctx).status] : []),
+              ...(wf.creates.some((c) => c.rateLimit) ? [429] : []),
+              // A create or write under a `unique` key answers the taken key.
+              ...(wf.creates.some(
+                (c) => c.triggerKind === "command" && bodyCanRepeatKey(c.statements, [ctx]),
+              )
+                ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
+                : []),
             ]),
           ].sort((a, b) => a - b);
           const got = workflowRouteErrorStatuses(wf, ctx);
@@ -105,10 +113,10 @@ describe("workflowRouteErrorStatuses", () => {
     const loom = await buildLoomModel(`
       system S {
         subdomain D {
-          context First has handlers { aggregate A has crud { n: int } }
+          context First has handlers { aggregate A is optimisticallyConcurrent, has crud { n: int } }
           context Second has handlers {
-            aggregate B has crud { n: int  operation bump() { n := n + 1 } }
-            workflow Bump { create(b: B id) { send BumpBCommand { id: b } } }
+            aggregate B is optimisticallyConcurrent, has crud { n: int  operation bump() { n := n + 1 } }
+            workflow Bump { create(b: B id) { send BumpB { id: b } } }
           }
         }
       }`);

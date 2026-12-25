@@ -42,7 +42,7 @@ function aggs(model: Model): Aggregate[] {
 describe("aggregate inheritance — grammar (I1)", () => {
   it("parses an abstract base and a concrete subtype that extends it", async () => {
     const { model, errors } = await parse(`
-      context Parties {
+      context Parties has handlers {
         abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
       }
@@ -64,7 +64,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 
   it("parses an inheritanceUsing: { … } map entry per hierarchy member", async () => {
     const { model, errors } = await parse(`
-      context Parties {
+      context Parties has handlers {
         abstract aggregate Party { name: string }
         aggregate Person extends Party { born: int }
       }
@@ -84,7 +84,7 @@ language Domain { term Party { plural: Parties } term Person { plural: Persons }
 
   it("refuses an inheritanceUsing entry for an event-sourced aggregate", async () => {
     const { errors } = await parse(`
-      context Parties {
+      context Parties has handlers {
         abstract aggregate Party { name: string }
         aggregate Ledger extends Party persistedAs: eventLog { n: int }
       }
@@ -128,9 +128,9 @@ describe("aggregate inheritance — IR threading (I1)", () => {
   const SRC = `
 system Sys {
   subdomain Sales {
-    context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+    context Parties has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage pg { type: postgres }
@@ -257,19 +257,6 @@ system Storage {
 language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } }
 `);
     expect(codes(errors)).not.toContain("loom.abstract-aggregate-contains");
-  });
-
-  it("refuses a hand-written repository for an abstract base (loom.removed-repository)", async () => {
-    const { errors } = await parse(`
-      context T {
-        abstract aggregate Party { name: string }
-        aggregate Customer extends Party { creditLimit: decimal }
-        repository Parties for Party { }
-      }
-    
-language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
-`);
-    expect(codes(errors)).toContain("loom.removed-repository");
   });
 
   it("derives ownTable for an eventLog concrete of a sharedTable base — no entry, no error", async () => {
@@ -461,9 +448,9 @@ describe("aggregate inheritance — field inheritance into wireShape (I2 foundat
   const SRC = `
 system Sys {
   subdomain Sales {
-    context Parties {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+    context Parties has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage pg { type: postgres }
@@ -486,9 +473,9 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const SRC2 = `
 system Sys {
   subdomain Sales {
-    context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { name: string tier: int }
+    context Parties has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { name: string tier: int }
     }
   }
   storage pg { type: postgres }
@@ -523,8 +510,8 @@ describe("aggregate inheritance — storage gate + ownTable emission (I2/I3)", (
 system Sys {
   subdomain Parties {
     context Parties has handlers {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage primary { type: postgres }
@@ -546,9 +533,9 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const SHARED = `
 system Sys {
   subdomain Sales {
-    context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+    context Parties has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
   storage pg { type: postgres }
@@ -567,9 +554,9 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const DEFAULTED = `
 system Sys {
   subdomain Sales {
-    context Parties {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
+    context Parties has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
     }
   }
 }
@@ -599,7 +586,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(paths.some((p) => /party\.routes/i.test(p))).toBe(true);
     const idx = files.get("api/host/app.ts") ?? "";
     expect(idx).toMatch(
-      /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(db, events\)\)\)/,
+      /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(ambientWork\(db, events\)\)\)\)/,
     );
     // …but on Hono it DOES emit the polymorphic read home: the `Party` union
     // + a read-only `PartyRepository` that delegates to the concrete repos
@@ -617,7 +604,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const reader = files.get("api/parties/party.repository.ts") ?? "";
     expect(reader).toMatch(/export class PartyRepository/);
     // Constructs the concrete repos and delegates.
-    expect(reader).toMatch(/new CustomerRepository\(db, events\)/);
+    expect(reader).toMatch(/new CustomerRepository\(work\)/);
     expect(reader).toMatch(/async findAll\(\): Promise<Party\[\]>/);
     expect(reader).toMatch(/this\.customerRepo\.all\(\)/);
     // findById tries each concrete in turn.
@@ -698,7 +685,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(reader).toMatch(/ICustomerRepository/);
     expect(reader).toMatch(/ISupplierRepository/);
     expect(reader).toMatch(
-      /result\.AddRange\(\(await _customerRepo\.All\(cancellationToken\)\)\.Select\(/,
+      /result\.AddRange\(\(await _customers\.AllAsync\(cancellationToken\)\)\.Select\(/,
     );
     expect(reader).not.toMatch(/SaveAsync/);
     // EF excludes the base from the model so each concrete maps standalone.
@@ -734,9 +721,9 @@ describe("aggregate inheritance — sharedTable/TPH emission on Hono (I2)", () =
 system Sys {
   subdomain Parties {
     context Parties has handlers {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party { creditLimit: decimal }
-      aggregate Supplier extends Party { taxId: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+      aggregate Supplier extends Party is optimisticallyConcurrent { taxId: string }
     }
   }
   storage primary { type: postgres }
@@ -803,7 +790,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(repo).toMatch(/kind: "Customer"/);
     // Nullable shared columns are asserted non-null on hydrate (kind filter
     // guarantees presence) so the domain `_create` stays strictly typed.
-    expect(repo).toMatch(/Number\(root\.creditLimit!\)/);
+    expect(repo).toMatch(/Number\(customerRow\.creditLimit!\)/);
   });
 
   it("mounts the concrete routers, and the abstract base only as a read-only polymorphic read", async () => {
@@ -870,7 +857,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
       /from\(schema\.parties\)[^;]*\.orderBy\(asc\(schema\.parties\.id\)\)\.limit\(pageSize\)\.offset\(offset\)/,
     );
     expect(reader).toMatch(/switch \(root\.kind\)/);
-    expect(reader).toMatch(/case "Customer": return \[Customer\._rehydrate\(/);
+    expect(reader).toMatch(/case "Customer": return \[storedRow\(Customer\._rehydrate\(/);
     expect(reader, "no per-subtype read concatenated").not.toMatch(/this\.customerRepo\.all\(\)/);
   });
 
@@ -942,13 +929,13 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
 system Sys {
   subdomain Parties {
     context Parties has handlers {
-      abstract aggregate Party { name: string email: string }
-      aggregate Customer extends Party {
+      abstract aggregate Party is optimisticallyConcurrent { name: string email: string }
+      aggregate Customer extends Party is optimisticallyConcurrent {
         creditLimit: decimal
         contains addresses: Address[]
         entity Address { street: string city: string }
       }
-      aggregate Supplier extends Party { taxId: string }
+      aggregate Supplier extends Party is optimisticallyConcurrent { taxId: string }
     }
   }
   storage primary { type: postgres }

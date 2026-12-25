@@ -8,7 +8,7 @@
 // artefact-build time, never per node.
 // ---------------------------------------------------------------------------
 
-import type { ProvSite, StmtIR, SystemIR } from "../types/loom-ir.js";
+import type { DeclaredSystemIR, ProvSite, StmtIR } from "../types/loom-ir.js";
 import { branchesContain } from "./if-normal-form.js";
 
 /** FNV-1a 32-bit, rendered as 8 lowercase hex chars.  Deterministic and
@@ -56,7 +56,7 @@ export function opHasProvSite(op: { statements: readonly StmtIR[] }): boolean {
 /** True iff any aggregate operation in the system contains an
  *  instrumented provenanced write-site.  Drives emission of the runtime
  *  SDK + the `provenance/*.json` snapshot. */
-export function hasAnyProvSite(sys: SystemIR): boolean {
+export function hasAnyProvSite(sys: DeclaredSystemIR): boolean {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       for (const agg of ctx.aggregates) {

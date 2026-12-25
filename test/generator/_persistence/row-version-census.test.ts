@@ -24,6 +24,7 @@
 //      `row_version` beside the user's own `version` column — a domain
 //      `version` is never aliased onto the concurrency column.
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -57,18 +58,18 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   const fe = frontend
     ? `\n  deployable fe { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: be ui: Web port: 3000 }`
     : "";
-  return `system P {
+  return bindUiApis(`system P {
   subdomain S {
     context C has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         title: string${v("int immutable = 1")}
       }
-      aggregate Art has crud {
+      aggregate Art is optimisticallyConcurrent, has crud {
         title: string${v("string")}
         contains secs: Sec[]
         entity Sec { h: string }
       }
-      aggregate Ord has crud {
+      aggregate Ord is optimisticallyConcurrent, has crud {
         customer: string${v("decimal")}
         contains lines: Line[]
         entity Line { sku: string }
@@ -83,7 +84,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
 }
 
 language Domain { term Doc { plural: Docs } term Art { plural: Arts } term Sec { plural: Secs } term Ord { plural: Ords } term Line { plural: Lines } }
-`;
+`);
 }
 
 /** Files that version something other than the domain: dependency manifests,
@@ -114,7 +115,7 @@ const NOT_THE_COUNTER: readonly { readonly re: RegExp; readonly why: string }[] 
     why: "the api client's ifMatch(version) helper parameter (callers pass the counter)",
   },
   {
-    re: /document_(update_)?changeset\(%[\w.]+\{\} = record, attrs, version\)|put_change\(:row_version, version\)/,
+    re: /document_(update_)?changeset\(%[\w.]+\{\} = \w+, attrs, version\)|put_change\(:row_version, version\)/,
     why: "the document changeset's parameter carrying the counter value",
   },
   {

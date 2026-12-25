@@ -34,7 +34,7 @@ system TransactionalWorkflowPostCommitDispatch {
     context Ledger has handlers {
       event Debited { acct: Acct id, peer: Acct id, amount: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         balance: int
 
@@ -51,7 +51,7 @@ system TransactionalWorkflowPostCommitDispatch {
 
       criterion Named(n: string) of Acct = this.name == n
 
-      aggregate Audit { note: string, peerBalance: int }
+      aggregate Audit is optimisticallyConcurrent { note: string, peerBalance: int }
 
       command CreateAudit { note: string  peerBalance: int }
       commandHandler CreateAudit(cmd: CreateAudit): Audit id {
@@ -73,9 +73,9 @@ system TransactionalWorkflowPostCommitDispatch {
       workflow debitOnce transactional {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
-            send DebitAcctCommand { id: s.id, amount: 10, peer: dst }
+            send DebitAcct { id: s.id, amount: 10, peer: dst }
           }
-          send CreditAcctCommand { id: dst, amount: 10 }
+          send CreditAcct { id: dst, amount: 10 }
         }
       }
 
@@ -84,9 +84,9 @@ system TransactionalWorkflowPostCommitDispatch {
       workflow debitThenOverdraw transactional {
         create(name: string, dst: Acct id) {
           if let s = Acct.find(Named(name)) {
-            send DebitAcctCommand { id: s.id, amount: 10, peer: dst }
+            send DebitAcct { id: s.id, amount: 10, peer: dst }
           }
-          send DebitAcctCommand { id: dst, amount: 1000, peer: dst }
+          send DebitAcct { id: dst, amount: 1000, peer: dst }
         }
       }
     }
@@ -105,46 +105,46 @@ system TransactionalWorkflowPostCommitDispatch {
   }
 
   test e2e "a transactional workflow's events reach their reactor only after it commits" against d {
-    let a = api.accts.create({ name: "a", balance: 100 })
-    let b = api.accts.create({ name: "b", balance: 100 })
+    let a = LedgerApi.createAcct(name: "a", balance: 100)
+    let b = LedgerApi.createAcct(name: "b", balance: 100)
 
     // The committed run: the reactor ran after the commit, so it read `b`
     // already credited.
-    api.debitOnce.run({ name: "a", dst: b.id })
-    let once = api.accts.getById(a)
+    LedgerApi.startDebitOnce(name: "a", dst: b.id)
+    let once = LedgerApi.getAcctById(id: a.id)
     expect(once.balance).toBe(90)
-    let credited = api.accts.getById(b)
+    let credited = LedgerApi.getAcctById(id: b.id)
     expect(credited.balance).toBe(110)
-    let afterOnce = api.audits.all()
+    let afterOnce = LedgerApi.listAudits()
     expect(afterOnce.total).toBe(1)
-    let seen = api.audits.getById(afterOnce.items.first().id)
+    let seen = LedgerApi.getAuditById(id: afterOnce.items.first().id)
     expect(seen.peerBalance).toBe(110)
-    expect(api.onDebit.instances().count()).toBe(1)
-    api.onDebit.instance(a)
+    expect(LedgerApi.listOnDebitInstances().items.count()).toBe(1)
+    LedgerApi.getOnDebitInstance(id: a.id)
 
     // The rolled-back run: `a`'s debit was saved and its `Debited` drained
     // before the overdraft failed — neither the debit nor the event survives.
-    expect(api.debitThenOverdraw.run({ name: "a", dst: b.id })).toThrow(422)
-    let after = api.accts.getById(a)
+    expect(LedgerApi.startDebitThenOverdraw(name: "a", dst: b.id)).toThrow(422)
+    let after = LedgerApi.getAcctById(id: a.id)
     expect(after.balance).toBe(90)
-    let afterRollback = api.audits.all()
+    let afterRollback = LedgerApi.listAudits()
     expect(afterRollback.total).toBe(1)
 
     // Contrast: the operation over its own route owns its commit, so it
     // dispatches right after it — a second Audit, reading `b` as it stands.
-    api.accts.debit(a, { amount: 5, peer: b.id })
-    let direct = api.audits.all()
+    LedgerApi.debitAcct(id: a.id, amount: 5, peer: b.id)
+    let direct = LedgerApi.listAudits()
     expect(direct.total).toBe(2)
 
     // The rest of the crud surface, so every derived route has a caller.
-    api.accts.credit(b, { amount: 1 })
-    api.accts.update(a, { name: "renamed", balance: 85 })
-    api.accts.destroy(b)
-    let accts = api.accts.all()
+    LedgerApi.creditAcct(id: b.id, amount: 1)
+    LedgerApi.updateAcct(id: a.id, name: "renamed", balance: 85)
+    LedgerApi.destroyAcct(id: b.id)
+    let accts = LedgerApi.listAccts()
     expect(accts.total).toBe(1)
     expect(accts.items.first().name).toBe("renamed")
-    api.accts.destroy(a)
-    let gone = api.accts.all()
+    LedgerApi.destroyAcct(id: a.id)
+    let gone = LedgerApi.listAccts()
     expect(gone.total).toBe(0)
   }
 }

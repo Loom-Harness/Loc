@@ -33,7 +33,7 @@ import {
   pageEmitName,
   pageSlotKey,
 } from "../../ir/util/page-kind.js";
-import { snake } from "../../util/naming.js";
+import { kebabFile, snake } from "../../util/naming.js";
 
 /** The page's module path within the generated project, extension included.
  *  `page.emitPath` (set by lowering from the `area` containment path, or from
@@ -43,7 +43,7 @@ import { snake } from "../../util/naming.js";
  *  extension (Vue's `.vue`). */
 export function pageEmitPath(page: PageIR, ext = ".tsx"): string {
   const base = page.emitPath ?? `src/pages/${snake(page.name)}.tsx`;
-  return ext === ".tsx" ? base : base.replace(/\.tsx$/, ext);
+  return kebabFile(base).replace(/\.tsx$/, ext);
 }
 
 /** The specifier a router at `src/` imports this page by — the emit path with

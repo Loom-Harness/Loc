@@ -40,7 +40,7 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(files.get("platform/outbox/relay-loop.ts")).toBe(
       fs.readFileSync(path.join(root, "kit/node/platform/outbox/relay-loop.ts"), "utf8"),
     );
-    expect(wf).toContain("return startRelayLoop(drain, intervalMs);");
+    expect(wf).toContain("const stop = startRelayLoop(drain, intervalMs);");
     expect(wf).toContain("where d.dispatched_at is null and d.dead_at is null");
     expect(wf).toContain('event: "event_dead_lettered"');
     // A poll failure is logged and retried next tick, never an unhandled
@@ -146,7 +146,7 @@ describe("consumer inbox — Hono", () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
     const wf = files.get("host/workflows.ts") ?? "";
-    expect(wf).toContain("const __eventId = (p as { __eventId?: string }).__eventId;");
+    expect(wf).toContain("const eventId = (p as { __eventId?: string }).__eventId;");
     expect(wf).not.toContain("lastEventId");
     expect(wf).toContain(
       "{ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), __eventId: row.message_id, __destination: row.destination",
@@ -157,7 +157,7 @@ describe("consumer inbox — Hono", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
     // Delivered at most once, inline: there is no delivery to claim.
-    expect(files.get("host/workflows.ts") ?? "").not.toContain("const __eventId");
+    expect(files.get("host/workflows.ts") ?? "").not.toContain("const eventId = (p as");
   });
 });
 

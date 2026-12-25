@@ -177,6 +177,21 @@ export const R = {
     "row-data gate (an in-app `exists` over other rows), so the refusal turns on data, not on the " +
     "caller; the fixture's own `test e2e` drives both the refused (403/409) and the admitted arm " +
     "— see the gate-position block in the .ddd",
+  /** COVERED (by the fixture).  A `policy { deny }` over an event stream hides
+   *  every folded row from every caller.  The emitted census cannot locate an
+   *  event-stream read (#7980), so the pin is not redirected. */
+  streamDenyByFixture:
+    "`policy deny` over an event stream, decided on the folded row for every caller; the fixture's " +
+    "own `test e2e` asserts the 404 and the empty list",
+  /** COVERED (by the fixture).  A `policy` level rule on data with no tenant
+   *  opens rows by the caller's role and id.  The harness's two identities have
+   *  neither a role the fixture declares nor a row of their own, so the
+   *  fixture's `test e2e` names its own callers and asserts what each one is
+   *  refused (404 or an empty list). */
+  levelRuleByFixture:
+    "`policy` level rule on data with no tenant, decided by the caller's role and id: the " +
+    "fixture's own `test e2e` drives the refused callers (404, an empty list) and the " +
+    "admitted ones",
   /** COVERED (by the fixture).  The gate reads the call's own arguments, not
    *  who is calling: a second principal is refused or admitted exactly as the
    *  first.  The fixture's own `test e2e` drives the refused (403) and the
@@ -189,6 +204,11 @@ export const R = {
     "second principal cannot be discriminated; the refusal is asserted by the fixture's own " +
     "`test e2e` (`toThrow(404)`) — see the note at the site in the .ddd" +
     REDIRECTED_TO_EMITTED_CENSUS,
+  /** COVERED (by the fixture).  The gate reads the caller's membership row, and
+   *  both harness identities are seeded admins. */
+  seededMembershipRole:
+    "membership-role gate: both harness identities are seeded admins, so the ladder has no refused " +
+    "one; the fixture's own `test e2e` drives the refused arm (403) with its seeded viewer",
   /** UNREACHABLE (harness identity).  A tenant floor or a registry self-scope
    *  keys on `tenantId`, and
    *  `DEV_CLAIMS_UNAUTHORIZED` shares it with `DEV_CLAIMS` by design — that is
@@ -245,6 +265,13 @@ export const R = {
   admitsEveryCaller:
     "`requires true` admits every caller, the anonymous one included, so no refused caller " +
     "exists; the ladder's anonymous arm drives the 200 that shows the route answers without sign-in",
+  /** COVERED (elsewhere).  Only node serves the `audit_entries` routes, so an
+   *  arm on a fixture every backend runs would answer 404 on the frozen ones;
+   *  and a deployable with no sign-in has no caller to refuse. */
+  trailGate:
+    "the gate of `policy { read AuditEntry … }`, one shared derivation for every history route and " +
+    "handler; its refused caller is driven by `test/behavioral/history-read-gate.mjs` and by the " +
+    "ladders of `change-audited`, `audit-history-guarded` and `lifecycle-guard-scaffolded`",
   importGateOnly:
     "the `requires` predicate is a principal-free domain-service calculation no input turns " +
     "false — it gates the guard's IMPORT (F2-CB-C7), not a caller; the emitted import is the " +
@@ -258,6 +285,28 @@ export const R = {
     "tenancy statement the emitted-source census cannot prove for this surface (an event-stream " +
     "read, or a read across tenants by design); the fixture's own `test e2e` asserts what each " +
     "tenant sees and may write",
+  /** COVERED (by the fixture).  The reads of the erasure request a `membership
+   *  using` entry writes are refused to every caller until a `read` line opens
+   *  them, so there is no admitted side.  The `test e2e` of `tenant-membership`
+   *  asserts the 403 as two tenants' callers. */
+  closedErasureRead:
+    "the membership erasure request's reads, refused to every caller with no `read` line: " +
+    "asserted across two tenants by the `test e2e` of `tenant-membership`",
+  /** COVERED (by the fixtures).  The `membership using` entry writes
+   *  `requires false` on its two workflows, whose instances have no org: every
+   *  caller is refused, so there is no admitted side.  The 403 is asserted by
+   *  the `test e2e` of `tenant-membership`, `effective-permissions` and
+   *  `registry-founded`. */
+  macroClosedGate:
+    "`requires false`, written by the `membership using` entry on a workflow whose instances " +
+    "have no org: every caller is refused, asserted by the `test e2e` of `tenant-membership`, " +
+    "`effective-permissions` and `registry-founded`",
+  /** UNREACHABLE (harness identity).  `requires !currentUser.isSystem` refuses
+   *  only the system principal, which no HTTP request carries, and the
+   *  anonymous caller, which the dev stub does not have. */
+  signedInGate:
+    "signed-in gate (`!currentUser.isSystem`): no HTTP caller of the dev stub can be refused by " +
+    "it; that the route is not anonymous is asserted by `test/macro/tenant-membership.test.ts`",
   contradictoryGates:
     "the surface's own `requires` and a gate its body meets name different roles, so no principal " +
     "passes it and none can seed a ladder; the fixture's own `test e2e` drives the refused arm",

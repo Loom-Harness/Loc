@@ -1,0 +1,40 @@
+// An optional id on a row no aggregate owns (a workflow instance) and on a value
+// object of a record: each link is guarded, and the React project type-checks
+// (LOOM_TS_BUILD).
+system S {
+  subdomain D { context C has handlers {
+    valueObject Link { to: Quote id?  note: string }
+    aggregate Holder is optimisticallyConcurrent, has crud { link: Link }
+    aggregate Quote is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref  operation accept() { emit QuoteAccepted { quote: id } } }
+    aggregate Shipment is optimisticallyConcurrent, has crud { quote: Quote id }
+    event QuoteAccepted { quote: Quote id }
+    workflow Book {
+      quoteId: Quote id
+      shipmentId: Shipment id?
+      other: Quote id?
+      create(e: QuoteAccepted) by e.quote {
+        let s = send Ship { quote: e.quote }
+        shipmentId := s
+      }
+    }
+    command Ship { quote: Quote id }
+    commandHandler ShipHandler(cmd: Ship): Shipment id {
+      let s = Shipment.create(quote: cmd.quote)
+      return s.id
+    }
+  } }
+  api QApi has routes(of: D)
+  ui W has scaffold(subdomains: [D], api: [QApi]) { }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: QApi  port: 3000 }
+  deployable web { platform: web  targets: api  ui: W { QApi: api }  port: 3001  design: shadcn }
+}
+
+language Domain {
+  term Holder { plural: Holders }
+  term Quote { plural: Quotes }
+  term Shipment { plural: Shipments }
+  term Book { plural: Books }
+}

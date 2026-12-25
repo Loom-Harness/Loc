@@ -1,0 +1,170 @@
+// Level rules on data with no tenant (docs/target-language.md section 8,
+// "Authorization"): a system with no `tenancy`, where each buyer sees their own
+// orders.
+//
+//   read(p, X) = Base ∧ Reach ∧ (Floor ∨ Across) ∧ ¬Deny,  with Floor = every row
+//
+//   * `own` is the rows the caller created, `local` every row, and a `where`
+//     narrows either.  A caller no `when` admits reads nothing.
+//   * No `ignoring` drops the rules: there is no tenant in them to drop.
+//   * The system principal reads every row, so a listener loads what another
+//     user wrote.
+//   * A reference to a ruled row resolves among the rows its writer may read.
+//
+// Each storage shape filters somewhere else: a table (`Order`), a document
+// (`Memo`), an event stream (`row-rules-without-tenant-stream`) and the change
+// history (`row-rules-without-tenant-history`).
+//
+// The deployable platform is substituted per leg.
+system RowRulesWithoutTenant {
+  roles { buyer  admin  clerk  guest }
+  user { id: string  role: string }
+
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Order is attributed, optimisticallyConcurrent has crud {
+        note: string
+        open: bool
+        operation settle() { note := "settled" }
+      }
+      aggregate Refund is optimisticallyConcurrent has crud {
+        order: Order id
+        memo: Memo id?
+        operation file() { emit Filed { refund: id, order: order } }
+      }
+      aggregate Memo is attributed, optimisticallyConcurrent has crud { body: string }
+
+      criterion AnyOrder of Order = this.note != ""
+      criterion Known of Refund = exists Order as o where o.id == this.order
+
+      queryHandler OrdersUnfiltered(): Order[] {
+        let xs = Order.all(AnyOrder()) ignoring *
+        return xs
+      }
+      queryHandler KnownRefunds(): Refund[] {
+        let xs = Refund.all(Known())
+        return xs
+      }
+      projection OrderCount { orders: int  from Order as o  select orders = count }
+
+      command CloseByRefund { order: Order id }
+      commandHandler CloseTheOrder(cmd: CloseByRefund): int requires currentUser.isSystem {
+        let o = Order.get(cmd.order)
+        o.settle()
+        return 1
+      }
+      event Filed { refund: Refund id  order: Order id }
+      workflow Settle {
+        refund: Refund id
+        create(e: Filed) by e.refund { send CloseByRefund { order: e.order } }
+      }
+
+      policy {
+        allow own on Order when currentUser.role == buyer
+        allow local on Order when currentUser.role == admin
+        allow local on Order as o when currentUser.role == clerk where o.open
+        allow write own on Order when currentUser.role == buyer
+        allow write local on Order when currentUser.role == admin
+        allow own on Memo when currentUser.role == buyer
+        allow local on Memo when currentUser.role == admin
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/orders/unfiltered" -> Sales.OrdersUnfiltered
+    route GET "/refunds/known" -> Sales.KnownRefunds
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Memo: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "each buyer reads and changes their own orders, an admin every one" against d {
+    as { id: "ann", role: "buyer" }
+    let a = ShopApi.createOrder(note: "ann", open: false)
+    as { id: "bob", role: "buyer" }
+    let b = ShopApi.createOrder(note: "bob", open: false)
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.ordersUnfiltered().length).toBe(1)
+    expect(ShopApi.getOrderCount().orders).toBe(1)
+    expect(ShopApi.getOrderById(id: a.id)).toThrow(404)
+    expect(ShopApi.updateOrder(id: a.id, note: "mine", open: true)).toThrow(404)
+    expect(ShopApi.settleOrder(id: a.id)).toThrow(404)
+    expect(ShopApi.destroyOrder(id: a.id)).toThrow(404)
+    as { id: "ada", role: "admin" }
+    expect(ShopApi.listOrders().total).toBe(2)
+    expect(ShopApi.ordersUnfiltered().length).toBe(2)
+    expect(ShopApi.getOrderCount().orders).toBe(2)
+    ShopApi.settleOrder(id: b.id)
+    expect(ShopApi.getOrderById(id: b.id).note).toBe("settled")
+    as { id: "bob", role: "buyer" }
+    ShopApi.destroyOrder(id: b.id)
+    as { id: "ann", role: "buyer" }
+    expect(ShopApi.getOrderById(id: a.id).note).toBe("ann")
+  }
+
+  test e2e "a `where` narrows a role to some rows, and a write needs a write rule" against d {
+    as { id: "ann", role: "buyer" }
+    let shown = ShopApi.createOrder(note: "open", open: true)
+    let hidden = ShopApi.createOrder(note: "closed", open: false)
+    as { id: "cleo", role: "clerk" }
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.getOrderById(id: shown.id).note).toBe("open")
+    expect(ShopApi.getOrderById(id: hidden.id)).toThrow(404)
+    expect(ShopApi.settleOrder(id: shown.id)).toThrow(404)
+    as { id: "gus", role: "guest" }
+    expect(ShopApi.listOrders().total).toBe(0)
+    expect(ShopApi.ordersUnfiltered().length).toBe(0)
+    expect(ShopApi.getOrderCount().orders).toBe(0)
+    expect(ShopApi.getOrderById(id: shown.id)).toThrow(404)
+  }
+
+  test e2e "and on a document" against d {
+    as { id: "ann", role: "buyer" }
+    let m = ShopApi.createMemo(body: "ann")
+    as { id: "bob", role: "buyer" }
+    ShopApi.createMemo(body: "bob")
+    expect(ShopApi.listMemos().length).toBe(1)
+    expect(ShopApi.getMemoById(id: m.id)).toThrow(404)
+    expect(ShopApi.updateMemo(id: m.id, body: "mine")).toThrow(404)
+    as { id: "ada", role: "admin" }
+    expect(ShopApi.listMemos().length).toBe(2)
+  }
+
+  test e2e "a reference resolves among the rows its writer may read" against d {
+    as { id: "ann", role: "buyer" }
+    let a = ShopApi.createOrder(note: "ann", open: true)
+    let m = ShopApi.createMemo(body: "ann")
+    let r = ShopApi.createRefund(order: a.id, memo: m.id)
+    as { id: "bob", role: "buyer" }
+    expect(ShopApi.createRefund(order: a.id)).toThrow(422)
+    let b = ShopApi.createOrder(note: "bob", open: false)
+    expect(ShopApi.createRefund(order: b.id, memo: m.id)).toThrow(422)
+    expect(ShopApi.knownRefunds().length).toBe(0)
+    as { id: "ann", role: "buyer" }
+    expect(ShopApi.knownRefunds().length).toBe(1)
+  }
+
+  test e2e "a listener reads and changes what another user wrote" against d {
+    as { id: "ann", role: "buyer" }
+    let a = ShopApi.createOrder(note: "open", open: true)
+    let r = ShopApi.createRefund(order: a.id)
+    as { id: "bob", role: "buyer" }
+    ShopApi.fileRefund(id: r.id)
+    as { id: "ann", role: "buyer" }
+    expect(ShopApi.getOrderById(id: a.id).note).toBe("settled")
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Refund { plural: Refunds }
+  term Memo { plural: Memos }
+  term Settle { plural: Settles }
+}

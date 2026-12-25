@@ -7,7 +7,7 @@ system ApiScopeByRoutes {
   subdomain Shop {
     context Sales has handlers {
       error OutOfStock { code: string }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         stock: int
         create(code: string, stock: int) {
@@ -35,12 +35,12 @@ system ApiScopeByRoutes {
   }
   api ShopApi {
     httpStatus OutOfStock -> 409
-    httpStatus CreateItemCommand -> 201
+    httpStatus CreateItem -> 201
     route POST "/reserve/{id}" send Sales.ReserveCommand
-    route POST "/items" send Sales.CreateItemCommand
+    route POST "/items" send Sales.CreateItem
     route GET "/items" -> Sales.ListItems
-    route GET "/items/{id}" send Sales.GetItemByIdQuery
-    route POST "/items/{id}/take" send Sales.TakeItemCommand
+    route GET "/items/{id}" send Sales.GetItemById
+    route POST "/items/{id}/take" send Sales.TakeItem
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
@@ -53,14 +53,14 @@ system ApiScopeByRoutes {
   }
 
   test e2e "an api without from maps its declared error status" against d {
-    let i = api.items.create({ code: "A-1", stock: 2 })
-    let left = api.sales.reserve({ id: i.id, n: 1 })
+    let i = ShopApi.createItem(code: "A-1", stock: 2)
+    let left = ShopApi.reserve(id: i.id, n: 1)
     expect(left.value).toBe(1)
-    expect(api.sales.reserve({ id: i.id, n: 5 })).toThrow(409)
-    expect(api.items.take(i, { n: 5 })).toThrow(409)
-    expect(api.items.take(i, { n: 1 }).value).toBe(0)
-    expect(api.items.getById(i).stock).toBe(0)
-    expect(api.items.all().items.length).toBe(1)
+    expect(ShopApi.reserve(id: i.id, n: 5)).toThrow(409)
+    expect(ShopApi.takeItem(id: i.id, n: 5)).toThrow(409)
+    expect(ShopApi.takeItem(id: i.id, n: 1).value).toBe(0)
+    expect(ShopApi.getItemById(id: i.id).stock).toBe(0)
+    expect(ShopApi.listItems().items.length).toBe(1)
   }
 }
 

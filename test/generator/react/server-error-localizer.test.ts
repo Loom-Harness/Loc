@@ -12,13 +12,19 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
+import { DATABASE_UNAVAILABLE } from "../../../src/ir/plan/database-unavailable.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (pageBody: string) => `
+const SYSTEM = (
+  pageBody: string,
+  scaffold = " has scaffold(subdomains: [Sales], api: [SalesApi])",
+) =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: string
           qty: int
           invariant qtyPositive: qty > 0
@@ -26,8 +32,7 @@ const SYSTEM = (pageBody: string) => `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
-      api Sales: SalesApi
+    ui Web${scaffold} {
       page Home { route: "/" body: ${pageBody} }
     }
     storage primary { type: postgres }
@@ -39,9 +44,9 @@ const SYSTEM = (pageBody: string) => `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web design: mantine targets: api ui: Web { Sales: api } port: 3100 }
+    deployable web { platform: web design: mantine targets: api ui: Web port: 3100 }
   }
-`;
+`);
 
 const fileOf = (files: Map<string, string>, suffix: string): string => {
   const hit = [...files].find(([p]) => p.endsWith(suffix));
@@ -68,6 +73,7 @@ const FR: Record<string, string> = {
   "field.rule": "Valeur invalide",
   "field.min": "Au moins {min}",
   "problem.not-found": "Introuvable",
+  "problem.unavailable": "Indisponible, réessayez",
   "Sales.Order.rule.qtyPositive": "Quantité {qty} refusée",
 };
 const frT = (key: string, d: string, v?: Record<string, unknown>) =>
@@ -177,12 +183,27 @@ describe("React — server errors are localized by code", () => {
     expect(set["root.submit"]?.message).toBe("Introuvable");
   });
 
+  it("words a server that cannot answer now, whether it or a proxy says so", async () => {
+    const files = await generateSystemFiles(SYSTEM(`Heading { "Storefront" }`));
+    const { applyServerErrors } = load(
+      fileOf(files, "web/src/lib/apply-server-errors.ts"),
+      frT,
+    ) as { applyServerErrors: (a: unknown) => { kind: string } };
+    for (const body of [{ code: "problem.unavailable", detail: "away" }, undefined]) {
+      let shown = "";
+      const setError = (_name: string, e: { message: string }) => {
+        shown = e.message;
+      };
+      applyServerErrors({ error: { status: 503, body }, setError, fieldMap: {} });
+      expect(shown).toBe("Indisponible, réessayez");
+    }
+    const catalog = JSON.parse(fileOf(files, "web/src/locales/en.json")) as Record<string, string>;
+    expect(catalog["problem.unavailable"]).toBe(DATABASE_UNAVAILABLE.detail);
+  });
+
   it("an app without a catalog shows the English the server sent", async () => {
     // No scaffold and no authored string: nothing turns i18n on.
-    const plain = SYSTEM(`Stack { }`).replace(
-      " has scaffold(subdomains: [Sales], api: [SalesApi])",
-      "",
-    );
+    const plain = SYSTEM(`Stack { }`, "");
     const files = await generateSystemFiles(plain);
     expect([...files.keys()].some((p) => p.endsWith("src/i18n.ts"))).toBe(false);
     const source = fileOf(files, "web/src/lib/apply-server-errors.ts");
@@ -222,7 +243,7 @@ describe("React — server errors are localized by code", () => {
       fieldErrorText({
         type: "custom",
         message: "Qty positive",
-        loomCode: "Sales.Order.rule.qtyPositive",
+        messageCode: "Sales.Order.rule.qtyPositive",
       }),
     ).toBe("Quantité {qty} refusée");
     // A declared field limit: the resolver kept its code AND its bound.
@@ -230,8 +251,8 @@ describe("React — server errors are localized by code", () => {
       fieldErrorText({
         type: "custom",
         message: "Qty must be at least 1",
-        loomCode: "field.min",
-        loomValues: { min: 1 },
+        messageCode: "field.min",
+        messageValues: { min: 1 },
       }),
     ).toBe("Au moins 1");
     // A zod issue with no Loom code is an unnamed rule.
@@ -249,7 +270,7 @@ describe("React — server errors are localized by code", () => {
       expect(s, path).toMatch(/import \{ zodResolver \} from "(\.\.\/)+lib\/zod-resolver";/);
     }
     const resolver = fileOf(files, "web/src/lib/zod-resolver.ts");
-    expect(resolver).toContain("node.loomCode = code;");
-    expect(resolver).toContain("node.loomValues = issue.params.values;");
+    expect(resolver).toContain("node.messageCode = code;");
+    expect(resolver).toContain("node.messageValues = issue.params.values;");
   });
 });

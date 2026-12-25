@@ -9,8 +9,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   system S {
-    subdomain D { context C {
-      aggregate Order has crud { total: int }
+    subdomain D { context C has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { total: int }
       criterion OrdersByMin(m: int) of Order = this.total > m
       queryHandler ListByMin(m: int): Order[] {
         let r = Order.all(OrdersByMin(m))
@@ -42,13 +42,15 @@ describe("repository ports (audit S7)", () => {
     expect(port).toBeDefined();
     expect(port).toContain("export interface OrderRepositoryPort {");
     // The full domain-facing surface (CRUD + each criterion read), in domain terms.
-    expect(port).toContain("findById(id: Ids.OrderId): Promise<Order | null>;");
-    expect(port).toContain("getById(id: Ids.OrderId): Promise<Order>;");
-    expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<Order[]>;");
-    expect(port).toContain("save(aggregate: Order, expectedVersion?: number): Promise<void>;");
+    expect(port).toContain("findById(id: Ids.OrderId): Promise<StoredOrder | null>;");
+    expect(port).toContain("getById(id: Ids.OrderId): Promise<StoredOrder>;");
+    expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<StoredOrder[]>;");
+    expect(port).toContain(
+      "save(row: Order | ChangedOrder, expectedVersion?: number): Promise<void>;",
+    );
     expect(port).toContain("delete(id: Ids.OrderId, expectedVersion?: number): Promise<void>;");
     expect(port).toContain(
-      "runFindAllByOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<Order[]>;",
+      "findOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>;",
     );
   });
 

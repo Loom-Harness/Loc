@@ -21,7 +21,7 @@ import { buildLoomModel, buildLoomModelUnchecked, enrichedContexts } from "../_h
 
 const SRC = `
   system S { subdomain M { context C {
-    aggregate Product is softDeletable has crud {
+    aggregate Product is softDeletable, optimisticallyConcurrent has crud {
       sku: string  region: string  price: int
       operation reprice(to: int) { price := to }
     }

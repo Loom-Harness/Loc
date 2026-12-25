@@ -30,7 +30,7 @@ const SRC = (
     user { id: guid  role: string }
     subdomain Sales {
       context Shop has handlers {
-        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crud"} { code: string }
+        aggregate Order ${opts.audited ? "is changeAudited " : ""}${opts.orderWith ?? "has crud"} { code: string }
         aggregate Note has crud { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
@@ -230,13 +230,17 @@ describe("handler read gates — emitted handlers", () => {
     it(`${platform}: the routed handler answers the gate's 403`, async () => {
       const files = await generateSystemFiles(SRC(platform));
       const hit = [...files.values()].filter(
-        (c) => /Forbidden: read Order requires/.test(c) && /run_?find_?all_?by/i.test(c),
+        (c) =>
+          /Forbidden: read Order requires/.test(c) &&
+          /(?:run_?find_?all_?by|\.findByCode(?:Async)?\(|\.find_(?:order_)?by_code\()/i.test(c),
       );
       expect(hit.length, "gate rendered in a file that holds the handler's read").toBe(1);
       const text = hit[0] as string;
       const gateAt = text.search(/Forbidden: read Order requires/);
       expect(
-        text.slice(gateAt).search(/run_?find_?all_?by/i),
+        text
+          .slice(gateAt)
+          .search(/run_?find_?all_?by|\.findByCode(?:Async)?\(|\.find_(?:order_)?by_code\(/i),
         "read after the gate",
       ).toBeGreaterThan(0);
     });
@@ -247,4 +251,82 @@ describe("handler read gates — emitted handlers", () => {
       expect(hits).toHaveLength(0);
     });
   }
+});
+
+describe("handler read gates — reads through a domain service", () => {
+  // The IR tier, because a reading service that calls another reading service
+  // has no runtime to boot, and the returned expression is no statement.
+  const SERVICES = `
+        domainService Codes {
+          operation isFree(code: string): bool { return Order.find(ByCode(code)) == null }
+        }
+        domainService Desk {
+          operation mayOpen(code: string): bool { return Codes.isFree(code) }
+        }`;
+  const gatesOf = (h: { statements: { kind: string }[] } | undefined) =>
+    h?.statements.filter((s) => s.kind === "requires").length;
+
+  it("follows a service call in the returned expression, through a second service", async () => {
+    const { ctx } = await ctxIR(
+      SRC("node", {
+        extra: `${SERVICES}
+        queryHandler MayOpen(code: string): bool { return Desk.mayOpen(code) }`,
+      }),
+    );
+    expect(gatesOf(ctx.queryHandlers?.find((q) => q.name === "MayOpen"))).toBe(1);
+  });
+
+  it("gates a one-action write whose argument reads through a service", async () => {
+    const { ctx } = await ctxIR(
+      SRC("node", {
+        extra: `aggregate Ticket has crud {
+          free: bool
+          operation mark(free: bool) { free := free }
+        }
+        ${SERVICES}
+        commandHandler MarkTicket(ticketId: Ticket id, code: string) {
+          let t = Ticket.get(ticketId)
+          t.mark(Codes.isFree(code))
+        }`,
+      }),
+    );
+    expect(gatesOf(ctx.commandHandlers?.find((c) => c.name === "MarkTicket"))).toBe(1);
+  });
+
+  it("gates a command-triggered workflow create whose precondition calls a service", async () => {
+    const { ctx } = await ctxIR(
+      SRC("node", {
+        extra: `${SERVICES}
+        workflow openNote {
+          create(code: string) {
+            precondition Codes.isFree(code)
+            let n = Note.create(text: code)
+          }
+        }`,
+      }),
+    );
+    const create = ctx.workflows.find((w) => w.name === "openNote")?.creates[0];
+    expect(create?.statements[0]).toMatchObject({ kind: "requires", readGateOf: "Order" });
+  });
+});
+
+describe("handler read gates — a domain service reading an abstract base", () => {
+  it("takes each subtype's list gate", async () => {
+    const { ctx } = await ctxIR(
+      SRC("node", {
+        extra: `abstract aggregate Vehicle { plate: string }
+        aggregate Car extends Vehicle { doors: int }
+        policy { read Car requires currentUser.role == clerk }
+        criterion ByPlate(plate: string) of Vehicle = this.plate == plate
+        domainService Fleet {
+          operation isFree(plate: string): bool { return Vehicle.find(ByPlate(plate)) == null }
+        }
+        queryHandler PlateFree(plate: string): bool { return Fleet.isFree(plate) }`,
+      }),
+    );
+    const gates = ctx.queryHandlers
+      ?.find((q) => q.name === "PlateFree")
+      ?.statements.filter((s) => s.kind === "requires");
+    expect(gates).toMatchObject([{ readGateOf: "Car" }]);
+  });
 });

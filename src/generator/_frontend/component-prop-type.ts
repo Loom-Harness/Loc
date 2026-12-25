@@ -26,6 +26,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { BoundedContextIR, ParamIR, TypeIR, ValueObjectIR } from "../../ir/types/loom-ir.js";
 import { lowerFirst } from "../../util/naming.js";
+import { clientTypeTs } from "./client-type.js";
 
 /** The TS spelling of the `File` primitive's wire shape.
  *
@@ -104,7 +105,7 @@ function propTypeFloor(what: string): Error {
  * Map a Loom type to its component-prop TS spelling — the wire DTO for an
  * aggregate param (recorded into `dtoImports` so the caller can emit the
  * `import type` line), primitives / ids / enums to their TS equivalents.
- * Mirrors `_frontend/extern-functions.ts`'s `wireTsType`.
+ * The spellings are `client-type.ts`'s, shared with extern signatures.
  *
  * Throws on a type with no meaningful prop spelling rather than silently
  * emitting `string` — a prop the frontend cannot type is a generation-time
@@ -119,72 +120,29 @@ export function componentPropTsType(
    *  so a caller with no VO in reach (a route-param list) need not build one;
    *  an absent entry is an emit-time floor, not a silent `unknown`. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
+  /** See `ClientTypeContext.absent`. */
+  absent?: string,
 ): string {
-  switch (t.kind) {
-    case "primitive":
-      switch (t.name) {
-        case "int":
-        case "long":
-        case "decimal":
-          return "number";
-        case "bool":
-          return "boolean";
-        case "string":
-        case "date":
-        case "datetime":
-        case "guid":
-          return "string";
-        case "json":
-          return "unknown";
-        // `money` is the ONE primitive whose wire form and its in-memory form
-        // differ: a decimal STRING on the wire, re-parsed by `moneySchema` into
-        // a decimal.js `Decimal`.  A prop carries the parsed value (that is
-        // what `<Agg>Response["price"]` is after `z.infer`), so the prop type is
-        // `Decimal` and the file needs decimal.js in scope — requested through
-        // the SAME channel the shells already use for a money `state {}` field,
-        // a default import, so the two cannot both bind the name.
-        case "money":
-          dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
-          return "Decimal";
-        case "File":
-          return FILE_REF_TS;
-        default:
-          throw propTypeFloor(`primitive '${t.name}'`);
-      }
-    case "entity":
-      if (aggregatesByName.has(t.name)) {
-        dtoImports.set(`${t.name}Response`, `../api/${lowerFirst(t.name)}`);
-        return `${t.name}Response`;
-      }
-      return "unknown";
-    case "id":
-      return "string";
-    case "enum":
-      return "string";
-    // A value object has a wire DTO — but its emitted `<VO>Schema` lives inside
-    // the api module of whichever AGGREGATE happens to use it (`api/product.ts`
-    // for a `Money` reached through `Product.price`), and a VO no aggregate uses
-    // has no emitted schema at all.  So there is no import path a prop can name.
-    // Spell it STRUCTURALLY instead, from the same `vo.fields` list the schema
-    // is built from: TypeScript is structural, so the result is assignable from
-    // `z.infer<typeof MoneySchema>` in both directions and needs no emission
-    // home of its own.
-    case "valueobject": {
-      const vo = valueObjects.get(t.name);
-      if (!vo) throw propTypeFloor(`value object '${t.name}'`);
-      const fields = vo.fields.map(
-        (f) =>
-          `${f.name}: ${componentPropTsType(f.type, aggregatesByName, dtoImports, valueObjects)}`,
-      );
-      return fields.length > 0 ? `{ ${fields.join("; ")} }` : "Record<string, never>";
-    }
-    case "array":
-      return `${componentPropTsType(t.element, aggregatesByName, dtoImports, valueObjects)}[]`;
-    case "optional":
-      return `${componentPropTsType(t.inner, aggregatesByName, dtoImports, valueObjects)} | undefined`;
-    default:
-      throw propTypeFloor(`type kind '${t.kind}'`);
-  }
+  return clientTypeTs(t, {
+    entity: (name) => {
+      if (!aggregatesByName.has(name)) return "unknown";
+      dtoImports.set(`${name}Response`, `../api/${lowerFirst(name)}`);
+      return `${name}Response`;
+    },
+    // `money` is the ONE primitive whose wire form and its in-memory form
+    // differ: a decimal STRING on the wire, re-parsed by `moneySchema` into a
+    // decimal.js `Decimal`.  A prop carries the parsed value, so the file needs
+    // decimal.js in scope — requested through the SAME channel the shells use
+    // for a money `state {}` field, so the two cannot both bind the name.
+    money: () => {
+      dtoImports.set(MONEY_IMPORT_SENTINEL, MONEY_IMPORT_SENTINEL);
+      return "Decimal";
+    },
+    fields: (name) => valueObjects.get(name)?.fields,
+    floor: propTypeFloor,
+    file: FILE_REF_TS,
+    ...(absent === undefined ? {} : { absent }),
+  });
 }
 
 /** Key a prop-type walk writes into `dtoImports` when it spelled a `Decimal`.

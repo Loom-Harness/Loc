@@ -1,0 +1,96 @@
+// A folded row belongs to the tenant its event was raised in, and is read in the
+// tenant the request operates in (docs/tenancy.md → "currentTenant").
+//
+// The deployable reads the tenant from the token's claim, so a caller has a home
+// tenant, and `in { tenant: globex }` switches it to another tenant it is a member of.
+// Ann's home is acme and she is a member of both: what she views in globex folds
+// into globex's row, and she reads globex's rows there, never acme's.  A plan is
+// shared data, so both tenants fold the same key.
+system FoldOperatingTenant {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    permissions { membersManage }
+    sensitivity { pii }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
+        name: string
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Plans has handlers {
+      // Shared data: every tenant sees the same rows, so one id is a key in each.
+      aggregate Plan is optimisticallyConcurrent {
+        code: string
+        create(code: string) { code := code }
+        operation view() { emit PlanViewed { plan: this.id } }
+      }
+      event PlanViewed is tenantOwned { plan: Plan id }
+      projection PlanViews keyed by plan {
+        plan: Plan id
+        times: int
+        on(e: PlanViewed) { times := times + 1 }
+      }
+    }
+    context People has handlers, multitenancy {
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is optimisticallyConcurrent { }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: "admin", name: "Ann", status: "active" }
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource plansState { for: Plans, kind: state, use: primary }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Plans, People]
+    dataSources: [directoryState, plansState, state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a fold's row is written and read in the tenant the caller works in" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    // The other tenant the caller may switch to, found by name.
+    expect(PeopleApi.searchOrgs(q: "glo").total).toBe(1)
+
+    let basic = PeopleApi.createPlan(code: "basic")
+    PeopleApi.viewPlan(id: basic.id)
+    PeopleApi.viewPlan(id: basic.id)
+    expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
+
+    in { tenant: globex }
+    expect(PeopleApi.listPlanViews().items.length).toBe(0)
+    expect(PeopleApi.getPlanViews(key: basic.id)).toThrow(404)
+    PeopleApi.viewPlan(id: basic.id)
+    expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(1)
+    expect(PeopleApi.listPlanViews().items.length).toBe(1)
+
+    in { tenant: acme }
+    expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
+    expect(PeopleApi.listPlanViews().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Plan { plural: Plans }
+  term PlanViews { plural: PlanViewses }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

@@ -1,0 +1,4 @@
+{
+  "test/language/typing/cross-file-principal.test.ts#99002659d7 :: nobody-knows": {"n": 1, "why": "a value object declared in the SIBLING file of the two-file project (`Cost { … }`): documents are parsed one at a time, so the cross-file name is unresolved for the pass and lowering alike"},
+  "test/language/typing/cross-file-principal.test.ts#99002659d7 :: unknown{unresolved-name}": {"n": 1, "why": "the same cross-file value-object name, unresolved in a one-file parse"}
+}

@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const sys = (buy: string) => `
 system Demo {
-  subdomain S { context C { aggregate Order has crud { qty: int } } }
+  subdomain S { context C { aggregate Order is optimisticallyConcurrent, has crud { qty: int } } }
   ui Shop {
     store Cart {
       state { count: int }

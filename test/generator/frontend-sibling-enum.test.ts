@@ -13,6 +13,7 @@
 // census in `test/system/enum-pool-census.test.ts` keeps new sites honest.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
@@ -20,24 +21,24 @@ import { withPlurals } from "../_helpers/plurals.js";
  *  rest on the `web` deployable. */
 const src = (ui: string): string => {
   const [, fw, rest] = /^framework: (\w+)(.*)$/.exec(ui)!;
-  return `
+  return bindUiApis(`
 system R {
   subdomain S {
-    context A {
+    context A has handlers {
       published enum Kind { Fire, Theft }
       aggregate Pol has crud { name: string  derived display: string = name }
     }
-    context B {
+    context B has handlers {
       aggregate Clm has crud { kind: A.Kind  title: string  derived display: string = title }
-      command CreateClm { kind: A.Kind  title: string }
-      commandHandler CreateClm(cmd: CreateClm): Clm id {
+      command FileClm { kind: A.Kind  title: string }
+      commandHandler FileClmHandler(cmd: FileClm): Clm id {
         let o = Clm.create(kind: cmd.kind, title: cmd.title)
         return o.id
       }
 
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
-          send CreateClm { kind: kind, title: title }
+          send FileClm { kind: kind, title: title }
         }
       }
     }
@@ -46,10 +47,11 @@ system R {
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
-  deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: SApi }
   deployable web { platform: web ${rest.includes("design:") ? "" : "design: mantine"}${rest}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 };
 
 function bySuffix(files: Map<string, string>, suffix: string): string {
@@ -63,7 +65,7 @@ describe("a sibling-context enum renders as an enum on the frontends", () => {
     const files = await generateSystemFiles(withPlurals(src("framework: react, design: mantine")));
     for (const [page, testId] of [
       ["pages/clms/new.tsx", "clms-new-input-kind"],
-      ["pages/workflows/file_clm.tsx", "workflow-file_clm-input-kind"],
+      ["pages/workflows/file-clm.tsx", "workflow-file_clm-input-kind"],
     ] as const) {
       const tsx = bySuffix(files, page);
       expect(tsx, page).toContain('defaultValues: { kind: "Fire", title: "" }');

@@ -1,4 +1,4 @@
-// Code-layout census: a backend's emitters do not decide where generated code
+// Code-layout census: a live backend's emitters do not decide where generated code
 // lives.  Which context and which part a piece of code belongs to is the plan
 // fact `src/ir/plan/code-layout.ts`; each backend spells that answer in ONE
 // layout module.  A layout folder spelled anywhere else in a backend's
@@ -19,6 +19,7 @@ import * as path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 import { LAYOUT_PINS } from "./code-layout-census.pins.js";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -39,47 +40,7 @@ const BACKEND_LAYOUTS: Readonly<Record<string, BackendLayout>> = {
     layoutModule: "src/generator/typescript/layout.ts",
     folder: /(?:^|\/)(?:domain|db|http|obs|host|platform|kernel)\//g,
   },
-  dotnet: {
-    roots: ["src/generator/dotnet"],
-    layoutModule: "src/generator/dotnet/layout.ts",
-    folder:
-      // `System.Text.Json.Serialization.` is a framework namespace, not a folder.
-      /(?:^|[/.])(?:Domain|Application|Infrastructure|Api|Middleware|Observability|(?<!Json\.)Serialization|Migrations)(?:[/.](?=[A-Z$])|\/)/g,
-  },
-  java: {
-    roots: ["src/generator/java"],
-    layoutModule: "src/generator/java/layout.ts",
-    // A package segment right after a substituted base package, or a path folder.
-    folder:
-      /^\.(?:domain|features|application|api|config|infrastructure|kernel|platform|host|persistence|web|auth|resources)\b|(?:^|\/)(?:domain|features|infrastructure|kernel|platform|host|persistence)\//g,
-  },
-  python: {
-    roots: ["src/generator/python"],
-    layoutModule: "src/generator/python/layout.ts",
-    folder:
-      /(?:^|[\s.])app\.(?:domain|db|http|application|obs|auth|resources|platform|kernel|host)\b|(?:^|\/)app\/(?:domain|db|http|application|obs|auth|resources|platform|kernel|host)\/|from \.{1,2}(?:domain|db|http|application|obs)\b/g,
-  },
-  vanilla: {
-    roots: ["src/generator/elixir"],
-    layoutModule: "src/generator/elixir/layout.ts",
-    // `lib/` of the mix project, not the OS's `/var/lib/apt`.
-    folder:
-      /(?:^|(?<!\/var)\/)lib\/|_web\/(?:api|controllers)\/|Web\.Api\.|\.(?:Events|Workflows|Handlers|Retrievals)\./g,
-  },
 };
-
-function sourceFiles(dir: string): string[] {
-  const abs = path.join(ROOT, dir);
-  if (!fs.existsSync(abs)) return [];
-  const out: string[] = [];
-  for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
-    const rel = `${dir}/${e.name}`;
-    if (e.isDirectory()) out.push(...sourceFiles(rel));
-    else if (e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") && !e.name.endsWith(".d.ts"))
-      out.push(rel);
-  }
-  return out;
-}
 
 /** The text of every string literal and template piece in `rel`. */
 function stringPieces(rel: string): string[] {
@@ -113,7 +74,7 @@ function stringPieces(rel: string): string[] {
 function layoutSpellings(backend: string): Record<string, number> {
   const b = BACKEND_LAYOUTS[backend];
   const counts: Record<string, number> = {};
-  for (const f of b.roots.flatMap(sourceFiles).sort()) {
+  for (const f of b.roots.flatMap(liveSourceFiles).sort()) {
     if (f === b.layoutModule) continue;
     let n = 0;
     for (const piece of stringPieces(f)) n += piece.match(b.folder)?.length ?? 0;
@@ -125,7 +86,7 @@ function layoutSpellings(backend: string): Record<string, number> {
 describe("code-layout census", () => {
   it("reaches every backend's emitters and its folder spellings", () => {
     for (const [backend, b] of Object.entries(BACKEND_LAYOUTS)) {
-      expectReach(`${backend} emitter files`, b.roots.flatMap(sourceFiles).length, 40);
+      expectReach(`${backend} emitter files`, b.roots.flatMap(liveSourceFiles).length, 40);
     }
     expect(fs.existsSync(path.join(ROOT, "src/ir/plan/code-layout.ts"))).toBe(true);
   });

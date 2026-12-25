@@ -6,8 +6,8 @@
 // `{rows.map((r, i) => …)}`, and in expression position that leading `{` opens
 // an OBJECT LITERAL:
 //
-//   { itemAll.data && itemAll.data.items.length > 0 && (
-//     {itemAll.data.items.map((r, rIdx) => ( … ))}     // <-- does not parse
+//   { item.data && item.data.items.length > 0 && (
+//     {item.data.items.map((r, rIdx) => ( … ))}     // <-- does not parse
 //   ) }
 //
 // So `QueryView { of: X.all, data: rows => For { each: rows, r => … } }` — the
@@ -25,11 +25,13 @@
 // `_walker/target.ts`, gated by `test/generator/_walker/for-value-slot.test.ts`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 async function pageFor(framework: string, body: string): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system Demo {
       subdomain S {
         context C has handlers {
@@ -39,15 +41,15 @@ async function pageFor(framework: string, body: string): Promise<string> {
       api Api has routes(of: S)
       ui Web {
         framework: ${framework}
-        api C: Api
         page P1 { route: "/p1" body: ${body} }
       }
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
-  `);
+  `),
+  );
   for (const [path, src] of files) {
     if (!path.startsWith("web/src")) continue;
     if (/p1/.test(path)) return src;
@@ -55,13 +57,13 @@ async function pageFor(framework: string, body: string): Promise<string> {
   throw new Error(`no page emitted for ${framework}`);
 }
 
-const FOR_BODY = `QueryView { of: C.Item.all, data: rows => For { each: rows, r => Text { r.name } } }`;
-const ELEMENT_BODY = `QueryView { of: C.Item.all, data: rows => Text { "ok" } }`;
+const FOR_BODY = `QueryView { of: Api.Item.all, data: rows => For { each: rows, r => Text { r.name } } }`;
+const ELEMENT_BODY = `QueryView { of: Api.Item.all, data: rows => Text { "ok" } }`;
 
 describe("QueryView branch in expression position", () => {
   it("react: a `For` data branch is fragment-wrapped so the page parses", async () => {
     const tsx = await pageFor("react", FOR_BODY);
-    expect(tsx).toContain("<>{itemAll.data.items.map((r, rIdx) => (");
+    expect(tsx).toContain("<>{item.data.items.map((r, rIdx) => (");
     expect(tsx).toContain("))}</>");
     // The bare brace block in expression position is what did not parse:
     // `&& (` on one line followed by a line whose first non-space char is `{`.
@@ -78,13 +80,13 @@ describe("QueryView branch in expression position", () => {
   // The markup-block frameworks never had the defect and must not change.
   it("vue: renders the `For` inside a v-for template, unwrapped", async () => {
     const vue = await pageFor("vue", FOR_BODY);
-    expect(vue).toContain('<template v-for="(r, rIdx) in itemAll.data.items" :key="rIdx">');
+    expect(vue).toContain('<template v-for="(r, rIdx) in item.data.items" :key="rIdx">');
     expect(vue).not.toContain("<>");
   });
 
   it("svelte: renders the `For` as an {#each} block, unwrapped", async () => {
     const sv = await pageFor("svelte", FOR_BODY);
-    expect(sv).toContain("{#each itemAll.data.items as r, rIdx (rIdx)}");
+    expect(sv).toContain("{#each item.data.items as r, rIdx (rIdx)}");
     expect(sv).not.toContain("<>");
   });
 });

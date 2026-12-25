@@ -45,11 +45,14 @@ export * from "../util/row-scope.js";
  *  `pool`) applies, in application order, with the read's `ignoring` clause
  *  applied: the TPH discriminator, then every filter root-most ancestor first.
  *  For a TPH root, `subtypeRestrictions` carries each concrete's own
- *  restrictions, root-hosted and discriminator-guarded. */
+ *  restrictions, root-hosted and discriminator-guarded.
+ *
+ *  `split` (a live backend) gives the tenancy restriction as two, the tenant
+ *  floor and the caller's reach: `ignoring tenantOwned` drops the floor alone. */
 export function rowScopeRestrictions(
   agg: AggregateIR,
   pool: AggPool,
-  opts: { ignoring?: ReadBypass } = {},
+  opts: { ignoring?: ReadBypass; split?: boolean } = {},
 ): ReadScope {
   return readScopeFor(agg, pool, opts);
 }
@@ -87,9 +90,15 @@ export interface WriteGuard {
 
 /** The write-access carve-out on `agg`, or undefined when a write of a row is
  *  scoped exactly as its read. */
-export function rowScopeWriteGuard(agg: AggregateIR): WriteGuard | undefined {
-  const predicate = agg.writeScopeFilter;
-  if (predicate === undefined) return undefined;
+export function rowScopeWriteGuard(
+  agg: AggregateIR,
+  opts: { split?: boolean } = {},
+): WriteGuard | undefined {
+  const stored = agg.writeScopeFilter;
+  if (stored === undefined) return undefined;
+  // `deny` replaces the whole write scope after the rules are composed.
+  const predicate =
+    (opts.split && !isDenyFilter(stored) ? agg.rowScopeSplit?.write : undefined) ?? stored;
   return {
     predicate,
     deniesAll: isDenyFilter(predicate),

@@ -18,7 +18,7 @@ describe("docs/datasources.md", () => {
   it("emits the system name as the H1", async () => {
     const sys = await buildSys(`
       system Acme {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
@@ -33,7 +33,7 @@ describe("docs/datasources.md", () => {
   it("renders a per-deployable table with one row per dataSource", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context Orders { aggregate Order { x: int } } }
+        subdomain M { context Orders has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable api {
@@ -52,7 +52,7 @@ describe("docs/datasources.md", () => {
   it("defaults missing schema to snake(contextName) for relational storage", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context CustomerOrders { aggregate Order { x: int } } }
+        subdomain M { context CustomerOrders has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource s { for: CustomerOrders, kind: state, use: pg }
         deployable api {
@@ -68,7 +68,7 @@ describe("docs/datasources.md", () => {
   it("honors an explicit DSL `schema:` value verbatim", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource s { for: C, kind: state, use: pg, schema: "legacy_app" }
         deployable api {
@@ -84,7 +84,7 @@ describe("docs/datasources.md", () => {
   it("renders 'n/a' for schema when the storage is non-relational (redis)", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         storage r  { type: redis }
         resource cState { for: C, kind: state, use: pg }
@@ -104,8 +104,8 @@ describe("docs/datasources.md", () => {
     const sys = await buildSys(`
       system S {
         subdomain M {
-          context A { aggregate One { x: int } }
-          context B { aggregate Two { y: int } }
+          context A has handlers { aggregate One is optimisticallyConcurrent { x: int } }
+          context B has handlers { aggregate Two is optimisticallyConcurrent { y: int } }
         }
         storage pg { type: postgres }
         resource aState { for: A, kind: state, use: pg }
@@ -124,7 +124,7 @@ describe("docs/datasources.md", () => {
   it("flags a storage with no resource pointing at it as '_unused_'", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         storage unused { type: redis }
         resource s { for: C, kind: state, use: pg }
@@ -140,7 +140,7 @@ describe("docs/datasources.md", () => {
   it("calls out dataSources declared but not listed on any deployable", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource s     { for: C, kind: state, use: pg }
         resource extra { for: C, kind: cache, use: pg }
@@ -157,7 +157,7 @@ describe("docs/datasources.md", () => {
   it("skips frontend-only deployables (no backend, no dataSources)", async () => {
     const sys = await buildSys(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource s { for: C, kind: state, use: pg }
         deployable api {

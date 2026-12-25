@@ -45,7 +45,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             subject: string
             isDeleted: bool
             filter !this.isDeleted
@@ -67,7 +67,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             createdAt: datetime
             subject: string
             stamp onCreate {
@@ -90,7 +90,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
     const handIR = await buildHostedModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             subject: string
             isDeleted: bool internal
             deletedAt: datetime? managed
@@ -102,7 +102,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
     const capIR = await buildHostedModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order is softDeletable {
+          aggregate Order is softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -126,11 +126,11 @@ describe("context-level propagation", () => {
         subdomain M {
           context C {
             filter !this.isDeleted
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
             }
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               isDeleted: bool
             }
@@ -150,7 +150,7 @@ describe("context-level propagation", () => {
         subdomain M {
           context C {
             filter !this.isDeleted
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
               archived: bool
@@ -173,11 +173,11 @@ describe("context-level filter propagation", () => {
         subdomain M {
           context C {
             filter !this.isDeleted
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
             }
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               isDeleted: bool
             }
@@ -191,12 +191,12 @@ describe("context-level filter propagation", () => {
 });
 
 describe("macro-call composition: `*ByDefault` context macros", () => {
-  it("`has softDeleteByDefault` fans state + filter + ops across every aggregate", async () => {
+  it("`has softDelete` fans state + filter + ops across every aggregate", async () => {
     const ir = await buildHostedModel(`
       system Demo {
-        subdomain M { context C has softDeleteByDefault {
-          aggregate Order { subject: string }
-          aggregate Customer { name: string }
+        subdomain M { context C has softDelete {
+          aggregate Order is optimisticallyConcurrent { subject: string }
+          aggregate Customer is optimisticallyConcurrent { name: string }
         }}
       }
     `);
@@ -214,18 +214,18 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     }
   });
 
-  it("`softDeleteByDefault` matches explicit `is softDeletable, has softDelete` per aggregate", async () => {
+  it("`softDelete` matches explicit `is softDeletable, has softDelete` per aggregate", async () => {
     const byDefault = await buildHostedModel(`
       system Demo {
-        subdomain M { context C has softDeleteByDefault {
-          aggregate Order { subject: string }
+        subdomain M { context C has softDelete {
+          aggregate Order is optimisticallyConcurrent { subject: string }
         }}
       }
     `);
     const explicit = await buildHostedModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order is softDeletable has softDelete { subject: string }
+          aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { subject: string }
         }}
       }
     `);
@@ -240,15 +240,15 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     );
   });
 
-  it("context-level `is auditable` fans the capability (fields + stamps) to every aggregate", async () => {
+  it("context-level `is timestamped, attributed` fans the capability (fields + stamps) to every aggregate", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability applied at
     // context scope replaces the former `auditedByDefault` macro.
     const ir = await buildHostedModel(`
       system Demo {
         user { id: string  role: string }
-        subdomain M { context C is auditable {
-          aggregate Order { subject: string }
-          aggregate Customer { name: string }
+        subdomain M { context C is timestamped, attributed {
+          aggregate Order is optimisticallyConcurrent { subject: string }
+          aggregate Customer is optimisticallyConcurrent { name: string }
         }}
       }
     `);

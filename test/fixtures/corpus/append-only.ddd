@@ -11,7 +11,7 @@
 system AppendOnlyLedger {
   subdomain Books {
     context Ledger has handlers {
-      aggregate Entry is appendOnly {
+      aggregate Entry is appendOnly, optimisticallyConcurrent {
         memo: string
         amount: int
         create(memo: string, amount: int) { }
@@ -33,13 +33,13 @@ system AppendOnlyLedger {
   }
 
   test e2e "an append-only row is readable and a hand-written change answers 409" against d {
-    let e = api.entries.create({ memo: "opening", amount: 100 })
-    expect(api.entries.getById(e).memo).toBe("opening")
-    expect(api.entries.getById(e).amount).toBe(100)
+    let e = BooksApi.createEntry(memo: "opening", amount: 100)
+    expect(BooksApi.getEntryById(id: e.id).memo).toBe("opening")
+    expect(BooksApi.getEntryById(id: e.id).amount).toBe(100)
 
-    expect(api.ledger.amend(e, "changed")).toThrow(409)
-    expect(api.entries.getById(e).memo).toBe("opening")
-    expect(api.entries.all().total).toBe(1)
+    expect(BooksApi.amend(entryId: e.id, memo: "changed")).toThrow(409)
+    expect(BooksApi.getEntryById(id: e.id).memo).toBe("opening")
+    expect(BooksApi.listEntries().total).toBe(1)
   }
 }
 

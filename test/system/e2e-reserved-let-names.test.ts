@@ -11,7 +11,7 @@ const SRC = `
 system KwE2e {
   subdomain Work {
     context Tracking has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
       }
@@ -21,7 +21,6 @@ system KwE2e {
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
   ui WebApp has scaffold(subdomains: [Work], api: [TrackingApi]) {
-    api Work: TrackingApi
   }
   deployable d {
     platform: node
@@ -34,15 +33,15 @@ system KwE2e {
     platform: web
     design: mantine
     targets: d
-    ui: WebApp { Work: d }
+    ui: WebApp { TrackingApi: d }
     port: 3000
   }
 
   test e2e "reserved let names" against d {
-    let class = api.tickets.create({ title: "Ship it" })
-    let default = api.tickets.getById(class)
+    let class = TrackingApi.createTicket(title: "Ship it")
+    let default = TrackingApi.getTicketById(id: class.id)
     expect(default.title).toBe("Ship it")
-    let new = api.tickets.all()
+    let new = TrackingApi.listTickets()
     expect(new.items.length).toBe(1)
   }
 
@@ -65,8 +64,8 @@ describe("test e2e let-names that are TS reserved words", () => {
     const files = await generateSystemFiles(SRC);
     const spec = [...files].find(([p]) => p.endsWith("e2e/KwE2e.e2e.test.ts"))?.[1];
     expect(spec, "no api e2e spec emitted").toBeDefined();
-    expect(spec).toContain("const class_ = await __post(");
-    expect(spec).toContain("const default_ = await __get(`${base}/api/tickets/${class_.id}`);");
+    expect(spec).toContain("const class_ = await post(");
+    expect(spec).toContain("const default_ = await get(`${base}/api/tickets/${class_.id}`);");
     expect(spec).toContain("expect(default_.title).toBe(");
     expect(spec).toContain("expect(new_.items.length).toBe(1);");
     // Only the test bodies — the shared wire helpers above them are prose-heavy.
@@ -78,7 +77,7 @@ describe("test e2e let-names that are TS reserved words", () => {
     const files = await generateSystemFiles(SRC);
     const spec = [...files].find(([p]) => p.endsWith("e2e/KwE2e.ui.spec.ts"))?.[1];
     expect(spec, "no ui e2e spec emitted").toBeDefined();
-    expect(spec).toContain("const class_ = await (async () => {");
+    expect(spec).toContain("const class_ = await newTicket.submit();");
     expect(spec).toContain("const default_ = await new TicketDetailPage(page, class_.id).goto();");
     expect(spec).toContain('await expect(default_.field("title")).toHaveText("Ada");');
     // The create-result re-read (`pageHandleExpr`) names the local too.

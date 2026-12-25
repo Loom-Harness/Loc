@@ -1,6 +1,6 @@
-// Naming an org admits nobody, checked on the generated code of
+// Naming a tenant admits nobody, checked on the generated code of
 // `tenant-gate.ddd` in a system with no membership: every route the app mounts
-// answers 403 to a signed-in caller who names an org by `tenant: header` or
+// answers 403 to a signed-in caller who names a tenant by `tenant: header` or
 // `tenant: path`, and answers the caller the registry rung admits.  It reaches
 // the file and event-stream routes, which a `.ddd` `test e2e` cannot.
 //
@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id, role) =>
   Buffer.from(JSON.stringify({ id, tenantId: "none", role })).toString("base64");
 
-/** `method path` of `org` as `who`, the way the deployable takes the org's name. */
+/** `method path` of `tenant` as `who`, the way the deployable takes the tenant's name. */
 function requester(app, source) {
   return (who, org, method, path, { body, form, signal, headers } = {}) => {
     const role = who === "sam" ? "support" : "clerk";
@@ -105,8 +105,8 @@ async function run(mod, source) {
       "GET /api/notes/{id}/history",
       "POST /api/workflows/jot",
       "GET /api/projections/note_touches",
-      "POST /files",
-      "GET /files/{key}",
+      "POST /api/files",
+      "GET /api/files/{key}",
       "GET /api/realtime/events",
       "GET /api/auth/me",
     ]) {
@@ -129,9 +129,9 @@ async function run(mod, source) {
       );
     }
     if (source === "path") {
-      // The header the path rewrite carries the org in is never the client's.
+      // The header the path rewrite carries the tenant in is never the client's.
       const spoofed = await json(
-        await send("ann", undefined, "GET", "/api/notes", { headers: { "x-org-from-path": GLOBEX } }),
+        await send("ann", undefined, "GET", "/api/notes", { headers: { "x-tenant-from-path": GLOBEX } }),
       );
       check("a client cannot send the path's org header itself", spoofed.body?.total === 0, spoofed);
     }
@@ -178,15 +178,17 @@ async function run(mod, source) {
     check("the admitted caller starts a workflow", jot.status >= 200 && jot.status < 300, jot.status);
     const form = new FormData();
     form.set("file", new File(["bytes"], "a.txt", { type: "text/plain" }));
-    const up = await json(await send("sam", GLOBEX, "POST", "/files", { form }));
+    const up = await json(await send("sam", GLOBEX, "POST", "/api/files", { form }));
     check("the admitted caller uploads a file", up.status === 201, up);
-    const down = await send("sam", GLOBEX, "GET", up.body?.url ?? "/files/none");
+    // The address names the tenant itself, under `path` as its first segment.
+    const at = source === "path" ? undefined : GLOBEX;
+    const down = await send("sam", at, "GET", up.body?.url ?? "/api/files/none");
     check(
       "the admitted caller downloads it",
       down.status === 200 && (await down.text()) === "bytes",
       down.status,
     );
-    const stranger = await send("ann", GLOBEX, "GET", up.body?.url ?? "/files/none");
+    const stranger = await send("ann", at, "GET", up.body?.url ?? "/api/files/none");
     check("a caller who only names the org does not", stranger.status === 403, stranger.status);
     void reader.cancel().catch(() => undefined);
   } catch (err) {
@@ -199,16 +201,20 @@ async function run(mod, source) {
   return checks;
 }
 
-/** Generate the model once per `tenant:` source, bundle, run; returns the checks. */
-export async function runTenantGateChecks() {
+/** The checks of `tenant-gate.ddd`. */
+export const runTenantGateChecks = () => runPerTenantSource("tenant-gate", SOURCES, run);
+
+/** Generate `<name>.ddd` once per `tenant:` source, bundle, `run` it; returns the
+ *  checks. */
+export async function runPerTenantSource(name, sources, run) {
   const checks = [];
-  const model = readFileSync(join(HERE, "tenant-gate.ddd"), "utf8");
-  if (!model.includes(SOURCES.header)) throw new Error("tenant-gate.ddd has no header source");
+  const model = readFileSync(join(HERE, `${name}.ddd`), "utf8");
+  if (!model.includes(SOURCES.header)) throw new Error(`${name}.ddd has no header source`);
   process.env.LOG_LEVEL ??= "silent";
   process.env.DEV_AUTH = "1";
-  for (const [source, clause] of Object.entries(SOURCES)) {
-    const genDir = mkdtempSync(join(tmpdir(), `loom-tenant-gate-${source}-`));
-    const workDir = join(HERE, ".work", `tenant-gate-${source}`);
+  for (const [source, clause] of Object.entries(sources)) {
+    const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-${source}-`));
+    const workDir = join(HERE, ".work", `${name}-${source}`);
     mkdirSync(workDir, { recursive: true });
     const before = process.env.BOOKS_FILES_DIR;
     process.env.BOOKS_FILES_DIR = join(genDir, "files");

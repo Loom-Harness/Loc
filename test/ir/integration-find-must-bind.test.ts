@@ -23,7 +23,7 @@ async function codesFor(src: string): Promise<string[]> {
 
 const wrap = (body: string): string => `
   system S { subdomain M { context C {
-    aggregate Order { code: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
     test "t" { ${body} }
   } } }
 

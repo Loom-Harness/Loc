@@ -1,0 +1,88 @@
+// An event's `internal` and `secret` fields in a dead letter
+// (docs/language-reference/03-domain-modeling.md → "What `internal` and
+// `secret` promise"): its `payload` is the stored event, shown to whoever may
+// read `DeadLetter`, without them.  The stored row keeps them: `retry` delivers
+// the event whole, and its reaction reads both.
+system HiddenDeadLetter {
+  roles { operator }
+  user { id: string  role: string }
+  subdomain Ops {
+    context Halls has handlers {
+      event Rung { note: Note id, text: string, tone: string secret, volume: int internal }
+      channel Bells { carries: Rung  delivery: queue  retention: work }
+      aggregate Note has crud {
+        text: string
+        heard: int = 0
+        operation hear(volume: int) { heard := heard + volume }
+        operation ring(tone: string) { emit Rung { note: id, text: text, tone: tone, volume: 3 } }
+      }
+      command Answer { note: Note id, volume: int }
+      commandHandler AnswerHandler(cmd: Answer) { let n = Note.get(cmd.note)  n.hear(cmd.volume) }
+      workflow Bell {
+        noteId: Note id
+        create(e: Rung) by e.note {
+          precondition e.tone == "t-hidden"
+          send Answer { note: e.note, volume: e.volume }
+        }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == operator
+        write DeadLetter requires currentUser.role == operator
+      }
+      commandHandler Redrive(id: DeadLetter id) {
+        let r = DeadLetter.get(id)
+        r.retry()
+      }
+      queryHandler Stuck(): DeadLetter paged {
+        let r = DeadLetter.all()
+        return r
+      }
+    }
+  }
+  api HallsApi has routes(of: Ops) {
+    route GET "/stuck" -> Halls.Stuck
+    route POST "/redrive/{id}" -> Halls.Redrive
+  }
+  storage pg { type: postgres }
+  resource hallsState { for: Halls, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Halls]
+    dataSources: [hallsState]
+    serves: HallsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a dead letter shows its event without the hidden fields" against d {
+    as { id: "o", role: "operator" }
+    let note = HallsApi.createNote(text: "hall")
+    fail send Answer
+    HallsApi.ringNote(id: note.id, tone: "t-hidden")
+    expect(settle).toPark()
+    expect(HallsApi.stuck().items.first().type).toBe("Rung")
+
+    // The row's own reads and writes are untouched by the parked reaction.
+    expect(HallsApi.listBellInstances().items.count()).toBe(0)
+    expect(HallsApi.getBellInstance(id: note.id)).toThrow(404)
+    expect(HallsApi.getNoteById(id: note.id).heard).toBe(0)
+  }
+
+  test e2e "a redriven dead letter reaches its reaction with both fields" against d {
+    as { id: "o", role: "operator" }
+    HallsApi.redrive(id: HallsApi.stuck().items.first().id)
+    settle
+    expect(HallsApi.stuck().total).toBe(0)
+    let note = HallsApi.listNotes().items.first()
+    // The reaction compared the secret and passed on the internal volume.
+    expect(note.heard).toBe(3)
+    HallsApi.hearNote(id: note.id, volume: 1)
+    HallsApi.updateNote(id: note.id, text: "stairs")
+    expect(HallsApi.getNoteById(id: note.id).text).toBe("stairs")
+    HallsApi.destroyNote(id: note.id)
+  }
+}
+
+language Domain {
+  term Note { plural: Notes }
+}

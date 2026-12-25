@@ -1,0 +1,7 @@
+projection-join-chain.ddd d/orders-api/order.routes.ts repository orders/order.repository
+projection-join-chain.ddd d/orders-api/person.routes.ts repository orders/person.repository
+projection-join-chain.ddd d/orders-api/region.routes.ts repository orders/region.repository
+projection-join-chain.ddd d/orders-api/routes.ts host-schema host/schema
+projection-join-chain.ddd d/orders-api/routes.ts repository orders/order.repository
+projection-join-chain.ddd d/orders-api/routes.ts repository orders/person.repository
+projection-join-chain.ddd d/orders-api/routes.ts repository orders/region.repository

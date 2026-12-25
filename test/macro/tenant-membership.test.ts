@@ -8,11 +8,17 @@
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
+import { anonymousRoutes, entrySurface } from "../../src/ir/plan/entry-surface.js";
+import type { BoundedContextIR, SystemIR } from "../../src/ir/types/loom-ir.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { type Aggregate, isAggregate, isBoundedContext } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 /** A system whose context holds `body`; with `entry`, the tenancy block binds
  *  `membership using Member(<entry>)`. */
@@ -38,23 +44,27 @@ const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 const HAND = `
       ${READER}
       enum MemberStatus { invited active left revoked erased }
-      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
+      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii) of member  role: string }
       aggregate Member is tenantOwned {
         user: string?
         role: string
-        name: string sensitive(pii) = "" mask unless MemberProfileReader()
-        email: string? sensitive(pii) mask unless MemberProfileReader()
+        name: string sensitive(pii) of this = "" mask unless MemberProfileReader()
+        email: string? sensitive(pii) of this mask unless MemberProfileReader()
         invitedAt: datetime? managed = now()
-        derived org: string = tenantId
+        derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
+        stamp onCreate { invitedAt := now() }
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
-          precondition email != null
+          precondition emailMustBeGiven: email != null && email.matches("\\\\S")
+          precondition emailMustBeAnAddress: email == null || currentUser.isSystem || email.matches("^[^@\\\\s]+@[^@\\\\s]+$")
+          precondition roleMustBeDeclared: role.matches("^(admin)$")
           email := email
           role := role
           emit MemberInvited { member: id, email: email ?? "", role: role }
         }
         operation changeRole(role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition status == MemberStatus.active || status == MemberStatus.invited
+          precondition newRoleMustBeDeclared: role.matches("^(admin)$")
           role := role
         }
         operation revoke() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
@@ -65,7 +75,7 @@ const HAND = `
           precondition status == MemberStatus.active
           status := MemberStatus.left
         }
-        operation erase() {
+        operation erase() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           name := ""
           email := null
           status := MemberStatus.erased
@@ -80,31 +90,31 @@ const HAND = `
       event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
-      projection MyOrg {
-        org: Org id
+      projection MyOrg requires !currentUser.isSystem {
+        tenant: Org id
         name: string?
         role: string
         from Member as m
         where m.user == currentUser.id && m.status == active
         ignoring tenantOwned
         join Org as o on m.tenantId
-        select org = m.tenantId, name = o.name, role = m.role
+        select tenant = m.tenantId, name = o.name, role = m.role
       }
-      queryHandler MyMemberships(): MyOrg[] {
-        let r = MyOrg.all()
-        return r
+      queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem {
+        let result = MyOrg.all()
+        return result
       }
       command MemberEraseOne { member: Member id }
       commandHandler MemberEraseOneHandler(cmd: MemberEraseOne) {
         let m = Member.get(cmd.member)
         m.erase()
       }
-      workflow MemberEraseEverywhere {
+      workflow MemberEraseEverywhere requires false {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            with organizationContext.org = m.tenantId { send MemberEraseOne { member: m.id } }
+            with currentTenant = m.tenantId { send MemberEraseOne { member: m.id } }
           }
         }
       }`;
@@ -130,7 +140,8 @@ async function declarations(source: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const m of ctx.members) {
     const name = (m as { name?: string }).name;
-    if (name !== undefined) out.set(`${m.$type} ${name}`, printStructural(m));
+    if (name !== undefined && !SYNTHETIC_NODES.has(m.$type))
+      out.set(`${m.$type} ${name}`, printStructural(m));
   }
   return out;
 }
@@ -301,5 +312,98 @@ context C {
       system("aggregate Member is tenantOwned { }", "manage: membersManage"),
     );
     expect(decls.get("Aggregate Member")).toContain("mask unless false");
+  });
+});
+
+/** A `membership using` system under `enforcement: denyByDefault`: the author
+ *  writes an empty `Member`, the read policy of their own two aggregates, and
+ *  nothing for what the entry generates. */
+const DENY_BY_DEFAULT = `
+system Mem {
+  auth { provider: keycloak  enforcement: denyByDefault  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
+  roles { admin grants [membersManage] owner grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: owner) }
+    sensitivity { pii }
+    permissions { membersManage }
+    context People has handlers {
+      aggregate Org { name: string }
+      aggregate Member is tenantOwned { }
+      policy {
+        read Org requires !currentUser.isSystem
+        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+      }
+    }
+  }
+  api MemApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d { platform: node  contexts: [People]  dataSources: [state]  serves: MemApi  port: 4000  auth: required  tenant: user.tenantId }
+}`;
+
+describe("`membership using` under denyByDefault", () => {
+  it("compiles: every member it generates carries its gate", async () => {
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT));
+    const diags = validateLoomModel(loom);
+    expect(diags.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+    // The erasure request's reads stay refused until a `policy` line opens them.
+    expect(
+      diags.filter((d) => d.source?.startsWith("People/MemberErasure")).map((d) => d.code),
+    ).toEqual(["loom.default-deny-by-id-ungated", "loom.default-deny-list-ungated"]);
+  });
+
+  // The job runs as the system principal, so a gate that refuses it would leave
+  // the person's rows in place with nothing but a log line.
+  it.each([
+    ["a read gate", "read Member requires currentUser.isSystem || ", "read Member requires "],
+    [
+      "an authored erase()",
+      "aggregate Member is tenantOwned { }",
+      "aggregate Member is tenantOwned { operation erase() requires currentUser.role == owner { status := MemberStatus.erased } }",
+    ],
+  ])("refuses %s that stops the erase-everywhere job", async (_name, from, to) => {
+    expect(DENY_BY_DEFAULT).toContain(from);
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT.replace(from, to)));
+    const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
+    expect(errors.map((d) => [d.code, d.source])).toEqual([
+      ["loom.tenant-membership-erase-gate", "People/MemberEraseEverywhere"],
+    ]);
+  });
+
+  it("answers the own-memberships feed and the registry search to signed-in callers only", async () => {
+    const loom = await buildLoomModel(withPlurals(DENY_BY_DEFAULT));
+    const sys = theSystem(loom) as SystemIR;
+    const contexts: BoundedContextIR[] = sys.subdomains.flatMap((s) => s.contexts);
+    const surface = entrySurface({ deployable: sys.deployables[0]!, contexts, sys });
+    const paths = surface.entries.flatMap((e) =>
+      e.trigger.via === "http" ? [e.trigger.path] : [],
+    );
+    expect(paths).toEqual(expect.arrayContaining(["/api/me/memberships", "/api/orgs/search"]));
+    expect(anonymousRoutes(surface).filter((r) => /member|org/i.test(r))).toEqual([]);
+  });
+});
+
+describe("an authored unnamed `create` on the member aggregate", () => {
+  const authored = `aggregate Member is tenantOwned {
+    create(email: string?, role: string) requires currentUser.isSystem { email := email  role := role }
+  }`;
+
+  it("replaces the generated invite", async () => {
+    const decls = await declarations(system(authored, "manage: membersManage"));
+    const member = decls.get("Aggregate Member")!;
+    expect(member.match(/create\(/g)).toHaveLength(1);
+    expect(member).toContain("requires currentUser.isSystem {");
+    expect(member).not.toContain("emit MemberInvited");
+  });
+
+  it("does not let a second macro's `create` drop the invite", async () => {
+    const { diagnostics } = await parseString(
+      withPlurals(system("aggregate Member is tenantOwned has crud { }", "manage: membersManage")),
+      { validate: true },
+    );
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toContainEqual(
+      expect.stringContaining("more than one canonical"),
+    );
   });
 });

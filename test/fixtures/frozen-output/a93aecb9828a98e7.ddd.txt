@@ -1,7 +1,7 @@
 system HostilePage {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         stock: int
       }
@@ -9,7 +9,6 @@ system HostilePage {
   }
   api CatalogApi has routes(of: Catalog)
   ui Admin {
-    api Catalog: CatalogApi
     page Home {
       route: "/"
       state {
@@ -30,7 +29,7 @@ system HostilePage {
     contexts: [Catalog]
     dataSources: [catalogState]
     serves: CatalogApi
-    ui: Admin { Catalog: d }
+    ui: Admin
     port: 4000
   }
 }

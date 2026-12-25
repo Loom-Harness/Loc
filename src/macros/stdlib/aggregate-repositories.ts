@@ -25,6 +25,7 @@ import {
   isTestBlock,
   type Model,
 } from "../../language/generated/ast.js";
+import { localDeclarations } from "../../language/local-decl.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
 import { repositoryName } from "../../util/naming.js";
 import { CONTRACT_VERBS } from "../../util/repository-contract.js";
@@ -36,11 +37,19 @@ const BUILTIN_REPOSITORY: ReadonlyMap<string, string> = new Map(
 );
 
 /** The aggregates of `ctx` that are read through a repository: every concrete
- *  aggregate, and every abstract base some concrete aggregate extends (its
- *  reads answer the subtypes' rows). */
+ *  aggregate, and every abstract base some concrete aggregate extends, at
+ *  any depth (its reads answer the subtypes' rows). */
 function readable(ctx: BoundedContext): Aggregate[] {
   const all = (ctx.members ?? []).filter(isAggregate);
-  const extended = new Set(all.filter((a) => !a.isAbstract).map((a) => a.superType?.$refText));
+  const byName = new Map(all.map((a) => [a.name, a]));
+  const extended = new Set<string>();
+  for (const concrete of all.filter((a) => !a.isAbstract)) {
+    let base = concrete.superType?.$refText;
+    while (base && !extended.has(base)) {
+      extended.add(base);
+      base = byName.get(base)?.superType?.$refText;
+    }
+  }
   return all.filter((a) => !a.isAbstract || extended.has(a.name));
 }
 
@@ -104,6 +113,10 @@ export function rewriteAggregateReads(model: Model): void {
     // a ui page reads the aggregate by its own name through its api handle
     const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
     if (!ctx) return undefined;
+    // a projection, value object, … of this context is what the name means
+    // here, whatever another context declares under it (`local-decl.ts`)
+    const local = localDeclarations(node, name);
+    if (local.length > 0 && !local.some(isAggregate)) return undefined;
     // another context's aggregate is read through its repository the same way,
     // when no two contexts declare the name
     if (byContext.get(ctx)?.has(name) || contextsOf.get(name) === 1) return repositoryName(name);

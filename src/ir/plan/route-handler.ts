@@ -15,7 +15,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { emitsCommandRoute, workflowRunPath } from "../util/workflow-command-route.js";
+import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
 import { type CommandBusContext, handlerFor, workflowCommandPath } from "./command-bus.js";
 import { sendsIn } from "./workflow-sends.js";
 import { startHandler, type WorkflowStart, workflowStartFor } from "./workflow-start.js";
@@ -123,12 +123,18 @@ export function startedWorkflow(route: RouteIR, ctx: CommandBusContext): Workflo
   const b = route.binding;
   if (b.kind !== "send" || b.context !== ctx.name || route.method.toUpperCase() !== "POST")
     return undefined;
+  // A context whose derived routes no api serves has no command route to stand
+  // for: the written route is the only one there is.
+  if (ctx.derivedSurface === "unmounted") return undefined;
   const caught = handlerFor(ctx, b.record)?.handler;
   if (caught?.form !== "workflow-create") return undefined;
   const wf = (ctx.workflows as readonly WorkflowIR[]).find((w) => w.name === caught.workflow);
-  if (!wf || !emitsCommandRoute(wf)) return undefined;
+  if (!wf) return undefined;
   const created = caught.name === "create" ? null : caught.name;
-  return route.path === workflowRunPath(wf) && route.path === workflowCommandPath(wf.name, created)
+  // The workflow's own command route, or the one a further named create has
+  // beside it (`/workflows/<w>/<name>`).
+  return route.path === workflowCommandPath(wf.name, created) &&
+    commandStarts(wf).some((start) => workflowRunPath(start.wf) === route.path)
     ? wf
     : undefined;
 }

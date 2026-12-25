@@ -35,7 +35,7 @@ system Storybook {
       //   New form:  TextInput + DateInput
       //   Detail:    labelled key/value rows
       // ---------------------------------------------------------
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         headline: string check headlineIsRequired: headline.trim().length > 0
         publishedAt: datetime
         derived display: string = headline
@@ -46,7 +46,7 @@ system Storybook {
       //   Cells right-align, decimals respect precision config
       //   New form: NumberInput, decimal mode
       // ---------------------------------------------------------
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         label: string check labelIsRequired: label.trim().length > 0
         ticks: int check ticksCannotBeNegative: ticks >= 0
         rate: decimal
@@ -58,7 +58,7 @@ system Storybook {
       //   Cells: currency-aware formatter
       //   New form: nested controls (amount + currency)
       // ---------------------------------------------------------
-      aggregate Price has crud {
+      aggregate Price is optimisticallyConcurrent, has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         value: Money
         derived display: string = sku
@@ -69,7 +69,7 @@ system Storybook {
       //   Cells: checkmark or coloured badge
       //   New form: Switch / Toggle
       // ---------------------------------------------------------
-      aggregate Toggle has crud {
+      aggregate Toggle is optimisticallyConcurrent, has crud {
         label: string check labelIsRequired: label.trim().length > 0
         enabled: bool
         derived display: string = label
@@ -80,7 +80,7 @@ system Storybook {
       //   Cells: coloured pill / badge
       //   New form: native or custom Select
       // ---------------------------------------------------------
-      aggregate StatusItem has crud {
+      aggregate StatusItem is optimisticallyConcurrent, has crud {
         label: string check labelIsRequired: label.trim().length > 0
         status: TaskStatus
         derived display: string = label
@@ -94,12 +94,12 @@ system Storybook {
       //   Project's new-form shows the `id-select` input
       //   (dropdown of all Owners by display field).
       // ---------------------------------------------------------
-      aggregate Owner has crud {
+      aggregate Owner is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         derived display: string = name
       }
 
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         owner: Owner id
         derived display: string = name
@@ -110,7 +110,7 @@ system Storybook {
       //   Detail page shows a child table (Items) under the parent
       //   New form shows a dynamic-array input
       // ---------------------------------------------------------
-      aggregate Catalog has crud {
+      aggregate Catalog is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         contains entries: Entry[]
 
@@ -128,7 +128,7 @@ system Storybook {
       //   modal form.  `start` takes no args (single-button
       //   confirmation); `archive` takes a reason (form modal).
       // ---------------------------------------------------------
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         status: TaskStatus
 
@@ -190,7 +190,7 @@ system Storybook {
   deployable webApp {
     platform: web
     targets: api
-    ui: WebApp
+    ui: WebApp { StoriesApi: api }
     port: 3001
     design: "shadcn@v4"
   }

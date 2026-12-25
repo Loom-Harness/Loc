@@ -27,9 +27,9 @@ system ContainedPartRemoval {
     context Carts has handlers {
       valueObject Charge { label: string  amount: int }
 
-      aggregate Tag has crud { name: string }
+      aggregate Tag is optimisticallyConcurrent, has crud { name: string }
 
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         name: string
         charges: Charge[]
         tags: Tag id[]
@@ -82,7 +82,7 @@ system ContainedPartRemoval {
 
       workflow dropVia {
         create(c: Cart id, sku: string) {
-          send DropCartCommand { id: c, sku: sku }
+          send DropCart { id: c, sku: sku }
         }
       }
     }
@@ -101,80 +101,80 @@ system ContainedPartRemoval {
   }
 
   test e2e "a removed contained child is gone from the database" against d {
-    let c = api.carts.create({ name: "c", charges: [], tags: [] })
+    let c = CartsApi.createCart(name: "c", charges: [], tags: [])
 
     // Entity part: two lines in, one removed by a plain operation.
-    api.carts.addLine(c, { sku: "A", qty: 1 })
-    api.carts.addLine(c, { sku: "B", qty: 2 })
-    let two = api.carts.getById(c)
+    CartsApi.addLineCart(id: c.id, sku: "A", qty: 1)
+    CartsApi.addLineCart(id: c.id, sku: "B", qty: 2)
+    let two = CartsApi.getCartById(id: c.id)
     expect(two.lines.length).toBe(2)
-    api.carts.drop(c, { sku: "A" })
-    let one = api.carts.getById(c)
+    CartsApi.dropCart(id: c.id, sku: "A")
+    let one = CartsApi.getCartById(id: c.id)
     expect(one.lines.length).toBe(1)
     expect(one.lines.first().sku).toBe("B")
     expect(one.lines.first().notes.length).toBe(1)
     expect(one.lines.first().notes.first().text).toBe("B")
 
     // Returning operation: its own persist tail.
-    api.carts.addLine(c, { sku: "C", qty: 3 })
-    api.carts.dropCounted(c, { sku: "C" })
-    let counted = api.carts.getById(c)
+    CartsApi.addLineCart(id: c.id, sku: "C", qty: 3)
+    CartsApi.dropCountedCart(id: c.id, sku: "C")
+    let counted = CartsApi.getCartById(id: c.id)
     expect(counted.lines.length).toBe(1)
 
     // Workflow save: routes through the same context function.
-    api.carts.addLine(c, { sku: "D", qty: 4 })
-    api.dropVia.run({ c: c.id, sku: "D" })
-    let viaWorkflow = api.carts.getById(c)
+    CartsApi.addLineCart(id: c.id, sku: "D", qty: 4)
+    CartsApi.startDropVia(c: c.id, sku: "D")
+    let viaWorkflow = CartsApi.getCartById(id: c.id)
     expect(viaWorkflow.lines.length).toBe(1)
 
     // Reassigned collection: replace one line, then keep only another.
-    api.carts.addLine(c, { sku: "E", qty: 5 })
-    api.carts.bumpLine(c, { sku: "E", qty: 6 })
-    let bumped = api.carts.getById(c)
+    CartsApi.addLineCart(id: c.id, sku: "E", qty: 5)
+    CartsApi.bumpLineCart(id: c.id, sku: "E", qty: 6)
+    let bumped = CartsApi.getCartById(id: c.id)
     expect(bumped.lines.length).toBe(2)
-    api.carts.keepOnly(c, { sku: "B" })
-    let kept = api.carts.getById(c)
+    CartsApi.keepOnlyCart(id: c.id, sku: "B")
+    let kept = CartsApi.getCartById(id: c.id)
     expect(kept.lines.length).toBe(1)
     expect(kept.lines.first().sku).toBe("B")
     expect(kept.lines.first().notes.length).toBe(1)
 
     // Value-object collection.
-    api.carts.addCharge(c, { label: "x" })
-    api.carts.addCharge(c, { label: "y" })
-    api.carts.dropCharge(c, { label: "x" })
-    let charged = api.carts.getById(c)
+    CartsApi.addChargeCart(id: c.id, label: "x")
+    CartsApi.addChargeCart(id: c.id, label: "y")
+    CartsApi.dropChargeCart(id: c.id, label: "x")
+    let charged = CartsApi.getCartById(id: c.id)
     expect(charged.charges.length).toBe(1)
     expect(charged.charges.first().label).toBe("y")
 
     // Reference collection (join rows).
-    let t1 = api.tags.create({ name: "t1" })
-    let t2 = api.tags.create({ name: "t2" })
-    api.carts.addTag(c, { t: t1.id })
-    api.carts.addTag(c, { t: t2.id })
-    api.carts.dropTag(c, { t: t1.id })
-    let tagged = api.carts.getById(c)
+    let t1 = CartsApi.createTag(name: "t1")
+    let t2 = CartsApi.createTag(name: "t2")
+    CartsApi.addTagCart(id: c.id, t: t1.id)
+    CartsApi.addTagCart(id: c.id, t: t2.id)
+    CartsApi.dropTagCart(id: c.id, t: t1.id)
+    let tagged = CartsApi.getCartById(id: c.id)
     expect(tagged.tags.length).toBe(1)
 
     // The rest of the derived surface, each through a real call.  The canonical
     // update rewrites the declared fields only — the contained line survives it.
-    api.carts.update(c, { name: "c2", charges: [{ label: "z", amount: 2 }], tags: [t2.id] })
-    let updated = api.carts.getById(c)
+    CartsApi.updateCart(id: c.id, name: "c2", charges: [{ label: "z", amount: 2 }], tags: [t2.id])
+    let updated = CartsApi.getCartById(id: c.id)
     expect(updated.name).toBe("c2")
     expect(updated.lines.length).toBe(1)
     expect(updated.charges.length).toBe(1)
-    let tag = api.tags.getById(t1)
+    let tag = CartsApi.getTagById(id: t1.id)
     expect(tag.name).toBe("t1")
-    api.tags.update(t1, { name: "t1b" })
-    let tags = api.tags.all()
+    CartsApi.updateTag(id: t1.id, name: "t1b")
+    let tags = CartsApi.listTags()
     expect(tags.items.length).toBe(2)
-    let carts = api.carts.all()
+    let carts = CartsApi.listCarts()
     expect(carts.items.length).toBe(1)
     // The DELETE takes the cart's child, value and join rows with it.
-    api.carts.destroy(c)
-    let none = api.carts.all()
+    CartsApi.destroyCart(id: c.id)
+    let none = CartsApi.listCarts()
     expect(none.items.length).toBe(0)
-    api.tags.destroy(t1)
-    let oneTag = api.tags.all()
+    CartsApi.destroyTag(id: t1.id)
+    let oneTag = CartsApi.listTags()
     expect(oneTag.items.length).toBe(1)
   }
 }

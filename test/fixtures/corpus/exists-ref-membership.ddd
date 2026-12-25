@@ -7,16 +7,16 @@
 system Favourites {
   subdomain Catalog {
     context Blog has handlers {
-      aggregate Profile has crud {
+      aggregate Profile is optimisticallyConcurrent, has crud {
         username: string
         hidden: bool
       }
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         favoritedBy: Profile id[]
       }
       // A rack is readable while at least one profile on it is not hidden.
-      aggregate Rack has crud {
+      aggregate Rack is optimisticallyConcurrent, has crud {
         label: string
         owners: Profile id[]
         filter exists Profile as p where !p.hidden && this.owners.contains(p.id)
@@ -58,58 +58,58 @@ system Favourites {
   }
 
   test e2e "membership inside exists reads the join table of the filtered row" against d {
-    let ann = api.profiles.create({ username: "ann", hidden: false })
-    let bob = api.profiles.create({ username: "bob", hidden: false })
-    let eve = api.profiles.create({ username: "eve", hidden: true })
-    let first = api.articles.create({ title: "First", favoritedBy: [ann.id] })
-    let second = api.articles.create({ title: "Second", favoritedBy: [bob.id, eve.id] })
+    let ann = BlogApi.createProfile(username: "ann", hidden: false)
+    let bob = BlogApi.createProfile(username: "bob", hidden: false)
+    let eve = BlogApi.createProfile(username: "eve", hidden: true)
+    let first = BlogApi.createArticle(title: "First", favoritedBy: [ann.id])
+    let second = BlogApi.createArticle(title: "Second", favoritedBy: [bob.id, eve.id])
 
-    expect(api.blog.byName("ann").count()).toBe(1)
-    expect(api.blog.byName("ann").first().title).toBe("First")
-    expect(api.blog.byName("bob").first().title).toBe("Second")
-    expect(api.blog.byName("nobody").count()).toBe(0)
+    expect(BlogApi.byName(name: "ann").count()).toBe(1)
+    expect(BlogApi.byName(name: "ann").first().title).toBe("First")
+    expect(BlogApi.byName(name: "bob").first().title).toBe("Second")
+    expect(BlogApi.byName(name: "nobody").count()).toBe(0)
 
-    expect(api.blog.byProfile(bob.id).count()).toBe(1)
-    expect(api.blog.byProfile(bob.id).first().title).toBe("Second")
+    expect(BlogApi.byProfile(p: bob.id).count()).toBe(1)
+    expect(BlogApi.byProfile(p: bob.id).first().title).toBe("Second")
 
     // The quantifier and the membership both have to hold.
-    expect(api.blog.whileNamed(ann.id, "bob").count()).toBe(1)
-    expect(api.blog.whileNamed(ann.id, "bob").first().title).toBe("First")
-    expect(api.blog.whileNamed(ann.id, "nobody").count()).toBe(0)
+    expect(BlogApi.whileNamed(p: ann.id, name: "bob").count()).toBe(1)
+    expect(BlogApi.whileNamed(p: ann.id, name: "bob").first().title).toBe("First")
+    expect(BlogApi.whileNamed(p: ann.id, name: "nobody").count()).toBe(0)
 
     // The row filter: a rack whose only owner is hidden, or that has none, is
     // not readable.
-    let open = api.racks.create({ label: "Open", owners: [eve.id, ann.id] })
-    let shut = api.racks.create({ label: "Shut", owners: [eve.id] })
-    let bare = api.racks.create({ label: "Bare", owners: [] })
-    expect(api.racks.all().total).toBe(1)
-    expect(api.racks.getById(open).label).toBe("Open")
-    expect(api.racks.getById(shut)).toThrow(404)
-    expect(api.racks.getById(bare)).toThrow(404)
+    let open = BlogApi.createRack(label: "Open", owners: [eve.id, ann.id])
+    let shut = BlogApi.createRack(label: "Shut", owners: [eve.id])
+    let bare = BlogApi.createRack(label: "Bare", owners: [])
+    expect(BlogApi.listRacks().total).toBe(1)
+    expect(BlogApi.getRackById(id: open.id).label).toBe("Open")
+    expect(BlogApi.getRackById(id: shut.id)).toThrow(404)
+    expect(BlogApi.getRackById(id: bare.id)).toThrow(404)
 
     // The join table is what each read sees: rewriting a collection moves the
     // row in and out.
-    api.articles.update(second, { title: "Second", favoritedBy: [ann.id] })
-    expect(api.blog.byName("ann").count()).toBe(2)
-    expect(api.blog.byProfile(bob.id).count()).toBe(0)
+    BlogApi.updateArticle(id: second.id, title: "Second", favoritedBy: [ann.id])
+    expect(BlogApi.byName(name: "ann").count()).toBe(2)
+    expect(BlogApi.byProfile(p: bob.id).count()).toBe(0)
     // A rack the filter hides is out of reach of a delete, as a missing one is.
-    expect(api.racks.destroy(shut)).toThrow(404)
-    api.racks.update(open, { label: "Open", owners: [eve.id] })
-    expect(api.racks.all().total).toBe(0)
-    let gone = api.racks.create({ label: "Gone", owners: [ann.id] })
-    api.racks.destroy(gone)
-    expect(api.racks.getById(gone)).toThrow(404)
+    expect(BlogApi.destroyRack(id: shut.id)).toThrow(404)
+    BlogApi.updateRack(id: open.id, label: "Open", owners: [eve.id])
+    expect(BlogApi.listRacks().total).toBe(0)
+    let gone = BlogApi.createRack(label: "Gone", owners: [ann.id])
+    BlogApi.destroyRack(id: gone.id)
+    expect(BlogApi.getRackById(id: gone.id)).toThrow(404)
 
     // The aggregates the quantifiers read are unfiltered.
-    api.profiles.update(eve, { username: "eve", hidden: true })
-    expect(api.profiles.getById(eve).username).toBe("eve")
-    expect(api.articles.getById(first).title).toBe("First")
-    expect(api.articles.all().total).toBe(2)
-    api.articles.destroy(first)
-    expect(api.articles.all().total).toBe(1)
-    let spare = api.profiles.create({ username: "spare", hidden: false })
-    api.profiles.destroy(spare)
-    expect(api.profiles.all().total).toBe(3)
+    BlogApi.updateProfile(id: eve.id, username: "eve", hidden: true)
+    expect(BlogApi.getProfileById(id: eve.id).username).toBe("eve")
+    expect(BlogApi.getArticleById(id: first.id).title).toBe("First")
+    expect(BlogApi.listArticles().total).toBe(2)
+    BlogApi.destroyArticle(id: first.id)
+    expect(BlogApi.listArticles().total).toBe(1)
+    let spare = BlogApi.createProfile(username: "spare", hidden: false)
+    BlogApi.destroyProfile(id: spare.id)
+    expect(BlogApi.listProfiles().total).toBe(3)
   }
 }
 

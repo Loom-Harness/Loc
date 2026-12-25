@@ -15,6 +15,8 @@ system Demo {
         note: string?
         tags: string[]?
         addr: Addr?
+        contains seal: Seal?
+        entity Seal { mark: string }
         ${members}
       }
     }
@@ -33,6 +35,7 @@ describe("loom.nullable-receiver", () => {
     ["a scalar property", "derived len: int = note.length"],
     ["an intrinsic call", "derived up: string = note.toUpper()"],
     ["a value-object field", "derived city: string = addr.city"],
+    ["a contained part's field", "derived mark: string = seal.mark"],
     ["a collection op", "derived n: int = tags.count"],
     ["a field read through `this`", "derived len: int = this.note.length"],
   ])("refuses %s on a `T?` receiver", async (_what, member) => {
@@ -43,6 +46,8 @@ describe("loom.nullable-receiver", () => {
     ["a guarded name", "derived len: int = note != null ? note.length : 0"],
     ["a guarded `this` path", "derived len: int = this.note != null ? this.note.length : 0"],
     ["a guarded value-object read", 'derived city: string = addr != null ? addr.city : ""'],
+    ["a guarded contained part", 'derived mark: string = seal != null ? seal.mark : ""'],
+    ["an optional part cleared with null", "operation unseal() { seal := null }"],
     ["the null branch of `== null`", "derived len: int = note == null ? 0 : note.length"],
     ["a later `&&` operand", "derived some: bool = note != null && note.length > 0"],
     ["a later `||` operand", "invariant note == null || note.length <= 10"],
@@ -63,6 +68,34 @@ describe("loom.nullable-receiver", () => {
     ],
   ])("does not narrow %s", async (_what, member) => {
     expect(await codes(member)).toEqual([NULLABLE]);
+  });
+
+  // A bare call changes the aggregate only when it names an operation.
+  it.each([
+    [
+      "a duration",
+      "function due(t: datetime): datetime? = limit != null ? t + minutes(limit) : null",
+    ],
+    [
+      "a function",
+      "function twice(n: int): int = n * 2  derived d: int = limit != null ? twice(limit) : 0",
+    ],
+    [
+      "a function between the test and the use",
+      'function ok(): bool = name != ""  derived some: bool = note != null && ok() && note.length > 0',
+    ],
+  ])("narrows across %s", async (_what, member) => {
+    expect(await codes(`limit: int?  ${member}`)).toEqual([]);
+  });
+
+  it("does not narrow across an operation inherited from a base aggregate", async () => {
+    const src = `
+system Demo { subdomain S { context C {
+  abstract aggregate Base { note: string?  operation wipe(): bool { note := null  return true } }
+  aggregate R extends Base has crud { derived some: bool = note != null && wipe() && note.length > 0 }
+} } }`;
+    const { diagnostics } = await parseString(src, { validate: true });
+    expect(lspCodes(diagnostics)).toContain(NULLABLE);
   });
 
   it("does not narrow across an operation call between the test and the use", async () => {
@@ -103,12 +136,11 @@ system Demo {
   subdomain S {
     context C {
       valueObject Addr { city: string }
-      aggregate R has crud { name: string  note: string?  addr: Addr? }
+      aggregate R is optimisticallyConcurrent, has crud { name: string  note: string?  addr: Addr? }
     }
   }
   api A has routes(of: S)
   ui Web {
-    api A: A
     page P(r: R) { route: "/p/:id" body: Stack { ${body} } }
   }
 }`;

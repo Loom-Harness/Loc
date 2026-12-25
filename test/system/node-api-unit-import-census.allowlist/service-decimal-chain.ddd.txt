@@ -1,0 +1,3 @@
+service-decimal-chain.ddd d/insurance-api/policy.routes.ts repository underwriting/policy.repository
+service-decimal-chain.ddd d/insurance-api/routes.ts host-schema host/schema
+service-decimal-chain.ddd d/insurance-api/routes.ts repository underwriting/policy.repository

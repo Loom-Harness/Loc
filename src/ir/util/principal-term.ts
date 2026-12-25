@@ -68,3 +68,28 @@ export function principalTerm(e: ExprIR): PrincipalTerm | null {
   if (left.kind !== "claim" && right.kind !== "claim") return null;
   return { op: inner.op, left, right };
 }
+
+/** `currentUser.<list claim>.contains(<value>)`: a permission test, which reads
+ *  no column either, so it is decided in the host language like a principal
+ *  term. */
+export interface PrincipalMembership {
+  /** The list claim read (`permissions`). */
+  readonly field: string;
+  /** The value looked for: a literal or an enum value. */
+  readonly value: ExprIR;
+}
+
+/** The permission test `e` is, or null.  The registry rung is the one filter
+ *  that takes it (`allow on Org when currentUser.permissions.contains(support)`,
+ *  docs/target-language.md section 8): a caller outside their tenants has no role
+ *  there, so a rung can only ask what their token permits. */
+export function principalMembership(e: ExprIR): PrincipalMembership | null {
+  const inner = e.kind === "paren" ? e.inner : e;
+  if (inner.kind !== "method-call" || inner.member !== "contains" || inner.args.length !== 1)
+    return null;
+  const list = inner.receiver;
+  if (list.kind !== "member" || list.receiver.kind !== "ref") return null;
+  if (list.receiver.refKind !== "current-user" || inner.receiverType.kind !== "array") return null;
+  const value = operand(inner.args[0]!);
+  return value?.kind === "value" ? { field: list.member, value: value.expr } : null;
+}

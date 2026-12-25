@@ -17,7 +17,7 @@ system EmbTenancy {
 
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         tenantId: string
         code: string
         // Always-on row scoping: every read of Order is constrained to the

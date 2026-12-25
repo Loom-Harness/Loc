@@ -15,7 +15,7 @@ import {
 
 const SRC = `
   context Shop {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string
       total: int
       contains lines: OrderLine[]
@@ -86,8 +86,8 @@ describe("enrichment — auto findAll", () => {
 describe("enrichment — associations (T id[] join tables)", () => {
   const ASSOC_SRC = `
     context Roster {
-      aggregate Pokemon { species: string }
-      aggregate Trainer {
+      aggregate Pokemon is optimisticallyConcurrent { species: string }
+      aggregate Trainer is optimisticallyConcurrent {
         name: string
         party: Pokemon id[]
         caught: Pokemon id[]
@@ -128,15 +128,15 @@ describe("enrichment — idempotency", () => {
   const SYSTEM_SRC = `
     system Shop {
       subdomain Sales {
-        context Orders {
-          aggregate Order {
+        context Orders has handlers {
+          aggregate Order is optimisticallyConcurrent {
             customerId: string
             total: int
             contains lines: OrderLine[]
             derived lineCount: int = lines.count
             entity OrderLine { quantity: int }
           }
-          aggregate Catalog {
+          aggregate Catalog is optimisticallyConcurrent {
             name: string
             tags: Order id[]
           }
@@ -151,7 +151,7 @@ describe("enrichment — idempotency", () => {
   it("derives channel-routed eventSubscriptions for on-reactors and event-creates", async () => {
     const SRC = `
       context Sales {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event OrderPlaced { order: Order id, at: datetime }
         event PaymentTaken { order: Order id, amount: int }
         channel Lifecycle {
@@ -192,7 +192,7 @@ describe("enrichment — idempotency", () => {
   it("derives an IMPLICIT subscription for an event no channel carries", async () => {
     const SRC = `
       context Sales {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event OrderPlaced { order: Order id, at: datetime }
         channel Empty { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         event Ignored { order: Order id }

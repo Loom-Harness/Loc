@@ -2,7 +2,7 @@
 system Collide {
   subdomain O {
     context O has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         qty: int
         create(status: string, qty: int) {
@@ -44,7 +44,7 @@ system Collide {
         orderId: Order id
         note: string
         create(orderId: Order id, request: string, state: string, ordersRepository: int) {
-          send BumpOrderCommand { id: orderId, n: ordersRepository }
+          send BumpOrder { id: orderId, n: ordersRepository }
           note := request + state
         }
         on(state: OrderBumped) by state.order {
@@ -61,7 +61,7 @@ system Collide {
       workflow Place {
         create(request: int, ordersRepository: int, state: string) {
           precondition request > 0
-          send CreateOrderCommand { status: state, qty: request + ordersRepository }
+          send CreateOrder { status: state, qty: request + ordersRepository }
         }
       }
     }

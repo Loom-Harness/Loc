@@ -1,0 +1,3 @@
+vo-decimal-derived.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
+vo-decimal-derived.ddd d/catalog-api/routes.ts host-schema host/schema
+vo-decimal-derived.ddd d/catalog-api/routes.ts repository catalog/product.repository

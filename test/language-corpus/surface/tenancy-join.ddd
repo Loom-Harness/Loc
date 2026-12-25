@@ -5,7 +5,7 @@ system TenancyJoin {
   subdomain Desk {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy {
@@ -14,7 +14,7 @@ system TenancyJoin {
       }
     }
     context Journal has handlers, multitenancy(Desk.Org) {
-      aggregate Entry {
+      aggregate Entry is optimisticallyConcurrent {
         line: string
       }
     }

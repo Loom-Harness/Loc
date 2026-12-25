@@ -15,7 +15,6 @@ import type {
   ConnectionSource,
   Create,
   Criterion,
-  Deployable,
   Destroy,
   DomainService,
   EntityPart,
@@ -46,7 +45,6 @@ import type {
   TimerSource,
   TypeRef,
   Ui,
-  UserBlock,
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
@@ -57,7 +55,6 @@ import {
   isAuthBlock,
   isBoundedContext,
   isChannel,
-  isChannelSource,
   isColumnStep,
   isCommandHandler,
   isComponent,
@@ -78,6 +75,7 @@ import {
   isMigration,
   isNameRef,
   isObjectLit,
+  isObserveDecl,
   isOperation,
   isPayloadDecl,
   isPortDecl,
@@ -94,16 +92,16 @@ import {
   isServicePrincipal,
   isSolution,
   isSqlStep,
-  isStorage,
   isSubdomain,
   isSystem,
+  isSystemMember,
   isTestAdvance,
   isTestBlock,
   isTestCase,
   isTestE2E,
   isTestFailSend,
-  isTestOrgContext,
   isTestPrincipal,
+  isTestTenantContext,
   isThemeBlock,
   isUi,
   isUnique,
@@ -112,14 +110,16 @@ import {
   isWorkflow,
   type TestBlock,
 } from "../../language/generated/ast.js";
-import { lowerLanguage } from "../../language/language-terms.js";
+import { lowerLanguage, projectLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
+import { declaredTenancies, tenancyJoin } from "../../language/tenancy-scope.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
+import { inLanguageOf } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
 import { enrichContext } from "../enrich/enrichments.js";
@@ -138,6 +138,7 @@ import type {
   CriterionIR,
   DataSourceIR,
   DataSourceKind,
+  DeclaredSystemIR,
   DeployableIR,
   DomainServiceIR,
   EntityPartIR,
@@ -175,7 +176,6 @@ import type {
   StorageIR,
   StorageKind,
   SubdomainIR,
-  SystemIR,
   TableRenameIntentIR,
   TenancyIR,
   TestCaseIR,
@@ -188,16 +188,21 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
+import type {
+  LoweredAggregateIR,
+  LoweredDataSourceIR,
+  LoweredEnumIR,
+  LoweredEventIR,
+  LoweredPayloadIR,
+  LoweredSystemIR,
+  LoweredValueObjectIR,
+} from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
-import {
-  type ApiOperationIR,
-  deriveContextOperations,
-  operationCallName,
-  routeSlot,
-} from "../util/api-surface.js";
+import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
-import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
+import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
+import { routedApiOperations } from "../util/routed-api-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -206,6 +211,7 @@ import {
   collectContextLevelCapabilities,
   collectFilters,
   collectObservers,
+  collectReadObservers,
   collectSavePreconditions,
   collectStamps,
   EMPTY_CONTEXT_CAPABILITIES,
@@ -219,6 +225,7 @@ import {
   lowerExprInContext,
   setAmbientEnumIndex,
   setModelTextIndex,
+  setProjectRoots,
   setTopLevelFnIndex,
 } from "./lower-expr.js";
 import {
@@ -236,10 +243,12 @@ import {
   lowerUnique,
   valueProperties,
 } from "./lower-members.js";
+import { addPatchOperations } from "./lower-patch.js";
 import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerAdapter, lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
@@ -248,8 +257,8 @@ import {
   indexHoistedTests,
   lowerTestAdvance,
   lowerTestFailSend,
-  lowerTestOrgContext,
   lowerTestPrincipal,
+  lowerTestTenantContext,
 } from "./lower-test.js";
 import {
   cstText,
@@ -300,7 +309,11 @@ export function lowerModel(model: Model): RawLoomModel {
 export function lowerProject(models: ReadonlyArray<Model>): RawLoomModel {
   // Every read of an expression the typing pass left unresolved travels with
   // the model, for `validateLoomModel` to refuse it (`loom.unresolved-type`).
-  const { result, sites } = collectUnresolvedTypes(() => lowerProjectBody(models));
+  const { result, sites } = collectUnresolvedTypes(() =>
+    inLanguageOf({ language: models.flatMap((m) => projectLanguage(m).language) }, () =>
+      lowerProjectBody(models),
+    ),
+  );
   // The well-formedness verifier runs on every lowering; what it finds travels
   // with the model for `validateLoomModel` to refuse (`loom.ir-ill-formed`).
   const violations = verifyLoweredModel(result);
@@ -329,8 +342,9 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     }
   }
   setAmbientEnumIndex(ambientEnumIndex);
+  setProjectRoots(models);
   setComposedRoles(models);
-  setModelTextIndex(buildModelTextIndex(models));
+  setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
   // declared at file root or inside a `system { }`, visible
   // workspace-wide.  Expression-form functions INLINE at every call site
@@ -464,40 +478,15 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     });
   }
   const systemNodes = allMembers.filter(isSystem);
-  // Every top-level system-scoped declaration across the import graph —
-  // domain (Tier 1: subdomain / context) plus deployment (Tier 2:
-  // deployable / storage / resource / ui / theme / user / api / layout /
-  // e2e).  These fold into the project's single system.
-  const topLevelSystemMembers = allMembers.filter(
-    (
-      m,
-    ): m is
-      | Subdomain
-      | BoundedContext
-      | Deployable
-      | Storage
-      | Resource
-      | ChannelSource
-      | Ui
-      | ThemeBlock
-      | UserBlock
-      | Api
-      | TestE2E =>
-      isSubdomain(m) ||
-      isBoundedContext(m) ||
-      isDeployable(m) ||
-      isStorage(m) ||
-      isResource(m) ||
-      isChannelSource(m) ||
-      isUi(m) ||
-      isThemeBlock(m) ||
-      isUserBlock(m) ||
-      isApi(m) ||
-      isTestE2E(m),
+  // Every top-level system-scoped declaration across the import graph folds
+  // into the project's single system.  The grammar's own union decides which
+  // ones, so no kind the validator reads there is left out.
+  const topLevelSystemMembers = allMembers.filter((m): m is Extract<typeof m, SystemMember> =>
+    isSystemMember(m),
   );
   const compose = systemNodes.length === 1;
 
-  const systems: SystemIR[] = [];
+  const systems: DeclaredSystemIR[] = [];
   const looseContexts: BoundedContextIR[] = [];
   const rootValueObjects: ValueObjectIR[] = [];
   const rootEnums: EnumIR[] = [];
@@ -751,7 +740,39 @@ function lowerRoute(r: Route): RouteIR {
   };
 }
 
-function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []): SystemIR {
+/** The system's tenancies: each subdomain's `tenancy using` block (the validator
+ *  refuses a second one there).  A tenancy's claim is the one its claim-source
+ *  deployables' `tenant: user.<claim>` names (the validator refuses two). */
+function lowerTenancies(members: ReadonlyArray<SystemMember>): TenancyIR[] {
+  const declared = declaredTenancies(members);
+  return declared.map((t): TenancyIR => {
+    const out: TenancyIR = {
+      subdomain: t.subdomain.name,
+      claimField: t.claim ?? "",
+      registryName: t.block.registry?.ref?.name ?? t.registry,
+    };
+    for (const entry of t.blocks.flatMap((b) => b.entries)) {
+      const bound = entry.binding?.name;
+      if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
+        out.bindings = { ...out.bindings, [entry.kind]: bound };
+      }
+      const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
+      if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
+        out.inviteTtlDays = ttl.int;
+      }
+      const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+      if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+        out.founderRole = founder.ref;
+      }
+    }
+    return out;
+  });
+}
+
+function lowerSystem(
+  sys: System,
+  extraMembers: ReadonlyArray<SystemMember> = [],
+): DeclaredSystemIR {
   // `extraMembers` are top-level system-scoped declarations from sibling
   // files (the import graph) that compose into THIS system — subdomains
   // and contexts (Tier 1) plus the deployment shape (Tier 2: deployable /
@@ -771,7 +792,6 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   let i18n: I18nIR = { source: DEFAULT_SOURCE_LOCALE };
   let i18nSeen = false;
   let auth: AuthIR | undefined;
-  let tenancy: TenancyIR | undefined;
   const roles: RoleDeclIR[] = [];
   const servicePrincipals: ServicePrincipalIR[] = [];
   for (const m of members) {
@@ -811,38 +831,11 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       theme = lowerTheme(m);
     }
   }
-  // The tenancy block of the registry's subdomain names the registry; the
-  // claim is the one every claim-source deployable's `tenant: user.<claim>`
-  // names (the validator refuses two).
-  for (const sub of members.filter(isSubdomain)) {
-    for (const block of sub.tenancies) {
-      if (!tenancy) {
-        tenancy = {
-          claimField:
-            members
-              .filter(isDeployable)
-              .map((d) => d.tenant?.claim?.ref?.name ?? d.tenant?.claim?.$refText)
-              .find((c): c is string => !!c) ?? "",
-          registryName: block.registry?.ref?.name ?? block.registry?.$refText ?? "",
-        };
-      }
-      for (const entry of block.entries) {
-        const bound = entry.binding?.name;
-        if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
-          tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
-        }
-        const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
-        if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
-          tenancy.inviteTtlDays = ttl.int;
-        }
-        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
-        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
-          tenancy.founderRole = founder.ref;
-        }
-      }
-    }
-  }
-  if (user && tenancy?.registryName) user.registry = tenancy.registryName;
+  const tenancies = lowerTenancies(members);
+  // With several tenancies the principal's registry is its view's
+  // (`src/ir/util/tenancy-view.ts`).
+  if (user && tenancies.length === 1 && tenancies[0]!.registryName)
+    user.registry = tenancies[0]!.registryName;
   const subdomains: SubdomainIR[] = [];
   const deployables: DeployableIR[] = [];
   const e2eBlocks: TestE2E[] = [];
@@ -881,9 +874,9 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   // A frontend deployable's `contextNames` inheritance from `targets:` is
   // an enrichment, not a structural lowering — see
   // `src/ir/enrich/enrichments.ts`.
-  // E2E test bodies reference the magic `api.<aggregate>.<method>(…)`
-  // chain; resolution happens at render time against the target
-  // deployable's IR.  The lowering env is minimal — bare-name lookups
+  // E2E test bodies call an api by name (`SalesApi.createOrder(…)`);
+  // resolution happens against the target deployable's IR (`plan/e2e-calls.ts`).
+  // The lowering env is minimal — bare-name lookups
   // would mostly be `unknown` anyway because e2e tests don't sit
   // inside a bounded context.  The `user` field carries the system's
   // user block down so that e2e bodies could reference `currentUser`
@@ -896,6 +889,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   // api test (vitest+fetch).  This avoids reserving a `'ui'` keyword
   // that would shadow the body's `ui.X.Y(...)` identifiers.
   const e2eTests: TestE2EIR[] = [];
+  const apiNames = new Set(members.filter((m): m is Api => m.$type === "Api").map((a) => a.name));
   for (const b of e2eBlocks) {
     const targetName = b.deployable?.ref?.name ?? "";
     const target = deployables.find((d) => d.name === targetName);
@@ -905,14 +899,13 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     //   - `dotnet` / `hono` are backend-only → only `api` (vitest+fetch).
     //   - a fullstack platform (Phoenix) can carry EITHER kind, so the
     //     block's own CALL ROOT decides: a body written against `ui.<agg>.…`
-    //     lowers to the Playwright spec, one written against `api.<agg>.…` to
-    //     the fetch spec.
+    //     lowers to the Playwright spec, one that calls an api by name to the
+    //     fetch spec.
     //
     // Emitting BOTH kinds from a fullstack block is never right: the two
-    // renderers read DIFFERENT roots (`matchUiCall` wants `ui`, `matchApiCall`
-    // wants `api`) and every call in a body has exactly one of them, so the
-    // other half would be garbage — `.ui.spec.ts` files calling an undefined
-    // `api`, and `.e2e.test.ts` files calling an undefined `ui`.  Not merely
+    // renderers read DIFFERENT roots (`ui`, or an api's name) and every call in
+    // a body has exactly one of them, so the other half would be garbage —
+    // specs calling a name the file never binds.  Not merely
     // cosmetic: a locator matcher (`toHaveText`, legal in a ui body) makes the
     // api renderer throw outright, which would fail `generate system` on a
     // perfectly valid ui block.
@@ -921,7 +914,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     if (isFrontendOnly) {
       e2eTests.push(lowerE2E(b, e2eEnv, "ui"));
     } else if (isFullstack) {
-      for (const kind of fullstackE2EKinds(lowerE2E(b, e2eEnv, "api"))) {
+      for (const kind of fullstackE2EKinds(lowerE2E(b, e2eEnv, "api"), apiNames)) {
         e2eTests.push(lowerE2E(b, e2eEnv, kind));
       }
     } else {
@@ -985,7 +978,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   const dataSources = members
     // A resource of an unknown kind is already an error; it binds nothing.
     .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
-    .map((d): DataSourceIR => {
+    .map((d): LoweredDataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
       // `storageName` for both — a storage lookup keyed by an api's name
@@ -1057,12 +1050,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         cadence: ts.cron
           ? { kind: "cron", cron: ts.cron }
           : { kind: "every", everyMs: parseDurationMs(ts.every ?? "") },
-        ...(ts.timezone ? { timezone: ts.timezone } : {}),
-        ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
-  const built: SystemIR = {
+  const built: LoweredSystemIR = {
     name: sys.name,
     subdomains,
     deployables,
@@ -1071,7 +1062,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     ...(roles.length > 0 ? { roles } : {}),
     ...(servicePrincipals.length > 0 ? { servicePrincipals } : {}),
     auth,
-    tenancy,
+    tenancies,
     theme,
     i18n,
     uis,
@@ -1113,7 +1104,7 @@ function nameCtxOf(ctx: WalkerExpandContext): PageNameCtx {
  *  scaffolder.  Removing the page here (before the origin / expand passes)
  *  also drops it from the router and menu, which derive from `ui.pages` at
  *  emit time. */
-function dropNonConstructibleNewPages(sys: SystemIR): void {
+function dropNonConstructibleNewPages(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
@@ -1132,7 +1123,7 @@ function dropNonConstructibleNewPages(sys: SystemIR): void {
  *  strip it here, where the create fact (`emitsRestCreate`) is available.
  *  Mirrors `dropNonConstructibleNewPages`, which drops the matching `New`
  *  page. */
-function stripNonConstructibleListCreate(sys: SystemIR): void {
+function stripNonConstructibleListCreate(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
@@ -1188,7 +1179,7 @@ function lowerConnectionSource(node: ConnectionSource): ConnectionSourceIR {
 /** Per-page side effects driven by the page's derived kind: compute the
  *  conventional emit path and synthesise the `id` route param on
  *  aggregate-/instance-detail pages. */
-function applyPageSideEffects(sys: SystemIR): void {
+function applyPageSideEffects(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
@@ -1318,17 +1309,18 @@ function lowerTheme(block: ThemeBlock): ThemeIR {
 /** Which spec kind(s) a `test e2e` block against a FULLSTACK deployable
  *  (`platform: elixir`) lowers to, decided by the call root its body uses.
  *
- *  `ui.<agg>.create(…)` is the Playwright/page-object surface, `api.<agg>
- *  .create(…)` the fetch surface; the two renderers each recognise only their
+ *  `ui.<agg>.create(…)` is the Playwright/page-object surface, a call on an
+ *  api (`SalesApi.createOrder(…)`) the fetch surface; the two renderers each recognise only their
  *  own root, so a body belongs to exactly one of them. A body that names
  *  neither (or, pathologically, both) is left to emit both kinds — the
  *  pre-existing behaviour, and the only answer that cannot silently drop a
  *  test the author wrote. */
-function fullstackE2EKinds(lowered: TestE2EIR): ("api" | "ui")[] {
+function fullstackE2EKinds(lowered: TestE2EIR, apiNames: ReadonlySet<string>): ("api" | "ui")[] {
   const roots = new Set<string>();
   const visitExpr = (e: ExprIR | undefined): void => {
     if (!e) return;
-    if (e.kind === "ref" && (e.name === "ui" || e.name === "api")) roots.add(e.name);
+    if (e.kind === "ref" && e.name === "ui") roots.add("ui");
+    if (e.kind === "ref" && (e.name === "api" || apiNames.has(e.name))) roots.add("api");
     for (const child of exprChildren(e)) visitExpr(child);
   };
   for (const s of lowered.statements) {
@@ -1385,7 +1377,8 @@ function exprChildren(e: ExprIR): (ExprIR | undefined)[] {
 function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
   const principal = lowerTestPrincipal(block.principal);
   const inner = block.body;
-  let curEnv = env;
+  // A bare enum value in a body that speaks JSON is that value's name.
+  let curEnv: Env = kind === "api" ? { ...env, wireValues: true } : env;
   const statements: TestStmtIR[] = [];
   for (const s of inner) {
     if (isExpectStmt(s) && isSettleMatch(s.expr, "toPark")) {
@@ -1397,8 +1390,8 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
       statements.push({ kind: "settle" });
     } else if (isTestFailSend(s)) {
       statements.push(lowerTestFailSend(s));
-    } else if (isTestOrgContext(s)) {
-      statements.push(lowerTestOrgContext(s));
+    } else if (isTestTenantContext(s)) {
+      statements.push(lowerTestTenantContext(s));
     } else if (isTestAdvance(s)) {
       statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
@@ -1488,42 +1481,21 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
   for (const [name, api] of boundApis) {
     const contexts = boundApiContexts(api, allMembers);
     if (contexts.length === 0) continue;
-    const ops: ApiOperationIR[] = [];
     const enrichedContexts: BoundedContextIR[] = [];
     for (const ctx of contexts) {
-      // ENRICHED, not merely lowered.  This index is what the `remote-api-op`
-      // resolver consults, and the client emitters derive their method set from
-      // the enriched IR — so deriving here from an un-enriched context makes the
-      // two halves disagree by exactly the enrichment-derived operations.
-      //
-      // Concretely: auto-`findAll` is an ENRICHMENT, so the un-enriched set had
-      // 5 operations where the emitters saw 6.  Every backend shipped an
-      // `allOrder` client method that no `.ddd` could call — `orders.listOrders()`
-      // was rejected as "not a valid verb for a api resource", because it fell
-      // past the typed path into the untyped verb registry.
-      //
-      // The previous comment here asserted that the derivation "does not read
-      // enrichment output, so an un-enriched context is enough".  It does read
-      // it (`deriveContextOperations` looks for the `all` find), and that
-      // sentence is why the gap went unnoticed.
-      //
-      // Structural only in the sense that matters: no user shape and no module
-      // permissions are threaded in, and `lowerContext`/`enrichContext` are both
-      // pure, so the IR built here is discarded safely.
-      const enriched = enrichContext(lowerContext(ctx));
-      enrichedContexts.push(enriched);
-      ops.push(...deriveContextOperations(enriched));
+      // Enriched, because the client emitters derive their method set from the
+      // enriched IR and the list read is an enrichment (the `all` find).  No
+      // user shape or module permissions are threaded in, and both steps are
+      // pure, so the IR built here is discarded.
+      enrichedContexts.push(enrichContext(lowerContext(ctx)));
     }
-    // An explicit route is named by the handler it reaches.  One at a derived
-    // operation's slot under its name is that operation, not a second one; one
-    // elsewhere takes the name, because the written route is what the api serves.
-    const written = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
-    // Without `routes(of:)` an api serves its written routes and nothing else, so
-    // a derived operation is callable only where one of them is that operation.
-    const writtenAt = new Set(written.map((o) => `${o.id} ${routeSlot(o.method, o.path)}`));
-    const served = apiCoveredSubdomain(api)
-      ? ops
-      : ops.filter((o) => writtenAt.has(`${operationCallName(o)} ${routeSlot(o.method, o.path)}`));
+    // An explicit route is named by the handler it reaches.  One at an
+    // aggregate operation's slot under its name is that operation, not a second
+    // one; one elsewhere is the author's, because the written route is what the
+    // api serves.
+    const routes = (api.routes ?? []).map(lowerRoute);
+    const served = enrichedContexts.flatMap((c) => routedApiOperations(routes, c));
+    const written = pageRouteOperationsOf(routes, enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
     const explicit = written.filter((o) => {
       const d = derived.get(o.id);
@@ -1608,6 +1580,7 @@ function lowerContext(
     ...newEnv(ctx, user, modulePermissions, resources),
     ...(resourceApis.size > 0 ? { resourceApis } : {}),
   };
+  const joins = tenancyJoin(ctx);
   const enums: EnumIR[] = [];
   const valueObjects: ValueObjectIR[] = [];
   const events: EventIR[] = [];
@@ -1668,6 +1641,9 @@ function lowerContext(
     else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
     else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
+  const readObservers = collectReadObservers(ctxCaps.readObserveDecls, env);
+  // A handler's `n.patch(cmd)` is an operation of the aggregate it patches.
+  addPatchOperations(aggregates, commandHandlers, payloads);
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.
   const {
@@ -1711,6 +1687,7 @@ function lowerContext(
     projections,
     retrievals,
     seeds,
+    ...(readObservers.length > 0 ? { readObservers } : {}),
     tests: contextTests,
     origin: originFor(ctx),
     policyReadLevels,
@@ -1720,6 +1697,7 @@ function lowerContext(
     policyReadGates,
     policyShareGates,
     policyWriteGates,
+    ...(joins ? { joinsTenancy: joins } : {}),
   };
 }
 
@@ -1842,6 +1820,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
     params: c.params.map((p) => ({ name: p.name, type: lowerType(p.type) })),
     targetType,
     body: lowerExpr(c.body, bodyEnv),
+    origin: originFor(c),
   };
 }
 
@@ -1886,7 +1865,7 @@ function lowerLoadPath(p: LoadPath): LoadSegmentIR[] {
   return p.segments.map((seg) => ({ name: seg.name, collection: !!seg.collection }));
 }
 
-function lowerEnum(e: EnumDecl): EnumIR {
+function lowerEnum(e: EnumDecl): LoweredEnumIR {
   return {
     name: e.name,
     values: e.values.map((v) => v.name),
@@ -1896,7 +1875,7 @@ function lowerEnum(e: EnumDecl): EnumIR {
   };
 }
 
-function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
+function lowerValueObject(vo: ValueObject, env: Env): LoweredValueObjectIR {
   const inner = inValueObject(env, vo);
   const props = vo.members.filter(isProperty) as Property[];
   return {
@@ -1922,7 +1901,7 @@ function eventCapabilities(e: EventDecl): string[] {
   return [...new Set(names)].sort();
 }
 
-function lowerEvent(e: EventDecl, env: Env): EventIR {
+function lowerEvent(e: EventDecl, env: Env): LoweredEventIR {
   return {
     name: e.name,
     // A field lowers in the context env: its default is what a stored payload
@@ -1943,7 +1922,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
-function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
+function lowerPayload(p: PayloadDecl, env?: Env): LoweredPayloadIR {
   if (p.variants.length > 0) {
     return {
       name: p.name,
@@ -1982,7 +1961,7 @@ function lowerAggregate(
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
   layout: DeclaredLayout = {},
-): AggregateIR {
+): LoweredAggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
   const containments = lowerContainments(agg.members);
@@ -2004,22 +1983,11 @@ function lowerAggregate(
   // (consumed by every route/OpenAPI/page-object emitter) stays mutate-only.
   const creates = (agg.members.filter(isCreate) as Create[]).map((c) => lowerCreate(c, inner));
   const destroys = (agg.members.filter(isDestroy) as Destroy[]).map((d) => lowerDestroy(d, inner));
-  // `aggregate X audited { … }` — the aggregate-wide form, RESOLVED HERE into
-  // the per-command flags.  `op.audited` is read directly at ~30 sites across
-  // the five backends with no chokepoint; resolving at lowering means every one
-  // of them keeps working unchanged, and — crucially — a site that forgot to
-  // consult an aggregate-level flag cannot silently drop coverage.  That
-  // failure mode is precisely what this feature exists to prevent, so it must
-  // not be reintroduced by the feature's own plumbing.
-  //
-  // PUBLIC commands only: private operations are not API surface and are never
-  // audited (matching the per-op gates the backends already apply), which is
-  // also the opt-out for an internal high-churn command.
-  if (agg.audited) {
-    for (const op of operations) if (op.visibility === "public") op.audited = true;
-    for (const c of creates) c.audited = true;
-    for (const d of destroys) d.audited = true;
-  }
+  // `aggregate X rateLimited(…) { … }` — one bucket shared by the public
+  // operations, resolved onto each; an operation's own clause wins.
+  const shared = lowerRateLimit(agg.limits, inner, `${inner.ctx?.name}.${agg.name}`);
+  for (const op of operations)
+    if (op.visibility === "public" && !op.rateLimit) Object.assign(op, shared);
   const appliers = (agg.members.filter(isApply) as Apply[]).map((a) => lowerApply(a, inner));
   const tests = collectSubjectTests(agg.members.filter(isTestBlock), agg, inner);
   // Capability source nodes — read structurally from agg.members,
@@ -2030,6 +1998,7 @@ function lowerAggregate(
   const stamps = collectStamps(agg, inner, contextLevelCaps);
   const savePreconditions = collectSavePreconditions(agg, inner, contextLevelCaps);
   const observers = collectObservers(agg, inner, contextLevelCaps);
+  const readObservers = collectReadObservers(agg.members.filter(isObserveDecl), env);
   const capabilities = collectCapabilities(agg);
   return {
     name: agg.name,
@@ -2050,6 +2019,7 @@ function lowerAggregate(
     contextStamps: stamps,
     savePreconditions,
     ...(observers.length > 0 ? { observers } : {}),
+    ...(readObservers.length > 0 ? { readObservers } : {}),
     capabilities,
     persistedAs: menuValue(agg, "persistedAs") as "state" | "eventLog" | undefined,
     savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,

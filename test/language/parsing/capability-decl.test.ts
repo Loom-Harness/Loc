@@ -39,9 +39,9 @@ describe("typed capability declaration (typed-capabilities.md Phase 1)", () => {
     expect(cap.members.map((m) => m.$type)).toEqual(["Property", "FilterDecl"]);
   });
 
-  it("parses a fields + stamp capability with comma-separated fields (auditable)", async () => {
+  it("parses a fields + stamp capability with comma-separated fields (timestamped)", async () => {
     const { model, errors } = await parse(`
-      capability auditable {
+      capability timestamped {
         createdAt: datetime, updatedAt: datetime
         stamp onCreate { createdAt := now() }
         stamp onUpdate { updatedAt := now() }
@@ -49,7 +49,7 @@ describe("typed capability declaration (typed-capabilities.md Phase 1)", () => {
     `);
     expect(errors).toEqual([]);
     const cap = firstCapability(model);
-    expect(cap.name).toBe("auditable");
+    expect(cap.name).toBe("timestamped");
     expect(cap.members.map((m) => m.$type)).toEqual([
       "Property",
       "Property",

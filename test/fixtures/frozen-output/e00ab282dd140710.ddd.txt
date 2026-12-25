@@ -2,7 +2,7 @@
 system Shop {
   subdomain S {
     context Sales has handlers {
-      aggregate Order has crud { status: string  total: int provenanced }
+      aggregate Order is optimisticallyConcurrent, has crud { status: string  total: int provenanced }
     }
   }
   api SalesApi has routes(of: S)
@@ -10,12 +10,10 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: phoenixLiveView
-    api Sales: SalesApi
-    
     page Home(id: Order id) {
       route: "/:id"
       
-      body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }
+      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }
     }
   }
   deployable app {
@@ -24,7 +22,7 @@ system Shop {
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi
-    ui: Web { Sales: app }
+    ui: Web { SalesApi: app }
     port: 4000
   }
 }

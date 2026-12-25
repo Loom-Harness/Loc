@@ -1,6 +1,6 @@
 import {
+  type BrokerPassword,
   brokerUrl,
-  devPassword,
   kafkaJaasConfig,
   RABBIT_DEFINITIONS_MOUNT,
   renderRabbitDefinitions,
@@ -12,9 +12,11 @@ import {
 } from "../generator/_channels/bindings.js";
 import { OTEL_ENDPOINT_ENV, OTEL_SERVICE_NAME_ENV } from "../generator/_obs/tracing.js";
 import { adapterSettings, portBinding } from "../ir/plan/ports.js";
-import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
+import { oidcClientSecretEnv } from "../platform/operations-env.js";
 import { platformFor } from "../platform/registry.js";
 import {
   API_BASE_PATH,
@@ -25,6 +27,7 @@ import {
 import { emissionSink } from "../util/emission-sink.js";
 import { resourceEnvUrlVar } from "../util/resource-env.js";
 import { DEV_SCRAPE_TOKEN, RUNTIME_ENV } from "../util/runtime-wire-names.js";
+import { signInFrontDoors } from "./front-doors.js";
 import {
   buildGatewayRoutes,
   GATEWAY_IMAGE,
@@ -118,17 +121,98 @@ export interface WorkloadModel {
   secretEnv: SecretEnv[];
   /** Broker channel URLs (`CHANNEL_<NAME>_URL` — M-T4.4).
    *  Secret-sourced (they embed the §7 credentials); `value` is the raw
-   *  view's in-cluster URL (plain service name), `chartFormat` the printf
-   *  format the chart's Secret template resolves with the release fullname
-   *  (`%s-<broker>`), overridable via `.Values.<key>.channels.<NAME>`. */
-  channelEnv: (SecretEnv & { chartFormat: string })[];
+   *  view's in-cluster URL (plain service name) with `<password>` where the
+   *  credential goes, `chartUrl` the URL the chart's Secret template
+   *  computes while its own broker (`broker`, a values key) is enabled,
+   *  overridable via `.Values.<key>.channels.<NAME>`. */
+  channelEnv: (SecretEnv & { broker: string; chartUrl: string })[];
   /** The env contract's `deploy` variables (`PlatformOperations.env`) — the
    *  ones whose code fallback is right only inside the dev compose network.
    *  `value` is the in-cluster wiring when the cluster has one (a sibling api's
    *  Service URL), else empty: the chart then refuses to install until the
    *  operator sets it (`required`), and the raw manifests carry an empty value
    *  the service fails on loudly rather than a dev host it would dial. */
-  deployEnv: WorkloadEnv[];
+  deployEnv: (WorkloadEnv & {
+    /** The value can carry credentials (a mail or queue URL does), so it goes
+     *  in the `Secret` under this key instead of the `ConfigMap`. */
+    secretKey?: string;
+    /** For an in-cluster answer, the printf format the chart resolves with the
+     *  release fullname (`http://%s-orders-svc:4000`): the chart prefixes its
+     *  Services, so the raw view's plain name does not resolve there. */
+    chartFormat?: string;
+  })[];
+  /** On a backend that signs users in, the values keys of the deployables a
+   *  browser reaches it through (`signInFrontDoors`), each with whether the
+   *  whole workload can be switched off: the chart allows a sign-in to return
+   *  to their Ingress hosts. */
+  signInFrom: { valuesKey: string; gated: boolean }[];
+}
+
+/** Seconds a stopping container keeps serving before it is told to stop: the
+ *  Ingress and the Service learn that the pod is going a moment after the
+ *  kubelet does, and requests routed in between would find nobody. */
+const PRE_STOP_SECONDS = 5;
+
+/** How long a container may take to start (it migrates its schema first)
+ *  before the kubelet restarts it.  A crash still restarts it at once. */
+export const STARTUP_SECONDS = 1800;
+export const STARTUP_PERIOD_SECONDS = 5;
+
+/** The container's stop hook, indented for `spec.template.spec.containers[]`. */
+export function preStopLines(): string[] {
+  return [
+    "          lifecycle:",
+    "            preStop:",
+    "              exec:",
+    `                command: ["sleep", "${PRE_STOP_SECONDS}"]`,
+  ];
+}
+
+/** The probe that holds liveness off until the service answers.  Without it a
+ *  migration longer than liveness tolerates is killed and begun again, for
+ *  ever.  `failureThreshold` is the chart's knob or the default's number. */
+export function startupProbeLines(w: WorkloadModel, failureThreshold: string): string[] {
+  return [
+    "          startupProbe:",
+    "            httpGet:",
+    `              path: ${w.livenessPath}`,
+    `              port: ${w.containerPort}`,
+    `            periodSeconds: ${STARTUP_PERIOD_SECONDS}`,
+    `            failureThreshold: ${failureThreshold}`,
+  ];
+}
+
+/** The chart's `<chart>.fullname`, for use inside a template string. */
+function chartFullname(sys: DeclaredSystemIR): string {
+  return `{{ include \`${PART_OF(sys)}.fullname\` . }}`;
+}
+
+/** The chart's password for a broker user: derived in the template from the
+ *  one password the operator sets for that broker, so each deployable keeps
+ *  its own.  Back-quoted, so it survives inside JSON and double quotes. */
+export function chartBrokerPassword(sys: DeclaredSystemIR): BrokerPassword {
+  return (storageName, user = "") =>
+    `{{ include \`${PART_OF(sys)}.brokerPassword\` (list . \`${storageName}\` \`${user}\`) }}`;
+}
+
+/** Every variable of `w` that the shared `Secret` holds. */
+export function secretRefsOf(w: WorkloadModel): { name: string; secretKey: string }[] {
+  return [
+    ...w.dbEnv,
+    ...w.secretEnv,
+    ...w.channelEnv,
+    ...w.deployEnv.flatMap((e) => (e.secretKey ? [{ name: e.name, secretKey: e.secretKey }] : [])),
+  ];
+}
+
+/** A connection string with its host and password blanked out: the shape an
+ *  operator fills in. */
+export function connectionShape(value: string): string {
+  return value
+    .replace(/(:\/\/[^:/@]+):[^@/]+@/, "$1:<password>@")
+    .replace(/(Password=)[^;]*/i, "$1<password>")
+    .replace(/([@/])db:5432/, "$1<host>:5432")
+    .replace(/(Host=)db\b/i, "$1<host>");
 }
 
 /** A sensitive env entry sourced from the shared `Secret`. */
@@ -137,9 +221,12 @@ export interface SecretEnv {
   name: string;
   /** The Secret's data key (deployable-namespaced, DNS-1123). */
   secretKey: string;
-  /** Dev-default value, used as the placeholder baked into the raw Secret
-   *  and the `values.yaml` default. */
+  /** The compose stack's dev value.  It is public, so it is never written
+   *  into a cluster artefact: it only shows the shape of a connection string
+   *  ({@link connectionShape}). */
   value: string;
+  /** The service runs without it; every other secret is required. */
+  optional?: boolean;
 }
 
 /** Convert an identifier (camelCase / snake_case) into a DNS-1123 label:
@@ -173,7 +260,7 @@ function exposesUi(d: DeployableIR): boolean {
 }
 
 /** Build the shared workload model for every deployable in the system. */
-export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
+export function buildWorkloads(sys: DeclaredSystemIR): WorkloadModel[] {
   // A gateway runs no workload in a cluster: its Ingress is the front door
   // (`renderGatewayIngressRules`).
   const workloadDeployables = sys.deployables.filter(
@@ -182,7 +269,8 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
   return workloadDeployables.map((d) => {
     const platform = platformFor(d.platform);
     const slug = serviceSlug(d.name);
-    const shape = platform.composeService({ deployable: d, sys, slug });
+    const view = deployableView(sys, d);
+    const shape = platform.composeService({ deployable: d, sys: view, slug });
     const name = kName(d.name);
     const configEnv: WorkloadEnv[] = [];
     const dbEnv: SecretEnv[] = [];
@@ -210,8 +298,14 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
     const channelEnv = brokerChannelBindings(d, sys).map((b) => ({
       name: b.envVar,
       secretKey: `${name}-${kName(b.envVar)}`,
-      value: brokerUrl(b, d.name, kName(b.storageName)),
-      chartFormat: brokerUrl(b, d.name, `%s-${kName(b.storageName)}`),
+      value: brokerUrl(b, d.name, kName(b.storageName), () => "<password>"),
+      broker: b.storageName,
+      chartUrl: brokerUrl(
+        b,
+        d.name,
+        `${chartFullname(sys)}-${kName(b.storageName)}`,
+        chartBrokerPassword(sys),
+      ),
     }));
     const secretKeys = new Set(shape.secretEnvKeys ?? []);
     for (const [k, v] of shape.env) {
@@ -222,6 +316,9 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
       } else {
         configEnv.push({ name: k, value: v });
       }
+    }
+    for (const [name, value] of Object.entries(platform.facts.clusterEnv ?? {})) {
+      configEnv.push({ name, value });
     }
     // k8s prod-hardening: disable the interactive OpenAPI UI by default on
     // backends (Java's Swagger UI / Python's /docs+/redoc).  The machine
@@ -253,9 +350,25 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
         if (b.adapters.length !== 1) continue;
         for (const st of adapterSettings(b.adapters[0]!)) {
           if (st.secret)
-            secretEnv.push({ name: st.env, secretKey: `${name}-${kName(st.env)}`, value: "" });
+            secretEnv.push({
+              name: st.env,
+              secretKey: `${name}-${kName(st.env)}`,
+              value: "",
+              optional: st.optional,
+            });
         }
       }
+    }
+    // A confidential OIDC client's secret: a Secret slot the operator fills.
+    const clientSecret = platform.isFrontend
+      ? undefined
+      : oidcClientSecretEnv({ deployable: d, sys: view });
+    if (clientSecret) {
+      secretEnv.push({
+        name: clientSecret,
+        secretKey: `${name}-${kName(clientSecret)}`,
+        value: "",
+      });
     }
     // The env contract's `boot` and `deploy` tiers, minus what the groups
     // above already wire (an env(…)-bound OIDC issuer is boot-tier and has no
@@ -265,13 +378,34 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
     const inCluster = new Map(
       apiResourceBindings(d, sys).map((b) => [
         resourceEnvUrlVar(b.resource.name),
-        `http://${kName(b.server.name)}:${b.server.port}`,
+        { host: kName(b.server.name), port: b.server.port },
       ]),
     );
-    const deployEnv: WorkloadEnv[] = platform.operations
-      .env({ deployable: d, sys })
+    const deployEnv: WorkloadModel["deployEnv"] = platform.operations
+      .env({ deployable: d, sys: view })
       .filter((e) => e.need !== "optional" && !wired.has(e.name))
-      .map((e) => ({ name: e.name, value: inCluster.get(e.name) ?? "" }));
+      .map((e) => {
+        const at = inCluster.get(e.name);
+        if (!at) {
+          return e.name.endsWith("_URL")
+            ? { name: e.name, value: "", secretKey: `${name}-${kName(e.name)}` }
+            : { name: e.name, value: "" };
+        }
+        return {
+          name: e.name,
+          value: `http://${at.host}:${at.port}`,
+          chartFormat: `http://%s-${at.host}:${at.port}`,
+        };
+      });
+    const signInFrom =
+      !platform.isFrontend &&
+      sys.auth?.oidc &&
+      deployEnv.some((e) => e.name === "OIDC_REDIRECT_URI")
+        ? signInFrontDoors(sys, d).map((f) => ({
+            valuesKey: f.name,
+            gated: !platformFor(f.platform).facts.gathersWebDeployables,
+          }))
+        : [];
     return {
       deployableName: d.name,
       name,
@@ -295,6 +429,7 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
       secretEnv,
       channelEnv,
       deployEnv,
+      signInFrom,
     };
   });
 }
@@ -323,20 +458,82 @@ export interface BrokerModel {
    *  (chart: the release fullname via printf; raw: dropped).  Only kafka's
    *  advertised listeners use it. */
   env: [string, string][];
-  /** Readiness/liveness exec probe command. */
-  probe: string[];
-  /** ConfigMap-mounted files (rabbit definitions + conf). */
+  /** Readiness check: a command run in the container, or a port that accepts. */
+  probe: string[] | { tcpPort: number };
+  /** ConfigMap-mounted files (the rabbit conf). */
   files: { fileName: string; mountPath: string; content: string }[];
+  /** What the broker checks its clients against, from a Secret of its own:
+   *  an environment variable or a mounted file.  `content` renders it for a
+   *  way of naming passwords. */
+  credential: {
+    key: string;
+    env?: string;
+    mountPath?: string;
+    content: (password: BrokerPassword) => string;
+  };
 }
 
-export function buildBrokers(sys: SystemIR): BrokerModel[] {
+/** A broker's readiness probe.  Its command line tools take longer than the
+ *  one second a probe gets by default. */
+export function brokerProbeLines(b: BrokerModel): string[] {
+  const check = Array.isArray(b.probe)
+    ? [
+        "            exec:",
+        `              command: [${b.probe.map((c) => JSON.stringify(c)).join(", ")}]`,
+        "            timeoutSeconds: 10",
+      ]
+    : ["            tcpSocket:", `              port: ${b.probe.tcpPort}`];
+  return [
+    "          readinessProbe:",
+    ...check,
+    "            initialDelaySeconds: 5",
+    "            periodSeconds: 5",
+  ];
+}
+
+const VALKEY_PASSWORD_ENV = "BROKER_PASSWORD";
+
+/** A broker's container lines for its credential: the `env:` entry, or the
+ *  mount with its volume. */
+export function brokerCredentialLines(
+  b: BrokerModel,
+  secretName: string,
+): { env: string[]; mount: string[]; volume: string[] } {
+  const { key, env, mountPath } = b.credential;
+  return {
+    env: env
+      ? [
+          `            - name: ${env}`,
+          "              valueFrom:",
+          "                secretKeyRef:",
+          `                  name: ${secretName}`,
+          `                  key: ${key}`,
+        ]
+      : [],
+    mount: mountPath
+      ? [
+          "            - name: credentials",
+          `              mountPath: ${mountPath}`,
+          `              subPath: ${key}`,
+        ]
+      : [],
+    volume: mountPath
+      ? [
+          "        - name: credentials",
+          "          secret:",
+          `            secretName: ${secretName}`,
+        ]
+      : [],
+  };
+}
+
+export function buildBrokers(sys: DeclaredSystemIR): BrokerModel[] {
   const out: BrokerModel[] = [];
   for (const storageName of channelTransportStorageNames(sys)) {
     const s = sys.storages.find((st) => st.name === storageName);
     if (!s || (s.type !== "redis" && s.type !== "rabbitmq" && s.type !== "kafka")) continue;
     const name = kName(storageName);
     if (s.type === "redis") {
-      const pass = devPassword(storageName);
       out.push({
         storageName,
         valuesKey: storageName,
@@ -344,10 +541,20 @@ export function buildBrokers(sys: SystemIR): BrokerModel[] {
         transport: "redis",
         image: "valkey/valkey:8-alpine",
         port: 6379,
-        args: ["valkey-server", "--requirepass", pass],
+        // An empty `requirepass` would leave the broker open.
+        args: [
+          "sh",
+          "-c",
+          `test -n "$${VALKEY_PASSWORD_ENV}" && exec valkey-server --requirepass "$${VALKEY_PASSWORD_ENV}"`,
+        ],
         env: [],
-        probe: ["valkey-cli", "-a", pass, "ping"],
+        probe: ["sh", "-c", `valkey-cli -a "$${VALKEY_PASSWORD_ENV}" ping | grep -q PONG`],
         files: [],
+        credential: {
+          key: "password",
+          env: VALKEY_PASSWORD_ENV,
+          content: (password) => password(storageName),
+        },
       });
     } else if (s.type === "rabbitmq") {
       out.push({
@@ -366,12 +573,12 @@ export function buildBrokers(sys: SystemIR): BrokerModel[] {
             mountPath: RABBIT_DEFINITIONS_MOUNT.confPath,
             content: RABBIT_DEFINITIONS_MOUNT.confContent,
           },
-          {
-            fileName: RABBIT_DEFINITIONS_MOUNT.definitionsFile,
-            mountPath: RABBIT_DEFINITIONS_MOUNT.definitionsPath,
-            content: renderRabbitDefinitions(sys, storageName),
-          },
         ],
+        credential: {
+          key: RABBIT_DEFINITIONS_MOUNT.definitionsFile,
+          mountPath: RABBIT_DEFINITIONS_MOUNT.definitionsPath,
+          content: (password) => renderRabbitDefinitions(sys, storageName, password),
+        },
       });
     } else {
       // Same single-node KRaft + SASL/PLAIN CLIENT listener as compose; the
@@ -398,19 +605,22 @@ export function buildBrokers(sys: SystemIR): BrokerModel[] {
           ],
           ["KAFKA_INTER_BROKER_LISTENER_NAME", "PLAINTEXT"],
           ["KAFKA_LISTENER_NAME_CLIENT_SASL_ENABLED_MECHANISMS", "PLAIN"],
-          ["KAFKA_LISTENER_NAME_CLIENT_PLAIN_SASL_JAAS_CONFIG", kafkaJaasConfig(sys, storageName)],
           ["KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR", "1"],
           ["KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR", "1"],
           ["KAFKA_TRANSACTION_STATE_LOG_MIN_ISR", "1"],
           ["KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS", "0"],
           ["KAFKA_NUM_PARTITIONS", "3"],
         ],
-        probe: [
-          "/opt/kafka/bin/kafka-broker-api-versions.sh",
-          "--bootstrap-server",
-          "localhost:9094",
-        ],
+        // The client listener accepting is the signal: the admin tools start a
+        // JVM per probe and dial the advertised address, which routes here only
+        // once the pod is ready.
+        probe: { tcpPort: 9092 },
         files: [],
+        credential: {
+          key: "jaas",
+          env: "KAFKA_LISTENER_NAME_CLIENT_PLAIN_SASL_JAAS_CONFIG",
+          content: (password) => kafkaJaasConfig(sys, storageName, password),
+        },
       });
     }
   }
@@ -427,9 +637,9 @@ function serviceSlug(name: string): string {
 // Raw-manifest rendering.  Concrete YAML with the chart's defaults baked in.
 // ---------------------------------------------------------------------------
 
-const PART_OF = (sys: SystemIR) => kName(sys.name) || "app";
+const PART_OF = (sys: DeclaredSystemIR) => kName(sys.name) || "app";
 
-function commonLabels(sys: SystemIR, name: string): string[] {
+function commonLabels(sys: DeclaredSystemIR, name: string): string[] {
   return [
     `  labels:`,
     `    app.kubernetes.io/name: ${name}`,
@@ -437,7 +647,7 @@ function commonLabels(sys: SystemIR, name: string): string[] {
   ];
 }
 
-function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
+function renderDeployment(sys: DeclaredSystemIR, w: WorkloadModel): string {
   const lines: string[] = [];
   lines.push("apiVersion: apps/v1");
   lines.push("kind: Deployment");
@@ -479,7 +689,7 @@ function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
     lines.push("            - configMapRef:");
     lines.push(`                name: ${w.name}-config`);
   }
-  const secretRefs = [...w.dbEnv, ...w.secretEnv, ...w.channelEnv];
+  const secretRefs = secretRefsOf(w);
   if (secretRefs.length > 0) {
     lines.push("          env:");
     for (const e of secretRefs) {
@@ -490,6 +700,8 @@ function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
       lines.push(`                  key: ${e.secretKey}`);
     }
   }
+  lines.push(...preStopLines());
+  lines.push(...startupProbeLines(w, String(STARTUP_SECONDS / STARTUP_PERIOD_SECONDS)));
   lines.push("          livenessProbe:");
   lines.push("            httpGet:");
   lines.push(`              path: ${w.livenessPath}`);
@@ -512,7 +724,7 @@ function renderDeployment(sys: SystemIR, w: WorkloadModel): string {
   return lines.join("\n") + "\n";
 }
 
-function renderService(sys: SystemIR, w: WorkloadModel): string {
+function renderService(sys: DeclaredSystemIR, w: WorkloadModel): string {
   const lines: string[] = [];
   lines.push("apiVersion: v1");
   lines.push("kind: Service");
@@ -530,7 +742,7 @@ function renderService(sys: SystemIR, w: WorkloadModel): string {
   return lines.join("\n") + "\n";
 }
 
-function renderConfigMap(sys: SystemIR, w: WorkloadModel): string {
+function renderConfigMap(sys: DeclaredSystemIR, w: WorkloadModel): string {
   const lines: string[] = [];
   lines.push("apiVersion: v1");
   lines.push("kind: ConfigMap");
@@ -538,13 +750,13 @@ function renderConfigMap(sys: SystemIR, w: WorkloadModel): string {
   lines.push(`  name: ${w.name}-config`);
   lines.push(...commonLabels(sys, w.name));
   lines.push("data:");
-  for (const e of [...w.configEnv, ...w.deployEnv]) {
+  for (const e of [...w.configEnv, ...w.deployEnv.filter((d) => !d.secretKey)]) {
     lines.push(`  ${e.name}: ${JSON.stringify(e.value)}`);
   }
   return lines.join("\n") + "\n";
 }
 
-function renderSecret(sys: SystemIR, workloads: WorkloadModel[]): string {
+function renderSecret(sys: DeclaredSystemIR, workloads: WorkloadModel[]): string {
   const lines: string[] = [];
   lines.push("apiVersion: v1");
   lines.push("kind: Secret");
@@ -554,11 +766,15 @@ function renderSecret(sys: SystemIR, workloads: WorkloadModel[]): string {
   lines.push(`    app.kubernetes.io/part-of: ${PART_OF(sys)}`);
   lines.push("type: Opaque");
   lines.push("stringData:");
-  // Placeholder values — REPLACE with your managed-DB URLs / real secrets.
-  // The dev-compose values are kept as recognisable defaults.
+  // Every value is the operator's: a dev value would be public.
   for (const w of workloads) {
-    for (const e of [...w.dbEnv, ...w.secretEnv, ...w.channelEnv]) {
-      lines.push(`  ${e.secretKey}: ${JSON.stringify(e.value)}`);
+    const shapes = new Map(
+      [...w.dbEnv, ...w.channelEnv].map((e) => [e.name, connectionShape(e.value)]),
+    );
+    for (const e of secretRefsOf(w)) {
+      const shape = shapes.get(e.name);
+      if (shape) lines.push(`  # ${shape}`);
+      lines.push(`  ${e.secretKey}: ""`);
     }
   }
   return lines.join("\n") + "\n";
@@ -566,7 +782,7 @@ function renderSecret(sys: SystemIR, workloads: WorkloadModel[]): string {
 
 /** Raw broker workload — Deployment + Service (+ file ConfigMap), the
  *  chart-defaults view of the enabled-gated broker subchart (5b). */
-function renderBroker(sys: SystemIR, b: BrokerModel): string {
+function renderBroker(sys: DeclaredSystemIR, b: BrokerModel): string {
   const lines: string[] = [];
   if (b.files.length > 0) {
     lines.push("apiVersion: v1");
@@ -581,6 +797,22 @@ function renderBroker(sys: SystemIR, b: BrokerModel): string {
     }
     lines.push("---");
   }
+  const credential = brokerCredentialLines(b, `${b.name}-credentials`);
+  lines.push("apiVersion: v1");
+  lines.push("kind: Secret");
+  lines.push("metadata:");
+  lines.push(`  name: ${b.name}-credentials`);
+  lines.push(...commonLabels(sys, b.name));
+  lines.push("type: Opaque");
+  lines.push("stringData:");
+  // Empty passwords, which every broker refuses: fill them in.
+  lines.push(`  ${b.credential.key}: |-`);
+  for (const l of b.credential
+    .content(() => "")
+    .trimEnd()
+    .split("\n"))
+    lines.push(`    ${l}`);
+  lines.push("---");
   lines.push("apiVersion: apps/v1");
   lines.push("kind: Deployment");
   lines.push("metadata:");
@@ -604,7 +836,7 @@ function renderBroker(sys: SystemIR, b: BrokerModel): string {
   }
   lines.push("          ports:");
   lines.push(`            - containerPort: ${b.port}`);
-  if (b.env.length > 0) {
+  if (b.env.length > 0 || credential.env.length > 0) {
     lines.push("          env:");
     for (const [k, v] of b.env) {
       lines.push(`            - name: ${k}`);
@@ -612,26 +844,25 @@ function renderBroker(sys: SystemIR, b: BrokerModel): string {
       // slot resolves to nothing.
       lines.push(`              value: ${JSON.stringify(v.replaceAll("%s-", ""))}`);
     }
+    lines.push(...credential.env);
   }
-  if (b.files.length > 0) {
+  if (b.files.length > 0 || credential.mount.length > 0) {
     lines.push("          volumeMounts:");
     for (const f of b.files) {
       lines.push(`            - name: files`);
       lines.push(`              mountPath: ${f.mountPath}`);
       lines.push(`              subPath: ${f.fileName}`);
     }
+    lines.push(...credential.mount);
   }
-  lines.push("          readinessProbe:");
-  lines.push("            exec:");
-  lines.push(`              command: [${b.probe.map((c) => JSON.stringify(c)).join(", ")}]`);
-  lines.push("            initialDelaySeconds: 5");
-  lines.push("            periodSeconds: 5");
+  lines.push(...brokerProbeLines(b));
+  if (b.files.length > 0 || credential.volume.length > 0) lines.push("      volumes:");
   if (b.files.length > 0) {
-    lines.push("      volumes:");
     lines.push("        - name: files");
     lines.push("          configMap:");
     lines.push(`            name: ${b.name}-files`);
   }
+  lines.push(...credential.volume);
   lines.push("---");
   lines.push("apiVersion: v1");
   lines.push("kind: Service");
@@ -703,7 +934,7 @@ const GATEWAY_SELF_NGINX = [
  *  the indented label block under a `labels:` key.  Undefined when the gateway
  *  lists no apps: then the Ingress alone is the front door. */
 export function renderGatewaySelfObjects(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   gateway: DeployableIR,
   name: string,
   labels: string[],
@@ -776,7 +1007,7 @@ export function renderGatewaySelfObjects(
   return lines.join("\n") + "\n";
 }
 
-function renderGatewayIngress(sys: SystemIR, gateway: DeployableIR): string {
+function renderGatewayIngress(sys: DeclaredSystemIR, gateway: DeployableIR): string {
   const name = kName(gateway.name);
   const lines: string[] = [];
   lines.push("apiVersion: networking.k8s.io/v1");
@@ -796,7 +1027,7 @@ function renderGatewayIngress(sys: SystemIR, gateway: DeployableIR): string {
  *  chart.  A frontend's own Ingress is omitted (the chart ships it disabled by
  *  default); a gateway's is rendered, host-less, as the chart enables it. */
 export function renderKubernetesManifests(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   translations?: GatewayTranslations,
 ): Map<string, string> {
   const out = emissionSink("system/kubernetes");
@@ -806,9 +1037,7 @@ export function renderKubernetesManifests(
     out.set(`k8s/${w.name}-service.yaml`, renderService(sys, w));
     if (w.configEnv.length > 0) out.set(`k8s/${w.name}-config.yaml`, renderConfigMap(sys, w));
   }
-  if (
-    workloads.some((w) => w.dbEnv.length > 0 || w.secretEnv.length > 0 || w.channelEnv.length > 0)
-  ) {
+  if (workloads.some((w) => secretRefsOf(w).length > 0)) {
     out.set("k8s/secret.yaml", renderSecret(sys, workloads));
   }
   for (const b of buildBrokers(sys)) {

@@ -12,26 +12,27 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../_helpers/api-reads.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 // A one-page ui whose loading branch renders a standalone Loader.
-const system = (pack: string, framework: string): string => `
+const system = (pack: string, framework: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
       context Cat has handlers {
-        aggregate Product has crud { name: string }
+        aggregate Product is optimisticallyConcurrent, has crud { name: string }
       }
     }
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       page Products {
         route: "/"
         body: QueryView {
-          of: Shop.Product.all,
+          of: ShopApi.Product.all,
           loading: Loader { },
           error: Text { "!" }, empty: Text { "0" },
           data: rows => Stack { For { each: rows, p => Card { p.name } } }
@@ -39,9 +40,9 @@ const system = (pack: string, framework: string): string => `
       }
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
-    deployable web { platform: web design: "${pack}" targets: api ui: WebApp { Shop: api } port: 3005 }
+    deployable web { platform: web design: "${pack}" targets: api ui: WebApp port: 3005 }
   }
-`;
+`);
 
 const RAW_PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
   { pack: "shadcn", framework: "react" }, // lucide <Loader2> icon

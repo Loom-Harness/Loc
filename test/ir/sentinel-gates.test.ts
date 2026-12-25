@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -49,10 +50,11 @@ async function codes(source: string): Promise<string[]> {
 // path and the second page simply cannot be opened.
 // ---------------------------------------------------------------------------
 
-const routeSys = (alpha: string, beta: string, framework: string) => `
+const routeSys = (alpha: string, beta: string, framework: string) =>
+  bindUiApis(`
 system RouteSys {
   subdomain Work { context Ops has handlers {
-    aggregate Job has crud { name: string }
+    aggregate Job is optimisticallyConcurrent, has crud { name: string }
   } }
   api OpsApi has routes(of: Work)
   storage pg { type: postgres }
@@ -64,7 +66,7 @@ system RouteSys {
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
-}`;
+}`);
 
 describe("loom.ui-page-route-collision", () => {
   for (const framework of ["svelte", "react", "vue", "angular"]) {
@@ -92,7 +94,8 @@ describe("loom.ui-page-route-collision", () => {
   // `page Dashboard { route: "/" }` sits beside the scaffold's Home; the
   // emitted `App.tsx` carries exactly one `<Route path="/" …>`, for Dashboard.
   // ---------------------------------------------------------------------
-  const scaffoldSys = (customRoute: string, extra = "") => `
+  const scaffoldSys = (customRoute: string, extra = "") =>
+    bindUiApis(`
 system ScaffoldRoute {
   subdomain Work { context Ops has handlers {
     aggregate Job has crud { name: string }
@@ -106,7 +109,7 @@ ${extra}
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: mantine, targets: api, ui: Console, port: 3001 }
-}`;
+}`);
 
   it("exempts a scaffold `Home` yielding `/` to a user page", async () => {
     expect(await codes(scaffoldSys("/"))).not.toContain("loom.ui-page-route-collision");
@@ -123,7 +126,7 @@ ${extra}
     const found = await codes(`
 system ThreeAtRoot {
   subdomain Work { context Ops has handlers {
-    aggregate Job has crud { name: string }
+    aggregate Job is optimisticallyConcurrent, has crud { name: string }
   } }
   api OpsApi has routes(of: Work)
   storage pg { type: postgres }
@@ -155,7 +158,8 @@ system ThreeAtRoot {
 //            'return'` — the action silently does nothing.
 // ---------------------------------------------------------------------------
 
-const stmtSys = (body: string, framework: string) => `
+const stmtSys = (body: string, framework: string) =>
+  bindUiApis(`
 system StmtSys {
   api A has routes(of: D)
   subdomain D { context C has handlers {
@@ -165,7 +169,6 @@ system StmtSys {
   resource st { for: C, kind: state, use: pg }
   ui App {
     framework: ${framework}
-    api Shop: A
     page Edit {
       route: "/edit"
       state { n: int = 0 }
@@ -176,8 +179,8 @@ ${body}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App { Shop: api }, port: 3006 }
-}`;
+  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App, port: 3006 }
+}`);
 
 describe("loom.ui-body-statement-kind", () => {
   for (const [kind, body] of [
@@ -220,7 +223,8 @@ describe("loom.ui-body-statement-kind", () => {
 // a drained gap.
 // ---------------------------------------------------------------------------
 
-const propSys = (decls: string, body: string, framework: string) => `
+const propSys = (decls: string, body: string, framework: string) =>
+  bindUiApis(`
 system PropSys {
   api A has routes(of: D)
   subdomain D { context C has handlers {
@@ -231,7 +235,6 @@ system PropSys {
   resource st { for: C, kind: state, use: pg }
   ui App {
     framework: ${framework}
-    api Shop: A
 ${decls}
     page Edit {
       route: "/edit"
@@ -240,8 +243,8 @@ ${decls}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: ${framework === "feliz" ? "feliz" : "web"}${designClauseFor(framework)}, targets: api, ui: App { Shop: api }, port: 3006 }
-}`;
+  deployable app { platform: ${framework === "feliz" ? "feliz" : "web"}${designClauseFor(framework)}, targets: api, ui: App, port: 3006 }
+}`);
 
 describe("loom.frontend-prop-type-unsupported", () => {
   const CODE = "loom.frontend-prop-type-unsupported";
@@ -319,7 +322,8 @@ describe("loom.frontend-prop-type-unsupported", () => {
 // `TODO(flutter full-parity)` arms.
 // ---------------------------------------------------------------------------
 
-const flutterSys = (actionBody: string, framework = "flutter") => `
+const flutterSys = (actionBody: string, framework = "flutter") =>
+  bindUiApis(`
 system FlutterSys {
   api A has routes(of: D)
   subdomain D { context C has handlers {
@@ -333,7 +337,6 @@ system FlutterSys {
   resource st { for: C, kind: state, use: pg }
   ui App {
     framework: ${framework}
-    api Shop: A
     page Edit {
       route: "/edit/:id"
       state { message: string = "" }
@@ -344,8 +347,8 @@ ${actionBody}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App { Shop: api }, port: 3006 }
-}`;
+  deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App, port: 3006 }
+}`);
 
 const MATCH_AWAIT = (op: string) => `        match await Shop.Order.${op}() {
           Order o    => { message := o.code }

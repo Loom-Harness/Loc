@@ -1,13 +1,15 @@
 // The built-in `DeadLetter` and `AuditEntry` before their gates — every read is
 // refused (403) until a `policy { read <Name> requires … }` line names who may
-// read it, with no `enforcement:` set.  `audit-entry-store.ddd` and
+// read it, with no `enforcement:` set.  A handler or a command-started workflow
+// that reads one, itself or through a `domainService`, is refused alike.
+// `audit-entry-store.ddd` and
 // `test/behavioral/dead-letters.ddd` are the gated forms.
 system UngatedBuiltinRecords {
   roles { agent }
   user { id: string  role: string }
   subdomain Ops {
     context Vault has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         body: string
         operation file() {
           emit NoteFiled { note: id }
@@ -18,6 +20,29 @@ system UngatedBuiltinRecords {
       workflow Archive {
         noteId: Note id
         create(e: NoteFiled) by e.note { noteId := e.note }
+      }
+      criterion StuckType(t: string) of DeadLetter = this.type == t
+      criterion TrailOf(t: string) of AuditEntry = this.targetId == t
+      domainService Peek {
+        operation noStuck(t: string): bool { return DeadLetter.find(StuckType(t)) == null }
+        operation noTrail(t: string): bool { return AuditEntries.find(TrailOf(t)) == null }
+      }
+      queryHandler StuckViaService(id: string): bool {
+        return Peek.noStuck(id)
+      }
+      queryHandler TrailViaService(id: string): bool {
+        let none = Peek.noTrail(id)
+        return none
+      }
+      queryHandler StuckDirect(id: string): bool {
+        let r = DeadLetter.find(StuckType(id))
+        return r == null
+      }
+      workflow recount {
+        create(kind: string) {
+          precondition Peek.noStuck(kind)
+          send CreateNote { body: kind }
+        }
       }
       queryHandler Stuck(): DeadLetter paged {
         let r = DeadLetter.all()
@@ -32,6 +57,9 @@ system UngatedBuiltinRecords {
   api OpsApi has routes(of: Ops) {
     route GET "/audit/trail" -> Vault.Trail
     route GET "/ops/stuck" -> Vault.Stuck
+    route GET "/ops/stuck_via/{id}" -> Vault.StuckViaService
+    route GET "/ops/stuck_direct/{id}" -> Vault.StuckDirect
+    route GET "/audit/trail_via/{id}" -> Vault.TrailViaService
   }
   storage pg { type: postgres }
   resource vaultState { for: Vault, kind: state, use: pg }
@@ -45,20 +73,26 @@ system UngatedBuiltinRecords {
   }
 
   test e2e "no one reads a built-in record before a gate names who may" against d {
-    let n = api.notes.create({ body: "first" })
-    api.notes.file(n)
-    api.notes.update(n, { body: "second" })
-    expect(api.notes.getById(n).body).toBe("second")
-    expect(api.notes.all().total).toBe(1)
-    let runs = api.vault.listArchiveInstances()
-    expect(runs.length).toBe(1)
-    api.notes.destroy(n)
-    expect(api.vault.stuck()).toThrow(403)
-    expect(api.vault.trail()).toThrow(403)
+    let n = OpsApi.createNote(body: "first")
+    OpsApi.fileNote(id: n.id)
+    OpsApi.updateNote(id: n.id, body: "second")
+    expect(OpsApi.getNoteById(id: n.id).body).toBe("second")
+    expect(OpsApi.listNotes().total).toBe(1)
+    let runs = OpsApi.listArchiveInstances()
+    expect(runs.total).toBe(1)
+    OpsApi.destroyNote(id: n.id)
+    expect(OpsApi.stuck()).toThrow(403)
+    expect(OpsApi.trail()).toThrow(403)
+    // … nor does a body that answers from the rows, itself or through a service.
+    expect(OpsApi.stuckViaService(id: "x")).toThrow(403)
+    expect(OpsApi.trailViaService(id: "x")).toThrow(403)
+    expect(OpsApi.stuckDirect(id: "x")).toThrow(403)
+    expect(OpsApi.startRecount(kind: "x")).toThrow(403)
   }
 }
 
 language Domain {
   term Note { plural: Notes }
   term Archive { plural: Archives }
+  term recount { plural: recounts }
 }

@@ -18,8 +18,9 @@ import {
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel, reEnrich } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
-/** The own-org comparison of a registry slot: on a live host the slot is
+/** The own-tenant comparison of a registry slot: on a live host the slot is
  *  `<own> || <system read>` (#7368 Q14), on a frozen one the comparison alone. */
 function ownOf(pred: ExprIR): ExprIR {
   return pred.kind === "binary" && pred.op === "||" ? pred.left : pred;
@@ -42,11 +43,11 @@ const TENANCY_SRC = `
     subdomain Billing {
       tenancy using Organization
       context Invoicing has handlers {
-        aggregate Invoice is tenantOwned { number: string }
-        aggregate Plan { code: string }
+        aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
+        aggregate Plan is optimisticallyConcurrent { code: string }
       }
       context Accounts has handlers {
-        aggregate Organization { name: string }
+        aggregate Organization is optimisticallyConcurrent { name: string }
       }
     }
     deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
@@ -99,7 +100,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         user { id: guid  tenantId: string }
         subdomain Core {
           context Accounts {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
       }
@@ -114,7 +115,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {
-            aggregate Organization {
+            aggregate Organization is optimisticallyConcurrent {
               name: string
               active: bool
               filter this.active
@@ -159,7 +160,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     });
   });
 
-  it("lets the system principal with no org read every row, on a live host only", async () => {
+  it("lets the system principal with no tenant read every row, on a live host only", async () => {
     const live = findAgg(await buildLoomModel(TENANCY_SRC), "Organization").contextFilters![0]!;
     expect(live).toMatchObject({
       kind: "binary",
@@ -226,14 +227,14 @@ describe("guidFromStringSelfScope", () => {
 describe("guidFromStringTenancyClaim", () => {
   it("names the claim needing the coercion accessor, and only under that binding", async () => {
     const guidId = await parseString(TENANCY_SRC, { validate: false });
-    const sys = enrichLoomModel(lowerModel(guidId.model)).systems[0]!;
+    const sys = theSystem(enrichLoomModel(lowerModel(guidId.model)));
     expect(guidFromStringTenancyClaim(sys)).toBe("tenantId");
 
     const sameTyped = await parseString(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"), {
       validate: false,
     });
     expect(
-      guidFromStringTenancyClaim(enrichLoomModel(lowerModel(sameTyped.model)).systems[0]!),
+      guidFromStringTenancyClaim(theSystem(enrichLoomModel(lowerModel(sameTyped.model)))),
     ).toBeUndefined();
   });
 });
@@ -250,7 +251,7 @@ describe("loom.tenancy-claim-type-mismatch", () => {
     expect(diags[0]!.severity).toBe("error");
     expect(diags[0]!.message).toContain("'int'");
     expect(diags[0]!.message).toContain("guid id");
-    expect(diags[0]!.message).toContain("tenantId: guid");
+    expect(diags[0]!.message).toContain("tenantId: string");
   });
 
   it("does not fire for the supported guid-id + string-claim binding", async () => {
@@ -269,7 +270,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
         api BillingApi has routes(of: Billing)

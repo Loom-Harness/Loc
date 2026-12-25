@@ -8,7 +8,7 @@
 system FileUploadSys {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         attachment: File
       }

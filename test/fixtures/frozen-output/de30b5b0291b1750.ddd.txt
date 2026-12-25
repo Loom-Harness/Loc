@@ -49,7 +49,7 @@ system AdmittedTypeNames {
         invariant amount <= cap
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         placedAt: datetime
         due: date
@@ -69,20 +69,20 @@ system AdmittedTypeNames {
         all: All?
       }
 
-      aggregate WaitForDatabaseAsync has crud {
+      aggregate WaitForDatabaseAsync is optimisticallyConcurrent, has crud {
         label: string
         startedAt: datetime
         contains lines: Line[]
         entity Line { label: string }
       }
 
-      aggregate Queue has crud {
+      aggregate Queue is optimisticallyConcurrent, has crud {
         label: string
         depth: int
         openedAt: datetime
       }
 
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         label: string
         price: money
         fee: money

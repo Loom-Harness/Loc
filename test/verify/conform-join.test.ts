@@ -10,14 +10,14 @@ import { buildLoomModel } from "../_helpers/index.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 // US-1 is entitled to Invoice.writeOff; US-2 to the whole Billing context;
-// US-3 to an unrelated aggregate.
+// US-3 to the Payment aggregate.
 const SOURCE = `${corpusSourceFor("tenancy-gated", "node")}
 requirement US-1 { type: UserStory title: "Only an agent writes an invoice off" }
 requirement US-2 { type: UserStory title: "Billing works" }
-requirement US-3 { type: UserStory title: "Plans" }
+requirement US-3 { type: UserStory title: "Payments" }
 solution SOL-1 for US-1 { title: "gated write-off" entitles [Core.Billing.Invoice.writeOff] }
 solution SOL-2 for US-2 { title: "billing" entitles [Core.Billing] }
-solution SOL-3 for US-3 { title: "plans" entitles [Core.Billing.Plan] }
+solution SOL-3 for US-3 { title: "payments" entitles [Core.Billing.Payment] }
 `;
 
 const writeOff = { context: "Billing", aggregate: "Invoice", operation: "writeOff" };
@@ -36,10 +36,10 @@ describe("probe → requirement", () => {
   it("resolves through entitles to the element, its aggregate and its context", async () => {
     const { loom } = await setup();
     expect(requirementsForProbe(loom, writeOff)).toEqual(["US-1", "US-2"]);
-    expect(requirementsForProbe(loom, { context: "Billing", aggregate: "Payment" })).toEqual([
+    expect(requirementsForProbe(loom, { context: "Billing", aggregate: "Invoice" })).toEqual([
       "US-2",
     ]);
-    expect(requirementsForProbe(loom, { context: "Billing", aggregate: "Plan" })).toEqual([
+    expect(requirementsForProbe(loom, { context: "Billing", aggregate: "Payment" })).toEqual([
       "US-2",
       "US-3",
     ]);
@@ -101,7 +101,7 @@ describe("joinConform", () => {
       {
         id: "P002",
         promise: "P-1",
-        subject: { context: "Billing", aggregate: "Plan" },
+        subject: { context: "Billing", aggregate: "Payment" },
         verdict: "pass",
       },
     ]);

@@ -4,7 +4,7 @@
 system ApiCallSteps {
   subdomain Orders {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
       }
@@ -12,7 +12,7 @@ system ApiCallSteps {
   }
   subdomain Shipping {
     context Shipping has handlers {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderCode: string
         status: string
       }
@@ -21,7 +21,7 @@ system ApiCallSteps {
       workflow placeOrder {
         create(code: string) {
           let created = orders.createOrder({ code: code, status: "Draft" })
-          send CreateShipmentCommand { orderCode: code, status: "Placed" }
+          send CreateShipment { orderCode: code, status: "Placed" }
         }
       }
     }

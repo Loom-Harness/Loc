@@ -5,6 +5,7 @@ import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type {
   ColumnShape,
+  ColumnType,
   MigrationStep,
   SchemaSnapshot,
   TableShape,
@@ -27,6 +28,7 @@ import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -42,14 +44,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SHOP_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: OrderLine[]
         entity OrderLine { quantity: int }
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }
@@ -91,8 +93,8 @@ describe("schemaFromModule", () => {
       withPlurals(`
       system Saga {
         subdomain S {
-          context C {
-            aggregate Order { total: int }
+          context C has handlers {
+            aggregate Order is optimisticallyConcurrent { total: int }
             event OrderPlaced { order: Order id, at: datetime }
             channel L { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
             workflow Fulfillment {
@@ -135,8 +137,8 @@ describe("schemaFromModule", () => {
       withPlurals(`
       system Billing {
         subdomain Cost {
-          context Cost {
-            aggregate Invoice { subtotal: money }
+          context Cost has handlers {
+            aggregate Invoice is optimisticallyConcurrent { subtotal: money }
           }
         }
         deployable api { platform: node, contexts: [Cost], port: 3000, serves: none
@@ -175,11 +177,11 @@ describe("schemaFromModule", () => {
     const src = `
       system Acme {
         subdomain Sales {
-          context Orders {
-            aggregate Order { customerId: string }
+          context Orders has handlers {
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
-          context Shipping {
-            aggregate Shipment { orderRef: Orders.Order id }
+          context Shipping has handlers {
+            aggregate Shipment is optimisticallyConcurrent { orderRef: Orders.Order id }
           }
         }
         deployable api { platform: node, contexts: [Orders, Shipping], port: 3000, serves: none
@@ -732,15 +734,15 @@ describe("buildMigrations — table/aggregate rename intent (M-T2.1)", () => {
   const SRC = (aggName: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate ${aggName} {
+    context Orders has handlers {
+      aggregate ${aggName} is optimisticallyConcurrent {
         total: int
         tags: Tag id[]
         charges: Cost[]
         contains lines: Line[]
         entity Line { sku: string }
       }
-      aggregate Tag { label: string }
+      aggregate Tag is optimisticallyConcurrent { label: string }
       valueObject Cost {
         amount: int
         currency: string
@@ -768,8 +770,8 @@ system Shop {
   it("renames the root table + owned child tables and their FK columns — no data-losing drop", async () => {
     const { baseline, newLoom } = await buildBaselineAndNext();
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Sales: baseline }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Sales: baseline }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -818,8 +820,8 @@ system Shop {
       ...schemaFromModule(newLoom.systems[0]!.subdomains[0]!),
     };
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Sales: baked }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Sales: baked }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -835,13 +837,13 @@ describe("buildMigrations — sibling reference-collection targetFk cascade (M-T
   const SRC = (aggName: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate ${aggName} { total: int }
+    context Orders has handlers {
+      aggregate ${aggName} is optimisticallyConcurrent { total: int }
     }
   }
   subdomain Fulfilment {
-    context Shipping {
-      aggregate Shipment { parcels: Orders.${aggName} id[] }
+    context Shipping has handlers {
+      aggregate Shipment is optimisticallyConcurrent { parcels: Orders.${aggName} id[] }
     }
   }
   deployable sales { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -868,8 +870,8 @@ system Shop {
       ),
     );
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Sales: baseSales, Fulfilment: baseFulfilment }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Sales: baseSales, Fulfilment: baseFulfilment }),
       { tableRenameIntents: newLoom.tableRenameIntents },
     );
     return out;
@@ -919,8 +921,8 @@ describe("buildMigrations — migration-block rename intent (M-T2.1)", () => {
   const RENAME_SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { quantity: int }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { quantity: int }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -931,7 +933,7 @@ migration "rename-qty" { Order.qty -> quantity }
 
   it("emits an explicit renameColumn (no drop) when a migration block renames a field", async () => {
     const loom = await buildLoomModel(withPlurals(RENAME_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     // Baseline still carries the OLD column name `qty`.
     const next = schemaFromModule(sys.subdomains[0]!);
     const baseline = withModifiedTable(next, "orders", (t) => ({
@@ -951,7 +953,7 @@ migration "rename-qty" { Order.qty -> quantity }
 
   it("is inert once the rename is baked into the baseline (ledger idempotency)", async () => {
     const loom = await buildLoomModel(withPlurals(RENAME_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     // Baseline already has the NEW name — the ledger block must be a no-op now.
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
@@ -970,11 +972,11 @@ migration "rename-qty" { Order.qty -> quantity }
   const TPH_RENAME_SRC = `
 system Reg {
   subdomain Registry {
-    context Parties {
-      abstract aggregate Party {
+    context Parties has handlers {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
       }
-      aggregate Customer extends Party {
+      aggregate Customer extends Party is optimisticallyConcurrent {
         creditCap: int
       }
     }
@@ -989,7 +991,7 @@ migration "rename-credit" { Customer.creditLimit -> creditCap }
 
   it("routes a TPH concrete rename onto the base's shared table", async () => {
     const loom = await buildLoomModel(withPlurals(TPH_RENAME_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     // Baseline carries the OLD column name `credit_limit` on the SHARED base
     // table `parties` (the concrete has no table).
     const next = schemaFromModule(sys.subdomains[0]!);
@@ -1058,8 +1060,8 @@ describe("buildMigrations", () => {
     const loom = await buildLoomModel(
       withPlurals(`
 system Twin {
-  subdomain A { context Ca { aggregate X { n: int } } }
-  subdomain B { context Cb { aggregate Y { n: int } } }
+  subdomain A { context Ca has handlers { aggregate X is optimisticallyConcurrent { n: int } } }
+  subdomain B { context Cb { aggregate Y is optimisticallyConcurrent { n: int } } }
   deployable api { platform: node, contexts: [Ca], port: 3000, serves: none
 }
 }
@@ -1080,14 +1082,14 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   // `schemaOf` + the new context `contextSchemaOf`) is exercised together.
   async function sagaSchemas(src: string) {
     const loom = await buildLoomModel(withPlurals(src));
-    const out = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!));
+    const out = contextDeltas(theSystem(loom), chainStore(theSystem(loom)));
     return out[0]!.next.tables;
   }
 
   // A context body with an event-sourced (`_events`) and a correlation-state
   // (`tallies`) saga workflow; `BIND` sets the state resource (or nothing).
   const src = (bind: string) => `system S { subdomain M { context Ord has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   workflow Tally persistedAs: eventLog {
@@ -1146,7 +1148,7 @@ describe("migrationsOwner enrichment", () => {
     const loom = await buildLoomModel(
       withPlurals(`
 system S {
-  subdomain M { context C has handlers { aggregate X { n: int } } }
+  subdomain M { context C has handlers { aggregate X is optimisticallyConcurrent { n: int } } }
   storage pg { type: postgres }
   deployable first { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -1185,14 +1187,14 @@ function withModifiedTable(
 const DOC_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Cart {
+    context Orders has handlers {
+      aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: CartLine[]
         entity CartLine { quantity: int }
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1235,14 +1237,14 @@ describe("schemaFromModule — embedded shape", () => {
   const EMBEDDED_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Cart {
+    context Orders has handlers {
+      aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: CartLine[]
         entity CartLine { quantity: int }
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1279,8 +1281,8 @@ describe("buildMigrations — binding layout", () => {
       withPlurals(`
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Cart { total: int }
+    context Orders has handlers {
+      aggregate Cart is optimisticallyConcurrent { total: int }
     }
   }
   storage pg { type: postgres }
@@ -1290,7 +1292,7 @@ system Shop {
 }
 `),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const migs = contextDeltas(sys, chainStore(sys));
     const sales = migs.find((mi) => mi.module === "Orders")!;
     const carts = sales.next.tables.find((t) => t.name === "carts")!;
@@ -1327,11 +1329,11 @@ describe("A8.4 — duplicate-table guard", () => {
       withPlurals(`
 system Shop {
   subdomain Commerce {
-    context Sales {
-      aggregate Order { total: int }
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
-    context Billing {
-      aggregate Order { amount: int }
+    context Billing has handlers {
+      aggregate Order is optimisticallyConcurrent { amount: int }
     }
   }
   deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none
@@ -1350,11 +1352,11 @@ system Shop {
       withPlurals(`
 system Shop {
   subdomain Commerce {
-    context Sales {
-      aggregate Order { total: int }
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
-    context Billing {
-      aggregate Order { amount: int }
+    context Billing has handlers {
+      aggregate Order is optimisticallyConcurrent { amount: int }
     }
   }
   storage pg { type: postgres }
@@ -1371,7 +1373,7 @@ system Shop {
     expect(diags.filter((d) => d.code === "loom.duplicate-table")).toEqual([]);
     // And the migration derives two correctly-qualified `orders` relations,
     // one per schema — the identity-based resolution (not name-only).
-    const migs = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!));
+    const migs = contextDeltas(theSystem(loom), chainStore(theSystem(loom)));
     const orders = migs.flatMap((m) => m.next.tables).filter((t) => t.name === "orders");
     expect(orders.map((t) => t.schema).sort()).toEqual(["billing", "sales"]);
   });
@@ -1891,8 +1893,8 @@ describe("buildMigrations — backfill steps (M-T2.3)", () => {
   const BF_SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { quantity: int  status: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1903,7 +1905,7 @@ migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
 
   it("weaves a declared expression backfill into a NOT-NULL add — no --allow-destructive needed", async () => {
     const loom = await buildLoomModel(withPlurals(BF_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const next = schemaFromModule(sys.subdomains[0]!);
     // Baseline WITHOUT the status column — this generation adds it NOT NULL.
     const baseline = withModifiedTable(next, "orders", (t) => ({
@@ -1936,7 +1938,7 @@ migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
 
   it("is inert once the column exists in the baseline (ledger semantics)", async () => {
     const loom = await buildLoomModel(withPlurals(BF_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
@@ -1973,12 +1975,33 @@ describe("applyDestructivePolicy — NULL→NOT-NULL flips (M-T2.3)", () => {
     expect(out[0]).toMatchObject({ outsideTransaction: true, setNotNull: true });
   });
 
-  it("under --allow-destructive an unbackfilled flip carries the TODO marker", () => {
-    const out = applyDestructivePolicy([flip], emptyBaseline, {
-      allowDestructive: true,
-      module: "Sales",
-    });
-    expect(out.map((s) => s.op)).toEqual(["sqlComment", "alterColumnNullable"]);
+  it("refuses an unbackfilled flip under --allow-destructive too, and says what to write", () => {
+    const refused = (fieldOf?: () => string) => () =>
+      applyDestructivePolicy([flip], emptyBaseline, {
+        allowDestructive: true,
+        module: "Sales",
+        ...(fieldOf ? { fieldOf } : {}),
+      });
+    expect(refused(() => "Order.status")).toThrow(MigrationBackfillRequiredError);
+    expect(refused(() => "Order.status")).toThrow(
+      'migration "backfill-status" { Order.status := <value> }',
+    );
+    // A part's column, or a value object's member, no backfill can name.
+    expect(refused()).toThrow(
+      'sql before "UPDATE orders SET status = <value> WHERE status IS NULL"',
+    );
+  });
+
+  it("accepts the flip once a `sql before` statement of the generation names the column", () => {
+    const withSql = (sql: string) => () =>
+      applyDestructivePolicy([flip], emptyBaseline, {
+        allowDestructive: false,
+        module: "Sales",
+        sqlBefore: () => [sql],
+      });
+    expect(withSql("UPDATE orders SET status = 'x' WHERE status IS NULL")()).toEqual([flip]);
+    expect(withSql("UPDATE orders SET other = 'x'")).toThrow(MigrationDestructiveError);
+    expect(withSql("UPDATE lines SET status = 'x'")).toThrow(MigrationDestructiveError);
   });
 
   it("a NULLABLE add with a backfill gains the UPDATE but no flip", () => {
@@ -2009,8 +2032,8 @@ describe("buildMigrations — raw sql steps + ledger (M-T2.3)", () => {
   const SQL_SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { quantity: int  status: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: string }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2021,7 +2044,7 @@ migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
 
   it("emits a sql step exactly once across generations (appliedDataMigrations)", async () => {
     const loom = await buildLoomModel(withPlurals(SQL_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...schemaFromModule(sys.subdomains[0]!),
     };
@@ -2053,8 +2076,8 @@ describe("buildMigrations — a spent migration block is announced (loom.migrati
   const V1 = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { quantity: int  status: string  note: string? }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { quantity: int  status: string  note: string? }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2064,8 +2087,8 @@ system Shop {
   const V2 = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { quantity: int  state: string  note: string  placedAt: datetime }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { quantity: int  state: string  note: string  placedAt: datetime }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2082,8 +2105,8 @@ migration "evolve" {
     const loom = await buildLoomModel(withPlurals(src));
     const warnings: MigrationWarning[] = [];
     const out = contextDeltas(
-      loom.systems[0]!,
-      chainStore(loom.systems[0]!, baseline ? { Sales: baseline } : {}),
+      theSystem(loom),
+      chainStore(theSystem(loom), baseline ? { Sales: baseline } : {}),
       {
         renameIntents: loom.renameIntents,
         tableRenameIntents: loom.tableRenameIntents,
@@ -2156,10 +2179,10 @@ describe("buildMigrations — TPH discriminator fix-up (M-T2.1 c / M-T2.3)", () 
   const TPH_SRC = `
 system Fleet {
   subdomain Registry {
-    context Reg {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
-      aggregate Sponsor extends Party { rating: int }
+    context Reg has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+      aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
@@ -2172,7 +2195,7 @@ migration "vendor-to-sponsor" { Vendor -> Sponsor }
 
   it("renaming a TPH concrete rewrites its kind rows via a ledgered sqlExec", async () => {
     const loom = await buildLoomModel(withPlurals(TPH_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...schemaOfBound(sys.subdomains[0]!),
     };
@@ -2208,8 +2231,8 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
     );
     const module = newLoom.systems[0]!.subdomains[0]!.name;
     const out = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { [module]: baseline }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { [module]: baseline }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -2228,10 +2251,10 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
     const TPC = (name: string) => `
 system Fleet {
   subdomain Reg {
-    context Reg {
-      abstract aggregate Vehicle { name: string }
-      aggregate ${name} extends Vehicle { doors: int }
-      aggregate Truck extends Vehicle { axles: int }
+    context Reg has handlers {
+      abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+      aggregate ${name} extends Vehicle is optimisticallyConcurrent { doors: int }
+      aggregate Truck extends Vehicle is optimisticallyConcurrent { axles: int }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
@@ -2253,9 +2276,9 @@ system Fleet {
     const DOC = (name: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate ${name} { customer: Customer id  total: int }
-      aggregate Customer { name: string }
+    context Orders has handlers {
+      aggregate ${name} is optimisticallyConcurrent { customer: Customer id  total: int }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   storage pg { type: postgres }
@@ -2275,14 +2298,14 @@ system Shop {
     const EMB = (name: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate ${name} {
+    context Orders has handlers {
+      aggregate ${name} is optimisticallyConcurrent {
         customer: Customer id
         total: int
         contains lines: Line[]
         entity Line { qty: int }
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   storage pg { type: postgres }
@@ -2310,7 +2333,7 @@ system Shop {
     const ES = (name: string) => `
 system Tally {
   subdomain Core {
-    context Core {
+    context Core has handlers {
       event Bumped { tally: ${name} id, by: int }
       aggregate ${name} persistedAs: eventLog {
         total: int
@@ -2333,8 +2356,8 @@ system Tally {
       withPlurals(`${ES("Tally")}\nmigration "rename-tally" { Counter -> Tally }`),
     );
     const gen1 = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Core: baseline }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Core: baseline }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -2351,8 +2374,8 @@ system Tally {
     expect(gen1.next.appliedDataMigrations).toEqual(["rename-tally#eventlog:Counter->Tally"]);
     // Exactly once — the next generation is a no-op.
     const gen2 = contextDeltas(
-      newLoom.systems[0]!,
-      chainStore(newLoom.systems[0]!, { Core: gen1.next }),
+      theSystem(newLoom),
+      chainStore(theSystem(newLoom), { Core: gen1.next }),
       {
         tableRenameIntents: newLoom.tableRenameIntents,
       },
@@ -2365,12 +2388,12 @@ describe("buildMigrations — reshape detection (M-T2.4)", () => {
   const SHAPED = (shape: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Cart {
+    context Orders has handlers {
+      aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
       }
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
     }
   }
   storage pg { type: postgres }
@@ -2460,10 +2483,10 @@ system Shop {
     const HIER = (layout: string) => `
 system Fleet {
   subdomain Registry {
-    context Reg {
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party { creditLimit: decimal }
-      aggregate Sponsor extends Party { rating: int }
+    context Reg has handlers {
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+      aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
     }
   }
   storage pg { type: postgres }
@@ -2502,9 +2525,9 @@ system Fleet {
   const WITH_CHILDREN = (shape: string, extra = "") => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       valueObject Line { sku: string  qty: int }
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         owner: string
         lines: Line[]
         contains items: Item[]
@@ -2593,6 +2616,33 @@ system Shop {
     expect(drops.at(-1)).toBe("carts__pre_reshape");
   });
 
+  it("a surviving table's key into the reshaped table is re-added once, NOT VALID", async () => {
+    // The stored orders name carts the data move has not copied yet, so a key
+    // that is validated in the same generation fails on them.
+    const baseline = schemaOfBound(
+      (await buildLoomModel(withPlurals(WITH_CHILDREN("relational", ORDER)))).systems[0]!
+        .subdomains[0]!,
+    );
+    const sys = (await buildLoomModel(withPlurals(WITH_CHILDREN("document", ORDER)))).systems[0]!;
+    const out = contextDeltas(sys, chainStore(sys, { Sales: baseline }), {
+      allowDestructive: true,
+    })[0]!;
+    expect(out.steps.filter((s) => s.op === "addForeignKey" || s.op === "dropForeignKey")).toEqual(
+      [],
+    );
+    const sql = out.steps.flatMap((s) => (s.op === "sqlExec" ? [s.sql] : []));
+    expect(sql).toEqual([
+      renderPgStep({
+        op: "dropForeignKey",
+        table: "orders",
+        schema: "orders",
+        column: "cart",
+      }),
+      'ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_cart_fkey" FOREIGN KEY ("cart") ' +
+        'REFERENCES "orders"."carts" ON DELETE RESTRICT NOT VALID;',
+    ]);
+  });
+
   it("another aggregate dropped in the same generation is not swept into the backup", async () => {
     // `Order.cart: Cart id` is a `restrict` FK — a reference, not ownership —
     // so removing Order while Cart reshapes stays an ordinary dropTable.
@@ -2606,6 +2656,47 @@ system Shop {
     })[0]!;
     expect(out.steps.some((s) => s.op === "dropTable" && s.name === "orders")).toBe(true);
     expect(out.steps.some((s) => s.op === "renameTable" && s.from === "orders")).toBe(false);
+  });
+});
+
+describe("a column that changes type", () => {
+  const TEXT = { kind: "text" } as const;
+  const one = (type: ColumnType): SchemaSnapshot => ({
+    schemaVersion: 1,
+    tables: [
+      {
+        name: "carts",
+        ownerModule: "Orders",
+        columns: [{ name: "note", type, nullable: true }],
+        primaryKey: [],
+        foreignKeys: [],
+        indexes: [],
+      },
+    ],
+  });
+  const open = { allowDestructive: false, module: "Orders" };
+
+  it("wraps each value, and needs no acknowledgement", () => {
+    const base = one(TEXT);
+    const steps = diffSchema(base, one({ kind: "array", inner: TEXT }));
+    expect(applyDestructivePolicy(steps, base, open).map(renderPgStep)).toEqual([
+      'ALTER TABLE "carts" ALTER COLUMN "note" TYPE TEXT[] ' +
+        'USING CASE WHEN "note" IS NULL THEN NULL ELSE ARRAY["note"]::TEXT[] END;',
+    ]);
+  });
+
+  it("the refusal of a decimal made an integer lists fractions, not every stored value", () => {
+    const base = one({ kind: "decimal", precision: 19, scale: 4 });
+    const steps = diffSchema(base, one({ kind: "int" }));
+    expect(() => applyDestructivePolicy(steps, base, open)).toThrow(
+      'WHERE "note" <> trunc("note") OR "note" NOT BETWEEN -2147483648 AND 2147483647;',
+    );
+  });
+
+  it("a list of another type is still a cast, and refused", () => {
+    const base = one(TEXT);
+    const steps = diffSchema(base, one({ kind: "array", inner: { kind: "int" } }));
+    expect(() => applyDestructivePolicy(steps, base, open)).toThrow(MigrationDestructiveError);
   });
 });
 
@@ -2625,8 +2716,8 @@ describe("diffSchema — decimal bounds (M-T2.14)", () => {
   const MONEY_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent {
         total: money
       }
     }
@@ -2754,9 +2845,9 @@ describe("diffSchema — value-object collection fields (M-T2.15)", () => {
   const VC_BASE = `
 system P {
   subdomain Ordering {
-    context Ord {
+    context Ord has handlers {
       valueObject LineVO { sku: string  qty: int }
-      aggregate Order { note: string }
+      aggregate Order is optimisticallyConcurrent { note: string }
     }
   }
   deployable api { platform: node, contexts: [Ord], port: 3000, serves: none
@@ -2764,8 +2855,8 @@ system P {
 }
 `;
   const VC_EVOLVED = VC_BASE.replace(
-    "aggregate Order { note: string }",
-    "aggregate Order { note: string  lines: LineVO[] }",
+    "aggregate Order is optimisticallyConcurrent { note: string }",
+    "aggregate Order is optimisticallyConcurrent { note: string  lines: LineVO[] }",
   );
 
   async function snapOf(src: string) {
@@ -2853,9 +2944,9 @@ describe("field defaults reach the add-column diff only (M-T2.16)", () => {
   const src = (aggBody: string, extra = "") => `
 system P {
   subdomain S {
-    context C {
+    context C has handlers {
       enum Tier { Free, Pro }
-      aggregate A { ${aggBody} }
+      aggregate A is optimisticallyConcurrent { ${aggBody} }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
@@ -3044,7 +3135,7 @@ ${extra}
         ),
       ),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline: SchemaSnapshot = {
       ...(await snapOf(BASE)),
     };
@@ -3063,13 +3154,9 @@ ${extra}
         src('name: string  status: string = "pending"', 'migration "m1" { A.status := name }'),
       ),
     );
-    const exprSteps = contextDeltas(
-      expr.systems[0]!,
-      chainStore(expr.systems[0]!, { S: baseline }),
-      {
-        backfillIntents: expr.backfillIntents,
-      },
-    )[0]!.steps;
+    const exprSteps = contextDeltas(theSystem(expr), chainStore(theSystem(expr), { S: baseline }), {
+      backfillIntents: expr.backfillIntents,
+    })[0]!.steps;
     expect(exprSteps.map(renderPgStep)).toEqual([
       `ALTER TABLE "as" ADD COLUMN "status" TEXT NULL;`,
       [
@@ -3098,8 +3185,8 @@ ${extra}
     const withPart = (agg: string, part: string) => `
 system P {
   subdomain S {
-    context C {
-      aggregate A {
+    context C has handlers {
+      aggregate A is optimisticallyConcurrent {
         name: string ${agg}
         contains legs: Leg[]
         entity Leg { code: string ${part} }
@@ -3426,8 +3513,8 @@ migration "add-supplier-ref" { Part.supplierRef := "NO-SUPPLIER" }
 
 system M {
   subdomain S {
-    context C {
-      aggregate Part { sku: string  supplierRef: string }
+    context C has handlers {
+      aggregate Part is optimisticallyConcurrent { sku: string  supplierRef: string }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
@@ -3444,7 +3531,7 @@ system M {
 
   it("refuses instead of emitting RENAME COLUMN bin_code TO supplier_ref", async () => {
     const loom = await buildLoomModel(withPlurals(V2_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline = v1Baseline(schemaFromModule(sys.subdomains[0]!));
     expect(() =>
       contextDeltas(sys, chainStore(sys, { S: baseline }), {
@@ -3456,7 +3543,7 @@ system M {
 
   it("under --allow-destructive the declared backfill actually runs", async () => {
     const loom = await buildLoomModel(withPlurals(V2_SRC));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const baseline = v1Baseline(schemaFromModule(sys.subdomains[0]!));
     const out = contextDeltas(sys, chainStore(sys, { S: baseline }), {
       backfillIntents: loom.backfillIntents,
@@ -3546,7 +3633,7 @@ describe("applyDestructivePolicy — announces the inferred rename (F-3)", () =>
     expect(w.message).toContain("the old column's data will land under the new name");
     // Both declarations, so the message is actionable either way.
     expect(w.message).toContain("<Aggregate>.<oldField> -> <newField>");
-    expect(w.message).toContain("<Aggregate>.<newField> = <value>");
+    expect(w.message).toContain("<Aggregate>.<newField> := <value>");
   });
 
   it("is a WARNING, not an error — the migration is still derived", () => {
@@ -3644,8 +3731,8 @@ describe("buildMigrations — the inferred rename reaches the caller (F-3)", () 
   const SRC = (field: string) => `
 system M {
   subdomain S {
-    context C {
-      aggregate Part { sku: string  ${field}: string }
+    context C has handlers {
+      aggregate Part is optimisticallyConcurrent { sku: string  ${field}: string }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none
@@ -3661,7 +3748,7 @@ system M {
       ...schemaFromModule(v1.systems[0]!.subdomains[0]!),
     };
     const warnings: MigrationWarning[] = [];
-    const out = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {
+    const out = contextDeltas(theSystem(v2), chainStore(theSystem(v2), { S: baseline }), {
       warnings,
     });
 
@@ -3681,10 +3768,10 @@ system M {
       ...schemaFromModule(v1.systems[0]!.subdomains[0]!),
     };
     const withSink: MigrationWarning[] = [];
-    const a = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {
+    const a = contextDeltas(theSystem(v2), chainStore(theSystem(v2), { S: baseline }), {
       warnings: withSink,
     });
-    const b = contextDeltas(v2.systems[0]!, chainStore(v2.systems[0]!, { S: baseline }), {});
+    const b = contextDeltas(theSystem(v2), chainStore(theSystem(v2), { S: baseline }), {});
     expect(b[0]!.steps).toEqual(a[0]!.steps);
     expect(withSink).toHaveLength(1);
   });

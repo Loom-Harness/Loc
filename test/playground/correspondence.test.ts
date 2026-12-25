@@ -163,6 +163,7 @@ describe("correspondence — `.ddd` position → generated files (across targets
     const paths = at!.files.map((f) => f.file);
     expect(paths).toEqual([
       "api/sales-api/product.routes.ts",
+      "api/sales/product.gates.ts",
       "api/sales/product.repository.ts",
       "api/sales/product.ts",
       "api/sales/product.wire.ts",

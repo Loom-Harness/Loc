@@ -1,0 +1,3 @@
+field-defaults.ddd d/items-api/item.routes.ts repository items/item.repository
+field-defaults.ddd d/items-api/routes.ts host-schema host/schema
+field-defaults.ddd d/items-api/routes.ts repository items/item.repository

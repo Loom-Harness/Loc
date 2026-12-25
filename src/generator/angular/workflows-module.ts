@@ -25,7 +25,7 @@ import {
 //   - a `use<Wf>Workflow()` `injectMutation` factory,
 //   - for an observable workflow, a `<Wf>InstanceRow` interface, the
 //     `instances()` / `instance(id)` GET methods, and the
-//     `useAll<Wf>Instances()` / `use<Wf>InstanceById(id)` read factories.
+//     `use<Wf>InstanceList()` / `use<Wf>InstanceById(id)` read factories.
 // ---------------------------------------------------------------------------
 
 /** Map a wire `TypeIR` to a TS type string (primitives + ids precise; enums /
@@ -252,7 +252,7 @@ export function buildAngularWorkflowsModule(
     if (wf.instance) {
       out.push(
         `/** \`${wf.name}\` instance list read — the saga-state rows. */`,
-        `export function useAll${T}Instances() {`,
+        `export function use${T}InstanceList() {`,
         "  const service = inject(WorkflowsService);",
         "  return injectQuery(() => ({",
         `    queryKey: ["workflow_instances", "${snake(wf.name)}"] as const,`,

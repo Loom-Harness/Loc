@@ -23,8 +23,8 @@ import { parseRaw as parse } from "../../_helpers/index.js";
 // one with a `port:` clause (to exercise rewrite/drop).
 const SRC = `system Shop {
 
-  context Sales {
-    aggregate Order {
+  context Sales has handlers {
+    aggregate Order is optimisticallyConcurrent {
       total: decimal = 0
     }
   }
@@ -81,7 +81,10 @@ const expectHunk = (
 
 // A source the parser rejects — every mutator must refuse it rather than
 // splice at offsets the error-recovery parser invented.
-const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
+const BROKEN = SRC.replace(
+  "aggregate Order is optimisticallyConcurrent {",
+  "aggregate Order is optimisticallyConcurrent {{",
+);
 
 function* walk(x: { $type: string }): Generator<{ $type: string }> {
   yield x;

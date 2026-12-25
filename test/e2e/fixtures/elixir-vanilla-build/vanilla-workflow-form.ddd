@@ -27,7 +27,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         qty: int
         total: decimal
@@ -36,7 +36,7 @@ system Shop {
 
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
-          send CreateOrderCommand { ref: ref, qty: qty, total: unitTotal, rush: rush }
+          send CreateOrder { ref: ref, qty: qty, total: unitTotal, rush: rush }
         }
       }
 
@@ -47,7 +47,6 @@ system Shop {
   }
   api OrderingApi has routes(of: Sales)
   ui Live {
-    api Ordering: OrderingApi
     page NewOrder {
       route: "/orders/new"
       title: "New order"
@@ -67,7 +66,7 @@ system Shop {
     contexts: [Ordering]
     dataSources: [orderingState]
     serves: OrderingApi
-    ui: Live { Ordering: api }
+    ui: Live
     port: 4000
   }
 }

@@ -25,7 +25,7 @@ const SOURCE = `system Guarded {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
         }
@@ -68,10 +68,10 @@ describe("dev-stub claim mapper carries a declared string[] claim", () => {
   it("python reads the array claim, still reads the string claim, and skips the int", async () => {
     const src = stubSource(await filesFor("python"), /app\/main\.py$/);
     expect(src).toContain('claims.get("permissions")');
-    expect(src).toContain("isinstance(_e, str) for _e in _v");
-    expect(src).toContain('overrides["permissions"] = list(_v)');
+    expect(src).toContain("isinstance(item, str) for item in claim");
+    expect(src).toContain('overrides["permissions"] = list(claim)');
     // Unbroken: the string claim keeps its own str-guarded arm.
-    expect(src).toContain('elif isinstance((_v := claims.get("id")), str):');
+    expect(src).toContain('elif isinstance((claim := claims.get("id")), str):');
     // Narrowness: `seat: int` is not a carryable shape, so no arm exists.
     expect(src).not.toContain('claims.get("seat")');
   });
@@ -107,11 +107,11 @@ describe("dev-stub claim mapper carries a declared string[] claim", () => {
     expect(src).not.toContain("maybe_put_list_claim(:seat");
   });
 
-  it("node still carries the array claim (the reference behaviour, unbroken)", async () => {
+  it("node lists the string and array claims, skips the int", async () => {
     const src = stubSource(await filesFor("node"), /dev-stub\.ts$/);
-    // Hono spreads the decoded JSON wholesale — no per-field arm to assert, so
-    // assert the spread itself is intact rather than inventing a filter here.
-    expect(src).toContain("JSON.parse(Buffer.from(injected");
+    expect(src).toContain('{ name: "id", kind: "string", optional: false }');
+    expect(src).toContain('{ name: "permissions", kind: "stringList", optional: false }');
+    expect(src).not.toContain('name: "seat"');
   });
 });
 
@@ -149,7 +149,6 @@ describe("dev-stub refuses a header that nulls a required claim", () => {
 
   it("node returns no principal", async () => {
     const src = stubSource(await filesFor("node"), /dev-stub\.ts$/);
-    expect(src).toContain('["id", "permissions"].some(');
-    expect(src).toContain("if (lacking) return null;");
+    expect(src).toContain("if (value === null) return optional;");
   });
 });

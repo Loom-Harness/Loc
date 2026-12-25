@@ -21,13 +21,13 @@ function findAgg(ir: EnrichedLoomModel, name: string): AggregateIR {
 describe("macro capabilities propagate to AggregateIR", () => {
   it("audit + auditable trio populates contextStamps with onCreate + onUpdate rules", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability
-    // co-locates fields + stamps, so a single `is auditable` populates the
+    // co-locates fields + stamps, so a single `is timestamped, attributed` populates the
     // aggregate's contextStamps directly.
     const ir = await buildLoomModel(`
       system Demo {
         user { id: string  role: string }
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -49,7 +49,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc is softDeletable {
+          aggregate Doc is softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -77,7 +77,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc is softDeletable {
+          aggregate Doc is softDeletable, optimisticallyConcurrent {
             archived: bool
             filter !this.archived
           }
@@ -98,7 +98,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             archived: bool
             filter !this.archived
           }
@@ -117,7 +117,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
       system Demo {
         user { id: string  role: string }
         subdomain M { context C {
-          aggregate Order is auditable, softDeletable {
+          aggregate Order is timestamped, attributed, softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -130,7 +130,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
 
   it("the `auditable` capability co-locates fields AND stamps in one `with`", async () => {
     // Typed-capabilities Phase 3: unlike the old state/behavior macro split,
-    // the built-in `auditable` capability bundles both — `is auditable` alone
+    // the built-in `auditable` capability bundles both — `is timestamped, attributed` alone
     // contributes the four audit fields and the create/update stamps.  As a
     // typed application (not a string group), it does NOT register
     // `implementsCapabilities`.
@@ -138,7 +138,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
       system Demo {
         user { id: string  role: string }
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -161,7 +161,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
         system Demo {
           user { id: ${idType}  role: string }
           subdomain M { context C {
-            aggregate Order is auditable {
+            aggregate Order is timestamped, attributed, optimisticallyConcurrent {
               subject: string
             }
           }}
@@ -183,7 +183,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Plain {
+          aggregate Plain is optimisticallyConcurrent {
             subject: string
           }
         }}

@@ -14,9 +14,42 @@ job the rest is, and what is on the way.
 | Reporting and analytics beyond projections | A reporting database or warehouse | Events over a `channel` ([`channels.md`](channels.md)) |
 | A high-throughput posting ledger | A purpose-built ledger engine | A `resource` of kind `api` |
 | TLS, a web application firewall, rate limits at the edge | The ingress or gateway in front of the stack | Deployment configuration ([`kubernetes.md`](kubernetes.md)) |
+| Offboarding a customer's data, and how long audit is kept | The operator, with the two generated jobs below | `purge-tenant`, `purge-audit` |
 | Sharding and connection routing | The database | Nothing in the model |
 | Packaging and versioning of models | The repository | `import` loads files into one model |
 | Logic the language cannot express | Hand-written code | `extern` ([`extern.md`](extern.md)) |
+
+## Retention and offboarding
+
+How long data is kept is the operator's decision. The generated app deletes
+nothing for age except its own delivery bookkeeping (dispatched outbox rows, after
+`OUTBOX_RETENTION_DAYS`, default 7, request keys, after a day, and the
+stored results of sends to another database, with the request or message they
+answer). The rest is
+two jobs that ship in a `platform: node` image as entry points, run by hand or by a
+scheduler:
+
+| Duty | Job | When it is there |
+| --- | --- | --- |
+| Remove a customer who has left | Close the tenant, then `node dist/purge-tenant.js <tenant id> --confirm` ([`tenancy.md`](tenancy.md#purging-a-closed-tenant)) | The tenant registry is `softDeletable` |
+| Limit how long audit entries and access records are kept | `AUDIT_RETENTION_DAYS=<days> node dist/purge-audit.js` | A hosted context keeps an audit trail or access records |
+
+```bash
+# audit entries older than seven years, once a day from the host's scheduler
+docker compose run --rm -e AUDIT_RETENTION_DAYS=2555 api node dist/purge-audit.js
+```
+
+- Both connect as the role that owns the tables (`MIGRATOR_DATABASE_URL`). The
+  runtime role may not delete an audit entry, so no route and no code in the app
+  can.
+- Neither runs by itself, and the audit purge has no default: without
+  `AUDIT_RETENTION_DAYS` it refuses. Which period the law or a contract asks for is
+  not something the model knows.
+- Purging a tenant leaves its audit entries and access records, with the personal
+  data in them, until their retention is up. Nothing else removes them.
+- Neither can be undone. Backups, database logs and copies sent to other systems are
+  outside both and need their own retention; the tenant purge lists in its output
+  what it did not reach.
 
 ## Deliberate limits of the language
 
@@ -40,8 +73,8 @@ in these docs.
 - **Context boundaries**: a context's declarations are internal unless marked `published`.
 - **Reads that span contexts on one database**, compiled to a single query, and several databases per deployable, each context in one schema of one of them.
 - **Typed ports and adapters** for outside systems, with hand-written fakes for tests.
-- **Authorization that narrows a role to some rows inside a tenant**, and reach into another org anchored on stored data.
-- **Tenancy declared on the context** (`context Billing has multitenancy`), with the way a request names its org chosen per deployable, and events into another org written as an explicit `with organizationContext.org = x { emit … }`.
+- **Authorization that narrows a role to some rows inside a tenant**, and reach into another tenant anchored on stored data.
+- **Tenancy declared on the context** (`context Billing has multitenancy`), with the way a request names its tenant chosen per deployable, and events into another tenant written as an explicit `with currentTenant = x { emit … }`.
 - **A request key that makes a repeated command safe.**
 - **Money with a currency**, date arithmetic and string parsing in the standard library.
 - **An application frame written in the model**, replacing layouts and menus, which leave the language.

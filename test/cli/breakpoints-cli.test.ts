@@ -15,8 +15,8 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 const DDL = `
   system Shop {
     subdomain Sales {
-      context Orders {
-        aggregate Order {
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent {
           customerName: string
           label: string
           operation confirm() {
@@ -200,7 +200,7 @@ describe("ddd breakpoints", () => {
     // aggregate declaration line has no statement region, so the whole-file
     // targets ARE the answer — including the route file, which is what makes
     // this the cross-file fan-out case.
-    const needle = "aggregate Order {";
+    const needle = "aggregate Order is optimisticallyConcurrent {";
     const dddLine = DDL.slice(0, DDL.indexOf(needle)).split("\n").length;
 
     const r = run(["breakpoints", ddd, "--line", String(dddLine), "--out", out]);
@@ -222,7 +222,7 @@ describe("ddd breakpoints", () => {
     // The aggregate declaration line has no fine expression region, only the
     // coarse whole-aggregate + route-file regions — every printed line for
     // it must stay bare `file:line`.
-    const needle = "aggregate Order {";
+    const needle = "aggregate Order is optimisticallyConcurrent {";
     const needleOffset = DDL.indexOf(needle);
     expect(needleOffset).toBeGreaterThanOrEqual(0);
     const dddLine = DDL.slice(0, needleOffset).split("\n").length;

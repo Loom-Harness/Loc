@@ -25,6 +25,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -40,7 +41,8 @@ const frameworkClause = (frontend: string) =>
   selfHosted(frontend) ? "" : `framework: ${frontend}`;
 const hostOf = (frontend: string) => (selfHosted(frontend) ? frontend : "web");
 
-const componentHost = (frontend: string) => `
+const componentHost = (frontend: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -54,11 +56,10 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     ${frameworkClause(frontend)}
-    api C: A
     component Confirmer(order: Order) {
       state { note: string = "" }
       action go() {
-        match await C.Order.reserve() {
+        match await A.Order.reserve() {
           Order o => { note := o.customerId }
           else    => { note := "x" }
         }
@@ -67,17 +68,18 @@ system Demo {
     }
     page Detail(id: Order id) {
       route: "/orders/:id"
-      body: Confirmer(order: C.Order.byId(id))
+      body: Confirmer(order: A.Order.byId(id))
     }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
+}`);
 
 /** The same effect hosted by the `:id` PAGE instead — the supported placement. */
-const pageHost = (frontend: string) => `
+const pageHost = (frontend: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -91,12 +93,11 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     ${frameworkClause(frontend)}
-    api C: A
     page Detail(id: Order id) {
       route: "/orders/:id"
       state { note: string = "" }
       action go() {
-        match await C.Order.reserve() {
+        match await A.Order.reserve() {
           Order o => { note := o.customerId }
           else    => { note := "x" }
         }
@@ -107,8 +108,8 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
+}`);
 
 const diagsOf = async (src: string) => {
   const { model, errors } = await parseString(src);
@@ -160,17 +161,16 @@ describe("loom.flutter-async-effect-unsupported", () => {
     expect(
       await codesOf(`
 system Demo {
-  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     component Label(order: Order) { body: Text { order.customerId } }
-    page Detail(id: Order id) { route: "/orders/:id"  body: Label(order: C.Order.byId(id)) }
+    page Detail(id: Order id) { route: "/orders/:id"  body: Label(order: A.Order.byId(id)) }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: flutter targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: flutter targets: api ui: Web { A: api } port: 3001 }
 }`),
     ).not.toContain(CODE);
   });

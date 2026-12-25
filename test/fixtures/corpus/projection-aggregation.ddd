@@ -27,7 +27,7 @@ system ProjectionAggregationSys {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         lineCount: int
@@ -113,22 +113,22 @@ system ProjectionAggregationSys {
     // The EMPTY table first: `count()` must zero-default and the other four
     // operators must survive SQL NULL, which is where a backend that maps a
     // NULL aggregate straight onto a non-nullable response field 500s.
-    let empty = api.salesTotals.list()
+    let empty = OrdersApi.getSalesTotals()
     expect(empty.orders).toBe(0)
-    let none = api.orderVolume.list()
+    let none = OrdersApi.getOrderVolume()
     expect(none.total).toBe(0)
     // The grouped read is empty with the table.
-    expect(api.liveOrders.list().count()).toBe(0)
+    expect(OrdersApi.listLiveOrders().items.count()).toBe(0)
 
     // Two Confirmed rows and one Draft: the criterion must be folded INTO the
     // aggregate query, so the Draft row moves `OrderVolume` (unfiltered) but
     // not `SalesTotals` (filtered).  A backend that filtered after aggregating
     // — or not at all — reads 3 orders here instead of 2.
-    let a = api.orders.create({ code: "O-1", total: money("10.00"), lineCount: 2, status: "Confirmed" })
-    let b = api.orders.create({ code: "O-2", total: money("30.00"), lineCount: 4, status: "Confirmed" })
-    let draft = api.orders.create({ code: "O-3", total: money("5.00"), lineCount: 1, status: "Draft" })
+    let a = OrdersApi.createOrder(code: "O-1", total: money("10.00"), lineCount: 2, status: Confirmed)
+    let b = OrdersApi.createOrder(code: "O-2", total: money("30.00"), lineCount: 4, status: Confirmed)
+    let draft = OrdersApi.createOrder(code: "O-3", total: money("5.00"), lineCount: 1, status: Draft)
 
-    let totals = api.salesTotals.list()
+    let totals = OrdersApi.getSalesTotals()
     expect(totals.orders).toBe(2)
     // money and decimal cross the wire in different forms (string vs number),
     // so the numeric fold is the portable assertion; the FORM is pinned by the
@@ -143,15 +143,15 @@ system ProjectionAggregationSys {
     expect(decimal(totals.biggest)).toBe(30)
     expect(decimal(totals.smallest)).toBe(10)
 
-    let volume = api.orderVolume.list()
+    let volume = OrdersApi.getOrderVolume()
     expect(volume.total).toBe(3)
 
     // The aggregate's own routes beside the read model — and each write must
     // MOVE the aggregation, which is the part a cached/stale read model fails.
-    let readBack = api.orders.getById(a)
+    let readBack = OrdersApi.getOrderById(id: a.id)
     expect(readBack.code).toBe("O-1")
-    api.orders.update(a, { code: "O-1b", total: money("20.00"), lineCount: 2, status: "Confirmed" })
-    let afterUpdate = api.salesTotals.list()
+    OrdersApi.updateOrder(id: a.id, code: "O-1b", total: money("20.00"), lineCount: 2, status: Confirmed)
+    let afterUpdate = OrdersApi.getSalesTotals()
     expect(decimal(afterUpdate.revenue)).toBe(50)
     expect(afterUpdate.orders).toBe(2)
     // 20.00 + 30.00 over two rows — a mean that is NOT a whole number of
@@ -159,23 +159,23 @@ system ProjectionAggregationSys {
     // moves it to 25.
     expect(decimal(afterUpdate.avgTotal)).toBe(25)
 
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.items.length).toBe(3)
     expect(listed.total).toBe(3)
 
-    api.orders.destroy(draft)
-    expect(api.orders.getById(draft)).toThrow(404)
-    let afterDestroy = api.orderVolume.list()
+    OrdersApi.destroyOrder(id: draft.id)
+    expect(OrdersApi.getOrderById(id: draft.id)).toThrow(404)
+    let afterDestroy = OrdersApi.getOrderVolume()
     expect(afterDestroy.total).toBe(2)
     // …and the FILTERED projection is unmoved by deleting a row it never
     // counted: the criterion still holds after the write.
-    let stillTwo = api.salesTotals.list()
+    let stillTwo = OrdersApi.getSalesTotals()
     expect(stillTwo.orders).toBe(2)
     expect(decimal(stillTwo.revenue)).toBe(50)
 
-    api.orders.destroy(a)
-    api.orders.destroy(b)
-    let backToEmpty = api.salesTotals.list()
+    OrdersApi.destroyOrder(id: a.id)
+    OrdersApi.destroyOrder(id: b.id)
+    let backToEmpty = OrdersApi.getSalesTotals()
     expect(backToEmpty.orders).toBe(0)
   }
 }

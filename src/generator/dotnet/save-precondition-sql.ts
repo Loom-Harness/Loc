@@ -59,7 +59,7 @@ const LEAVES: SavePreconditionLeaves = {
 /** The predicate guarding `write` on `agg`: every precondition AND-ed, or null
  *  when the write is unguarded.  `only` renders one precondition alone. */
 export function savePreconditionSql(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
+  agg: AggregateIR,
   write: SaveWrite,
   host: SavePreconditionHost,
   only?: SavePreconditionIR,
@@ -70,10 +70,7 @@ export function savePreconditionSql(
 /** `int? expectedVersion` carrier of the token field's writer value:
  *  `expectedVersion ?? <writer>.<Token>`, or null when no precondition reads a
  *  token. */
-export function tokenExpectedExpr(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-  writer: string,
-): string | null {
+export function tokenExpectedExpr(agg: AggregateIR, writer: string): string | null {
   const token = savePreconditionTokenField(agg);
   return token ? `expectedVersion ?? ${writer}.${N.prop(token.name)}` : null;
 }
@@ -82,7 +79,7 @@ export function tokenExpectedExpr(
  *  `saveFailureSteps` step.  `holds` spells a C# boolean expression probing
  *  one precondition's predicate. */
 export function failureLines(
-  agg: Pick<AggregateIR, "name" | "fields" | "savePreconditions">,
+  agg: AggregateIR,
   write: SaveWrite,
   idExpr: string,
   indent: string,

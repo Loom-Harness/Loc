@@ -6,8 +6,9 @@
 // principal of that tenant (`runAsEventOrigin`).  Boots the GENERATED producer
 // and consumer against docker postgres + rabbitmq with dev auth, raises one
 // event per tenant and proves the `Shipment` the reactor's command creates is stamped with
-// the raiser's tenant: each tenant reads only its own shipment and no row has
-// an empty `tenant_id`.
+// the raiser's tenant.  The consumer serves no api, since a deployable that
+// takes requests hosts the tenant registry, so the rows are read from its
+// database.
 //
 // Opt-in: LOOM_CHANNELS_E2E_TENANT=1 (npm run test:channels-tenant).  Needs
 // docker + npm network access.
@@ -63,7 +64,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -76,8 +77,7 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   api SalesApi has routes(of: Sales)
   deployable salesApi { platform: ${platformSource("node")} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 auth: required tenant: user.tenantId }
-  api FulfilmentApi has routes(of: Fulfilment)
-  deployable shipApi  { platform: ${platformSource("node")} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 auth: required tenant: user.tenantId }
+  deployable shipApi  { platform: ${platformSource("node")} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] serves: none port: 3001 auth: required }
 }
 `;
 
@@ -227,34 +227,30 @@ describe.skipIf(!ENABLED)(
       return id;
     };
 
-    const shipments = async (tenant: string): Promise<{ orderRef: string }[]> => {
-      const res = await call(SHIP_PORT, tenant, "GET", "/api/shipments?pageSize=50");
-      if (!res.ok) return [];
-      return ((await res.json()) as { items: { orderRef: string }[] }).items;
+    /** Every shipment the consumer stored, as `<tenant>:<order>`, sorted. */
+    const shipments = (): string[] => {
+      const schema = psqlScalar(
+        "ship_api",
+        "select table_schema from information_schema.tables where table_name = 'shipments'",
+      );
+      return psqlScalar(
+        "ship_api",
+        `select coalesce(tenant_id::text, '') || ':' || order_ref from "${schema}".shipments`,
+      )
+        .split("\n")
+        .filter(Boolean)
+        .sort();
     };
 
     it("stamps the reactor's create with the raiser's tenant", async () => {
       const acme = await place("acme", "c1");
       const globex = await place("globex", "c2");
       await waitFor(
-        async () => {
-          const [a, g] = [await shipments("acme"), await shipments("globex")];
-          return a.length >= 1 && g.length >= 1;
-        },
+        async () => shipments().length >= 2,
         30_000,
         "both shipments created by the consumer",
       );
-      expect((await shipments("acme")).map((s) => s.orderRef)).toEqual([acme]);
-      expect((await shipments("globex")).map((s) => s.orderRef)).toEqual([globex]);
-      const schema = psqlScalar(
-        "ship_api",
-        "select table_schema from information_schema.tables where table_name = 'shipments'",
-      );
-      const orphans = psqlScalar(
-        "ship_api",
-        `select count(*) from "${schema}".shipments where tenant_id is null or tenant_id = ''`,
-      );
-      expect(orphans).toBe("0");
+      expect(shipments()).toEqual([`acme:${acme}`, `globex:${globex}`].sort());
     }, 120_000);
   },
 );

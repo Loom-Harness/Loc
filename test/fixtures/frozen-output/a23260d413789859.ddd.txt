@@ -4,9 +4,9 @@ system Sales {
   subdomain Sales {
     context Sales has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Customer has crud { name: string  derived display: string = name }
-      aggregate Product has crud { sku: string  price: Cost  derived display: string = sku }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+      aggregate Product is optimisticallyConcurrent, has crud { sku: string  price: Cost  derived display: string = sku }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         contains lines: OrderLine[]
         function isMutable(): bool = true
@@ -19,16 +19,16 @@ system Sales {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition qty > 0
-          send CreateOrderCommand { customerId: customerId }
+          send CreateOrder { customerId: customerId }
         }
       }
     }
   }
-  ui WebApp has scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
   storage db { type: postgres }
   resource st { for: Sales, kind: state, use: db }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Sales: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

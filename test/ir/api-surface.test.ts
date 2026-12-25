@@ -34,11 +34,11 @@
 
 import { describe, expect, it } from "vitest";
 import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
+import { apiSurfaceCoverage } from "../../src/ir/util/api-surface.js";
 import {
-  apiSurfaceCoverage,
   deriveAggregateOperations,
   deriveContextOperations,
-} from "../../src/ir/util/api-surface.js";
+} from "../../src/ir/util/derived-operations.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -46,7 +46,7 @@ const SOURCE = `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation place() {
@@ -252,7 +252,7 @@ describe("api-surface lift", () => {
     const src = scaffoldedRoutes(files);
     const abs = (relPath: string): string => `/api${relPath}`;
     const declared = new Map<string, number[]>();
-    for (const block of src.split(/app\.openapi\(/).slice(1)) {
+    for (const block of src.split(/serve\(app,/).slice(1)) {
       const m = block.match(/method:\s*"(\w+)",\s*\n\s*path:\s*"([^"]*)"/);
       if (!m) continue;
       // Bound at the handler, not the first "})," — the zod param object
@@ -318,10 +318,10 @@ const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
     context Yard has handlers {
-      abstract aggregate Vehicle {
+      abstract aggregate Vehicle is optimisticallyConcurrent {
         name: string
       }
-      aggregate Car extends Vehicle has crud {
+      aggregate Car extends Vehicle is optimisticallyConcurrent, has crud {
         doors: int
       }
     }
@@ -339,7 +339,7 @@ const PRIVATE_OP_SOURCE = `
 system Books {
   subdomain Core {
     context Shelf has handlers {
-      aggregate Book has crud {
+      aggregate Book is optimisticallyConcurrent, has crud {
         title: string
         pages: int
         operation retitle(t: string) { title := t }

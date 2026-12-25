@@ -1,0 +1,4 @@
+{
+  "test/ir/api-resource-binding.test.ts#ff4c7d79d7 :: nobody-knows": {"n": 6, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/ir/api-resource-binding.test.ts#ff4c7d79d7 :: unknown{unresolved-name}": {"n": 6, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

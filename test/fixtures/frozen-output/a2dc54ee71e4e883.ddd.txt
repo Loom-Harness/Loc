@@ -10,7 +10,7 @@
 system OpPersistFieldInvariant {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         qty: int
         label: string
         invariant qty >= 0
@@ -40,18 +40,6 @@ system OpPersistFieldInvariant {
     dataSources: [stockState]
     serves: StockApi
     port: 4000
-  }
-
-  test e2e "a violating operation is refused and leaves the row unchanged" against d {
-    let c = api.counters.create({ qty: 1, label: "a" })
-    api.counters.setQty(c, { n: 2 })
-    expect(api.counters.getById(c).qty).toBe(2)
-    expect(api.counters.setQty(c, { n: -1 })).toThrow(422)
-    expect(api.counters.rename(c, { l: "" })).toThrow(422)
-    let after = api.counters.getById(c)
-    expect(after.qty).toBe(2)
-    expect(after.label).toBe("a")
-    expect(api.counters.all().total).toBe(1)
   }
 }
 language Domain {

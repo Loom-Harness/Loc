@@ -5,7 +5,7 @@
 system CanDerivedGate {
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket has crud(updateOnly: true) {
+      aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
         title: string
         status: string managed = "open"
         derived isOpen: bool = status == "open"
@@ -30,14 +30,14 @@ system CanDerivedGate {
   }
 
   test e2e "a permission query reads the derived member its gate names" against d {
-    api.support.createTicket({ title: "Printer" })
-    let t = api.tickets.all().items.first()
-    expect(api.support.canEscalateTicket({ id: t.id }).allowed).toBe(true)
-    api.support.escalateTicket({ id: t.id })
-    expect(api.support.canEscalateTicket({ id: t.id }).allowed).toBe(false)
-    expect(api.support.escalateTicket({ id: t.id })).toThrow(409)
-    api.support.updateTicket({ id: t.id, title: "Scanner" })
-    expect(api.support.getTicketById({ id: t.id }).isOpen).toBe(false)
+    DeskApi.createTicket(title: "Printer")
+    let t = DeskApi.listTickets().items.first()
+    expect(DeskApi.canEscalateTicket(id: t.id).allowed).toBe(true)
+    DeskApi.escalateTicket(id: t.id)
+    expect(DeskApi.canEscalateTicket(id: t.id).allowed).toBe(false)
+    expect(DeskApi.escalateTicket(id: t.id)).toThrow(409)
+    DeskApi.updateTicket(id: t.id, title: "Scanner")
+    expect(DeskApi.getTicketById(id: t.id).isOpen).toBe(false)
   }
 }
 

@@ -15,7 +15,7 @@ system Grants {
   subdomain Shop {
     permissions { ordersClose }
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         open: bool immutable = true
 
@@ -39,21 +39,21 @@ system Grants {
 
   test e2e "the token role's grants join the token's permissions" against d {
     as { id: "max", role: "manager", permissions: [] }
-    let a = api.orders.create({ title: "Desk" })
-    api.orders.close(a)
-    expect(api.orders.getById(a).open).toBe(false)
-    let b = api.orders.create({ title: "Lamp" })
+    let a = GrantsApi.createOrder(title: "Desk")
+    GrantsApi.closeOrder(id: a.id)
+    expect(GrantsApi.getOrderById(id: a.id).open).toBe(false)
+    let b = GrantsApi.createOrder(title: "Lamp")
     as { id: "cleo", role: "clerk", permissions: [] }
-    expect(api.orders.close(b)).toThrow(403)
+    expect(GrantsApi.closeOrder(id: b.id)).toThrow(403)
     as { id: "cleo", role: "clerk", permissions: ["shop.ordersClose"] }
-    api.orders.close(b)
-    expect(api.orders.getById(b).open).toBe(false)
+    GrantsApi.closeOrder(id: b.id)
+    expect(GrantsApi.getOrderById(id: b.id).open).toBe(false)
   }
 
   test e2e "a role outside the catalogue grants nothing" against d {
     as { id: "eve", role: "superuser", permissions: [] }
-    let o = api.orders.create({ title: "Chair" })
-    expect(api.orders.close(o)).toThrow(403)
+    let o = GrantsApi.createOrder(title: "Chair")
+    expect(GrantsApi.closeOrder(id: o.id)).toThrow(403)
   }
 }
 

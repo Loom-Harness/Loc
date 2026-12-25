@@ -7,21 +7,21 @@ system PartyDirectory {
   subdomain Registry {
     context Parties has handlers {
       // Abstract base — owns the shared table + the `kind` discriminator.
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
 
       // Concrete subtypes — derived EF entities sharing the Party table,
       // each contributing its own nullable columns.
-      aggregate Customer extends Party {
+      aggregate Customer extends Party is optimisticallyConcurrent {
         creditLimit: int
         operation raiseLimit(by: int) {
           creditLimit := creditLimit + by
         }
       }
 
-      aggregate Vendor extends Party {
+      aggregate Vendor extends Party is optimisticallyConcurrent {
         rating: int
       }
 

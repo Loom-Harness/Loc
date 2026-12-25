@@ -51,12 +51,12 @@ system FindBypass {
 
   subdomain Sales {
     tenancy using Organization
-    context Orders has handlers, getHandler(of: Scoped) {
+    context Orders has handlers, getHandler(of: Scoped), multitenancy {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
       // `softDelete` owns the destroy, so `crud` drops to `updateOnly`
       // and the create is author-declared.
-      aggregate Order is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Order is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         code: string
         total: money
         create(code: string, total: money) {
@@ -67,7 +67,7 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Note is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         body: string
         create(body: string) {
           body := body
@@ -143,7 +143,7 @@ system FindBypass {
     context Accounts has handlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
-      aggregate Organization {
+      aggregate Organization is optimisticallyConcurrent {
         name: string
       }
     }
@@ -172,60 +172,60 @@ system FindBypass {
   }
 
   test e2e "a bypassing read drops exactly the conjuncts it names; the root reads keep both" against d {
-    let o = api.orders.create({ code: "O-1", total: "5.00" })
-    expect(api.orders.getOrderByScoped({ c: "O-1" }).code).toBe("O-1")
-    expect(api.orders.getOrderByAnyTenant("O-1").code).toBe("O-1")
-    expect(api.orders.getOrderByUnfiltered("O-1").code).toBe("O-1")
-    api.orders.update(o, { code: "O-2", total: "6.00" })
-    expect(api.orders.getById(o).code).toBe("O-2")
-    expect(api.liveOrderCodes.list().length).toBe(1)
+    let o = OrdersApi.createOrder(code: "O-1", total: "5.00")
+    expect(OrdersApi.getOrderByScoped(c: "O-1").code).toBe("O-1")
+    expect(OrdersApi.getOrderByAnyTenant(c: "O-1").code).toBe("O-1")
+    expect(OrdersApi.getOrderByUnfiltered(c: "O-1").code).toBe("O-1")
+    OrdersApi.updateOrder(id: o.id, code: "O-2", total: "6.00")
+    expect(OrdersApi.getOrderById(id: o.id).code).toBe("O-2")
+    expect(OrdersApi.listLiveOrderCodes().items.length).toBe(1)
 
-    api.orders.softDelete(o)
-    expect(api.orders.getOrderByScoped({ c: "O-2" })).toThrow(404)
+    OrdersApi.softDeleteOrder(id: o.id)
+    expect(OrdersApi.getOrderByScoped(c: "O-2")).toThrow(404)
     // `ignoring tenantOwned` keeps the not-deleted conjunct…
-    expect(api.orders.getOrderByAnyTenant("O-2")).toThrow(404)
+    expect(OrdersApi.getOrderByAnyTenant(c: "O-2")).toThrow(404)
     // …`ignoring *` drops it…
-    expect(api.orders.getOrderByUnfiltered("O-2").code).toBe("O-2")
+    expect(OrdersApi.getOrderByUnfiltered(c: "O-2").code).toBe("O-2")
     // …and the clause-less root reads keep it whatever another read bypasses.
-    expect(api.orders.getById(o)).toThrow(404)
-    expect(api.orders.all().items.length).toBe(0)
-    expect(api.orders.restore(o)).toThrow(404)
+    expect(OrdersApi.getOrderById(id: o.id)).toThrow(404)
+    expect(OrdersApi.listOrders().items.length).toBe(0)
+    expect(OrdersApi.restoreOrder(id: o.id)).toThrow(404)
     // `ignoring softDeletable` alone brings the soft-deleted row back, on the
     // single-row read, the list read and the projection; the projection with
     // no `ignoring` does not see it.
-    expect(api.orders.getOrderIncludingDeleted("O-2").code).toBe("O-2")
-    expect(api.orders.listOrdersIncludingDeleted("O-2").length).toBe(1)
-    expect(api.orderCodesIncludingDeleted.list().length).toBe(1)
-    expect(api.liveOrderCodes.list().length).toBe(0)
+    expect(OrdersApi.getOrderIncludingDeleted(c: "O-2").code).toBe("O-2")
+    expect(OrdersApi.listOrdersIncludingDeleted(c: "O-2").length).toBe(1)
+    expect(OrdersApi.listOrderCodesIncludingDeleted().items.length).toBe(1)
+    expect(OrdersApi.listLiveOrderCodes().items.length).toBe(0)
 
     // Several rows match a widened first-match read; it answers the first in
     // id order, the same row the clause-less read answers.  Ids are created in
     // ascending order, and updating the first row moves its tuple to the end
     // of the heap, so an unordered read answers a different row.  The rows
     // differ only in `id`, so the comparison is by id.
-    let d1 = api.orders.create({ code: "DUP", total: "1.00" })
-    let d2 = api.orders.create({ code: "DUP", total: "1.00" })
-    let d3 = api.orders.create({ code: "DUP", total: "1.00" })
-    api.orders.update(d1, { code: "DUP", total: "1.00" })
-    let first = api.orders.getOrderByScoped({ c: "DUP" })
-    expect(api.orders.getOrderByAnyTenant("DUP").id).toBe(first.id)
-    expect(api.orders.getOrderByUnfiltered("DUP").id).toBe(first.id)
+    let d1 = OrdersApi.createOrder(code: "DUP", total: "1.00")
+    let d2 = OrdersApi.createOrder(code: "DUP", total: "1.00")
+    let d3 = OrdersApi.createOrder(code: "DUP", total: "1.00")
+    OrdersApi.updateOrder(id: d1.id, code: "DUP", total: "1.00")
+    let first = OrdersApi.getOrderByScoped(c: "DUP")
+    expect(OrdersApi.getOrderByAnyTenant(c: "DUP").id).toBe(first.id)
+    expect(OrdersApi.getOrderByUnfiltered(c: "DUP").id).toBe(first.id)
 
-    let n =api.notes.create({ body: "N-1" })
-    expect(api.notes.getById(n).body).toBe("N-1")
-    api.notes.update(n, { body: "N-2" })
-    expect(api.orders.getNoteByAnyTenant("N-2").body).toBe("N-2")
-    expect(api.orders.getNoteByUnfiltered("N-2").body).toBe("N-2")
-    api.notes.softDelete(n)
-    expect(api.notes.getById(n)).toThrow(404)
+    let n =OrdersApi.createNote(body: "N-1")
+    expect(OrdersApi.getNoteById(id: n.id).body).toBe("N-1")
+    OrdersApi.updateNote(id: n.id, body: "N-2")
+    expect(OrdersApi.getNoteByAnyTenant(b: "N-2").body).toBe("N-2")
+    expect(OrdersApi.getNoteByUnfiltered(b: "N-2").body).toBe("N-2")
+    OrdersApi.softDeleteNote(id: n.id)
+    expect(OrdersApi.getNoteById(id: n.id)).toThrow(404)
     // `ignoring tenantOwned` keeps the not-deleted conjunct, `ignoring *` drops it.
-    expect(api.orders.getNoteByAnyTenant("N-2")).toThrow(404)
-    expect(api.orders.getNoteByUnfiltered("N-2").body).toBe("N-2")
-    expect(api.notes.all().length).toBe(0)
-    expect(api.notes.restore(n)).toThrow(404)
+    expect(OrdersApi.getNoteByAnyTenant(b: "N-2")).toThrow(404)
+    expect(OrdersApi.getNoteByUnfiltered(b: "N-2").body).toBe("N-2")
+    expect(OrdersApi.listNotes().length).toBe(0)
+    expect(OrdersApi.restoreNote(id: n.id)).toThrow(404)
 
-    expect(api.organizations.all().total).toBe(0)
-    expect(api.organizations.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
+    expect(OrdersApi.listOrganizations().total).toBe(0)
+    expect(OrdersApi.getOrganizationById(id: "00000000-0000-4000-8000-000000000001")).toThrow(404)
   }
 }
 

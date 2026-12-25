@@ -39,8 +39,8 @@ const SYS = (authBlock: string, extra = "") => `
       auth: required
     }
     test e2e "creates an order" against d {
-      let o = api.orders.create({ code: "A1" })
-      let read = api.orders.getById(o)
+      let o = OrdersApi.createOrder(code: "A1")
+      let read = OrdersApi.getOrderById(id: o.id)
       expect(read.code).toBe("A1")
     }
     ${extra}
@@ -67,7 +67,7 @@ describe("the bundled dev IdP covers hosted presets", () => {
       const files = await generateSystemFiles(SYS(block));
       const compose = files.get("docker-compose.yml")!;
       expect(compose).toContain("keycloak:");
-      expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8081/realms/shop"');
+      expect(compose).toContain('OIDC_ISSUER: "http://keycloak.localhost:8081/realms/shop"');
       expect(files.has("keycloak/realm.json")).toBe(true);
     });
   }
@@ -82,22 +82,22 @@ describe("emission", () => {
   it("a suite against an OIDC backend mints before every test body", async () => {
     const e2e = await e2eFor(GOOGLE);
     expect(e2e).toContain(
-      'const __DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";',
+      'const DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";',
     );
     expect(e2e).toContain('process.env.E2E_OIDC_CLIENT_ID ?? "shop-app"');
-    expect(e2e).toContain("const token = process.env.E2E_BEARER_TOKEN || __devIdpBearer;");
+    expect(e2e).toContain("const token = process.env.E2E_BEARER_TOKEN || devIdpBearer;");
     // Before the reset: the reset request itself carries the principal.
     const body = e2e.slice(e2e.indexOf('it("creates an order'));
-    expect(body.indexOf("await __ensureBearer();")).toBeGreaterThan(-1);
-    expect(body.indexOf("await __ensureBearer();")).toBeLessThan(
-      body.indexOf("await __resetState(base);"),
+    expect(body.indexOf("await ensureBearer();")).toBeGreaterThan(-1);
+    expect(body.indexOf("await ensureBearer();")).toBeLessThan(
+      body.indexOf("await resetState(base);"),
     );
   });
 
   it("a suite with no auth block carries no minting code", async () => {
     const e2e = await e2eFor("");
-    expect(e2e).not.toContain("__ensureBearer");
-    expect(e2e).not.toContain("__devIdpBearer");
+    expect(e2e).not.toContain("ensureBearer");
+    expect(e2e).not.toContain("devIdpBearer");
     expect(e2e).toContain("const token = process.env.E2E_BEARER_TOKEN;");
   });
 });
@@ -109,7 +109,7 @@ interface MintRun {
   readonly thrown?: unknown;
 }
 
-/** Evaluate the emitted minting helper + `__authHeaders` against a scripted
+/** Evaluate the emitted minting helper + `authHeaders` against a scripted
  *  token endpoint, then report what was sent and the header the suite would
  *  attach to its next request. */
 async function driveMint(
@@ -117,7 +117,7 @@ async function driveMint(
   env: Record<string, string>,
   responses: { status: number; body: string }[],
 ): Promise<MintRun> {
-  const start = e2e.indexOf("const __DEV_IDP_TOKEN_URL");
+  const start = e2e.indexOf("const DEV_IDP_TOKEN_URL");
   const end = e2e.indexOf("\n// ── Test isolation");
   expect(start, "the suite must define the minting helper").toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
@@ -152,7 +152,7 @@ async function driveMint(
   try {
     // biome-ignore lint/security/noGlobalEval: this repo's own emitted source, produced in-process.
     const run = eval(
-      `(async () => { ${src}; await __ensureBearer(); await __ensureBearer(); return __authHeaders(); })`,
+      `(async () => { ${src}; await ensureBearer(); await ensureBearer(); return authHeaders(); })`,
     ) as () => Promise<Record<string, string>>;
     authorization = (await run()).authorization;
   } catch (err) {

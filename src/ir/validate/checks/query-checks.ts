@@ -12,11 +12,11 @@ import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   EntityPartIR,
   ExprIR,
   RefKind,
-  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
@@ -48,6 +48,9 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
     const agg = ctx.aggregates.find((a) => a.name === repo.aggregateName);
     for (const find of repo.finds) {
       if (!find.filter) continue;
+      // A find copied from a retrieval's condition is judged as that
+      // retrieval, which names what the author wrote.
+      if (find.synthesized && ctx.retrievals.some((r) => r.where === find.filter)) continue;
       const refuse = (offending: string): void => {
         diags.push({
           severity: "error",
@@ -62,7 +65,7 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
         });
       };
       // A synthesized in-app `exists` read keeps the one principal term its
-      // gate cannot lift into an argument — the operating org's lineage tested
+      // gate cannot lift into an argument — the operating tenant's lineage tested
       // against a row column, from a share rule of the quantified aggregate's
       // write scope — and renders it the way that scope renders on any read.
       const offending = firstNonQueryablePredicate(find.filter, {
@@ -157,10 +160,14 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
   // judged rule by rule (`policy-scope-checks.ts`).
   for (const agg of ctx.aggregates) {
     const filters = (agg as EnrichedAggregateIR).contextFilters ?? [];
+    const rung = (ctx.policyReadLevels ?? []).some(
+      (l) => l.aggregate === agg.name && l.level === "crossTenant",
+    );
     for (const [i, predicate] of filters.entries()) {
       if (agg.contextFilterOrigins?.[i] === TENANT_OWNED_CAPABILITY) continue;
       const offending = firstNonQueryablePredicate(predicate, {
         admitPrincipalTerms: true,
+        admitPrincipalMembership: rung,
       });
       if (offending) {
         diags.push({
@@ -346,10 +353,23 @@ function isMatchAll(e: ExprIR): boolean {
 }
 
 export function validateRetrievals(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  // One verdict per condition: a widened or reshaped read copies it.
+  const judged = new Set<ExprIR>();
   for (const r of ctx.retrievals) {
+    if (judged.has(r.where)) continue;
+    judged.add(r.where);
     const targetName = r.targetType.kind === "entity" ? r.targetType.name : undefined;
     const agg = targetName ? ctx.aggregates.find((a) => a.name === targetName) : undefined;
-    const src = `${ctx.name}/retrieval ${r.name}`;
+    // A retrieval enrichment derives from a criterion read has no declaration
+    // of its own: the condition to fix is the criterion's.
+    const criterion =
+      !r.origin && r.criterionRef
+        ? ctx.criteria.find((c) => c.name === r.criterionRef?.name)
+        : undefined;
+    const src = criterion
+      ? `${ctx.name}/criterion ${criterion.name}`
+      : `${ctx.name}/retrieval ${r.name}`;
+    const origin = criterion ? criterion.origin : r.origin;
 
     // `where` — same queryable-subset enforcement as find filters.  The bare
     // literal `true` (`criterion All of T = true`) is the match-everything
@@ -359,9 +379,17 @@ export function validateRetrievals(ctx: BoundedContextIR, diags: LoomDiagnostic[
       diags.push({
         severity: "error",
         code: "loom.retrieval-where-not-queryable",
-        message: diagMessage("loom.retrieval-where-not-queryable", { name: r.name, offending }),
+        message: criterion
+          ? diagMessage("loom.retrieval-where-not-queryable#criterion", {
+              name: criterion.name,
+              offending: offending,
+            })
+          : diagMessage("loom.retrieval-where-not-queryable", {
+              name: r.name,
+              offending: offending,
+            }),
         source: src,
-        origin: r.origin,
+        origin,
       });
     } else if (agg) {
       // Same reasoning as the find site above — `agg` is an ordinary aggregate,
@@ -379,7 +407,7 @@ export function validateRetrievals(ctx: BoundedContextIR, diags: LoomDiagnostic[
             aggName: agg.name,
           }),
           source: src,
-          origin: r.origin,
+          origin,
         });
       }
       // The refusal the shape gate defers until the column is known to exist
@@ -390,12 +418,17 @@ export function validateRetrievals(ctx: BoundedContextIR, diags: LoomDiagnostic[
         diags.push({
           severity: "error",
           code: "loom.retrieval-where-not-queryable",
-          message: diagMessage("loom.retrieval-where-not-queryable", {
-            name: r.name,
-            offending: bareLeaf,
-          }),
+          message: criterion
+            ? diagMessage("loom.retrieval-where-not-queryable#criterion", {
+                name: criterion.name,
+                offending: bareLeaf,
+              })
+            : diagMessage("loom.retrieval-where-not-queryable", {
+                name: r.name,
+                offending: bareLeaf,
+              }),
           source: src,
-          origin: r.origin,
+          origin,
         });
       }
       const bothCols = firstColumnVsColumn(r.where);
@@ -524,7 +557,7 @@ export const GATE_ALLOWED_REFS: ReadonlySet<RefKind> = new Set<RefKind>([
 export function validatePolicyReadGates(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
-  sys?: SystemIR,
+  sys?: DeclaredSystemIR,
 ): void {
   // A `read` gate may also name a resource of this context with verbs
   // (`policy { read jobs requires … }`): it covers the resource's read verbs.
@@ -666,7 +699,10 @@ export function firstNonGateRef(e: ExprIR, allowed: ReadonlySet<RefKind>): strin
   // `.display`, a block lambda) is seen the same as one under a binary.
   let found: string | null = null;
   walkExprDeep(e, (n) => {
-    if (found === null && n.kind === "ref" && !allowed.has(n.refKind)) found = n.name;
+    if (found !== null) return;
+    if (n.kind === "ref" && !allowed.has(n.refKind)) found = n.name;
+    // A bare `id` and `this` read the row a gate runs without.
+    if (n.kind === "id" || n.kind === "this") found = n.kind;
   });
   return found;
 }

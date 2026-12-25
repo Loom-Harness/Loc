@@ -1,0 +1,141 @@
+// A reference whose target's reads are evaluated in its repository: an
+// event-sourced aggregate has no table, and a `shape: document` one keeps its
+// scope out of SQL.  The save admits such a reference through the target's
+// repository, in the save's own transaction, exactly as it probes a table: a
+// row the caller cannot read and a row that does not exist are refused alike.
+// `Order` names both kinds across a context border and one inside its context.
+// A reference the row already holds is not asked for again: an order whose
+// account and place have since closed can still be edited, and cannot be
+// pointed at another closed one.
+system RefInProcessTarget {
+  user { id: string  tenantId: string }
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Prod has handlers {
+      aggregate Acct is tenantOwned, optimisticallyConcurrent {
+        name: string
+        closed: bool = false
+        filter !this.closed
+        create(name: string) { name := name }
+        operation close() { closed := true }
+      }
+      aggregate Rate persistedAs: eventLog {
+        label: string
+        create(label: string) { emit RateSet { rate: id, label: label } }
+        apply(e: RateSet) { label := e.label }
+      }
+      event RateSet { rate: Rate id, label: string }
+    }
+    context Sales has handlers {
+      aggregate Loc is tenantOwned, optimisticallyConcurrent {
+        name: string
+        closed: bool = false
+        filter !this.closed
+        create(name: string) { name := name }
+        operation close() { closed := true }
+      }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
+        acct: Prod.Acct id
+        rates: Prod.Rate id[]
+        loc: Loc id?
+        near: Loc id[]
+        note: string = ""
+        create(acct: Prod.Acct id, rates: Prod.Rate id[], loc: Loc id?) {
+          acct := acct
+          rates := rates
+          loc := loc
+        }
+        operation around(near: Loc id[]) { near := near }
+        operation annotate(note: string) { note := note }
+        operation move(acct: Prod.Acct id, loc: Loc id) { acct := acct  loc := loc }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource prodState { for: Prod, kind: state, use: primary, shape: { Acct: document } }
+  resource prodLog { for: Prod, kind: eventLog, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Loc: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Prod, Sales]
+    dataSources: [directoryState, prodState, prodLog, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a reference is admitted through the repository of a target no SQL scopes" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    in { tenant: acme }
+    let acct = ShopApi.createAcct(name: "main")
+    let rate = ShopApi.createRate(label: "std")
+    let loc = ShopApi.createLoc(name: "north")
+    let order = ShopApi.createOrder(acct: acct.id, rates: [rate.id], loc: loc.id)
+    expect(ShopApi.getOrderById(id: order.id).acct).toBe(acct.id)
+    expect(ShopApi.getAcctById(id: acct.id).name).toBe("main")
+    expect(ShopApi.getRateById(id: rate.id).label).toBe("std")
+    expect(ShopApi.rateEvents(id: rate.id).items.length).toBe(1)
+    expect(ShopApi.getLocById(id: loc.id).name).toBe("north")
+    let missing = "00000000-0000-4000-8000-00000000dead"
+    expect(ShopApi.createOrder(acct: missing, rates: [], loc: null)).toThrow(422)
+    expect(ShopApi.createOrder(acct: acct.id, rates: [rate.id, missing], loc: null)).toThrow(422)
+    expect(ShopApi.createOrder(acct: acct.id, rates: [], loc: missing)).toThrow(422)
+
+    // Another tenant's rows are refused as missing ones; the shared rate is not.
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2" }
+    in { tenant: globex }
+    let own = ShopApi.createAcct(name: "theirs")
+    expect(ShopApi.createOrder(acct: acct.id, rates: [], loc: null)).toThrow(422)
+    expect(ShopApi.createOrder(acct: own.id, rates: [], loc: loc.id)).toThrow(422)
+    ShopApi.createOrder(acct: own.id, rates: [rate.id], loc: null)
+    expect(ShopApi.listOrders().items.length).toBe(1)
+    expect(ShopApi.listAccts().length).toBe(1)
+    expect(ShopApi.listLocs().length).toBe(0)
+    expect(ShopApi.listRates().length).toBe(1)
+    expect(ShopApi.listOrgs().items.length).toBe(1)
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+
+  test e2e "a reference the row already holds is not asked for again" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    in { tenant: acme }
+    let acct = ShopApi.createAcct(name: "old")
+    let shut = ShopApi.createAcct(name: "shut")
+    let loc = ShopApi.createLoc(name: "old")
+    let gone = ShopApi.createLoc(name: "gone")
+    let open = ShopApi.createLoc(name: "open")
+    let order = ShopApi.createOrder(acct: acct.id, rates: [], loc: loc.id)
+    ShopApi.aroundOrder(id: order.id, near: [loc.id])
+    ShopApi.closeAcct(id: acct.id)
+    ShopApi.closeAcct(id: shut.id)
+    ShopApi.closeLoc(id: loc.id)
+    ShopApi.closeLoc(id: gone.id)
+    expect(ShopApi.getAcctById(id: acct.id)).toThrow(404)
+    expect(ShopApi.getLocById(id: loc.id)).toThrow(404)
+    ShopApi.annotateOrder(id: order.id, note: "kept")
+    expect(ShopApi.getOrderById(id: order.id).note).toBe("kept")
+    // One held and one new reference in the same list: only the new one is asked for.
+    ShopApi.aroundOrder(id: order.id, near: [loc.id, open.id])
+    expect(ShopApi.aroundOrder(id: order.id, near: [loc.id, gone.id])).toThrow(422)
+    expect(ShopApi.moveOrder(id: order.id, acct: shut.id, loc: loc.id)).toThrow(422)
+    expect(ShopApi.moveOrder(id: order.id, acct: acct.id, loc: gone.id)).toThrow(422)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Acct { plural: Accts }
+  term Rate { plural: Rates }
+  term Loc { plural: Locs }
+  term Order { plural: Orders }
+}

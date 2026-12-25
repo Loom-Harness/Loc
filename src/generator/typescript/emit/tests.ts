@@ -23,6 +23,7 @@ import {
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
@@ -204,14 +205,16 @@ function renderTestsCore(
   const body: string[] = [];
   body.push(`describe("${describeName}", () => {`);
   let defaultPrincipal = false;
-  for (const t of tests) {
-    const rendered = renderTest(t, ctx, principal);
-    if (!t.principal && rendered.some((l) => l.includes(TEST_PRINCIPAL_CALL))) {
-      defaultPrincipal = true;
+  const uses = collectTestHelperUses(() => {
+    for (const t of tests) {
+      const rendered = renderTest(t, ctx, principal);
+      if (!t.principal && rendered.some((l) => l.includes(TEST_PRINCIPAL_CALL))) {
+        defaultPrincipal = true;
+      }
+      body.push(...rendered.map((l) => `  ${l}`));
+      body.push("");
     }
-    body.push(...rendered.map((l) => `  ${l}`));
-    body.push("");
-  }
+  });
   body.push(`});`);
   const bodyStr = body.join("\n");
   const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
@@ -240,11 +243,8 @@ function renderTestsCore(
     lines.push(`import { ${name} } from "${aggregateModule(name)}";`);
   }
   lines.push(...value.domain);
-  const uses = {
-    rejection: /\bexpectDomainRejection\(/.test(bodyStr),
-    gate: /\brequireGate\(/.test(bodyStr),
-  };
-  lines.push(...(uses.rejection || uses.gate ? [...domainRejectionPrelude(uses), ""] : [""]));
+  const helpers = uses.rejection || uses.gate || uses.value;
+  lines.push(...(helpers ? [...domainRejectionPrelude(uses), ""] : [""]));
   if (defaultPrincipal) {
     const rendered = renderTestPrincipal(
       testPrincipal(principal ?? testPrincipalShape(undefined), undefined, enumPool(ctx)),
@@ -272,22 +272,67 @@ export function renderRejection(
 ): string {
   const plan = rejectionPlan(s);
   const call = `() => { ${renderTestExpr(plan.call, ctx)}; }`;
+  callsHelper("rejection");
   return plan.accepts === "rung"
     ? `expectDomainRejection(${call}, ${JSON.stringify(plan.rung)});`
     : `expectDomainRejection(${call});`;
 }
 
+/** Which file-local helpers a rendered test body calls. */
+export interface TestHelperUses {
+  rejection: boolean;
+  gate: boolean;
+  value: boolean;
+}
+
+const NO_HELPERS: TestHelperUses = { rejection: false, gate: false, value: false };
+
+/** Where the rendering under `collectTestHelperUses` records the helpers it calls. */
+let recording: TestHelperUses | undefined;
+
+function callsHelper(helper: keyof TestHelperUses): void {
+  if (recording) recording[helper] = true;
+}
+
+/** Run `render`, and report which file-local helpers the text it rendered calls. */
+export function collectTestHelperUses(render: () => void): TestHelperUses {
+  const outer = recording;
+  const uses = { ...NO_HELPERS };
+  recording = uses;
+  try {
+    render();
+    return uses;
+  } finally {
+    recording = outer;
+  }
+}
+
 /** The import and file-local helpers a test file's body calls: `expectDomainRejection`
  *  when it asserts a rejection, `requireGate` when it calls an operation behind a
- *  route `requires` gate.  The error classes the helpers name are symbols, so
- *  the file imports exactly those. */
-export function domainRejectionPrelude(
-  uses: { rejection: boolean; gate: boolean } = { rejection: true, gate: false },
-): string[] {
+ *  route `requires` gate, `valueOfCall` when it asserts on what a domain call
+ *  returns.  The error classes the helpers name are symbols, so the file imports
+ *  exactly those. */
+export function domainRejectionPrelude(uses: TestHelperUses): string[] {
   return [
     tsImportSlot(NODE_MODULES.errors),
     ...(uses.rejection ? ["", ...domainRejectionHelper()] : []),
     ...(uses.gate ? ["", ...requireGateHelper()] : []),
+    ...(uses.value ? ["", ...valueOfCallHelper()] : []),
+  ];
+}
+
+/** The file-local helper behind a value assertion on a domain call: a refused
+ *  call throws before `expect` runs, so the failure names the assertion. */
+function valueOfCallHelper(): string[] {
+  return [
+    "/** What `call` returns, for the assertion `assertion` to check. */",
+    "function valueOfCall<T>(call: () => T, assertion: string): T {",
+    "  try {",
+    "    return call();",
+    "  } catch (cause) {",
+    "    throw new Error(`${assertion} was not reached: the call threw ${String(cause)}`, { cause });",
+    "  }",
+    "}",
   ];
 }
 
@@ -426,7 +471,9 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
         (c) =>
           `requireGate(${renderTsExpr(c.cond, GATE_CTX)}, ${JSON.stringify(`Forbidden: ${c.gate.source}`)})`,
       );
-      return gates.length === 0 ? call : `(${[...gates, call].join(", ")})`;
+      if (gates.length === 0) return call;
+      callsHelper("gate");
+      return `(${[...gates, call].join(", ")})`;
     }
   }
   // `<Agg>.create({ … })` — coerce each create-input field of the literal
@@ -546,10 +593,39 @@ const VITEST_ASSERTIONS: AssertionTarget = {
  *  context-integration renderer, whose let-bound-find constraint keeps the
  *  expression await-free. */
 export function renderExplicitMatcher(expr: ExprIR, ctx: BoundedContextIR): string | null {
-  return renderAssertion(expr, VITEST_ASSERTIONS, {
-    renderSubject: (e) => renderTestExpr(e, ctx),
-    renderExpected: (e) => renderTestExpr(e, ctx),
+  const renderExpected = (e: ExprIR) => renderTestExpr(e, ctx);
+  const line = (renderSubject: (e: ExprIR) => string) =>
+    renderAssertion(expr, VITEST_ASSERTIONS, { renderSubject, renderExpected });
+  return line((subject) => {
+    const actual = renderTestExpr(subject, ctx);
+    // An `await` cannot sit inside the arrow the helper takes.
+    if (!callsDomain(subject, ctx) || /\bawait\b/.test(actual)) return actual;
+    const assertion = line(() => "<call>")!
+      .trim()
+      .replace(/;$/, "");
+    callsHelper("value");
+    return `valueOfCall(() => ${actual}, ${JSON.stringify(assertion)})`;
   });
+}
+
+/** `e` calls into the domain — an operation, a `create` or a domain service —
+ *  any of which the domain can refuse by throwing. */
+function callsDomain(e: ExprIR, ctx: BoundedContextIR): boolean {
+  let calls = false;
+  walkExprDeep(e, (x) => {
+    if (x.kind === "call" && x.callKind === "domain-service") calls = true;
+    if (x.kind !== "method-call" || x.isCollectionOp) return;
+    if (x.receiverType.kind === "entity") {
+      const name = x.receiverType.name;
+      const agg = ctx.aggregates.find((a) => a.name === name);
+      if (agg?.operations.some((o) => o.name === x.member)) calls = true;
+    }
+    if (x.member === "create" && x.receiver.kind === "ref") {
+      const name = x.receiver.name;
+      if (ctx.aggregates.some((a) => a.name === name)) calls = true;
+    }
+  });
+  return calls;
 }
 
 function renderTestStmt(s: TestStmtIR, ctx: BoundedContextIR): string {

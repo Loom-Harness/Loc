@@ -6,7 +6,7 @@
 // `main` landmarks, nested as the page nests them, and the sign-in / sign-out
 // control attached to the landmark holding it.  What does not count is
 // framework noise — accessible names, generated ids, wrapper nodes (`generic`,
-// `group`, …), links and text.  Locale and org switches are not in the
+// `group`, …), links and text.  Locale and tenant switches are not in the
 // vocabulary: the scaffolded shell places neither, so no golden names one.
 
 export const LANDMARK_ROLES = ["banner", "navigation", "main"];
@@ -123,7 +123,7 @@ export function heexShowcase(source) {
   const noAuth = source.slice(source.indexOf("system ")).replace(/  auth \{[\s\S]*?\n  \}\n/, "");
   const noTest = noAuth.slice(0, noAuth.indexOf("  test e2e")).trimEnd();
   const ui = noTest
-    .replace("{ __FRAMEWORK__ }", "{\n    api C: SalesApi\n  }")
+    .replace("{ __FRAMEWORK__ }", "{ }")
     .replace(/  deployable api \{[\s\S]*$/, "");
   return `${ui}
   deployable phoenixApp {
@@ -132,7 +132,7 @@ export function heexShowcase(source) {
     contexts: [Customers]
     dataSources: [customerState]
     serves: SalesApi
-    ui: Shop { C: phoenixApp }
+    ui: Shop { SalesApi: phoenixApp }
     port: 4000
     auth: required
   }

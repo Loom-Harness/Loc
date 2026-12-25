@@ -1,0 +1,31 @@
+{
+  "title": "a part inside a part of a document and of an embedded aggregate is read back under its own parent",
+  "doc": "language",
+  "backends": [
+    "node",
+    "java",
+    "python"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation shares its name with a type, which is refused on .NET"
+      },
+      "dapper": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation shares its name with a type, which is refused on .NET"
+      },
+      "elixir": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "loom.vanilla-document-unsupported",
+        "reason": "an operation that fills a part inside a part of a document is refused"
+      }
+    }
+  }
+}

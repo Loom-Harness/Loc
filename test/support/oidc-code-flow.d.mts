@@ -17,6 +17,8 @@ export function probeCodeFlow(args: {
   authBase?: string;
   principal?: string;
   checkMe?: (me: unknown) => string | null;
+  /** Also check what only the node backend adds around the session. */
+  sessionDepth?: boolean;
 }): Promise<CodeFlowResult[]>;
 
 export function httpRequest(base: string): BackendRequest;

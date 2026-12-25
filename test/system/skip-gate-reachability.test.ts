@@ -314,10 +314,8 @@ const varsOfScript = (body: string): string[] =>
 const ON_DEMAND_SCRIPTS: Readonly<Record<string, string>> = {
   "test:language-cut":
     "takes the snapshot of a language version and refuses while the corpus gap register is non-empty; run once, by hand, at the version cut",
-  "test:conformance-gate":
-    "M2's exit check for the conformance gate: installs the exit model's generated node backend and boots it against the Postgres LOOM_CONFORMANCE_DATABASE_URL names; run locally on demand until it has a CI leg (#6920)",
   "test:skeleton-form-c":
-    "the proof of skeleton form C: installs the shell and the suite from the registry and boots the shell under ddd conform --suite against the Postgres LOOM_CONFORMANCE_DATABASE_URL names; run locally on demand, like test:conformance-gate",
+    "the proof of skeleton form C: installs the shell and the suite from the registry and boots the shell under ddd conform --suite against the Postgres LOOM_CONFORMANCE_DATABASE_URL names; run locally on demand",
   "test:pack-spacing-dom":
     "measures URLs of apps the caller already booted (docs/testing.md: local / on-demand)",
   "test:format-dotnet": "dotnet-format conformance of a generated tree, run locally on demand",

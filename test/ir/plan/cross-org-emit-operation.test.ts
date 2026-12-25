@@ -1,7 +1,7 @@
-// An aggregate operation's `with organizationContext.org = <org> { emit … }`
-// (docs/tenancy.md → "Events between orgs"): each emit of the block carries
-// the block's org (`inOrg`), `operationCrossOrgEmits` names the ones that
-// cross orgs, and the checks around the block — the override warning, the
+// An aggregate operation's `with currentTenant = <tenant> { emit … }`
+// (docs/tenancy.md → "Events between tenants"): each emit of the block carries
+// the block's tenant (`inOrg`), `operationCrossOrgEmits` names the ones that
+// cross tenants, and the checks around the block — the override warning, the
 // emits-only body, the saves that cannot check it, the frozen targets.
 
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import {
   systemHasCrossOrgEmits,
 } from "../../../src/ir/plan/cross-org-emit.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const model = (members: string, extra = "", deployable = "") => `
 system S {
@@ -35,11 +36,11 @@ system S {
 }`;
 
 const TELL = `operation tell(partner: Org id) {
-          with organizationContext.org = partner { emit Told { text: text } }
+          with currentTenant = partner { emit Told { text: text } }
         }`;
 
 async function codes(src: string): Promise<{ code: string; severity: string; message: string }[]> {
-  // The partnership entry's own link and unlink handlers override the org
+  // The partnership entry's own link and unlink handlers override the tenant
   // in blocks that write rows: their warnings are not this test's subject.
   return (await validate(src)).diagnostics
     .filter((d) => d.code?.startsWith("loom.with-"))
@@ -48,9 +49,9 @@ async function codes(src: string): Promise<{ code: string; severity: string; mes
 }
 
 describe("an operation's with block", () => {
-  it("lowers to its emits, each carrying the block's org, and crosses orgs", async () => {
+  it("lowers to its emits, each carrying the block's tenant, and crosses tenants", async () => {
     const loom = await buildLoomModel(model(TELL));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const agg = sys.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Bulletin")!;
     const emits = [...aggregateCrossOrgEmits(sys, agg)];
     expect(emits.map((e) => e.eventName)).toEqual(["Told"]);
@@ -59,24 +60,24 @@ describe("an operation's with block", () => {
   });
 
   it("the partnership host's own link events are exempt, and so warn as an override", async () => {
-    const src = model(`operation note(partner: Org id) {
-          with organizationContext.org = partner { emit PartnerLinked { partner: partner, other: partner } }
+    const src = model(`operation note(link: Partner id, partner: Org id) {
+          with currentTenant = partner { emit PartnerLinked { partner: link, other: partner } }
         }`);
     const loom = await buildLoomModel(src);
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const agg = sys.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Bulletin")!;
     expect(aggregateCrossOrgEmits(sys, agg).size).toBe(0);
-    expect((await codes(src)).map((d) => d.code)).toContain("loom.with-org-override");
+    expect((await codes(src)).map((d) => d.code)).toContain("loom.with-tenant-override");
   });
 
-  it("a block of cross-org emits raises no override warning", async () => {
+  it("a block of cross-tenant emits raises no override warning", async () => {
     expect(await codes(model(TELL))).toEqual([]);
   });
 
   it("holds only emits", async () => {
     const found = await codes(
       model(`operation tell(partner: Org id) {
-          with organizationContext.org = partner { text := "x" emit Told { text: text } }
+          with currentTenant = partner { text := "x" emit Told { text: text } }
         }`),
     );
     expect(found.map((d) => d.code)).toEqual(["loom.with-operation"]);
@@ -122,27 +123,27 @@ describe("an operation's with block", () => {
       (d) => d.code === "loom.target-frozen-unsupported",
     );
     expect(frozen.map((d) => d.message).join("\n")).toContain(
-      "events an operation raises in another org",
+      "events an operation raises in another tenant",
     );
   });
 });
 
-describe("loom.with-org-override in a handler body", () => {
+describe("loom.with-tenant-override in a handler body", () => {
   const handler = (body: string) =>
     model(
       "",
       `commandHandler PingHandler(cmd: Ping): int {
-        with organizationContext.org = cmd.to { ${body} }
+        with currentTenant = cmd.to { ${body} }
         return 1
       }`,
     );
 
-  it("is not raised for a block of cross-org emits only", async () => {
+  it("is not raised for a block of cross-tenant emits only", async () => {
     expect(await codes(handler(`emit Told { text: cmd.text }`))).toEqual([]);
   });
 
   it("is raised for an empty block", async () => {
-    expect((await codes(handler(""))).map((d) => d.code)).toEqual(["loom.with-org-override"]);
+    expect((await codes(handler(""))).map((d) => d.code)).toEqual(["loom.with-tenant-override"]);
   });
 
   it("is raised for a block that does anything else", async () => {
@@ -150,6 +151,6 @@ describe("loom.with-org-override in a handler body", () => {
       handler(`emit Told { text: cmd.text }
         let o = Org.create(name: cmd.text)`),
     );
-    expect(found.map((d) => d.code)).toEqual(["loom.with-org-override"]);
+    expect(found.map((d) => d.code)).toEqual(["loom.with-tenant-override"]);
   });
 });

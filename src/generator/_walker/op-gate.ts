@@ -4,6 +4,7 @@
 
 import { upperFirst } from "../../util/naming.js";
 import { tryRenderGate } from "../_frontend/gate-expr.js";
+import { opGateReasonName } from "./i18n-chrome.js";
 import { localizedPageChromeValue } from "./i18n-emit.js";
 import type { OpGateState, WalkContext } from "./walker-core.js";
 import type { WalkerOperation } from "./walker-model.js";
@@ -27,7 +28,7 @@ export function opGateFor(
     local,
     hook,
     disabledExpr: ctx.target.renderOpGateDisabled?.(local) ?? `${local}.data?.allowed === false`,
-    reasonExpr: localizedPageChromeValue(ctx, "opNotAllowed"),
+    reasonExpr: localizedPageChromeValue(ctx, opGateReasonName(ctx.pack.manifest.sentenceChrome)),
   };
 }
 

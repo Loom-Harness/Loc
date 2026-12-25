@@ -27,6 +27,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { branchesContain } from "../../../ir/util/if-normal-form.js";
 import { operationGates } from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
@@ -383,7 +384,7 @@ export function opWrittenFields(op: OperationIR, agg: AggregateIR): string[] {
  *  finds nothing missing, and issues no DELETE — `lines -= l` answered 2xx and
  *  left the row (M-T6.94).  (An ADD survived only because the new element has
  *  no PK, so it reads as an insert either way.)  When this holds, the persist
- *  tail builds its changeset over `record_before` — the struct as loaded — so
+ *  tail builds its changeset over `__original` — the struct as loaded — so
  *  the relation diff sees the real before/after.  A reference collection
  *  (`X id[]`) is NOT listed: its body binds a separate id-list local and leaves
  *  `record.<field>` as loaded, so it already diffs correctly. */
@@ -591,7 +592,7 @@ export function returningOpPersistsChangeset(
     (p) =>
       returningOpHasCommitPath(p, agg, ctx) &&
       (opMutatesState(p) ||
-        p.audited === true ||
+        commandAudited(p) ||
         opHasProvSite(p) ||
         opEmitsEvent(p) ||
         savesLockVersion(agg)),
@@ -646,7 +647,7 @@ export function renderEmitDispatchLines(
 /** The three PHASES of one hoisted `emit`, kept separable because a DURABLE
  *  channel has to split them across the persist-transaction boundary. */
 interface OneEmitParts {
-  /** `loom_event_<i> = %<Ctx>.Events.<E>{…}` + the `event_dispatched` narrative
+  /** `__event_<i> = %<Ctx>.Events.<E>{…}` + the `event_dispatched` narrative
    *  line.  Reads only `record` / params, so it is hoistable ahead of the
    *  transaction — which is what puts the event variable in scope on BOTH
    *  sides of it. */
@@ -689,7 +690,7 @@ function emitParts(
     if (s.kind !== "emit") continue;
     const fields = s.fields.map((f) => `${snake(f.name)}: ${renderExpr(f.value, rc)}`).join(", ");
     const struct = `%${areaNamespace(rc.contextModule, "events")}.${upperFirst(s.eventName)}{${fields}}`;
-    const evVar = `loom_event_${i}`;
+    const evVar = `__event_${i}`;
     // Narrative line at the dispatch seam — event_type stays a per-event LITERAL
     // (byte-similar to the pre-hoist emit arm; asserted by the obs / narrative-log
     // gates), so a heterogeneous emit list logs each event by name.
@@ -729,7 +730,7 @@ function emitParts(
  *  do) the right thing: dispatch AFTER `{:ok, saved}`.  This makes the durable
  *  branch agree, without giving up the outbox's atomicity.
  *
- *  Hoisting the BIND is what makes it possible: `loom_event_<i>` is then in
+ *  Hoisting the BIND is what makes it possible: `__event_<i>` is then in
  *  scope both inside the transaction fn and in the post-commit arm, and the
  *  struct's field expressions read `record` / params, which are bound earlier
  *  still. */
@@ -865,7 +866,7 @@ export function renderReturningOpFunction(
   // transaction (parity with the non-returning `renderNamedOpFunction` path,
   // and with the node/.NET/Java/Python returning-op instrumentation).
   const hasProv = opHasProvSite(op);
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   const renderCtx: RenderCtx = {
     thisName: "record",
     contextModule: facadeMod,
@@ -1137,7 +1138,7 @@ export function renderReturningOpFunction(
     // struct AS LOADED, so `put_assoc`/`put_embed` diff the real before/after and a
     // removed child is DELETEd (M-T6.94) — see `opRewritesRelation`.  Bound only
     // when the op persists, so a pure read never carries an unused binding.
-    const persistBase = persists && capturesBefore ? "record_before" : "record";
+    const persistBase = persists && capturesBefore ? "__original" : "record";
     let tailLines: string[];
     if (mode === "apply") {
       // Nothing is written here: a value the persisting op projects off the
@@ -1150,7 +1151,7 @@ export function renderReturningOpFunction(
             ? [renderReturningStmt(trailingReturn, ctx, renderCtx, lastIdx)]
             : fallThrough || aggregateSuccess
               ? [
-                  `    {:ok, record, ${wireMap("record", false)}${renderCtx.applyStaged ? ", [after_save | staged]" : ""}}`,
+                  `    {:ok, record, ${wireMap("record", false)}${renderCtx.applyStaged ? ", [__after_save | __callbacks]" : ""}}`,
                 ]
               : [];
       // An op that stages work for its save builds that work where the body ran
@@ -1186,7 +1187,7 @@ export function renderReturningOpFunction(
       // SSE / LiveView wire, and a broadcast inside the tx is observable before
       // the commit: a rollback then leaves subscribers holding an event whose
       // write never happened, with no way to retract it.  So the event struct is
-      // bound BEFORE the transaction (that is what keeps `loom_event_<i>` in
+      // bound BEFORE the transaction (that is what keeps `__event_<i>` in
       // scope on both sides), the outbox INSERT stays inside, and the broadcast
       // fires in the `{:ok, saved}` arm — the same after-commit ordering the
       // non-durable branch below already documents.
@@ -1404,7 +1405,7 @@ export function renderReturningOpFunction(
   const capturesBefore = opPaths(op).some(
     (p) => returningOpPersistsChangeset(p, agg, ctx) && opRewritesRelation(p, agg),
   );
-  const captureBase = capturesBefore ? ["    record_before = record"] : [];
+  const captureBase = capturesBefore ? ["    __original = record"] : [];
   const linear = isOpTree(op.statements) ? undefined : leafParts(op);
   const innerLines = linear
     ? [...linear.bodyLines, ...linear.tailLines]
@@ -1455,7 +1456,7 @@ export function renderReturningOpFunction(
     return `  @doc "Returning operation \`${op.name}\` on \`${aggPascal}\` over the struct, unsaved — answers the changed struct beside the value${staging ? " and the work it stages" : ""}; a workflow body saves it once through \`${saveFnName(agg.name)}\`."
   @spec ${fn}(${aggModule}.t(), map()${staging ? ", list()" : ""}) ::
           {:ok, ${aggModule}.t(), term()${staging ? `, [(${aggModule}.t() -> term())]` : ""}} | {:error, binary(), map()}${denialSpec}
-  def ${fn}(%${aggModule}{} = record, params${staging ? ", staged" : ""}${opUsesCurrentUser(op) ? ", current_user \\\\ nil" : ""}) when is_map(params) do
+  def ${fn}(%${aggModule}{} = record, params${staging ? ", __callbacks" : ""}${opUsesCurrentUser(op) ? ", current_user \\\\ nil" : ""}) when is_map(params) do
 ${body}
   end`;
   }
@@ -1592,7 +1593,7 @@ export function renderReturningStmt(
           ? `%{${s.value.fields.map((f) => `${f.name}: ${renderExpr(f.value, rc)}`).join(", ")}}`
           : value;
       return rc.applyAnswer
-        ? `    {:ok, ${rc.thisName}, ${taggedSuccess(wireValue, s)}${rc.applyStaged ? ", [after_save | staged]" : ""}}`
+        ? `    {:ok, ${rc.thisName}, ${taggedSuccess(wireValue, s)}${rc.applyStaged ? ", [__after_save | __callbacks]" : ""}}`
         : `    {:ok, ${taggedSuccess(wireValue, s)}}`;
     }
     case "let":
@@ -1646,10 +1647,10 @@ export function renderReturningStmt(
       const field = snake(s.target.segments[0] ?? "");
       const value = renderExpr(s.value, rc);
       if (s.collection && rc.agg && isRefCollFieldName(rc.agg, field)) {
-        return `    ${field} = Enum.reject(__ref_id_list(record.${field}), fn loom_e -> loom_e == ${value} end)`;
+        return `    ${field} = Enum.reject(__ref_id_list(record.${field}), fn __item -> __item == ${value} end)`;
       }
       return s.collection
-        ? `    record = %{record | ${field}: Enum.reject(record.${field} || [], fn loom_e -> loom_e == ${value} end)}`
+        ? `    record = %{record | ${field}: Enum.reject(record.${field} || [], fn __item -> __item == ${value} end)}`
         : `    record = %{record | ${field}: record.${field} - ${value}}`;
     }
     case "emit": {
@@ -1763,8 +1764,8 @@ function renderProvenancedAssign(
   // No leading underscore — these are READ after being set, and Elixir's
   // `--warnings-as-errors` flags a used `_`-prefixed var.  The `loom_` prefix
   // avoids collision with any snake-cased param/let local.
-  const inputsVar = `loom_prov_inputs_${index}`;
-  const linVar = `loom_lineage_${index}`;
+  const inputsVar = `__rule_inputs_${index}`;
+  const linVar = `__lineage_${index}`;
   const inputs = collectVanillaLeaves(value, rc)
     .map(
       (l) =>
@@ -1805,7 +1806,7 @@ function renderProvenancedAssign(
 // below answers 422 too) — instead of propagating to Phoenix's default 500.
 //
 // The ROUTING KEY is the exception's `:kind` FIELD, never its message.  A
-// `cond` over a prefix of `guard_msg` would make the message load-bearing and
+// `cond` over a prefix of `__message` would make the message load-bearing and
 // therefore unwritable: a named rule's text carries no fixed prefix and would
 // fall to the `reraise` → 500.  With the
 // classification out of band the detail is free text, and no `reraise`
@@ -1815,18 +1816,18 @@ function renderProvenancedAssign(
 // TITLE are resolved.
 export function guardRescue(appModule: string, overrides?: ErrorStatusMap): string {
   return `  rescue
-    guard_error in ${guardErrorModule(appModule)} ->
-      guard_msg = Exception.message(guard_error)
+    __error in ${guardErrorModule(appModule)} ->
+      __message = Exception.message(__error)
 
-      case guard_error.kind do
+      case __error.kind do
         :forbidden ->
-          ${denialResponse("forbidden", "guard_msg", overrides)}
+          ${denialResponse("forbidden", "__message", overrides)}
 
         :overflow ->
           ${exProblemResponse("arithmetic-overflow", exFixedDetail("arithmetic-overflow"), overrides)}
 
         _ ->
-          ${denialResponse("precondition", "guard_msg", overrides)}
+          ${denialResponse("precondition", "__message", overrides)}
       end`;
 }
 
@@ -2084,7 +2085,7 @@ export function stagedApplyTail(
     channels,
   );
   const hasProv = opHasProvSite(op);
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   const after = [
     ...(hasProv ? [`      ${appModule}.Provenance.flush(${appModule}.Repo, traces)`] : []),
     ...(hasAudit
@@ -2106,10 +2107,10 @@ export function stagedApplyTail(
   return [
     ...(hasProv ? [`    traces = ${appModule}.Provenance.drain()`] : []),
     ...emits.bind,
-    `    after_save = fn ${hasAudit ? "saved" : "_saved"} ->`,
+    `    __after_save = fn ${hasAudit ? "saved" : "_saved"} ->`,
     ...after,
     `    end`,
     ``,
-    `    ${answer("[after_save | staged]")}`,
+    `    ${answer("[__after_save | __callbacks]")}`,
   ].join("\n");
 }

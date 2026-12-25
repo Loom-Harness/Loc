@@ -1,5 +1,5 @@
 // Route-scope census: every entry names the rows it reads through, and every
-// kind of row-scope target has a renderer on every backend.
+// kind of row-scope target has a renderer on every live backend.
 //
 // `entrySurface` gives each entry `rowScopes` — the targets of the `rowScope`
 // calls its reads and writes go through (`src/ir/plan/route-scope.ts`) — and
@@ -19,7 +19,7 @@
 //              stance and resolve (`entry-ladder-census`, `mask-point-census`
 //              hold the readers).
 //   rendered   every target kind has, in `RENDERERS`, the emitter files that
-//              render its scope on the five backends, or a dated deferral
+//              render its scope on the live backends, or a dated deferral
 //              naming the issue that owns the gap.  A deferral expires.
 //   single     no emitter resolves a query-time projection's source aggregate
 //              by name: it is the projection read's row-scope target, taken
@@ -42,6 +42,8 @@ import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loo
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -58,13 +60,7 @@ const keyOf = (t: RowScopeTarget): TargetKey =>
 
 /** The repository readers: each backend applies an aggregate's row scope on
  *  every load and save through its repository. */
-const REPOSITORY_READERS = [
-  "src/generator/typescript/repository-find-predicate.ts",
-  "src/generator/dotnet/emit/repository.ts",
-  "src/generator/java/capability-filter.ts",
-  "src/generator/python/find-predicate.ts",
-  "src/generator/elixir/vanilla/capability-filter.ts",
-];
+const REPOSITORY_READERS = ["src/generator/typescript/repository-find-predicate.ts"];
 
 /** What a target kind's renderer must call: `rowScope*` for an aggregate's
  *  rows, the fold tenancy for a folded projection's. */
@@ -95,24 +91,21 @@ const RENDERERS: Readonly<
     blockedBy: "#6280",
   },
   workflowInstance: {
-    readers: ["src/platform/hono/shared/workflow-builder.ts"],
+    readers: [
+      "src/platform/hono/shared/workflow/instances.ts",
+      "src/platform/hono/shared/workflow/state.ts",
+    ],
     call: /\bworkflowInstanceRowScope\s*\(/,
   },
   projectionRows: {
-    readers: [
-      "src/platform/hono/shared/projection-builder.ts",
-      "src/generator/dotnet/projection-emit.ts",
-      "src/generator/java/emit/projection-reads.ts",
-      "src/generator/python/projections-builder.ts",
-      "src/generator/elixir/vanilla/projections-emit.ts",
-    ],
+    readers: ["src/platform/hono/shared/projection-store-builder.ts"],
     call: FOLD_TENANCY,
   },
 };
 
 /** `file` → its deferral for the `single` rule: a reader that still finds a
- *  projection's source by name and answers differently from the plan.  These
- *  three attach a query-time projection's read to the aggregate of the same
+ *  projection's source by name and answers differently from the plan.  It
+ *  attaches a query-time projection's read to the aggregate of the same
  *  name in the PROJECTION's context; the plan attaches it to the source's
  *  home context, so a projection reading an aggregate of a sibling context is
  *  read through the wrong repository.  Moving them is the held half. */
@@ -122,33 +115,13 @@ const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {
     reviewUntil: "2027-03-31",
     blockedBy: "#6375",
   },
-  "src/generator/dotnet/index.ts": {
-    deferred: "matches the source by name in the projection's own context, not its home context",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6375",
-  },
-  "src/generator/python/repository-builder.ts": {
-    deferred: "matches the source by name in the projection's own context, not its home context",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6375",
-  },
 };
 
 /** The `single` waiver count may only fall. */
-const SINGLE_WAIVER_CEILING = 3;
+const SINGLE_WAIVER_CEILING = 1;
 
 /** A hand lookup of a projection's source aggregate by name, either way round. */
 const SOURCE_BY_NAME = /\bquery\??\.source\s*===|===\s*[\w.?]*\bquery\??\.source\b/;
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {
@@ -224,8 +197,8 @@ function maskProblems(e: Entry, where: string, contexts: readonly BoundedContext
         ? ctx?.workflows.some((w) => w.name === p.workflow)
         : p.kind === "projectionRows"
           ? ctx?.projections?.some((x) => x.name === p.projection)
-          : p.kind === "eventFrame"
-            ? !!ctx
+          : "event" in p
+            ? !!ctx && (p.kind === "eventFrame" || ctx.events.some((e) => e.name === p.event))
             : ctx?.aggregates.some((a) => a.name === p.aggregate);
     if (!declared) out.push(`${where}: mask point ${JSON.stringify(p)} is not a declaration`);
   }
@@ -254,7 +227,7 @@ function sweep(): Promise<Sweep> {
       } catch {
         continue; // not buildable standalone — `ddd-source-census.test.ts` owns that
       }
-      for (const sys of loom.systems) {
+      for (const sys of systemsOf(loom)) {
         const contexts = sys.subdomains.flatMap((s) => s.contexts);
         for (const d of sys.deployables) {
           const hosted = contexts.filter((c) => d.contextNames.includes(c.name));
@@ -330,7 +303,7 @@ describe("route-scope census: every entry names its row-scope target", () => {
   }, 600_000);
 
   it("single: no emitter resolves a projection's source aggregate by name", () => {
-    const files = SCANNED.flatMap(sourceFiles);
+    const files = SCANNED.flatMap(liveSourceFiles);
     expectReach("emitter source files", files.length, 100);
     const offenders = files.filter(
       (f) => SOURCE_BY_NAME.test(code(f)) && !Object.hasOwn(SINGLE_WAIVERS, f),

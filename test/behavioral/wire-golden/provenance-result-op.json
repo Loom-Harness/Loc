@@ -1,0 +1,293 @@
+{
+  "case": "provenance-result-op",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/invoices/{id}/settle",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reference": "I1",
+        "rowVersion": 2,
+        "settled": true,
+        "total": {
+          "lineage": {
+            "computedValue": 105,
+            "inputs": [
+              {
+                "path": "total",
+                "value": 100
+              },
+              {
+                "path": "fee",
+                "value": 5
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Invoice"
+            }
+          },
+          "value": 105
+        },
+        "type": "Invoice"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reference": "I1",
+        "rowVersion": 2,
+        "settled": true,
+        "total": {
+          "lineage": {
+            "computedValue": 105,
+            "inputs": [
+              {
+                "path": "total",
+                "value": 100
+              },
+              {
+                "path": "fee",
+                "value": 5
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Invoice"
+            }
+          },
+          "value": 105
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/invoices/{id}/settle",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Settled.message",
+        "detail": "Settled",
+        "instance": "/api/invoices/{id}/settle",
+        "params": {
+          "reference": "I1"
+        },
+        "reference": "I1",
+        "status": 409,
+        "title": "Settled",
+        "type": "/errors/settled"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reference": "I1",
+        "rowVersion": 2,
+        "settled": true,
+        "total": {
+          "lineage": {
+            "computedValue": 105,
+            "inputs": [
+              {
+                "path": "total",
+                "value": 100
+              },
+              {
+                "path": "fee",
+                "value": 5
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Invoice"
+            }
+          },
+          "value": 105
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "reference": "I2",
+        "rowVersion": 3,
+        "settled": true,
+        "total": {
+          "lineage": {
+            "computedValue": 40,
+            "inputs": [
+              {
+                "path": "total",
+                "value": 40
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "total",
+              "type": "Invoice"
+            }
+          },
+          "value": 40
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "reference": "I2",
+            "rowVersion": 3,
+            "settled": true,
+            "total": {
+              "lineage": {
+                "computedValue": 40,
+                "inputs": [
+                  {
+                    "path": "total",
+                    "value": 40
+                  }
+                ],
+                "snapshotId": "<volatile:key>",
+                "target": {
+                  "field": "total",
+                  "type": "Invoice"
+                }
+              },
+              "value": 40
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Ledger.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/invoices",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/invoices",
+        "instance": "/api/invoices",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/invoices",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/invoices/{id}/settle",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "fee is required",
+            "pointer": "/fee"
+          }
+        ],
+        "instance": "/api/invoices/{id}/settle",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

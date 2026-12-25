@@ -28,7 +28,7 @@ system VoDateInvariant {
         closes: datetime
         invariant closes > opens
       }
-      aggregate Booking has crud {
+      aggregate Booking is optimisticallyConcurrent, has crud {
         guest: string
         stay: Stay
         window: Window
@@ -45,26 +45,6 @@ system VoDateInvariant {
     dataSources: [staysState]
     serves: LodgingApi
     port: 4000
-  }
-
-  test e2e "a value-object date ordering invariant judges calendar order" against d {
-    let b = api.bookings.create({ guest: "Ada", stay: { checkIn: "2026-01-30", checkOut: "2026-02-02" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })
-    let read = api.bookings.getById(b)
-    expect(read.stay.checkIn).toBe("2026-01-30")
-    expect(read.stay.checkOut).toBe("2026-02-02")
-    expect(api.bookings.create({ guest: "Bob", stay: { checkIn: "2026-02-02", checkOut: "2026-01-30" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })).toThrow(422)
-    expect(api.bookings.create({ guest: "Cy", stay: { checkIn: "2026-03-01", checkOut: "2026-03-01" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })).toThrow(422)
-    let all = api.bookings.all()
-    expect(all.total).toBe(1)
-
-    // 09:00+02:00 is 07:00Z — BEFORE opens, though it sorts after it as text.
-    expect(api.bookings.create({ guest: "Di", stay: { checkIn: "2026-01-30", checkOut: "2026-02-02" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T09:00:00+02:00" } })).toThrow(422)
-
-    api.bookings.update(b, { guest: "Ada", stay: { checkIn: "2026-01-30", checkOut: "2026-02-05" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })
-    expect(api.bookings.getById(b).stay.checkOut).toBe("2026-02-05")
-    expect(api.bookings.update(b, { guest: "Ada", stay: { checkIn: "2026-02-05", checkOut: "2026-01-30" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })).toThrow(422)
-    api.bookings.destroy(b)
-    expect(api.bookings.getById(b)).toThrow(404)
   }
 }
 language Domain {

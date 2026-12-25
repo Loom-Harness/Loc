@@ -7,14 +7,14 @@
 system SeveralDatabasesSeed {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }
       seed default { Order { ref: "s1", amt: 1 } }
     }
     context Billing has handlers {
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }
@@ -38,23 +38,23 @@ system SeveralDatabasesSeed {
   }
 
   test e2e "each database holds the seed data of its own contexts" against shop {
-    let orders = api.orders.all({ sort: "ref", dir: "asc" })
+    let orders = ShopApi.listOrders(sortKey: "ref", sortDir: "asc")
     expect(orders.items.length).toBe(1)
     expect(orders.items.first().ref).toBe("s1")
-    let bills = api.bills.all({ sort: "ref", dir: "asc" })
+    let bills = ShopApi.listBills(sortKey: "ref", sortDir: "asc")
     expect(bills.items.length).toBe(1)
     expect(bills.items.first().ref).toBe("b1")
   }
 
   test e2e "each context writes beside its seed data in its own database" against shop {
-    let o = api.orders.create({ ref: "s2", amt: 4 })
-    api.orders.update(o, { amt: 5 })
-    expect(api.orders.getById(o).amt).toBe(5)
-    let b = api.bills.create({ ref: "b3", amt: 6 })
-    api.bills.update(b, { amt: 7 })
-    expect(api.bills.getById(b).amt).toBe(7)
-    api.bills.destroy(b)
-    api.orders.destroy(o)
+    let o = ShopApi.createOrder(ref: "s2", amt: 4)
+    ShopApi.updateOrder(id: o.id, amt: 5)
+    expect(ShopApi.getOrderById(id: o.id).amt).toBe(5)
+    let b = ShopApi.createBill(ref: "b3", amt: 6)
+    ShopApi.updateBill(id: b.id, amt: 7)
+    expect(ShopApi.getBillById(id: b.id).amt).toBe(7)
+    ShopApi.destroyBill(id: b.id)
+    ShopApi.destroyOrder(id: o.id)
   }
 }
 

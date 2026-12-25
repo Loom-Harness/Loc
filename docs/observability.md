@@ -63,7 +63,7 @@ migration.
 | Level | Meaning | Examples |
 |---|---|---|
 | `error` | System fault — needs operator action | `internal_error`, `extern_handler_threw`, `migration_failed` |
-| `warn` | Client/domain fault, recoverable | `domain_error`, `forbidden`, `not_found`, `client_error`, `db_disconnected` |
+| `warn` | Client/domain fault, recoverable | `domain_error`, `forbidden`, `not_found`, `client_error`, `db_disconnected`, `database_unavailable` |
 | `info` | Business narrative — what the app did | `request_start`, `request_end`, `server_listening`, `aggregate_created`, `workflow_started` |
 | `debug` | Mechanism — live-prod diagnosis | `aggregate_loaded`, `repository_save`, `find_executed`, `health_ok` |
 | `trace` | Fine detail — generate-time opt-in (`--trace`) | `tx_begin`, `wire_in`, `invariant_evaluated` |
@@ -135,7 +135,7 @@ there" from "the client called something that refused".
 `db_error`.
 
 **Database lifecycle** (info / warn / error):
-`db_connecting`, `db_connected`, `db_disconnected` (warn),
+`db_connecting`, `db_connected`, `db_disconnected` (warn), `database_unavailable` (warn),
 `db_pool_exhausted` (warn), `db_error` (error),
 `db_connect_retry` (warn — `attempt`, `max_attempts`, `delay_ms`, `error`).
 
@@ -182,6 +182,8 @@ This list is an excerpt of what the catalog ships; the file
 
 **Domain trace** (opt-in via `--trace`):
 `invariant_evaluated`, `precondition_evaluated`, `value_computed`.
+On node, `value_computed` prints `<redacted>` for a `sensitive`, `mask unless` or
+`secret` field, and for a value object or part that holds one.
 
 ## Per-backend implementation
 
@@ -245,6 +247,8 @@ fed by the Phoenix endpoint `:telemetry` event (Phoenix).
 | `http_request_duration_seconds` | histogram | `method`, `route`, `status` | RED duration (quantiles via `histogram_quantile`) |
 | `domain_operations_total` | counter | `aggregate`, `op` | Business throughput — every domain operation invoked (constructor is `op="create"`) |
 | `domain_faults_total` | counter | `kind` | Recoverable domain faults (`domain_error`/`forbidden`/`not_found`/`conflict`/`disallowed`) — the business error rate |
+| `deliveries_dropped_total` | counter | `reason` | Event deliveries dropped on purpose, on `platform: node`: `org_closed`, the event's tenant is closed ([`tenancy.md`](tenancy.md#closing-a-tenant)) |
+| `outbox_parked_deliveries` | gauge | `listener` | Delivery rows parked after the retry policy (the dead letters), read from the outbox at each scrape — `platform: node` with a durable channel |
 | `process_*`, `nodejs_*` | (default) | — | CPU, resident memory, event-loop lag, GC, open handles — from `collectDefaultMetrics()` |
 
 The two HTTP metrics are recorded at the **same request seam** as the
@@ -557,5 +561,5 @@ Phoenix where `:telemetry` carries it).
   — design rationale, level-as-concept analysis.  (`proposals/`
   isn't deployed to the docs site; link points at GitHub.)
 - [`docs/traceability.md`](./traceability.md) — separate concern;
-  `audited` operations are append-only DB rows, distinct from the
+  `changeAudited` entries are append-only DB rows, distinct from the
   structured log channel here.

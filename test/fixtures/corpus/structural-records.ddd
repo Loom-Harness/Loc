@@ -1,0 +1,46 @@
+// Payload-family records are structurally typed: a `PartnerLine` answers a slot
+// that names `Line`, because the two have exactly the same fields, and the
+// optional slot takes the required value.
+system StructuralRecords {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+      command PartnerLine { sku: string, qty: int }
+      response Line { sku: string, qty: int? }
+      commandHandler Relay(line: PartnerLine): Line {
+        return line
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/relay" send Sales.PartnerLine
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a record answers a slot naming another record with its fields" against d {
+    let line = ShopApi.relay(sku: "A-1", qty: 3)
+    expect(line.sku).toBe("A-1")
+    expect(line.qty).toBe(3)
+  }
+
+  test e2e "the hosted aggregate answers beside the handler" against d {
+    let o = ShopApi.createOrder(code: "A-1")
+    ShopApi.updateOrder(id: o.id, code: "A-2")
+    expect(ShopApi.getOrderById(id: o.id).code).toBe("A-2")
+    expect(ShopApi.listOrders().items.length).toBe(1)
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

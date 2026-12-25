@@ -9,6 +9,7 @@ import type { MigrationsIR, SchemaSnapshot } from "../../src/ir/types/migrations
 import { type MigrationWarning, schemaFromModule } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 // B-20 (banking eval): a raw `sql before "…"` step is emitted AHEAD of the
 // generation's structural DDL, so a dedupe can precede the `unique (…)` index
@@ -22,7 +23,7 @@ function src(opts: { unique?: string; migration?: string; extra?: string; softDe
   return `
 system Bank {
   subdomain Banking {
-    context Accounts {
+    context Accounts has handlers {
       aggregate Account${opts.softDelete ? " is softDeletable" : ""} {
         number: string
         holder: string
@@ -41,7 +42,7 @@ language Domain { term Account { plural: Accounts } }
 
 async function v1Baseline(softDelete = false): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(src({ softDelete }));
-  const gen = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!;
+  const gen = contextDeltas(theSystem(loom), chainStore(theSystem(loom), {}), {})[0]!;
   return gen.next;
 }
 
@@ -53,8 +54,8 @@ async function evolve(
   const loom = await buildLoomModel(v2);
   const warnings: MigrationWarning[] = [];
   const mig = contextDeltas(
-    loom.systems[0]!,
-    chainStore(loom.systems[0]!, baseline ? { Banking: baseline } : {}),
+    theSystem(loom),
+    chainStore(theSystem(loom), baseline ? { Banking: baseline } : {}),
     {
       sqlSteps: loom.sqlMigrationSteps,
       renameIntents: loom.renameIntents,
@@ -90,8 +91,8 @@ describe("`sql before` ordering (B-20)", () => {
       }),
     );
     const gen3 = contextDeltas(
-      loom.systems[0]!,
-      chainStore(loom.systems[0]!, { Banking: mig.next }),
+      theSystem(loom),
+      chainStore(theSystem(loom), { Banking: mig.next }),
       {
         sqlSteps: loom.sqlMigrationSteps,
       },
@@ -181,7 +182,30 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     const { warnings } = await evolve(src({ unique: "unique (number)" }), base);
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-unique-on-existing-table"]);
     expect(warnings[0]!.message).toContain("existing table accounts (number)");
-    expect(warnings[0]!.message).toContain("sql before");
+    expect(warnings[0]!.message).toContain(
+      'SELECT "number", count(*) FROM "accounts" GROUP BY "number" HAVING count(*) > 1;',
+    );
+    expect(warnings[0]!.message).toContain('sql before "UPDATE accounts SET number = ');
+  });
+
+  it("the query names what the database holds before this generation", async () => {
+    const base = await v1Baseline();
+    // `iban` is `number` in the stored table, and `branch` is not there yet.
+    const { warnings } = await evolve(
+      src({
+        unique: "branch: string? unique (iban, branch)",
+        migration: `migration "r" { Account.number -> iban }`,
+      }).replace("number: string", "iban: string"),
+      base,
+    );
+    expect(warnings[0]!.message).toContain('SELECT "number", count(*) FROM "accounts" GROUP BY');
+  });
+
+  it("a refused type change names the column, lists the values that do not cast and shows the fix", async () => {
+    const base = await v1Baseline();
+    await expect(evolve(src({}).replace("number: string", "number: int"), base)).rejects.toThrow(
+      /accounts\.number TYPE INTEGER \(was TEXT\)[\s\S]*SELECT \* FROM "accounts" WHERE NOT pg_input_is_valid\("number"::text, 'INTEGER'\);[\s\S]*sql before "UPDATE accounts SET number = /,
+    );
   });
 
   it("is silenced by a `sql before` step in the same generation", async () => {
@@ -220,7 +244,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
 
   it("does not warn when a column rename only rebuilds an existing unique index", async () => {
     const loom1 = await buildLoomModel(src({ unique: "unique (number)" }));
-    const base = contextDeltas(loom1.systems[0]!, chainStore(loom1.systems[0]!, {}), {})[0]!.next;
+    const base = contextDeltas(theSystem(loom1), chainStore(theSystem(loom1), {}), {})[0]!.next;
     const v2 = src({
       unique: "unique (iban)",
       migration: `migration "r" { Account.number -> iban }`,
@@ -235,7 +259,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     // derived-name index as dropIndex + addIndex over the renamed column — the
     // exemption (same column set, mapped through the rename) keeps it quiet.
     const loom1 = await buildLoomModel(src({ unique: "unique (number)" }));
-    const base = contextDeltas(loom1.systems[0]!, chainStore(loom1.systems[0]!, {}), {})[0]!.next;
+    const base = contextDeltas(theSystem(loom1), chainStore(theSystem(loom1), {}), {})[0]!.next;
     const v2 = src({ unique: "unique (iban)" }).replace("number: string", "iban: string");
     const { mig, warnings } = await evolve(v2, base);
     expect(mig.steps.map((s) => s.op)).toEqual(["dropIndex", "renameColumn", "addIndex"]);
@@ -252,6 +276,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     expect(add && add.op === "addIndex" && add.index.predicate).toBeTruthy();
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-unique-on-existing-table"]);
     expect(warnings[0]!.message).toContain("partial");
+    expect(warnings[0]!.message).toContain('FROM "accounts" WHERE is_deleted = false GROUP BY');
   });
 });
 

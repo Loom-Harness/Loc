@@ -27,31 +27,32 @@
 // enums / aggregate classes the signatures and bodies actually reference are
 // imported, so the file passes `tsc --noEmit` with no unused locals.
 
+import { serviceOpReadRepos } from "../../../ir/plan/index.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   BoundedContextIR,
   DomainServiceIR,
   DomainServiceOperationIR,
   EnumIR,
-  ExprIR,
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  type ReadRepo,
-  readReposForOperation,
-} from "../../../ir/util/domain-service-read-repos.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
-import { DOMAIN_NAMES, tsServiceOpFn, tsServiceSiblingScope } from "../../_symbols/plan.js";
+import {
+  DOMAIN_NAMES,
+  tsRepoHandle,
+  tsServiceOpFn,
+  tsServiceSiblingScope,
+} from "../../_symbols/plan.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
 import { renderTsType, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
-import { PORT_POOL_MODULE, repoPortName } from "../repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { refsTsSymbol } from "../ts-symbols.js";
 import { renderOperationReturnType } from "./aggregate.js";
 
@@ -97,13 +98,6 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
   const usedErrors = ["DisallowedError", "DomainError"].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(spellMarkers(scanBody)),
   );
-  // Read-repo repository classes (domain-services.md rev. 4): a `reading`-tier
-  // op takes a `<Aggregate>Repository` handle, imported as a VALUE type from the
-  // generated repository module (the param annotation is a type position, but
-  // the class is exported as a value, so a plain `import type` keeps it).
-  const readRepoRepos = collectReadRepoRepos(ctx).sort((a, b) =>
-    a.aggregate.localeCompare(b.aggregate),
-  );
 
   return (
     lines(
@@ -123,48 +117,27 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
       // layer must not import from `db/`.  The orchestrating workflow injects
       // the concrete `<Agg>Repository` (which `implements` the port) at the
       // call site.
-      readRepoRepos.length > 0
-        ? `import type { ${readRepoRepos
-            .map((p) => repoPortName(p.aggregate))
-            .join(", ")} } from "${PORT_POOL_MODULE}";`
-        : null,
+      repoPortImportSlot(),
       "",
       body,
     ) + "\n"
   );
 }
 
-/** The domain-service NAMESPACE names an expression set calls — the import
- *  surface a module needs from `domain/services` for those expressions.
- *
- *  For the emission sites whose IR is a bare `ExprIR` rather than a statement
- *  body: a hoisted `requires` authorization gate (`src/ir/util/op-gates.ts`), a
- *  `when` state gate, a find's read gate.  Those render INTO the routes module
- *  while the module's import block was derived only from the operation BODIES
- *  the gates had just been hoisted out of — ledger row `F2-CB-C7`:
- *  `if (!(Rules.fee(__loaded.quantity) === 0))` against a file that never
- *  imported `Rules`, a TS2304 in a project that generated and validated clean.
- *
- *  Rides `walkExprDeep` rather than a local child enumeration, so a gate whose
- *  service call hides inside a `match` arm or a list literal is still seen. */
-export function domainServiceNamesInExprs(exprs: readonly (ExprIR | undefined)[]): string[] {
-  const names = new Set<string>();
-  for (const e of exprs) {
-    if (!e) continue;
-    walkExprDeep(e, (node) => {
-      if (node.kind === "call" && node.callKind === "domain-service" && node.serviceRef) {
-        names.add(node.serviceRef.service);
-      }
-    });
-  }
-  return [...names].sort();
-}
-
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const fnName = (op: DomainServiceOperationIR): string => tsServiceOpFn(svc.name, op.name);
-  const scope: TsRenderContext = { thisName: "this", freeCall: tsServiceSiblingScope(svc) };
+  const handles = (service: string, op: string): string[] =>
+    serviceOpReadRepos(ctx, service, op).map((p) => tsRepoHandle(p.repo));
+  const fnName = (op: DomainServiceOperationIR): string =>
+    tsServiceOpFn(ctx.domainServices, svc.name, op.name);
+  const scope: TsRenderContext = {
+    thisName: "this",
+    freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
+    freeCallPorts: (op) => handles(svc.name, op),
+    readRepoArgs: handles,
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+  };
   return lines(
-    ...svc.operations.map((op) => renderOperation(op, fnName(op), ctx, scope)),
+    ...svc.operations.map((op) => renderOperation(svc, op, fnName(op), ctx, scope)),
     `export const ${svc.name} = {`,
     ...svc.operations.map((op) => `  ${lowerFirst(op.name)}: ${fnName(op)},`),
     "} as const;",
@@ -173,20 +146,22 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
 }
 
 function renderOperation(
+  svc: DomainServiceIR,
   op: DomainServiceOperationIR,
   fnName: string,
   ctx: BoundedContextIR,
   scope: TsRenderContext,
 ): string {
   // Read-repo parameters (domain-services.md rev. 4): a `reading`-tier
-  // op takes one repository handle per repo it reads, AHEAD of the user params —
+  // op takes one repository handle per repo it reads, itself or through a
+  // service operation it calls, AHEAD of the user params —
   // `accounts: AccountRepository` — exactly the handle the body's `repo-read`
   // arms render against (`await accounts.byHolder(holder)`) and the orchestrating
   // workflow supplies.  Each read-repo repository read makes the operation
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
-  const ports = readReposForOperation(op);
-  const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortName(p.aggregate)}`);
+  const ports = serviceOpReadRepos(ctx, svc.name, op.name);
+  const portParams = ports.map((p) => `${tsRepoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
   );
@@ -201,21 +176,6 @@ function renderOperation(
     "}",
     "",
   );
-}
-
-/** The distinct read-repo repositories (`<Aggregate>Repository` classes) every
- *  reading-tier operation in a context's domain services reads — drives the
- *  repository-class import surface.  De-duplicated by aggregate. */
-function collectReadRepoRepos(ctx: BoundedContextIR): ReadRepo[] {
-  const byAgg = new Map<string, ReadRepo>();
-  for (const svc of ctx.domainServices) {
-    for (const op of svc.operations) {
-      for (const p of readReposForOperation(op)) {
-        if (!byAgg.has(p.aggregate)) byAgg.set(p.aggregate, p);
-      }
-    }
-  }
-  return [...byAgg.values()];
 }
 
 /** Collect every named type (enum / valueobject / entity / id targetName)

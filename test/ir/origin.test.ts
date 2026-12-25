@@ -12,7 +12,7 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SOURCE = `
   system Shop {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         valueObject Cost {
           amount: int
           currency: string
@@ -20,7 +20,7 @@ const SOURCE = `
         event OrderPlaced {
           orderId: string
         }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           reference: string
           total: Cost
           operation confirm() {}
@@ -107,11 +107,11 @@ describe("statement origins", () => {
   const STMT_SOURCE = `
     system Shop {
       subdomain Sales {
-        context Orders {
+        context Orders has handlers {
           event OrderPlaced {
             order: Order id
           }
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             operation confirm(): string {
               let tag = reference
@@ -212,8 +212,8 @@ describe("expression origins", () => {
   const EXPR_SOURCE = `
     system Shop {
       subdomain Sales {
-        context Orders {
-          aggregate Order {
+        context Orders has handlers {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             a: int
             b: int
@@ -298,8 +298,8 @@ describe("origin spine — macro-synthesized pages", () => {
   const SCAFFOLD_SOURCE = `
     system Demo {
       subdomain Sales {
-        context Orders {
-          aggregate Order { subject: string }
+        context Orders has handlers {
+          aggregate Order is optimisticallyConcurrent { subject: string }
         }
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none

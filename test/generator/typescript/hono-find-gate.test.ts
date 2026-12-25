@@ -40,7 +40,7 @@ async function routesFile(readClause: string): Promise<string> {
   };
   const route = file("api/routes.ts");
   expect(route).toContain('path: "/tickets/by_subject",');
-  expect(route).toContain("dispatchGetTicketBySubjectQuery(db, events, query");
+  expect(route).toContain("dispatchGetTicketBySubject(db, events, query");
   const dispatch = file("tickets/dispatch.ts");
   if (readClause.includes("currentUser")) {
     expect(route).toContain('.get("currentUser")');
@@ -55,7 +55,7 @@ describe("Hono single-row read requires gate", () => {
       'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
     const gateIdx = rf.indexOf("throw new ForbiddenError");
-    const queryIdx = rf.indexOf("await tickets.runFindAllByBySubject(query.s, { limit: 1 })");
+    const queryIdx = rf.indexOf("await tickets.findBySubject(query.s, { limit: 1 })");
     expect(gateIdx).toBeGreaterThan(0);
     expect(queryIdx).toBeGreaterThan(gateIdx);
   });
@@ -67,20 +67,20 @@ describe("Hono single-row read requires gate", () => {
   it("binds currentUser from the request before the gate reads it", async () => {
     const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain(
-      'const currentUser = __currentUser as import("../platform/auth/user-types").User;',
+      'const currentUser = caller as import("../platform/auth/user-types").User;',
     );
     expect(rf).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
     const gateIdx = rf.indexOf("throw new ForbiddenError");
-    const queryIdx = rf.indexOf("await tickets.runFindAllByBySubject(query.s, { limit: 1 })");
+    const queryIdx = rf.indexOf("await tickets.findBySubject(query.s, { limit: 1 })");
     expect(gateIdx).toBeGreaterThan(0);
     expect(queryIdx).toBeGreaterThan(gateIdx);
   });
 
   it("emits no gate for an ungated read", async () => {
     const rf = await routesFile("");
-    expect(rf).toContain("await tickets.runFindAllByBySubject(query.s, { limit: 1 })");
+    expect(rf).toContain("await tickets.findBySubject(query.s, { limit: 1 })");
     expect(rf).not.toContain("throw new ForbiddenError");
   });
 

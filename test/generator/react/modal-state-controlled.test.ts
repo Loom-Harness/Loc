@@ -9,12 +9,11 @@ const SRC = (design: string) => `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Order { sku: string }
+      aggregate Order is optimisticallyConcurrent { sku: string }
     }
   }
   api SalesApi has routes(of: Sales)
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Confirm {
       route: "/confirm"
       title: "Confirm"
@@ -32,7 +31,7 @@ system Acme {
   deployable web_app {
     platform: web
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp { SalesApi: api }
     port: 5173
     design: ${design}
   }

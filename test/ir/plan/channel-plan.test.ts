@@ -9,15 +9,15 @@ import {
   deliversLocally,
   eventRoute,
 } from "../../../src/ir/plan/index.js";
-import type { EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const SOURCE = `
 system Acme {
   subdomain Sales {
-    context Orders {
-      aggregate Order has crud {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -49,7 +49,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id
         status: string
       }
@@ -65,6 +65,7 @@ system Acme {
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderRef: Orders.Order id, status: string, rowVersion: int }
     }
   }
   storage primary { type: postgres }
@@ -81,7 +82,7 @@ system Acme {
 
 async function plans() {
   const loom = await buildLoomModel(SOURCE);
-  const sys = loom.systems[0] as EnrichedSystemIR;
+  const sys = theSystem(loom);
   const contexts = sys.subdomains.flatMap((d) => d.contexts);
   const planFor = (name: string) => {
     const deployable = sys.deployables.find((d) => d.name === name);
@@ -162,7 +163,7 @@ describe("channelPlan", () => {
 
   it("a projection fold over a broker-carried event makes the deployable a broker consumer", async () => {
     const loom = await buildLoomModel(corpusSourceFor("channels-broker-projection", "node"));
-    const sys = loom.systems[0] as EnrichedSystemIR;
+    const sys = theSystem(loom);
     const deployable = sys.deployables.find((d) => d.name === "shipApi");
     if (!deployable) throw new Error("no shipApi");
     const contexts = sys.subdomains
@@ -179,6 +180,8 @@ describe("channelPlan", () => {
 system Acme {
   subdomain Sales {
     context Orders {
+      response OrderResponse { status: string }
+      response ShipmentResponse { orderRef: Order id  status: string }
       aggregate Order has crud {
         status: string
         operation place() {
@@ -214,7 +217,7 @@ system Acme {
 
     async function planOn(platform: string) {
       const loom = await buildLoomModel(listenerSource(platform));
-      const sys = loom.systems[0] as EnrichedSystemIR;
+      const sys = theSystem(loom);
       const deployable = sys.deployables[0];
       const contexts = sys.subdomains.flatMap((d) => d.contexts);
       return channelPlan(contexts, { deployable, sys });
@@ -241,8 +244,8 @@ system Acme {
       const node = await buildLoomModel(listenerSource("node"));
       const frozen = await buildLoomModel(listenerSource("dotnet"));
       const ctxOf = (m: typeof node) => m.systems[0].subdomains[0].contexts[0];
-      expect(contextHasOutbox(ctxOf(node), node.systems[0])).toBe(true);
-      expect(contextHasOutbox(ctxOf(frozen), frozen.systems[0])).toBe(false);
+      expect(contextHasOutbox(ctxOf(node), theSystem(node))).toBe(true);
+      expect(contextHasOutbox(ctxOf(frozen), theSystem(frozen))).toBe(false);
     });
   });
   // Row 962 (docs/target-language.md section 5): an event carried only by
@@ -253,6 +256,8 @@ system Acme {
 system Acme {
   subdomain Sales {
     context Orders {
+      response OrderResponse { status: string }
+      response ShipmentResponse { orderRef: Order id  status: string }
       aggregate Order has crud {
         status: string
         operation place() {
@@ -289,7 +294,7 @@ ${channels}
 
     async function planWith(channels: string) {
       const loom = await buildLoomModel(carriedSource(channels));
-      const sys = loom.systems[0] as EnrichedSystemIR;
+      const sys = theSystem(loom);
       const contexts = sys.subdomains.flatMap((d) => d.contexts);
       return { plan: channelPlan(contexts, { deployable: sys.deployables[0], sys }), sys };
     }

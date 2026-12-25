@@ -1,3 +1,4 @@
+// Holds D-STORES (docs/decisions/D-STORES.md).
 // The node kit's store vocabulary (`kit/node/platform/store`).  What must NOT
 // compile is stated with `@ts-expect-error`: `npm run test:typecheck` (project
 // `kit/node/tsconfig.json`) fails when one of those lines starts to compile.

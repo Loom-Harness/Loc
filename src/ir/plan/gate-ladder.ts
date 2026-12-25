@@ -239,6 +239,15 @@ export function ladderGates(
   return ladder.flatMap((c) => (c.step === step ? [c.gate] : []));
 }
 
+/** True when a gate at one rung of a ladder reads an operation parameter, so
+ *  whoever checks that rung on its own needs the arguments. */
+export function rungReadsParam(
+  ladder: readonly GateCheck[],
+  step: "requires" | "row-requires",
+): boolean {
+  return ladderGates(ladder, step).some(gateReadsParam);
+}
+
 /** True when a `can_<op>` probe answers `{ allowed: false }` at its
  *  `undecided` rung, whatever the row holds. */
 export function probeUndecided(ladder: readonly CanCheck[]): boolean {
@@ -521,13 +530,15 @@ function isByIdRead(stmt: WorkflowStmtIR): stmt is ByIdRead {
  *  routes load the row under the action's gates, and a workflow or reactor
  *  reads on the system's behalf.  The policy read gate itself is not here —
  *  enrichment puts it ahead of every handler that reads the aggregate
- *  (`applyHandlerReadGates`).
+ *  (`applyHandlerReadGates`), the deny gate of a built-in included, and a read
+ *  owes nothing its `body` already opens with.
  *
  *  Every backend renders a body's read gates from {@link bodyGatePlan}
  *  (`beforeRead`); none reads the deny stance at a read itself
  *  (`test/system/gate-ladder-census.test.ts`). */
 export function byIdReadGates(
   stmt: WorkflowStmtIR,
+  body: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "repositories">,
   door: CallDoor,
   entry: BodyEntry,
@@ -535,6 +546,7 @@ export function byIdReadGates(
   if (door !== "request" || entry !== "query" || !isByIdRead(stmt)) return [];
   const find = byIdRouteFind(ctx.repositories.find((r) => r.name === stmt.repoName));
   if (!find?.defaultDenied || !find.requires) return [];
+  if (opensWithReadGate(body, stmt.aggName, find.requires)) return [];
   return [{ kind: "requires", expr: find.requires, source: `find ${BY_ID_FIND_NAME}` }];
 }
 
@@ -658,13 +670,17 @@ function addressedLoads(
     if (!load || out.has(load)) return;
     const gate = addressedReadGate(ctx, call.aggName);
     if (!gate) return;
-    const covered = leadingGates(statements).some(
-      (g) => g.readGateOf === call.aggName || sameGate(g.expr, gate.expr),
-    );
-    if (!covered) out.set(load, gate);
+    if (!opensWithReadGate(statements, call.aggName, gate.expr)) out.set(load, gate);
   });
   return out;
 }
+
+/** Whether one of a body's leading gates is already the read gate of `aggName`. */
+const opensWithReadGate = (
+  body: readonly WorkflowStmtIR[],
+  aggName: string,
+  gate: ExprIR,
+): boolean => leadingGates(body).some((g) => g.readGateOf === aggName || sameGate(g.expr, gate));
 
 /** The leading `requires` statements of a body. */
 function leadingGates(
@@ -718,7 +734,7 @@ export function bodyRequires(
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") add(s);
-      for (const g of byIdReadGates(s, ctx, door, entry)) add(g);
+      for (const g of byIdReadGates(s, statements, ctx, door, entry)) add(g);
       const read = addressed.get(s);
       if (read) add(read);
       for (const g of callGates(s, ctx, door)) add(g);
@@ -931,7 +947,7 @@ export function bodyGatePlan(
     statements,
     beforeRead: (stmt) => {
       const read = addressed.get(stmt);
-      const own = byIdReadGates(stmt, ctx, door, entry);
+      const own = byIdReadGates(stmt, statements, ctx, door, entry);
       return read ? [...own, read] : own;
     },
     beforeLoad: (stmt) => before.get(stmt) ?? NO_HOISTS,

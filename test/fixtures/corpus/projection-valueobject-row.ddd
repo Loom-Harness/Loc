@@ -38,7 +38,13 @@ system ProjectionVoRow {
         note: string?
       }
 
-      aggregate Order has crud {
+      // An optional value object inside one that is optional on the row itself.
+      valueObject Leg {
+        place: string
+        by: Stamp?
+      }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         operation place() {
           emit OrderPlaced {
@@ -47,13 +53,19 @@ system ProjectionVoRow {
             audit: Audit { made: Stamp { atTime: now(), who: "system" }, note: "placed" }
           }
         }
+        operation ship() {
+          emit LegChanged { orderRef: id, leg: Leg { place: "Oslo", by: Stamp { atTime: now(), who: "bo" } } }
+        }
+        operation handOff() { emit LegChanged { orderRef: id, leg: Leg { place: "Bergen", by: null } } }
+        operation arrive() { emit LegChanged { orderRef: id, leg: null } }
       }
 
 
       event OrderPlaced { orderRef: Order id, stamp: Stamp, audit: Audit }
+      event LegChanged { orderRef: Order id, leg: Leg? }
 
       channel Lifecycle {
-        carries: OrderPlaced
+        carries: [OrderPlaced, LegChanged]
         delivery: broadcast
         retention: ephemeral
       }
@@ -68,6 +80,8 @@ system ProjectionVoRow {
         // The default omits the optional `note` — a positional constructor
         // still takes it, as an explicit null.
         audit: Audit = Audit { made: Stamp { atTime: now(), who: "" } }
+        leg: Leg?
+        on(e: LegChanged) { leg := e.leg }
         on(e: OrderPlaced) {
           stamp := e.stamp
           audit := e.audit
@@ -94,31 +108,49 @@ system ProjectionVoRow {
   // `datetime-wire.ddd`); `who` is a literal the fold carries verbatim, which is
   // what proves the leaf columns round-tripped through the right props.
   test e2e "a value object on a folded read model round-trips as a nested object" against d {
-    let o = api.orders.create({ customer: "Ada" })
-    api.orders.place(o)
-    let row = api.orderBoard.byKey(o.id)
+    let o = OrdersApi.createOrder(customer: "Ada")
+    OrdersApi.placeOrder(id: o.id)
+    let row = OrdersApi.getOrderBoard(key: o.id)
     expect(row.stamp.who).toBe("clerk")
     expect(row.audit.made.who).toBe("system")
     expect(row.audit.note).toBe("placed")
     expect(row.seen).toBe(null)
-    expect(api.orderBoard.list().count()).toBe(1)
+    expect(OrdersApi.listOrderBoard().items.count()).toBe(1)
 
     // The rest of the derived route surface, so every derived operation has a
     // runtime caller (`api-caller-census`) rather than a waiver.  These are not
     // decoration: `update` re-folds nothing (no event), so the read model must
     // still answer the SAME nested object afterwards — a read route that rebuilt
     // the nest from stale or half-written leaves would show here.
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.total).toBe(1)
-    expect(api.orders.getById(o).customer).toBe("Ada")
-    api.orders.update(o, { customer: "Grace" })
-    expect(api.orders.getById(o).customer).toBe("Grace")
-    let again = api.orderBoard.byKey(o.id)
+    expect(OrdersApi.getOrderById(id: o.id).customer).toBe("Ada")
+    OrdersApi.updateOrder(id: o.id, customer: "Grace")
+    expect(OrdersApi.getOrderById(id: o.id).customer).toBe("Grace")
+    let again = OrdersApi.getOrderBoard(key: o.id)
     expect(again.stamp.who).toBe("clerk")
     expect(again.audit.made.who).toBe("system")
     expect(again.seen).toBe(null)
-    api.orders.destroy(o)
-    expect(api.orders.all().total).toBe(0)
+    OrdersApi.destroyOrder(id: o.id)
+    expect(OrdersApi.listOrders().total).toBe(0)
+  }
+
+  // An event that sets an optional value object to null clears every one of its
+  // columns: a column left as it was would answer part of the old value.
+  test e2e "an event clears an optional value object on the row" against d {
+    let o = OrdersApi.createOrder(customer: "Ada")
+    OrdersApi.shipOrder(id: o.id)
+    let shipped = OrdersApi.getOrderBoard(key: o.id)
+    expect(shipped.leg.place).toBe("Oslo")
+    expect(shipped.leg.by.who).toBe("bo")
+
+    OrdersApi.handOffOrder(id: o.id)
+    let handedOff = OrdersApi.getOrderBoard(key: o.id)
+    expect(handedOff.leg.place).toBe("Bergen")
+    expect(handedOff.leg.by).toBe(null)
+
+    OrdersApi.arriveOrder(id: o.id)
+    expect(OrdersApi.getOrderBoard(key: o.id).leg).toBe(null)
   }
 }
 

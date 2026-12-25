@@ -24,9 +24,9 @@ const ACME = readFileSync(path.resolve(__dirname, "../../web/src/examples/acme.d
  *  hosting its own context (a context belongs to exactly one deployable), and a
  *  React frontend scaffolding the subdomain of the backend it targets. */
 const SHOP = `system Shop {
-  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
-  subdomain Pricing { context Prices has handlers { aggregate PriceList has crud { name: string } } }
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { sku: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string } } }
+  subdomain Pricing { context Prices has handlers { aggregate PriceList is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { sku: string } } }
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
@@ -38,7 +38,7 @@ const SHOP = `system Shop {
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
   deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
   deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 }`;
 
 /** The generated tree as the build worker hands it over: path-sorted. */
@@ -73,7 +73,8 @@ describe("analyzeDeployables", () => {
         "scaffold(subdomains: [Sales], api: [SalesApi])",
         "scaffold(subdomains: [Catalog], api: [CatalogApi])",
       )
-      .replace("targets: api", "targets: catalogWeb");
+      .replace("targets: api", "targets: catalogWeb")
+      .replace("{ SalesApi: api }", "{ CatalogApi: catalogWeb }");
     expect(source).toContain("targets: catalogWeb");
     expect(source).toContain("scaffold(subdomains: [Catalog], api: [CatalogApi])");
     const out = analyzeDeployables(await tree(source));
@@ -105,13 +106,13 @@ describe("analyzeDeployables lists every frontend", () => {
   it("previews each React, Vue, SvelteKit and Angular frontend against the backend its targets: names", async () => {
     const source = `system Shop {
   subdomain Core {
-    context Sales {
-      aggregate Item has crud { title: string }
+    context Sales has handlers {
+      aggregate Item is optimisticallyConcurrent, has crud { title: string }
     }
   }
   subdomain Back {
-    context Stock {
-      aggregate Bin has crud { label: string }
+    context Stock has handlers {
+      aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
   ui WebApp has scaffold(subdomains: [Core]) { }
@@ -121,9 +122,11 @@ describe("analyzeDeployables lists every frontend", () => {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
-  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000, serves: none
+  api CoreApi has routes(of: Core)
+  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000, serves: CoreApi
 }
-  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: none
+  api BackApi has routes(of: Back)
+  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
   deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
   deployable adminWeb { platform: web design: mantine, targets: writer, ui: WebApp, port: 3001 }
@@ -174,13 +177,13 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   it("lists Java, Python, Feliz and Flutter deployables as files-only", async () => {
     const source = `system Shop {
   subdomain Core {
-    context Sales {
-      aggregate Item has crud { title: string }
+    context Sales has handlers {
+      aggregate Item is optimisticallyConcurrent, has crud { title: string }
     }
   }
   subdomain Back {
-    context Stock {
-      aggregate Bin has crud { label: string }
+    context Stock has handlers {
+      aggregate Bin is optimisticallyConcurrent, has crud { label: string }
     }
   }
   ui WebApp has scaffold(subdomains: [Core]) { }
@@ -188,9 +191,11 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
-  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000, serves: none
+  api CoreApi has routes(of: Core)
+  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000, serves: CoreApi
 }
-  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: none
+  api BackApi has routes(of: Back)
+  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
 }
   deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
   deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }

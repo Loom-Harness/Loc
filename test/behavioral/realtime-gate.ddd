@@ -6,12 +6,12 @@ system RealtimeGateSys {
   user { id: guid  role: string }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation place() { emit OrderPlaced { order: id, code: code } }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) { text := text }
         operation touch() { emit NoteTouched { note: id, text: text } }
@@ -20,16 +20,64 @@ system RealtimeGateSys {
       event OrderPlaced { order: Order id  code: string }
       event NoteTouched { note: Note id  text: string }
       event OrderReviewed { order: Order id }
+      // Two folded rows a ui listens to: the fold of a gated event and of an
+      // ungated one.
+      projection OrderBoard keyed by order {
+        order: Order id
+        placed: int
+        on(e: OrderPlaced) { placed := placed + 1 }
+      }
+      projection NoteBoard keyed by note {
+        note: Note id
+        touched: int
+        on(e: NoteTouched) { touched := touched + 1 }
+      }
+      queryHandler orderRows(): OrderBoard paged {
+        let rows = OrderBoard.all()
+        return rows
+      }
+      queryHandler noteRows(): NoteBoard paged {
+        let rows = NoteBoard.all()
+        return rows
+      }
       channel Lifecycle { carries: [OrderPlaced, NoteTouched, OrderReviewed]  delivery: broadcast  retention: ephemeral }
       workflow Review requires currentUser.role == agent {
         orderId: Order id
         create(orderId: Order id) { emit OrderReviewed { order: orderId } }
       }
+      // Two workflows with state a ui listens to: one behind a gate, one open,
+      // each started by a command and moved on by an event.
+      workflow Shipment requires currentUser.role == agent {
+        orderId: Order id
+        steps: int
+        create(orderId: Order id) { steps := steps + 1 }
+        on(e: OrderPlaced) by e.order { steps := steps + 1 }
+      }
+      workflow Followup {
+        noteId: Note id
+        steps: int
+        create(noteId: Note id) { steps := steps + 1 }
+      }
     }
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route GET "/order-board" -> Orders.orderRows
+    route GET "/note-board" -> Orders.noteRows
+  }
+  ui Web {
+    page Boards {
+      route: "/boards"
+      use orders = SalesApi.orderRows()
+      body: Stack { Text { match { orders.isLoading => "…"  else => "ready" } } }
+    }
+    on OrderBoard.updated(k) { toast("order " + k)  refetch(OrderBoard) }
+    on NoteBoard.updated(k) { toast("note " + k)  refetch(NoteBoard) }
+    on Shipment.updated(k) { toast("shipment " + k)  refetch(Shipment) }
+    on Followup.updated(k) { refetch(Followup) }
+  }
+  deployable web { platform: web  design: shadcn  targets: d  ui: Web { SalesApi: d }  port: 4001  auth: ui }
   deployable d {
     platform: node
     contexts: [Orders]
@@ -44,4 +92,8 @@ language Domain {
   term Order { plural: Orders }
   term Note { plural: Notes }
   term Review { plural: Reviews }
+  term OrderBoard { plural: OrderBoards }
+  term NoteBoard { plural: NoteBoards }
+  term Shipment { plural: Shipments }
+  term Followup { plural: Followups }
 }

@@ -186,7 +186,7 @@ defining property of a value object — and means exactly what `a == b` means
 on two value objects.  It lowers to that same comparison, so each backend
 renders its own value-equality idiom: python `==` (frozen-dataclass
 `__eq__`), Java `Objects.equals` (record `equals`), .NET record `==`, Elixir
-`Loom.ValueObject.equal?/2` (field-wise across the map, column and
+`<App>.ValueObject.equal?/2` (field-wise across the map, column and
 collection-element shapes a value object takes there), TypeScript the
 `equals()` method every value-object class emits.  The
 argument must be the same value object type and the receiver must be
@@ -220,7 +220,7 @@ valueObject Money { amount: money  currency: Currency }
 
 `Currency` declares the 156 active ISO 4217 alphabetic codes.  The
 operators over `Money` and the currency check are in
-[`language.md`](language.md#money-and-currency--an-amount-with-its-currency).
+[`language.md`](language-reference/05-expressions.md#money-and-currency--operators).
 
 ## Snapshots — `snapshot(x)`, `changes(a, b)` and `typeName(x)`
 
@@ -263,7 +263,7 @@ parameter (`loom.builtin-position`).
 It is gated like any aggregate, and it is refused (403) until it is: `policy
 { read X requires … }` opens its list and by-id reads, `policy { write X requires
 … }` its operations, whatever the system's `enforcement:`.  Under a tenancy it is
-tenant-owned: a caller sees the rows of the org it operates in.  It is served
+tenant-owned: a caller sees the rows of the tenant it operates in.  It is served
 when its context is, read in a handler through its repository, and rendered on
 `platform: node`; a frozen backend refuses a model that names it
 (`loom.target-frozen-unsupported`).
@@ -276,7 +276,7 @@ Seen by a context that declares a durable channel (`retention: log` or `work`); 
 |---|---|---|
 | `type` | `string` | the event type the row delivers |
 | `destination` | `string?` | the listener or broker channel it was owed to; absent on a row written before rows had one |
-| `payload` | `json` | the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit |
+| `payload` | `json` | the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it) |
 | `attempts` | `int` | delivery attempts spent |
 | `error` | `string?` | the last attempt's error |
 | `occurredAt` | `datetime` | when the event was raised |
@@ -293,23 +293,26 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 
 | Field | Type | |
 |---|---|---|
-| `kind` | `AuditKind` | what the line records: a change, a read or a disclosure |
+| `kind` | `AuditKind` | what the line records: a change, a read, a disclosure or an override |
 | `targetType` | `string` | the aggregate the line is about |
 | `targetId` | `string` | the row the line is about |
 | `action` | `string` | what happened to the row |
 | `commandId` | `string` | the command the line was written under |
 | `before` | `json?` | the row before the change; absent on a create and on a read |
 | `after` | `json?` | the row after the change; absent on a destroy and on a read |
-| `fields` | `json?` | the names of the fields the change touched, as a JSON list |
+| `fields` | `json?` | the names of the fields the change touched, or the read served, as a JSON list |
+| `subjectType` | `string?` | the aggregate of the row whose data was disclosed; on a disclosure only |
+| `subjectId` | `string?` | the row whose data was disclosed; on a disclosure only |
 | `actor` | `json?` | the principal as recorded at command time |
-| `operatingOrg` | `string?` | the org the actor operated in |
+| `operatingTenant` | `string?` | the tenant the actor operated in |
+| `correlationId` | `string?` | the request the line was written in, as the logs name it |
 | `at` | `datetime` | when the line was written |
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
 
 ### `AccessRecord`
 
-Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org; read through `AccessRecords`, answered as `AccessRecordResponse`.
+Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign tenant; read through `AccessRecords`, answered as `AccessRecordResponse`.
 
 | Field | Type | |
 |---|---|---|

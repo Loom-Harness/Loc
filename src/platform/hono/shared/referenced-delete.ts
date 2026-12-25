@@ -2,10 +2,9 @@
 //
 // A delete of a row another row still names fails on its `ON DELETE RESTRICT`
 // foreign key.  drizzle-orm wraps the driver error, so the SQLSTATE rides
-// `err.cause.code` as well as `err.code`; the test reads both.  The derived
-// destroy route answers the refusal in place; a command handler's
-// `Repo.remove(o)` runs in a dispatch with no response at hand, so it raises
-// `ReferencedInUseError`, and every router whose routes can reach that
+// `err.cause.code` as well as `err.code`; the test reads both.  A command
+// handler's `Repo.remove(o)` runs in a dispatch with no response at hand, so it
+// raises `ReferencedInUseError`, and every router whose routes can reach that
 // dispatch (the api's explicit routes, a workflow's command route sending to
 // the handler) answers it through `referencedDeleteArmLines`.
 
@@ -16,7 +15,7 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { ReferencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 
 /** The runtime test that `err` is a still-referenced delete's violation. */
-export function referencedDeleteTest(err: string): string {
+function referencedDeleteTest(err: string): string {
   const codes = `[${PG_REFERENCED_IN_USE_SQLSTATES.map((c) => JSON.stringify(c)).join(", ")}]`;
   return `${err} && typeof ${err} === "object" && ${codes}.includes(((${err} as { code?: string }).code ?? (${err} as { cause?: { code?: string } }).cause?.code) as string)`;
 }

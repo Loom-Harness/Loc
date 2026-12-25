@@ -25,12 +25,13 @@ function system(paramType: string): string {
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      response ShipmentResponse { orderCode: string  status: string  rowVersion: int }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       command CreateShipment { orderCode: string  status: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderCode: cmd.orderCode, status: cmd.status)

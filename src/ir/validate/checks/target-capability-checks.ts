@@ -37,6 +37,7 @@ import {
   JAVA_LIBRARY_TYPE_NAMES,
   PYTHON_WIRE_MODEL_SUFFIX,
 } from "../../../util/unspellable-type-names.js";
+import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
 import { maskedStores } from "../../plan/mask-stores.js";
@@ -57,12 +58,14 @@ import {
   type WorkflowStmtIR,
   workflowEmitsCommandRoute,
 } from "../../types/loom-ir.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
 import type { OriginRef } from "../../types/origin.js";
 import { apiSubdomains } from "../../util/api-scope.js";
 import { bodyUsesChart } from "../../util/chart.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
 import { findValueObjectInScope } from "../../util/reachable-types.js";
 import {
@@ -71,7 +74,7 @@ import {
   resolveDataSourceConfig,
 } from "../../util/resolve-datasource.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { payloadArrayWorkflowForms } from "../../util/workflow-form-params.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../../util/write-scope-guards.js";
 import {
@@ -92,6 +95,8 @@ export interface ConstructUse {
   readonly what: string;
   readonly source: string;
   readonly origin?: OriginRef;
+  /** A reference probe of a system without tenancy checks existence only. */
+  readonly untenanted?: boolean;
 }
 
 type UiDetector = (ui: UiIR, sys: SystemIR) => ConstructUse[];
@@ -179,11 +184,13 @@ function payloadSuccessArm(t: TypeIR | undefined, aggName: string): string | und
   )?.name;
 }
 
-/** The `resource` bindings of a context whose kind and storage type satisfy
- *  `pick`, as uses.  `what` names the resource and the thing it binds. */
+/** The `resource` bindings of a context that `d` lists in `dataSources:` and
+ *  whose kind and storage type satisfy `pick`, as uses: a backend is refused
+ *  only for what it wires.  `what` names the resource and the thing it binds. */
 function resourceUses(
   ctx: BoundedContextIR,
   sys: SystemIR,
+  d: DeployableIR,
   pick: (
     ds: SystemIR["dataSources"][number],
     storageType: string | undefined,
@@ -191,7 +198,7 @@ function resourceUses(
 ): ConstructUse[] {
   const out: ConstructUse[] = [];
   for (const ds of sys.dataSources) {
-    if (ds.contextName !== ctx.name) continue;
+    if (ds.contextName !== ctx.name || !d.dataSourceNames.includes(ds.name)) continue;
     const storageType = sys.storages.find((st) => st.name === ds.storageName)?.type;
     const detail = pick(ds, storageType);
     if (detail === undefined) continue;
@@ -208,15 +215,15 @@ const RELATIONAL_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
 
 const knobUses =
   (knob: "readonly"): BackendDetector =>
-  (ctx, sys) =>
-    resourceUses(ctx, sys, (ds) =>
+  (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds) =>
       ds[knob] !== undefined ? `sets \`${knob}:\`, kind: ${ds.kind}` : undefined,
     );
 
 const storageTypeUses =
   (type: string): BackendDetector =>
-  (ctx, sys) =>
-    resourceUses(ctx, sys, (ds, t) =>
+  (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds, t) =>
       t === type && RELATIONAL_KINDS.has(ds.kind)
         ? `kind: ${ds.kind}, storage '${ds.storageName}' of type: ${type}`
         : undefined,
@@ -259,6 +266,7 @@ function tenantOwnedReferenceUses(
         .join(", ")}`,
       source: `${ctx.name}/aggregate ${agg.name}`,
       origin: agg.origin,
+      untenanted: sys !== undefined && !sys.tenancy,
     }));
 }
 
@@ -374,19 +382,15 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         source: `${ctx.name}/aggregate ${agg.name}`,
         origin: agg.origin,
       })),
-  // A cache resource changes only the deployables that wire it: one a backend
-  // cannot realize is refused there, and a sibling backend that does not list
-  // it reads the database as before.
   "resource:cache@resource": (ctx, sys, d) =>
-    resourceUses(ctx, sys, (ds) =>
-      d.dataSourceNames.includes(ds.name) &&
+    resourceUses(ctx, sys, d, (ds) =>
       cacheStoragesOf(sys, { dataSourceNames: [ds.name] }).length > 0
         ? `kind: cache, storage '${ds.storageName}'`
         : undefined,
     ),
   "knob:readonly@resource": knobUses("readonly"),
-  "resource:eventLog-on-kafka@resource": (ctx, sys) =>
-    resourceUses(ctx, sys, (ds, t) =>
+  "resource:eventLog-on-kafka@resource": (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds, t) =>
       ds.kind === "eventLog" && t === "kafka"
         ? `kind: eventLog, storage '${ds.storageName}' of type: kafka`
         : undefined,
@@ -431,8 +435,8 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       ];
     });
   },
-  "call:auth-required-api@resource": (ctx, sys) =>
-    resourceUses(ctx, sys, (ds) => {
+  "call:auth-required-api@resource": (ctx, sys, d) =>
+    resourceUses(ctx, sys, d, (ds) => {
       if (ds.kind !== "api" || !ds.apiName) return undefined;
       const callee = sys.deployables.find((x) => x.serves.includes(ds.apiName!));
       return callee?.auth?.required
@@ -454,12 +458,10 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
   "derived:reads-masked-field@aggregate": (ctx) => {
     const out: ConstructUse[] = [];
     for (const agg of ctx.aggregates) {
-      const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
-      if (masked.size === 0) continue;
       // The synthesized `inspect` derived is a log sink, not a wire field.
       for (const der of agg.derived.filter((x) => x.name !== agg.inspectDerived?.name)) {
-        const field = ownFieldsRead(der.expr).find((n) => masked.has(n));
-        if (!field) continue;
+        const [field] = maskedMembersRead(agg, der.expr).keys();
+        if (field === undefined) continue;
         out.push({
           what: `derived '${agg.name}.${der.name}' (reads masked field '${field}')`,
           source: `${ctx.name}/aggregate ${agg.name}.${der.name}`,
@@ -475,9 +477,8 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       const target = crit.targetType.kind === "entity" ? crit.targetType.name : undefined;
       const agg = ctx.aggregates.find((a) => a.name === target);
       if (!agg) continue;
-      const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
-      const field = ownFieldsRead(crit.body).find((n) => masked.has(n));
-      if (!field) continue;
+      const [field] = maskedMembersRead(agg, crit.body).keys();
+      if (field === undefined) continue;
       out.push({
         what: `criterion '${crit.name}' (filters on masked field '${agg.name}.${field}')`,
         source: `${ctx.name}/criterion ${crit.name}`,
@@ -657,9 +658,11 @@ function maskedEventUses(ctx: BoundedContextIR): ConstructUse[] {
 
 function maskedUniqueUses(ctx: BoundedContextIR): ConstructUse[] {
   return ctx.aggregates.flatMap((agg) => {
-    const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
+    const masked = new Set(agg.fields.filter(fieldMask).map((f) => f.name));
     const cols = new Set(
-      (agg.uniqueKeys ?? []).flatMap((uk) => uk.columns).filter((c) => masked.has(c)),
+      (agg.uniqueKeys ?? [])
+        .flatMap((uk) => loweredUniqueKey(uk).columns)
+        .filter((c) => masked.has(c)),
     );
     return [...cols].map((col) => ({
       what: `unique key over masked field '${agg.name}.${col}'`,
@@ -690,16 +693,6 @@ function emittedEvents(stmts: readonly StmtIR[]): string[] {
       if (x.kind === "emit") out.push(x.eventName);
     });
   }
-  return out;
-}
-
-/** The own fields an expression reads, by name. */
-function ownFieldsRead(e: ExprIR): string[] {
-  const out: string[] = [];
-  walkExprDeep(e, (x) => {
-    if (x.kind === "ref" && x.refKind === "this-prop") out.push(x.name);
-    else if (x.kind === "member" && x.receiver.kind === "this") out.push(x.member);
-  });
   return out;
 }
 
@@ -911,6 +904,7 @@ function refuse(
           what: use.what,
           dName,
           target: t,
+          untenanted: use.untenanted,
         }),
         use,
       );

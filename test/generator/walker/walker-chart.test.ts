@@ -1,6 +1,6 @@
 // M-T1.3 Phase 4 — the `Chart` primitive on react + mantine v9.
 //
-// `Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r =>
+// `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r =>
 // r.revenue }` plots a GROUPED query-time projection's LIST response.  What
 // this pins, per piece:
 //
@@ -24,7 +24,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         lineCount: int
@@ -47,19 +47,18 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
-        Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.revenue },
-        Chart { kind: "line", of: Sales.SalesByStatus, x: r => r.status, y: r => r.orders, testid: "orders-chart" }
+        Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue },
+        Chart { kind: "line", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.orders, testid: "orders-chart" }
       }
     }
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;
 

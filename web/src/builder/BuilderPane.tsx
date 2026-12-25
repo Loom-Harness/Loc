@@ -17,8 +17,9 @@ import { usePaneHarness } from "./pane-harness";
 import { ConfirmAction, confirmSites, type ConfirmSpec } from "../util/confirm";
 import { UndoRedo, paneUndoKeyHandler } from "./undo-redo";
 import { collectBodies } from "./page/bodies";
-import { seedFromBody, emitBody, enumStateFields, type BuilderNode } from "./page/model";
+import { seedFromBody, emitBody, enumStateFields } from "./page/model";
 import { toCraft, fromCraft } from "./page/serialize";
+import { nodeDiagnostics, type NodeDiagnostics } from "./page/node-diagnostics";
 import {
   pageProps,
   setPageCanonical,
@@ -110,38 +111,6 @@ function collectEnums(ast: unknown): Map<string, string[]> {
   return out;
 }
 
-
-function annotateDiagnostics(tree: BuilderNode, diagnostics: readonly { range: { start: { line: number; character: number }; end: { line: number; character: number } }; message: string }[]): void {
-  const after = (al: number, ac: number, bl: number, bc: number): boolean => al > bl || (al === bl && ac >= bc);
-  const ownerOf = (node: BuilderNode, dStart: { line: number; character: number }, dEnd: { line: number; character: number }): BuilderNode | null => {
-    const raw = node.props.__range;
-    if (typeof raw !== "string") {
-      for (const c of node.children) { const o = ownerOf(c, dStart, dEnd); if (o) return o; }
-      return null;
-    }
-    const [sl, sc, el, ec] = raw.split(",").map(Number);
-    if (!(after(dStart.line, dStart.character, sl, sc) && after(el, ec, dEnd.line, dEnd.character))) return null;
-    for (const c of node.children) { const o = ownerOf(c, dStart, dEnd); if (o) return o; }
-    return node;
-  };
-  for (const d of diagnostics) {
-    const owner = ownerOf(tree, d.range.start, d.range.end);
-    if (owner) owner.props.__diag = owner.props.__diag ? `${owner.props.__diag}; ${d.message}` : d.message;
-  }
-}
-
-/** Stable string describing which nodes of a serialized seed carry a
- *  `__diag` annotation (and what it says).  `""` when none do — the common
- *  case, which keeps the canvas mount key still. */
-function diagSignature(nodes: SerializedNodes | null): string {
-  if (!nodes) return "";
-  const parts: string[] = [];
-  for (const [id, node] of Object.entries(nodes)) {
-    const diag = (node as { props?: Record<string, unknown> }).props?.__diag;
-    if (typeof diag === "string" && diag !== "") parts.push(`${id}=${diag}`);
-  }
-  return parts.sort().join("|");
-}
 
 function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
   // The shared safety rails (parse memo + `rev` + write gate + refusal line) —
@@ -254,59 +223,35 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
     return ctx.diagnostics.filter((d) => d.range.start.line <= r.end.line && d.range.end.line >= r.start.line);
   }, [ctx.diagnostics, current]);
 
-  // The canvas seed for the *current* parse.  Diagnostics are annotated
-  // afterwards on a clone — we deliberately keep them **out** of the
-  // memo's dependency set so the seed's reference is stable across
-  // diagnostic refreshes (which the LSP runs out-of-band of source
-  // changes).  Otherwise every diagnostic refresh would cause the
-  // LiveSync deserialize to fire and clobber the user's in-flight
-  // settings-panel edits.
-  const seedNodes = useMemo<SerializedNodes | null>(
-    () => {
-      if (!current?.expr) return null;
-      return toCraft(seedFromBody(current.expr, components));
-    },
+  // The canvas seed for the *current* parse.  Diagnostics stay out of it: the
+  // LSP refreshes them out-of-band of source changes, and a new seed reference
+  // makes `LiveSync` re-seed the canvas.
+  const bodyTree = useMemo(
+    () => (current?.expr ? seedFromBody(current.expr, components) : null),
     [current, components],
   );
-  // Diagnostics overlay — annotate a separate copy so it doesn't disturb
-  // the canonical seed.  `initialNodes` (below) is what `<Frame>` consumes,
-  // and craft only honours its initial value, so a diagnostic-only refresh
-  // can't reach the canvas through the data prop — `diagKey` below carries it
-  // into the mount key instead.
-  const annotatedNodes = useMemo<SerializedNodes | null>(
-    () => {
-      if (!current?.expr || !seedNodes) return null;
-      const tree = seedFromBody(current.expr, components);
-      annotateDiagnostics(tree, bodyDiagnostics);
-      return toCraft(tree);
-    },
-    [current, components, seedNodes, bodyDiagnostics],
+  const seedNodes = useMemo<SerializedNodes | null>(() => (bodyTree ? toCraft(bodyTree) : null), [bodyTree]);
+  // Which node each diagnostic marks.  Reaches the canvas components through a
+  // context, never through the seed or the mount key (`page/node-diagnostics.ts`).
+  const diagnosticsByNode = useMemo<NodeDiagnostics>(
+    () => (bodyTree ? nodeDiagnostics(bodyTree, bodyDiagnostics) : new Map()),
+    [bodyTree, bodyDiagnostics],
   );
-  // Which nodes of the annotated seed actually carry a diagnostic.  The
-  // per-node outlines are baked into the seed at MOUNT, and diagnostics arrive
-  // out-of-band of the parse (LSP round-trip) — so a warning that lands after
-  // the mount, or one whose range only lines up with the seed a re-emit later,
-  // would otherwise never reach the canvas at all: the problems bar showed it
-  // and the node stayed unmarked, permanently.  Folding the annotation set into
-  // the mount key re-bakes the seed exactly when it changes.  It is derived
-  // from the ATTACHED annotations, not from `ctx.diagnostics`, so an unmapped
-  // or unchanged diagnostic set leaves the key alone and the canvas mounted.
-  const diagKey = useMemo(() => diagSignature(annotatedNodes), [annotatedNodes]);
 
   // `initialNodes` is the **first** seed for the current Editor mount (i.e.
-  // the current page + Apply-rev + annotation triple).  It's what
-  // `<Frame data={...}>` consumes; craft ignores subsequent `data` changes, so
-  // a live re-seed can't go through here — see `liveNodes` below.  We snapshot
-  // the first non-null annotated seed per key and pin it via a ref so live
-  // updates don't bleed into the Frame's data and trigger a Frame remount.
-  const mountKey = `${current?.name ?? ""}:${rev}:${diagKey}`;
+  // the current page + Apply-rev pair).  It's what `<Frame data={...}>`
+  // consumes; craft ignores subsequent `data` changes, so a live re-seed can't
+  // go through here — see `liveNodes` below.  We snapshot the first non-null
+  // seed per key and pin it via a ref so live updates don't bleed into the
+  // Frame's data and trigger a Frame remount.
+  const mountKey = `${current?.name ?? ""}:${rev}`;
   const initialNodesRef = useRef<{ key: string; nodes: SerializedNodes } | null>(null);
-  if (annotatedNodes && initialNodesRef.current?.key !== mountKey) {
-    initialNodesRef.current = { key: mountKey, nodes: annotatedNodes };
+  if (seedNodes && initialNodesRef.current?.key !== mountKey) {
+    initialNodesRef.current = { key: mountKey, nodes: seedNodes };
   }
   const initialNodes = initialNodesRef.current?.key === mountKey ? initialNodesRef.current.nodes : null;
-  // `liveNodes` is the *current* seed (no diagnostic overlay — see the
-  // memo above), refreshed only when the source actually changed.  Passed
+  // `liveNodes` is the *current* seed, refreshed only when the source
+  // actually changed.  Passed
   // to PageBuilder's `LiveSync` child, which calls
   // `actions.deserialize(...)` in-place (preserving the user's selection
   // across the re-seed).
@@ -419,9 +364,8 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
       <RefusalLine refusal={refusal} />
       <Box style={{ flex: 1, minHeight: 0 }}>
         <PageBuilder
-          // `mountKey` (page : Apply-rev : annotation-set) — remounting the
-          // craft Editor is the only way a freshly annotated seed reaches
-          // `<Frame data>`, which craft reads once.
+          // Page + Apply-rev, nothing else: a remount discards the user's
+          // unapplied edits and selection, so only those two may cause one.
           key={mountKey}
           initialNodes={initialNodes}
           liveNodes={liveNodes ?? initialNodes}
@@ -433,6 +377,7 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
           enumCases={enumCases}
           pageEnumFields={pageEnumFields}
           diagnostics={bodyDiagnostics}
+          diagnosticsByNode={diagnosticsByNode}
           onSelectPage={setPageName}
           onApply={handleApply}
           compact={!ctx.isDesktop}

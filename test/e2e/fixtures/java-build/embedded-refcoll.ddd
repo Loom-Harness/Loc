@@ -4,10 +4,10 @@
 system EMBREF {
   subdomain D {
     context Shop has handlers {
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         tagIds: Tag id[]
         contains items: Item[]

@@ -1,0 +1,117 @@
+// Inside `with currentTenant = x { … }` the caller's role is the one
+// they hold IN `x`, read off their membership there (docs/tenancy.md → "The
+// `with` statement").  The role they hold in the tenant they came from does not
+// travel: a caller who is no member of `x` has no role there, and a caller with
+// another role there acts with that one, and with that role's grants.
+//
+//   - `ann` is admin in `acme` and no member of `globex`;
+//   - `kim` is admin in `acme` and a clerk in `globex`;
+//   - `gil` is a clerk in `acme` and admin in `globex`.
+//
+// `FileByRole` gates on the role, `FileByGrant` on a permission only the admin
+// role grants, and `FileAsClerk` on the other role.
+system TenantWithRole {
+  roles { admin grants [filesWrite, membersManage]  clerk }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    permissions { filesWrite  membersManage }
+    sensitivity { pii }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+    context People has handlers, multitenancy {
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is optimisticallyConcurrent { }
+      aggregate Note is optimisticallyConcurrent has crud { text: string }
+
+      command FileByRole { org: string, text: string }
+      commandHandler fileByRole(cmd: FileByRole): int {
+        with currentTenant = cmd.org {
+          requires currentUser.role == admin
+          let note = Note.create(text: cmd.text)
+        }
+        return 1
+      }
+      command FileByGrant { org: string, text: string }
+      commandHandler fileByGrant(cmd: FileByGrant): int {
+        with currentTenant = cmd.org {
+          requires currentUser.permissions.contains(permissions.filesWrite)
+          let note = Note.create(text: cmd.text)
+        }
+        return 1
+      }
+      command FileAsClerk { org: string, text: string }
+      commandHandler fileAsClerk(cmd: FileAsClerk): int {
+        with currentTenant = cmd.org {
+          requires currentUser.role == clerk
+          let note = Note.create(text: cmd.text)
+        }
+        return 1
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "acme", user: "kim", role: "admin", name: "Kim", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "globex", user: "kim", role: "clerk", name: "Kim", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "acme", user: "gil", role: "clerk", name: "Gil", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000005", tenantId: "globex", user: "gil", role: "admin", name: "Gil", status: "active" }
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core) {
+    route POST "/file-by-role" send People.FileByRole
+    route POST "/file-by-grant" send People.FileByGrant
+    route POST "/file-as-clerk" send People.FileAsClerk
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, People]
+    dataSources: [directoryState, state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "an admin of one tenant has no role inside a tenant they do not belong to" against d {
+    as { id: "ann", tenantId: "acme" }
+    expect(PeopleApi.fileByRole(org: "acme", text: "home")).toBe(1)
+    expect(PeopleApi.fileByRole(org: "globex", text: "away")).toThrow(403)
+    expect(PeopleApi.searchOrgs(q: "globex").total).toBe(0)
+  }
+
+  test e2e "nor that role's grants, nor any other role" against d {
+    as { id: "ann", tenantId: "acme" }
+    expect(PeopleApi.fileByGrant(org: "globex", text: "away")).toThrow(403)
+    expect(PeopleApi.fileAsClerk(org: "globex", text: "away")).toThrow(403)
+  }
+
+  test e2e "a member with a lesser role there acts with that role" against d {
+    as { id: "kim", tenantId: "acme" }
+    expect(PeopleApi.fileByRole(org: "globex", text: "no")).toThrow(403)
+    expect(PeopleApi.fileByGrant(org: "globex", text: "no")).toThrow(403)
+    expect(PeopleApi.fileAsClerk(org: "globex", text: "clerk")).toBe(1)
+  }
+
+  test e2e "a member with a greater role there acts with that role" against d {
+    as { id: "gil", tenantId: "acme" }
+    expect(PeopleApi.fileByRole(org: "acme", text: "no")).toThrow(403)
+    expect(PeopleApi.fileByRole(org: "globex", text: "admin")).toBe(1)
+    expect(PeopleApi.fileByGrant(org: "globex", text: "granted")).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Note { plural: Notes }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

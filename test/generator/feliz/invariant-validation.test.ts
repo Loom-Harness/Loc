@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -17,10 +18,11 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // too, which the negative cases below pin.
 // ---------------------------------------------------------------------------
 
-const SYS = (aggBody: string, pageBody: string, route = "/") => `
+const SYS = (aggBody: string, pageBody: string, route = "/") =>
+  bindUiApis(`
 system InvApp {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Product has crud {
 ${aggBody}
       }
@@ -35,9 +37,10 @@ ${aggBody}
       body: Stack { ${pageBody} }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
-}`;
+}`);
 
 async function appFs(source: string): Promise<string> {
   const files = await generateSystemFiles(source);
@@ -78,7 +81,7 @@ describe("feliz invariant validation — the operation form", () => {
       ),
     );
     expect(fs).toContain(
-      'if (cpLength form.newName < 3) then Some ("field.min-length", "Must be at least 3 characters", [ ("min", box 3) ])',
+      'if (codePointLength form.newName < 3) then Some ("field.min-length", "Must be at least 3 characters", [ ("min", box 3) ])',
     );
   });
 });

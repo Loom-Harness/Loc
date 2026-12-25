@@ -26,9 +26,9 @@
 import type { EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
-import { resolveMarkers } from "../_imports/symbol.js";
-import { tsImportSlot } from "../_imports/ts.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { mapUnmarked } from "../_imports/symbol.js";
+import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
+import { DOMAIN_NAMES, tsSignatureName } from "../_symbols/plan.js";
 import { aggregateModule, authModule, barrel } from "./layout.js";
 import { refsTsSymbol } from "./ts-symbols.js";
 
@@ -36,21 +36,23 @@ const _N = DOMAIN_NAMES.ts;
 
 /** The module every importer reads the repository ports by — its own
  *  context's ports from inside a context, the host's outside one. */
-export const PORT_POOL_MODULE = barrel("repository-ports");
+const PORT_POOL_MODULE = barrel("repository-ports");
 
 /** The port interface name for an aggregate — distinct from the concrete
  *  `<Agg>Repository` class so the concrete file can import + `implements` it
  *  without a name collision, and the concrete class NAME stays unchanged
  *  (composition-root wiring byte-identical → runtime unchanged). */
-export function repoPortName(aggName: string): string {
+function repoPortName(aggName: string): string {
   return `${aggName}RepositoryPort`;
 }
 
-/** The `import type { <Agg>RepositoryPort } from …`
- *  line a concrete repository file adds so it can `implements` its port. */
-export function repoPortImportLine(aggName: string): string {
-  return `import type { ${repoPortName(aggName)} } from "${PORT_POOL_MODULE}";`;
-}
+/** The port in a type position, as a reference: a model type of its name keeps
+ *  that name in the module, and the port's import moves aside. */
+export const repoPortRef = (aggName: string): string =>
+  refType(tsNamed(PORT_POOL_MODULE, repoPortName(aggName)));
+
+/** Where a module's import of the ports it references goes. */
+export const repoPortImportSlot = (): string => tsImportSlot(PORT_POOL_MODULE);
 
 /** One aggregate's contribution to the pooled port file. */
 export interface RepoPortSpec {
@@ -81,10 +83,14 @@ export function portMembersFromSource(src: string): string[] {
     const match = line.match(PORT_HEADER_RE);
     if (!match) continue;
     const [, name, params, ret] = match;
-    members.push(`  ${name}(${params}): ${ret};`);
+    members.push(`  ${tsSignatureName(name!)}(${params}): ${ret};`);
   }
   return members;
 }
+
+/** A name in a member signature that is not a parameter's own, or a string. */
+const TYPE_NAME_RE =
+  /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?<![\w$.])([A-Za-z_$][\w$]*)(?![\w$]|\??:)/g;
 
 /** Render the pooled `domain/repository-ports.ts` file from every aggregate's
  *  port spec, or `undefined` when there are none.  Imports are narrowed to the
@@ -97,52 +103,43 @@ export function renderRepositoryPortsFile(
   const nonEmpty = specs.filter((s) => s.members.length > 0);
   if (nonEmpty.length === 0) return undefined;
 
-  const allMembers = nonEmpty.flatMap((s) => s.members).join("\n");
-  // Strip string-literal contents so a symbol mentioned only in a quoted
-  // message doesn't register as a reference.
-  const scan = allMembers.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/'(?:\\.|[^'\\])*'/g, "''");
-  // A model type is referenced by its bare name; a library or runtime symbol
-  // (the principal `User`, `Decimal`) by its marker, which is blanked here so
-  // a model type that shares its name is not taken for it, nor it for one.
-  const bare = resolveMarkers(
-    scan,
-    () => false,
-    () => "",
-  ).text;
-  const referenced = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bare);
-
-  // A `find` whose parameter or result is `money` / `decimal` spells `Decimal`
-  // in its signature (the concrete repository imports decimal.js for it); the
-  // pooled port file must import the type too or the generated project fails
-  // `tsc` with TS2304 — the `intrinsics` corpus fixture's `byFloorPrice(whole:
-  // money)` was the first find with a money parameter (wave C3 3d → 3-A fold).
-  const usesDecimal = refsTsSymbol(scan, "Decimal");
-  const voEnumNames = [
-    ...valueObjectPool(ctx).map((v) => v.name),
-    ...enumPool(ctx).map((e) => e.name),
-  ]
-    .filter(referenced)
-    .sort();
-  const aggNames = nonEmpty
-    .map((s) => s.aggName)
-    .filter(referenced)
-    .sort();
+  // The members are the concrete repository's own text, which names a model
+  // type bare; here each becomes a reference, so that a model type named like
+  // another aggregate's port imports beside it.
+  const modules = new Map<string, string>([
+    ...[...valueObjectPool(ctx), ...enumPool(ctx)].map(
+      (t) => [t.name, barrel("value-objects")] as const,
+    ),
+    ...nonEmpty.map((s) => [s.aggName, aggregateModule(s.aggName)] as const),
+  ]);
+  const members = (s: RepoPortSpec): string[] =>
+    s.members.map((line) =>
+      mapUnmarked(line, (text) =>
+        text.replace(TYPE_NAME_RE, (whole, name: string | undefined) => {
+          const module = name === undefined ? undefined : modules.get(name);
+          return module === undefined ? whole : refType(tsNamed(module, name!));
+        }),
+      ),
+    );
 
   return (
     lines(
       "// Auto-generated.  Do not edit by hand.",
       "// Domain-owned repository ports (hexagonal architecture — audit S7).",
       tsImportSlot(barrel("ids")),
-      usesDecimal ? 'import type Decimal from "decimal.js";' : null,
-      tsImportSlot(authModule("user-types")),
-      voEnumNames.length > 0
-        ? `import type { ${voEnumNames.join(", ")} } from "${barrel("value-objects")}";`
+      refsTsSymbol(nonEmpty.flatMap((s) => s.members).join("\n"), "Decimal")
+        ? 'import type Decimal from "decimal.js";'
         : null,
-      ...aggNames.map((n) => `import type { ${n} } from "${aggregateModule(n)}";`),
+      tsImportSlot(authModule("user-types")),
+      tsImportSlot(barrel("value-objects")),
+      ...nonEmpty
+        .map((s) => s.aggName)
+        .sort()
+        .map((n) => tsImportSlot(aggregateModule(n))),
       "",
       ...nonEmpty.flatMap((s) => [
         `export interface ${repoPortName(s.aggName)} {`,
-        ...s.members,
+        ...members(s),
         "}",
         "",
       ]),

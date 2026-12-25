@@ -83,7 +83,6 @@ generator/handler-principal.test.ts
 generator/hono/handler-optional-query-param.test.ts
 generator/hono/handler-provenance-flush.test.ts
 generator/hono/hono-destroy-route.test.ts
-generator/hono/lifecycle-audit-route.test.ts
 generator/hono/projection-aggregation.test.ts
 generator/hono/projection-groupby-datekey.test.ts
 generator/hono/projection-groupby.test.ts

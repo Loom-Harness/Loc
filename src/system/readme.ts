@@ -26,8 +26,9 @@
 // writes one), so the generator never writes there.
 
 import { HOST_CSPROJ as DOTNET_HOST_CSPROJ } from "../generator/dotnet/layout.js";
-import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { gatheredBasePath } from "../ir/util/gateway.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
@@ -56,7 +57,7 @@ export interface SystemReadmeContext {
 export const SYSTEM_README_PATH = "docs/README.md";
 
 /** The generated system's orientation page (`docs/README.md`). */
-export function renderSystemReadme(sys: SystemIR, ctx: SystemReadmeContext): string {
+export function renderSystemReadme(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string {
   const out: string[] = [];
   out.push(`# ${sys.name}`);
   out.push("");
@@ -80,7 +81,7 @@ export function renderSystemReadme(sys: SystemIR, ctx: SystemReadmeContext): str
 // What is here
 // ---------------------------------------------------------------------------
 
-function whatIsHere(sys: SystemIR, ctx: SystemReadmeContext): string[] {
+function whatIsHere(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   const lines = ["## What is here", ""];
   lines.push("| Directory | Platform | Port | Serves |");
   lines.push("| --- | --- | --- | --- |");
@@ -119,7 +120,7 @@ function serves(d: DeployableIR, ctx: SystemReadmeContext): string {
 // Run it
 // ---------------------------------------------------------------------------
 
-function runIt(sys: SystemIR, ctx: SystemReadmeContext): string[] {
+function runIt(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   const lines = ["## Run it", "", "The whole stack, including its database:", "", "```bash"];
   lines.push("docker compose up --build");
   lines.push("```");
@@ -179,7 +180,7 @@ function runIt(sys: SystemIR, ctx: SystemReadmeContext): string[] {
  * agent, who does not know that reaches for a fake-login header that the
  * backends no longer honour.
  */
-function signingIn(sys: SystemIR, ctx: SystemReadmeContext): string[] {
+function signingIn(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   const idp = ctx.devIdp;
   if (!idp) return [];
   const backends = sys.deployables.filter((d) => d.auth?.required);
@@ -221,12 +222,12 @@ function signingIn(sys: SystemIR, ctx: SystemReadmeContext): string[] {
  */
 function localEnv(
   d: DeployableIR,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   ctx: SystemReadmeContext,
 ): Record<string, string> {
   const shape = platformFor(d.platform).composeService({
     deployable: d,
-    sys,
+    sys: deployableView(sys, d),
     slug: ctx.slugOf(d.name),
   });
   // Every compose hostname this system can mention, mapped to its host
@@ -246,7 +247,7 @@ function localEnv(
     const peerSlug = ctx.slugOf(peer.name);
     const internal = platformFor(peer.platform).composeService({
       deployable: peer,
-      sys,
+      sys: deployableView(sys, peer),
       slug: peerSlug,
     }).internalPort;
     hosts.push([`${peerSlug}:${internal}`, `localhost:${peer.port}`]);
@@ -477,7 +478,7 @@ function packageScripts(raw: string): Record<string, string> {
 // The test projects — the reason this file exists
 // ---------------------------------------------------------------------------
 
-function tests(sys: SystemIR, ctx: SystemReadmeContext): string[] {
+function tests(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   // Backends whose project both knows how to run tests AND emitted some.
   const unit = sys.deployables
     .map((d) => ({ slug: ctx.slugOf(d.name), layout: layoutFor(d, ctx) }))
@@ -630,7 +631,7 @@ function unitPrerequisites(
   return lines;
 }
 
-function rootE2E(sys: SystemIR, ctx: SystemReadmeContext): string[] {
+function rootE2E(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
   const lines = ["### `e2e/` — API tests over HTTP", ""];
   lines.push(
     "A standalone [vitest](https://vitest.dev) project, emitted from the model's `test e2e` blocks. It drives the running stack over HTTP.",

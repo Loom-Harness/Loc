@@ -2,7 +2,7 @@
 //
 // Ann is a member of Acme and Globex; Sam's home is the support desk, which the
 // registry rule admits into every tenant without a membership; Bob is a member
-// of Acme only.  `org-switch-ui.mjs` opens the BUILT app and checks what each
+// of Acme only.  `tenant-switch-ui.mjs` opens the BUILT app and checks what each
 // sees, that entering a tenant reloads the live list, that support access asks
 // for a reason and sends it, and that nothing is sent once the tab leaves.
 // React with the `shadcn` pack only: every frozen target refuses `OrgSwitch`.
@@ -15,12 +15,12 @@ system OrgSwitchUi {
     permissions { membersManage, found }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
-      aggregate Member is tenantOwned { }
-      aggregate Note is tenantOwned has crud {
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         title: string
       }
       // A link-only route (a redirect): a browser follows it with no header.
@@ -86,7 +86,7 @@ system OrgSwitchUi {
     platform: web
     design: shadcn
     targets: api
-    ui: Web
+    ui: Web { PeopleApi: api }
     port: 3001
     auth: ui
   }

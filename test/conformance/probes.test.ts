@@ -258,7 +258,7 @@ describe("deny-by-default", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api OpsApi has routes(of: Core)
@@ -290,7 +290,7 @@ describe("an entry no caller passes", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing {
+      aggregate Thing is optimisticallyConcurrent {
         name: string
         create(name: string) requires currentUser.role == agent { }
       }
@@ -311,7 +311,7 @@ describe("an entry no caller passes", async () => {
   });
 });
 
-describe("a deployable that names its org by header or path", () => {
+describe("a deployable that names its tenant by header or path", () => {
   it.each([
     "tenant-source",
     "tenant-source-path",
@@ -319,14 +319,16 @@ describe("a deployable that names its org by header or path", () => {
     const set = probesOf(await loadFixture(fixture));
     expect(set.probes.length).toBeGreaterThan(0);
     expect(new Set(set.probes.map((p) => p.rule.kind))).toEqual(new Set(["authn"]));
-    const unprobed = set.notProbed.filter((n) => /names its org by (header|path)/.test(n.reason));
+    const unprobed = set.notProbed.filter((n) =>
+      /names its tenant by (header|path)/.test(n.reason),
+    );
     expect(unprobed.length).toBeGreaterThan(0);
   });
 });
 
 describe("probes on routes whose parameter is not called `id`", async () => {
   const api = "  api BillingApi has routes(of: Core) {\n";
-  const context = "    context Billing has handlers {\n";
+  const context = "    context Billing has handlers, multitenancy {\n";
   const source = exitGateSource()
     .replace(
       api,
@@ -364,7 +366,7 @@ describe("probes on routes whose parameter is not called `id`", async () => {
 });
 
 // Under a membership tenancy `currentUser.role` is the caller's membership
-// row, so a principal of an org is seated by setup steps, not by claims.  What
+// row, so a principal of a tenant is seated by setup steps, not by claims.  What
 // the probes DO against a server is the exit proof's member model; this pins
 // the plan of them, which no booted tier in CI reads.
 describe("probes on a membership tenancy", async () => {
@@ -378,7 +380,7 @@ describe("probes on a membership tenancy", async () => {
     expect(rename.principals.G!.member).toMatchObject({ org: "A", role: "admin" });
   });
 
-  it("founds the org, has the founder invite each member and binds the invite first", () => {
+  it("founds the tenant, has the founder invite each member and binds the invite first", () => {
     const setup = rename.steps.slice(
       0,
       rename.steps.findIndex((s) => s.role === "attack"),
@@ -400,7 +402,7 @@ describe("probes on a membership tenancy", async () => {
     });
   });
 
-  it("claims a member's org, not a tenant of its own", () => {
+  it("claims a member's tenant, not a tenant of its own", () => {
     expect(rename.principals.G!.claims.tenantId).toBe("{{org:A}}");
   });
 
@@ -446,7 +448,10 @@ describe("probes on rows a rule closes", async () => {
 
   it("has the creator act where `own` is the only rule", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned", "aggregate Note is tenantOwned, auditable")
+      .replace(
+        "aggregate Note is tenantOwned",
+        "aggregate Note is tenantOwned, timestamped, attributed",
+      )
       .replace("policy {", "policy {\n        allow own on Note\n");
     const set = probesOf(await loadSource(source));
     const p = byEntry(set, "concurrency", "POST /api/notes/{id}/update")!;
@@ -491,6 +496,16 @@ describe("what a probe sends to a server that is right", async () => {
     expect(p.steps.map((s) => s.path)).toEqual(p.steps.map(() => "/api/ranking?grade=1"));
   });
 
+  // Without `min` the read answers 422, and the scan would pass on nothing.
+  it("fills the query parameters a leak scan's read requires", async () => {
+    const p = (await probesFor("projection-abstract-base")).probes.find(
+      (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/projections/dear_units",
+    )!;
+    expect(p.steps.filter((s) => s.role === "attack").map((s) => s.path)).toEqual([
+      "/api/projections/dear_units?min=1",
+    ]);
+  });
+
   it("seeds a row the aggregate's own filter shows", async () => {
     const p = (await probesFor("criterion-filter")).probes.find(
       (x) => x.rule.kind === "merge-patch",
@@ -518,7 +533,10 @@ describe("what a probe sends to a server that is right", async () => {
 
   it("keeps another tenant's attack his own where `own` is the only rule", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned", "aggregate Note is tenantOwned, auditable")
+      .replace(
+        "aggregate Note is tenantOwned",
+        "aggregate Note is tenantOwned, timestamped, attributed",
+      )
       .replace("policy {", "policy {\n        allow own on Note\n");
     const p = probesOf(await loadSource(source)).probes.find(
       (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/notes",
@@ -530,11 +548,43 @@ describe("what a probe sends to a server that is right", async () => {
 
   it("does not make up an uploaded file", async () => {
     const source = exitGateSource()
-      .replace("aggregate Note is tenantOwned has crud {", "$& scan: File")
+      .replace(
+        "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+        "$& scan: File",
+      )
       .replace("  storage ", "  storage disk { type: localDisk }\n  storage ");
     const set = probesOf(await loadSource(source));
     const create = "POST /api/notes";
     expect(set.probes.filter((p) => p.entry === create && p.rule.kind !== "authn")).toEqual([]);
     expect(set.notProbed.find((n) => n.entry === create)?.reason).toContain("uploads none");
+  });
+});
+
+describe("a tenancy read-back asks only for what its reader may see", () => {
+  const checked = async (source: string): Promise<Set<string>> => {
+    const set = probesOf(await loadSource(source));
+    return new Set(
+      set.probes
+        .filter((p) => p.rule.statement.startsWith("tenancy: Member tenantOwned"))
+        .flatMap((p) =>
+          p.steps.filter(
+            (s) => s.role === "check" && "principal" in s.as && s.as.principal === "C",
+          ),
+        )
+        .flatMap((s) => s.expect.flatMap((c) => (c.kind === "json" ? [c.pointer] : []))),
+    );
+  };
+
+  it("reads a member's email back where a claim can see it", async () => {
+    expect(await checked(memberGateSource())).toContain("/email");
+  });
+
+  // With no `profileReaders:`, the profile is masked for every caller.
+  it("does not expect an email nobody may read", async () => {
+    const source = memberGateSource().replace("profileReaders: MemberProfileReader, ", "");
+    expect(source).not.toBe(memberGateSource());
+    const pointers = await checked(source);
+    expect(pointers).not.toContain("/email");
+    expect(pointers).toContain("/role");
   });
 });

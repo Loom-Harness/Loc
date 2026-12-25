@@ -1,4 +1,4 @@
   const {{opCamel}} = use{{opPascal}}{{aggregateName}}(() => {{{idExpr}}});
   let {{opCamel}}ModalOpen = $state(false);
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.namePlural}}Options();
+{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const {{opCamel}}Form = createForm({{opPascal}}{{aggregateName}}Request, {{{defaultValuesTs}}});

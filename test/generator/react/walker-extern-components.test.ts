@@ -17,7 +17,7 @@ describe("extern components", () => {
   it("emits a re-export shim + typed props file, no walked body", async () => {
     const files = await buildAndGenerate(`
       system S {
-        subdomain M { context C { aggregate Order { customerId: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { customerId: string } } }
         ui WebApp {
           component OrderChart(order: Order, caption: string, aside: slot?)
             extern from "widgets/order-chart"
@@ -98,8 +98,8 @@ describe("extern components", () => {
 describe("extern components — action params (Tier 2)", () => {
   const SRC = `
     system S {
-      subdomain M { context C {
-        aggregate Order { status: string }
+      subdomain M { context C has handlers {
+        aggregate Order is optimisticallyConcurrent { status: string }
       } }
       ui WebApp {
         component OrderGrid(orders: Order[], onPick: action(Order), onRefresh: action?)
@@ -138,7 +138,7 @@ describe("extern components — action params (Tier 2)", () => {
     const { parseString } = await import("../../_helpers/index.js");
     const { errors } = await parseString(`
       system S { subdomain M { context C {
-        aggregate Order { pick: action }
+        aggregate Order is optimisticallyConcurrent { pick: action }
       } } }
     `);
     expect(
@@ -163,7 +163,7 @@ describe("extern components — action params (Tier 2)", () => {
     const { parseString } = await import("../../_helpers/index.js");
     const { errors } = await parseString(`
       system S { subdomain M { context C {
-        aggregate LogEntry { action: string  at: datetime }
+        aggregate LogEntry is optimisticallyConcurrent { action: string  at: datetime }
       } } }
     `);
     expect(errors).toEqual([]);

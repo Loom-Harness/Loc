@@ -30,7 +30,7 @@
 system Grading {
   subdomain Learning {
     context Tracker has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         score: int = 0
         tier: string = "none"

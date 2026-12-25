@@ -4,7 +4,7 @@
 // A `reading`-tier operation runs read-only repository queries (lowered to
 // `repo-read` Calls).  Its generated declaration gains a READ-PORT parameter per
 // repository it reads (`accounts: AccountRepository`), the body renders the read
-// against that handle (`await accounts.runFindAllByAccountsByHolder(holder)`),
+// against that handle (`await accounts.findByHolder(holder)`),
 // and the orchestrating workflow supplies the handle at the call site.  A
 // PURE-tier service stays byte-identical (no port, no `async`, no `await`).
 
@@ -33,7 +33,7 @@ const READING_SRC = `
     workflow RegisterAccount transactional {
       create(holder: string, balance: Cost) {
         precondition Registration.isEmailAvailable(holder)
-        send CreateAccountCommand { holder: holder, balance: balance }
+        send CreateAccount { holder: holder, balance: balance }
       }
     }
   }
@@ -48,11 +48,11 @@ describe("typescript generator — domainService reading tier", () => {
     // The handle is typed against the domain-side PORT (audit S7), NOT the
     // concrete infra repository.
     expect(services).toContain(
-      "async function registration_isEmailAvailable(accounts: AccountRepositoryPort, holder: string): Promise<boolean>",
+      "async function registrationIsEmailAvailable(accounts: AccountRepositoryPort, holder: string): Promise<boolean>",
     );
     // The `repo-read` arm renders against the threaded handle, await-wrapped.
     expect(services).toContain(
-      "return ((await accounts.runFindAllByAccountsByHolder(holder))[0] ?? null) === null;",
+      "return ((await accounts.findByHolder(holder))[0] ?? null) === null;",
     );
     // The PORT is imported from the domain layer — the concrete repository
     // module (`<agg>.repository`) is NOT (that backward edge is the S7 defect).
@@ -69,9 +69,9 @@ describe("typescript generator — domainService reading tier", () => {
     expect(services).toContain("export const FeeQuote = {");
     // Plain `export function` (not `async`), value return (not `Promise<…>`),
     // and no read-repo repository in the signature — the pure-tier shell.
-    expect(services).toContain("function feeQuote_forAmount(amount: Cost): Cost {");
-    expect(services).not.toContain("async function feeQuote_forAmount");
-    expect(services).not.toMatch(/feeQuote_forAmount\([^)]*Repository/);
+    expect(services).toContain("function feeQuoteForAmount(amount: Cost): Cost {");
+    expect(services).not.toContain("async function feeQuoteForAmount");
+    expect(services).not.toMatch(/feeQuoteForAmount\([^)]*Repository/);
   });
 
   it("wires the read-repo handle at the workflow call site", async () => {
@@ -81,7 +81,9 @@ describe("typescript generator — domainService reading tier", () => {
     expect(wf).toBeDefined();
     // The workflow constructs the read-repo repo even though its own body never
     // reads it directly, and supplies it ahead of the user args, await-wrapped.
-    expect(wf).toContain("const accounts = new AccountRepository(tx, __deferred);");
+    expect(wf).toContain(
+      "const accounts = new AccountRepository(ambientWork(tx, deferredEvents));",
+    );
     expect(wf).toContain("(await Registration.isEmailAvailable(accounts, holder))");
     // The service namespace is imported into the workflow file.
     expect(wf).toContain('import { Registration } from "./services";');
@@ -112,7 +114,7 @@ describe("typescript generator — pure domainService stays byte-identical", () 
     const services = (await generateBackendFiles(withPlurals(PURE_SRC), "node")).get(
       "sales/services.ts",
     )!;
-    expect(services).toContain("function pricing_quote(cart: Cart, customer: Customer): Decimal {");
+    expect(services).toContain("function pricingQuote(cart: Cart, customer: Customer): Decimal {");
     expect(services).not.toContain("Repository");
     expect(services).not.toContain("async");
     expect(services).not.toContain("await");

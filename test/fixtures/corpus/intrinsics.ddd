@@ -41,7 +41,7 @@
 system IntrinsicsSystem {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         qty: int
@@ -124,23 +124,23 @@ system IntrinsicsSystem {
   }
 
   test e2e "intrinsics agree in memory and in the database" against d {
-    let ada = api.products.create({ name: "  Ada  ", price: money("18.50"), qty: -3 })
-    let bob = api.products.create({ name: "Bob", price: money("7.25"), qty: 4 })
+    let ada = CatalogApi.createProduct(name: "  Ada  ", price: money("18.50"), qty: -3)
+    let bob = CatalogApi.createProduct(name: "Bob", price: money("7.25"), qty: 4)
 
     // A blank name is the invariant's — one body on every backend.
-    expect(api.products.create({ name: "   ", price: money("1.00"), qty: 1 })).toThrow(422)
+    expect(CatalogApi.createProduct(name: "   ", price: money("1.00"), qty: 1)).toThrow(422)
 
     // ── string units: code points, and the full upper-case mapping ─────────
-    let astral = api.products.create({ name: "a😀bc", price: money("1.00"), qty: 1 })
-    expect(api.products.getById(astral).middle).toBe("😀b")
-    expect(api.products.getById(astral).halfQtyRounded).toBe(0)
-    let street = api.products.create({ name: "straße", price: money("1.00"), qty: 1 })
-    expect(api.products.getById(street).shout).toBe("STRASSE")
-    api.products.destroy(astral)
-    api.products.destroy(street)
+    let astral = CatalogApi.createProduct(name: "a😀bc", price: money("1.00"), qty: 1)
+    expect(CatalogApi.getProductById(id: astral.id).middle).toBe("😀b")
+    expect(CatalogApi.getProductById(id: astral.id).halfQtyRounded).toBe(0)
+    let street = CatalogApi.createProduct(name: "straße", price: money("1.00"), qty: 1)
+    expect(CatalogApi.getProductById(id: street.id).shout).toBe("STRASSE")
+    CatalogApi.destroyProduct(id: astral.id)
+    CatalogApi.destroyProduct(id: street.id)
 
     // ── in memory: the derived fields as they reach the wire ────────────────
-    let read = api.products.getById(ada)
+    let read = CatalogApi.getProductById(id: ada.id)
     expect(read.name).toBe("  Ada  ")
     expect(read.cleanName).toBe("Ada")
     expect(read.slug).toBe("ada")
@@ -149,59 +149,59 @@ system IntrinsicsSystem {
     expect(read.absQty).toBe(3)
 
     // ── in SQL: column side, value side, both sides ─────────────────────────
-    let exact = api.catalog.listProductsByExactName("Ada")
+    let exact = CatalogApi.listProductsByExactName(q: "Ada")
     expect(exact.count()).toBe(1)
     expect(exact.first().cleanName).toBe("Ada")
-    let lower = api.catalog.listProductsByLowerName("bob")
+    let lower = CatalogApi.listProductsByLowerName(q: "bob")
     expect(lower.count()).toBe(1)
     expect(lower.first().name).toBe("Bob")
-    let floored = api.catalog.listProductsByFloorPrice(money("18"))
+    let floored = CatalogApi.listProductsByFloorPrice(whole: money("18"))
     expect(floored.count()).toBe(1)
     expect(floored.first().cleanName).toBe("Ada")
-    let absolute = api.catalog.listProductsByAbsQty(3)
+    let absolute = CatalogApi.listProductsByAbsQty(n: 3)
     expect(absolute.count()).toBe(1)
     expect(absolute.first().qty).toBe(-3)
-    let trimmedQ = api.catalog.listProductsByTrimmedQuery("  Bob  ")
+    let trimmedQ = CatalogApi.listProductsByTrimmedQuery(q: "  Bob  ")
     expect(trimmedQ.count()).toBe(1)
     expect(trimmedQ.first().name).toBe("Bob")
-    let loweredQ = api.catalog.listProductsByLoweredQuery("BOB")
+    let loweredQ = CatalogApi.listProductsByLoweredQuery(q: "BOB")
     expect(loweredQ.count()).toBe(1)
     // …and through a reified criterion.
-    let viaCriterion = api.catalog.listBobbish()
+    let viaCriterion = CatalogApi.listBobbish()
     expect(viaCriterion.count()).toBe(1)
     expect(viaCriterion.first().name).toBe("Bob")
 
     // An update re-derives, and the finds follow the stored value.
-    api.products.update(bob, { name: " Bob ", price: money("7.25"), qty: -4 })
-    let bobRead = api.products.getById(bob)
+    CatalogApi.updateProduct(id: bob.id, name: " Bob ", price: money("7.25"), qty: -4)
+    let bobRead = CatalogApi.getProductById(id: bob.id)
     expect(bobRead.cleanName).toBe("Bob")
     expect(bobRead.absQty).toBe(4)
-    expect(api.catalog.listBobbish().count()).toBe(1)
-    expect(api.catalog.listProductsByExactName("Bob").count()).toBe(1)
+    expect(CatalogApi.listBobbish().count()).toBe(1)
+    expect(CatalogApi.listProductsByExactName(q: "Bob").count()).toBe(1)
 
-    let all = api.products.all()
+    let all = CatalogApi.listProducts()
     expect(all.total).toBe(2)
-    api.products.destroy(bob)
-    expect(api.products.getById(bob)).toThrow(404)
-    expect(api.catalog.listBobbish().count()).toBe(0)
+    CatalogApi.destroyProduct(id: bob.id)
+    expect(CatalogApi.getProductById(id: bob.id)).toThrow(404)
+    expect(CatalogApi.listBobbish().count()).toBe(0)
   }
 
   test e2e "SQL round and the stored scale are half-even" against d {
     // Prices no row of the first block shares (it leaves Ada at 18.50).
-    let tie = api.products.create({ name: "Tie", price: money("16.50"), qty: 1 })
-    let other = api.products.create({ name: "Other", price: money("17.50"), qty: 1 })
+    let tie = CatalogApi.createProduct(name: "Tie", price: money("16.50"), qty: 1)
+    let other = CatalogApi.createProduct(name: "Other", price: money("17.50"), qty: 1)
     // 16.50 → 16 half-even; half-away-from-zero answers 17, so the 16 probe
     // would find nothing and the 17 probe the tie.
-    let even = api.catalog.listProductsByRoundedPrice(money("16"))
+    let even = CatalogApi.listProductsByRoundedPrice(whole: money("16"))
     expect(even.count()).toBe(1)
     expect(even.first().name).toBe("Tie")
-    expect(api.catalog.listProductsByRoundedPrice(money("17")).count()).toBe(0)
+    expect(CatalogApi.listProductsByRoundedPrice(whole: money("17")).count()).toBe(0)
     // A computed tie written to the column (16.50 / 10000 = 0.00165) is
     // quantized half-even before the write, not by Postgres's cast (0.0017).
-    api.products.tenThousandth(tie)
-    expect(api.products.getById(tie).price).toBe("0.0016")
-    api.products.destroy(tie)
-    api.products.destroy(other)
+    CatalogApi.tenThousandthProduct(id: tie.id)
+    expect(CatalogApi.getProductById(id: tie.id).price).toBe("0.0016")
+    CatalogApi.destroyProduct(id: tie.id)
+    CatalogApi.destroyProduct(id: other.id)
   }
 }
 

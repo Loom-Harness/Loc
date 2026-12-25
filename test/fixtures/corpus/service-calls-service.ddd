@@ -1,0 +1,50 @@
+// A reading domain service reached through another one: `Signup.canJoin` reads
+// no repository itself, it calls `Handles.isFree`, which does.  The handle has
+// to travel the whole chain: through a call by service name, a bare call of a
+// sibling operation, and the command handler that starts it.
+system ServiceCallsService {
+  subdomain People {
+    context Members has handlers {
+      aggregate Member has crud { handle: string }
+      criterion ByHandle(handle: string) of Member = this.handle == handle
+
+      domainService Handles {
+        operation isFree(handle: string): bool { return Member.find(ByHandle(handle)) == null }
+      }
+      domainService Signup {
+        operation canJoin(handle: string): bool { return Handles.isFree(handle) }
+        operation verdict(handle: string): string {
+          return match { !canJoin(handle) => "taken", handle.length < 3 => "short", else => "free" }
+        }
+      }
+      commandHandler CheckHandle(handle: string): string { return Signup.verdict(handle) }
+    }
+  }
+  api MembersApi has routes(of: People) {
+    route POST "/handles/check" -> Members.CheckHandle
+  }
+  storage primary { type: postgres }
+  resource membersState { for: Members, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Members]
+    dataSources: [membersState]
+    serves: MembersApi
+    port: 4000
+  }
+
+  test e2e "a service reads through the service it calls" against d {
+    expect(MembersApi.checkHandle(handle: "dana")).toBe("free")
+    MembersApi.createMember(handle: "dana")
+    expect(MembersApi.checkHandle(handle: "dana")).toBe("taken")
+    expect(MembersApi.checkHandle(handle: "al")).toBe("short")
+    let m = MembersApi.listMembers().items.first()
+    MembersApi.updateMember(id: m.id, handle: "kim")
+    expect(MembersApi.getMemberById(id: m.id).handle).toBe("kim")
+    expect(MembersApi.checkHandle(handle: "dana")).toBe("free")
+    MembersApi.destroyMember(id: m.id)
+    expect(MembersApi.checkHandle(handle: "kim")).toBe("free")
+  }
+}
+
+language Domain { term Member { plural: Members } }

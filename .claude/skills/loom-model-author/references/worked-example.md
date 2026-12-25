@@ -39,7 +39,7 @@ system Shop {
     context Catalog has handlers {
       policy CatalogAdmin(): bool = currentUser.permissions.contains(permissions.catalogAdmin)
 
-      aggregate Product has crud(requires: CatalogAdmin) {
+      aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
         sku: string
         name: string
         price: money
@@ -60,7 +60,7 @@ system Shop {
 
       policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         buyer: string immutable
         status: OrderStatus = Draft
         placedOn: date
@@ -98,7 +98,7 @@ system Shop {
         return Order.all(Mine())
       }
 
-      aggregate Basket {
+      aggregate Basket is optimisticallyConcurrent {
         owner: string immutable
         contains items: BasketItem[]
         entity BasketItem { sku: string, units: int }

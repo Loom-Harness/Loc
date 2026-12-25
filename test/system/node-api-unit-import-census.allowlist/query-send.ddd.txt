@@ -1,0 +1,5 @@
+query-send.ddd d/shop-api/order.routes.ts repository sales/order.repository
+query-send.ddd d/shop-api/product.routes.ts repository catalog/product.repository
+query-send.ddd d/shop-api/routes.ts host-schema host/schema
+query-send.ddd d/shop-api/routes.ts repository catalog/product.repository
+query-send.ddd d/shop-api/routes.ts repository sales/order.repository

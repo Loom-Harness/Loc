@@ -22,11 +22,12 @@ import {
   type ScopeEnum,
 } from "../../ir/util/reachable-types.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
-import { plural, snake, upperFirst } from "../../util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
-import { hookFnName } from "../_walker/js-target-helpers.js";
+import { hookFnName, querySchemaName } from "../_walker/js-target-helpers.js";
 import type { FrontendAggregate } from "./aggregate-model.js";
 import type { ClientFind } from "./contract.js";
 import { withFormTextImports } from "./form-text-runtime.js";
@@ -38,6 +39,7 @@ import {
   isOptionalRequest,
   NO_RECORD_SCHEMAS,
   provenancedZod,
+  schemaRef,
   zodForRequest,
 } from "./zod-schemas.js";
 // ---------------------------------------------------------------------------
@@ -144,7 +146,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // `ifMatch` only where an operation actually sends the precondition, so an
   // aggregate with no guarded write emits the import line it always did.
   const anyOcc = contractOps.some((o) => o.kind === "operation" && o.ifMatch === true);
-  lines.push(`import { api,${anyOcc ? " ifMatch," : ""} seg } from "./client";`);
+  lines.push(`import { api,${anyOcc ? " ifMatch," : ""} pathSegment } from "./client";`);
   if (agg.usesMoney) {
     // Shared `moneySchema` — single home for the precise-decimal
     // wire shape; emitted to `src/lib/schemas.ts` whenever any
@@ -206,7 +208,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // Dual FormState/Payload aliases (frontend-acl.md) — only when
     // the schema carries a real transform (a money field somewhere in the
     // create input), so `z.input` ≠ `z.output`.
-    if (requiredFields.some((f) => typeParsesFormText(f.type, agg.scope))) {
+    if (requiredFields.some((f) => formStateDiffers(f.type, agg.scope))) {
       lines.push(...dualTypeAliases(`Create${agg.name}`));
     }
   }
@@ -239,7 +241,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(
       `export type ${opName}${agg.name}Request = z.infer<typeof ${opName}${agg.name}Request>;`,
     );
-    if (body.some((p) => typeParsesFormText(p.type, agg.scope))) {
+    if (body.some((p) => formStateDiffers(p.type, agg.scope))) {
       lines.push(...dualTypeAliases(`${opName}${agg.name}`));
     }
   }
@@ -251,7 +253,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   if (repo) {
     for (const find of repo.finds) {
       if (find.name === "all" && !pagedReturn(find.returnType)) continue;
-      lines.push(`export const ${upperFirst(find.name)}Query = z.object({`);
+      lines.push(`export const ${querySchemaName(agg.name, find.name)} = z.object({`);
       for (const p of find.params) {
         lines.push(`  ${p.name}: ${zodForRequest(p.type, NO_RECORD_SCHEMAS)},`);
       }
@@ -273,7 +275,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       }
       lines.push(`});`);
       lines.push(
-        `export type ${upperFirst(find.name)}Query = z.infer<typeof ${upperFirst(find.name)}Query>;`,
+        `export type ${querySchemaName(agg.name, find.name)} = z.infer<typeof ${querySchemaName(agg.name, find.name)}>;`,
       );
       // A paged query carries `.default()`ed `page`/`pageSize`, so its
       // z.input (what a caller supplies) ≠ z.output (post-default): the
@@ -281,7 +283,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       // input shape so the hook signature lets callers omit them.
       if (pagedReturn(find.returnType)) {
         lines.push(
-          `export type ${upperFirst(find.name)}QueryInput = z.input<typeof ${upperFirst(find.name)}Query>;`,
+          `export type ${querySchemaName(agg.name, find.name)}Input = z.input<typeof ${querySchemaName(agg.name, find.name)}>;`,
         );
       }
     }
@@ -359,7 +361,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   const aggKey = `["${tag}"]`;
   const detailKey = `["${tag}", id]`;
 
-  // useAll<Agg> — paged-by-default (M-T2.6): the implicit `all` returns the
+  // use<Agg>List — paged-by-default (M-T2.6): the implicit `all` returns the
   // `<Agg>Paged` envelope and accepts page/pageSize/sort/dir query controls, so
   // the hook takes an (optional-with-defaults) query object whose values ride
   // the query key (distinct pages/sorts cache separately) + the URL query
@@ -370,40 +372,40 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   if (allPaged) {
     if (isVueQuery) {
       lines.push(
-        `export function useAll${plural(agg.name)}(query: MaybeRefOrGetter<AllQueryInput> = () => ({})) {`,
-        `  const q = computed(() => AllQuery.parse(toValue(query)));`,
+        `export function use${agg.name}List(query: MaybeRefOrGetter<${querySchemaName(agg.name, "all")}Input> = () => ({})) {`,
+        `  const params = computed(() => ${querySchemaName(agg.name, "all")}.parse(toValue(query)));`,
         `  return useQuery({`,
-        `    queryKey: ["${tag}", "list", q],`,
+        `    queryKey: ["${tag}", "list", params],`,
         `    queryFn: async () => {`,
-        `      const qs = new URLSearchParams(Object.entries(q.value).map(([k, v]) => [k, String(v)])).toString();`,
-        `      const r = await api.get(\`/${tag}\${qs ? "?" + qs : ""}\`);`,
-        `      return ${allPaged.name}.parse(r);`,
+        `      const search = new URLSearchParams(Object.entries(params.value).map(([k, v]) => [k, String(v)])).toString();`,
+        `      const response = await api.get(\`/${tag}\${search ? "?" + search : ""}\`);`,
+        `      return ${allPaged.name}.parse(response);`,
         `    },`,
         `  });`,
         `}`,
       );
     } else {
       lines.push(
-        `export function useAll${plural(agg.name)}(query: AllQueryInput = {}) {`,
-        `  const q = AllQuery.parse(query);`,
+        `export function use${agg.name}List(query: ${querySchemaName(agg.name, "all")}Input = {}) {`,
+        `  const params = ${querySchemaName(agg.name, "all")}.parse(query);`,
         `  return useQuery({`,
-        `    queryKey: ["${tag}", "list", q],`,
+        `    queryKey: ["${tag}", "list", params],`,
         `    queryFn: async () => {`,
-        `      const qs = new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)])).toString();`,
-        `      const r = await api.get(\`/${tag}\${qs ? "?" + qs : ""}\`);`,
-        `      return ${allPaged.name}.parse(r);`,
+        `      const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();`,
+        `      const response = await api.get(\`/${tag}\${search ? "?" + search : ""}\`);`,
+        `      return ${allPaged.name}.parse(response);`,
         `    },`,
         `  });`,
         `}`,
       );
     }
   } else {
-    lines.push(`export function useAll${plural(agg.name)}() {`);
+    lines.push(`export function use${agg.name}List() {`);
     lines.push(`  return useQuery({`);
     lines.push(`    queryKey: ${aggKey},`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const r = await api.get(\`/${tag}\`);`);
-    lines.push(`      return ${SCHEMA_NAMES.listResponse(agg.name)}.parse(r);`);
+    lines.push(`      const response = await api.get(\`/${tag}\`);`);
+    lines.push(`      return ${SCHEMA_NAMES.listResponse(agg.name)}.parse(response);`);
     lines.push(`    },`);
     lines.push(`  });`);
     lines.push(`}`);
@@ -418,8 +420,8 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   lines.push(`    queryKey: ${detailKey},`);
   lines.push(`    enabled: !!id,`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const r = await api.get(\`/${tag}/\${seg(id)}\`);`);
-  lines.push(`      return ${agg.name}Response.parse(r);`);
+  lines.push(`      const response = await api.get(\`/${tag}/\${pathSegment(id)}\`);`);
+  lines.push(`      return ${agg.name}Response.parse(response);`);
   lines.push(`    },`);
   lines.push(`  });`);
   lines.push(`}`);
@@ -430,13 +432,13 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // no create hook.
   if (restCreate) {
     lines.push(`export function useCreate${agg.name}() {`);
-    lines.push(`  const qc = useQueryClient();`);
+    lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
     lines.push(`    mutationFn: async (input: Create${agg.name}Request) => {`);
-    lines.push(`      const r = await api.post(\`/${tag}\`, input);`);
-    lines.push(`      return z.object({ id: z.string() }).parse(r);`);
+    lines.push(`      const response = await api.post(\`/${tag}\`, input);`);
+    lines.push(`      return z.object({ id: z.string() }).parse(response);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => qc.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -449,12 +451,12 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   // emits under the same condition.
   if (contractOps.some((o) => o.kind === "destroy")) {
     lines.push(`export function useDelete${agg.name}() {`);
-    lines.push(`  const qc = useQueryClient();`);
+    lines.push(`  const queryClient = useQueryClient();`);
     lines.push(`  return useMutation({`);
     lines.push(`    mutationFn: async (id: string) => {`);
-    lines.push(`      await api.delete(\`/${tag}/\${seg(id)}\`);`);
+    lines.push(`      await api.delete(\`/${tag}/\${pathSegment(id)}\`);`);
     lines.push(`    },`);
-    lines.push(`    onSuccess: () => qc.invalidateQueries({ queryKey: ${aggKey} }),`);
+    lines.push(`    onSuccess: () => queryClient.invalidateQueries({ queryKey: ${aggKey} }),`);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
@@ -477,7 +479,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       lines.push(
         `export function use${upperFirst(op.name)}${agg.name}${perCall ? "At()" : `(${idParam})`} {`,
       );
-      lines.push(`  const qc = useQueryClient();`);
+      lines.push(`  const queryClient = useQueryClient();`);
       lines.push(`  return useMutation({`);
       lines.push(
         perCall
@@ -493,7 +495,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       const occArg = sendsIfMatch(op.name) ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
       if (occArg) {
         lines.push(
-          `      const loaded = qc.getQueryData<${agg.name}Response>(["${tag}", ${fnId}]);`,
+          `      const loaded = queryClient.getQueryData<${agg.name}Response>(["${tag}", ${fnId}]);`,
         );
       }
       if (u) {
@@ -501,18 +503,18 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         // awaiting action's `match` arm carries the payload (the error variant
         // never reaches 200 — it's a thrown non-2xx reified at the call site).
         lines.push(
-          `      const r = await api.post(\`/${tag}/\${seg(${fnId})}/${opSnake}\`, input${occArg});`,
+          `      const response = await api.post(\`/${tag}/\${pathSegment(${fnId})}/${opSnake}\`, input${occArg});`,
         );
-        lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(r);`);
+        lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(response);`);
       } else {
         lines.push(
-          `      await api.post(\`/${tag}/\${seg(${fnId})}/${opSnake}\`, input${occArg});`,
+          `      await api.post(\`/${tag}/\${pathSegment(${fnId})}/${opSnake}\`, input${occArg});`,
         );
       }
       lines.push(`    },`);
       lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
-      lines.push(`      qc.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
-      lines.push(`      qc.invalidateQueries({ queryKey: ${aggKey} });`);
+      lines.push(`      queryClient.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
+      lines.push(`      queryClient.invalidateQueries({ queryKey: ${aggKey} });`);
       lines.push(`    },`);
       lines.push(`  });`);
       lines.push(`}`);
@@ -539,8 +541,10 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       );
       lines.push(isVueQuery ? `    enabled: computed(() => !!${ID}),` : `    enabled: !!id,`);
       lines.push(`    queryFn: async () => {`);
-      lines.push(`      const r = await api.get(\`/${tag}/\${seg(${ID})}/can_${opSnake}\`);`);
-      lines.push(`      return z.object({ allowed: z.boolean() }).parse(r);`);
+      lines.push(
+        `      const response = await api.get(\`/${tag}/\${pathSegment(${ID})}/can_${opSnake}\`);`,
+      );
+      lines.push(`      return z.object({ allowed: z.boolean() }).parse(response);`);
       lines.push(`    },`);
       lines.push(`  });`);
       lines.push(`}`);
@@ -572,8 +576,8 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       // optional via their wire defaults); other finds have no input/output
       // divergence, so the plain (z.infer) Query type is precise.
       const queryType = paged
-        ? `${upperFirst(find.name)}QueryInput`
-        : `${upperFirst(find.name)}Query`;
+        ? `${querySchemaName(agg.name, find.name)}Input`
+        : `${querySchemaName(agg.name, find.name)}`;
       // A ZERO-PARAMETER find (`find openIssues(): Issue[] where …`) has an
       // EMPTY query object, and every call site the walker emits for it passes
       // no argument at all (`adjustFindHookArgs` renders a bag only when the
@@ -597,10 +601,12 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         lines.push(`    queryKey: ["${tag}", "find", "${findSnake}", queryArgs],`);
         lines.push(`    queryFn: async () => {`);
         lines.push(
-          `      const qs = new URLSearchParams(Object.entries(queryArgs.value).map(([k, v]) => [k, String(v)])).toString();`,
+          `      const search = new URLSearchParams(Object.entries(queryArgs.value).map(([k, v]) => [k, String(v)])).toString();`,
         );
-        lines.push(`      const r = await api.get(\`${findPath}\${qs ? "?" + qs : ""}\`);`);
-        lines.push(`      return ${responseSchema}.parse(r);`);
+        lines.push(
+          `      const response = await api.get(\`${findPath}\${search ? "?" + search : ""}\`);`,
+        );
+        lines.push(`      return ${responseSchema}.parse(response);`);
         lines.push(`    },`);
         lines.push(`  });`);
         lines.push(`}`);
@@ -617,10 +623,12 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         // Stringify each value: query fields may be numbers (paged
         // page/pageSize, numeric find params), which a bare cast to
         // Record<string,string> rejects under strict tsc.
-        `      const qs = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString();`,
+        `      const search = new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)])).toString();`,
       );
-      lines.push(`      const r = await api.get(\`${findPath}\${qs ? "?" + qs : ""}\`);`);
-      lines.push(`      return ${responseSchema}.parse(r);`);
+      lines.push(
+        `      const response = await api.get(\`${findPath}\${search ? "?" + search : ""}\`);`,
+      );
+      lines.push(`      return ${responseSchema}.parse(response);`);
       lines.push(`    },`);
       lines.push(`  });`);
       lines.push(`}`);
@@ -639,18 +647,17 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(`    queryKey: [...${detailKey}, "history"],`);
     lines.push(`    enabled: !!id,`);
     lines.push(`    queryFn: async () => {`);
-    lines.push(`      const r = await api.get(\`/${tag}/\${seg(id)}/history\`);`);
-    lines.push(`      return ${AUDIT_ENTRY_LIST_TYPE}.parse(r);`);
+    lines.push(`      const response = await api.get(\`/${tag}/\${pathSegment(id)}/history\`);`);
+    lines.push(`      return ${AUDIT_ENTRY_LIST_TYPE}.parse(response);`);
     lines.push(`    },`);
     lines.push(`  });`);
     lines.push(`}`);
     lines.push("");
   }
 
-  return withFormTextImports(
-    narrowSegImport(lines.join("\n")),
-    "../lib/form-text",
-    "../lib/schemas",
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
+    `src/api/${lowerFirst(agg.name)}.ts`,
   );
 }
 
@@ -687,7 +694,7 @@ export function emitOperationUnionResponse(
       // Success entity (typically the aggregate) — extend its response schema.
       return `${v.name}Response.extend({ ${literal} })`;
     }
-    if (v.kind === "valueobject") return `${v.name}Schema.extend({ ${literal} })`;
+    if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
     // Scalar / id / none variant — the tagged `{ type, value? }` carrier.
     if (v.kind === "none") return `z.object({ ${literal} })`;
     return `z.object({ ${literal}, value: ${zodForResponse(v, false)} })`;
@@ -797,19 +804,23 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: AUDIT_ENTRY_TYPE,
 };
 
-/** True when a request field's type reaches a parsed-text primitive (`int`,
- *  `long`, `decimal`, `money`) — directly, through array/optional wrappers, or
- *  inside a value object.  A form holds such a field's TEXT and its schema
- *  parses it (`src/ir/plan/form-text.ts`), so the schema TRANSFORMS and gates
- *  the dual FormState/Payload aliases (frontend-acl.md — emitted only where
- *  `z.input` and `z.output` genuinely diverge). */
-export function typeParsesFormText(t: TypeIR, ctx: AnyTypeScope): boolean {
+/** True when a form holds another type for a request field than the request
+ *  carries, directly, through array/optional wrappers, or inside a value object:
+ *
+ *   - a parsed-text primitive (`int`, `long`, `decimal`, `money`), which the form
+ *     holds as TEXT and the schema parses (`src/ir/plan/form-text.ts`);
+ *   - an optional enum, which the form holds as `""` while nothing is picked and
+ *     the schema reads as `null` (`zodForRequest`).
+ *
+ *  It gates the dual FormState/Payload aliases (frontend-acl.md — emitted only
+ *  where `z.input` and `z.output` genuinely diverge). */
+export function formStateDiffers(t: TypeIR, ctx: AnyTypeScope): boolean {
   if (t.kind === "primitive") return formTextKindOf(t.name) !== undefined;
-  if (t.kind === "array") return typeParsesFormText(t.element, ctx);
-  if (t.kind === "optional") return typeParsesFormText(t.inner, ctx);
+  if (t.kind === "array") return formStateDiffers(t.element, ctx);
+  if (t.kind === "optional") return t.inner.kind === "enum" || formStateDiffers(t.inner, ctx);
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
-    return (vo?.fields ?? []).some((f) => typeParsesFormText(f.type, ctx));
+    return (vo?.fields ?? []).some((f) => formStateDiffers(f.type, ctx));
   }
   return false;
 }
@@ -845,7 +856,7 @@ export function pickerOptionsHook(
   const [open, close] =
     query === "useQuery" ? ["useQuery({", "});"] : ["createQuery(() => ({", "}));"];
   const head = [
-    `export function use${plural(aggName)}Options() {`,
+    `export function use${aggName}Options() {`,
     `  return ${open}`,
     `    queryKey: ["${tag}", "options"],`,
     `    queryFn: async () => {`,
@@ -854,9 +865,9 @@ export function pickerOptionsHook(
     ? [
         `      const rows: ${aggName}Response[] = [];`,
         `      for (let page = 1; ; page++) {`,
-        `        const r = ${pagedName}.parse(await api.get(\`/${tag}?page=\${page}&pageSize=${PAGED_MAX_PAGE_SIZE}\`));`,
-        `        rows.push(...r.items);`,
-        `        if (page >= r.totalPages) return rows;`,
+        `        const batch = ${pagedName}.parse(await api.get(\`/${tag}?page=\${page}&pageSize=${PAGED_MAX_PAGE_SIZE}\`));`,
+        `        rows.push(...batch.items);`,
+        `        if (page >= batch.totalPages) return rows;`,
         `      }`,
       ]
     : [`      return ${SCHEMA_NAMES.listResponse(aggName)}.parse(await api.get(\`/${tag}\`));`];
@@ -887,7 +898,7 @@ function zodForResponseInner(t: TypeIR): string {
       return "z.string()";
     case "enum":
     case "valueObject":
-      return `${info.base}Schema`;
+      return schemaRef(info.base);
     case "entity":
       return `${info.base}Response`;
     case "provenanced":
@@ -895,19 +906,19 @@ function zodForResponseInner(t: TypeIR): string {
   }
 }
 
-/** Drop the `seg` specifier when the module emitted no path interpolation —
+/** Drop the `pathSegment` specifier when the module emitted no path interpolation —
  *  a workflow module with no instance-by-id read, say.  Same deferred-import
  *  shape the Hono route builder uses for `./problem-details`: emit the wide
  *  import, then narrow it once the body is known.  Without this the generated
  *  file carries an unused import, which `test:biome-gen` flags (and which the
  *  generated projects' own Biome config would too). */
 function narrowSegImport(src: string): string {
-  return /\$\{seg\(/.test(src)
+  return /\$\{pathSegment\(/.test(src)
     ? src
     : src
         .replace(
-          'import { api, ifMatch, seg } from "./client";',
+          'import { api, ifMatch, pathSegment } from "./client";',
           'import { api, ifMatch } from "./client";',
         )
-        .replace('import { api, seg } from "./client";', 'import { api } from "./client";');
+        .replace('import { api, pathSegment } from "./client";', 'import { api } from "./client";');
 }

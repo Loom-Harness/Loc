@@ -1,5 +1,5 @@
 // Lifecycle stamps on the VANILLA (plain Ecto/Phoenix, non-Ash) foundation.
-// `is auditable` adds the managed `createdAt`/`updatedAt`/`createdBy`/`updatedBy`
+// `is timestamped, attributed` adds the managed `createdAt`/`updatedAt`/`createdBy`/`updatedBy`
 // audit fields + the onCreate/onUpdate stamps (createdAt/updatedAt := now(),
 // createdBy/updatedBy := currentUser).  The vanilla codegen now APPLIES these:
 // each becomes an `Ecto.Changeset.put_change` pipe line on the changeset right
@@ -18,7 +18,7 @@ system VanillaAudit {
 
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable has crud { code: string }
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
     }
   }
 

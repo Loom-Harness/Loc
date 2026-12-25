@@ -32,7 +32,7 @@
 //   - `docs/auth.md`'s full auth example referenced `Customer id` without ever
 //     declaring `aggregate Customer`, so it did not link.
 //   - `docs/api-toolkit.md` demonstrated `loom.bare-aggregate-in-type` with a
-//     source that dies at PARSE (`aggregate Order { line Item }` — no colon,
+//     source that dies at PARSE (`aggregate Order is optimisticallyConcurrent { line Item }` — no colon,
 //     and `Item` undeclared), so the diagnostic it documents was never the one
 //     the block produced; the JSON it pinned as "the shape" named a node path
 //     and `sourceText` the validator does not emit.
@@ -120,7 +120,7 @@ function asSystem(b: Block): string {
 const EXPECTED_INVALID: readonly { doc: string; marker: string; code: string }[] = [
   {
     doc: "docs/api-toolkit.md",
-    marker: "aggregate Order { line: Item }",
+    marker: "aggregate Order is optimisticallyConcurrent { line: Item }",
     code: "loom.bare-aggregate-in-type",
   },
 ];
@@ -226,6 +226,8 @@ describe("the examples a new user copies actually parse", () => {
 
 const REFERENCE_DOCS = [
   "docs/language.md",
+  "docs/language-reference/00-introduction.md",
+  "docs/language-reference/00-introduction.md",
   "docs/language-reference/06-behavior-and-statements.md",
 ];
 

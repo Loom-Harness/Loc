@@ -1,14 +1,15 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { CHANGE_AUDITED_CAPABILITY } from "../../../util/observe-ambient.js";
+import { onlyFrozenHosted } from "../../enrich/builtin-hosting.js";
+import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import { hasObservers, observerAppends, observersOf } from "../../plan/observers.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   ExprIR,
   LoomModel,
   ObserverIR,
   StmtIR,
-  SystemIR,
 } from "../../types/loom-ir.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { refusesAlways } from "../../util/save-preconditions.js";
@@ -34,9 +35,6 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //     so an observer listing `onCreate` reads no `persisted`.
 //   - `loom.observe-persistence-unsupported` — observers render on the drizzle
 //     save only; a deployable on `persistence: mikroorm` refuses them.
-//   - `loom.observe-audited` — a `changeAudited` aggregate already records
-//     every change of its rows; an `audited` action on it would record the
-//     same write a second time, in a second shape.
 // ---------------------------------------------------------------------------
 
 /** Whether each statement kind may appear in an observer body.  A `Record`
@@ -68,37 +66,31 @@ const EFFECT_CALL_KINDS: ReadonlySet<string> = new Set([
   "workflow-fn",
 ]);
 
+/** What the rules of a body read of an observer, of a save or of a response. */
+export type ObserverBody = Pick<ObserverIR, "guard" | "body" | "origin">;
+
+type At<O> = (o: O) => Pick<LoomDiagnostic, "severity" | "source" | "origin">;
+
 /** Every expression of an observer: its guard, then its body. */
-function forEachObserverExpr(o: ObserverIR, visit: (e: ExprIR) => void): void {
+export function forEachObserverExpr(o: ObserverBody, visit: (e: ExprIR) => void): void {
   walkExprDeep(o.guard, visit);
   for (const s of o.body) walkStmtExprsDeep(s, visit);
 }
 
 export function validateObservers(
-  ctx: BoundedContextIR,
+  authored: BoundedContextIR,
   loom: LoomModel,
-  sys: SystemIR | undefined,
+  sys: DeclaredSystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  const aggregates = new Map<string, AggregateIR>();
-  for (const s of loom.systems)
-    for (const m of s.subdomains)
-      for (const c of m.contexts) for (const a of c.aggregates) aggregates.set(a.name, a);
+  const ctx =
+    sys && onlyFrozenHosted(sys, authored.name) ? withChangeAuditAsAudited(authored) : authored;
+  const aggregates = aggregatesByName(loom);
   const aggregateNames = new Set(aggregates.keys());
   for (const agg of ctx.aggregates) {
     const observers = observersOf(agg);
     if (observers.length === 0) continue;
     const source = `${ctx.name}/${agg.name}`;
-    const audited = [...agg.creates, ...agg.operations, ...agg.destroys].find((op) => op.audited);
-    if (agg.capabilities.includes(CHANGE_AUDITED_CAPABILITY) && audited) {
-      diags.push({
-        severity: "error",
-        source,
-        origin: audited.origin ?? agg.origin,
-        code: "loom.observe-audited",
-        message: diagMessage("loom.observe-audited", { aggregate: agg.name, action: audited.name }),
-      });
-    }
     const at = (o: ObserverIR) => ({
       severity: "error" as const,
       source,
@@ -127,11 +119,13 @@ export function validateObservers(
   }
 }
 
-function validateObserver(
-  agg: AggregateIR,
-  o: ObserverIR,
+/** What any observer's body may not do: change a row, read a repository, call
+ *  out, or bind the row it creates. */
+export function validateObserverBody<O extends ObserverBody>(
+  agg: { name: string },
+  o: O,
   aggregateNames: ReadonlySet<string>,
-  at: (o: ObserverIR) => Pick<LoomDiagnostic, "severity" | "source" | "origin">,
+  at: At<O>,
   diags: LoomDiagnostic[],
 ): void {
   for (const root of o.body) {
@@ -144,9 +138,7 @@ function validateObserver(
       });
     });
   }
-  let readsPersisted = false;
   forEachObserverExpr(o, (e) => {
-    if (e.kind === "ref" && e.refKind === "persisted") readsPersisted = true;
     if (e.kind === "exists") {
       diags.push({
         ...at(o),
@@ -185,6 +177,20 @@ function validateObserver(
       });
     }
   });
+}
+
+function validateObserver(
+  agg: AggregateIR,
+  o: ObserverIR,
+  aggregateNames: ReadonlySet<string>,
+  at: At<ObserverIR>,
+  diags: LoomDiagnostic[],
+): void {
+  validateObserverBody(agg, o, aggregateNames, at, diags);
+  let readsPersisted = false;
+  forEachObserverExpr(o, (e) => {
+    if (e.kind === "ref" && e.refKind === "persisted") readsPersisted = true;
+  });
   if (readsPersisted && o.events.includes("create")) {
     diags.push({
       ...at(o),
@@ -200,37 +206,57 @@ function validateObserver(
 function validateAppends(
   agg: AggregateIR,
   aggregates: ReadonlyMap<string, AggregateIR>,
-  at: (o: ObserverIR) => Pick<LoomDiagnostic, "severity" | "source" | "origin">,
+  at: At<ObserverIR>,
   diags: LoomDiagnostic[],
 ): void {
-  const seen = new Map<ObserverIR, Set<string>>();
+  const seen = new Set<string>();
   for (const event of ["create", "update", "delete"] as const) {
     for (const { observer, append } of observerAppends(agg, event)) {
-      const target = aggregates.get(append.aggName);
-      const done = seen.get(observer) ?? new Set<string>();
-      seen.set(observer, done);
-      if (!target || done.has(append.aggName)) continue;
-      done.add(append.aggName);
-      if (!refusesAlways(target, "update") || !refusesAlways(target, "delete")) {
-        diags.push({
-          ...at(observer),
-          code: "loom.observe-body-effect",
-          message: diagMessage("loom.observe-body-effect#append-mutable", {
-            aggregate: agg.name,
-            target: append.aggName,
-          }),
-        });
-      }
-      if (hasObservers(target)) {
-        diags.push({
-          ...at(observer),
-          code: "loom.observe-body-effect",
-          message: diagMessage("loom.observe-body-effect#append-observed", {
-            aggregate: agg.name,
-            target: append.aggName,
-          }),
-        });
-      }
+      const key = `${observersOf(agg).indexOf(observer)}/${append.aggName}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      validateAppendTarget(agg, append.aggName, aggregates, at(observer), diags);
     }
   }
+}
+
+/** One row an observer of `agg` appends, by the aggregate it is a row of. */
+export function validateAppendTarget(
+  agg: { name: string },
+  targetName: string,
+  aggregates: ReadonlyMap<string, AggregateIR>,
+  at: ReturnType<At<ObserverIR>>,
+  diags: LoomDiagnostic[],
+): void {
+  const target = aggregates.get(targetName);
+  if (!target) return;
+  if (!refusesAlways(target, "update") || !refusesAlways(target, "delete")) {
+    diags.push({
+      ...at,
+      code: "loom.observe-body-effect",
+      message: diagMessage("loom.observe-body-effect#append-mutable", {
+        aggregate: agg.name,
+        target: targetName,
+      }),
+    });
+  }
+  if (hasObservers(target)) {
+    diags.push({
+      ...at,
+      code: "loom.observe-body-effect",
+      message: diagMessage("loom.observe-body-effect#append-observed", {
+        aggregate: agg.name,
+        target: targetName,
+      }),
+    });
+  }
+}
+
+/** Every aggregate of the model, by name. */
+export function aggregatesByName(loom: LoomModel): Map<string, AggregateIR> {
+  const out = new Map<string, AggregateIR>();
+  for (const s of loom.systems)
+    for (const m of s.subdomains)
+      for (const c of m.contexts) for (const a of c.aggregates) out.set(a.name, a);
+  return out;
 }

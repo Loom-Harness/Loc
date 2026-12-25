@@ -28,6 +28,7 @@ import { REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { deployableFiles } from "../_helpers/mounted-entries.js";
+import { systemsOf } from "../_helpers/system-view.js";
 
 const NAMED = /\b(?:command|runCommand)\("([^"]*)"/g;
 
@@ -51,7 +52,7 @@ async function sweep(): Promise<Sweep> {
     const source = template.replaceAll("__PLATFORM__", "node");
     const loom = await buildLoomModel(source);
     const files = await generateSystemFiles(source);
-    for (const sys of loom.systems) {
+    for (const sys of systemsOf(loom)) {
       const contexts = sys.subdomains.flatMap((s) => s.contexts);
       for (const d of sys.deployables) {
         if (d.platform !== "node") continue;

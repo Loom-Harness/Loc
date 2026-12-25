@@ -49,11 +49,26 @@ function oidcEnv({ deployable, sys }: EnvContractArgs): EnvRequirement[] {
     { name: "OIDC_ISSUER", need: oidc.issuer?.kind === "env" ? "boot" : "optional" },
     { name: "OIDC_CLIENT_ID", need: fromModel(oidc.clientId) },
     { name: "OIDC_AUDIENCE", need: oidc.audience?.kind === "env" ? "boot" : "optional" },
-    { name: "OIDC_CLIENT_SECRET", need: "optional" },
+    // The variable a declared `clientSecret: env(…)` names; without one, the
+    // default name some backends read.
+    { name: oidcClientSecretEnv({ deployable, sys }) ?? "OIDC_CLIENT_SECRET", need: "optional" },
     { name: "OIDC_REDIRECT_URI", need: "deploy" },
     { name: "OIDC_POST_LOGIN_REDIRECT", need: "optional" },
     { name: RETURN_ORIGINS_ENV, need: "optional" },
   ];
+}
+
+/** The variable the declared `clientSecret: env(…)` of a token-verifying backend
+ *  is read from.  Undefined when the model declares none (a public client) or
+ *  states it as a literal.  Optional in the contract, since the dev compose
+ *  stack's bundled IdP serves a public client, but a cluster runs against a
+ *  real one: the k8s emitter gives it a Secret slot. */
+export function oidcClientSecretEnv({
+  deployable,
+  sys,
+}: Pick<EnvContractArgs, "deployable" | "sys">): string | undefined {
+  const secret = sys.auth?.oidc?.clientSecret;
+  return deployable.auth?.required && secret?.kind === "env" ? secret.env : undefined;
 }
 
 /** `<RESOURCE>_URL` for every resource the deployable dials over the network:

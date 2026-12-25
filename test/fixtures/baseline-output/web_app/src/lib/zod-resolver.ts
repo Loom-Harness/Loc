@@ -1,13 +1,13 @@
 // Auto-generated.  Do not edit by hand.
 import { zodResolver as baseZodResolver } from "@hookform/resolvers/zod";
 
-interface LoomIssue {
+interface ProblemIssue {
   path: PropertyKey[];
   params?: { code?: string; values?: Record<string, unknown> };
 }
 
-/** The stock zodResolver, plus each Loom issue's catalog code (`loomCode`)
- *  and a field limit's bound (`loomValues`) on its field error, so the
+/** The stock zodResolver, plus each issue's catalog code (`messageCode`)
+ *  and a field limit's bound (`messageValues`) on its field error, so the
  *  error localizes when the form RENDERS
  *  (`fieldErrorText`) rather than when the schema was built. */
 export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?: any) => {
@@ -16,14 +16,14 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
     const result = await resolve(values, context, options);
     if (Object.keys(result.errors).length === 0) return result;
     const parsed = await schema.safeParseAsync(values);
-    for (const issue of (parsed.error?.issues ?? []) as LoomIssue[]) {
+    for (const issue of (parsed.error?.issues ?? []) as ProblemIssue[]) {
       const code = issue.params?.code;
       if (!code) continue;
       let node: any = result.errors;
-      for (const seg of issue.path) node = node?.[seg as string];
-      if (node && typeof node === "object" && node.loomCode === undefined) {
-        node.loomCode = code;
-        if (issue.params?.values) node.loomValues = issue.params.values;
+      for (const segment of issue.path) node = node?.[segment as string];
+      if (node && typeof node === "object" && node.messageCode === undefined) {
+        node.messageCode = code;
+        if (issue.params?.values) node.messageValues = issue.params.values;
       }
     }
     return result;

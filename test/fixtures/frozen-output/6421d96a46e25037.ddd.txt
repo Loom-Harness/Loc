@@ -15,7 +15,7 @@ context Shopping has handlers {
 
   enum CartStatus { Open, CheckedOut }
 
-  aggregate Customer {
+  aggregate Customer is optimisticallyConcurrent {
     name: string check nameMustBeAtMostOneHundredCharacters: name.length <= 100
     invariant nameIsRequired: name.trim().length > 0
 
@@ -25,7 +25,7 @@ context Shopping has handlers {
     create(name: string) { name := name }
   }
 
-  aggregate Cart {
+  aggregate Cart is optimisticallyConcurrent {
     customerId: Customer id
     status: CartStatus
     contains items: CartItem[]
@@ -76,7 +76,7 @@ context Shopping has handlers {
 
   // shape: embedded — the root (customerId, label) stays queryable
   // columns; the contained WishItem parts fold into a JSONB column.
-  aggregate Wishlist {
+  aggregate Wishlist is optimisticallyConcurrent {
     customerId: Customer id
     label: string check labelMustBeAtMostEightyCharacters: label.length <= 80
     contains items: WishItem[]

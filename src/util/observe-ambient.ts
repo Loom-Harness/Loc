@@ -31,9 +31,46 @@ export function isCommandMember(name: string): name is CommandMember {
   return Object.hasOwn(COMMAND_MEMBERS, name);
 }
 
+/** What a read observer's body reads in place of `this`: one served row.
+ *  `observe onRead` runs once per row an answer serves; `observe onDisclose`
+ *  once per row and data subject, over the tagged fields served in clear.
+ *
+ *   - `served.shape` names the aggregate, projection or workflow;
+ *   - `served.id` is the row's id (a projection's or an instance's key);
+ *   - `served.fields` is the json list of field names: every field served, or
+ *     in `onDisclose` the disclosed ones;
+ *   - `served.subjectType` / `served.subjectId` name whose data was disclosed
+ *     (`src/ir/plan/disclosures.ts`), in an `onDisclose` body only. */
+export const SERVED_NAME = "served";
+
+export const SERVED_MEMBERS = {
+  shape: "string",
+  id: "string",
+  fields: "json",
+  subjectType: "string",
+  subjectId: "string",
+} as const;
+
+export type ServedMember = keyof typeof SERVED_MEMBERS;
+
+export function isServedMember(name: string): name is ServedMember {
+  return Object.hasOwn(SERVED_MEMBERS, name);
+}
+
+/** The members that name the data subject: bound in `onDisclose` only. */
+export const SERVED_SUBJECT_MEMBERS: ReadonlySet<string> = new Set<ServedMember>([
+  "subjectType",
+  "subjectId",
+]);
+
+/** The read join points, as written. */
+const READ_OBSERVE_EVENTS = ["onRead", "onDisclose"] as const;
+
+/** Does an `observe` member listing `events` run at a response?  The one
+ *  question that tells a read observer from a write observer in the AST. */
+export function observesReads(events: readonly string[]): boolean {
+  return events.some((e) => (READ_OBSERVE_EVENTS as readonly string[]).includes(e));
+}
+
 /** `currentUser.copy`: the copy of the caller, as json. */
 export const PRINCIPAL_COPY_MEMBER = "copy";
-
-/** The prelude capability that audits every row change of its host through
- *  `observe` (`src/macros/prelude.ts`). */
-export const CHANGE_AUDITED_CAPABILITY = "changeAudited";

@@ -1,6 +1,7 @@
 // The `names` family of the diagnostic-message catalog: the `loom.reserved-*`
 // codes — a name a declaration may not take, or a clause no backend emits —
-// and the `loom.builtin-*` codes, what Loom code may not do with a built-in.
+// and the `loom.builtin-*` codes, what Loom code may not do with a built-in, and the
+// `loom.foreign-*` codes, a name of another context.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -10,9 +11,69 @@
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["reserved", "builtin", "unchecked", "value"] as const;
+export const segments = ["reserved", "builtin", "unchecked", "value", "foreign"] as const;
 
 export const messages = {
+  // src/language/validators/foreign-names.ts: inside a context, a
+  // declaration of another context is named with its context.
+  "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
+    `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
+  // A foreign type keeps its bare name in what the context generates.
+  "loom.foreign-name-clash": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own '${p.name}' and also uses the type '${p.context}.${p.name}'. ` +
+    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
+  "loom.foreign-name-clash#id": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own '${p.name}' and also refers to '${p.context}.${p.name} id'. ` +
+    `Its foreign key would reference the '${p.name}' of '${p.here}'. Rename one of them.`,
+  "loom.foreign-name-clash#two-foreign": (p: {
+    name: unknown;
+    here: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `Context '${p.here}' uses both the type '${p.first}.${p.name}' and the type '${p.context}.${p.name}'. ` +
+    `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
+  // A subscription is matched by the event's bare name.
+  "loom.foreign-name-clash#local-event": (p: { name: unknown; here: unknown; context: unknown }) =>
+    `Context '${p.here}' declares its own event '${p.name}' and also subscribes to '${p.context}.${p.name}'. ` +
+    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-name-clash#two-events": (p: {
+    name: unknown;
+    here: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `Context '${p.here}' subscribes to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
+    `A subscription is matched by the bare name '${p.name}', so a handler for one would run for the other. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-name-clash#hosted-events": (
+    p: Record<"name" | "deployable" | "listener" | "context" | "other", unknown>,
+  ) =>
+    `Deployable '${p.deployable}' hosts '${p.listener}', which listens to '${p.context}.${p.name}', ` +
+    `and also handles '${p.other}.${p.name}'. An event is matched there by the bare name '${p.name}', ` +
+    `so '${p.listener}'s listener would run for both. Rename one of the two events.`,
+  "loom.foreign-name-clash#ui-events": (p: {
+    name: unknown;
+    ui: unknown;
+    first: unknown;
+    context: unknown;
+  }) =>
+    `ui '${p.ui}' listens to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
+    `A live event arrives under the bare name '${p.name}', so each handler would run for both. ` +
+    `Rename one of the two events.`,
+  "loom.foreign-service-call": (p: { name: unknown; home: unknown; here: unknown }) =>
+    `'${p.name}' is a domain service of context '${p.home}', and a service is called in its own context only. Declare the calculation in '${p.here}', or as a \`function\` at the root of the file, which every context calls.`,
+  "loom.foreign-internal-declaration": (p: {
+    here: unknown;
+    name: unknown;
+    context: unknown;
+    keyword: unknown;
+    bare: unknown;
+  }) =>
+    `${p.here} uses '${p.name}', which is internal to ${p.context}. Another context may use only ` +
+    `${p.context}'s aggregate ids and its published declarations: mark it \`published ${p.keyword} ${p.bare}\`` +
+    (p.keyword === "event" ? "." : ", or move it to root level."),
   "loom.value-unknown": (p: {
     value: unknown;
     label: unknown;
@@ -37,10 +98,7 @@ export const messages = {
     `runtime, never by Loom code.  Call one of its operations instead (see the stdlib ` +
     `reference, "Built-in aggregates").`,
   "loom.builtin-position": (p: { name: unknown; position: unknown }) =>
-    `'${p.name} id' cannot stand in ${p.position}: '${p.name}' is a built-in aggregate, the ` +
-    `runtime's own rows, and a domain row, event, value object or domain signature never ` +
-    `points at one.  Name it in a command, query or response record, or a handler, ` +
-    `workflow-create, page or component parameter.`,
+    `'${p.name} id' cannot stand in ${p.position}: '${p.name}' is a built-in aggregate, the runtime's own rows, and a domain row, event, value object or domain signature never points at one.  Name it in a command, query or response record, or a handler or workflow-create parameter.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -48,6 +106,9 @@ export const messages = {
   // Reserved derived names are aggregate-only — a value object participates in
   // neither `string(x)` lowering nor host-language `ToString()`/`Inspect`
   // emission, so `derived display` on one has nowhere to go.
+  "loom.reserved-context-name": (p: { name: unknown; unit: unknown }) =>
+    `context '${p.name}' takes the name of the generated project's own \`${p.unit}/\` folder.  ` +
+    `Each context is one folder beside it: give the context another name.`,
   "loom.reserved-derived-on-vo": (p: { name: unknown }) =>
     `Reserved 'derived ${p.name}' is only allowed on aggregates, not value objects.`,
 
@@ -57,7 +118,7 @@ export const messages = {
   // The repository contract verbs are the aggregate's static read surface, so a
   // `create` of the same name would shadow `Order.get(id)`.
   "loom.reserved-aggregate-verb": (p: { name: unknown; aggregate: unknown }) =>
-    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so a \`create\` cannot take it. Rename it.`,
+    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so a \`create\` cannot take it. Drop its name (\`create(…)\`).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/reserved-member-names.ts
@@ -78,6 +139,13 @@ export const messages = {
     `event '${p.event}' declares a field named 'type', which every emitted event already ` +
     `carries: it holds the event's name and tells events apart on the wire.  Rename the field ` +
     `(\`kind\`, \`${String(p.event).replace(/^[A-Z]/, (c) => c.toLowerCase())}Type\`).`,
+  "loom.reserved-union-field": (p: { name: unknown }) =>
+    `'${p.name}' is a variant of a union and has a field named 'type', which a union value already ` +
+    `carries: it holds the variant's name.  Rename the field (\`kind\`), or make the variant a ` +
+    `record that leaves it out.`,
+  "loom.reserved-union-field#error": (p: { name: unknown }) =>
+    `error '${p.name}' declares a field named 'type', which its answer already carries: it holds ` +
+    `the variant's name in a result, and the problem's URI on the wire.  Rename the field (\`kind\`).`,
   "loom.reserved-type-name#planned": (p: { keyword: unknown; name: unknown }) =>
     `${p.keyword} '${p.name}' takes the name of a built-in type planned after version 1, so the ` +
     `name would read two ways once it ships. Rename the declaration.`,

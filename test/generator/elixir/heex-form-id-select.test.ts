@@ -53,8 +53,8 @@ describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
       system Demo {
         subdomain M {
           context C has handlers {
-            aggregate Customer { name: string }
-            aggregate Order has crud {
+            aggregate Customer is optimisticallyConcurrent { name: string }
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               derived display: string = "ord"
             }
@@ -79,7 +79,7 @@ describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
     // Fallback {to_string(id), id} shape in the Enum.map over the vanilla
     // tuple-returning list fetch.
     expect(heex).toMatch(
-      /\|> assign\(:customer_options, \(case [\w.]+\.list_customers\(\) do \{:ok, %\{items: items\}\} -> items; \{:ok, items\} -> items; _ -> \[\] end\) \|> Enum\.map\(fn r -> \{to_string\(r\.id\), r\.id\} end\)\)/,
+      /\|> assign\(:customer_options, \(case [\w.]+\.list_customers\(\) do \{:ok, %\{items: items\}\} -> items; \{:ok, items\} -> items; _ -> \[\] end\) \|> Enum\.map\(fn customer -> \{to_string\(customer\.id\), customer\.id\} end\)\)/,
     );
   });
 });

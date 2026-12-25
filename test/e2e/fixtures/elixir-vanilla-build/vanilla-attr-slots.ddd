@@ -25,7 +25,7 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product { name: string status: string }
+      aggregate Product is optimisticallyConcurrent { name: string status: string }
     }
   }
   storage db { type: postgres }

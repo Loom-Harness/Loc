@@ -44,10 +44,11 @@
 // the "stale waiver(s)" assertion the same way.
 // ---------------------------------------------------------------------------
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const GEN_ROOT = join(REPO_ROOT, "src", "generator");
@@ -62,15 +63,6 @@ interface CallSite {
   file: string;
   line: number;
   arg: string;
-}
-
-function collectTsFiles(dir: string, out: string[]): void {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) collectTsFiles(full, out);
-    else if (entry.endsWith(".ts") && !entry.endsWith(".test.ts")) out.push(full);
-  }
 }
 
 /** Extract the balanced-paren argument of one `JSON.stringify(` call
@@ -88,8 +80,7 @@ function extractArg(line: string, startIdx: number): string {
 }
 
 function collectCallSites(): CallSite[] {
-  const files: string[] = [];
-  collectTsFiles(GEN_ROOT, files);
+  const files = liveSourceFiles(GEN_ROOT);
   const sites: CallSite[] = [];
   for (const file of files) {
     const rel = relative(REPO_ROOT, file).replaceAll("\\", "/");
@@ -117,9 +108,6 @@ function collectCallSites(): CallSite[] {
 const JS_FAMILY_DIR_PREFIXES = [
   "src/generator/typescript/",
   "src/generator/react/",
-  "src/generator/vue/",
-  "src/generator/svelte/",
-  "src/generator/angular/",
   "src/generator/_frontend/",
   "src/generator/_obs/",
   "src/generator/_payload/",
@@ -129,61 +117,19 @@ const JS_FAMILY_DIR_PREFIXES = [
   "src/generator/mock/",
 ];
 
-/** Files that live under a non-JS backend/frontend directory but genuinely
- *  emit a JS/JSON position (package.json / tailwind config / web manifest
- *  bodies) — the DESTINATION is JSON, not the host language. */
-const JS_POSITION_FILE_EXCEPTIONS = new Set([
-  "src/generator/feliz/from-contract.ts", // package.json + tailwind.config.js bodies
-]);
-
 function isJsFamily(file: string): boolean {
   if (JS_FAMILY_DIR_PREFIXES.some((p) => file.startsWith(p))) return true;
   const base = file.slice(file.lastIndexOf("/") + 1);
-  // `js-*.ts` leaves are JS-only by naming convention: consumed exclusively
-  // via `...jsExprLeaves` / the `js-target-helpers.ts` imports in the four
-  // JSX-family walker targets (react/vue/svelte/angular), never by Feliz or
-  // Flutter (which have their own FS_LEAVES / DART_LEAVES tables instead).
+  // `js-*.ts` leaves are JS-only by naming convention: consumed only by
+  // the four JSX-family walker targets, never by Feliz or Flutter.
   if (base.startsWith("js-")) return true;
   if (file === "src/generator/zod-refine.ts") return true;
-  if (JS_POSITION_FILE_EXCEPTIONS.has(file)) return true;
   return false;
 }
 
 // ---------------------------------------------------------------------------
-// Bucket 2 — non-interpolating backend target: C#/Java/Python. Neither
-// language's plain double-quoted string literal supports code interpolation
-// (that needs an explicit `$"…"` / an `f"…"` prefix, never used here for a
-// splice), so JSON's escaping (`"`, `\`, control chars) is already correct,
-// complete target syntax — the same rule stated on the seam in
-// `_expr/target.ts`'s `escapeStringLiteral` doc.
-// ---------------------------------------------------------------------------
-
-const SAFE_TARGET_DIRS: ReadonlyArray<{ prefix: string; reason: string }> = [
-  {
-    prefix: "src/generator/dotnet/",
-    reason:
-      "C# double-quoted string literals don't interpolate; JSON.stringify's escaping is correct C# syntax.",
-  },
-  {
-    prefix: "src/generator/java/",
-    reason:
-      "Java double-quoted string literals don't interpolate; JSON.stringify's escaping is correct Java syntax.",
-  },
-  {
-    prefix: "src/generator/python/",
-    reason:
-      "Python double-quoted string literals don't interpolate (that needs an f\"…\" prefix, never used for a splice); JSON.stringify's escaping is correct Python syntax.",
-  },
-];
-
-function safeTargetDirFor(file: string): { prefix: string; reason: string } | undefined {
-  return SAFE_TARGET_DIRS.find((d) => file.startsWith(d.prefix));
-}
-
-// ---------------------------------------------------------------------------
-// Bucket 3 — the DANGER bucket: Elixir (`#{` interpolation, `~r/…/` sigil
-// termination), Feliz F# / Flutter Dart (Dart interpolates bare `$`), and the
-// `_walker`/`_expr` files shared across every target including those two.
+// Bucket 2 — the DANGER bucket: the `_walker`/`_expr` files shared across every
+// target, the ones that interpolate in a plain string (`#{`, bare `$`) included.
 // ---------------------------------------------------------------------------
 
 /** Calls into a function this packet's review has confirmed NEVER returns
@@ -286,42 +232,14 @@ const DANGER_WAIVERS: ReadonlyArray<{ file: string; arg: string; reason: string 
     reason:
       "translateExpr's fallback: reached only when ctx.target.renderTranslate is undefined (the four JS-family targets — Feliz/Flutter override it and never reach this line, per _walker/target.ts's renderTranslate doc). `message` is the i18n-off ENGLISH SOURCE text, which IS the .ddd-authored default for a JS-family t() call — JSON.stringify is the correct JS string-literal rule there.",
   },
-  {
-    file: "src/generator/_walker/form-fields-vm.ts",
-    arg: "`<id> — ${reason}`",
-    reason:
-      "`reason` is a fixed, developer-authored diagnostic string built from a compiler identifier (inner.targetName) — never `.ddd`-authored text.",
-  },
-  {
-    file: "src/generator/elixir/vanilla/operation-returns-emit.ts",
-    arg: "v.title",
-    reason:
-      "An RFC7807 `title` resolved through the fixed status→title map (problemTitle/errorTitle), never free author text.",
-  },
-  // --- Two call sites split across lines (a multi-line `JSON.stringify(`
-  //     argument) — the single-line scanner above extracts an EMPTY string
-  //     for these, not the real argument. Both were reviewed directly. ---
-  {
-    file: "src/generator/elixir/vanilla/denial.ts",
-    arg: "",
-    reason:
-      "Multi-line call: JSON.stringify(denialTitle(rung, overrides)) — denialTitle resolves through a fixed status→title map (Wave 1 hand-off's problemTitle/disallowedMessage group), not free text. See denialResponse().",
-  },
-  {
-    file: "src/generator/flutter/from-contract.ts",
-    arg: "",
-    reason:
-      "Multi-line call: renderWebManifest's PWA manifest.json object literal — a genuine JSON position, verified by the dedicated test below (this file's second `it`).",
-  },
 ];
 
 interface Classified {
-  bucket: "js-family" | "safe-target" | "safe-pattern" | "waived" | "UNCLASSIFIED";
+  bucket: "js-family" | "safe-pattern" | "waived" | "UNCLASSIFIED";
 }
 
 function classify(site: CallSite, fullLine: string): Classified {
   if (isJsFamily(site.file)) return { bucket: "js-family" };
-  if (safeTargetDirFor(site.file)) return { bucket: "safe-target" };
   if (isDecimalNewArg(site, fullLine)) return { bucket: "safe-pattern" };
   if (isRenderStringLiteralFallback(fullLine)) return { bucket: "safe-pattern" };
   if (isSafeCompilerExpr(site.arg)) return { bucket: "safe-pattern" };
@@ -331,9 +249,9 @@ function classify(site: CallSite, fullLine: string): Classified {
 }
 
 describe("escape-funnel census (F2-ELX-ESCAPE-FUNNEL class)", () => {
-  it("every generator JSON.stringify( site is a documented JS/safe-target position, a safe compiler-derived pattern, or an individually waived splice", () => {
+  it("every generator JSON.stringify( site is a documented JS position, a safe compiler-derived pattern, or an individually waived splice", () => {
     const sites = collectCallSites();
-    expectReach("generator JSON.stringify( sites", sites.length, 1068);
+    expectReach("generator JSON.stringify( sites", sites.length, 440);
 
     const byFile = new Map<string, string[]>();
     for (const site of sites) {
@@ -350,7 +268,7 @@ describe("escape-funnel census (F2-ELX-ESCAPE-FUNNEL class)", () => {
       if (result.bucket === "waived") usedWaivers.add(`${site.file}#${site.arg}`);
       if (result.bucket === "UNCLASSIFIED") {
         failures.push(
-          `${site.file}:${site.line}  JSON.stringify(${site.arg})  — not a JS-family/safe-target position, ` +
+          `${site.file}:${site.line}  JSON.stringify(${site.arg})  — not a JS-family position, ` +
             `doesn't match a documented safe pattern, and has no waiver. Route it through the backend's escape ` +
             `funnel (elixirString/fsString/dartString — or ExprTarget.escapeStringLiteral) or add a DANGER_WAIVERS ` +
             `entry with a reviewed reason.`,
@@ -367,14 +285,5 @@ describe("escape-funnel census (F2-ELX-ESCAPE-FUNNEL class)", () => {
       staleWaivers.map((w) => `${w.file}#${w.arg}`),
       "stale waiver(s) matching no current call site — delete them (CLAUDE.md: waivers ratchet)",
     ).toEqual([]);
-  });
-
-  it("the flutter web-manifest JSON.stringify( site is genuinely a JSON position (multi-line, checked separately — the scanner above can't extract its argument)", () => {
-    const src = readFileSync(join(REPO_ROOT, "src/generator/flutter/from-contract.ts"), "utf8");
-    expect(src).toContain("function renderWebManifest(");
-    const idx = src.indexOf("function renderWebManifest(");
-    const body = src.slice(idx, idx + 400);
-    expect(body).toContain("JSON.stringify(");
-    expect(body).toContain("short_name: title");
   });
 });

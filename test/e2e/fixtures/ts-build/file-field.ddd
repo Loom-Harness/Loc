@@ -10,7 +10,7 @@
 system FileUpload {
   subdomain Media {
     context Docs has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         // The passive File leaf — its bytes live in the bound object store;
         // the row carries only the FileRef reference.

@@ -1,7 +1,8 @@
 // What a read gate refuses does not reach the same caller through the event
 // stream, checked on the generated code of `realtime-gate.ddd`: an agent and a
 // clerk each stream `/api/realtime/events`; the events of a gated aggregate and
-// of a gated workflow reach the agent only, an ungated one reaches both.
+// of a gated workflow reach the agent only, an ungated one reaches both.  The
+// completion notice of a folded projection is under the same rule.
 //
 //   node realtime-gate.mjs     (from test/behavioral, after `npm ci`)
 //
@@ -41,7 +42,7 @@ const claimsOf = (role) =>
   Buffer.from(JSON.stringify({ id: "00000000-0000-4000-8000-0000000000a1", role })).toString("base64");
 
 /** A browser signed in with `role`: the frames it has read, by event type. */
-async function browser(app, role) {
+async function browser(app, role, onNotice) {
   const abort = new AbortController();
   const res = await app.fetch(
     new Request("http://x/api/realtime/events", {
@@ -64,6 +65,10 @@ async function browser(app, role) {
         seen[l.slice(7)] = (seen[l.slice(7)] ?? 0) + 1;
       }
       state.seen = seen;
+      if (onNotice && seen["OrderBoard.updated"] && state.rowAtNotice === undefined) {
+        state.rowAtNotice = null;
+        state.rowAtNotice = await onNotice();
+      }
     }
   })();
   return {
@@ -98,26 +103,61 @@ async function run(mod) {
       if (r.status >= 300) throw new Error(`POST ${path} → ${r.status} ${t}`);
       return t ? JSON.parse(t) : null;
     };
-    const agent = await browser(booted.app, "agent");
+    const agent = await browser(booted.app, "agent", async () => {
+      const r = await booted.app.fetch(
+        new Request("http://x/api/order-board", { headers: { "x-dev-claims": claimsOf("agent") } }),
+      );
+      return r.ok ? (await r.json()).items[0]?.placed : r.status;
+    });
     const clerk = await browser(booted.app, "clerk");
     browsers.push(agent, clerk);
     const order = await post("/api/orders", { code: "O-1" });
     await post(`/api/orders/${order.id}/place`);
     await post("/api/workflows/review", { orderId: order.id });
+    // Started by a command (before the order is placed again), then moved on by
+    // the event: two notices.
+    await post("/api/workflows/shipment", { orderId: order.id });
+    await post(`/api/orders/${order.id}/place`);
     const note = await post("/api/notes", { text: "hi" });
     await post(`/api/notes/${note.id}/touch`);
+    await post("/api/workflows/followup", { noteId: note.id });
     for (let i = 0; i < 200 && !(clerk.state.seen.NoteTouched && agent.state.seen.OrderReviewed); i += 1)
       await sleep(20);
     await sleep(200);
     check(
       "a caller the gate admits receives the gated events",
-      agent.state.status === 200 && agent.state.seen.OrderPlaced === 1 && agent.state.seen.OrderReviewed === 1,
+      agent.state.status === 200 && agent.state.seen.OrderPlaced === 2 && agent.state.seen.OrderReviewed === 1,
       { agent: agent.state },
     );
     check(
       "a caller the gate refuses receives none of them",
       clerk.state.status === 200 && !clerk.state.seen.OrderPlaced && !clerk.state.seen.OrderReviewed,
       { clerk: clerk.state },
+    );
+    check(
+      "the notice of a gated fold reaches the admitted caller only",
+      agent.state.seen["OrderBoard.updated"] === 2 && !clerk.state.seen["OrderBoard.updated"],
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
+      "the notice of an ungated fold reaches both",
+      agent.state.seen["NoteBoard.updated"] === 1 && clerk.state.seen["NoteBoard.updated"] === 1,
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
+      "a gated workflow's notice reaches the admitted caller only, from the start and the event",
+      agent.state.seen["Shipment.updated"] === 2 && !clerk.state.seen["Shipment.updated"],
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
+      "an ungated workflow's notice reaches both",
+      agent.state.seen["Followup.updated"] === 1 && clerk.state.seen["Followup.updated"] === 1,
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
+      "a notice arrives after the row it names is readable",
+      agent.state.rowAtNotice >= 1,
+      { agent: agent.state },
     );
     check(
       "an ungated event reaches both",

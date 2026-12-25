@@ -32,9 +32,9 @@ import {
   defaultInitForJs,
   escapeJsFamilyText,
   hookFnName,
-  hookVarName,
   jsRichTranslateCall,
   lowerFirstName,
+  queryLocal,
   referencesIdent,
   renderJsMatch,
   renderJsNavigate,
@@ -51,6 +51,13 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import {
+  admitsBothAbsences,
+  isJson,
+  readsCell,
+  readsEmptyCell,
+  startsEmpty,
+} from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
@@ -58,6 +65,12 @@ import { renderReactDataGridChild } from "./data-grid-child.js";
  *  by the cross-target conformance test
  *  (`walker-target-contract.test.ts`) that exercises the contract
  *  shared with `heexTarget`. */
+/** A conditional arm stands in expression position, where a child's
+ *  `{footer}` would read as an object literal: a fragment holds it. */
+function asExpression(rendered: string): string {
+  return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
+}
+
 export const tsxTarget: LiveWalkerTarget = {
   framework: "react",
   axes: requireFrontendAxes("react"),
@@ -231,20 +244,20 @@ export const tsxTarget: LiveWalkerTarget = {
     return renderReactDataGridChild(spec, ctx);
   },
 
-  /** `<LoomRefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
+  /** `<RefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
    *  — the pack's `IdValue` becomes its children, i.e. the fallback. */
   renderRefLabelWrap(spec, ctx) {
-    addImport(ctx, "../lib/ref-label", "LoomRefLabel");
+    addImport(ctx, "../lib/ref-label", "RefLabel");
     return {
-      open: `<LoomRefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
-      close: "</LoomRefLabel>",
+      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
+      close: "</RefLabel>",
     };
   },
 
   // --- API binding seam ---------------------------------------------------
 
   /** Turn a detected api call into React-Query naming + import.
-   *  `Customer.create` → `{ varName: "customerCreate", hookName:
+   *  `Customer.create` → `{ varName: "__createCustomer__0", hookName:
    *  "useCreateCustomer", importFrom: "../api/customer", argsRendered: [] }`.
    *  Mirrors the formula at
    *  `walker/api-hooks.ts:60-103` pre-extraction. */
@@ -257,7 +270,7 @@ export const tsxTarget: LiveWalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
         argsRendered: detected.args.map(renderArg),
       };
@@ -287,7 +300,7 @@ export const tsxTarget: LiveWalkerTarget = {
     const aggregate = detected.aggregateName;
     const op = detected.operation;
     return {
-      varName: hookVarName(aggregate, op),
+      varName: queryLocal(aggregate, op),
       hookName: hookFnName(aggregate, op),
       importFrom: `../api/${lowerFirstName(upperFirstName(aggregate))}`,
       argsRendered: detected.args.map(renderArg),
@@ -308,7 +321,7 @@ export const tsxTarget: LiveWalkerTarget = {
    *  call site).  Kept in the signature for cross-target shape
    *  symmetry with HEEx. */
   renderApiCall(call: ApiCallSite, _renderedArgs: string): string {
-    return call.varName ?? hookVarName(call.aggregateName, call.operation);
+    return call.varName ?? queryLocal(call.aggregateName, call.operation);
   },
 
   /** Hoist one `const <var> = useXxx(args);` line per unique hook
@@ -328,7 +341,7 @@ export const tsxTarget: LiveWalkerTarget = {
     const seen = new Set<string>();
     const lines: string[] = [];
     for (const u of uses) {
-      const varName = u.varName ?? hookVarName(u.aggregateName, u.operation);
+      const varName = u.varName ?? queryLocal(u.aggregateName, u.operation);
       if (seen.has(varName)) continue;
       seen.add(varName);
       const hookName = u.hookName ?? hookFnName(u.aggregateName, u.operation);
@@ -360,7 +373,10 @@ export const tsxTarget: LiveWalkerTarget = {
     elseArm: string | undefined,
     depth: number,
   ): string {
-    const inner = tsxTarget.renderMatch(arms, elseArm);
+    const inner = tsxTarget.renderMatch(
+      arms.map((a) => ({ ...a, value: asExpression(a.value) })),
+      elseArm === undefined ? undefined : asExpression(elseArm),
+    );
     return depth === 0 ? inner : `{${inner}}`;
   },
 
@@ -443,7 +459,32 @@ export const tsxTarget: LiveWalkerTarget = {
    *  `TypeError` on every record without one — invisible here until #2749 made
    *  the generated `build` script type-check the pages it bundles.
    *  Non-optional receivers fall through to the walker's verbatim emit. */
-  renderMemberRead: optionalChainedMemberRead,
+  /** A cell with no value to start from reads as nothing until it is set, so a
+   *  read off it is null-safe like one off an optional.  The `!` keeps the
+   *  field's declared type, which the model reads it as. */
+  renderMemberRead(spec) {
+    const chained = optionalChainedMemberRead(spec);
+    if (!readsEmptyCell(spec.receiverExpr, spec.ctx)) return chained;
+    const hop = spec.receiverExpr?.kind === "ref" ? "?." : ".";
+    const read = chained ?? `${spec.receiver}${hop}${spec.member}`;
+    return spec.memberType?.kind === "optional" ? read : `${read}!`;
+  },
+
+  /** An empty cell is `undefined`, a cleared one `null`, and a component's
+   *  optional prop either: `!= null` is false for both. */
+  exprNullTest(left, right, e, ctx) {
+    return admitsBothAbsences(e.left, ctx) || admitsBothAbsences(e.right, ctx)
+      ? `(${left} ${e.op} ${right})`
+      : null;
+  },
+
+  /** The callee declares the value; the model hands it a cell that may be
+   *  empty still, or cleared (`null`) where the callee admits only `undefined`. */
+  renderArgument(value, e, ctx) {
+    if (e.kind !== "ref" || !e.type || !readsCell(e, ctx)) return value;
+    if (e.type.kind === "optional" && !isJson(e.type.inner)) return `${value} ?? undefined`;
+    return startsEmpty(e.type) ? `${value}!` : value;
+  },
 
   // --- Type-default seam --------------------------------------------------
 
@@ -486,6 +527,10 @@ export const tsxTarget: LiveWalkerTarget = {
     return `{${jsExpr}}`;
   },
 
+  renderJsonText(jsExpr: string): string {
+    return `JSON.stringify(${jsExpr} ?? undefined)`;
+  },
+
   /** A rich-text sentence: the runtime's escaped HTML as inner HTML. */
   renderRichText(spec): string {
     return `<span dangerouslySetInnerHTML={{ __html: ${jsRichTranslateCall(spec)} }} />`;
@@ -500,7 +545,8 @@ export const tsxTarget: LiveWalkerTarget = {
    *  component's `return ( … )` parens; nested child positions need
    *  the JSX brace wrap.  Verbatim lift of the walk()-ternary case. */
   renderConditionalChild(cond: string, thenS: string, elseS: string, depth: number): string {
-    const inner = `${cond} ? (\n${"  ".repeat(depth + 1)}${thenS}\n${"  ".repeat(depth)}) : (\n${"  ".repeat(depth + 1)}${elseS}\n${"  ".repeat(depth)})`;
+    const [yes, no] = [asExpression(thenS), asExpression(elseS)];
+    const inner = `${cond} ? (\n${"  ".repeat(depth + 1)}${yes}\n${"  ".repeat(depth)}) : (\n${"  ".repeat(depth + 1)}${no}\n${"  ".repeat(depth)})`;
     return depth === 0 ? inner : `{${inner}}`;
   },
 

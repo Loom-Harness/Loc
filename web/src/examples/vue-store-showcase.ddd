@@ -20,7 +20,7 @@ system VueStoreShowcase {
 
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
       }
     }
@@ -30,8 +30,6 @@ system VueStoreShowcase {
 
   ui WebApp {
     framework: vue
-    api Sales: SalesApi
-
     // Shared client-side state container.  In-memory (no persist:/sync:).
     store Cart {
       state {
@@ -119,7 +117,7 @@ system VueStoreShowcase {
     platform: web
     design: vuetify
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp
     port: 3001
   }
 }

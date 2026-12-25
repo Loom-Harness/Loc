@@ -9,7 +9,7 @@
 system EmbFilter {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         isDeleted: bool
         // soft-delete capability — every read hides a deleted order.

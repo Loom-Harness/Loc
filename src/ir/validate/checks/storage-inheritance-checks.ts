@@ -7,10 +7,9 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { carriesFieldMask, partDerivedNestedMaskReads } from "../../enrich/mask-taint.js";
-import { type GatheredSource, gatheredRead } from "../../plan/gathered-read.js";
-import { maskedProjectionSourceReads } from "../../plan/projection-mask-reads.js";
+import { carriesFieldMask, partDerivedNestedMaskReads } from "../../enrich/mask-members.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { layoutOrigin } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
@@ -174,9 +173,6 @@ export function validateFieldMask(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
   backendPlatforms: Set<string>,
-  /** Every context of the system, to resolve a source a projection reads
-   *  from a sibling context. */
-  contexts: readonly BoundedContextIR[] = [ctx],
 ): void {
   const anyBackend = backendPlatforms.size > 0;
   for (const agg of ctx.aggregates) {
@@ -188,10 +184,13 @@ export function validateFieldMask(
       ...agg.parts.map((p) => ({ name: p.name, fields: p.fields })),
     ];
     const masked = owners.flatMap((o) =>
-      o.fields.filter((f) => f.maskUnless).map((f) => ({ owner: o.name, f })),
+      o.fields.flatMap((f) => {
+        const mask = fieldMask(f);
+        return mask ? [{ owner: o.name, f, mask }] : [];
+      }),
     );
-    for (const { owner, f } of masked) {
-      const offending = firstNonGateRef(f.maskUnless!, GATE_ALLOWED_REFS);
+    for (const { owner, f, mask } of masked) {
+      const offending = firstNonGateRef(mask, GATE_ALLOWED_REFS);
       if (offending !== null) {
         diags.push({
           severity: "error",
@@ -233,120 +232,5 @@ export function validateFieldMask(
       source: `${ctx.name}/${agg.name}`,
       origin: agg.origin,
     });
-  }
-  // A query-time projection's `from` source is not mask-redacted, so a masked
-  // aggregate, of this context or a sibling, is a source only when the
-  // projection reads no masked member (`maskedProjectionSourceReads`) and no
-  // contained part is masked.  A JOINED aggregate's root masks are the
-  // producer's read contract (`producerReadContract`): each use of a masked
-  // field is null for a caller the mask refuses, and a frozen target refuses
-  // the join (`loom.target-frozen-unsupported`).  A mask on a joined
-  // aggregate's contained part has no join-level redaction, so that join is
-  // refused like a source.
-  for (const proj of ctx.projections) {
-    const read = gatheredRead(proj, ctx, { contexts });
-    // A `from` source may carry a mask when the projection reads none of the
-    // masked members; any read of one would serve it unredacted.
-    const src = read.find((r) => r.role === "from" && carriesFieldMask(r.aggregate));
-    const srcReads =
-      src && proj.query ? maskedProjectionSourceReads(proj.query, src.aggregate) : [];
-    if (src && (srcReads.length > 0 || partCarriesMask(src))) {
-      diags.push({
-        severity: "error",
-        code: "loom.field-mask-projection-source",
-        message:
-          srcReads.length > 0
-            ? diagMessage("loom.field-mask-projection-source", {
-                name: proj.name,
-                src: src.aggregate.name,
-                fields: srcReads.join("', '"),
-              })
-            : diagMessage("loom.field-mask-projection-source#part", {
-                name: proj.name,
-                src: src.aggregate.name,
-                via: "sources from",
-              }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
-      });
-      continue;
-    }
-    const joined = read.find(
-      (r) => r.role === "join" && carriesFieldMask(r.aggregate) && partCarriesMask(r),
-    );
-    if (joined) {
-      diags.push({
-        severity: "error",
-        code: "loom.field-mask-projection-source",
-        message: diagMessage("loom.field-mask-projection-source#part", {
-          name: proj.name,
-          src: joined.aggregate.name,
-          via: "joins",
-        }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
-      });
-    }
-  }
-}
-
-/** True when a contained part of the source's aggregate carries a mask. */
-function partCarriesMask(s: GatheredSource): boolean {
-  return (s.aggregate.parts ?? []).some((part) => carriesFieldMask({ fields: part.fields }));
-}
-
-// Per-operation audit-record emission (`operation … audited`) and audited
-// LIFECYCLE actions (`audited create` / `destroy`) ship on every backend — an
-// audited public route / command handler / service method appends a
-// who/what/when + before/after snapshot to the audit sink in the operation's
-// save transaction (the create/destroy handlers stage before:null/after=wire
-// and before=wire/after:null).  A context no backend deployable hosts has no
-// audit runtime, so an `audited` action there would silently record nothing —
-// an error, not a silent no-op.  (This gates the per-operation `audited` flag
-// only; the `with audit` capability macro emits stamping rules via
-// `contextStamps`, a separate concern.)
-
-export function validateAuditedOperationSupport(
-  ctx: BoundedContextIR,
-  diags: LoomDiagnostic[],
-  backendPlatforms: Set<string>,
-): void {
-  if (backendPlatforms.size > 0) return;
-  const push = (
-    agg: BoundedContextIR["aggregates"][number],
-    kind: "operation" | "lifecycle action",
-    names: string[],
-  ): void => {
-    diags.push({
-      severity: "error",
-      code: "loom.audited-backend-unsupported",
-      message: diagMessage("loom.audited-backend-unsupported", {
-        name: agg.name,
-        kind,
-        names: names.join(", "),
-      }),
-      source: `${ctx.name}/${agg.name}`,
-      origin: agg.origin,
-    });
-  };
-  for (const agg of ctx.aggregates) {
-    const auditedOps = agg.operations.filter((o) => o.audited);
-    if (auditedOps.length > 0) {
-      push(
-        agg,
-        "operation",
-        auditedOps.map((o) => o.name),
-      );
-    }
-    const auditedLifecycle = [...(agg.creates ?? []), ...(agg.destroys ?? [])].filter(
-      (o) => o.audited,
-    );
-    if (auditedLifecycle.length > 0) {
-      push(
-        agg,
-        "lifecycle action",
-        auditedLifecycle.map((o) => o.name || "<create>"),
-      );
-    }
   }
 }

@@ -10,7 +10,7 @@
 system WorkflowTwoHandlesContainment {
   subdomain Shop {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         name: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }
@@ -65,33 +65,33 @@ system WorkflowTwoHandlesContainment {
   }
 
   test e2e "two handles on one row keep their own child graph and version" against d {
-    let c = api.carts.create({ name: "c" })
-    api.carts.addLine(c, { sku: "S1", qty: 2 })
+    let c = CartsApi.createCart(name: "c")
+    CartsApi.addLineCart(id: c.id, sku: "S1", qty: 2)
 
     // A child insert through the second handle lands once.
-    api.carts.addViaSecond({ c: c.id, sku: "S2" })
-    let added = api.carts.getById(c)
+    CartsApi.addViaSecond(c: c.id, sku: "S2")
+    let added = CartsApi.getCartById(id: c.id)
     expect(added.lines.length).toBe(2)
 
     // A child delete through the second handle removes exactly one row.
-    api.carts.dropViaSecond({ c: c.id, sku: "S1" })
-    let dropped = api.carts.getById(c)
+    CartsApi.dropViaSecond(c: c.id, sku: "S1")
+    let dropped = CartsApi.getCartById(id: c.id)
     expect(dropped.lines.length).toBe(1)
     expect(dropped.lines.first().sku).toBe("S2")
 
     // Two handles both adding: stale second save → 409, neither line persists.
-    expect(api.carts.addTwice({ c: c.id })).toThrow(409)
-    let after = api.carts.getById(c)
+    expect(CartsApi.addTwice(c: c.id)).toThrow(409)
+    let after = CartsApi.getCartById(id: c.id)
     expect(after.lines.length).toBe(1)
 
     // The rest of the crud surface, so every derived route has a caller.
-    api.carts.drop(c, { sku: "S2" })
-    api.carts.update(c, { name: "renamed" })
-    let all = api.carts.all()
+    CartsApi.dropCart(id: c.id, sku: "S2")
+    CartsApi.updateCart(id: c.id, name: "renamed")
+    let all = CartsApi.listCarts()
     expect(all.total).toBe(1)
     expect(all.items.first().name).toBe("renamed")
-    api.carts.destroy(c)
-    let gone = api.carts.all()
+    CartsApi.destroyCart(id: c.id)
+    let gone = CartsApi.listCarts()
     expect(gone.total).toBe(0)
   }
 }

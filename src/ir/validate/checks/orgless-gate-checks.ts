@@ -1,24 +1,24 @@
-// Gates on org-less data (docs/tenancy.md → "An event's org and shared data").
+// Gates on tenant-less data (docs/tenancy.md → "An event's tenant and shared data").
 //
-// A shared aggregate (one not tenant-owned) is read by every org, so no org frames a request
+// A shared aggregate (one not tenant-owned) is read by every tenant, so no tenant frames a request
 // on it: a gate there may read the token's `permissions` (and the caller's
-// identity), but `currentUser.role` — the caller's role IN an org, read from
-// their membership — and `organizationContext` name an org the shared row
-// does not belong to.  Either would admit or refuse a caller by whichever org
+// identity), but `currentUser.role` — the caller's role IN a tenant, read from
+// their membership — and `currentTenant` name a tenant the shared row
+// does not belong to.  Either would admit or refuse a caller by whichever tenant
 // the request happened to arrive in.  The registry is exempt: each of its rows
-// is an org, and the role there is the caller's role in that row's org.
+// is a tenant, and the role there is the caller's role in that row's tenant.
 //
-// A create of the registry founds an org, so no org exists yet to operate in,
+// A create of the registry founds a tenant, so no tenant exists yet to operate in,
 // and where a membership aggregate makes `currentUser.role` the caller's role
-// in an org, none exists to hold a role in: its own gate reads the token only.
+// in a tenant, none exists to hold a role in: its own gate reads the token only.
 //
-// The same holds for the other rows that can have no org:
+// The same holds for the other rows that can have no tenant:
 //   - the instances of a workflow some `create` entry starts from a tenant-less
 //     frame (a timer tick or a shared event, `tenantlessBodies`): its
-//     header read gate covers instances that belong to no org;
-//   - the dead letters, once a durable channel carries an org-less event or a
+//     header read gate covers instances that belong to no tenant;
+//   - the dead letters, once a durable channel carries a tenant-less event or a
 //     tenant-less reaction exists anywhere in the system: a delivery parked
-//     there belongs to no org, and the `DeadLetter` gates read every parked
+//     there belongs to no tenant, and the `DeadLetter` gates read every parked
 //     row.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -29,21 +29,21 @@ import { membershipRole } from "../../plan/membership-role.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { isCurrentTenantRead } from "../../util/current-tenant.js";
 import { callerGates, lifecycleGates } from "../../util/op-gates.js";
-import { isOrgContextRead } from "../../util/org-context.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** What an org-less gate may not read. */
-type OrgRead = "currentUser.role" | "organizationContext.org";
+/** What a tenant-less gate may not read. */
+type OrgRead = "currentUser.role" | "currentTenant";
 
-/** The first org-scoped read in `e`, if any. */
+/** The first tenant-scoped read in `e`, if any. */
 function orgRead(e: ExprIR | undefined): OrgRead | undefined {
   let hit: OrgRead | undefined;
   walkExprDeep(e, (x) => {
     if (hit) return;
-    if (isOrgContextRead(x)) hit = "organizationContext.org";
+    if (isCurrentTenantRead(x)) hit = "currentTenant";
     else if (
       x.kind === "member" &&
       x.member === PRINCIPAL_ROLE &&
@@ -66,14 +66,16 @@ function gatesOf(
     ...callerGates(agg).map((g) => ({ site: g.source, expr: g.expr })),
     ...mine(ctx.policyReadGates).map((g) => ({ site: g.source, expr: g.gate })),
     ...mine(ctx.policyWriteGates).map((g) => ({ site: g.source, expr: g.gate })),
-    ...mine(ctx.policyReadLevels).map((g) => ({ site: g.source, expr: g.where })),
-    ...mine(ctx.policyWriteLevels).map((g) => ({ site: g.source, expr: g.where })),
+    ...[...mine(ctx.policyReadLevels), ...mine(ctx.policyWriteLevels)].flatMap((g) => [
+      { site: g.source, expr: g.when },
+      { site: g.source, expr: g.where },
+    ]),
     ...mine(ctx.policyRowRules).map((g) => ({ site: g.source, expr: g.where })),
   ];
 }
 
-/** True when a parked delivery can belong to no org: a durable channel
- *  carries an org-less event, or a reaction runs tenant-less (a tick or a
+/** True when a parked delivery can belong to no tenant: a durable channel
+ *  carries a tenant-less event, or a reaction runs tenant-less (a tick or a
  *  shared event) and parks what it sends. */
 function orglessDeadLetters(sys: SystemIR): boolean {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
@@ -104,8 +106,8 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
           seen.add(site);
           diags.push({
             severity: "error",
-            code: "loom.tenancy-orgless-gate",
-            message: diagMessage("loom.tenancy-orgless-gate", { name: agg.name, site, read }),
+            code: "loom.tenancy-tenantless-gate",
+            message: diagMessage("loom.tenancy-tenantless-gate", { name: agg.name, site, read }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,
           });
@@ -122,12 +124,12 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
         for (const create of creates) {
           const read = lifecycleGates(create)
             .map((g) => orgRead(g.expr))
-            .find((r) => r === "organizationContext.org" || (r !== undefined && membered));
+            .find((r) => r === "currentTenant" || (r !== undefined && membered));
           if (!read) continue;
           diags.push({
             severity: "error",
-            code: "loom.tenancy-orgless-gate",
-            message: diagMessage("loom.tenancy-orgless-gate#registry-create", {
+            code: "loom.tenancy-tenantless-gate",
+            message: diagMessage("loom.tenancy-tenantless-gate#registry-create", {
               registry: registry.name,
               create: create.name,
               read,
@@ -145,8 +147,8 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
         if (!read) continue;
         diags.push({
           severity: "error",
-          code: "loom.tenancy-orgless-gate",
-          message: diagMessage("loom.tenancy-orgless-gate#workflow", { name: wf.name, read }),
+          code: "loom.tenancy-tenantless-gate",
+          message: diagMessage("loom.tenancy-tenantless-gate#workflow", { name: wf.name, read }),
           source: `${ctx.name}/${wf.name}`,
           origin: wf.origin,
         });
@@ -173,8 +175,8 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
         if (!read) continue;
         diags.push({
           severity: "error",
-          code: "loom.tenancy-orgless-gate",
-          message: diagMessage("loom.tenancy-orgless-gate#dead-letter", { site, read }),
+          code: "loom.tenancy-tenantless-gate",
+          message: diagMessage("loom.tenancy-tenantless-gate#dead-letter", { site, read }),
           source: `${ctx.name}/${DEAD_LETTER}`,
         });
       }

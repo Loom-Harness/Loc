@@ -62,6 +62,24 @@ export function mountsFileRoutes(src) {
   return /:\s*File(\?|\[\])?\s*(\/\/|$|\n)/m.test(src) && /kind:\s*objectStore/.test(src);
 }
 
+/** The cases whose `File` column the stored-file probe
+ *  (`__fileRoundTripProbe`) writes and reads back.  A `test e2e` cannot upload,
+ *  so without a row here a fixture's `File` is only ever absent. */
+const FILE_ROUND_TRIPS = {
+  "file-ref-persisted": {
+    collection: "/api/attachments",
+    projection: "/api/projections/attachment_files",
+    label: "title",
+    field: "doc",
+  },
+};
+
+/** The file probes a case gets: none (`false`), those of the bare /files pair
+ *  (`true`), or those and the stored-file probe on the routes named. */
+export function fileProbesOf(c) {
+  return mountsFileRoutes(c.source) && (FILE_ROUND_TRIPS[c.name] ?? true);
+}
+
 /** Per-(platform, case) behavioural skips: a corpus feature or shared system that
  *  GENERATES and COMPILES on a backend but whose RUNTIME behaviour has a known,
  *  tracked gap there.  Honest and documented (not a silent drop) — the case still
@@ -113,7 +131,7 @@ export const BEHAVIOURAL_SKIP = {
     // green on elixir — no elixir skips remain. (B11: `T or <primitive>` union return
     // now mints a valid PascalCase module alias; openapi-emit.ts.)
     // (B9: single `contains`
-    // arms the `__put_assoc_parts/1` helper on an `assign` mutation + the helper
+    // arms the `put_assoc_parts/1` helper on an `assign` mutation + the helper
     // handles a single `has_one` struct; context-emit.ts. B10: parent-table
     // migrations ordered FK-topologically so a cross-aggregate reference target
     // is created first; migrations-emit.ts.)
@@ -148,6 +166,10 @@ export const ADAPTER_ONLY_CASES = {
     // writes its own join-table SQL.
     "exists-ref-membership":
       "#7770 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
+    // EF's configuration of the list does not compile (#8099); Dapper stores
+    // it in the root row's `jsonb[]` column and passes.
+    "embedded-values":
+      "#8099 — EF does not compile a value-object list on an embedded aggregate; the Dapper adapter passes it",
   },
 };
 
@@ -201,12 +223,18 @@ function baseReads({ passes = [], pins = {} } = {}) {
  *  each to `__authzLadder`; the authz gate census reads the same map.  A
  *  `"//"` key is the ladder's comment and is not part of the spec. */
 export const AUTHZ_LADDERS = Object.fromEntries(
-  corpusSidecars().flatMap(([id, side]) => {
+  [...corpusSidecars(), ...broadCases()].flatMap(([id, side]) => {
     if (side.authzLadder === undefined) return [];
     const { "//": _comment, ...ladder } = side.authzLadder;
     return [[id, ladder]];
   }),
 );
+
+/** `[name, entry]` for every `corpus.json` case, which carries its own ladder
+ *  as `authzLadder`. */
+function broadCases() {
+  return JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")).cases.map((c) => [c.name, c]);
+}
 
 /** `[id, parsed sidecar]` for every corpus fixture, sorted by id. */
 function corpusSidecars() {

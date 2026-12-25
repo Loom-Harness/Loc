@@ -22,7 +22,7 @@ function handlerModel(handlerParam: string, criterionParam: string, ret = "Thing
 system S {
   subdomain Core {
     context Shop has handlers {
-      aggregate Thing has crud { name: string  rank: int }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string  rank: int }
       criterion Ranked(${criterionParam}: int) of Thing = rank == ${criterionParam}
       queryHandler ListRanked(${handlerParam}: int): ${ret} {
         let r = Thing.all(Ranked(${handlerParam}))

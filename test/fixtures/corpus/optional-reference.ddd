@@ -33,12 +33,12 @@
 system Freight {
   subdomain Ops {
     context Booking has handlers {
-      aggregate Location has crud {
+      aggregate Location is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
 
-      aggregate Cargo has crud {
+      aggregate Cargo is optimisticallyConcurrent, has crud {
         code: string
         // The whole point of the fixture.
         lastKnownLocation: Location id?
@@ -59,40 +59,40 @@ system Freight {
   }
 
   test e2e "an optional reference round-trips as null, and as a set id" against d {
-    let hamburg = api.locations.create({ name: "Hamburg" })
+    let hamburg = BookingApi.createLocation(name: "Hamburg")
 
     // Created with the optional reference OMITTED — the state the unguarded
     // link rendered as the text "null".
-    let c = api.cargos.create({ code: "ABC-1", origin: hamburg.id })
-    let read = api.cargos.getById(c)
+    let c = BookingApi.createCargo(code: "ABC-1", origin: hamburg.id)
+    let read = BookingApi.getCargoById(id: c.id)
     expect(read.code).toBe("ABC-1")
     expect(read.lastKnownLocation).toBe(null)
     expect(read.origin).toBe(hamburg.id)
 
     // …and the same field carries a real id once it is known.
-    api.cargos.update(c, { code: "ABC-1", lastKnownLocation: hamburg.id, origin: hamburg.id })
-    let moved = api.cargos.getById(c)
+    BookingApi.updateCargo(id: c.id, code: "ABC-1", lastKnownLocation: hamburg.id, origin: hamburg.id)
+    let moved = BookingApi.getCargoById(id: c.id)
     expect(moved.lastKnownLocation).toBe(hamburg.id)
 
-    let listed = api.cargos.all()
+    let listed = BookingApi.listCargos()
     expect(listed.total).toBe(1)
 
     // The REFERENCED aggregate's own CRUD surface — the routes the emitted
     // reference link points AT, so the link's destination is proved to exist
     // rather than assumed.
-    let place = api.locations.getById(hamburg)
+    let place = BookingApi.getLocationById(id: hamburg.id)
     expect(place.name).toBe("Hamburg")
-    api.locations.update(hamburg, { name: "Hamburg Hafen" })
-    expect(api.locations.getById(hamburg).name).toBe("Hamburg Hafen")
-    expect(api.locations.all().total).toBe(1)
+    BookingApi.updateLocation(id: hamburg.id, name: "Hamburg Hafen")
+    expect(BookingApi.getLocationById(id: hamburg.id).name).toBe("Hamburg Hafen")
+    expect(BookingApi.listLocations().total).toBe(1)
 
-    api.cargos.destroy(c)
-    expect(api.cargos.getById(c)).toThrow(404)
+    BookingApi.destroyCargo(id: c.id)
+    expect(BookingApi.getCargoById(id: c.id)).toThrow(404)
 
     // Destroying the referenced row last: the reference column is nullable, so
     // this is the one order in which both destroys can succeed.
-    api.locations.destroy(hamburg)
-    expect(api.locations.getById(hamburg)).toThrow(404)
+    BookingApi.destroyLocation(id: hamburg.id)
+    expect(BookingApi.getLocationById(id: hamburg.id)).toThrow(404)
   }
 }
 

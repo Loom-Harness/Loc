@@ -1,0 +1,139 @@
+// Closing a tenant (docs/tenancy.md → "Closing a tenant"), the arms a `test e2e`
+// block cannot drive: the tenant switch header, the live stream, the log line and
+// the counter of a dropped delivery, and the state of its outbox row.
+//
+//   - `Org` is the registry, `softDeletable`: `close` soft-deletes the row.  It
+//     raises `OrgClosing` (a tenant event, dropped: its tenant is closed when it is
+//     delivered) and `OrgClosed` (a shared event, delivered: it carries no tenant).
+//   - `kim`'s home tenant is `A2` and she is a member of `A1` too.  `sam` holds the
+//     `staff` claim, so he may switch into any tenant, with a reason.
+//   - `A1` and `A2` are partners, so `tell` may raise an event in the other tenant.
+system ClosedOrg {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
+
+  subdomain Core {
+    tenancy using Org { 
+      membership using Member(manage: membersManage, profileReaders: MemberProfileReader)
+      partnership using Partner(manage: orgsLink)
+    }
+    sensitivity { pii }
+    permissions { membersManage  orgsLink }
+    context People has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
+        name: string
+        create(name: string) { name := name }
+        operation close() {
+          isDeleted := true
+          deletedAt := now()
+          emit OrgClosing { org: this.id }
+          emit OrgClosed { org: this.id }
+        }
+      }
+      event OrgClosing is tenantOwned { org: Org id }
+      published event OrgClosed { org: Org id }
+      channel Closings { carries: OrgClosed  delivery: broadcast  retention: ephemeral }
+
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Partner is tenantOwned, optimisticallyConcurrent { }
+      event AccountTold is tenantOwned { label: string }
+      event AccountSettled is tenantOwned { account: Account id }
+      workflow settling {
+        account: Account id
+        create(e: AccountSettled) by e.account { send ChargeAccount { id: e.account, n: 7 } }
+      }
+      // Every way a table names its tenant: a column, a document, a part of a part,
+      // a reference list, a value list, and rows that refer to each other.  `changeAudited` adds the audit store.
+      aggregate Folder is tenantOwned, optimisticallyConcurrent has crud { title: string  parent: Folder id? }
+      aggregate Shelf is tenantOwned, optimisticallyConcurrent has crud { pinned: Page id[] }
+      aggregate Page is tenantOwned, changeAudited, optimisticallyConcurrent has crud {
+        folder: Folder id
+        tags: Tag[]
+        contains lines: Line[]
+        entity Line { text: string  contains notes: Remark[] }
+        entity Remark { text: string }
+        operation addLine(text: string) { lines += Line { text: text, notes: [Remark { text: text }] } }
+      }
+      valueObject Tag { name: string }
+      aggregate Draft is tenantOwned, optimisticallyConcurrent has crud { body: string  scan: File? }
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
+        label: string
+        total: int provenanced = 0
+        // Lineage written by a handler of the api's, and, through `settle`, by one
+        // a workflow sends to.
+        operation charge(n: int) { total := total + n }
+        operation settle() { emit AccountSettled { account: this.id } }
+        operation tell(to: Org id) {
+          with currentTenant = to { emit AccountTold { label: this.label } }
+        }
+      }
+      // Shared data: `tenantId` here is an ordinary field, and `scan` may hold a
+      // file a tenant uploaded.
+      aggregate Notice is optimisticallyConcurrent has crud { org: string  scan: File? }
+      aggregate Listing is optimisticallyConcurrent has crud { tenantId: string }
+
+      workflow notify {
+        org: Org id
+        create(e: OrgClosing) by e.org {
+          send CreateNotice { org: "dropped" }
+        }
+      }
+      projection ClosedOrgs keyed by org {
+        org: Org id
+        times: int
+        on(e: OrgClosed) { times := times + 1 }
+      }
+
+      seed default raw {
+        Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1", isDeleted: false }
+        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", isDeleted: false }
+        Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1", isDeleted: false }
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000002", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "admin", name: "Kim", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a4", tenantId: "a0000000-0000-4000-8000-000000000002", user: "kim", role: "admin", name: "Kim", status: "active" }
+        Partner { id: "00000000-0000-4000-8000-0000000000b1", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
+        Partner { id: "00000000-0000-4000-8000-0000000000b2", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId != ""
+        allow on Org when currentUser.staff == true
+        read AccessRecord requires currentUser.role == admin
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  storage disk { type: localDisk }
+  resource uploads { for: People, kind: objectStore, use: disk }
+  resource state { for: People, kind: state, use: primary, shape: { Draft: document } }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state, uploads]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Partner { plural: Partners }
+  term Folder { plural: Folders }
+  term Shelf { plural: Shelves }
+  term Page { plural: Pages }
+  term Draft { plural: Drafts }
+  term Account { plural: Accounts }
+  term Listing { plural: Listings }
+  term Notice { plural: Notices }
+  term settling { plural: settlings }
+  term notify { plural: notifies }
+  term ClosedOrgs { plural: ClosedOrgses }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

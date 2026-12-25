@@ -9,14 +9,14 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isPrincipalIdTarget } from "../../../util/principal.js";
-import type { AggregateIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { AggregateIR, DeclaredSystemIR, TypeIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
 // `X id` validation for deployables that render a React ui.
 //
 // The React form generator renders an `X id` form field as a `<Select>`
-// populated by `useAll<X>()` with the target aggregate's `display`-marked
+// populated by `use<X>List()` with the target aggregate's `display`-marked
 // field as the option label.  Two preconditions must hold for the form
 // to be usable:
 //
@@ -25,7 +25,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //      with a placeholder explaining the gap, but the user only sees
 //      that at render time).
 //   2. The target aggregate is mounted by this deployable's targeted
-//      backend (otherwise `useAll<X>()` is not importable and the API
+//      backend (otherwise `use<X>List()` is not importable and the API
 //      can't fetch the list).
 //
 // We check both up-front per deployable rendering a React ui.  Backends-only
@@ -33,7 +33,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // just a string/uuid and doesn't depend on a display label.
 // ---------------------------------------------------------------------------
 
-export function validateReactIdReferences(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // Build an aggregate registry across the whole system so we can
   // look up display fields regardless of which module declares the
   // target aggregate.
@@ -131,7 +131,7 @@ function checkIdReference(
   }
   const target = inner.targetName;
   // 0. `User id` naming the PRINCIPAL is not a picker target at all.
-  //    `auditable` stamps `createdBy`/`updatedBy: User id` from the request
+  //    `timestamped` / `attributed` stamps `createdBy`/`updatedBy: User id` from the request
   //    principal, which has no `aggregate User` declaration and no rows to
   //    populate a `<Select>` from — the field is a MANAGED, read-only
   //    stamped identity, excluded from every create/update input by
@@ -156,7 +156,7 @@ function checkIdReference(
     return;
   }
   // 2. Target aggregate must be mounted by this deployable's modules
-  //    so `useAll<Target>()` is importable + the backend can serve
+  //    so `use<Target>List()` is importable + the backend can serve
   //    the list.
   if (!mounted.has(target)) {
     diags.push({

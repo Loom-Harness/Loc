@@ -136,6 +136,27 @@ export function resolveMarkers(
   return { text: out, used: [...seen.values()] };
 }
 
+/** `text` with each marker replaced by what `change` makes of its symbol and
+ *  the offset it stands at. */
+export function mapMarkers(
+  text: string,
+  change: (sym: ImportSymbol, at: number) => string,
+): string {
+  return text.replace(
+    MARKER_RE,
+    (_m, lang: string, mod: string, name: string, alias: string, at: number) =>
+      change(decode(lang, mod, name, alias), at),
+  );
+}
+
+/** `text` with everything outside its markers passed through `change`. */
+export function mapUnmarked(text: string, change: (plain: string) => string): string {
+  return text
+    .split(new RegExp(`(${OPEN}[^${CLOSE}]*${CLOSE})`))
+    .map((part, i) => (i % 2 === 1 ? part : change(part)))
+    .join("");
+}
+
 /** Spell every marker without deriving imports — for a fragment of a module
  *  that is matched against the finalized text (source-map fragments). */
 export function spellMarkers(text: string): string {
@@ -157,4 +178,12 @@ export function assertNoMarkers(path: string, content: string): void {
       `${path}:${line}: unresolved import marker — the module was emitted without its finalizer (M-T9.84)`,
     );
   }
+}
+
+/** Whether `text` reads the parameter or local `name` as plain text: a member
+ *  of that name is no read of it, and neither is a marker's module.  It decides
+ *  whether an emitted function declares a parameter, and how it spells one it
+ *  does not read; it never decides an import, which follows from `ref`. */
+export function readsLocalName(text: string, name: string): boolean {
+  return new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(mapMarkers(text, () => " "));
 }

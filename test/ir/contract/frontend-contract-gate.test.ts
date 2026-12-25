@@ -10,6 +10,7 @@ import { dddSourceOf } from "../../_helpers/ddd-corpus.js";
 import { surfaceViolations } from "../../_helpers/frontend-contract-surface.js";
 import { toLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 type Json = Record<string, unknown>;
 
@@ -22,7 +23,7 @@ async function load(file: string): Promise<EnrichedLoomModel> {
 /** The gate's verdict on `file`'s contract after `seed` edits its parsed bytes. */
 async function gate(file: string, seed: (c: Json) => void): Promise<string[]> {
   const model = await load(file);
-  const sys = model.systems[0]!;
+  const sys = theSystem(model);
   const contract = JSON.parse(JSON.stringify(buildFrontendContract(model, sys))) as Json;
   expect(surfaceViolations(model, sys, JSON.stringify(contract))).toEqual([]);
   seed(contract);
@@ -87,7 +88,7 @@ describe("Frontend Contract surface gate", () => {
       "wire.aggregates.Order: part 'GhostLine' is not one of its parts",
       "wire.valueObjects.Money: context 'Elsewhere' does not declare it",
       "wire.enums.OrderStatus: context 'Elsewhere' does not declare it",
-      "wire.records.GetProductByIdQuery: context 'Elsewhere' does not declare it",
+      "wire.records.GetProductById: context 'Elsewhere' does not declare it",
     ]);
   });
 

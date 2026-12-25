@@ -3,7 +3,7 @@
         subdomain M {
           context C has handlers {
             valueObject Cost { amount: decimal currency: string }
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
               sku: string
               price: Cost?
               derived display: string = sku

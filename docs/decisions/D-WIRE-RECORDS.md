@@ -1,5 +1,7 @@
 # D-WIRE-RECORDS — the declared contract records are the only wire source
 
+**Reference:** [ch 09 § The read record](../language-reference/09-payloads-and-unions.md#the-read-record)
+
 **Status:** PINNED. Supersedes D-WIRESHAPE-KEEP.
 
 **Rule.** What crosses the wire is what the context's contract records
@@ -17,14 +19,17 @@ declare:
 - **Value objects.** A value object has no record of its own; its declaration
   is its wire (`valueObjectWire`).
 - **Requests.** A create, operation, destroy or get-by-id request is its
-  declared `command` / `query` record. The scaffold splices one for every
-  concrete aggregate of an exposed context, whether its repository is
-  declared in source or added by enrichment (`requestTargets`,
-  `src/macros/stdlib/scaffold/_handlers-shared.ts`), because the deployable
-  serves both.
+  declared `command` / `query` record. `has handlers` writes one for every
+  concrete aggregate of its context (`requestTargets`,
+  `src/macros/stdlib/scaffold/_handlers-shared.ts`).
 - **The artefact.** The reference OpenAPI document
   (`contracts/<deployable>.openapi.json`, `src/system/openapi.ts`) renders the
   same records and is what `ddd diff` compares.
+
+The records are source: `has handlers` on the context writes them, or the author
+does. Nothing adds them to a context for being hosted. A context a deployable
+hosts that lacks a response record is refused
+(`loom.hosted-context-without-records`), and the quick fix adds `has handlers`.
 
 There is no second, derived wire shape: no helper computes an entity's wire
 from its members. `src/ir/enrich/wire-projection.ts` keeps the access
@@ -42,4 +47,4 @@ aggregate has a declared create record), at zero;
 `test/ir/contract/frontend-contract-census.test.ts` (the Frontend Contract
 names no derived-wire helper).
 
-**Enforced by:** `test/ir/contract/frontend-contract-census.test.ts`, `test/system/create-request-census.test.ts`
+**Enforced by:** `test/system/named-expansion-census.test.ts`, `test/language/validation/hosted-records.test.ts`, `test/ir/contract/frontend-contract-census.test.ts`, `test/system/create-request-census.test.ts`

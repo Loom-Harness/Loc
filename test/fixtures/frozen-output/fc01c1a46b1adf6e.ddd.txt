@@ -10,7 +10,7 @@
 system NullSafeFilters {
   subdomain Desk {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         memo: string?
         note: string?
@@ -56,35 +56,6 @@ system NullSafeFilters {
     dataSources: [ticketsState]
     serves: TicketsApi
     port: 4000
-  }
-
-  test e2e "a filter on an optional column answers what memory answers" against d {
-    let one = api.tickets.create({ title: "x", memo: "a", note: "a", priority: 1 })
-    let two = api.tickets.create({ title: "y", memo: null, note: null, priority: null })
-    api.tickets.create({ title: "z", memo: "b", note: null, priority: 9 })
-
-    // `memo != "a"`: the absent memo matches (plain SQL would answer 1).
-    expect(api.tickets.listMemoIsNot("a").length).toBe(2)
-    // `priority != 1`: the absent priority matches.
-    expect(api.tickets.listPriorityIsNot(1).length).toBe(2)
-    // `!(priority > 5)`: an ordering against an absent value is false, so its
-    // negation matches.
-    expect(api.tickets.listNotHigh().length).toBe(2)
-    // `!(title == "y" && memo == "a")`: every row — the second row's absent
-    // memo makes the conjunction false, not unknown.
-    expect(api.tickets.listNotTitledWithMemo("y", "a").length).toBe(3)
-    expect(api.tickets.listNotTitledWithMemo("x", "a").length).toBe(2)
-    // `!(priority > 5)` on the remaining rows: the absent one is not high.
-    let low = api.tickets.listNotHigh()
-    expect(low.length).toBe(2)
-
-    // Filling the absent value moves the row out of the negated read.
-    api.tickets.update(two, { title: "y", memo: "a", note: "a", priority: 1 })
-    expect(api.tickets.listMemoIsNot("a").length).toBe(1)
-    expect(api.tickets.getById(one).title).toBe("x")
-    expect(api.tickets.all().total).toBe(3)
-    api.tickets.destroy(one)
-    expect(api.tickets.getById(one)).toThrow(404)
   }
 }
 language Domain {

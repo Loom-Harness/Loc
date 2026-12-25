@@ -69,7 +69,10 @@ docker compose up --build
 ```
 
 Open <http://localhost:3001> for the generated React UI (the API is on
-<http://localhost:3000>, its surface at `/openapi.json`).  `--platform`
+<http://localhost:3000>).  The API's OpenAPI document is in
+`contracts/api.openapi.json`, and served at `/openapi.json` (the node backend
+asks for the scrape token there: `curl -H 'Authorization: Bearer
+dev-scrape-token' localhost:3000/openapi.json`).  `--platform`
 takes `node`, `dotnet`, `elixir`, `java` or `python`; `--template blank`
 starts from an empty system instead of the CRUD starter.  Behind a
 TLS-intercepting proxy, the generated Dockerfiles need its CA first &mdash;
@@ -98,7 +101,7 @@ system Acme {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -139,7 +142,7 @@ system Acme {
 
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
@@ -156,24 +159,24 @@ system Acme {
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp has pages(of: [SalesApi, CatalogApi]) { }
+  ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
     platform: web
     targets:  api
-    ui:       WebApp
+    ui: WebApp { SalesApi: api, CatalogApi: api }
     design:   shadcn       // or mantine, mui, chakra
     port:     3001
   }
 
   test e2e "create and confirm an order" against api {
-    let prod = api.products.create({ sku: "W-1", price: { amount: money("5.0"), currency: "USD" } })
-    let ord  = api.orders.create({ customerId: "c-1", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: "USD" } })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
+    let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
+    let ord  = SalesApi.createOrder(customerId: "c-1", status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
   }
 }
@@ -197,8 +200,9 @@ the second starts everything on ports 3000 / 8080 / 4000 / 3001.
 **Every REST route the backends serve is mounted under `/api`**, named by
 the aggregate's snake_cased plural — so it is
 `curl localhost:3000/api/orders` (and `/api/orders/{id}`), not
-`/orders`.  The full surface of a generated backend is always its own
-`GET /openapi.json`.
+`/orders`.  The full surface of a generated backend is its
+`contracts/<deployable>.openapi.json`, also served at `GET /openapi.json` (on
+node, [to the scrape token only](docs/observability.md)).
 
 ## CLI
 
@@ -365,7 +369,7 @@ The headline references:
 
 | Doc | Contents |
 | --- | --- |
-| [`language.md`](docs/language.md) | Formal language reference &mdash; declarations, types, expressions, statements, validation rules, e2e test syntax. |
+| [`language-reference/`](docs/language-reference/README.md) | The language reference &mdash; every construct, with the code it generates. |
 | [`page-metamodel.md`](docs/page-metamodel.md) | The `ui` / `page` / `component` / `scaffold` surface and the closed walker-stdlib primitive set. |
 | [`architecture.md`](docs/architecture.md) | System-level composition &mdash; `module`, `deployable`, `api`, `storage`, `ui` and how they wire together. |
 | [`generators.md`](docs/generators.md) | Per-platform feature matrix &mdash; what each backend emits, file-by-file. |

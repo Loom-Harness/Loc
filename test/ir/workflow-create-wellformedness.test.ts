@@ -62,3 +62,49 @@ describe("workflow create-declaration well-formedness", () => {
     expect(diags).toEqual([]);
   });
 });
+
+// An event parameter is a subscription only as the sole parameter of a `by`
+// create; every other shape would publish the event as a request body, or
+// subscribe to nothing.
+describe("event-typed workflow create parameter", () => {
+  const codes = async (members: string): Promise<string[]> => {
+    const { model } = await parseString(
+      `system S { subdomain M { context C {
+        aggregate Order { total: int }
+        event Placed { order: Order id }
+        workflow W { orderId: Order id
+          ${members} }
+      }}}`,
+      { validate: false },
+    );
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.code === "loom.workflow-create-event-param")
+      .map((d) => d.message);
+  };
+
+  it.each([
+    ["no `by`", "create(e: Placed) { let o = Order.get(e.order) }"],
+    ["a named create", "create start(e: Placed) { let o = Order.get(e.order) }"],
+    ["beside another parameter", "create(e: Placed, n: int) { let o = Order.get(e.order) }"],
+    ["an optional event", "create(e: Placed?) { let n = 1 }"],
+    ["a list of events", "create(es: Placed[]) { let n = 1 }"],
+  ])("refuses %s as a forgeable command body", async (_label, members) => {
+    const messages = await codes(members);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(".<field>");
+    expect(messages[0]).toContain("forge");
+  });
+
+  it("refuses `by` beside another parameter, which subscribes to nothing", async () => {
+    const messages = await codes(
+      "create(e: Placed, n: int) by e.order { let o = Order.get(e.order) }",
+    );
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("never runs");
+  });
+
+  it("accepts the event-started form, named or not", async () => {
+    expect(await codes("create(e: Placed) by e.order { let o = Order.get(e.order) }")).toEqual([]);
+    expect(await codes("create start(e: Placed) by e.order { let n = 1 }")).toEqual([]);
+  });
+});

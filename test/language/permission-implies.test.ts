@@ -7,7 +7,7 @@ const wrap = (perms: string) => `system S {
   user { id: string  permissions: string[] }
   subdomain M {
     permissions { ${perms} }
-    context C { aggregate A has crud { status: string } }
+    context C { aggregate A is optimisticallyConcurrent, has crud { status: string } }
   }
 }`;
 

@@ -1,0 +1,13 @@
+{
+  "title": "seed datasets run after those of the contexts their rows reference, whatever the declaration order",
+  "doc": "migrations",
+  "backends": "ALL",
+  "note": "the frozen backends keep the id-only column, so their declaration order never failed",
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Partner`, `Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

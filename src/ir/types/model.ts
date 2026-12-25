@@ -4,7 +4,7 @@ import type { LoomInterface, NeedIR, SubdomainIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { LanguageTermIR } from "./language.js";
 import type { AssociationIR, EntityPartIR } from "./members.js";
-import type { SystemIR } from "./system.js";
+import type { DeclaredSystemIR, SystemIR } from "./system.js";
 import type { RequirementIR, SolutionIR, TestCaseIR, TraceabilityIR } from "./traceability.js";
 import type { Sourced } from "./types.js";
 import type { ComponentIR } from "./ui.js";
@@ -14,7 +14,7 @@ export interface LoomModel {
    * Explicit `system` declarations.  Each one is a complete deployment
    * plan with modules + deployables.
    */
-  systems: SystemIR[];
+  systems: DeclaredSystemIR[];
   /**
    * Bounded contexts declared at the top level of the source file
    * (legacy single-deployable mode).  Empty when the source uses the
@@ -293,7 +293,7 @@ export type RawLoomModel = LoomModel & { readonly __phase?: "raw" };
 
 export type EnrichedLoomModel = Omit<LoomModel, "systems" | "contexts" | "rootValueObjects"> & {
   readonly __phase: "enriched";
-  systems: EnrichedSystemIR[];
+  systems: EnrichedDeclaredSystemIR[];
   contexts: EnrichedBoundedContextIR[];
   rootValueObjects: EnrichedValueObjectIR[];
   /** Always populated post-enrichment. */
@@ -370,8 +370,19 @@ export type EnrichedSubdomainIR = Omit<SubdomainIR, "contexts"> & {
   contexts: EnrichedBoundedContextIR[];
 };
 
-export type EnrichedSystemIR = Omit<SystemIR, "subdomains"> & {
+/** The enriched twin of {@link SystemIR}: one tenancy's view. */
+export type EnrichedSystemIR = EnrichedDeclaredSystemIR & Pick<SystemIR, "tenancy">;
+
+/** The enriched twin of {@link DeclaredSystemIR}. */
+export type EnrichedDeclaredSystemIR = Omit<DeclaredSystemIR, "subdomains"> & {
   subdomains: EnrichedSubdomainIR[];
+  /** The model's `language` dictionary, on the system because most derivations
+   *  hold a system and not its model (`inLanguageOf`, `src/util/naming.ts`). */
+  language: LanguageTermIR[];
+  /** The system as each of its tenancies sees it, each view enriched on its
+   *  own.  Set only when the system declares several tenancies; read it through
+   *  `tenancyViews` (`src/ir/util/tenancy-view.ts`). */
+  tenancyViews?: readonly EnrichedSystemIR[];
   /** Derived logical needs, one per `(context, required kind)` — the
    *  implicit "need" layer (RFC §3.3).  Populated by `enrichLoomModel`. */
   needs: NeedIR[];

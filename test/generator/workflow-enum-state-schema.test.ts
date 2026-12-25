@@ -46,7 +46,7 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
  *  enum, so it is the module the broken resolver aimed at. */
 const system = (framework: string | null, ownedByAggregate: boolean) => `system ClaimsSys {
   subdomain Claims {
-    context Claims {
+    context Claims has handlers {
       enum ClaimState { Filed, Approved }
       aggregate Agency has crud {
         name: string
@@ -140,7 +140,7 @@ describe("a workflow whose state field is an enum binds the schema it names", ()
   it("node seeds a fresh saga row with a real enum member, not an empty string", async () => {
     const files = await generateSystemFiles(system(null, false));
     const src = files.get("api/host/workflows.ts")!;
-    expect(src).toContain('?? { doc: __key, claimState: "Filed" }');
+    expect(src).toContain('?? { doc: key, claimState: "Filed" }');
     expect(src, "no empty-string default for an enum column").not.toContain('claimState: ""');
   });
 

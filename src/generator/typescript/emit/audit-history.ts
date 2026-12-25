@@ -10,166 +10,32 @@
 //      pure helpers the per-aggregate mappers call.  Shape-only: it carries no
 //      aggregate knowledge, so one copy serves every audited aggregate.
 //
-//   2. A per-aggregate `<agg>AuditEntry(row, currentUser)` mapper, emitted into
-//      the aggregate's route file (it needs the aggregate's field set and — the
-//      point of the exercise — its `mask unless` predicates, which render
-//      against the same `User` type the route file already imports).
+//   2. A per-aggregate serializer, `<agg>HistoryWire(row)` in the aggregate's
+//      `<agg>.history.wire.ts`: it knows which fields a change entry may cover.
 //
-// ── Why the mapper is per-aggregate and per-caller ─────────────────────────
-// An audit row's `before`/`after` snapshots are written server-side INSIDE the
-// command's transaction.  There is no caller there to mask against, so they
-// hold RAW values for every field the wire DTO had — including every
-// `mask unless` field.  The mapper is the only place a caller enters the
-// picture, so it is where masking has to happen.
-//
-// A masked field's change entry is DROPPED, never emitted-and-redacted.  A
-// redacted-but-present entry still discloses THAT the field changed, when, and
-// by whom; "the admin changed `salary` on the 3rd" is the leak, not just the
-// number.  Fail-closed on a null principal, exactly like `toWireMasked`.
+// The serializer asks nothing of its caller.  The rows are `AuditEntry` rows, shown
+// as recorded: who may read them is decided ahead of the read, by
+// `policy { read AuditEntry … }` (`auditTrailGate`), and a source field's
+// `mask unless` or `sensitive(…)` is not applied to them again.
 // ---------------------------------------------------------------------------
 
-import {
-  AUDIT_SENSITIVE_MARKER,
-  auditRowTenant,
-  auditSensitiveFields,
-} from "../../../ir/plan/audit-snapshot.js";
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
-import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
-import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
 import {
-  historyDiffFields,
-  historySource,
-  maskedHistoryFields,
-  unmaskedHistoryFields,
-} from "../../../ir/util/audit-history.js";
+  CAUSE_WORKED_IN,
+  type CopySource,
+  copiesOperatingTenant,
+  type PrincipalCopyEntry,
+} from "../../../ir/plan/principal-copy.js";
+import { genericInstanceName } from "../../../ir/stdlib/generics.js";
+import type { BoundedContextIR, EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
+import { historyDiffFields } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { authModule, NODE_MODULES, obsModule } from "../layout.js";
-import { renderTsExpr } from "../render-expr.js";
+import { aggregateModule, historyWireModule, NODE_MODULES } from "../layout.js";
+import { servedHistoryLines, servedParam } from "../read-record.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
-import { TT } from "../ts-symbols.js";
-import { HISTORY_ROWS_OF, historyTableOf } from "./history-tables.js";
-
-/** Name of the per-aggregate row → wire-entry mapper emitted into the route
- *  file. */
-export function historyMapperName(agg: EnrichedAggregateIR): string {
-  return `${lowerFirst(agg.name)}AuditEntry`;
-}
-
-/** The per-project `audit/actor.ts` module: `auditActor()`, the audit row's
- *  `actor` — the copy of the bound principal (`auth/principal-copy.ts`), or
- *  null when none is bound.  `auth` is false on a deployable with no auth,
- *  where there is never an actor. */
-export function renderAuditActorModule(
-  auth: boolean,
-  /** The tagged fields per audited aggregate (`auditSensitiveFields`); only
-   *  aggregates with one are listed. */
-  sensitive: ReadonlyMap<string, readonly string[]> = new Map(),
-): string {
-  const body = auth
-    ? [
-        "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-        "  return user == null ? null : principalCopy(user);",
-      ]
-    : ["  return null;"];
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    ...(auth
-      ? [
-          `import { principalCopy } from "${authModule("principal-copy")}";`,
-          `import { requestContext } from "${obsModule("als")}";`,
-          "",
-        ]
-      : []),
-    "/** The audit row's `actor`: the copy of the bound principal, or null when",
-    " *  no principal is bound. */",
-    "export function auditActor(): Record<string, unknown> | null {",
-    ...body,
-    "}",
-    "",
-    "/** The audit row's `operating_org`: the org the command ran in, or null. */",
-    "export function auditOperatingOrg(): string | null {",
-    ...(auth
-      ? [
-          "  const user = requestContext()?.currentUser as { operatingOrg?: string } | null | undefined;",
-          "  return user?.operatingOrg || null;",
-        ]
-      : ["  return null;"]),
-    "}",
-    ...(sensitive.size > 0 ? ["", ...renderAuditSnapshotsFn(sensitive)] : []),
-  );
-}
-
-/** `auditSnapshots(type, before, after)` — the audit row's two snapshots with
- *  every `sensitive(…)` value left out and the names of the changed ones kept
- *  under the marker (`src/ir/plan/audit-snapshot.ts`). */
-function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]>): string[] {
-  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
-  return [
-    "/** The `sensitive(…)` fields an audit snapshot never holds, per aggregate. */",
-    "const SENSITIVE: Record<string, readonly string[]> = {",
-    ...[...sensitive].map(([agg, fields]) => `  ${agg}: ${JSON.stringify(fields)},`),
-    "};",
-    "",
-    "/** The audit row's snapshots with the tagged values left out: only the",
-    " *  names of the tagged fields that changed are kept, in the after snapshot",
-    " *  (the before snapshot when there is no after). */",
-    "export function auditSnapshots(",
-    "  type: string,",
-    "  before: unknown,",
-    "  after: unknown,",
-    "): { before: unknown; after: unknown } {",
-    "  const tagged = SENSITIVE[type] ?? [];",
-    "  const read = (s: unknown) =>",
-    '    s !== null && typeof s === "object" ? (s as Record<string, unknown>) : null;',
-    "  const b = read(before);",
-    "  const a = read(after);",
-    "  const changed = tagged.filter(",
-    "    (k) => JSON.stringify(b?.[k] ?? null) !== JSON.stringify(a?.[k] ?? null),",
-    "  );",
-    "  const strip = (s: Record<string, unknown> | null, mark: boolean) => {",
-    "    if (s === null) return null;",
-    "    const out = { ...s };",
-    "    for (const k of tagged) delete out[k];",
-    `    if (mark) out[${marker}] = changed;`,
-    "    return out;",
-    "  };",
-    "  return { before: strip(b, a === null), after: strip(a, a !== null) };",
-    "}",
-  ];
-}
-
-/** The `tenantId` / `operatingOrg` members of one audit row insert for a row
- *  of `agg` bound to `subject` (`auditRowTenant`, ruling 249). */
-export function auditTenancyMembers(
-  agg: AggregateIR | undefined,
-  subject: string,
-  operatingOrg: string,
-): string[] {
-  const t = agg ? auditRowTenant(agg) : undefined;
-  const tenant =
-    t === undefined
-      ? "null"
-      : t.kind === "self"
-        ? `String(${subject}.id)`
-        : `(${subject}.${t.field} || ${operatingOrg}) ?? null`;
-  return [`tenantId: ${tenant},`, `operatingOrg: ${operatingOrg},`];
-}
-
-/** The `before` / `after` members of one audit row insert: the snapshots as
- *  they are, or — for an aggregate with a `sensitive(…)` field — through
- *  `auditSnapshots`, which leaves the tagged values out. */
-export function auditSnapshotMembers(
-  agg: Pick<AggregateIR, "name" | "fields">,
-  before: string,
-  after: string,
-  call = "auditSnapshots",
-): string[] {
-  if (auditSensitiveFields(agg).length === 0) return [`before: ${before},`, `after: ${after},`];
-  return [`...${call}(${JSON.stringify(agg.name)}, ${before}, ${after}),`];
-}
 
 /** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,
  *  the copy of the caller every record keeps (`src/ir/plan/principal-copy.ts`)
@@ -179,6 +45,8 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
     switch (s.kind) {
       case "member":
         return `user.${s.member} ?? null`;
+      case "home":
+        return "homeTenantOf(user)";
       case "systemId":
         return JSON.stringify(s.value);
       case "flag":
@@ -193,8 +61,43 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
   };
   const fields = (arm: "request" | "system", pad: string) =>
     copy.map((e) => `${pad}${e.field}: ${value(e[arm])},`);
+  const homes = copy.flatMap((e) => (e.request.kind === "home" ? [e.request.member] : []));
   return lines(
     "// Auto-generated.  Do not edit by hand.",
+    ...homes.flatMap((member) => [
+      "/** The home tenant of each principal whose tenant claim names the tenant it",
+      " *  works in, not the one its token belongs to. */",
+      "const homes = new WeakMap<object, unknown>();",
+      "",
+      "/** Give the principal of a new frame the home tenant of the person behind it. */",
+      "export function keepHomeTenant(principal: object, home: unknown): void {",
+      "  homes.set(principal, home ?? null);",
+      "}",
+      "",
+      "/** The tenant `user`'s token belongs to. */",
+      "export function homeTenantOf(user: Record<string, unknown>): unknown {",
+      `  return homes.has(user) ? homes.get(user) : (user.${member} ?? null);`,
+      "}",
+      "",
+    ]),
+    ...(copiesOperatingTenant(copy)
+      ? [
+          "/** The cause a system principal in tenant `from` keeps when it enters `tenant`:",
+          " *  only one who worked there.  Anyone else stays behind, as after a delivery",
+          " *  between two tenants. */",
+          "export function enteringCause(",
+          "  origin: { causedBy: string | null; cause?: Record<string, unknown> | null } | null,",
+          "  from: string | null,",
+          "  tenant: string,",
+          "): { causedBy: string | null; cause: Record<string, unknown> | null } {",
+          "  const cause = origin?.cause ?? null;",
+          `  const workedIn = ${CAUSE_WORKED_IN.map((f) => `cause?.${f}`).join(" ?? ")} ?? null;`,
+          "  if (from !== tenant && workedIn !== tenant) return { causedBy: null, cause: null };",
+          "  return { causedBy: origin?.causedBy ?? null, cause };",
+          "}",
+          "",
+        ]
+      : []),
     "/** The copy of a principal every record keeps: a fixed shape, no other",
     " *  claim, and no claim declared `sensitive`. */",
     "export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {",
@@ -213,7 +116,7 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
 /** The per-project `audit/history.ts` module: wire types, Zod response schemas
  *  and the pure helpers.  Emitted once whenever the deployable serves any
  *  history read. */
-export function renderAuditHistoryModule(): string {
+export function renderAuditHistoryModule(paged: boolean): string {
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     "//",
@@ -275,6 +178,21 @@ export function renderAuditHistoryModule(): string {
     "  })",
     '  .openapi("AuditEntry");',
     "",
+    ...(paged
+      ? [
+          "/** One page of an entity's history. */",
+          `export const ${HISTORY_PAGE_SCHEMA} = z`,
+          "  .object({",
+          "    items: z.array(AuditEntryResponse),",
+          "    page: z.number().int(),",
+          "    pageSize: z.number().int(),",
+          "    total: z.number().int(),",
+          "    totalPages: z.number().int(),",
+          "  })",
+          `  .openapi("${HISTORY_PAGE_SCHEMA}");`,
+          "",
+        ]
+      : []),
     "/** Read one key out of a snapshot.  A missing key and an explicit null are",
     " *  the same thing here — a `create` row has no `before` object at all, and",
     " *  its fields must read as null rather than crash. */",
@@ -296,173 +214,61 @@ export function renderAuditHistoryModule(): string {
   );
 }
 
-/** The per-aggregate `row → AuditEntry` mapper, with the masking pass folded
- *  in.  Unmasked diff fields run through one loop; each masked field gets its
- *  own predicate-guarded block, so a caller who fails the predicate sees no
- *  entry for it at all. */
-export function renderHistoryEntryMapper(
-  payloads: readonly PayloadIR[],
-  agg: EnrichedAggregateIR,
-): string {
-  return historyMapper(payloads, agg, {
-    head: `function ${historyMapperName(agg)}`,
-    returns: ": AuditEntry",
-    user: `import("${authModule("user-types")}").User`,
-    name: (n) => n,
-    result: (entry) => entry,
-  });
-}
+const history = (name: string) => tsNamed(NODE_MODULES.entityHistory, name);
 
-/** The same mapper as an exported serializer, for a serializer module
- *  (`<aggregate>.history.wire.ts`): it masks for its caller already, and marks
- *  the entry as such, so a route can answer it.  The text holds import markers
- *  for `finalizeTsModule`. */
-export function renderHistoryWire(
-  payloads: readonly PayloadIR[],
-  agg: EnrichedAggregateIR,
-): string {
-  const history = (n: string) => tsNamed(NODE_MODULES.entityHistory, n);
-  return historyMapper(payloads, agg, {
-    head: `export function ${historyWireName(agg)}`,
-    returns: "",
-    user: TT.User,
-    name: (n) => (/^[A-Z]/.test(n) ? refType(history(n)) : ref(history(n))),
-    result: (entry) => `${ref(tsNamed(NODE_MODULES.wire, "wire"))}(${entry})`,
-  });
-}
+/** The serializer of one entry, called by the readers. */
+export const historyWireRef = (agg: { name: string }): string =>
+  ref(tsNamed(historyWireModule(agg.name), historyWireName(agg)));
 
-/** `employeeHistoryWire`. */
+/** `orderHistoryWire`. */
 const historyWireName = (agg: { name: string }): string => `${lowerFirst(agg.name)}HistoryWire`;
 
-/** Where a mapper stands: how it is declared, how it spells what it imports,
- *  and what it does with the entry it built. */
-interface MapperForm {
-  readonly head: string;
-  readonly returns: string;
-  readonly user: string;
-  readonly name: (
-    n: "AuditHistoryRow" | "AuditFieldChange" | "auditSnapshotValue" | "auditValueChanged",
-  ) => string;
-  readonly result: (entry: string) => string;
-}
-
-function historyMapper(
-  payloads: readonly PayloadIR[],
-  agg: EnrichedAggregateIR,
-  form: MapperForm,
-): string {
-  const snapshotValue = form.name("auditSnapshotValue");
-  const valueChanged = form.name("auditValueChanged");
-  // A `sensitive(…)` field's value is never in the snapshots: its entry is
-  // the recorded name alone, with no values (`src/ir/plan/audit-snapshot.ts`).
-  const tagged = new Set(auditSensitiveFields(agg));
-  const unmasked = unmaskedHistoryFields(payloads, agg).filter((f) => !tagged.has(f.name));
-  const unmaskedTagged = unmaskedHistoryFields(payloads, agg).filter((f) => tagged.has(f.name));
-  const masked = maskedHistoryFields(payloads, agg);
-  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
-  const changedNamed = (name: string) => `__sensitiveChanged.includes(${JSON.stringify(name)})`;
-  const body: string[] = [
-    // The principal parameter exists only when there is a mask to apply.  A
-    // mask-free aggregate takes none — which also keeps the mapper off
-    // `auth/user-types`, a module that is emitted only under `auth: required`.
-    // (A `mask unless` predicate reads `currentUser`, so a masked aggregate
-    // always has auth and the module is always there.)  The type is referenced
-    // inline rather than via a top-level import, matching how the mask-aware
-    // response routes bind `__maskUser`.
-    masked.length > 0
-      ? `${form.head}(row: ${form.name("AuditHistoryRow")}, currentUser: ${form.user} | null)${form.returns} {`
-      : `${form.head}(row: ${form.name("AuditHistoryRow")})${form.returns} {`,
-    `  const changes: ${form.name("AuditFieldChange")}[] = [];`,
-    ...(tagged.size > 0
-      ? [
-          `  const __sensitiveChanged = ((${snapshotValue}(row.after, ${marker}) ?? ${snapshotValue}(row.before, ${marker}) ?? []) as string[]);`,
-        ]
-      : []),
-  ];
-  if (unmasked.length > 0) {
-    const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
-    body.push(
-      `  for (const key of [${keys}]) {`,
-      `    const before = ${snapshotValue}(row.before, key);`,
-      `    const after = ${snapshotValue}(row.after, key);`,
-      `    if (${valueChanged}(before, after)) changes.push({ field: key, before, after });`,
-      `  }`,
-    );
-  }
-  for (const f of unmaskedTagged) {
-    body.push(
-      `  if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
-    );
-  }
-  for (const f of masked) {
-    // `maskUnless` is a `currentUser`-only predicate — the SAME one
-    // `toWireMasked` applies on the entity read, so history can never disclose
-    // a field the entity read would have hidden.  Fail-closed on a null
-    // principal; the whole block is skipped rather than the value nulled.
-    const pred = renderTsExpr(f.maskUnless!, { thisName: "this", principalExpr: "currentUser" });
-    body.push(
-      `  // \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,
-      `  // A redacted-but-present entry would still disclose that it changed, when,`,
-      `  // and by whom, which is the disclosure the mask exists to prevent.`,
-      `  if (currentUser !== null && (${pred})) {`,
-      ...(tagged.has(f.name)
-        ? [
-            `    if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
-          ]
-        : [
-            `    const before = ${snapshotValue}(row.before, ${JSON.stringify(f.name)});`,
-            `    const after = ${snapshotValue}(row.after, ${JSON.stringify(f.name)});`,
-            `    if (${valueChanged}(before, after))`,
-            `      changes.push({ field: ${JSON.stringify(f.name)}, before, after });`,
-          ]),
-      `  }`,
-    );
-  }
-  const entry = lines(
-    "{",
-    `    auditId: row.auditId,`,
-    // The audit trail's `at` is a `datetime` on the WIRE, so it takes the same
-    // canonical RS-4 form every other wire datetime does — a bare
-    // `toISOString()` always pads the fraction to `.000`, which put node alone
-    // against the other four on this endpoint (.NET regex-trims, java's
-    // `Instant.toString()` and python's `iso()` omit a zero fraction) long after
-    // F2-W-05 was closed on the aggregate `toWire` path.
-    `    at: ${canonicalIsoExpr("row.at")},`,
-    `    action: row.action,`,
-    `    operationId: row.operationId,`,
-    `    actor: row.actor ?? null,`,
-    `    correlationId: row.correlationId,`,
-    `    changes,`,
+/** `<aggregate>.history.wire.ts`: `row → AuditEntry`, one change per field that
+ *  moved, marked as a value a route can answer. */
+export function renderHistoryWire(ctx: BoundedContextIR, agg: EnrichedAggregateIR): string {
+  // A recorded entry names the row it is of to the answer that holds it.
+  const served = servedHistoryLines(agg, ctx);
+  const row = refType(tsNamed(aggregateModule(agg.name), agg.name));
+  const snapshotValue = ref(history("auditSnapshotValue"));
+  const keys = historyDiffFields(ctx.payloads, agg).map((f) => JSON.stringify(f.name));
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    "",
+    `/** One entry of the history of a row of ${agg.name}, as recorded: who may read the trail is`,
+    " *  decided ahead of the read. */",
+    `export function ${historyWireName(agg)}(row: ${refType(history("AuditHistoryRow"))}${served.length > 0 ? `, current: ${row}${servedParam()}` : ""}) {`,
+    `  const changes: ${refType(history("AuditFieldChange"))}[] = [];`,
+    `  for (const key of [${keys.join(", ")}]) {`,
+    `    const before = ${snapshotValue}(row.before, key);`,
+    `    const after = ${snapshotValue}(row.after, key);`,
+    `    if (${ref(history("auditValueChanged"))}(before, after)) changes.push({ field: key, before, after });`,
     "  }",
+    ...served.map((l) => `  ${l}`),
+    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
+    "    auditId: row.auditId,",
+    // A `datetime` on the wire takes the canonical RS-4 form: a bare
+    // `toISOString()` always pads the fraction to `.000`.
+    `    at: ${canonicalIsoExpr("row.at")},`,
+    "    action: row.action,",
+    "    operationId: row.operationId,",
+    "    actor: row.actor ?? null,",
+    "    correlationId: row.correlationId,",
+    "    changes,",
+    "  });",
+    "}",
   );
-  body.push(`  return ${form.result(entry)};`, "}");
-  return lines(...body);
 }
 
-/** The history query, per persistence adapter.  Mirrors `historyInsertCall`'s
- *  drizzle/mikroorm split on the write side, so both adapters are covered in
- *  one place rather than one of them silently missing the read.
- *
- *  Ordered oldest-first: a timeline reads forwards, and `at` + the
- *  `(target_type, target_id)` index make it the natural scan order. */
-export function historySelectStatement(
-  context: string,
-  agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  /** The spellings of the drizzle schema namespace and the `and` / `eq`
-   *  operators in the importing module — the store read names them. */
-  refs: { schema: string; and: string; eq: string },
-): string[] {
-  const entries = historySource(agg) === "audit-entries";
-  const typed = entries ? ": AuditHistoryRow[]" : "";
-  // The routes module imports the names of the `audit_records` read by hand.
-  const [first, ...rest] = historyRowsExpr(context, agg, usingMikro, {
-    ...(entries ? refs : { and: "and", eq: "eq", schema: "schema" }),
-    db: "db",
-    id: "id",
-    rows: HISTORY_ROWS_OF.audit,
-  });
-  return [`const __rows${typed} = ${first}`, ...rest];
+/** The page of a history read, as the contract names it (`pagedReturn`). */
+export const HISTORY_PAGE_SCHEMA = genericInstanceName("paged", {
+  kind: "primitive",
+  name: "AuditEntry",
+});
+
+/** One page of a history read: the offset and size as the reader spells them. */
+export interface HistoryPageSpelling {
+  readonly limit: string;
+  readonly offset: string;
 }
 
 /** How a module that reads history rows spells what the read names. */
@@ -473,85 +279,49 @@ export interface HistoryReadSpelling {
   readonly db: string;
   /** The row's id, as text. */
   readonly id: string;
-  /** The MikroORM row-entity lookup (`auditRecordRowOf`). */
-  readonly rows: string;
+}
+
+/** A row's history is the `change` entries naming it in the context's built-in
+ *  `audit_entries` table.  Observers write them, and render on the drizzle save
+ *  only (`loom.observe-persistence-unsupported` refuses MikroORM), so the read
+ *  is drizzle's. */
+function historyScope(
+  agg: EnrichedAggregateIR,
+  { schema, and, eq, id }: HistoryReadSpelling,
+): { table: string; where: string } {
+  const table = `${schema}.auditEntries`;
+  return {
+    table,
+    where: `${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, ${id}))`,
+  };
+}
+
+/** How many entries one row's history holds, as an awaited expression. */
+export function historyCountExpr(agg: EnrichedAggregateIR, spelling: HistoryReadSpelling): string {
+  const { table, where } = historyScope(agg, spelling);
+  return `await ${spelling.db}.$count(${table}, ${where})`;
 }
 
 /** The read of one row's history as an expression over several lines, the last
- *  one closing the statement. */
+ *  one closing the statement: the entries as the rows the serializer diffs, an
+ *  entry's `commandId` being the operation id.  Entries of the same instant are
+ *  ordered by their id, a UUIDv7, so they keep the order one process wrote them
+ *  in, and no entry falls between two pages or shows on both.  With `page`, one
+ *  page of it. */
 export function historyRowsExpr(
-  context: string,
   agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  { schema, and, eq, db, id, rows }: HistoryReadSpelling,
+  spelling: HistoryReadSpelling,
+  page?: HistoryPageSpelling,
 ): string[] {
-  const type = JSON.stringify(agg.name);
-  // A change-audited aggregate's history: the `change` entries of the row in
-  // the context's built-in `audit_entries` table, as the rows the shared mapper
-  // diffs.  The entry's `commandId` is the operation id; the store keeps no
-  // correlation id.  Observers render on the drizzle save only
-  // (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
-  // drizzle's.
-  if (historySource(agg) === "audit-entries") {
-    const table = `${schema}.auditEntries`;
-    return [
-      "(",
-      `  await ${db}`,
-      `    .select()`,
-      `    .from(${table})`,
-      `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
-      `    .orderBy(${table}.at)`,
-      `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
-    ];
-  }
-  if (usingMikro) {
-    return [
-      `await ${db}.find(${rows}.${context}.${agg.name}, { targetType: ${type}, targetId: ${id} }, { orderBy: { at: "asc" } });`,
-    ];
-  }
-  const table = historyTableOf("audit", context, agg.name, schema);
+  const { table, where } = historyScope(agg, spelling);
   return [
-    `await ${db}`,
-    `  .select()`,
-    `  .from(${table})`,
-    `  .where(${and}(${eq}(${table}.targetType, ${type}), ${eq}(${table}.targetId, ${id})))`,
-    `  .orderBy(${table}.at);`,
+    "(",
+    `  await ${spelling.db}`,
+    `    .select()`,
+    `    .from(${table})`,
+    `    .where(${where})`,
+    `    .orderBy(${table}.at, ${table}.id)`,
+    ...(page ? [`    .limit(${page.limit})`, `    .offset(${page.offset})`] : []),
+    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: r.correlationId }));`,
   ];
-}
-
-/** The exported per-aggregate history reader in the aggregate's routes module
- *  (`read<Agg>History`), which the derived route and a `queryHandler` body
- *  both call. */
-export function historyReaderName(agg: { name: string }): string {
-  return `read${agg.name}History`;
-}
-
-/** The reader's call arguments — the principal only when the aggregate has a
- *  mask to apply. */
-export function historyReaderArgs(
-  payloads: readonly PayloadIR[],
-  agg: AggregateIR,
-  db: string,
-  repo: string,
-  id: string,
-  principal: string,
-): string {
-  const args = [db, repo, id];
-  if (maskedHistoryFields(payloads, agg).length > 0) args.push(principal);
-  return args.join(", ");
-}
-
-/** True when the route handler must bind the fail-closed `__histUser`
- *  principal — i.e. when there is at least one masked field to drop. */
-export function historyNeedsPrincipal(payloads: readonly PayloadIR[], agg: AggregateIR): boolean {
-  return maskedHistoryFields(payloads, agg).length > 0;
-}
-
-/** True when this aggregate's route file needs the history machinery.  Kept
- *  beside the emitters so the route builder and the file-map assembly agree. */
-export function aggregateServesHistoryRoute(
-  payloads: readonly PayloadIR[],
-  agg: EnrichedAggregateIR,
-): boolean {
-  return historyDiffFields(payloads, agg).length > 0;
 }

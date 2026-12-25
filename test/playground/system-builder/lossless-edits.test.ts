@@ -42,10 +42,10 @@ const prim = (name: PrimitiveName): TypeSpec => ({
 // clause, and a named invariant.
 const SRC = `system Shop {
 
-  context Sales {
+  context Sales has handlers {
 
     // ── Order — the sales root ──────────────────────────────
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       /* the customer that placed this order */
       customerId: Customer id
       // how much, in the order's currency
@@ -58,13 +58,19 @@ const SRC = `system Shop {
     }
 
     // Reads over the order book.
-    repository Orders for Order {
-      /* the whole book */
-    }
+    /* the whole book */
     // one customer's own orders
     criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
     criterion OrdersDrafts(forCustomer: Customer id) of Order = this.customerId == forCustomer
   }
+
+  api CatalogApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales)
+  ui WebApp {
+    component Lines() { body: Text { SalesApi.Order.all.isLoading } }
+    component Items() { body: Text { CatalogApi.Order.all.isLoading } }
+  }
+  ui Admin { component Lines() { body: Text { SalesApi.Order.all.isLoading } } }
 
   deployable api {
     platform: node
@@ -78,8 +84,8 @@ const SRC = `system Shop {
     platform: web
     design: mantine
     targets: api
-    // the compose binding carries per-param wiring the picker can't express
-    ui: WebApp { Catalog: api, Sales: api }
+    // each api the ui names, bound to its backend
+    ui: WebApp { CatalogApi: api, SalesApi: api }
     port: 3001
   }
 }`;
@@ -95,7 +101,7 @@ const COMMENTS = [
   "// one customer's own orders",
   "/* the whole book */",
   "// hosts the sales context",
-  "// the compose binding carries per-param wiring the picker can't express",
+  "// each api the ui names, bound to its backend",
 ];
 
 const expectCommentsIntact = (out: string | null): void => {
@@ -117,7 +123,10 @@ const expectHunk = (
 
 // A source the parser rejects — every mutator must refuse it rather than
 // splice at offsets the error-recovery parser invented.
-const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
+const BROKEN = SRC.replace(
+  "aggregate Order is optimisticallyConcurrent {",
+  "aggregate Order is optimisticallyConcurrent {{",
+);
 
 const fieldIndex = (name: string): number => {
   const order = contextMembersOf(parse(SRC)).find(
@@ -228,26 +237,29 @@ describe("builder lossless edits — fields", () => {
 });
 
 describe("builder lossless edits — deployable bindings", () => {
-  it("setDeployableUi retargets a compose binding without eating the block", () => {
+  it("setDeployableUi binds the apis the picked ui names", () => {
     const out = setDeployableUi(SRC, "web", "Admin");
     expectHunk(
       SRC,
       out,
-      ["    ui: WebApp { Catalog: api, Sales: api }"],
-      ["    ui: Admin { Catalog: api, Sales: api }"],
+      ["    ui: WebApp { CatalogApi: api, SalesApi: api }"],
+      ["    ui: Admin { SalesApi: api }"],
     );
     expectCommentsIntact(out);
   });
 
-  it("setDeployableUi refuses to clear a compose binding", () => {
-    // Silently downgrading `ui: W { … }` to the sugar form (or dropping it)
-    // would throw away param bindings the picker cannot re-enter.
-    expect(setDeployableUi(SRC, "web", null)).toBeNull();
+  it("setDeployableUi clears the whole clause", () => {
+    expectHunk(
+      SRC,
+      setDeployableUi(SRC, "web", null),
+      ["    ui: WebApp { CatalogApi: api, SalesApi: api }"],
+      [],
+    );
   });
 
-  it("setDeployableUi appends a sugar binding to a deployable that has none", () => {
+  it("setDeployableUi appends a binding to a deployable that has none", () => {
     const out = setDeployableUi(SRC, "api", "WebApp");
-    expectHunk(SRC, out, [], ["    ui: WebApp"]);
+    expectHunk(SRC, out, [], ["    ui: WebApp { CatalogApi: api, SalesApi: api }"]);
     expectCommentsIntact(out);
   });
 
@@ -277,8 +289,16 @@ describe("builder lossless edits — deployable bindings", () => {
     expectHunk(
       SRC,
       setDeployableTargets(SRC, "web", "other"),
-      ["    targets: api"],
-      ["    targets: other"],
+      [
+        "    targets: api",
+        "    // each api the ui names, bound to its backend",
+        "    ui: WebApp { CatalogApi: api, SalesApi: api }",
+      ],
+      [
+        "    targets: other",
+        "    // each api the ui names, bound to its backend",
+        "    ui: WebApp { CatalogApi: other, SalesApi: other }",
+      ],
     );
     expectHunk(SRC, setDeployableTargets(SRC, "web", null), ["    targets: api"], []);
     expectHunk(SRC, setDeployableTargets(SRC, "api", "web"), [], ["    targets: web"]);

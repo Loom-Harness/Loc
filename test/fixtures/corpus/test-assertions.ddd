@@ -28,8 +28,8 @@ system TestAssertions {
     context Selling has handlers {
       valueObject Price { amount: money  currency: string }
       error Closed { reason: string }
-      aggregate Customer has crud { name: string }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         status: string = "new"

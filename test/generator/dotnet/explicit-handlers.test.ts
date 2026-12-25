@@ -36,7 +36,7 @@ const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -61,7 +61,7 @@ describe(".NET — extern commandHandler / queryHandler", () => {
     // The body is called as `(request, ctx)`, the request built from the same
     // flat fields the Mediator record carries.
     expect(handler).toContain("new PlaceOrderRequest(command.Code)");
-    expect(handler).toContain("await _impl.Handle(__request, __ctx, cancellationToken);");
+    expect(handler).toContain("await _impl.Handle(request, context, cancellationToken);");
   });
 
   it("emits a scaffold-once [ExternHandler] impl that throws", async () => {
@@ -93,7 +93,7 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string, status: string) { }
@@ -103,10 +103,10 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales) {
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrderCommand
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }
@@ -129,7 +129,7 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
     expect(createH).toContain("Order.Create(code: command.Code, status: command.Status)");
     // Operation: id stays a path param, the op's params ride the record → command.<Field>.
     const setNoteH = fileEndingWith(files, "Application/Orders/Commands/SetNoteOrderHandler.cs");
-    expect(setNoteH).toContain("o.SetNote(command.Note)");
+    expect(setNoteH).toContain("order.SetNote(command.Note)");
     // getById: the path id is the record's one field; the handler returns the
     // ENTITY and the route projects to OrderResponse.  The derived by-id read
     // already holds `GetOrderByIdQuery : IQuery<OrderResponse?>`, so the routed
@@ -157,7 +157,7 @@ const PAGED_SRC = `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
         let r = Order.all(InRegion(rgn))
@@ -188,7 +188,7 @@ describe("dotnet — paged-run queryHandler over run(criterion)", () => {
   it("the aggregate controller does NOT auto-expose the synthesized find", async () => {
     const m = await generateSystemFiles(PAGED_SRC);
     const key = dotnetPaths(m, "Api/OrdersController.cs")[0];
-    if (key) expect(m.get(key)!).not.toContain("FindAllByInRegion");
+    if (key) expect(m.get(key)!).not.toContain("PageInRegion");
   });
 });
 

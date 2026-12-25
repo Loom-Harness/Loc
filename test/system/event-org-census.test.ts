@@ -1,17 +1,17 @@
-// Event-org census.
+// Event-tenant census.
 //
-// Whether an event carries an org is decided once, by `eventOrg`
+// Whether an event carries a tenant is decided once, by `eventOrg`
 // (`src/ir/util/tenant-stance.ts`, beside the aggregate stances): under
-// `tenancy by` an event carries an org when it carries `tenantOwned` (written,
+// `tenancy by` an event carries a tenant when it carries `tenantOwned` (written,
 // or applied by its context's `has multitenancy`).  The fold's tenant column,
 // the realtime room and the shared-context list each read it, so they never
 // disagree with the envelope.
 //
-// THE DETECTOR.  Every `<recv>.capabilities` property access in `src/` whose
-// receiver's STATIC TYPE is an `EventIR` (or a `Pick` of it), verified with the
-// real TypeScript checker, so an AGGREGATE's capabilities never count.  An
-// event's capabilities are read only by the fact itself (`eventOrg`): under
-// `tenancy by`, `tenantOwned` there is the event's org.
+// Outside `src/ir/`, `tsc` refuses the read: `EventIR` does not name the
+// member (`src/ir/types/lowered.ts`).  THE DETECTOR covers `src/ir/`, which can
+// still open the door: every `<recv>.capabilities` property access whose
+// receiver's STATIC TYPE is a `LoweredEventIR` (or a `Pick` of it), verified
+// with the real TypeScript checker, so an AGGREGATE's capabilities never count.
 
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,9 +27,9 @@ const SANCTIONED: Record<string, string> = {
 };
 
 interface Scan {
-  /** `.capabilities` accesses scanned in `src/`. */
+  /** `.capabilities` accesses scanned in `src/ir/`. */
   reads: number;
-  /** Accesses on an `EventIR` receiver outside SANCTIONED. */
+  /** Accesses on a `LoweredEventIR` receiver outside SANCTIONED. */
   sites: string[];
   /** Files calling `eventOrg(`. */
   consumers: Set<string>;
@@ -47,7 +47,7 @@ function scan(): Scan {
   for (const sf of program.getSourceFiles()) {
     if (sf.isDeclarationFile) continue;
     const rel = path.relative(repoRoot, sf.fileName).replaceAll(path.sep, "/");
-    if (!rel.startsWith("src/") || rel.startsWith("src/language/generated/")) continue;
+    if (!rel.startsWith("src/ir/")) continue;
     const visit = (node: ts.Node): void => {
       if (ts.isPropertyAccessExpression(node) && node.name.text === "capabilities") {
         out.reads++;
@@ -56,7 +56,7 @@ function scan(): Scan {
           undefined,
           ts.TypeFormatFlags.NoTruncation,
         );
-        if (/\bEventIR\b/.test(recv) && !(rel in SANCTIONED)) {
+        if (/\bLoweredEventIR\b/.test(recv) && !(rel in SANCTIONED)) {
           const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
           out.sites.push(`${rel}:${line} \`${node.getText(sf)}\``);
         }
@@ -76,9 +76,9 @@ function scan(): Scan {
   return out;
 }
 
-describe("event-org census — an event's org is decided by eventOrg", () => {
+describe("event-tenant census — an event's tenant is decided by eventOrg", () => {
   it("scans the `capabilities` reads", () => {
-    expectReach("`.capabilities` reads", scan().reads, 30);
+    expectReach("`.capabilities` reads", scan().reads, 15);
   });
 
   it("the fold verdict, the realtime rooms and the shared-context list read the fact", () => {

@@ -33,16 +33,16 @@ describe("a part's value-object collection — the part's child table", () => {
   it("node drizzle loads it per part row and replaces it under each part on save", async () => {
     const repo = await emitted(RELATIONAL, "node", "/ruleSet.repository.ts");
     expect(repo).toContain(
-      "const ruleConditionsRows = await tx.select().from(schema.ruleConditions).where(inArray(schema.ruleConditions.parentId, rulesRows.map((r) => r.id))).orderBy(schema.ruleConditions.ordinal);",
+      "const ruleConditionsRows = await tx.select().from(schema.ruleConditions).where(inArray(schema.ruleConditions.parentId, ruleRows.map((row) => row.id))).orderBy(schema.ruleConditions.ordinal);",
     );
-    expect(repo).toContain("conditions: ruleConditionsByPart.get(r.id) ?? []");
+    expect(repo).toContain("conditions: ruleConditionsByPart.get(row.id) ?? []");
     expect(repo).toContain(
-      "await tx.delete(schema.ruleConditions).where(eq(schema.ruleConditions.parentId, child.id));",
+      "await tx.delete(schema.ruleConditions).where(eq(schema.ruleConditions.parentId, rule.id));",
     );
     expect(repo).toContain(
-      "await tx.insert(schema.ruleConditions).values({ parentId: child.id as string, ordinal: i, attr: e.attr, min: e.min });",
+      "await tx.insert(schema.ruleConditions).values({ parentId: rule.id as string, ordinal: i, attr: e.attr, min: e.min });",
     );
     // The part row itself carries no `conditions` column.
-    expect(repo).not.toContain("conditions: child.conditions");
+    expect(repo).not.toContain("conditions: rule.conditions");
   });
 });

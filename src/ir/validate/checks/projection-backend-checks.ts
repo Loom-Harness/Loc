@@ -16,15 +16,17 @@ import { platformFamily } from "../../../language/validators/data/platform-rules
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import { polymorphicReadFor } from "../../enrich/read-scope.js";
 import { pagedReturn } from "../../stdlib/generics.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import {
   eventStreamReadStmt,
   pagedListIsSingleTable,
+  pagedRowReadIsPure,
   pagedRunBodyIsPure,
   pagedRunReadsList,
   pagedRunStmt,
+  returnedListReadIsPure,
 } from "../../util/paged-run.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import {
@@ -106,7 +108,7 @@ export function validateColumnlessProjectionSources(sys: SystemIR, diags: LoomDi
 //   node/mikroorm   `qb.where({ tenantId: … })`            not a property of OrderRow
 //   python          `OrderRow.tenant_id == …`              AttributeError / mypy
 //   elixir          `record.tenant_id`                     `mix compile` error
-//   dotnet/dapper   `WHERE tenant_id = @__cu_org`          Postgres 42703 at runtime
+//   dotnet/dapper   `WHERE tenant_id = @currentUserOrg`          Postgres 42703 at runtime
 //   dotnet/EF       — NOTHING —                            counts every tenant's rows
 //
 // The last row is why this is refused universally instead of being left to the
@@ -162,7 +164,7 @@ export function validateDocumentAggregationFilters(sys: SystemIR, diags: LoomDia
 const CROSS_CONTEXT_REPOSITORY_ARM_FAMILIES: ReadonlySet<string> = new Set(["java", "elixir"]);
 
 export function validateCrossContextRepositoryProjections(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
@@ -207,7 +209,10 @@ export function validateCrossContextRepositoryProjections(
 
 const NO_BASE_PROJECTION_READ_FAMILIES: ReadonlySet<string> = new Set(["dotnet", "java", "python"]);
 
-export function validateAbstractProjectionSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateAbstractProjectionSources(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const ctx of contexts) {
     for (const p of ctx.projections ?? []) {
@@ -277,7 +282,7 @@ export function validateAbstractProjectionSources(sys: SystemIR, diags: LoomDiag
 // An `extern` handler has no body to check.
 
 /** True when a frozen backend deployable of `sys` hosts context `name`. */
-function frozenHosts(sys: SystemIR, name: string): boolean {
+function frozenHosts(sys: DeclaredSystemIR, name: string): boolean {
   const backends = new Set(backendPlatformNames());
   return sys.deployables.some(
     (d) =>
@@ -287,7 +292,10 @@ function frozenHosts(sys: SystemIR, name: string): boolean {
   );
 }
 
-export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePagedQueryHandlerShape(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       for (const h of c.queryHandlers ?? []) {
@@ -295,6 +303,10 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
         // The event-stream read pages one row's stored events; its body is
         // checked with the read (`event-stream-checks.ts`).
         if (eventStreamReadStmt(h)) continue;
+        // A history read pages one row's trail (`let h = X.history(id)`).
+        if (pagedRowReadIsPure(h)) continue;
+        // A workflow's instances or a projection's rows (`let r = P.all()`).
+        if (returnedListReadIsPure(h)) continue;
         const run = pagedRunStmt(h);
         const runsNamedRead =
           !!run &&

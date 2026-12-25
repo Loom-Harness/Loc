@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Shop has handlers {
       error TooMany { }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         operation bumpFall(): Cart or TooMany {
           precondition total < 10

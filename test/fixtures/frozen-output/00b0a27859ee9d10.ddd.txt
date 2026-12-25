@@ -2,7 +2,7 @@ system DocSys {
   subdomain Cms {
     context Cms has handlers {
       enum Stage { Draft, Live }
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         viewCount: int
         stage: Stage
@@ -21,7 +21,7 @@ system DocSys {
         }
       }
       valueObject Ref { article: Article id  note: string }
-      aggregate Shelf has crud {
+      aggregate Shelf is optimisticallyConcurrent, has crud {
         name: string
         ref: Ref
         test "a sibling document create carries a real id" {

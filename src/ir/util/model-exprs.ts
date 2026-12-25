@@ -109,11 +109,13 @@ export const SITES = {
     "AggregateIR.inspectDerived",
     "AggregateIR.invariants",
     "AggregateIR.observers",
+    "AggregateIR.readObservers",
     "AggregateIR.operations",
     "AggregateIR.parts",
     "AggregateIR.savePreconditions",
     "AggregateIR.tenancyFloor",
     "AggregateIR.tests",
+    "AggregateIR.rowScopeSplit",
     "AggregateIR.writeScopeFilter",
     "ApplyIR.statements",
     "BackfillIntentIR.value",
@@ -123,6 +125,7 @@ export const SITES = {
     "BoundedContextIR.domainServices",
     "BoundedContextIR.events",
     "BoundedContextIR.payloads",
+    "BoundedContextIR.readObservers",
     "BoundedContextIR.policyReadGates",
     "BoundedContextIR.policyReadLevels",
     "BoundedContextIR.policyRowRules",
@@ -139,6 +142,7 @@ export const SITES = {
     "BoundedContextIR.valueObjects",
     "BoundedContextIR.workflows",
     "CommandHandlerIR.params",
+    "CommandHandlerIR.rateLimit",
     "CommandHandlerIR.returnValue",
     "CommandHandlerIR.statements",
     "ComponentIR.actions",
@@ -151,6 +155,7 @@ export const SITES = {
     "CreateInputFieldIR.field",
     "CreateIR.correlation",
     "CreateIR.params",
+    "CreateIR.rateLimit",
     "CreateIR.returnValue",
     "CreateIR.statements",
     "CriterionIR.body",
@@ -190,6 +195,7 @@ export const SITES = {
     "OnIR.correlation",
     "OnIR.statements",
     "OperationIR.params",
+    "OperationIR.rateLimit",
     "OperationIR.statements",
     "OperationIR.when",
     "PageIR.actions",
@@ -206,6 +212,8 @@ export const SITES = {
     "PolicyReadLevelIR.when",
     "PolicyReadLevelIR.where",
     "PolicyRowRuleIR.where",
+    "RowScopeSplit.read",
+    "RowScopeSplit.write",
     "PolicyShareGateIR.when",
     "PolicyWriteGateIR.gate",
     "PolicyWriteLevelIR.when",
@@ -226,12 +234,16 @@ export const SITES = {
     "ProjectionQueryIR.groupBy",
     "ObserverIR.body",
     "ObserverIR.guard",
+    "ReadObserverIR.body",
+    "ReadObserverIR.guard",
     "ProjectionQueryIR.joins",
     "ProjectionQueryIR.requires",
     "ProjectionQueryIR.selects",
     "QueryHandlerIR.params",
+    "QueryHandlerIR.rateLimit",
     "QueryHandlerIR.returnValue",
     "QueryHandlerIR.statements",
+    "RateLimitIR.key",
     "RepositoryIR.finds",
     "RepositoryIR.historyFind",
     "RetrievalIR.criterionRef",
@@ -258,9 +270,11 @@ export const SITES = {
     "UiIR.functions",
     "UiIR.notifications",
     "UiIR.pages",
+    "UiIR.readModelListeners",
     "UiIR.stores",
     "UiIR.subframes",
     "UiNotificationIR.toasts",
+    "UiReadModelListenerIR.toasts",
     "UserIR.fields",
     "ValueObjectIR.derived",
     "ValueObjectIR.fields",
@@ -289,6 +303,8 @@ export const SITES = {
    *    object the DECLARING context already exposes as `valueObjects`, which
    *    the walk visits there.  Walking it again would report each sibling VO's
    *    invariants and derived expressions once per consuming context.
+   *  - `EnrichedDeclaredSystemIR.tenancyViews` hold the contexts the enriched
+   *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there. */
   aliased: new Set<string>([
@@ -302,7 +318,8 @@ export const SITES = {
     "EnrichedLoomModel.rootValueObjects",
     "EnrichedLoomModel.systems",
     "EnrichedSubdomainIR.contexts",
-    "EnrichedSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.subdomains",
+    "EnrichedDeclaredSystemIR.tenancyViews",
   ]),
   inert: new Map<string, string>([]),
 } as const;
@@ -328,7 +345,7 @@ function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): 
     case "test":
       // `TestStmtIR` is `StmtIR` plus the assertion and identity arms, which
       // `walk.ts` has no walker for.  An assertion's expression is its own
-      // census site; a principal or org switch carries literals only.
+      // census site; a principal or tenant switch carries literals only.
       for (const s of body.stmts) {
         if (s.kind === "expect" || s.kind === "expect-throws") {
           walkExprDeep(s.expr, (e) => visit(e, "TestStmtIR.expr"));
@@ -352,7 +369,7 @@ const exprsOf =
 /** {@link forEachModelExpr} narrowed to one bounded context — every
  *  expression a context holds (aggregates, workflows, finds, handlers, …),
  *  deep.  For per-context facts such as "does this context read the operating
- *  scope" (`src/ir/util/org-context.ts`). */
+ *  scope" (`src/ir/util/current-tenant.ts`). */
 export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
   allContextBodies(ctx, exprsOf(visit));
 }

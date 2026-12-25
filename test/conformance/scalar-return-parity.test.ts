@@ -58,7 +58,7 @@ describe("scalar-return operations — 200-with-value across all five backends (
       /200: \{ description: "OK", content: \{ "application\/json": \{ schema: z\.string\(\) \} \} \},/,
     );
     expect(routes).not.toContain("schema: OrderResponse } } },\n      200"); // never the mistyped fallback
-    expect(routes).toContain("return httpCtx.json(__result as string, 200);");
+    expect(routes).toContain("return answer(c, result, 200);");
   });
 
   it(".NET declares [ProducesResponseType(typeof(string), 200)] and returns Ok(result)", async () => {

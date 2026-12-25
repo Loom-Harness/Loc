@@ -20,10 +20,10 @@ system Shop {
         currency: string
         invariant amount >= 0.0
       }
-      aggregate Clerk {
+      aggregate Clerk is optimisticallyConcurrent {
         name: string
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         status: string = "open"
         total: int = 0

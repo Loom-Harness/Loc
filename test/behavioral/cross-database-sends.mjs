@@ -7,9 +7,14 @@
 //
 //   replay      the same request retried with its `Idempotency-Key` answers
 //               the same bill and Billing holds ONE bill                  → the claim + the stored result
-//   effect-key  the stored key is `<request key>:Billing.OpenBill:0`      → `effectKeyOf` + `sendEffectStep`
+//   revived     the body computes on the money amount a send answered,
+//               first run and replay alike                                → `resultRevival`
+//   effect-key  the stored key is `<base>:Billing.OpenBill:0`            → `effectKeyOf` + `sendEffectStep`
 //   unkeyed     a request without the header opens a bill every time      → a fresh base per execution
 //   apart       the bill is written in Billing's database only            → `databaseHandle(<target database>)`
+//   store       `sendOnce`, called by itself: a key runs its send once and
+//               then answers what it stored, a send that throws stores nothing,
+//               and a send with no result replays as none
 //
 //   node cross-database-sends.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -26,6 +31,7 @@ import { applyMigrationsStmt, databasesOfDeployable, MIGRATOR_IMPORT } from "./e
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
+const out = (p) => import(pathToFileURL(join(REPO, "out", p)).href);
 
 function entrySource(dir, [main, ledger]) {
   return `
@@ -35,6 +41,8 @@ import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
 import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+
+import { sendOnce } from ${J(join(dir, "platform/send-once.ts"))};
 
 export async function run() {
   const mainPg = new PGlite();
@@ -67,10 +75,26 @@ export async function run() {
       first.status < 300 && again.status < 300 && firstBody === againBody && (await bills("R1")) === 1,
       { first: [first.status, firstBody], again: [again.status, againBody], bills: await bills("R1") });
 
+    // revived
+    const price = (headers) =>
+      app.fetch(new Request("http://x/api/workflows/price_twice", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ ref: "P1", cost: "1.25" }),
+      }));
+    const pk = { "idempotency-key": "retry-2" };
+    const priced = await price(pk);
+    const pricedBody = await priced.text();
+    const repriced = await price(pk);
+    const repricedBody = await repriced.text();
+    check("revived: a body computes on the money amount a send answered, first run and replay alike",
+      priced.status === 200 && repriced.status === 200 && pricedBody === repricedBody,
+      { first: [priced.status, pricedBody], again: [repriced.status, repricedBody] });
+
     // effect-key
     const keys = (await ledgerPg.query("select key from shop.__send_result")).rows.map((r) => r.key);
-    check("effect-key: the stored key is <request key>:Billing.OpenBill:0",
-      keys.includes("retry-1:Billing.OpenBill:0"), { keys });
+    check("effect-key: the stored key is <base>:Billing.OpenBill:0",
+      keys.length > 0 && keys.some((k) => /^request-key:[0-9a-f]{64}:Billing\\.OpenBill:0$/.test(k)), { keys });
 
     // unkeyed
     await open({ ref: "U1", amt: 1 });
@@ -82,6 +106,27 @@ export async function run() {
     const inMain = await mainPg.query("select 1 from information_schema.tables where table_schema = 'billing' and table_name = 'bills'");
     check("apart: the bill is written in Billing's database only", inMain.rows.length === 0 && (await bills("R1")) === 1,
       { billsTableInMain: inMain.rows.length });
+
+    // store
+    const ledgerDb = drizzle(ledgerPg, { schema });
+    const ran = [];
+    const open1 = (ref, answer) => async (tx) => {
+      ran.push(ref);
+      await tx.execute("insert into billing.bills select * from jsonb_populate_record((select b from billing.bills b limit 1), '{\\"id\\": \\"" + ref + "\\"}')");
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+    const [S1, S2] = ["d0000000-0000-4000-8000-000000000001", "d0000000-0000-4000-8000-000000000002"];
+    const held = async (id) => (await ledgerPg.query("select id from billing.bills where id = $1", [id])).rows.length;
+    const answers = [await sendOnce(ledgerDb, "s1", open1(S1, { n: 1 })), await sendOnce(ledgerDb, "s1", open1("never", { n: 2 }))];
+    check("store: a key runs its send once, then answers what it stored",
+      JSON.stringify(answers) === '[{"ran":true,"result":{"n":1}},{"ran":false,"result":{"n":1}}]' && ran.length === 1 && (await held(S1)) === 1, { answers, ran });
+    const refused = await sendOnce(ledgerDb, "s2", open1(S2, new Error("no"))).catch((e) => e.message);
+    const afterwards = [await held(S2), await sendOnce(ledgerDb, "s2", async () => "ok")];
+    check("store: a send that throws keeps neither its rows nor its key",
+      refused === "no" && afterwards[0] === 0 && afterwards[1].ran && afterwards[1].result === "ok", { refused, afterwards });
+    const none = [await sendOnce(ledgerDb, "s3", async () => undefined), await sendOnce(ledgerDb, "s3", async () => "never")];
+    check("store: a send with no result replays as none", none[0].ran && !none[1].ran && none[1].result === undefined, none);
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -91,6 +136,27 @@ export async function run() {
   return checks;
 }
 `;
+}
+
+/** The send results' store, as a file of the project. */
+async function renderedStore(src) {
+  const { createDddServices } = await out("language/ddd-module.js");
+  const { NodeFileSystem } = await import(pathToFileURL(join(REPO, "node_modules/langium/lib/node/index.js")).href);
+  const { URI } = await import(pathToFileURL(join(REPO, "node_modules/vscode-uri/lib/esm/index.mjs")).href);
+  const { lowerModel } = await out("ir/lower/lower.js");
+  const { enrichLoomModel } = await out("ir/enrich/enrichments.js");
+  const { systemTablesOf } = await out("ir/plan/system-tables.js");
+  const { NODE_FILES, nodeModuleResolver } = await out("generator/typescript/layout.js");
+  const { TsOutputMap } = await out("generator/typescript/ts-output.js");
+  const { renderSendOnce, renderSendResultStore } = await out("platform/hono/shared/send-result-store-builder.js");
+  const { shared } = createDddServices(NodeFileSystem).Ddd;
+  const doc = await shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(src));
+  await shared.workspace.DocumentBuilder.build([doc], { validation: false });
+  const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
+  const files = new TsOutputMap("send results store", nodeModuleResolver(sys.subdomains.flatMap((s) => s.contexts)));
+  files.set(NODE_FILES.sendResultStore, renderSendResultStore(systemTablesOf(sys.deployables[0])));
+  files.set(NODE_FILES.sendOnce, renderSendOnce());
+  return files.assertFinal();
 }
 
 /** Generate the model, bundle the entry, run the checks; returns the checks. */
@@ -104,6 +170,7 @@ export async function runCrossDatabaseSendChecks() {
     writeFileSync(src, fixture.replaceAll("__PLATFORM__", "node"));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const dir = join(genDir, "shop");
+    for (const [file, text] of await renderedStore(src)) writeFileSync(join(dir, file), text);
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
     writeFileSync(entry, entrySource(dir, databasesOfDeployable(dir)));

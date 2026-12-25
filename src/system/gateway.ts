@@ -9,8 +9,9 @@
 // (`buildGatewayRoutes`, read by both).
 
 import { sourceText } from "../generator/_i18n/source-text.js";
-import { type DeployableIR, type SystemIR, sourceLocaleOf } from "../ir/types/loom-ir.js";
+import { type DeclaredSystemIR, type DeployableIR, sourceLocaleOf } from "../ir/types/loom-ir.js";
 import { gatewayAppKey, gatheredBasePath } from "../ir/util/gateway.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { GATEWAY_LISTEN_PORT } from "../platform/gateway.js";
 import { platformFor } from "../platform/registry.js";
 import {
@@ -45,16 +46,16 @@ export interface GatewayRoutes {
   parts: Array<{ path: string } & GatewayUpstream>;
 }
 
-function upstreamOf(sys: SystemIR, d: DeployableIR): GatewayUpstream {
+function upstreamOf(sys: DeclaredSystemIR, d: DeployableIR): GatewayUpstream {
   const containerPort = platformFor(d.platform).composeService({
     deployable: d,
-    sys,
+    sys: deployableView(sys, d),
     slug: serviceSlug(d.name),
   }).internalPort;
   return { deployable: d.name, containerPort, servicePort: d.port };
 }
 
-export function buildGatewayRoutes(sys: SystemIR, gateway: DeployableIR): GatewayRoutes {
+export function buildGatewayRoutes(sys: DeclaredSystemIR, gateway: DeployableIR): GatewayRoutes {
   const byName = new Map(sys.deployables.map((d) => [d.name, d]));
   const parts = (gateway.gathers ?? []).flatMap((g) => {
     const d = byName.get(g.deployable);
@@ -180,7 +181,7 @@ export type GatewayTranslations = ReadonlyMap<string, Record<string, string>>;
  *  other locale.  It is the gateway's own file, so changing the list
  *  regenerates the gateway and nothing else.  Undefined without the block. */
 export function renderGatewayApps(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   gateway: DeployableIR,
   translations?: GatewayTranslations,
 ): string | undefined {
@@ -206,7 +207,7 @@ export function renderGatewayApps(
 
 /** The gateway's project files, relative to its own directory. */
 export function renderGatewayProject(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   gateway: DeployableIR,
   translations?: GatewayTranslations,
 ): Map<string, string> {
@@ -220,7 +221,7 @@ export function renderGatewayProject(
 
 /** The path a probe reaches `d` at: a part a gateway serves under a base path
  *  answers only beneath it. */
-export function healthPath(sys: SystemIR, d: DeployableIR, path: string): string {
+export function healthPath(sys: DeclaredSystemIR, d: DeployableIR, path: string): string {
   const base = gatheredBasePath(sys, d.name);
   return base === undefined ? path : `${base}${path}`;
 }

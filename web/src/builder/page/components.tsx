@@ -1,6 +1,7 @@
-import type { ComponentType, ElementType, ReactNode } from "react";
+import { createContext, useContext, type ComponentType, type ElementType, type ReactNode } from "react";
 import { useNode, type Node } from "@craftjs/core";
 import { PRIMITIVES, canReceive, isContainer, propFields, type PrimitiveName } from "./model";
+import { nodeDiagnosticKey, type NodeDiagnostics } from "./node-diagnostics";
 
 // craft.js User Components for the page-builder primitives.  Each renders a
 // lightweight structural stand-in (not the real design-pack output — the canvas
@@ -9,13 +10,20 @@ import { PRIMITIVES, canReceive, isContainer, propFields, type PrimitiveName } f
 
 type Props = Record<string, string | number | undefined>;
 
-function useBox(): { ref: (el: HTMLElement | null) => void; selected: boolean; props: Props } {
+/** Diagnostic text per node, provided by `PageBuilder`. */
+export const NodeDiagnosticsContext = createContext<NodeDiagnostics>(new Map());
+
+function useBox(): { ref: (el: HTMLElement | null) => void; selected: boolean; props: Props; diag: string | undefined } {
   const {
     connectors: { connect, drag },
     selected,
     props,
-  } = useNode((state) => ({ selected: state.events.selected, props: state.data.props as Props }));
-  return { ref: (el) => { if (el) connect(drag(el)); }, selected, props };
+    name,
+  } = useNode((state) => ({ selected: state.events.selected, props: state.data.props as Props, name: state.data.displayName }));
+  const key = nodeDiagnosticKey(name, props.__range);
+  const diagnostics = useContext(NodeDiagnosticsContext);
+  const diag = key === undefined ? undefined : diagnostics.get(key);
+  return { ref: (el) => { if (el) connect(drag(el)); }, selected, props, diag };
 }
 
 const boxStyle = (selected: boolean, errored = false): React.CSSProperties => ({
@@ -143,12 +151,11 @@ const DROP_RULES = {
 function makeContainer(name: PrimitiveName): ComponentType<{ children?: ReactNode }> {
   const propKeys = propFields(name).map((f) => f.key);
   const C = ({ children }: { children?: ReactNode }): JSX.Element => {
-    const { ref, selected, props } = useBox();
+    const { ref, selected, props, diag } = useBox();
     const extras = propKeys
       .map((k) => props[k])
       .filter((v) => v !== undefined && v !== "")
       .map(String);
-    const diag = props.__diag ? String(props.__diag) : undefined;
     return (
       <div ref={ref} data-testid={`c4node-${name}`} title={diag} data-diag={diag ? "1" : undefined} data-selected={selected ? "1" : undefined} style={{ ...boxStyle(selected, diag != null), background: "var(--loom-bg-raised)" }}>
         <div style={{ fontSize: 10, color: "var(--mantine-color-dimmed)", marginBottom: 4 }}>
@@ -172,8 +179,7 @@ function makeLeaf(name: PrimitiveName): ComponentType<Props> {
   // node is a canvas (it is, once it has children), so render them below the
   // leaf's own content.
   const C = ({ children, ...props }: Props & { children?: ReactNode }): JSX.Element => {
-    const { ref, selected } = useBox();
-    const diag = props.__diag ? String(props.__diag) : undefined;
+    const { ref, selected, diag } = useBox();
     return (
       <div ref={ref} data-testid={`c4node-${name}`} title={diag} data-diag={diag ? "1" : undefined} data-selected={selected ? "1" : undefined} style={boxStyle(selected, diag != null)}>
         {renderLeaf(name, props as Props)}
@@ -200,8 +206,7 @@ export function Root({ children }: { children?: ReactNode }): JSX.Element {
 Root.craft = { displayName: "Root", rules: DROP_RULES };
 
 export function Opaque({ raw }: { raw?: string }): JSX.Element {
-  const { ref, selected, props } = useBox();
-  const diag = props.__diag ? String(props.__diag) : undefined;
+  const { ref, selected, diag } = useBox();
   return (
     <div ref={ref} data-testid="c4node-Opaque" title={diag} data-diag={diag ? "1" : undefined} data-selected={selected ? "1" : undefined} style={{ ...boxStyle(selected, diag != null), fontFamily: "monospace", fontSize: 11, color: "var(--mantine-color-dimmed)", whiteSpace: "pre-wrap" }}>
       {raw || "…"}

@@ -1,4 +1,5 @@
-// The domain-side shape of a repository find.
+// The domain-side result shape of a repository find.  The parameters it takes
+// and what a call to it needs are `read-signature.ts`.
 
 import type { FindIR } from "../types/loom-ir.js";
 

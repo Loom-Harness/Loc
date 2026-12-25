@@ -31,18 +31,19 @@ export const messages = {
     `reactor '${p.reactor}' runs on timer '${p.timer}', which has no tenant, but reads the ` +
     `tenant-owned aggregate '${p.agg}' through \`${p.read}\`.  The read's tenant filter would match ` +
     `nothing.  Make the cross-tenant read explicit: widen the read with \`ignoring tenantOwned\` ` +
-    `(\`Repo.all(C) ignoring tenantOwned\`, \`Repo.getBy(…) ignoring tenantOwned\`).`,
+    `(\`<Aggregate>.all(C) ignoring tenantOwned\`, \`<Aggregate>.getBy(…) ignoring tenantOwned\`), or enter one ` +
+    `tenant with \`with currentTenant = … { … }\` and read inside it.`,
   "loom.timer-event-shape#not-infrastructure-only": (p: {
     name: unknown;
     event: unknown;
     ctxName: unknown;
   }) =>
     `timerSource '${p.name}' fires '${p.event}', which is already emitted by domain logic in context '${p.ctxName}'. A timer's 'for:' event must be infrastructure-emitted only — declare a dedicated tick event (e.g. 'event ${p.event}Tick { at: datetime }').`,
-  "loom.timer-event-org": (p: { name: unknown; event: unknown }) =>
-    `timerSource '${p.name}' fires '${p.event}', which carries an org (\`is tenantOwned\`, written or ` +
-    `applied by its context's \`has multitenancy\`), but a timer fires with no org.  Declare the tick ` +
-    `org-less — no \`is tenantOwned\`, in a context without \`has multitenancy\` — and enter each org ` +
-    `in its reaction with \`with organizationContext.org = … { … }\`.`,
+  "loom.timer-event-tenant": (p: { name: unknown; event: unknown }) =>
+    `timerSource '${p.name}' fires '${p.event}', which carries a tenant (\`is tenantOwned\`, written or ` +
+    `applied by its context's \`has multitenancy\`), but a timer fires with no tenant.  Declare the tick ` +
+    `tenant-less — no \`is tenantOwned\`, in a context without \`has multitenancy\` — and enter each tenant ` +
+    `in its reaction with \`with currentTenant = … { … }\`.`,
   "loom.timer-event-shape#no-at-field": (p: { event: unknown; name: unknown }) =>
     `tick event '${p.event}' (fired by timerSource '${p.name}') has no 'at: datetime' field; the reacting workflow body cannot read the fire time.`,
   "loom.timer-needs-state#owner-binds-no-state": (p: { name: unknown; owner: unknown }) =>

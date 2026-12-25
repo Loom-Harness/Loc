@@ -35,7 +35,7 @@ describe("validator dispatcher wraps each themed family in the guard", () => {
         theme { primary: "not-a-hex-color" }
         subdomain M {
           context C {
-            aggregate A { name: string  derived display: string = name }
+            aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }
       }

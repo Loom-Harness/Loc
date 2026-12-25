@@ -51,13 +51,13 @@ const waived = (path: string, name: string): boolean =>
 /** A value object holding a cross-aggregate reference. */
 const VO_WITH_ID = `
 system ScopeVo {
-  context V {
-    aggregate Ship { name: string  derived display: string = name }
+  context V has handlers {
+    aggregate Ship is optimisticallyConcurrent { name: string  derived display: string = name }
     valueObject Berth {
       ship: Ship id
       position: int
     }
-    aggregate Dock { berths: Berth[]  name: string }
+    aggregate Dock is optimisticallyConcurrent { berths: Berth[]  name: string }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -70,8 +70,8 @@ system ScopeVo {
 const USER_ID_CLAIM = `
 system ScopeClaim {
   user { id: string  role: string  memberId: Member id? }
-  context V {
-    aggregate Member { name: string  derived display: string = name }
+  context V has handlers {
+    aggregate Member is optimisticallyConcurrent { name: string  derived display: string = name }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -83,10 +83,10 @@ system ScopeClaim {
 /** A workflow whose persisted state field is an enum. */
 const ENUM_STATED_WORKFLOW = `
 system ScopeWf {
-  context V {
+  context V has handlers {
     enum ClaimState { Filed, Approved }
     event Submitted { doc: Doc id }
-    aggregate Doc {
+    aggregate Doc is optimisticallyConcurrent {
       title: string
       operation submit() { emit Submitted { doc: id } }
     }
@@ -191,6 +191,19 @@ describe("the scan's binding forms", () => {
       `export * from "./a";\nexport * from "./b";\nexport type { ScopeUse } from "./a";\n`,
     );
     expect([...boundNames(src)]).toContain("ScopeUse");
+  });
+
+  it("a type's own parameters are bound, and a name beside them is not", () => {
+    const src = [
+      "export type Pick<Row, Keys extends keyof Row = never> = { [K in Keys]: Row[K] };",
+      "type Out<F> = F extends (...a: never[]) => infer Answer ? Answer : Missing;",
+      "function act<Row$ extends (x: string) => void, Next>(row: Row$): Next {}",
+    ].join("\n");
+    const files = new Map([
+      ["api/platform/x.ts", src],
+      ["api/host/y.ts", ""],
+    ]);
+    expect(unboundIdentifiers(files)).toEqual([{ path: "api/platform/x.ts", name: "Missing" }]);
   });
 });
 

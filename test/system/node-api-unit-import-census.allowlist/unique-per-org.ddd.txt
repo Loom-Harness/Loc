@@ -1,0 +1,5 @@
+unique-per-org.ddd d/stock-api/item.routes.ts repository stock/item.repository
+unique-per-org.ddd d/stock-api/org.routes.ts repository directory/org.repository
+unique-per-org.ddd d/stock-api/routes.ts host-schema host/schema
+unique-per-org.ddd d/stock-api/routes.ts repository directory/org.repository
+unique-per-org.ddd d/stock-api/routes.ts repository stock/item.repository

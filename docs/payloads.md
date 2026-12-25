@@ -29,6 +29,22 @@ error    OutOfStock { sku: string }
 `event` is the sixth member of the family — it keeps its own legacy
 declaration surface but is unified into the same payload view at the IR layer.
 
+**Records are structurally typed.** A payload-family record fits a slot that
+names another one when the two have **exactly the same field names** and each
+field's type fits the slot's (`int` fits `int?`, arrays element by element). An
+extra or a missing field does not fit: nothing is dropped or defaulted.
+
+```ddd
+command  PartnerLine { sku: string, qty: int }
+response Line        { sku: string, qty: int? }
+commandHandler Relay(line: PartnerLine): Line { return line }
+```
+
+What stays nominal: aggregates, entity parts, value objects, enums, `X id`,
+named unions, and a union slot (`Line or NotFound` takes the variant by name,
+since the name is the wire `type` tag). Node needs no conversion; a frozen
+backend refuses the crossing (`loom.target-frozen-unsupported`).
+
 Payload names share one namespace per context with value objects and events;
 duplicates and empty/repeated field names are rejected (`loom.*` payload
 checks). Payloads are offered as a **type** only where a transport record makes
@@ -63,8 +79,8 @@ carrier argument projects through when it names an aggregate.
 ### Request records — the request contract
 
 What a route accepts is a declared `command` / `query` record too:
-`Create<Agg>Command` for each `create`, `<Op><Agg>Command` for each public
-operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `handlers`
+`Create<Agg>` for each `create`, `<Op><Agg>` for each public
+operation, `Get<Agg>ById` for the by-id read (spliced by `handlers`
 beside the response record, or written by hand). The reference OpenAPI document
 (`contracts/<deployable>.openapi.json`) carries every one as a request schema, with
 a `<Workflow>Command` entry for each command-started workflow built from its
@@ -82,13 +98,13 @@ aggregate Order has crud {
 publishes
 
 ```json
-"CreateOrderCommand": {
+"CreateOrder": {
   "type": "object",
   "properties": { "label": { "type": "string" }, "qty": { "type": "integer" }, "note": { "type": "string" } },
   "required": ["label", "qty"],
   "additionalProperties": false
 },
-"RelabelOrderCommand": {
+"RelabelOrder": {
   "type": "object",
   "properties": { "to": { "type": "string" }, "reason": { "type": "string" } },
   "required": ["to"],
@@ -140,7 +156,7 @@ Those two rules are the source of truth; this section only says where the choice
 shows up in a payload. One aggregate with one of each:
 
 ```ddd
-aggregate Invoice {
+aggregate Invoice is optimisticallyConcurrent {
   amount: money
   taxRate: decimal
 
@@ -177,7 +193,7 @@ qualifiers the emitters write in full:
 |---|---|---|
 | node / Hono | `root.amount.toFixed(4, Decimal.ROUND_HALF_EVEN)` | `root.taxRate` (already a JS `number`) |
 | .NET | `global::System.Math.Round(found.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)` | `double.Parse(found.TaxRate.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)` |
-| Phoenix | `__money_round(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `__decimal_num(record.tax_rate)` → `Decimal.to_float(dec)` |
+| Phoenix | `round_money(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `decimal_to_number(record.tax_rate)` → `Decimal.to_float(dec)` |
 | Python | `money_str(root.amount)` → `format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_EVEN"), "f")` | `root.tax_rate` (already a `float`) |
 | Java | `value.amount().setScale(4, RoundingMode.HALF_EVEN).toPlainString()` | `value.taxRate().doubleValue()` |
 
@@ -257,7 +273,7 @@ The saving shape is declared on the context's `resource` binding
 (`shape: { Cart: document }`), so **editing the binding changes the list wire**:
 
 ```ddd
-aggregate Cart has crud { name: string }
+aggregate Cart is optimisticallyConcurrent, has crud { name: string }
 // resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
 // resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
 ```
@@ -379,10 +395,10 @@ A or B[]               ≡  A or (B[])
 ### Position
 
 An **inline `or`** union (like a carrier) is a transport shape — it may appear
-only as an operation / domain-service-operation return, or — with at least
-one `error` variant — as the result of a routed command entry point: a
-workflow `create`, a `commandHandler`, a `queryHandler`
-(`loom.union-position`).  That last form is an expected failure the route
+only as an operation / domain-service-operation return or as the result of a
+routed command entry point: a workflow `create`, a `commandHandler`, a
+`queryHandler` (`loom.union-position`).  An entry point's union has at least one
+`error` variant, unless a handler passes a result on (below).  It is an expected failure the route
 answers like an operation's `or E` (200 tagged success, the error at its
 mapped status), and an error answer rolls the whole command back:
 
@@ -399,11 +415,25 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
 }
 ```
 
+A `commandHandler` or `queryHandler` whose union has no `error` variant may only
+pass on a result that already is the union, which arrives tagged; the handlers
+`has handlers` writes do this.  It may not build a variant itself
+(`loom.union-position`): return one record, or add an `error` variant.
+
+```ddd
+commandHandler Classify(id: Ticket id, kind: string): Repaired or Replaced {
+  let t = Ticket.get(id)
+  let r = t.resolve(kind)
+  return r                           // ok: the operation tagged it
+  // return Repaired { notes: "" }   // refused: the handler builds the variant
+}
+```
+
 ```ts
 // node — http/bankApi-routes.ts: the aggregate arm answers its AccountResponse fields, tagged
 handlerResult = { type: "Account", ...(accounts.toWire(await accounts.getById(a.id)) as Record<string, unknown>) };
 …
-if (handlerResult.type === "PaymentDeclined") throw __rollback;
+if (handlerResult.type === "PaymentDeclined") throw rollback;
 ```
 
 See [13-workflows.md, "Expected failures"](language-reference/13-workflows.md#expected-failures)
@@ -486,6 +516,39 @@ The match must be exhaustive — an `else`, or a variant form naming every
 variant of its subject.  A case with no arm has no variant to answer, so the
 operation is refused (`loom.union-return-match-nonexhaustive`).
 
+A routed handler or workflow `create` answering `T or E` tags its arms the
+same way.  An arm may hold another `match`, or a name whose type is itself a
+union, which is re-dispatched on its own variants; both render on node only.
+An arm whose variant cannot be told (a union-typed call) is refused under the
+same code.
+
+```ddd
+queryHandler Find(code: string): string or Backorder or OutOfStock {
+  if code == "" { fail OutOfStock { code: code } }
+  let r = Shelf.reserve(code, 1)            // Reserved or Backorder
+  return match r {
+    Reserved ok => ok.code,
+    Backorder later => later
+  }
+}
+```
+
+```ts
+// node — <context>/dispatch.ts
+switch (r.type) {
+  case "Reserved": {
+    const ok = r;
+    handlerResult = { type: "string", value: ok.code };
+    break;
+  }
+  case "Backorder": {
+    const later = r;
+    handlerResult = { type: "Backorder", ...(later as Record<string, unknown>) };
+    break;
+  }
+}
+```
+
 ### Matching a union in a backend body
 
 The statement `match` runs statements per variant in an operation / `create` /
@@ -502,8 +565,8 @@ workflow Settle {
   create(orderId: Order id, code: string) {
     let q = Pricing.quote(code)
     match q {
-      Receipt rc => { send TouchOrderCommand { id: orderId } }
-      Rejected e => { send TouchOrderCommand { id: orderId } }
+      Receipt rc => { send TouchOrder { id: orderId } }
+      Rejected e => { send TouchOrder { id: orderId } }
     }
   }
 }
@@ -515,12 +578,12 @@ const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {
     const rc = q;
-    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
+    await dispatchTouchOrder(tx, deferredEvents, { id: orderId });
     break;
   }
   case "Rejected": {
     const e = q;
-    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
+    await dispatchTouchOrder(tx, deferredEvents, { id: orderId });
     break;
   }
 }

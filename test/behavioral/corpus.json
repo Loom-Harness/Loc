@@ -1,7 +1,10 @@
 {
-  "comment": "Curated BROAD example systems for the headless behavioral tier — the multi-aggregate systems that are NOT single-feature corpus fixtures. The per-feature cases come from the typed corpus manifest (test/fixtures/corpus/manifest.ts): run.mjs runs every feature declaring the `node` backend that carries a `test e2e`/`test` block, so there is no per-feature allowlist here. Each entry below is generated, its single `platform: node` (Hono) deployable booted on PGlite, and its emitted suites run. CONSTRAINT: exactly one node backend per system, so dispatch (host-agnostic, path-matched) is unambiguous — multi-backend systems (showcase, examples/acme) stay in the docker `conformance-full` leg. Tiers are DERIVED from the emitted file map, not the flags: `api`/`unit` here are only an inclusion hint (an entry with neither is UI-only → run-ui.mjs, skipped by run.mjs). `ui` runs the emitted `*.ui.spec.ts` Playwright round-trips against a built+served frontend (run-ui.mjs); `uiTier: \"nightly\"` = that UI round-trip runs only in the nightly frontend-fullstack matrix (run-ui.mjs --all), not the per-PR behavioral-ui gate. `uiFlutter: true` is the FLUTTER leg (run-ui-flutter.mjs, also nightly): the same one-origin topology, but built by the Flutter SDK and asserted over the accessibility tree, because Flutter web renders to a canvas and so emits no testid-driven `*.ui.spec.ts` — such a case sets `ui: false` so run-ui.mjs skips it rather than erroring on the missing e2e/playwright.config.ts. `numericList` (M-T9.15) adds run-ui.mjs's list probe after the emitted suite: seed `seed` + the numeric-ui-contract.mjs numeric half over `api`, check the wire, then require the `row`<id> row on `route` to carry the contract's `render` column cell for cell — the list read the emitted page objects never assert. `frontend` (#3263) swaps a fixture's `__FRONTEND__` placeholder, so one `.ddd` runs on every frontend; `textProbe: \"money-compare\"` runs the money-comparison probe (`money-compare-ui.mjs`) on the built app — run-ui.mjs over the DOM, run-ui-flutter.mjs over the accessibility tree — and a probe-only case (no emitted `*.ui.spec.ts`) still boots. `oidcLogin` boots the backend's own OIDC verifier and login handshake against the emulated OIDC provider (oidc-mock.mjs `startLoginIssuer`), so the emitted suite's global setup signs in through the provider's login page before its specs run.",
+  "comment": "Curated BROAD example systems for the headless behavioral tier — the multi-aggregate systems that are NOT single-feature corpus fixtures. The per-feature cases come from the typed corpus manifest (test/fixtures/corpus/manifest.ts): run.mjs runs every feature declaring the `node` backend that carries a `test e2e`/`test` block, so there is no per-feature allowlist here. Each entry below is generated, its single `platform: node` (Hono) deployable booted on PGlite, and its emitted suites run. CONSTRAINT: exactly one node backend per system, so dispatch (host-agnostic, path-matched) is unambiguous — multi-backend systems (showcase, examples/acme) stay in the docker `conformance-full` leg. Tiers are DERIVED from the emitted file map, not the flags: `api`/`unit` here are only an inclusion hint (an entry with neither is UI-only → run-ui.mjs, skipped by run.mjs). `ui` runs the emitted `*.ui.spec.ts` Playwright round-trips against a built+served frontend (run-ui.mjs); `uiTier: \"nightly\"` = that UI round-trip runs only in the nightly frontend-fullstack matrix (run-ui.mjs --all), not the per-PR behavioral-ui gate. `uiFlutter: true` is the FLUTTER leg (run-ui-flutter.mjs, also nightly): the same one-origin topology, but built by the Flutter SDK and asserted over the accessibility tree, because Flutter web renders to a canvas and so emits no testid-driven `*.ui.spec.ts` — such a case sets `ui: false` so run-ui.mjs skips it rather than erroring on the missing e2e/playwright.config.ts. `numericList` (M-T9.15) adds run-ui.mjs's list probe after the emitted suite: seed `seed` + the numeric-ui-contract.mjs numeric half over `api`, check the wire, then require the `row`<id> row on `route` to carry the contract's `render` column cell for cell — the list read the emitted page objects never assert. `listRows` adds run-ui.mjs's list probe: seed `seeds` over `api`, then require their `row`<id> rows on `route` as the page opens and in order under each direction of the `sortBy` header. `frontend` (#3263) swaps a fixture's `__FRONTEND__` placeholder, so one `.ddd` runs on every frontend; `textProbe: \"money-compare\"` runs the money-comparison probe (`money-compare-ui.mjs`) on the built app — run-ui.mjs over the DOM, run-ui-flutter.mjs over the accessibility tree — and a probe-only case (no emitted `*.ui.spec.ts`) still boots. `oidcLogin` boots the backend's own OIDC verifier and login handshake against the emulated OIDC provider (oidc-mock.mjs `startLoginIssuer`), so the emitted suite's global setup signs in through the provider's login page before its specs run.",
   "cases": [
+    { "name": "paged-principal", "ddd": "test/e2e/fixtures/ts-build/paged-principal.ddd", "api": true, "unit": false, "ui": false },
+    { "name": "policy-read-through-service", "ddd": "test/behavioral/policy-read-through-service.ddd", "api": true, "unit": false, "ui": false, "authzLadder": {"seed": {"path": "/api/accounts", "body": {"holder": "ladder"}}, "gated": [{"label": "account list", "method": "GET", "path": "/api/accounts"}, {"label": "account by id", "method": "GET", "path": "/api/accounts/{id}"}, {"label": "service read in the returned expression", "method": "GET", "path": "/api/holder_free/{id}"}, {"label": "service read in a let", "method": "GET", "path": "/api/holder_free_via_let/{id}"}, {"label": "service read in a workflow precondition", "method": "POST", "path": "/api/workflows/open_note", "body": {"holder": "ladder-note"}, "arms": {"unauthorized": 403, "authorized": 204}}], "arms": {"unauthorized": 403, "authorized": 200}} },
     { "name": "node-data-safety", "ddd": "test/behavioral/node-data-safety.ddd", "api": true, "unit": false, "ui": false },
+    { "name": "surface-words", "ddd": "test/behavioral/surface-words.ddd", "api": true, "unit": false, "ui": false },
     { "name": "guid-input", "ddd": "test/behavioral/guid-input.ddd", "api": true, "unit": false, "ui": false },
     {
       "name": "names-as-written",
@@ -14,7 +17,17 @@
       "ddd": "web/src/examples/sales-system.ddd",
       "api": true,
       "unit": true,
-      "ui": true
+      "ui": true,
+      "listRows": {
+        "route": "/products",
+        "api": "/api/products",
+        "row": "products-row-",
+        "seeds": [
+          { "sku": "LIST-B", "price": { "amount": "2.00", "currency": "USD" } },
+          { "sku": "LIST-A", "price": { "amount": "1.00", "currency": "USD" } }
+        ],
+        "sortBy": { "field": "sku", "header": "Sku" }
+      }
     },
     {
       "name": "storefront-system",
@@ -145,6 +158,14 @@
       "oidcLogin": true
     },
     {
+      "name": "upload-time-ui",
+      "ddd": "test/behavioral/upload-time-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "upload-time"
+    },
+    {
       "name": "frame-ui",
       "ddd": "test/behavioral/frame-ui.ddd",
       "api": false,
@@ -152,6 +173,14 @@
       "ui": true,
       "textProbe": "frame",
       "devStub": true
+    },
+    {
+      "name": "history-ui",
+      "ddd": "test/behavioral/history-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "history"
     },
     {
       "name": "org-switch-ui",
@@ -163,12 +192,29 @@
       "devStub": true
     },
     {
+      "name": "scaffold-frame-ui",
+      "ddd": "test/behavioral/scaffold-frame-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "scaffold-frame",
+      "devStub": true
+    },
+    {
       "name": "instance-view-ui",
       "ddd": "test/behavioral/instance-view-ui.ddd",
       "api": false,
       "unit": false,
       "ui": true,
       "textProbe": "instance-view"
+    },
+    {
+      "name": "state-types-ui",
+      "ddd": "test/behavioral/state-types-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "state-types"
     },
     {
       "name": "sort-order-ui-react",

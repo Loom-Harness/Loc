@@ -1,6 +1,7 @@
 // Gate for D-AUTH-OIDC (docs/decisions).
 import { type ChildProcess, execSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
+import { createServer } from "node:http";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -40,6 +41,45 @@ const RUN = declareRunPrecondition({
   enabled: ENABLED,
   requirements: [{ name: "a reachable docker daemon", ok: hasDocker() }],
 });
+
+/** A browser as far as redirects and cookies go: one jar for the app and the
+ *  provider, which share the host name.  A cookie's path decides what is sent. */
+function makeBrowser() {
+  const jar = new Map<string, { value: string; path: string }>();
+  const send = async (url: string | URL, init: RequestInit = {}): Promise<Response> => {
+    const { port, pathname } = new URL(url);
+    const cookie = [...jar]
+      .filter(([k, v]) => k.startsWith(`${port} `) && pathname.startsWith(v.path))
+      .map(([k, v]) => `${k.slice(port.length + 1)}=${v.value}`)
+      .join("; ");
+    const headers = { ...(init.headers as Record<string, string>), cookie };
+    const res = await fetch(url, { ...init, headers, redirect: "manual" });
+    for (const line of res.headers.getSetCookie()) {
+      const [pair, ...attrs] = line.split(/;\s*/);
+      const [name, value] = [pair!.split("=")[0]!, pair!.slice(pair!.indexOf("=") + 1)];
+      const attr = (n: string) =>
+        attrs.find((a) => a.toLowerCase().startsWith(`${n}=`))?.slice(n.length + 1);
+      if (attr("max-age") === "0") jar.delete(`${port} ${name}`);
+      else jar.set(`${port} ${name}`, { value, path: attr("path") ?? "/" });
+    }
+    return res;
+  };
+  /** Follow redirects until a page or an address `stop` accepts. */
+  const open = async (url: string, stop: (u: string) => boolean = () => false) => {
+    let at = url;
+    for (let i = 0; i < 10; i++) {
+      if (stop(at)) return { url: at, body: "" };
+      const res = await send(at);
+      const to = res.headers.get("location");
+      if (!to) return { url: at, body: await res.text() };
+      at = new URL(to, at).toString();
+    }
+    throw new Error(`too many redirects at ${at}`);
+  };
+  const cookies = (port: string) =>
+    [...jar.keys()].filter((k) => k.startsWith(`${port} `)).map((k) => k.slice(port.length + 1));
+  return { send, open, cookies };
+}
 
 async function freePort(): Promise<number> {
   return await new Promise<number>((resolve, reject) => {
@@ -309,4 +349,80 @@ describe.skipIf(!RUN)("auth OIDC e2e: real Keycloak token flow (LOOM_AUTH_E2E=1)
       throw err;
     }
   }, 60_000);
+
+  // Signing out has to reach the provider: with only the app's cookies gone,
+  // its own session signs the next person at this browser straight back in.
+  it.each([
+    ["ends the provider's session", true],
+    ["asks for the password again when the provider offers no end_session_endpoint", false],
+  ])(
+    "sign-out %s",
+    async (_name, offersEndSession) => {
+      const realm = `${kcBase}/realms/helpdesk`;
+      // The same Keycloak, behind a discovery document with or without the endpoint.
+      // Neither names a revocation endpoint: Keycloak ends the session when a
+      // refresh token is revoked, which another provider need not do.
+      const discovery = createServer(async (_req, res) => {
+        const doc = (await (
+          await fetch(`${realm}/.well-known/openid-configuration`)
+        ).json()) as Record<string, unknown>;
+        delete doc.revocation_endpoint;
+        if (!offersEndSession) delete doc.end_session_endpoint;
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify(doc));
+      });
+      await new Promise<void>((resolve) => discovery.listen(0, "127.0.0.1", resolve));
+      const issuer = `http://127.0.0.1:${(discovery.address() as net.AddressInfo).port}`;
+      const port = await freePort();
+      const app = `http://localhost:${port}`;
+      const instance = startBackend(port, {
+        OIDC_ISSUER: issuer,
+        OIDC_REDIRECT_URI: `${app}/api/auth/callback`,
+        OIDC_POST_LOGIN_REDIRECT: `${app}/signed-in`,
+        SECURE_TRANSPORT: "false",
+      });
+      try {
+        await pollUntil(async () => (await fetch(`${app}/health`)).ok, 60_000, "backend /health");
+        const browser = makeBrowser();
+        const home = (u: string) => u.startsWith(`${app}/signed-in`);
+        const login = `${app}/api/auth/login`;
+        const isLoginPage = (body: string) => body.includes('id="kc-form-login"');
+
+        const page = await browser.open(login);
+        expect(isLoginPage(page.body), page.url).toBe(true);
+        const action = /action="([^"]+)"/.exec(page.body)![1]!.replaceAll("&amp;", "&");
+        const submitted = await browser.send(action, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ username: "demo", password: "demo" }).toString(),
+        });
+        expect((await browser.open(submitted.headers.get("location")!, home)).url).toBe(
+          `${app}/signed-in`,
+        );
+        expect(browser.cookies(String(port))).toEqual(
+          expect.arrayContaining(["session", "refresh", "id_token"]),
+        );
+
+        // The control: while the provider's session lives, signing in asks nothing.
+        expect(home((await browser.open(login, home)).url)).toBe(true);
+
+        // Sign out, through the provider where it offers that, and back to the app
+        // without a question.
+        const out = await browser.open(`${app}/api/auth/logout`, home);
+        expect(out.url, out.body.slice(0, 300)).toBe(`${app}/signed-in`);
+        expect(browser.cookies(String(port))).toEqual(offersEndSession ? [] : ["ask_again"]);
+
+        const again = await browser.open(login, home);
+        expect(isLoginPage(again.body), again.url).toBe(true);
+        expect(
+          new URL((await browser.send(login)).headers.get("location")!).searchParams.get("prompt"),
+        ).toBe(offersEndSession ? null : "login");
+      } finally {
+        if (instance.pid) process.kill(-instance.pid, "SIGKILL");
+        discovery.close();
+        discovery.closeAllConnections();
+      }
+    },
+    120_000,
+  );
 });

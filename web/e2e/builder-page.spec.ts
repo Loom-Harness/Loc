@@ -333,20 +333,62 @@ test("surfaces body LSP diagnostics on the canvas", async ({ page }) => {
   await expect(page.getByTestId("c4builder-diagnostics")).toBeVisible();
   await expect(page.getByTestId("c4builder-diagnostics")).toContainText("else");
 
-  // Per-node outlines are baked into the canvas at *mount* (craft's `<Frame
-  // data>` only honours its initial value; see BuilderPane's `initialNodes`
-  // snapshot).  On a slow LSP round-trip the diagnostics can land *after* the
-  // first mount — the live problems bar above updates (its prop is live) but
-  // the already-mounted canvas keeps the pre-diagnostic seed, so the per-node
-  // outline lags.  The supported path that re-bakes the annotated seed is a
-  // re-seed via Apply (bumps `rev` → PageBuilder remounts with the current
-  // diagnostics).  Doing it here makes the outline assertion deterministic
-  // instead of racing the LSP; the bar assertion above already proves the
-  // diagnostic itself reached the builder.
-  await page.getByTestId("c4builder-apply").click();
-
-  // The offending node (the match) is now outlined in place.
+  // The offending node (the match) is outlined in place, whenever the LSP
+  // answers relative to the canvas mount.
   await expect(page.locator('[data-testid="c4node-Match"][data-diag="1"]')).toBeVisible();
+});
+
+const PLACEHOLDER_SOURCE = `system S {
+  ui U {
+    page P {
+      body: Stack {
+        Heading { "Title" },
+        Text { "Hello, \${name}" }
+      }
+    }
+  }
+}`;
+
+test("diagnostics that arrive mid-edit keep the edit and the selection", async ({ page }) => {
+  // Hold the language server's findings back until the edit is made, so the
+  // order this is about does not hang on how fast the server answers.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __releaseDiagnostics?: () => void };
+    const held: (() => void)[] = [];
+    let holding = true;
+    w.__releaseDiagnostics = () => {
+      holding = false;
+      for (const deliver of held.splice(0)) deliver();
+    };
+    const Native = window.Worker;
+    window.Worker = class extends Native {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        // Registered first, so it runs before the client's own listener.
+        this.addEventListener("message", (e: MessageEvent) => {
+          const found = e.data?.method === "textDocument/publishDiagnostics" && e.data.params.diagnostics.length > 0;
+          if (!holding || !found) return;
+          e.stopImmediatePropagation();
+          held.push(() => this.dispatchEvent(new MessageEvent("message", { data: e.data })));
+        });
+      }
+    };
+  });
+  await page.goto("/");
+  await waitForPlaygroundReady(page);
+  await setSource(page, PLACEHOLDER_SOURCE);
+
+  await page.getByTestId("doc-tab-builder").click();
+  await page.getByTestId("c4node-Heading").first().click();
+  await page.getByTestId("c4builder-prop-text").fill("Edited before the warning");
+  await expect(page.getByTestId("c4builder-diagnostics")).toHaveCount(0);
+
+  await page.evaluate(() => (window as unknown as { __releaseDiagnostics: () => void }).__releaseDiagnostics());
+  await expect(page.locator('[data-testid="c4node-Text"][data-diag="1"]')).toBeVisible();
+
+  await expect(page.getByTestId("c4builder-canvas")).toContainText("Edited before the warning");
+  await expect(page.getByTestId("c4builder-prop-text")).toHaveValue("Edited before the warning");
+  await expect(page.getByTestId("c4builder-dirty")).toBeVisible();
 });
 
 const OP_SOURCE = `system S {

@@ -31,7 +31,7 @@ const TYPED_200_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         operation abandon() { status := "cancelled" }
@@ -70,18 +70,18 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).not.toContain("const OrderResponse =");
     expect(router).not.toContain("OrderResponseResponse");
     // A scalar (int) return declares its own schema, as the reference contract
-    // does, and casts the answer to match it under strict tsc (wiring).
+    // does, and answers it bare (wiring).
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }',
     );
-    expect(router).toContain("return httpCtx.json(0 as number, 200);");
+    expect(router).toContain("return answer(c, 0, 200);");
     // An `X id` return is the `{ id }` object at 200, typed by the aggregate's
     // `Create<Agg>Response` (behaviour: the `id-result-answers-object` corpus
     // fixture; this pins the emitted wiring).
     expect(router).toContain(
       '200: { description: "OK", content: { "application/json": { schema: CreateOrderResponse } } }',
     );
-    expect(router).toContain("return httpCtx.json({ id: o.id as string }, 200);");
+    expect(router).toContain("return answer(c, wireId(result), 200);");
     // The void handler keeps its 204.
     expect(router).toContain('204: { description: "No content" }');
   });
@@ -94,7 +94,7 @@ const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -118,10 +118,9 @@ describe("hono — extern commandHandler / queryHandler", () => {
       'import { placeOrderImpl } from "../ordering/place-order-handler-impl";',
     );
     // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
-    expect(router).toContain("__result = await placeOrderImpl(__request, __ctx);");
-    expect(router).toContain("return httpCtx.json(__result as unknown, 200);");
+    expect(router).toContain("result = await placeOrderImpl(request, ctx);");
     // The extern query dispatches likewise (path-coerced id passed through).
-    expect(router).toContain("__result = await getQuoteImpl(__request, __ctx);");
+    expect(router).toContain("result = await getQuoteImpl(request, ctx);");
   });
 
   it("emits a scaffold-once impl stub that throws loudly", async () => {

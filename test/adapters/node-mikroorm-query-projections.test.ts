@@ -52,7 +52,7 @@ system M {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         lineCount: int
@@ -168,7 +168,9 @@ describe("MikroORM query-time projections", () => {
   });
 
   it("pushes a whole-table aggregation down to SQL, with the filter in the query", async () => {
-    const src = (await emit(sys("mikroorm"))).get("d/host/query-projections.ts") as string;
+    const files = await emit(sys("mikroorm"));
+    const src = files.get("d/host/query-projections.ts") as string;
+    const wire = files.get("d/host/query-projections.wire.ts") as string;
     expect(src).toContain('const qb = db.createQueryBuilder(OrderRow, "src");');
     expect(src).toContain('raw("count(*) as \\"orders\\"")');
     expect(src).toContain('raw("sum(src.\\"total\\") as \\"revenue\\"")');
@@ -178,23 +180,23 @@ describe("MikroORM query-time projections", () => {
     expect(src).toContain('qb.where({ status: "Confirmed" });');
     // `mapResults: false` — the alias must come back verbatim.
     expect(src).toContain(
-      'await qb.execute<{ orders: unknown; revenue: unknown; avg_lines: unknown }[]>("all", false);',
+      'await qb.execute<{ orders: string | number | null; revenue: string | number | null; avg_lines: string | number | null }[]>("all", false);',
     );
     // One row out, coerced per declared wire type (numeric → string).  money
     // is additionally pinned to the FIXED wire scale (RS-12 / #2549) — the
     // mikro arm shares `coerceAggregate` with the drizzle one, so it gets the
     // same formatting rather than shipping the scale SQL happened to return.
-    expect(src).toContain(
-      'orders: __intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),',
-    );
-    expect(src).toContain(
+    expect(wire).toContain('orders: intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),');
+    expect(wire).toContain(
       "revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
     );
-    expect(src).toContain("avgLines: Number(row?.avg_lines ?? 0),");
+    expect(wire).toContain("avgLines: Number(row?.avg_lines ?? 0),");
   });
 
   it("groups in SQL and repeats the computed key across SELECT/GROUP BY/ORDER BY", async () => {
-    const src = (await emit(sys("mikroorm"))).get("d/host/query-projections.ts") as string;
+    const files = await emit(sys("mikroorm"));
+    const src = files.get("d/host/query-projections.ts") as string;
+    const wire = files.get("d/host/query-projections.wire.ts") as string;
     const trunc = "date_trunc('day', src.\\\"placed_at\\\")";
     // The SAME expression in all three positions — Postgres only accepts the
     // grouped select when they match — but as THREE separate `raw()` calls,
@@ -204,8 +206,10 @@ describe("MikroORM query-time projections", () => {
     expect(src).toContain(`qb.orderBy([{ [raw("${trunc}")]: "asc" }]);`);
     // The key comes back as the wire STRING (no per-column decoder on a raw
     // QueryBuilder select), so it is DECODED, not cast.
-    expect(src).toContain('day: new Date(r.day as string).toISOString().replace(/\\.000Z$/, "Z"),');
-    expect(src).not.toContain("(r.day as Date)");
+    expect(wire).toContain(
+      'day: new Date(r.day as string).toISOString().replace(/\\.000Z$/, "Z"),',
+    );
+    expect(wire).not.toContain("(r.day as Date)");
   });
 
   it("leaves the repository-sourced shape adapter-neutral", async () => {
@@ -214,7 +218,7 @@ describe("MikroORM query-time projections", () => {
     // both adapters, and the mikro repo really does declare the method.
     const mikro = await emit(sys("mikroorm"));
     const qp = mikro.get("d/host/query-projections.ts") as string;
-    expect(qp).toContain("const repo = new OrderRepository(db, events);");
+    expect(qp).toContain("const repo = new OrderRepository(ambientWork(db, events));");
     expect(qp).toContain("const rows = await repo.openOrders();");
     const repo = mikro.get("d/orders/order.repository.ts") as string;
     expect(repo).toContain("async openOrders(");
@@ -237,10 +241,12 @@ describe("MikroORM query-time projections", () => {
     // one — that combination is what failed `tsc` with TS2304.
     expect(src).not.toContain("./schema");
     expect(src).not.toMatch(/\bschema\./);
-    // The projection body is UNCHANGED from the drizzle arm — the entity's
-    // property names are exactly what `select` reads off `r`.
-    expect(src).toContain("ref: r.orderRef,");
-    expect(src).toContain("stage: r.stage,");
+    // The row's serializer reads what the drizzle arm's does: the entity's
+    // property names are exactly the columns `select` names.
+    const wire = files.get("d/host/query-projections.wire.ts") as string;
+    expect(wire).toContain("r: FulfillmentRow,");
+    expect(wire).toContain("ref: r.orderRef,");
+    expect(wire).toContain("stage: r.stage,");
   });
 
   it("passes an empty FilterQuery when the raw-table projection has no `where`", async () => {
@@ -257,8 +263,9 @@ describe("MikroORM query-time projections", () => {
     expect(src).not.toContain("db.find(");
   });
 
-  it("keeps the drizzle projection routes byte-identical", async () => {
-    const src = (await emit(sys("drizzle"))).get("d/host/query-projections.ts") as string;
+  it("keeps the drizzle projection routes on drizzle", async () => {
+    const files = await emit(sys("drizzle"));
+    const src = files.get("d/host/query-projections.ts") as string;
     expect(src).toContain("  db: NodePgDatabase<typeof schema>,");
     expect(src).toContain('import * as schema from "./schema";');
     expect(src).toContain("await db.select({");
@@ -266,7 +273,7 @@ describe("MikroORM query-time projections", () => {
     expect(src).not.toContain("createQueryBuilder");
     // The drizzle key path keeps its `.mapWith(...)` decoder + the plain cast.
     expect(src).toContain(".mapWith(");
-    expect(src).toContain("(r.day as Date)");
+    expect(files.get("d/host/query-projections.wire.ts")).toContain("(r.day as Date)");
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {
@@ -323,8 +330,8 @@ system M {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         owner: string
         total: money
         tags: Tag id[]
@@ -391,8 +398,8 @@ system M2 {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud { owner: string  tags: Tag id[] }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud { owner: string  tags: Tag id[] }
       criterion OrdersTagged(t: Tag id) of Order = this.tags.contains(t)
       queryHandler ListOrdersTagged(t: Tag id): Order[] {
         let r = Order.all(OrdersTagged(t))

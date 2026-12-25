@@ -29,24 +29,49 @@
 //     value); an unauthenticated connection joins no room.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
-import { barrel, obsModule } from "../../../generator/typescript/layout.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
+import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
+import {
+  noticeGates,
+  readModelNotices,
+  workflowNoticeGates,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
 import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.js";
-import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
+import type {
+  EnrichedBoundedContextIR,
+  ExprIR,
+  FieldIR,
+  SystemIR,
+  TypeIR,
+} from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { enumPool } from "../../../ir/util/reachable-types.js";
+import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
+import { noticeType } from "../../../util/read-model-notice.js";
 
 export function buildRealtimeFile(
   ctx: EnrichedBoundedContextIR,
-  sys: Pick<SystemIR, "tenancy"> | undefined,
-): string | null {
+  sys: Pick<SystemIR, "tenancy" | "uis"> | undefined,
+  /** The deployable's replicas pass notices over a broker (`noticeBackplane`). */
+  backplane = false,
+  /** Some events also reach each replica through a consumer of its own
+   *  (`fansOutToReplicas`): the listeners' copy of one is not streamed. */
+  fanOut = false,
+): { routes: string; frames: string } | null {
   const types = [...realtimeEventTypes(ctx)].sort();
-  if (types.length === 0) return null;
+  const projections = readModelNotices(ctx, sys);
+  const workflows = workflowNotices(ctx, sys);
+  const notices = [
+    ...projections.map((p) => [noticeType(p.name), noticeGates(ctx, p)] as const),
+    ...workflows.map((w) => [noticeType(w.name), workflowNoticeGates(w)] as const),
+  ];
+  if (types.length === 0 && notices.length === 0) return null;
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
   const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
@@ -64,9 +89,98 @@ export function buildRealtimeFile(
   const built = plan.tenantScoped
     ? buildRoomScopedRealtime(typeList, plan)
     : buildBroadcastRealtime(typeList);
-  const sent = Object.keys(redacted).length === 0 ? built : withRedaction(built, redacted);
-  const gates = [...eventReadGates(ctx)].filter(([name]) => types.includes(name));
-  return gates.length === 0 ? sent : withAdmission(sent, ctx, gates, plan.tenantScoped);
+  // What a frame carries (encoded and redacted), then who receives it.
+  const frames = buildFrameWire(redacted, eventWireEncoders(ctx, types, redacted));
+  const gates: (readonly [string, readonly ExprIR[]])[] = [
+    ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
+    ...notices.filter(([, predicates]) => predicates.length > 0),
+  ];
+  const gated = gates.length === 0 ? built : withAdmission(built, ctx, gates, plan.tenantScoped);
+  // The listeners' copy of a fanned-out event carries `__streamed`.
+  const admitted = fanOut
+    ? gated.replace(
+        "publishRealtime(event);\n        await inner.dispatch(event);",
+        "if ((event as { __streamed?: boolean }).__streamed !== true) publishRealtime(event);\n        await inner.dispatch(event);",
+      )
+    : gated;
+  if (notices.length === 0) return { routes: admitted, frames };
+  const announcing = withNotices(admitted, plan.tenantScoped, backplane);
+  const routes = workflows.length === 0 ? announcing : withWorkflowNotices(announcing);
+  return { routes, frames };
+}
+
+/** Read-model completion notices (\`on <Projection>.updated\`): the row's key,
+ *  to the tenant's room when the row is a tenant's, else to every subscriber. */
+function withNotices(source: string, tenantScoped: boolean, backplane: boolean): string {
+  const send = tenantScoped
+    ? `  const to = row.tenant === undefined ? subscribers : (rooms.get(row.tenant) ?? []);
+  for (const s of to) s(frame);`
+    : `  for (const s of subscribers) s(frame as unknown as Events.DomainEvent);`;
+  const deliver = `function ${backplane ? "deliverNotice" : "publishNotice"}(type: string, row: { key: string; tenant?: string } | undefined): void {
+  if (row === undefined) return;
+  const frame = { type, key: row.key };
+${send}
+}
+
+`;
+  const doc = `/** A folded projection finished a row: its key and nothing else.  A browser
+ *  reads the row through the authorised read. */
+`;
+  const helper = backplane
+    ? `/** Set once boot has subscribed: every replica, this one included, receives
+ *  what is published here. */
+let forward: ((type: string, row: { key: string; tenant?: string }) => Promise<void>) | undefined;
+
+export async function connectNoticeBackplane(transport: ChannelTransport, subject: string): Promise<void> {
+  await transport.subscribe(subject, null, async (envelope) => {
+    deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string });
+  });
+  forward = (type, row) =>
+    transport.publish(subject, { type, data: row } as unknown as LoomEventEnvelope);
+}
+
+${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
+  if (row === undefined) return;
+  if (forward === undefined) return deliverNotice(type, row);
+  // A broker that refuses the publish still leaves this replica's browsers told.
+  void forward(type, row).catch(() => deliverNotice(type, row));
+}
+
+`
+    : `${doc}export ${deliver}`;
+  const announced = source.replace(
+    "/** Dispatcher decorator:",
+    () => `${helper}/** Dispatcher decorator:`,
+  );
+  const eventsImport = `import type * as Events from "${barrel("events")}";`;
+  return backplane
+    ? announced.replace(
+        eventsImport,
+        `import type { ChannelTransport, LoomEventEnvelope } from "${NODE_MODULES.channels}";\n${eventsImport}`,
+      )
+    : announced;
+}
+
+/** A workflow's notice travels through the dispatcher, which holds it until the
+ *  writing transaction commits (a buffering dispatcher drops it on a rollback).
+ *  The tee publishes it and passes it no further. */
+function withWorkflowNotices(source: string): string {
+  const helper = `/** A workflow instance moved: its key, to be announced once the write commits. */
+export function workflowNotice(type: string, key: string, tenant?: string): Events.DomainEvent {
+  return { type, __notice: { key, tenant } } as unknown as Events.DomainEvent;
+}
+
+`;
+  const head = "async dispatch(event: Events.DomainEvent): Promise<void> {\n";
+  const at = source.indexOf(head, source.indexOf("/** Dispatcher decorator:")) + head.length;
+  const branch = `      const notice = (event as { __notice?: { key: string; tenant?: string } }).__notice;
+      if (notice !== undefined) {
+        publishNotice(event.type, notice);
+        return;
+      }
+`;
+  const teed = source.slice(0, at) + branch + source.slice(at);
+  return teed.replace("/** Dispatcher decorator:", () => `${helper}/** Dispatcher decorator:`);
 }
 
 /** A read-gated source's events reach only the subscribers its gate admits —
@@ -83,7 +197,8 @@ function withAdmission(
       const all = predicates
         .map((p) => `(${renderTsExpr(p, { thisName: "this", principalExpr: "user" })})`)
         .join(" && ");
-      return `  ${name}: (user) => ${all},`;
+      const key = /^\w+$/.test(name) ? name : JSON.stringify(name);
+      return `  ${key}: (user) => ${all},`;
     })
     .join("\n");
   // An enum a gate names is imported through its symbol.
@@ -126,33 +241,131 @@ function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
     );
 }
 
-/** Route every SSE write through `realtimeWire`, which drops the redacted
- *  fields.  Only a context with a redacted field takes this path, so every
- *  other wire stays byte-identical. */
-function withRedaction(source: string, redacted: Record<string, string[]>): string {
+/** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
+ *  a `datetime` or a `money`, at any depth. */
+function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
+  switch (t.kind) {
+    case "primitive":
+      return t.name === "datetime" || t.name === "money";
+    case "optional":
+      return needsEncoding(t.inner, ctx);
+    case "array":
+      return needsEncoding(t.element, ctx);
+    case "genericInstance":
+      return needsEncoding(t.arg, ctx);
+    case "valueobject":
+      return (
+        findValueObjectInScope(ctx, t.name)?.fields.some((f) => needsEncoding(f.type, ctx)) ?? false
+      );
+    case "entity":
+      return recordFields(t.name, ctx).some((f) => needsEncoding(f.type, ctx));
+    // Strings already, or nothing an event field holds.  A union field keeps the
+    // value it was raised with.
+    case "id":
+    case "enum":
+    case "union":
+    case "none":
+    case "slot":
+    case "action":
+      return false;
+    default: {
+      const _exhaustive: never = t;
+      return _exhaustive;
+    }
+  }
+}
+
+/** The fields of the payload record `name`, none when it names no plain record. */
+function recordFields(name: string, ctx: EnrichedBoundedContextIR): readonly FieldIR[] {
+  const rec = ctx.payloads.find((p) => p.name === name);
+  return rec && !rec.variants ? rec.fields : [];
+}
+
+/** `expr`, a domain value of `t`, in the wire form a REST read gives it. */
+function frameValue(
+  expr: string,
+  t: TypeIR,
+  optional: boolean,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  if (t.kind === "optional") return frameValue(expr, t.inner, true, ctx);
+  const rec = t.kind === "entity" ? recordFields(t.name, ctx) : [];
+  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional);
+  const fields = rec.map(
+    (f) => `${f.name}: ${frameValue(`${expr}.${f.name}`, f.type, !!f.optional, ctx)}`,
+  );
+  const built = `{ ${fields.join(", ")} }`;
+  return optional ? `(${expr} == null ? null : ${built})` : built;
+}
+
+/** One `switch` arm per streamed event with a field to encode.  A field is
+ *  encoded only when present: a refetch ticket carries ids alone. */
+function eventWireEncoders(
+  ctx: EnrichedBoundedContextIR,
+  types: readonly string[],
+  redacted: Record<string, string[]>,
+): string[] {
+  return types.flatMap((type) => {
+    const fields = (ctx.events.find((e) => e.name === type)?.fields ?? []).filter(
+      (f) => !redacted[type]?.includes(f.name) && needsEncoding(f.type, ctx),
+    );
+    if (fields.length === 0) return [];
+    const writes = fields
+      .map((f) => {
+        const value = frameValue(`e.${f.name}`, f.type, !!f.optional, ctx);
+        return `      if (e.${f.name} !== undefined) frame.${f.name} = ${value};`;
+      })
+      .join("\n");
+    return [
+      `    case ${JSON.stringify(type)}: {
+      const e = event as Partial<${refType(tsNamed(barrel("events"), type))}>;
+${writes}
+      break;
+    }`,
+    ];
+  });
+}
+
+/** `host/realtime.wire.ts`: what a frame carries.  It is the one way onto
+ *  the stream (`sseEvent` takes nothing else), so the fields a browser never
+ *  receives are dropped wherever a frame is written from. */
+function buildFrameWire(redacted: Record<string, string[]>, encoders: readonly string[]): string {
   const table = Object.entries(redacted)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([type, names]) => `  ${type}: ${JSON.stringify(names)},`)
     .join("\n");
-  const helper = `/** Event fields a browser never receives (\`sensitive\` or \`mask unless\`):
+  const redaction =
+    table === ""
+      ? ""
+      : `/** Event fields a browser never receives (\`sensitive\` or \`mask unless\`):
  *  a push has no caller to mask for, so the ui refetches through the read. */
 const REALTIME_REDACTED: Readonly<Record<string, readonly string[]>> = {
 ${table}
 };
 
-function realtimeWire(event: { readonly type: string }): string {
-  const drop = REALTIME_REDACTED[event.type];
-  if (drop === undefined) return JSON.stringify(event);
-  const kept: Record<string, unknown> = { ...event };
-  for (const name of drop) delete kept[name];
-  return JSON.stringify(kept);
-}
-
 `;
-  return source
-    .replace("type Subscriber =", `${helper}type Subscriber =`)
-    .replace("data: JSON.stringify(event)", "data: realtimeWire(event)")
-    .replace("data: JSON.stringify(frame)", "data: realtimeWire(frame)");
+  const encode =
+    encoders.length === 0
+      ? ""
+      : `  switch (event.type) {
+${encoders.join("\n")}
+  }
+`;
+  const drop =
+    table === ""
+      ? ""
+      : `  for (const name of REALTIME_REDACTED[event.type] ?? []) delete frame[name];
+`;
+  return `// Auto-generated.  Do not edit by hand.
+import { wire } from "${NODE_MODULES.wire}";
+
+${redaction}/** A frame's data: the event with each \`datetime\` and \`money\` spelled as a
+ *  REST read spells it. */
+export function frameWire(event: { readonly type: string }) {
+  const frame: Record<string, unknown> = { ...event };
+${encode}${drop}  return wire(frame);
+}
+`;
 }
 
 /** v1 broadcast-to-all wire — kept byte-identical for untenanted contexts. */
@@ -164,6 +377,8 @@ function buildBroadcastRealtime(typeList: string): string {
 // authorized read remains the gate — clients refetch through it.
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
+import { frameWire } from "${NODE_MODULES.realtimeWire}";
+import { sseEvent } from "${NODE_MODULES.wire}";
 import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
 
@@ -211,14 +426,14 @@ export function realtimeRoutes(): OpenAPIHono {
   app.get("/events", (c) =>
     streamSSE(c, async (stream) => {
       const sub: Subscriber = (event) => {
-        void stream.writeSSE({ data: JSON.stringify(event), event: event.type });
+        void sseEvent(stream, event.type, frameWire(event));
       };
       subscribers.add(sub);
       stream.onAbort(() => {
         subscribers.delete(sub);
       });
       // A stream lives 15 minutes: the browser reconnects, which checks the
-      // token and the org's membership again (a removed member stops here).
+      // token and the tenant's membership again (a removed member stops here).
       const closeAt = Date.now() + 15 * 60 * 1000;
       while (!stream.aborted && Date.now() < closeAt) {
         await stream.writeSSE({ data: "", event: "ping" });
@@ -238,13 +453,16 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const tenantTypes = [...plan.tenantEventTypes].sort();
   // The principal member carrying the room key — `tenant: user.<claim>`.
   // A TS identifier by grammar, so it reads as a bare property.
-  // Empty when every tenant deployable names its org by header or path: the
-  // principal then carries only the operating org.
+  // Empty when every tenant deployable names its tenant by header or path: the
+  // principal then carries only the operating tenant.
   const claim = plan.tenantClaimField;
-  const roomKey = claim === "" ? "currentUser.operatingOrg" : `currentUser.${claim}`;
+  const roomKey = claim === "" ? "currentUser.operatingTenant" : `currentUser.${claim}`;
   const principalType =
-    claim === "" ? "{ operatingOrg?: unknown }" : `{ operatingOrg?: unknown; ${claim}?: unknown }`;
-  const orgRead = claim === "" ? "user?.operatingOrg" : `user?.operatingOrg ?? user?.${claim}`;
+    claim === ""
+      ? "{ operatingTenant?: unknown }"
+      : `{ operatingTenant?: unknown; ${claim}?: unknown }`;
+  const orgRead =
+    claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
   // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
   // — Biome's recommended `useLiteralKeys` rejects needless quoting.
@@ -265,6 +483,8 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
 // clients refetch through it.
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { streamSSE } from "hono/streaming";
+import { frameWire } from "${NODE_MODULES.realtimeWire}";
+import { sseEvent } from "${NODE_MODULES.wire}";
 import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
 import { requestContext } from "${obsModule("als")}";
@@ -294,15 +514,15 @@ type Subscriber = (frame: RealtimeFrame) => void;
  *  broadcast refetch ticket. */
 const subscribers = new Set<Subscriber>();
 /** The principal members a room key is read from: the ORG THE REQUEST OPERATES
- *  IN (\`operatingOrg\` — the home org unless an admitted switch, a header or a
+ *  IN (\`operatingTenant\` — the home tenant unless an admitted switch, a header or a
  *  path names another), then the tenancy claim where the principal carries no
- *  operating org.  Never the claim alone: a switched caller streams the org it
+ *  operating tenant.  Never the claim alone: a switched caller streams the tenant it
  *  writes to. */
 type RoomPrincipal = ${principalType};
 
 function orgOf(user: RoomPrincipal | undefined): string | undefined {
-  const org = ${orgRead};
-  return typeof org === "string" && org !== "" ? org : undefined;
+  const tenant = ${orgRead};
+  return typeof tenant === "string" && tenant !== "" ? tenant : undefined;
 }
 
 /** Per-tenant rooms — a connection joins its own tenant's room at connect
@@ -396,7 +616,7 @@ export function realtimeRoutes(): OpenAPIHono {
       ).get("currentUser");
       const tenant = orgOf(principal);
       const sub: Subscriber = (frame) => {
-        void stream.writeSSE({ data: JSON.stringify(frame), event: frame.type });
+        void sseEvent(stream, frame.type, frameWire(frame));
       };
       subscribers.add(sub);
       const room = tenant !== undefined ? roomFor(tenant) : undefined;
@@ -406,7 +626,7 @@ export function realtimeRoutes(): OpenAPIHono {
         room?.delete(sub);
       });
       // A stream lives 15 minutes: the browser reconnects, which checks the
-      // token and the org's membership again (a removed member stops here).
+      // token and the tenant's membership again (a removed member stops here).
       const closeAt = Date.now() + 15 * 60 * 1000;
       while (!stream.aborted && Date.now() < closeAt) {
         await stream.writeSSE({ data: "", event: "ping" });

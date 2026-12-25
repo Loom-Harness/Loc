@@ -9,7 +9,7 @@
 system ChannelsBrokerMixedDurableSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
         operation place() {
@@ -19,10 +19,10 @@ system ChannelsBrokerMixedDurableSys {
           emit OrderNoted { order: id }
         }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         orderRef: string
       }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       event OrderNoted { order: Order id }
       channel Lifecycle {
         carries: OrderPlaced

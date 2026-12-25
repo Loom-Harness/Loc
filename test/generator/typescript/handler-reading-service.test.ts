@@ -7,7 +7,7 @@
 // caller supplies them.  Workflows did.  Handlers did not, in three separate
 // seams, and the emitted route named all three defects in one line:
 //
-//   return httpCtx.json(Registration.isHolderFree(holder) as unknown, 200);
+//   return c.json(Registration.isHolderFree(holder) as unknown, 200);
 //
 //   1. arity-short  — no `accounts` handle          (TS2554)
 //   2. un-awaited   — the op is async               (a Promise serialised `{}`)
@@ -25,7 +25,7 @@ const SRC = `
 system S {
   subdomain D {
     context C has handlers {
-      aggregate Account has crud { holder: string  balance: int }
+      aggregate Account is optimisticallyConcurrent, has crud { holder: string  balance: int }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
       // reading tier — takes a read port.
@@ -72,7 +72,7 @@ async function routes(): Promise<string> {
 function handlerBody(src: string, operationId: string): string {
   const start = src.indexOf(`operationId: "${operationId}"`);
   expect(start, `route ${operationId} not found`).toBeGreaterThanOrEqual(0);
-  const next = src.indexOf("app.openapi(", start + 1);
+  const next = src.indexOf("serve(app,", start + 1);
   return src.slice(start, next === -1 ? undefined : next);
 }
 
@@ -84,12 +84,12 @@ describe("node/Hono handler → reading domain service", () => {
 
   it("the reading call is awaited — the service op is async", async () => {
     const body = handlerBody(await routes(), "holderFree");
-    expect(body).toContain("(await Registration.isHolderFree(accounts, holder))");
+    expect(body).toContain("answer(c, await Registration.isHolderFree(accounts, holder), 200)");
   });
 
   it("the handler CONSTRUCTS the port repository, even though its own body never reads it", async () => {
     const body = handlerBody(await routes(), "holderFree");
-    expect(body).toContain("const accounts = new AccountRepository(db, events);");
+    expect(body).toContain("const accounts = new AccountRepository(ambientWork(db, events));");
   });
 
   it("the service namespace is imported — it was TS2304 before", async () => {

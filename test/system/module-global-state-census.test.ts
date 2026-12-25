@@ -92,6 +92,21 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the enriched system, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
   },
+  "src/ir/plan/absent-claims.ts:views": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the enriched system (or a tenancy's view of it), which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
+  "src/ir/plan/disclosures.ts:tagScopes": {
+    discipline: "keyed-cache",
+    reason:
+      "WeakMap keyed by the enriched context the label flow was read from, which nothing mutates after enrichment; a re-lowered model is a fresh object, so the entry dies with the one it describes.",
+  },
+  "src/generator/typescript/emit/tests.ts:recording": {
+    discipline: "scoped-restore",
+    reason:
+      "The helper uses of the test file being rendered, set for the length of `collectTestHelperUses` and restored in its `finally`.",
+  },
   "src/ir/enrich/exists-reads.ts:DERIVED": {
     discipline: "keyed-cache",
     reason:
@@ -114,6 +129,14 @@ const PINNED: Record<string, Pin> = {
   "src/ir/lower/lower-expr.ts:ambientEnumIndex": {
     discipline: "per-run-reset",
     reason: "`lowerModel` calls `setAmbientEnumIndex` before lowering any body (lower.ts:271).",
+  },
+  "src/ir/lower/lower-expr.ts:projectRoots": {
+    discipline: "per-run-reset",
+    reason: "`lowerProject` calls `setProjectRoots` before lowering any body.",
+  },
+  "src/ir/lower/lower-expr.ts:projectEnumIndex": {
+    discipline: "per-run-reset",
+    reason: "Built from `projectRoots` on first use; `setProjectRoots` clears it.",
   },
   "src/ir/lower/lower-expr.ts:modelTextIndex": {
     discipline: "per-run-reset",
@@ -166,7 +189,7 @@ const PINNED: Record<string, Pin> = {
       "WeakMap keyed by the AST ROOT node the index was built from; a re-parse " +
       "produces a fresh root, so the entry dies with the document version it describes.",
   },
-  "src/language/validators/statements.ts:domainServicesByRoot": {
+  "src/language/validators/value-sites.ts:domainServicesByRoot": {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by the AST root node the index was built from; a re-parse produces a fresh root.",
@@ -295,6 +318,26 @@ const PINNED: Record<string, Pin> = {
       "The registry the clickhouseCloud leak escaped through.  The hook re-seeds the " +
       "built-ins, so overriding a built-in name restores it rather than removing it.",
     hook: { file: "src/util/source-types.ts", name: "_unregisterSourceTypeForTests" },
+  },
+  "test/_helpers/generated-tsc.ts:libs": {
+    discipline: "build-once-cache",
+    reason:
+      "Parsed library declarations by path, one compiler target for every caller; a " +
+      "source file is never changed after it is parsed.",
+  },
+  "test/_helpers/node-calls.ts:PARSED": {
+    discipline: "build-once-cache",
+    reason:
+      "Parsed generated files by path, used only where the text is the same; a source " +
+      "file is never changed after it is parsed, and one compiler target serves every caller.",
+  },
+  "test/_helpers/node-gate-sites.ts:APPS": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the emission's file map; a changed tree is a new map.",
+  },
+  "test/_helpers/node-gate-sites.ts:GUARDS": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by a body of one resolved app; dies with that app.",
   },
   "test/_helpers/parse.ts:_chain": {
     discipline: "ordering-chain",

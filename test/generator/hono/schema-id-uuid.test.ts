@@ -19,8 +19,8 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Engineer { handle: string }
-      aggregate Project {
+      aggregate Engineer is optimisticallyConcurrent { handle: string }
+      aggregate Project is optimisticallyConcurrent {
         name: string
         owner: Engineer id
         contains pipelines: Pipeline[]

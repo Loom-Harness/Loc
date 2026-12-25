@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain Core {
-    context Ordering {
-      aggregate Order {
+    context Ordering has handlers {
+      aggregate Order is optimisticallyConcurrent {
         quantity: int
         unitPrice: int
         discount: int

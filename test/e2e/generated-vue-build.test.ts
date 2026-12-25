@@ -62,7 +62,7 @@ const MINIMAL: Case = {
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
           }
@@ -132,7 +132,7 @@ const SCAFFOLD: Case = {
         context Orders has handlers {
           valueObject Address { line1: string  line2: string?  city: string }
           enum Tier { Bronze, Silver, Gold }
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
             shipping: Address?
@@ -143,13 +143,13 @@ const SCAFFOLD: Case = {
             derived display: string = name
           }
           valueObject LineItem { sku: string  qty: int  price: money }
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             total: int
             items: LineItem[]
             placedBy: Customer id?
             customer: Customer id
           }
-          aggregate Product has crud {
+          aggregate Product is optimisticallyConcurrent, has crud {
             name: string
             price: money
             description: string?
@@ -161,16 +161,18 @@ const SCAFFOLD: Case = {
       api SalesApi has routes(of: Sales)
       ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: vue
-        api Sales: SalesApi
         page ShopPage {
           route: "/shop"
           title: "Shop"
+          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
           body: Stack {
             QueryView {
-              of: Sales.Product.all,
+              of: SalesApi.Product.all(pageNum, 20, sortKey, sortDir),
+              paged: true,
               data: rows => Table {
-                rows: rows,
-                Column { "Name", o => Text { o.name } }
+                rows: rows.items,
+                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+                Column { "Name", o => Text { o.name }, sortable: true, field: "name" }
               }
             }
           }
@@ -183,7 +185,7 @@ const SCAFFOLD: Case = {
         platform: web
         design: vuetify
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3003
       }
     }
@@ -224,7 +226,7 @@ const FILE: Case = {
   source: `
     system VFileUp {
       subdomain Media { context Docs has handlers {
-        aggregate Attachment has crud { title: string  blob: File }
+        aggregate Attachment is optimisticallyConcurrent, has crud { title: string  blob: File }
       } }
       ui WebApp {
         framework: vue
@@ -275,7 +277,6 @@ const GRID: Case = {
       api SalesApi has routes(of: Sales)
       ui WebApp {
         framework: vue
-        api Sales: SalesApi
         page CustomerGrid {
           route: "/customers"
           title: "Customers"
@@ -283,7 +284,7 @@ const GRID: Case = {
           body: Stack {
             Heading { "Customers", level: 1 },
             Text { \`Selected: {selectedIds.length}\` },
-            QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+            QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
               Column { "Name", o => o.name, sortable: true, filterable: true },
               Column { "Sequence", o => o.sequence, sortable: true },
               Column { "Spend", o => o.spend, sortable: true },
@@ -305,7 +306,7 @@ const GRID: Case = {
         platform: web
         design: vuetify
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3003
       }
     }

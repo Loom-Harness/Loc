@@ -4,9 +4,7 @@
 // recorded in a provenance lineage and carried inside a channel envelope; this
 // file only says how Python, SQLAlchemy and pydantic write that decision down.
 // Every python emitter asks here, or `numeric-codec.ts` for the read-boundary
-// numeric leaves, instead of choosing an encoding itself —
-// `test/generator/python/codec-census.test.ts` fails on a column type, a
-// scale, a range bound or an ISO-8601 spelling chosen anywhere else.
+// numeric leaves, instead of choosing an encoding itself.
 
 import {
   type CodecPrimitive,

@@ -12,11 +12,11 @@ import { declareRunPrecondition } from "./support/run-precondition.js";
 // HOST against a dockerized Keycloak, this one boots the generated
 // `docker-compose.yml` *as-is* — the turnkey `docker compose up` a user
 // gets — so the generated compose wiring itself is under test: the
-// containerized backend's `build: ./api`, the `host.docker.internal`
+// containerized backend's `build: ./api`, the `keycloak.localhost`
 // extra_hosts / KC_HOSTNAME bridge, depends_on health gating, and the OIDC
 // env block.  The test then gets a real token for the seeded `demo` user
 // and asserts the backend (inside its container) validates it against
-// Keycloak (reached over host.docker.internal) and maps the claims.
+// Keycloak (reached over keycloak.localhost) and maps the claims.
 //
 // This is the integration the native suites can't reach: there the backend
 // talks to Keycloak over plain localhost; here it's the cross-container
@@ -52,7 +52,7 @@ const RUN = declareRunPrecondition({
 });
 
 // The generated compose pins host ports (the turnkey defaults): the Hono
-// backend on 3000, Keycloak on 8081 with issuer host.docker.internal:8081.
+// backend on 3000, Keycloak on 8081 with issuer keycloak.localhost:8081.
 const API_BASE = "http://localhost:3000";
 const KC_BASE = "http://localhost:8081";
 
@@ -101,7 +101,7 @@ describe.skipIf(!RUN)(
       // backend (built from ./api).  `--build` forces a fresh image so the
       // emitted Dockerfile is exercised; `--wait` blocks on the compose
       // healthchecks (db pg_isready + api /ready), so a return here means the
-      // backend is already up and the host.docker.internal bridge resolved.
+      // backend is already up and the keycloak.localhost bridge resolved.
       execSync("docker compose up -d --build --wait", {
         cwd: outDir,
         stdio: "inherit",
@@ -159,7 +159,7 @@ describe.skipIf(!RUN)(
       return json.access_token;
     }
 
-    it("the compose-booted backend validates a real Keycloak token over host.docker.internal", async () => {
+    it("the compose-booted backend validates a real Keycloak token over keycloak.localhost", async () => {
       try {
         // Unauthenticated → 401 (middleware + verifier reject).
         expect((await fetch(`${API_BASE}/api/tickets`)).status).toBe(401);
@@ -168,7 +168,7 @@ describe.skipIf(!RUN)(
         const bearer = { authorization: `Bearer ${token}` };
 
         // Authenticated → 200.  The backend (in its container) validated the
-        // token against Keycloak's JWKS reached over host.docker.internal —
+        // token against Keycloak's JWKS reached over keycloak.localhost —
         // the cross-container bridge the generated compose wires.
         expect((await fetch(`${API_BASE}/api/tickets`, { headers: bearer })).status).toBe(200);
 

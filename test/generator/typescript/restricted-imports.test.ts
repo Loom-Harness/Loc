@@ -1,0 +1,260 @@
+// The one table of who may import what (`restricted-imports.ts`): every rule
+// refuses and admits, a restricted name has no other spelling, and no module
+// hands one on.
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { RESTRICTED_IMPORTS } from "../../../src/generator/typescript/restricted-imports.js";
+import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
+import { generateSystemFiles } from "../../_helpers/index.js";
+
+const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
+const corpus = (name: string): string =>
+  fs
+    .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
+    .replaceAll("__PLATFORM__", "node");
+
+describe("the table", () => {
+  // What each rule guards, and a module of every kind it admits.
+  const cases: Readonly<Record<string, { line: string; admits: readonly string[] }>> = {
+    "only a serializer module": {
+      line: 'import { wire } from "../platform/wire";',
+      admits: ["sales/order.wire.ts", "sales/record-wires.ts"],
+    },
+    "only a store module (`*.store.ts`, `*.repository.ts`) opens": {
+      line: 'import { sqlOf } from "../platform/store";',
+      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
+    "only the request-key middleware": {
+      line: 'import { answerReplay } from "../platform/wire";',
+      admits: ["host/idempotency.ts"],
+    },
+    "only the files store": {
+      line: 'import { release } from "../platform/wire";',
+      admits: ["host/files.store.ts"],
+    },
+    "only a sign-in module (`platform/auth/`) redirects": {
+      line: 'import { answerRedirect } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts"],
+    },
+    "only a sign-in module (`platform/auth/`) answers": {
+      line: 'import { answerAuthError } from "../platform/wire";',
+      admits: ["platform/auth/handshake.ts"],
+    },
+    "only the host app refuses a probe": {
+      line: 'import { answerProbeRefusal } from "../platform/wire";',
+      admits: ["host/app.ts"],
+    },
+    "only the host app (`host/app.ts`, the metrics exposition) answers text": {
+      line: 'import { answerText } from "../platform/wire";',
+      admits: ["host/app.ts"],
+    },
+    "only the request-key store": {
+      line: 'import { storedAnswer } from "../platform/wire";',
+      admits: ["platform/idempotency.store.ts"],
+    },
+    "only a gates module": {
+      line: 'import { gatedAsync } from "../platform/gate";',
+      admits: ["sales/order.gates.ts"],
+    },
+    "only `platform/auth/callers.ts`": {
+      line: 'import { reactionScope } from "../platform/store";',
+      admits: [
+        "platform/auth/callers.ts",
+        "platform/ambient-work.ts",
+        "sales/order.test.ts",
+        "host/projections.ts",
+      ],
+    },
+    "only a module that starts work opens a store": {
+      line: 'import { type Db, systemScope } from "../platform/store";',
+      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+    },
+    "only a module that starts work names": {
+      line: 'import { reactionTo } from "../platform/auth/callers";',
+      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+    },
+    "only a module that starts work opens a `work`": {
+      line: 'import { type Work, withWork } from "../platform/work";',
+      admits: ["host/app.ts", "sales/order.test.ts"],
+    },
+    "only the bridge for code": {
+      line: 'import { unboundedWork } from "../platform/work";',
+      admits: ["platform/ambient-work.ts", "sales/order.test.ts"],
+    },
+    "only a store or a gates module": {
+      line: 'import { own } from "../platform/work";',
+      admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
+    },
+    "only a store module (`*.store.ts`, `*.repository.ts`) says": {
+      line: 'import { storedRow } from "../platform/row";',
+      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
+    "only a context's history store": {
+      line: 'import { afterSettled } from "../platform/settled-writes";',
+      admits: ["sales/history.store.ts"],
+    },
+    "a new module takes the `work` of its entry": {
+      line: 'import { ambientWork } from "../platform/ambient-work";',
+      admits: ["sales/dispatch.ts", "host/app.ts", "sales/order.test.ts"],
+    },
+    "only the host app and the event relay": {
+      line: 'import { settling } from "../platform/settled-writes";',
+      admits: ["host/app.ts", "host/workflows.ts"],
+    },
+    "only a store module (`*.store.ts`, `*.repository.ts`) names": {
+      line: 'import { orders } from "../sales/schema";',
+      admits: [
+        "sales/order.repository.ts",
+        "sales/read-scopes.ts",
+        "host/index.ts",
+        "sales/order.test.ts",
+        "host/workflows.ts",
+      ],
+    },
+  };
+  const caseOf = (why: string) => Object.entries(cases).find(([start]) => why.startsWith(start));
+
+  it.each(RESTRICTED_IMPORTS.map((r) => [r.why, r] as const))("%s", (why, rule) => {
+    const [, { line, admits }] = caseOf(why) ?? ["", { line: "", admits: [] }];
+    expect(line, "a rule without a case here").not.toBe("");
+    expect(write("sales/bus.ts", line)).toThrow(why);
+    for (const file of admits) expect(write(file, line), file).not.toThrow();
+    expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("a door that takes any string", () => {
+  // A context's api unit and its hand-written handlers reach the caller with
+  // rows; neither may hand a string past the serializers.
+  it.each([
+    "answerText",
+    "answerAuthError",
+    "answerRedirect",
+    "answerProbeRefusal",
+  ])("%s is not importable by a context's api unit or handler module", (name) => {
+    const line = `import { ${name} } from "../platform/wire";`;
+    for (const file of [
+      "sales-api/order.routes.ts",
+      "sales-api/routes.ts",
+      "sales/place-order-handler-impl.ts",
+    ])
+      expect(write(file, line), file).toThrow(/^internal: .* imports/);
+  });
+});
+
+describe("a write that survives a rollback", () => {
+  // One queued from a body would outlive the transaction the body rolled back.
+  it.each([
+    "sales-api/order.routes.ts",
+    "sales/place-order-handler-impl.ts",
+    "sales/place-order.workflow.ts",
+    "sales/order.repository.ts",
+    "sales/totals.store.ts",
+    "host/workflows.ts",
+  ])("is queued by no body and no other store: %s", (file) => {
+    const line = 'import { afterSettled } from "../platform/settled-writes";';
+    expect(write(file, line)).toThrow(/imports 'afterSettled'.*only a context's history store/);
+  });
+
+  it("opens no unit from the history store", () => {
+    const line = 'import { settling } from "../platform/settled-writes";';
+    expect(write("sales/history.store.ts", line)).toThrow(/only the host app and the event relay/);
+  });
+});
+
+describe("a restricted name", () => {
+  it.each([
+    ['import { wire } from "../platform/wire.js";'],
+    ['import { wire } from "../platform/wire.ts";'],
+    ["import { wire } from '../platform/wire';"],
+    ['import {\n  wire,\n} from "../platform/wire";'],
+    ['import { wire as w } from "../platform/wire";'],
+    ['import * as kit from "../platform/wire";'],
+    ['import { wire } from "./../platform/./wire";'],
+    ['const { wire } = await import("../platform/wire");'],
+    ["const { wire } = await import(`../platform/wire`);"],
+    ['const { wire } = require("../platform/wire");'],
+    ['import kit = require("../platform/wire");'],
+    ['export { wire } from "../platform/wire";'],
+    ['export * from "../platform/wire";'],
+  ])("arrives by no other spelling: %s", (line) => {
+    expect(write("sales/bus.ts", line)).toThrow(/only a serializer module/);
+  });
+
+  it("arrives by no path the scan cannot read", () => {
+    expect(write("sales/bus.ts", "const m = await import(path);")).toThrow(/path is computed/);
+    expect(write("sales/bus.ts", "const m = require(path);")).toThrow(/path is computed/);
+  });
+
+  it.each([
+    ["  public import(code: string): void {}"],
+    ["    async import(_import) {\n    },"],
+    ["  public require(): void {}"],
+    ["order.import(code);"],
+    ["export function require(n: number) {}\nexport function twice(n: number) { require(n); }"],
+  ])("does not stop a model that names an operation so: %s", (text) => {
+    expect(write("sales/order.ts", text)).not.toThrow();
+  });
+
+  it("has no alias in the generated project: no tsconfig path, no package of its own", async () => {
+    const files = await generateSystemFiles(corpus("multitenancy"));
+    const json = (name: string) =>
+      [...files].filter(([p]) => p.endsWith(`/${name}`)).map(([, t]) => JSON.parse(t));
+    const configs = json("tsconfig.json").filter((c) => c.compilerOptions?.erasableSyntaxOnly);
+    expect(configs.length).toBeGreaterThan(0);
+    for (const { compilerOptions: o, extends: base } of configs)
+      expect([o.paths, o.baseUrl, o.rootDirs, base]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    for (const p of json("package.json"))
+      expect([p.imports, p.exports, p.workspaces]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it.each([
+    ["re-exports it", 'export { wire } from "../platform/wire";'],
+    ["re-exports everything", 'export * from "../platform/wire";'],
+    ["re-exports the namespace", 'export * as kit from "../platform/wire";'],
+    ["exports what it imported", 'import { wire } from "../platform/wire";\nexport { wire };'],
+    ["exports it renamed", 'import { wire as w } from "../platform/wire";\nexport { w as mark };'],
+    ["exports the namespace", 'import * as kit from "../platform/wire";\nexport { kit };'],
+    ["exports it as default", 'import { wire } from "../platform/wire";\nexport default wire;'],
+    ["exports an alias", 'import { wire } from "../platform/wire";\nexport const mark = wire;'],
+  ])("is not handed on by a module that may import it: %s", (_what, text) => {
+    expect(write("sales/order.wire.ts", text)).toThrow(/hands '.*' from 'platform\/wire' on/);
+  });
+
+  it("may be used, and its results exported, by a module that may import it", () => {
+    const text =
+      'import { wire } from "../platform/wire";\nexport const row = wire({ a: 1 });\nexport { type Wire } from "../platform/wire";';
+    expect(write("sales/order.wire.ts", text)).not.toThrow();
+  });
+
+  it.each([
+    ["sales/order.store.ts", 'import { systemScope } from "./../platform/store";', /starts work/],
+    ["host/scheduler.ts", 'import { reactionScope } from "../platform/store";', /which user/],
+    ["host/projections.ts", 'import { orders } from "../sales/schema";', /names a table/],
+    ["sales/bus.ts", 'export { requestCaller } from "../platform/auth/callers";', /starts work/],
+  ])("opens one door only: %s", (file, line, why) => {
+    expect(write(file, line)).toThrow(why);
+  });
+
+  it("is not a type, nor what a body calls to change its caller", () => {
+    for (const line of [
+      'import type { Caller } from "../platform/store";',
+      'import type { Work } from "../platform/work";',
+      'import { inTenant, requestWork } from "../platform/auth/callers";',
+    ])
+      expect(write("sales/bus.ts", line), line).not.toThrow();
+  });
+
+  it("is a table: handed on by the barrels of the tables only", () => {
+    const line = 'export * from "../sales/schema";';
+    expect(write("host/schema.ts", line)).not.toThrow();
+    for (const file of ["sales/order.repository.ts", "host/index.ts", "host/workflows.ts"])
+      expect(write(file, line), file).toThrow(/hands '\*' from 'sales\/schema' on/);
+  });
+});

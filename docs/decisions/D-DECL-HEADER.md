@@ -1,5 +1,7 @@
 # D-DECL-HEADER — one declaration header: `is` capabilities, `has` macros
 
+**Reference:** [ch 22 § The declaration header](../language-reference/22-macros.md#the-declaration-header), [ch 11 § Declaration header](../language-reference/11-capabilities-filters-stamps.md#declaration-header)
+
 **Status:** PINNED.
 
 **Problem.** A declaration listed what it was made of through two spellings
@@ -10,7 +12,7 @@ macro (generated operations and declarations) without looking the name up.
 **Decision.** One header after the declaration name, with two words:
 
 ```ddd
-aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
+aggregate Note is tenantOwned, timestamped has crud(requires: P), softDelete(requires: P) { … }
 event Joined is tenantOwned { … }
 ```
 
@@ -27,10 +29,10 @@ event Joined is tenantOwned { … }
   aggregates are inside it). A macro that needs a capability on its host emits
   `applyCapability(name)`; `unfold` prints it as an `is` item in the header.
 - `with` as a header word and `implements <Cap>` are removed
-  (`loom.removed-with-header`, `loom.removed-implements`). They still parse so
-  the error lands on the word the author wrote.
-- The header flag `audited` is neither a capability nor a macro; it stays a flag
-  of the header region beside `persistedAs:`.
+  (`loom.removed-with-header`, `loom.removed-implements`). Neither is in the
+  grammar: like every dropped spelling, the refusal is recognised in the source
+  text where the parser stops (`src/language/removed-spellings.ts`), so the error
+  still lands on the word the author wrote.
 
 **Consequences.**
 - `is` and `has` are soft keywords: field, parameter, enum-value and operation

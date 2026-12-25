@@ -9,7 +9,7 @@ import { pyFile } from "../../_helpers/python-layout.js";
 const UNIQUE = `
   system US {
     subdomain D { context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         email: string
         unique (email)
       }

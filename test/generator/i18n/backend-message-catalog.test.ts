@@ -129,6 +129,30 @@ describe("the system catalog", () => {
 });
 
 describe("a locales/en override", () => {
+  it("lists a contained part's named rules for translators, with the code it answers", async () => {
+    const files = await filesFor(
+      "node",
+      `
+      aggregate Battle has crud {
+        title: string
+        contains rounds: Round[]
+        entity Round {
+          damage: int check damageSane: damage < 1000
+          invariant damagePositive: damage > 0
+        }
+      }
+`,
+    );
+    const catalog = JSON.parse(files.get("contracts/messages.en.json")!) as Record<string, string>;
+    const keys = Object.keys(catalog).filter((k) => /rule\.damage/.test(k));
+    expect(keys.map((k) => k.split(".").at(-1)).sort()).toEqual(["damagePositive", "damageSane"]);
+    const domain = [...files.entries()]
+      .filter(([p]) => p.endsWith(".ts"))
+      .map(([, text]) => text)
+      .join("\n");
+    for (const k of keys) expect(domain).toContain(JSON.stringify(k));
+  });
+
   it("replaces a named rule's English on the wire of every backend", async () => {
     const overrides = new Map([[NAME_CODE, "Name must be 2-120 characters"]]);
     for (const platform of ["node", "dotnet", "python", "java", "elixir"] as const) {

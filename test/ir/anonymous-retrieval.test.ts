@@ -23,7 +23,7 @@ system S {
   subdomain Sales {
     context Orders has handlers {
       enum Status { Draft, Cancelled }
-      aggregate Order { code: string  status: Status  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  status: Status  region: string }
       criterion ActiveOrder of Order = status != Cancelled
       criterion InRegion(rgn: string) of Order = region == rgn
       criterion AmbientOk of bool = true
@@ -81,7 +81,7 @@ describe("anonymous retrieval — run(retrieval { where, sort, loads })", () => 
     expect(repo).toContain("const inRegionCriterion = (rgn: string) =>");
     expect(repo).toContain(".where(inRegionCriterion(rgn))");
     expect(wf).toContain(
-      "const ys = await orders.runFindAllByInRegion(c.region, { offset: 0, limit: 10 });",
+      "const ys = await orders.findInRegion(c.region, { offset: 0, limit: 10 });",
     );
   });
 
@@ -146,11 +146,11 @@ describe("S8 — the synthetic name is readable on every backend's public surfac
   const BODY = `let xs = Orders.all(ActiveOrder, sort: [code desc])
        for o in xs { }`;
   const CASES: [string, RegExp][] = [
-    ["node", /runFindAllByActiveOrderByCodeDesc/],
-    ["dotnet", /FindAllByActiveOrderByCodeDescSpec/],
-    ["java", /runFindAllByActiveOrderByCodeDesc/],
-    ["python", /run_find_all_by_active_order_by_code_desc/],
-    ["elixir", /run_find_all_by_active_order_by_code_desc_order/],
+    ["node", /findActiveOrderByCodeDesc/],
+    ["dotnet", /ActiveOrderByCodeDescSpec/],
+    ["java", /findAllByActiveOrderByCodeDesc/],
+    ["python", /find_active_order_by_code_desc/],
+    ["elixir", /find_active_orders_by_code_desc/],
   ];
   for (const [platform, name] of CASES) {
     it(`${platform.split(" ")[0]}: emits the shape-derived method name, no hash`, async () => {

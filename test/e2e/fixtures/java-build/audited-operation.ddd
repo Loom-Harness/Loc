@@ -12,13 +12,13 @@
 system AuditSystem {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
         reference: string
         status: string
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
-        operation reopen() audited {
+        operation reopen() {
           status := "open"
         }
       }

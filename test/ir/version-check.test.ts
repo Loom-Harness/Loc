@@ -19,15 +19,15 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 const SRC = `
 system V {
   subdomain D {
-    context C {
+    context C has handlers {
       event Opened { account: Account id, owner: string }
       event Renamed { account: Account id, owner: string }
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         title: string
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
-      aggregate Memo has crud {
+      aggregate Memo is optimisticallyConcurrent, has crud {
         body: string
         operation rewrite(b: string) { body := b }
       }

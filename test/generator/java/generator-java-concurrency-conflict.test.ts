@@ -19,9 +19,8 @@
 //     that (and the write-time zero-row case) to 409 Conflict with a distinct
 //     `conflict` catalog event.
 //
-// As of default-on versioning (M-T3.4) every non-event-sourced aggregate is
-// `versioned` even without a `is versioned` clause, so the counter, CAS and
-// 409 arm all appear by default.
+// An aggregate that applies `is optimisticallyConcurrent` gets the counter, the
+// CAS and the 409 arm; one that does not gets none of them.
 //
 // Sibling of generator-java-unique-conflict.test.ts (the 23505 → 409 mapping).
 // ---------------------------------------------------------------------------
@@ -62,7 +61,7 @@ const feature = `${ROOT}/features/customers`;
 describe("java generator — versioned optimistic-concurrency", () => {
   it("entity maps version as a PLAIN column — never JPA @Version (RS-20)", async () => {
     const entity = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/Customer.java`,
     )!;
     expect(entity, "Customer.java missing").toBeTruthy();
@@ -73,16 +72,16 @@ describe("java generator — versioned optimistic-concurrency", () => {
     expect(entity).toContain("int rowVersion;");
     // …and the persist site needs a way to write the counter back onto the live
     // instance (the response DTO is projected off it), from any package.
-    expect(entity).toContain("public void _applyVersion(int next) {");
+    expect(entity).toContain("public void applyVersion(int next) {");
     expect(entity).toContain("this.rowVersion = next;");
     // The create factory seeds the counter; a create matches no row, so this is
     // the value the insert carries.
-    expect(entity).toContain("e.rowVersion = 1;");
+    expect(entity).toContain("customer.rowVersion = 1;");
   });
 
   it("Spring Data repository declares the GUARDED version bump", async () => {
     const jpa = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomerJpaRepository.java`,
     )!;
     expect(jpa, "CustomerJpaRepository.java missing").toBeTruthy();
@@ -109,7 +108,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("repository save bumps once per persisted command and 409s on a lost race", async () => {
     const impl = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomerRepositoryImpl.java`,
     )!;
     expect(impl, "CustomerRepositoryImpl.java missing").toBeTruthy();
@@ -119,21 +118,19 @@ describe("java generator — versioned optimistic-concurrency", () => {
     // A @Modifying query needs an active transaction of its own when the caller
     // (seed / bootstrap) has none.
     expect(impl).toContain("@Transactional");
-    expect(impl).toContain("var __expectedVersion = aggregate.rowVersion();");
-    expect(impl).toContain(
-      "if (jpa.bumpVersion(aggregate.id().value(), __expectedVersion) == 1) {",
-    );
-    expect(impl).toContain("aggregate._applyVersion(__expectedVersion + 1);");
+    expect(impl).toContain("var expectedVersion = customer.rowVersion();");
+    expect(impl).toContain("if (jpa.bumpVersion(customer.id().value(), expectedVersion) == 1) {");
+    expect(impl).toContain("customer.applyVersion(expectedVersion + 1);");
     // Zero rows + the row EXISTS = another writer moved it inside our load→save
     // window.  Zero rows + no row = a create (the factory already seeded 1).
-    expect(impl).toContain("} else if (jpa.countRowsById(aggregate.id().value()) > 0) {");
+    expect(impl).toContain("} else if (jpa.countRowsById(customer.id().value()) > 0) {");
     expect(impl).not.toContain("existsById");
     expect(impl).toContain(
-      "throw new ObjectOptimisticLockingFailureException(Customer.class, aggregate.id().value());",
+      "throw new ObjectOptimisticLockingFailureException(Customer.class, customer.id().value());",
     );
     // …and the bump precedes the actual persist.
     expect(impl.indexOf("jpa.bumpVersion")).toBeLessThan(impl.indexOf("var saved = "));
-    expect(impl).toContain(": jpa.save(aggregate);");
+    expect(impl).toContain(": jpa.save(customer);");
   });
 
   it("a NON-versioned aggregate keeps a bump-free save", async () => {
@@ -170,28 +167,28 @@ language Domain { term Ledger { plural: Ledgers } }
     const entity = javaFile(files, `${ROOT}/features/ledgers/Ledger.java`)!;
     expect(entity, "Ledger.java missing").toBeTruthy();
     expect(entity).not.toContain("@Version");
-    expect(entity).not.toContain("_applyVersion");
+    expect(entity).not.toContain("applyVersion");
   });
 
   it("service compares the If-Match version and throws OptimisticLockingFailure", async () => {
     const service = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomerService.java`,
     )!;
     expect(service).toContain(
       "import org.springframework.orm.ObjectOptimisticLockingFailureException;",
     );
     expect(service).toContain(
-      "public void update(CustomerId id, UpdateCustomerRequest request, Integer ifMatch) {",
+      "public void update(CustomerId id, UpdateCustomerRequest request, Integer expectedVersion) {",
     );
     expect(service).toContain(
-      "if (ifMatch != null && aggregate.rowVersion() != ifMatch) throw new ObjectOptimisticLockingFailureException(Customer.class, id.value());",
+      "if (expectedVersion != null && customer.rowVersion() != expectedVersion) throw new ObjectOptimisticLockingFailureException(Customer.class, id.value());",
     );
   });
 
   it("controller binds the If-Match header and passes it to the service", async () => {
     const controller = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomersController.java`,
     )!;
     // Bound as a STRING and parsed by the shared helper, not converted by
@@ -207,7 +204,7 @@ language Domain { term Ledger { plural: Ledgers } }
 
   it("advice maps OptimisticLockingFailure to 409 with a distinct `conflict` event", async () => {
     const advice = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${ROOT}/api/ApiExceptionAdvice.java`,
     )!;
     expect(advice).toContain(
@@ -216,8 +213,10 @@ language Domain { term Ledger { plural: Ledgers } }
     expect(advice).toContain(
       "public ResponseEntity<ProblemDetail> onConcurrencyConflict(ObjectOptimisticLockingFailureException e, WebRequest request) {",
     );
-    expect(advice).toContain('CatalogLog.event("conflict", "warn",');
-    expect(advice).toMatch(/return respond\(typed\(problem\(409, "Conflict",[\s\S]*?, 409\);/);
+    expect(advice).toContain('StructuredLog.event("conflict", "warn",');
+    expect(advice).toMatch(
+      /return respond\(withAggregateType\(problem\(409, "Conflict",[\s\S]*?, 409\);/,
+    );
   });
 
   // ── INHERITED aggregates ────────────────────────────────────────────────
@@ -227,7 +226,7 @@ language Domain { term Ledger { plural: Ledgers } }
   // has to land on the BASE or it lands nowhere.  Historically this was where
   // `@Version` was forgotten entirely (`version` froze at the factory's 1 across
   // the whole hierarchy, found by the `payments`/`tph` update callers); the same
-  // structural trap applies to `_applyVersion`, so both strategies are pinned.
+  // structural trap applies to `applyVersion`, so both strategies are pinned.
   //
   // Both are asserted because they map differently — TPH's base is a real
   // `@Entity` (SINGLE_TABLE), TPC's is a `@MappedSuperclass` — and the negatives
@@ -236,10 +235,10 @@ language Domain { term Ledger { plural: Ledgers } }
   system Fleet {
     subdomain D {
       context Yard has handlers {
-        abstract aggregate Vehicle {
+        abstract aggregate Vehicle is optimisticallyConcurrent {
           name: string
         }
-        aggregate Car extends Vehicle {
+        aggregate Car extends Vehicle is optimisticallyConcurrent {
           doors: int
           operation refit(d: int) { doors := d }
         }
@@ -277,14 +276,14 @@ language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
       expect(base).toMatch(
         /@Column\(name = "row_version", updatable = false\)\s*\n\s*protected int rowVersion;/,
       );
-      expect(base).toContain("public void _applyVersion(int next) {");
+      expect(base).toContain("public void applyVersion(int next) {");
       expect(base).toContain("this.rowVersion = next;");
       // The concrete redeclares neither the field nor the mutator.
       const concrete = javaFile(files, `${ROOT}/features/cars/Car.java`)!;
       expect(concrete, "Car.java missing").toBeTruthy();
       expect(concrete).not.toContain("int rowVersion;");
       expect(concrete).not.toContain("@Version");
-      expect(concrete).not.toContain("_applyVersion");
+      expect(concrete).not.toContain("applyVersion");
       // …and the concrete's repository drives the bump through the shared id.
       const jpa = javaFile(files, `${ROOT}/features/cars/CarJpaRepository.java`)!;
       // TPH: the shared root table, guarded by the concrete's discriminator
@@ -302,19 +301,9 @@ language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
     });
   }
 
-  it("an aggregate without a `is versioned` clause still gets the counter + CAS — default-on (M-T3.4)", async () => {
+  it("an aggregate without `is optimisticallyConcurrent` has no counter", async () => {
     const files = await generateSystemFiles(javaSystem(""));
     const entity = javaFile(files, `${feature}/Customer.java`)!;
-    const jpa = javaFile(files, `${feature}/CustomerJpaRepository.java`)!;
-    const service = javaFile(files, `${feature}/CustomerService.java`)!;
-    const advice = javaFile(files, `${ROOT}/api/ApiExceptionAdvice.java`)!;
-    expect(entity).not.toContain("@Version");
-    expect(entity).toContain("int rowVersion;");
-    expect(entity).toContain("_applyVersion");
-    expect(jpa).toContain("bumpVersion");
-    expect(service).toContain("ObjectOptimisticLockingFailureException");
-    expect(service).toContain("ifMatch");
-    expect(advice).toContain("ObjectOptimisticLockingFailureException");
-    expect(advice).toContain('"conflict"');
+    expect(entity).not.toContain("rowVersion");
   });
 });

@@ -107,7 +107,7 @@ export function renderProjectionRowEntity(
 
   // A tenant-scoped fold (`fold-tenancy.ts`) keys its row by
   // `(tenant_id, <key>)`: the composite `Key` embeddable is the row's id, and
-  // the org path rides beside it.
+  // the tenant path rides beside it.
   const tenancy = foldTenancyFor(proj);
   if (tenancy) return renderTenantScopedRowEntity(proj, ctx, basePkg, pkg, schema, tenancy);
   const fieldLines: string[] = [
@@ -125,10 +125,10 @@ export function renderProjectionRowEntity(
   // package-private fields directly (same class).
   const allocate = [
     `    public static ${cls} _allocate(${idClass} ${N.binding(corr)}) {`,
-    `        var __s = new ${cls}();`,
-    `        __s.${N.field(corr)} = ${N.binding(corr)};`,
+    `        var __row = new ${cls}();`,
+    `        __row.${N.field(corr)} = ${N.binding(corr)};`,
     ...javaRowSeedLines(proj),
-    `        return __s;`,
+    `        return __row;`,
     `    }`,
     ``,
   ];
@@ -275,10 +275,10 @@ function renderTenantScopedRowEntity(
     `    }`,
     ``,
     `    public static ${cls} _allocate(String ${t}, ${idClass} ${c}) {`,
-    `        var __s = new ${cls}();`,
-    `        __s.rowKey = new Key(${t}, ${c});`,
+    `        var __row = new ${cls}();`,
+    `        __row.rowKey = new Key(${t}, ${c});`,
     ...javaRowSeedLines(proj),
-    `        return __s;`,
+    `        return __row;`,
     `    }`,
     ``,
     ...accessor(idClass, corr, `rowKey.${c}`),
@@ -340,7 +340,7 @@ export function renderProjectionRowRepository(
 /** The `_allocate` lines that set a fresh row's seeded columns. */
 function javaRowSeedLines(proj: ProjectionIR): string[] {
   return foldRowSeeds(proj).map(
-    (sd) => `        __s.${N.field(sd.field.name)} = ${javaRowSeed(sd)};`,
+    (sd) => `        __row.${N.field(sd.field.name)} = ${javaRowSeed(sd)};`,
   );
 }
 

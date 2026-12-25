@@ -1,0 +1,336 @@
+{
+  "case": "workflow-value-object-state",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/workflows/hire",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/workflows/hire/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "main": {
+              "name": "Dana",
+              "phone": "555",
+              "tier": "Gold"
+            },
+            "offer": {
+              "pay": "4.5000",
+              "range": {
+                "high": 2.25,
+                "low": 1.5
+              },
+              "stretch": null
+            },
+            "person": "<uuid>",
+            "rate": 2.25
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/persons/{id}/call",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/persons/{id}/call",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/workflows/track/instances/{id}",
+      "status": 200,
+      "body": {
+        "calls": 2,
+        "first": {
+          "name": "Ann",
+          "phone": null,
+          "tier": "Basic"
+        },
+        "last": {
+          "name": "Bo",
+          "phone": "1",
+          "tier": "Gold"
+        },
+        "person": "<uuid>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/persons/{id}/leave",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/track/instances/{id}",
+      "status": 200,
+      "body": {
+        "calls": 102,
+        "first": null,
+        "last": {
+          "name": "Bo",
+          "phone": "1",
+          "tier": "Gold"
+        },
+        "person": "<uuid>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/track/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "calls": 102,
+            "first": null,
+            "last": {
+              "name": "Bo",
+              "phone": "1",
+              "tier": "Gold"
+            },
+            "person": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/hire/instances/{id}",
+      "status": 200,
+      "body": {
+        "main": {
+          "name": "Dana",
+          "phone": "555",
+          "tier": "Gold"
+        },
+        "offer": {
+          "pay": "4.5000",
+          "range": {
+            "high": 2.25,
+            "low": 1.5
+          },
+          "stretch": null
+        },
+        "person": "<uuid>",
+        "rate": 2.25
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/persons/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/persons/{id}",
+      "status": 200,
+      "body": {
+        "handle": "ann",
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/persons/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/persons",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 14,
+      "method": "PATCH",
+      "path": "/api/persons",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/persons",
+        "instance": "/api/persons",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/persons",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/workflows/track/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Track {id} not found",
+        "instance": "/api/workflows/track/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/workflows/hire/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Hire {id} not found",
+        "instance": "/api/workflows/hire/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/persons/{id}/leave",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Person {id} not found",
+        "instance": "/api/persons/{id}/leave",
+        "params": {
+          "type": "Hiring.Person"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/persons/{id}/leave",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Person {id} not found",
+        "instance": "/api/persons/{id}/leave",
+        "params": {
+          "type": "Hiring.Person"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/persons/{id}/leave",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Person {id} not found",
+        "instance": "/api/persons/{id}/leave",
+        "params": {
+          "type": "Hiring.Person"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/persons/{id}/call",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "contact is required",
+            "pointer": "/contact"
+          }
+        ],
+        "instance": "/api/persons/{id}/call",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

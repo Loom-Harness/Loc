@@ -1,0 +1,164 @@
+// A query sent from a command handler or a query handler reads another
+// context's data under the CALLER's principal (ruling 205): the target's
+// `requires`, its aggregate's mask, and its own handler body all apply, exactly
+// as when the query is routed directly.  A command handler sends queries only.
+system QuerySend {
+  roles { manager }
+  user { id: string  role: string  permissions: string[] }
+  subdomain Shop {
+    permissions { unmask }
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
+        ref: string
+        product: Catalog.Product id unchecked
+        note: string
+      }
+
+      payload Quote { name: string, price: int }
+      payload Costed { name: string, cost: int? }
+
+      workflow Stock {
+        create(product: Catalog.Product id, ref: string) {
+          let p = send Catalog.ProductInfo { product: product }
+          send StockOrder { product: product, ref: ref, note: p.name }
+        }
+      }
+      command StockOrder { product: Catalog.Product id, ref: string, note: string }
+      commandHandler StockOrderHandler(cmd: StockOrder) {
+        let o = Order.create(ref: cmd.ref, product: cmd.product, note: cmd.note)
+      }
+
+      // The producer's mask holds across the send.
+      query CostFor { product: Catalog.Product id }
+      queryHandler CostForHandler(q: CostFor): Costed {
+        let p = send Catalog.FullInfo { product: q.product }
+        return Costed { name: p.name, cost: p.cost }
+      }
+
+      // A read through a sent query, answered by a query handler: what the
+      // producer answers is what the sender answers.
+      query QuoteFor { product: Catalog.Product id }
+      queryHandler QuoteForHandler(q: QuoteFor): Quote {
+        let p = send Catalog.ProductInfo { product: q.product }
+        return Quote { name: p.name, price: p.price }
+      }
+
+      // The command handler reads through a send and writes its own context.
+      command Buy { product: Catalog.Product id, ref: string }
+      commandHandler BuyHandler(cmd: Buy): Order id {
+        let p = send Catalog.ProductInfo { product: cmd.product }
+        let o = Order.create(ref: cmd.ref, product: cmd.product, note: p.name)
+        return o.id
+      }
+
+      // Refused by the producer's `requires`: the sender adds no gate of its
+      // own, so a 403 here is the producer's.
+      query SecretFor { product: Catalog.Product id }
+      queryHandler SecretForHandler(q: SecretFor): Quote {
+        let p = send Catalog.ManagerInfo { id: q.product }
+        return Quote { name: p.name, price: p.price }
+      }
+
+      command Peek { product: Catalog.Product id }
+      commandHandler PeekHandler(cmd: Peek): Order id {
+        let p = send Catalog.ManagerInfo { id: cmd.product }
+        let o = Order.create(ref: "peeked", product: cmd.product, note: p.name)
+        return o.id
+      }
+    }
+    context Catalog has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
+        name: string
+        price: int
+        cost: int mask unless currentUser.permissions.contains(permissions.unmask)
+      }
+
+      published payload ProductView { name: string, price: int }
+      // Answers the aggregate's own response, so its mask applies to the
+      // caller of the send as to the caller of the route.
+      published query FullInfo { product: Product id }
+      queryHandler FullInfoHandler(q: FullInfo): ProductResponse {
+        let p = Product.get(q.product)
+        return p
+      }
+      published query ProductInfo { product: Product id }
+      queryHandler ProductInfoHandler(q: ProductInfo): ProductView {
+        let p = Product.get(q.product)
+        return ProductView { name: p.name, price: p.price }
+      }
+      published query ManagerInfo { id: Product id }
+      queryHandler ManagerInfo(q: ManagerInfo): ProductView requires currentUser.role == manager {
+        let p = Product.get(q.id)
+        return ProductView { name: p.name, price: p.price }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/catalog/manager/{id}" -> Catalog.ManagerInfo
+    route GET "/sales/cost/{product}" -> Sales.CostForHandler
+    route GET "/sales/quote/{product}" -> Sales.QuoteForHandler
+    route GET "/sales/secret/{product}" -> Sales.SecretForHandler
+    route POST "/sales/buy" -> Sales.BuyHandler
+    route POST "/sales/peek" -> Sales.PeekHandler
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales, Catalog]
+    dataSources: [salesState, catalogState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a sent query answers the producer's read and keeps its mask" against d {
+    let p = ShopApi.createProduct(name: "Tea", price: 7, cost: 3)
+    let q = ShopApi.quoteForHandler(product: p.id)
+    expect(q.name).toBe("Tea")
+    expect(q.price).toBe(7)
+
+    let c = ShopApi.costForHandler(product: p.id)
+    expect(c.name).toBe("Tea")
+    expect(c.cost).toBe(null)
+
+    let o = ShopApi.buyHandler(product: p.id, ref: "r-1")
+    expect(ShopApi.getOrderById(id: o.id).note).toBe("Tea")
+  }
+
+  test e2e "a workflow sends a query the same way" against d {
+    let p = ShopApi.createProduct(name: "Tea", price: 7, cost: 3)
+    let before = ShopApi.listOrders().total
+    ShopApi.startStock(product: p.id, ref: "w-1")
+    expect(ShopApi.listOrders().total).toBe(before + 1)
+  }
+
+  test e2e "the producer's requires refuses a send as it refuses the route" against d {
+    let p = ShopApi.createProduct(name: "Tea", price: 7, cost: 3)
+    expect(ShopApi.managerInfo(id: p.id)).toThrow(403)
+    let before = ShopApi.listOrders().total
+    expect(ShopApi.secretForHandler(product: p.id)).toThrow(403)
+    expect(ShopApi.peekHandler(product: p.id)).toThrow(403)
+    expect(ShopApi.listOrders().total).toBe(before)
+  }
+
+  test e2e "the aggregates' own routes serve beside the sends" against d {
+    let p = ShopApi.createProduct(name: "Mug", price: 9, cost: 4)
+    ShopApi.updateProduct(id: p.id, name: "Cup")
+    expect(ShopApi.getProductById(id: p.id).name).toBe("Cup")
+    let o = ShopApi.createOrder(ref: "o-2", product: p.id, note: "n")
+    ShopApi.updateOrder(id: o.id, note: "m")
+    expect(ShopApi.getOrderById(id: o.id).note).toBe("m")
+    ShopApi.destroyOrder(id: o.id)
+    let q = ShopApi.createProduct(name: "Spare", price: 1, cost: 1)
+    ShopApi.destroyProduct(id: q.id)
+    expect(ShopApi.listProducts().total).toBeGreaterThanOrEqual(1)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Stock { plural: Stocks }
+  term Product { plural: Products }
+}

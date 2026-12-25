@@ -12,6 +12,7 @@ import {
   DEFAULT_CACHE_TTL_SECONDS,
 } from "../../../src/ir/plan/cache.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system C {
@@ -19,16 +20,16 @@ system C {
   user { id: string  tenantId: string  role: string }
   subdomain Core {
     tenancy using Org
-    context Main {
-      aggregate Org has crud { name: string }
-      aggregate Plan has crud { code: string }
-      aggregate Note is tenantOwned, auditable has crud {
+    context Main has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
         secret: string mask unless currentUser.role == manager
       }
-      aggregate Doc is tenantOwned, softDeletable has crud { title: string }
-      aggregate Share is tenantOwned has crud { doc: Doc id  grantee: string }
-      aggregate Shared is tenantOwned has crud { title: string }
+      aggregate Doc is tenantOwned, softDeletable, optimisticallyConcurrent has crud { title: string }
+      aggregate Share is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Shared is tenantOwned, optimisticallyConcurrent has crud { title: string }
       policy {
         allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
@@ -44,9 +45,9 @@ system C {
 }
 `;
 
-async function plan() {
-  const loom = await buildLoomModel(SRC);
-  const sys = loom.systems[0]!;
+async function plan(src = SRC) {
+  const loom = await buildLoomModel(src);
+  const sys = theSystem(loom);
   const ctx = sys.subdomains[0]!.contexts[0]!;
   return cachePlanFor(sys, ctx, sys.deployables[0]);
 }
@@ -60,10 +61,10 @@ describe("cache plan", () => {
         ?.scope.map((s) => (s.kind === "claim" ? s.claim : "*"));
     // A crossTenant aggregate with no restriction shares one answer.
     expect(scopeOf("Plan")).toEqual([]);
-    // The tenant floor reads the operating org; the rungs read role and id;
+    // The tenant floor reads the operating tenant; the rungs read role and id;
     // the mask reads role.
-    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingOrg", "role", "id"]));
-    expect(scopeOf("Doc")).toEqual(["operatingOrg"]);
+    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingTenant", "role", "id"]));
+    expect(scopeOf("Doc")).toEqual(["operatingTenant"]);
   });
 
   it("honours ttl and keyPrefix, and versions the prefix by wire shape", async () => {
@@ -82,11 +83,34 @@ describe("cache plan", () => {
     ]);
   });
 
+  it("does not cache a read an observer records, and still caches its neighbours", async () => {
+    const recorded = async (src: string) => {
+      const { cached, uncached } = await plan(src);
+      const skipped = uncached.filter((u) => u.reason === "reads-recorded");
+      // The audit store the capability brings in is not what is asked about.
+      const kept = cached.filter((c) => c.aggregate !== "AuditEntry");
+      return [skipped.map((u) => u.aggregate), kept.map((c) => c.aggregate)];
+    };
+    const own = SRC.replace("aggregate Plan is", "aggregate Plan is readAudited,");
+    expect(await recorded(own)).toEqual([["Plan"], ["Org", "Note", "Doc", "Share"]]);
+    // Of a context that records disclosures, only a row that can make one.
+    const context = SRC.replace(
+      "context Main has handlers {",
+      "context Main is disclosureAudited has handlers {",
+    )
+      .replace("subdomain Core {", "subdomain Core {\n    sensitivity { pii }")
+      .replace(
+        "code: string",
+        "code: string sensitive(pii) of this mask unless currentUser.role == manager",
+      );
+    expect((await recorded(context))[0]).toEqual(["Plan"]);
+  });
+
   it("defaults the ttl and the prefix", async () => {
     const loom = await buildLoomModel(
       SRC.replace(`, keyPrefix: "app", ttl: 30s`, "").replace("type: redis", "type: inMemory"),
     );
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const note = cachePlanFor(sys, sys.subdomains[0]!.contexts[0]!).cached.find(
       (c) => c.aggregate === "Note",
     )!;
@@ -120,12 +144,12 @@ describe("cached handler reads", () => {
     )
       .replace("__PLATFORM__", "node")
       .replace(
-        "    context Catalog has handlers {",
-        `    context Catalog has handlers {${HANDLERS}`,
+        "    context Catalog has handlers, multitenancy {",
+        `    context Catalog has handlers, multitenancy {${HANDLERS}`,
       );
     const loom = await buildLoomModel(src);
-    const sys = loom.systems[0]!;
-    const ctx = sys.subdomains[0]!.contexts[0]!;
+    const sys = theSystem(loom);
+    const ctx = sys.subdomains[0]!.contexts.find((c) => c.name === "Catalog")!;
     return new Map(
       ctx.queryHandlers.map((h) => [h.name, cachedHandlerRead(sys, ctx, h, sys.deployables[0])]),
     );

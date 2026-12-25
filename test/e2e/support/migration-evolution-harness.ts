@@ -84,6 +84,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 // names locally, so the `hasDocker()` call below was an unresolved identifier
 // (TS2304, and a ReferenceError on the docker-absent path).
 import { hasDocker, requireDocker } from "./docker-probe.js";
+import { listedRows } from "./listed-rows.js";
 
 export { hasDocker, requireDocker };
 
@@ -197,7 +198,7 @@ function serverUrl(s: PgServer, db: string): string {
 
 /** Run one SQL statement via host `psql` (preinstalled on GitHub runners; the
  *  tenancy-hierarchy gate relies on the same).  Returns trimmed stdout. */
-function psql(s: PgServer, db: string, sql: string): string {
+export function psql(s: PgServer, db: string, sql: string): string {
   try {
     return execFileSync("psql", [serverUrl(s, db), "-tAqc", sql], {
       stdio: ["ignore", "pipe", "pipe"],
@@ -1231,56 +1232,76 @@ export async function runReshapeFkGate(): Promise<void> {
       applyFile(pg, "reshapefk", fs.readFileSync(path.join(migDir, f), "utf8"));
     }
     const oldCart = "11111111-1111-4111-8111-111111111111";
+    const owner = "55555555-5555-4555-8555-555555555555";
     psql(
       pg,
       "reshapefk",
-      `INSERT INTO "ord"."carts" ("id", "label", "row_version") VALUES ('${oldCart}', 'old', 1); ` +
+      `INSERT INTO "ord"."owners" ("id", "name") VALUES ('${owner}', 'Ann'); ` +
+        `INSERT INTO "ord"."carts" ("id", "label", "owner", "row_version") VALUES ('${oldCart}', 'old', '${owner}', 1); ` +
         `INSERT INTO "ord"."orders" ("id", "code", "cart", "row_version") ` +
         `VALUES ('22222222-2222-4222-8222-222222222222', 'O-1', '${oldCart}', 1)`,
     );
 
-    // The reshape, then the backup's cleanup drop — the generation a reshape
-    // always leaves pending, which `generate` waits for — both recorded, as an
-    // operator does once the data move is done.
     const dddPath = path.join(tree, "app.ddd");
-    fs.writeFileSync(
-      dddPath,
-      v2.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
-    );
-    for (const name of ["reshape", "drop-backup"]) {
-      execSync(`node ${cli} migrate add ${name} ${dddPath} --allow-destructive`, {
-        stdio: "pipe",
-        cwd: repoRoot,
-      });
-    }
-    execSync(
-      `node ${cli} scaffold ${dddPath} -o ${tree} && node ${cli} generate system ${dddPath} -o ${tree}`,
-      { stdio: "pipe", cwd: repoRoot },
-    );
-    const deltas = contextEntries(migDir)
-      .filter((f) => f.endsWith(".sql") && !before.has(f))
-      .sort();
-    if (deltas.length === 0) throw new Error("expected a delta migration reshaping carts");
-    for (const f of deltas) {
-      applyFile(pg, "reshapefk", fs.readFileSync(path.join(migDir, f), "utf8"));
-    }
+    const applied = new Set(before);
+    /** Records `model` as `name`, generates, and applies only what is new. */
+    const release = (model: string, name: string): void => {
+      fs.writeFileSync(
+        dddPath,
+        model.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+      );
+      execSync(
+        `node ${cli} migrate add ${name} ${dddPath} --allow-destructive && ` +
+          `node ${cli} scaffold ${dddPath} -o ${tree} && node ${cli} generate system ${dddPath} -o ${tree}`,
+        { stdio: "pipe", cwd: repoRoot },
+      );
+      const added = contextEntries(migDir)
+        .filter((f) => f.endsWith(".sql") && !applied.has(f))
+        .sort();
+      if (added.length === 0) throw new Error(`expected "${name}" to add a migration`);
+      for (const f of added) {
+        applyFile(pg, "reshapefk", fs.readFileSync(path.join(migDir, f), "utf8"));
+        applied.add(f);
+      }
+    };
+    // A reference added by its own entry: its key has another name than one
+    // created with its table.
+    release(v2.replace(", shape: { Cart: document }", ""), "spare");
+    // The reshape is a release of its own: the old rows wait in the backup.
+    release(v2, "reshape");
+    expect(psql(pg, "reshapefk", `SELECT label FROM "ord"."carts__pre_reshape"`)).toBe("old");
     // A cart in the NEW document table, and an order that references it.
     const newCart = "33333333-3333-4333-8333-333333333333";
     psql(
       pg,
       "reshapefk",
       `INSERT INTO "ord"."carts" ("id", "data", "row_version") VALUES ('${newCart}', '{"label":"new"}', 1); ` +
-        `INSERT INTO "ord"."orders" ("id", "code", "cart", "row_version") ` +
-        `VALUES ('44444444-4444-4444-8444-444444444444', 'O-2', '${newCart}', 1)`,
+        `INSERT INTO "ord"."orders" ("id", "code", "cart", "spare", "row_version") ` +
+        `VALUES ('44444444-4444-4444-8444-444444444444', 'O-2', '${newCart}', '${newCart}', 1)`,
     );
     expect(psql(pg, "reshapefk", `SELECT count(*) FROM "ord"."orders"`)).toBe("2");
     expect(
       psql(
         pg,
         "reshapefk",
-        `SELECT confrelid::regclass::text FROM pg_constraint WHERE conname = 'orders_cart_fkey'`,
+        `SELECT string_agg(confrelid::regclass::text, ',') FROM pg_constraint ` +
+          `WHERE contype = 'f' AND conrelid = '"ord"."orders"'::regclass`,
       ),
-    ).toBe("ord.carts");
+    ).toBe("ord.carts,ord.carts");
+    // The backup does not refuse a delete the running app makes.
+    psql(pg, "reshapefk", `DELETE FROM "ord"."owners" WHERE "id" = '${owner}'`);
+    // The data move, then the backup's drop as the next release.
+    psql(
+      pg,
+      "reshapefk",
+      `INSERT INTO "ord"."carts" ("id", "data", "row_version") ` +
+        `SELECT "id", jsonb_build_object('label', "label", 'owner', "owner"), "row_version" FROM "ord"."carts__pre_reshape"`,
+    );
+    release(v2, "drop-backup");
+    expect(psql(pg, "reshapefk", `SELECT to_regclass('"ord"."carts__pre_reshape"') IS NULL`)).toBe(
+      "t",
+    );
+    expect(psql(pg, "reshapefk", `SELECT count(*) FROM "ord"."carts"`)).toBe("2");
   } finally {
     server?.stop();
     try {
@@ -1304,7 +1325,7 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `SELECT count(*) FROM pg_constraint WHERE conname = 'orders_product_fkey'`,
+      `SELECT count(*) FROM pg_constraint WHERE conname IN ('orders_product_fkey', 'orders_depot_fkey')`,
     );
   const record = (name: string, src: string, flags = ""): string => {
     const dddPath = path.join(tree, "app.ddd");
@@ -1343,14 +1364,15 @@ export async function runFkToggleGate(): Promise<void> {
     resetDatabase(pg, "fktoggle");
     let applied = sqlFiles();
     apply(pg, applied, migDir);
-    expect(fkCount(pg)).toBe("1");
+    expect(fkCount(pg)).toBe("2");
     const lamp = "11111111-1111-4111-8111-111111111111";
     psql(
       pg,
       "fktoggle",
       `INSERT INTO "catalog"."products" ("id", "name", "row_version") VALUES ('${lamp}', 'Lamp', 1); ` +
-        `INSERT INTO "ordering"."orders" ("id", "item", "product", "row_version") ` +
-        `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', 1)`,
+        `INSERT INTO "ordering"."depots" ("id", "name", "row_version") VALUES ('${lamp}', 'Hull', 1); ` +
+        `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") ` +
+        `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', '${lamp}', 1)`,
     );
 
     // checked -> unchecked: the key goes, the row stays.
@@ -1366,8 +1388,9 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `INSERT INTO "ordering"."orders" ("id", "item", "product", "row_version") ` +
-        `VALUES ('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', 1)`,
+      `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") VALUES ` +
+        `('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', '${lamp}', 1), ` +
+        `('44444444-4444-4444-8444-444444444444', 'o3', '${lamp}', '99999999-9999-4999-8999-999999999999', 1)`,
     );
 
     // unchecked -> checked: adding the key is destructive over data, so the
@@ -1379,8 +1402,11 @@ export async function runFkToggleGate(): Promise<void> {
     if (next.length === 0) throw new Error("expected an addForeignKey migration");
     expect(() => apply(pg, next, migDir)).toThrow();
     psql(pg, "fktoggle", `DELETE FROM "ordering"."orders" WHERE "item" = 'o2'`);
+    // The same-context key alone still refuses the row it dangles from.
+    expect(() => apply(pg, next, migDir)).toThrow();
+    psql(pg, "fktoggle", `DELETE FROM "ordering"."orders" WHERE "item" = 'o3'`);
     apply(pg, next, migDir);
-    expect(fkCount(pg)).toBe("1");
+    expect(fkCount(pg)).toBe("2");
     expect(psql(pg, "fktoggle", `SELECT count(*) FROM "ordering"."orders"`)).toBe("1");
   } finally {
     server?.stop();
@@ -1727,6 +1753,20 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
     const appliedAfter = chainWatermark(server, "journal", inserted[0]);
     expect(Number(appliedAfter)).toBeGreaterThan(Number(appliedBefore(inserted[0])));
     v2.stop();
+    await settle();
+
+    // --- the newest entry is replaced after this database applied it ---
+    // The runner applies by position, so the new entry would be skipped in
+    // silence; it refuses to start instead.
+    const app = path.join(tree, "app.ddd");
+    execSync(`node ${cli} migrate remove ${app}`, { stdio: "pipe", cwd: repoRoot });
+    generate(
+      readFixture("journal-order-evolved").replace(/\bnotes\b/g, "remarks"),
+      driver.platform,
+      tree,
+    );
+    driver.rebuild?.(appDir);
+    await expect(boot(pg)).rejects.toThrow(/has already applied another migration in the place of/);
   } finally {
     for (const b of boots) b.stop();
     server?.stop();
@@ -1774,7 +1814,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       the migration applies and a duplicate is a 409 again.
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_V1 = "aggregate Account has crud {";
+const ACCOUNT_V1 = "aggregate Account is optimisticallyConcurrent, has crud {";
 
 /** Remove one column from the recorded baseline under `tree` — the head
  *  migration-chain entry whose schema has `table` — the "this database
@@ -1798,7 +1838,7 @@ function dropBaselineColumn(tree: string, table: string, column: string): void {
   }
   throw new Error(`no recorded migration has table ${table}`);
 }
-const ACCOUNT_SOFT = "aggregate Account is softDeletable has crud {";
+const ACCOUNT_SOFT = "aggregate Account is optimisticallyConcurrent, softDeletable, has crud {";
 
 export async function runUniqueIndexEvolutionGate(driver: BackendDriver): Promise<void> {
   if (!driver.toolchain.check()) {
@@ -1916,11 +1956,10 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     v1.stop();
     await settle();
 
-    // --- between v1 and v2: a POPULATED TPH table from before `versioned` --
-    // Every aggregate is versioned by default (M-T3.4), so no `.ddd` can spell
-    // "v1 without `versioned`" any more — but a database created before that
-    // has a populated TPH shared table with no `version` column, and the next
-    // generation must add it.  Recreate exactly that state, the way the
+    // --- between v1 and v2: a POPULATED TPH table with no version counter --
+    // An aggregate that gains `optimisticallyConcurrent` has a populated TPH
+    // shared table with no `row_version` column, and the next generation must
+    // add it.  Recreate exactly that state, the way the
     // money-bounds catch-up gate recreates a pre-#2575 one: drop the column
     // from the database AND from the committed baseline snapshot.  The v2
     // diff then adds `version` to a table holding rows.  It applies with no
@@ -1935,7 +1974,7 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     generate(v2Src, driver.platform, tree);
     driver.rebuild?.(appDir);
     const v2 = await boot(pg);
-    // `versioned` re-added to the populated TPH table: applied with no flag,
+    // `row_version` added to the populated TPH table: applied with no flag,
     // every pre-existing row seeded at version 1, and the row still reads 200.
     expect(
       psql(
@@ -2405,8 +2444,11 @@ export async function runStoredEventEvolutionGate(
     });
 
     // A retype of a logged field is refused by the same chain.
-    const retyped = v2.replace("amount: int, note", "amount: long, note");
-    expect(retyped).not.toBe(v2);
+    // The balance it adds up to is folded, not stored, and widens with it.
+    const widened = v2.replace("balance: int", "balance: long");
+    expect(widened).not.toBe(v2);
+    const retyped = widened.replace("amount: int, note", "amount: long, note");
+    expect(retyped).not.toBe(widened);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };
   } finally {
@@ -2420,7 +2462,7 @@ export async function runStoredEventEvolutionGate(
  *  the fill step copies them.  Without the step `migrate add` refuses. */
 export async function runProjectionFillEvolutionGate(
   driver: BackendDriver,
-): Promise<{ board: unknown; large: string }> {
+): Promise<{ board: unknown; started: unknown; computed: unknown; large: string }> {
   const v1 = readFixture("projection-fill-base");
   const v2 = readFixture("projection-fill-evolved");
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-projection-fill-"));
@@ -2464,9 +2506,31 @@ export async function runProjectionFillEvolutionGate(
 
     generate(v2, driver.platform, tree);
     await boot();
-    const r = await fetch(`${base}/api/projections/order_board`);
-    expect(r.status).toBe(200);
-    return { board: await r.json(), large };
+    const read = async (): Promise<unknown> => {
+      const r = await fetch(`${base}/api/projections/order_board`);
+      expect(r.status, `board: ${await r.clone().text()}`).toBe(200);
+      return listedRows(await r.json());
+    };
+    const board = await read();
+    await app?.stop();
+
+    // Release 3 adds a field to the read model, with no fill for it: the row
+    // already there starts where a new row starts.
+    const v3 = unfilled.replace("note: string?", "note: string?\n        seen: int");
+    expect(v3).not.toBe(unfilled);
+    generate(v3, driver.platform, tree);
+    await boot();
+    const started = await read();
+    await app?.stop();
+
+    // Release 4 adds another, computed from the stored order.
+    const v4 = v2
+      .replace("note: string?", "note: string?\n        seen: int\n        doubled: int")
+      .replace("note = null", "note = null, seen = 1, doubled = o.total * 2");
+    expect(v4).toContain("doubled = o.total * 2");
+    generate(v4, driver.platform, tree);
+    await boot();
+    return { board, started, computed: await read(), large };
   } finally {
     await app?.stop();
     server?.stop();

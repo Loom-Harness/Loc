@@ -29,8 +29,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // v4 ids further down) and is not in this PR.
 //
 // SIX OF THE SEVEN route the per-row query projection through the aggregate's
-// repository method (`repo.thing_titles()`, `thingsRepository.thingTitles()`,
-// `_repo.ThingTitles(...)`), so ordering the repository read orders the
+// repository method (`repo.thing_titles()`, `thingRepository.thingTitles()`,
+// `_things.ThingTitlesAsync(...)`), so ordering the repository read orders the
 // projection too.  Elixir is the one that does not, and so is asserted twice.
 // ---------------------------------------------------------------------------
 
@@ -38,7 +38,7 @@ const SOURCE = `
 system DocReadOrder {
   subdomain C {
     context C has handlers {
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         title: string
       }
 
@@ -78,11 +78,11 @@ describe("document whole-table read ordering — every backend", () => {
     const files = await generateSystemFiles(withPlurals(sourceFor("node")));
     const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain(
-      "const rows = await this.db.select().from(schema.things).orderBy(schema.things.id);",
+      "this.#query((conn) => conn.select().from(schema.things).orderBy(schema.things.id));",
     );
     // No whole-table read left without the ordering.  A FILTERED read
     // (`.where(...)`) addresses rows rather than a position and is exempt.
-    expect(repo).not.toMatch(/\.from\(schema\.things\);/);
+    expect(repo).not.toMatch(/\.from\(schema\.things\)\);/);
   });
 
   it("node/mikroorm orders the whole-table read by id", async () => {
@@ -128,14 +128,14 @@ describe("document query-projection source read ordering", () => {
     [
       "node",
       "c/thing.repository.ts",
-      "async thingTitles(): Promise<Thing[]> {",
+      "async thingTitles(): Promise<StoredThing[]> {",
       "host/query-projections.ts",
       "await repo.thingTitles();",
     ],
     [
       "node { persistence: mikroorm }",
       "c/thing.repository.ts",
-      "async thingTitles(): Promise<Thing[]> {",
+      "async thingTitles(): Promise<StoredThing[]> {",
       "host/query-projections.ts",
       "await repo.thingTitles();",
     ],
@@ -143,7 +143,7 @@ describe("document query-projection source read ordering", () => {
       "python",
       "db/repositories/thing_repository.py",
       "async def thing_titles(self) -> list[Thing]:",
-      "http/query_projections_routes.py",
+      "http/query_projection_routes.py",
       "await repo.thing_titles()",
     ],
     [
@@ -151,21 +151,21 @@ describe("document query-projection source read ordering", () => {
       "/ThingRepositoryImpl.java",
       "public List<Thing> thingTitles() {",
       "/CQueryProjections.java",
-      "thingsRepository.thingTitles()",
+      "thingRepository.thingTitles()",
     ],
     [
       "dotnet",
       "Infrastructure/Repositories/ThingRepository.cs",
-      "public async Task<List<Thing>> ThingTitles(",
+      "public async Task<List<Thing>> ThingTitlesAsync(",
       "Application/Projections/ThingTitlesQpHandler.cs",
-      "await _repo.ThingTitles(cancellationToken);",
+      "await _things.ThingTitlesAsync(cancellationToken);",
     ],
     [
       "dotnet { persistence: dapper }",
       "Infrastructure/Repositories/ThingRepository.cs",
-      "public async Task<List<Thing>> ThingTitles(",
+      "public async Task<List<Thing>> ThingTitlesAsync(",
       "Application/Projections/ThingTitlesQpHandler.cs",
-      "await _repo.ThingTitles(cancellationToken);",
+      "await _things.ThingTitlesAsync(cancellationToken);",
     ],
   ])("%s reaches the projection through the repository, so the ordered read serves both", async (platform, repoSuffix, decl, callerSuffix, call) => {
     const files = await generateSystemFiles(withPlurals(sourceFor(platform)));

@@ -1,15 +1,14 @@
 // The still-referenced delete at the request door has one answer:
 // `referencedDeleteAnswer` (`src/ir/plan/referenced-delete.ts`), the
-// `ReferencedInUse` refusal both doors that delete a row answer — the derived
-// destroy route and a command handler's `Repo.remove(o)`.  A door that spells
-// the refusal itself drifts from the other (a handler delete left to the
-// app-wide arm answers the dangling-reference 422 where the derived route
-// answers 409), so this census holds, over the reference backend:
+// `ReferencedInUse` refusal a delete through a command handler's
+// `Repo.remove(o)` answers.  A door that spells the refusal itself drifts from
+// the plan (a delete left to the app-wide arm answers the dangling-reference
+// 422 where the plan says 409), so this census holds, over the reference
+// backend:
 //
 //   - no node emitter spells the `referenced-in-use` wire class: the status,
 //     title, code and detail come from the plan;
-//   - the still-referenced SQLSTATE test lives in one node module, which both
-//     doors render through;
+//   - the still-referenced SQLSTATE test lives in one node module;
 //   - every handler body the node emitter renders goes through
 //     `answersReferencedDelete`, so a handler's delete cannot skip the arm;
 //   - `ReferencedInUseError` is answered by one `onError` arm
@@ -53,27 +52,37 @@ describe("referenced-delete census", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the still-referenced SQLSTATE test lives in one node module, read by both doors", () => {
+  it("the still-referenced SQLSTATE test lives in one node module", () => {
     const offenders = nodeFiles.filter(
       (f) => f !== SQLSTATE_HOME && /\bPG_REFERENCED_IN_USE_SQLSTATES\b/.test(code(f)),
     );
     expect(offenders).toEqual([]);
     expect(code(SQLSTATE_HOME)).toMatch(/\bPG_REFERENCED_IN_USE_SQLSTATES\b/);
-    const routes = code("src/platform/hono/shared/routes-builder.ts");
-    expect(routes).toMatch(/\breferencedDeleteTest\(/);
-    expect(routes).toMatch(/\breferencedDeleteAnswer\(/);
   });
 
   it("every handler body the node emitter renders answers a still-referenced delete", () => {
-    const src = code("src/platform/hono/shared/explicit-handlers-builder.ts");
+    const src = ["dispatch.ts", "route.ts", "route-body.ts"]
+      .map((f) => code(`src/platform/hono/shared/explicit-handlers/${f}`))
+      .join("\n");
     // Each `renderWorkflowStmtChunks(h.statements, <target>, …)` call: the
-    // target is the text up to the indent argument.
+    // target is written in place, or read off the local declared nearest above.
     const calls = [
-      ...src.matchAll(/renderWorkflowStmtChunks\(\s*h\.statements,([\s\S]*?),\s*"\s*"\s*,?\s*\)/g),
+      ...src.matchAll(/renderWorkflowStmtChunks\(\s*h\.statements,([\s\S]*?),\s*"\s*"\s*[,)]/g),
     ];
     expectReach("handler body renders", calls.length, 2);
-    const bare = calls.filter((m) => !/\banswersReferencedDelete\(/.test(m[1]));
-    expect(bare.map((m) => m[1].trim())).toEqual([]);
+    const bare = calls.filter((m) => {
+      const target = m[1]!.trim();
+      const local = /^(\w+)(?:\.\w+)?$/.exec(target)?.[1];
+      const declared = local
+        ? src
+            .slice(0, m.index)
+            .split(/(?=\n {2}const )/)
+            .filter((d) => new RegExp(`^\\n {2}const (?:\\{[^}]*)?\\b${local}\\b[^=]*=`).test(d))
+            .at(-1)
+        : target;
+      return !/\banswersReferencedDelete\(/.test(declared ?? "");
+    });
+    expect(bare.map((m) => m[1]!.trim())).toEqual([]);
   });
 
   it("the routed and workflow routes declare the refusal from the plan", () => {

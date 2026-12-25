@@ -1,7 +1,7 @@
 system FS {
   subdomain D {
     context Shop has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
       }
@@ -17,7 +17,7 @@ system FS {
     contexts: [Shop]
     dataSources: [st]
     serves: A
-    ui: Admin
+    ui: Admin { A: fsApp }
     port: 8081
   }
 }

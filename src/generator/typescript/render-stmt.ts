@@ -1,4 +1,5 @@
 import type {
+  BoundedContextIR,
   ExprIR,
   MessageIR,
   PathIR,
@@ -6,16 +7,19 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
-import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
+import { domainFloorCode, nodeRulePointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
+import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { aggregateModule, authModule } from "./layout.js";
+import { aggregateModule, authModule, obsModule } from "./layout.js";
+import { tsProvSibling } from "./prov-names.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
@@ -44,6 +48,8 @@ export interface TraceCtx {
   emitTrace: boolean;
   aggregate: string;
   op: string;
+  /** The members whose value a trace line leaves out (`unprintedMembers`). */
+  unprinted?: ReadonlySet<string>;
   /** True when rendering a body on an event-sourced (`persistedAs: eventLog`)
    *  aggregate.  An `emit` then both records the event AND folds it into
    *  state via `this._apply(ev)` so the in-memory aggregate stays consistent
@@ -55,10 +61,13 @@ export interface TraceCtx {
    *  named `precondition` then throws its `<Ctx>.<Owner>.rule.<name>` code and pointer
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
-  domainFloorCodes?: boolean;
-  /** The owner's read-mask table: which of the values a `precondition` reads
-   *  may ride its wire `params` for this caller (`tsRuleParams`). */
-  masked?: ReadonlyMap<string, ExprIR>;
+  domainFloorCodes?: BoundedContextIR;
+  /** The local an `emit` lands in, for a body with no aggregate to hold its
+   *  events: a read observer's. */
+  raised?: string;
+  /** The entity whose members the body reads, for what a `precondition` may
+   *  echo in its wire `params` (`tsRuleParams`). */
+  owner?: Parameters<typeof tsRuleParams>[2];
   /** The aggregate's wire members (`name: value`), when rendering one of its operation
    *  bodies.  A `return this` into the aggregate's own union arm builds that
    *  arm from the aggregate's wire projection: spreading the instance would copy its private
@@ -72,8 +81,8 @@ export interface TraceCtx {
   /** The operation's declared return type, annotating the pre-assert temp so a
    *  tagged union arm keeps its literal `type`. */
   assertReturnType?: string;
-  /** The operation's emits that raise their event in another org
-   *  (`aggregateCrossOrgEmits`): each is tagged with the org it is raised in,
+  /** The operation's emits that raise their event in another tenant
+   *  (`aggregateCrossOrgEmits`): each is tagged with the tenant it is raised in,
    *  which the save checks and dispatches it in. */
   crossOrg?: ReadonlySet<StmtIR>;
 }
@@ -91,8 +100,11 @@ export function renderTsStatements(
   emitProvenance = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
+  /** Under a tenancy, the tenant an appended `AuditEntry` belongs to, as the
+   *  observer's host spells it. */
+  auditOwner?: string,
 ): string {
-  return renderStmtsWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx));
+  return renderStmtsWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx, auditOwner));
 }
 
 /** Same rendering as `renderTsStatements`, but one (possibly multi-line)
@@ -179,7 +191,7 @@ function markableExprsOf(s: StmtIR): ExprIR[] {
  *  fragment() honesty every other source-map region in this codebase
  *  already follows (e.g. a provenance/trace-wrapped chunk that repeats the
  *  RHS text in its `__prov_N` snapshot array skips here for exactly that
- *  reason; a traced precondition's `__pre_N_ok` binding line is exactly the
+ *  reason; a traced precondition's `__holds_N` binding line is exactly the
  *  same shape — anchor there or skip, never guess). Each expr anchors
  *  independently of its siblings — one ambiguous/absent expr doesn't
  *  suppress marks from the rest of the list; the results are simply
@@ -211,6 +223,7 @@ function tsStmtTarget(
   emitProvenance: boolean,
   traceCtx: TraceCtx,
   exprCtx?: TsRenderContext,
+  auditOwner?: string,
 ): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   return {
@@ -281,13 +294,13 @@ function tsStmtTarget(
       if (traceCtx.eventSourced) {
         return `${INDENT}{ const __ev: Events.DomainEvent = ${ev}; this._events.push(__ev); this._apply(__ev); }`;
       }
-      // Raised inside the operation's `with organizationContext.org = …`:
-      // the event carries the org it is raised in and the org it is sent from.
+      // Raised inside the operation's `with currentTenant = …`:
+      // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
         return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
-      return `${INDENT}this._events.push(${ev});`;
+      return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },
 
     call: (s) => {
@@ -303,7 +316,12 @@ function tsStmtTarget(
     append: (s) => {
       const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
       const factory = ref(tsNamed(aggregateModule(s.aggName), s.aggName));
-      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${input} }));`;
+      // An `AuditEntry` also takes what only the frame knows (`auditFrame`);
+      // a value the observer passes itself wins.
+      const audit = s.aggName === AUDIT_ENTRY_AGGREGATE;
+      const frame = audit ? `...${ref(tsNamed(obsModule("command"), "auditFrame"))}(), ` : "";
+      const held = audit && auditOwner !== undefined ? `._heldBy(${auditOwner})` : "";
+      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${frame}${input} })${held});`;
     },
 
     // `if (<cond>) { … } else { … }` — the branch bodies arrive rendered at
@@ -375,7 +393,11 @@ function tsStmtTarget(
             ? `{ type: ${tag}, value: ${v} }`
             : self
               ? `{ type: ${tag}, ${self.join(", ")} }`
-              : `{ type: ${tag}, ...(${v}) }`;
+              : // A `match` binding is the union member itself and already carries
+                // `type`, which TypeScript refuses before a spread (TS2783).
+                s.value.kind === "ref" && s.value.refKind === "match-binding"
+                ? `{ ...(${v}), type: ${tag} }`
+                : `{ type: ${tag}, ...(${v}) }`;
       return ret(tagged);
     },
   };
@@ -428,14 +450,16 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.masked) : undefined;
+  const params = code
+    ? tsRuleParams({ expr }, rx, traceCtx.owner, traceCtx.domainFloorCodes!)
+    : undefined;
   const thrown = code
-    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }))}${params ? `, ${params}` : ""})`
+    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${rx(expr)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__holds_${index}`;
   return [
     `${INDENT}const ${ok} = (${rx(expr)});`,
     `${INDENT}requestLog().trace({ event: "precondition_evaluated", aggregate: "${traceCtx.aggregate}", op: "${traceCtx.op}", expr: ${JSON.stringify(source)}, passed: ${ok} });`,
@@ -451,9 +475,10 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
   if (!traceCtx.emitTrace) return base;
   if (target.segments.length !== 1) return base;
   const field = target.segments[0];
+  const value = traceCtx.unprinted?.has(field!) ? '"<redacted>"' : renderPath(target);
   return [
     base,
-    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${renderPath(target)} });`,
+    `${INDENT}requestLog().trace({ event: "value_computed", aggregate: "${traceCtx.aggregate}", field: "${field}", value: ${value} });`,
   ].join("\n");
 }
 
@@ -461,7 +486,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: TraceCtx): st
  *  *before* the mutation (so self-referential writes like `x := x + n`
  *  record the pre-write value), perform the write, then build the lineage
  *  (rule snapshot + leaf inputs + post-write computed value) and route it
- *  to both sinks — the co-located `_<field>_provenance` backing field
+ *  to both sinks — the co-located `_<field>Provenance` backing field
  *  (current lineage, persisted on the row) and the per-instance
  *  `_provTraces` buffer (drained into the history table by the route
  *  handler inside the save transaction).
@@ -494,7 +519,7 @@ function withTrace(
     // `noImplicitAny` refuses to type from the literal alone.
     snapshot: `${INDENT}const ${tmp}${inputs === "" ? ': ProvLineage["inputs"]' : ""} = [${inputs}];`,
     lineage: `${INDENT}const ${lin}: ProvLineage = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
-    colocated: `${INDENT}this._${field}_provenance = ${lin};`,
+    colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
 }
@@ -502,7 +527,7 @@ function withTrace(
 function renderPath(p: PathIR): string {
   if (p.segments.length === 0) return "this";
   const [head, ...tail] = p.segments;
-  return `this._${head}${tail.map((t) => `.${t}`).join("")}`;
+  return `this.${tsBackingSlot(head)}${tail.map((t) => `.${t}`).join("")}`;
 }
 
 function camelize(name: string): string {

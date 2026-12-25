@@ -1,29 +1,26 @@
-// The built-in `AccessRecord` — a switch of the operating org (`x-org-context`)
-// to an org other than the caller's home org needs a reason
-// (`x-access-reason`) and leaves a record in the operating org.
+// The built-in `AccessRecord` — a switch of the operating tenant (`x-tenant-context`)
+// to a tenant other than the caller's home tenant needs a reason
+// (`x-access-reason`) and leaves a record in the operating tenant.
 //
 //   - `Org` is the flat tenant registry.  The registry rung `allow on Org
-//     when …` lets a support caller read — and so switch into — every org.  A
-//     switch to the home org needs no reason and writes nothing.
+//     when …` lets a support caller read — and so switch into — every tenant.  A
+//     switch to the home tenant needs no reason and writes nothing.
 //   - `AccessRecord` is built in: nothing declares it.  Per actor, reason and
-//     UTC day the gate writes one row in the operating org (first and last
-//     time seen, and a count); the operating org is the row's tenant.
+//     UTC day the gate writes one row in the operating tenant (first and last
+//     time seen, and a count); the operating tenant is the row's tenant.
 //   - The author writes only its read gate.  Until one exists a read of it is
-//     refused (403); here the org's auditing agents and support read it.
+//     refused (403); here the tenant's auditing agents and support read it.
 //
-// `in { org: …, reason: … }` sends the switch and its reason.
+// `in { tenant: …, reason: … }` sends the switch and its reason.
 system AccessRecords {
   roles { support agent clerk }
   user { id: string  tenantId: string  role: string }
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Org {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
         name: string
-      }
-      aggregate Note is tenantOwned has crud {
-        text: string
       }
 
       seed default raw {
@@ -40,66 +37,72 @@ system AccessRecords {
       }
 
       policy {
-        // Support reads every org's registry row, so may switch into any org.
+        // Support reads every tenant's registry row, so may switch into any tenant.
         allow on Org when currentUser.role == support
-        // The records are read by the org's auditing agents and by support.
+        // The records are read by the tenant's auditing agents and by support.
         read AccessRecord requires currentUser.role == agent || currentUser.role == support
+      }
+    }
+    context Books has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
+        text: string
       }
     }
   }
 
   api BooksApi has routes(of: Core) {
-    route GET "/access" -> Books.Accesses
+    route GET "/access" -> Directory.Accesses
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "a switch into a foreign org writes one record per reason and day" against d {
+  test e2e "a switch into a foreign tenant writes one record per reason and day" against d {
     // Support from Acme enters Globex twice for one reason, then for another.
     // The gate writes the record before the read runs, so each read sees it.
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
-    // The rung lets support read every org's registry row, so it may enter one.
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
-    in { org: globex, reason: "ticket 4711" }
-    expect(api.books.accesses("ticket 4711").total).toBe(1)
-    let n = api.notes.create({ text: "checked" })
-    api.notes.update(n, { text: "checked twice" })
-    expect(api.notes.getById(n).text).toBe("checked twice")
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n)
+    // The rung lets support read every tenant's registry row, so it may enter one.
+    expect(BooksApi.listOrgs().total).toBe(2)
+    expect(BooksApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    in { tenant: globex, reason: "ticket 4711" }
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
+    let n = BooksApi.createNote(text: "checked")
+    BooksApi.updateNote(id: n.id, text: "checked twice")
+    expect(BooksApi.getNoteById(id: n.id).text).toBe("checked twice")
+    expect(BooksApi.listNotes().total).toBe(1)
+    BooksApi.destroyNote(id: n.id)
     // Every switch that day for the same reason is the same row.
-    expect(api.books.accesses("ticket 4711").total).toBe(1)
-    in { org: globex, reason: "ticket 4712" }
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
+    in { tenant: globex, reason: "ticket 4712" }
     // A second reason is a second row; the first reason's row is unchanged.
-    expect(api.books.accesses("ticket 4712").total).toBe(1)
-    expect(api.books.accesses("ticket 4711").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4712").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
 
     // Globex's auditing agent reads the records at home: one row per reason.
     as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
-    in { org: globex }
-    expect(api.books.accesses("ticket 4711").total).toBe(1)
-    expect(api.books.accesses("ticket 4712").total).toBe(1)
-    expect(api.books.accesses("ticket 4713").total).toBe(0)
+    in { tenant: globex }
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4712").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4713").total).toBe(0)
 
     // A clerk is not admitted by the gate.
     as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
-    in { org: globex }
-    expect(api.books.accesses("ticket 4711")).toThrow(403)
+    in { tenant: globex }
+    expect(BooksApi.accesses(reason: "ticket 4711")).toThrow(403)
 
     // Acme was only left, never entered: its agent reads no record.
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
-    in { org: acme }
-    expect(api.books.accesses("ticket 4711").total).toBe(0)
+    in { tenant: acme }
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(0)
   }
 }
 

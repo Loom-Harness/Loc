@@ -29,16 +29,22 @@
 // Two further sweeps ride the same scope machinery:
 //   * `requires` GATES — every `requires` gate the IR census enumerates is
 //     located in the emitted source by its 403 detail literal, inside a scope
-//     the gate's surface names (op / find / projection / …);
+//     the gate's surface names (op / find / projection / …).  On node a site is
+//     a guard the running app reaches, or an awaited call of a gated function
+//     holding one: a gate no body calls protects nothing (`node-calls.ts`);
 //   * `mask unless` CLOSURE — every emitted serializer that writes a masked
 //     field's wire key must also carry that field's mask predicate.
 //
 // This file is the engine; the gates and the pins are in
-// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  Pure text
-// over `generateSystems` output — no boot, no docker.
+// `authz-emitted-census.test.ts` / `authz-emitted-census-pins.ts`.  It reads
+// `generateSystems` output alone — text, and for node the calls the TypeScript
+// checker resolves in it.  No boot, no docker.
 
-import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
+import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
+import { routedGates } from "../../src/ir/plan/gate-ladder.js";
+import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
 import {
@@ -51,7 +57,9 @@ import {
   type WorkflowStmtIR,
 } from "../../src/ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
 import { projectionSourceContext } from "../../src/ir/util/projection-source.js";
@@ -63,9 +71,17 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
-import { lowerFirst, plural, snake } from "../../src/util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
+import {
+  type NodeGates,
+  nodeAppsOf,
+  nodeGates,
+  unguardedActs,
+} from "../_helpers/node-gate-sites.js";
+import { owedRefusals } from "../_helpers/node-refusals.js";
+import { droppedScopes, storeScopes } from "../_helpers/node-store-scopes.js";
 import type { Backend } from "../fixtures/corpus/backends.js";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,6 +135,11 @@ export interface BypassFact {
 
 export interface ReadFact {
   readonly name: string;
+  /** The repository method the shared plan names it (`findByOwner`; .NET adds
+   *  `Async`). */
+  readonly nodeMethod?: string;
+  /** The Elixir query module that runs it (`OrdersByCode`). */
+  readonly elixirModule?: string;
   readonly bypass: BypassFact;
   /** The read's OWN principal predicate — a find / retrieval `where` or a
    *  projection `where` that reads `currentUser` (`find mine() where
@@ -200,6 +221,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
     const finds: ReadFact[] = [
       ...(repo?.finds ?? []).map((f) => ({
         name: f.name,
+        nodeMethod: pageMethodName(ctx, agg.name, f.name),
         bypass: { bypassAll: f.bypassAll === true, bypassCaps: f.bypassCaps ?? [] },
         own: ownPredicate(f.filter),
       })),
@@ -207,6 +229,8 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
         .filter((r) => (r.targetType as { name?: string }).name === agg.name)
         .map((r) => ({
           name: r.name,
+          nodeMethod: queryMethodName(ctx, r.name),
+          elixirModule: queryModuleName(ctx, r),
           // A retrieval carries its read's `ignoring` stance (`Bypassing`).
           bypass: { bypassAll: r.bypassAll === true, bypassCaps: r.bypassCaps ?? [] },
           own: ownPredicate(r.where),
@@ -263,12 +287,12 @@ function ownPredicate(e: ExprIR | undefined): FilterFact | undefined {
 
 /** The documented bypass semantics (`docs/tenancy.md`, F2-ADP-1): `ignoring *`
  *  drops every BYPASSABLE conjunct, `ignoring A, B` drops the ones those
- *  capabilities contributed, and the `deny` carve-out is NEVER bypassable —
- *  deny wins over an authored `ignoring *`. */
+ *  capabilities contributed.  A conjunct no capability contributed is NEVER
+ *  bypassable: a bare `filter`, the caller's reach on data with no tenant, and
+ *  the `deny` carve-out, which wins over an authored `ignoring *`. */
 export function isBypassed(f: FilterFact, b: BypassFact): boolean {
-  if (f.kind === "deny") return false;
-  if (b.bypassAll) return true;
-  return f.origin !== undefined && b.bypassCaps.includes(f.origin);
+  if (f.kind === "deny" || f.origin === undefined) return false;
+  return b.bypassAll || b.bypassCaps.includes(f.origin);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -326,6 +350,8 @@ export interface ReadSite {
    *  read site in the same scope, or the scope's end, with any referenced
    *  helper's body appended (see `Locator.helpers`). */
   readonly window: string;
+  /** Whether the running app gets to it.  Told for node only. */
+  readonly unreached?: boolean;
 }
 
 /** Does storage token `tok` name aggregate `agg`'s storage? */
@@ -367,6 +393,8 @@ export interface Helper {
 }
 
 export interface Locator {
+  /** The variant names a read by {@link ReadFact.nodeMethod}. */
+  readonly nodeMethods?: true;
   /** Emitted source files this variant's census reads. */
   readonly files: (path: string) => boolean;
   /** Scope openers — capture group 1 = label. */
@@ -429,6 +457,10 @@ function tsClassify(label: string): ReadKind | undefined {
   const l = norm(label);
   if (["save", "delete", "insert", "update", "persist", "remove", "saveall"].includes(l))
     return "write";
+  // The invite bind (`membershipRoleMiddleware`): it claims the caller's own
+  // pending rows in every tenant, and reads theirs across tenants to claim one
+  // per tenant.  Crossing the tenant floor is the point of it.
+  if (l === "bind") return "write";
   // `findPage` is the polymorphic base reader's paged list (its count and its
   // window): a root read carrying the same conjuncts as `findAll`.
   if (
@@ -441,17 +473,18 @@ function tsClassify(label: string): ReadKind | undefined {
       "findpage",
       "history",
       "auditrows",
-      // The `x-org-context` switch gate's admission read of the registry
-      // (boot.ts `registerOrgRegistry`): it must carry the registry's full
-      // read scope, exactly like a by-id read.
-      "canread",
+      // The tenant gate's admission read of the registry (`platform/orgs.store.ts`
+      // `orgReadable`): it must carry the registry's full read scope, exactly
+      // like a by-id read.
+      "orgreadable",
       // The membership lookup behind `currentUser.role`
-      // (`membershipRoleMiddleware`): the membership table read through its
-      // own read scope, like a by-id read.
-      "roleof",
-      // The partner read behind a cross-org emit (`bindPartnerLookup`): the
-      // partnership table read through its own read scope, like a by-id read.
-      "bindpartnerlookup",
+      // (`platform/memberships.store.ts` `activeRole`): the membership table
+      // read through its own read scope, like a by-id read.
+      "activerole",
+      // The partner read behind a cross-tenant emit (`platform/partners.store.ts`
+      // `isPartner`): the partnership table read through its own read scope,
+      // like a by-id read.
+      "ispartner",
     ].includes(l)
   )
     return "root";
@@ -459,7 +492,7 @@ function tsClassify(label: string): ReadKind | undefined {
   // database's context asks whether the caller may read the rows, so it carries
   // the full read scope, like a by-id read.
   if (/^admits\w+$/.test(l)) return "root";
-  // Its `exists<Registry>` answers only whether an org exists, the save's own
+  // Its `exists<Registry>` answers only whether a tenant exists, the save's own
   // probe; `read-port-census.test.ts` keeps it to the tenancy registry.
   if (/^exists\w+$/.test(l)) return "write";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
@@ -467,7 +500,10 @@ function tsClassify(label: string): ReadKind | undefined {
 }
 
 const NODE_PRINCIPAL = (claim: string): RegExp =>
-  new RegExp(`\\b(?:requireCurrentUser\\(\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`);
+  // `userOf(…)`: the user of the caller a repository, or a criterion's function, is given.
+  new RegExp(
+    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:this\\.work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
+  );
 
 const JAVA_METHOD =
   /^[ \t]*(?:(?:public|private|protected|static|final|synchronized|default)\s+)+[\w<>[\]?,. ]+?\s+(\w+)\s*\([^;{]*\)\s*(?:throws [\w., ]+)?\s*\{/m;
@@ -478,12 +514,12 @@ const JAVA_QUERY_METHOD =
   /^[ \t]*@Query\([\s\S]*?\)\s*\n(?:\s*@\w+(?:\([^)]*\))?\s*\n)*\s*[\w<>[\]?,. ]+?\s+(\w+)\s*\(/m;
 
 /** .NET helpers a read window can delegate its predicate to: the document
- *  read's `_CapabilityVisible` and a retrieval's Ardalis `…Spec` class. */
+ *  read's `CapabilityVisible` and a retrieval's Ardalis `…Spec` class. */
 const CS_HELPERS: readonly Helper[] = [
   {
-    ref: /\b(_CapabilityVisible|\w+Spec)\b/,
+    ref: /\b(CapabilityVisible|\w+Spec)\b/,
     def: (n) =>
-      n === "_CapabilityVisible"
+      n === "CapabilityVisible"
         ? new RegExp(`\\b${esc(n)}\\([^)]*\\)\\s*=>[^;]*;`)
         : new RegExp(`class\\s+${esc(n)}\\b[\\s\\S]*?\\n\\}`),
   },
@@ -491,7 +527,7 @@ const CS_HELPERS: readonly Helper[] = [
 
 /** A criterion read's predicate is reified ONCE per repository file as a
  *  module-level `const <name>Criterion = (…) => <drizzle expr>;` and the
- *  `run…` method calls it, so its conjuncts live in that definition. */
+ *  `find…` method calls it, so its conjuncts live in that definition. */
 const TS_CRITERION_HELPERS: readonly Helper[] = [
   {
     ref: /\b(\w+Criterion)\(/,
@@ -500,16 +536,17 @@ const TS_CRITERION_HELPERS: readonly Helper[] = [
 ];
 
 /** The EF `Run…` criterion read lifts query filters only when its CALLER
- *  passes a bypass (`if (bypass.All) __q = __q.IgnoreQueryFilters(…);`, and the
- *  per-capability `__ignore` branch).  That guarded lift is a lift for a
+ *  passes a bypass (`if (bypass.All) query = query.IgnoreQueryFilters(…);`, and
+ *  the per-capability `ignore` branch).  That guarded lift is a lift for a
  *  bypass-all site and none for any other. */
 const EF_GUARDED_LIFT =
-  /if \(bypass\.All\) __q = __q\.IgnoreQueryFilters\([^)]*\);|if \(__ignore\.Length > 0\) __q = __q\.IgnoreQueryFilters\(__ignore\);/g;
+  /if \(bypass\.All\) query = query\.IgnoreQueryFilters\([^)]*\);|if \(ignore\.Length > 0\) query = query\.IgnoreQueryFilters\(ignore\);/g;
 
 export const LOCATORS: Record<VariantId, Locator> = {
   // ── Hono + Drizzle ────────────────────────────────────────────────────────
   node: {
     files: TS_FILES,
+    nodeMethods: true,
     openers: [TS_METHOD, TS_FUNCTION, TS_ROUTE_PATH, TS_ROUTE_CALL, TS_REGISTER],
     reads: [/\.from\((schema\.\w+)\)/],
     prepare: (files, text) => inlineDrizzleScope(files, text),
@@ -531,6 +568,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // pre-guard, a document aggregate's in-app check) is read off the window.
   mikroorm: {
     files: TS_FILES,
+    nodeMethods: true,
     openers: [TS_METHOD, TS_FUNCTION, TS_ROUTE_PATH, TS_ROUTE_CALL, TS_REGISTER],
     reads: [
       /\bem\.(?:find|findOne|findOneOrFail|count|findAndCount)\((\w+)/,
@@ -557,21 +595,22 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // one iff the model declares it for the entity AND the site does not lift it
   // (`IgnoreQueryFilters()` with no list lifts EVERY filter — F2-ADP-1 — and a
   // named list lifts the ones it names).  A document aggregate filters in-app
-  // through `_CapabilityVisible`, inlined into the window as a helper.
+  // through `CapabilityVisible`, inlined into the window as a helper.
   dotnet: {
     files: (p) => p.endsWith(".cs") && !/(^|\/)(Tests?|Migrations)\//.test(p),
     openers: [CS_METHOD()],
     // A TPH concrete is read from its root set — `_db.Vehicles.OfType<Car>()`
-    // (also off the `__db` fork) — so the `OfType` argument names the storage.
+    // (also off the `tracker` fork) — so the `OfType` argument names the storage.
     reads: [
-      /\b_?_db\.\w+\.OfType<(\w+)>\(\)/,
+      /\b(?:_db|tracker)\.\w+\.OfType<(\w+)>\(\)/,
       /\b_db\.(\w+)\b(?!\.(?:Add|Remove|Update|Attach|Entry)\(|\.OfType<)/,
     ],
     helpers: CS_HELPERS,
+    nodeMethods: true,
     classify: csClassify,
     carries: (f, site, agg, files) => {
       // In-app (document) rendering.
-      if (/_CapabilityVisible/.test(site.window)) {
+      if (/CapabilityVisible/.test(site.window)) {
         return f.kind === "deny"
           ? INAPP_FALSE.test(site.window)
           : carriesClaims(site.window, f, CS_PRINCIPAL);
@@ -609,8 +648,9 @@ export const LOCATORS: Record<VariantId, Locator> = {
     reads: [/"[^"\n]*?(?<!(?:AND|OR|NOT) \(?EXISTS \(SELECT 1 )\bFROM\s+(?:"?\w+"?\.)?"?(\w+)"?/i],
     prepare: (_files, text) => inlineDapperScope(text, { runtime: true }),
     helpers: CS_HELPERS,
-    // A criterion read assembles its conjuncts into `__caps` AHEAD of the
-    // `FROM` literal (`__caps.Add("1 = 0")`), so the window opens at the method.
+    nodeMethods: true,
+    // A criterion read assembles its conjuncts into a local AHEAD of the
+    // `FROM` literal (`parts.Add("1 = 0")`), so the window opens at the method.
     preamble: true,
     classify: csClassify,
     carries: (f, site) => {
@@ -618,14 +658,14 @@ export const LOCATORS: Record<VariantId, Locator> = {
         return /\b1\s*=\s*0\b/.test(site.window) || INAPP_FALSE.test(site.window);
       return (
         // The SQL must REFERENCE the principal parameter — binding
-        // `new { __cu_tenantId = … }` beside a WHERE that never names it is
+        // `new { currentUserTenantId = … }` beside a WHERE that never names it is
         // exactly the aggregation leak's Dapper shape (mutation-proved).
         carriesClaims(
           site.window,
           f,
-          (c) => new RegExp(`"[^"\\n]*@__cu_${esc(c)}(?:__\\w+)?\\b[^"\\n]*"`),
+          (c) => new RegExp(`"[^"\\n]*@currentUser${esc(upperFirst(c))}(?:Guid)?\\d*\\b[^"\\n]*"`),
         ) ||
-        (/_CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
+        (/CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
         // A criterion read over a document blob filters in-app with the
         // restriction inlined (so a call-site bypass can drop it per
         // capability): the claim must sit inside the `.Where(x => …)` lambda
@@ -643,7 +683,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // Sites: JPQL `@Query` strings, `entityManager.createQuery` in the
   // projection reads, the document repository's raw jdbc reads.  A principal
   // (tenancy) conjunct is ENTITY-level: an auto-enabled Hibernate `@Filter`
-  // whose condition binds the claim as a `:__cu<Claim>` parameter, on the
+  // whose condition binds the claim as a `:currentUser<Claim>` parameter, on the
   // aggregate's entity or (TPH) its root — carried by every query of that
   // entity except one that `disableFilter`s it.  A document read renders it
   // in-app, and a native read inline.  The deny carve-out is ENTITY-level too
@@ -651,6 +691,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // it were ever rendered as a named `@Filter`, a site that disables that
   // filter lifts it.
   java: {
+    nodeMethods: true,
     files: (p) => p.endsWith(".java") && !/\/src\/test\//.test(p),
     openers: [JAVA_METHOD, JAVA_QUERY_METHOD],
     reads: [
@@ -716,10 +757,10 @@ export const LOCATORS: Record<VariantId, Locator> = {
         (c) =>
           new RegExp(
             // In the JPQL (SpEL or the named parameter), or an in-app
-            // comparison — NOT the `.setParameter("__cuTenantId", __cu.tenantId())`
+            // comparison — NOT the `.setParameter("__cuTenantId", currentUser.tenantId())`
             // binding, which survives a WHERE that dropped the conjunct (the
             // aggregation leak's JPA shape, mutation-proved).
-            `(?:@currentUserAccessor\\.user\\(\\)\\?\\.${esc(c)}(?:AsUuid)?\\(\\)|"[^"]*:__cu${esc(pascal(c))}\\b[^"]*"|Objects\\.equals\\([^;]*?\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)|\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)\\s*(?:\\+|\\)|\\.|==|!=|&&|\\|\\|))`,
+            `(?:@currentUserAccessor\\.user\\(\\)\\?\\.${esc(c)}(?:AsUuid)?\\(\\)|"[^"]*:__cu${esc(pascal(c))}\\b[^"]*"|Objects\\.equals\\([^;]*?\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)|(?<!setParameter\\([^\\n]*)\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)\\s*(?:\\+|\\)|\\.|==|!=|&&|\\|\\|))`,
           ),
       );
     },
@@ -746,6 +787,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
       /\bsession\.get\((\w+)/,
     ],
     classify: pyClassify,
+    nodeMethods: true,
     carries: (f, site, agg, files) => {
       const inline =
         f.kind === "deny"
@@ -775,6 +817,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // each subtype's own restriction guarded by `kind`.  An in-app (document)
   // read and the write scope's load carry theirs inline.
   elixir: {
+    nodeMethods: true,
     files: (p) => p.endsWith(".ex") && !/(^|\/)(test|priv)\//.test(p),
     openers: [/^[ \t]*defp?\s+(\w+[?!]?)/m],
     reads: [
@@ -787,11 +830,11 @@ export const LOCATORS: Record<VariantId, Locator> = {
       /\bEcto\.Query\.(?:order_by|where|select|limit)\(\s*([A-Z][\w.]+)/,
       /^\s*([A-Z][\w.]+)\s*\n\s*\|>[^\n]*\n?(?:\s*\|>[^\n]*\n?)*?\s*\|>\s*(?:Repo|RepoRecords)\.all\(\)/m,
     ],
-    // `__denied?/1` is the document deny carve-out's in-app predicate
+    // `denied?/1` is the document deny carve-out's in-app predicate
     // (`Enum.member?([], row)` — membership in the empty set, always false).
     helpers: [
       {
-        ref: /\b(__denied\?)\(/,
+        ref: /\b(denied\?)\(/,
         def: (n) => new RegExp(`defp\\s+${esc(n)}\\([^)]*\\),\\s*do:[^\\n]*`),
       },
     ],
@@ -992,7 +1035,7 @@ function javaClassify(label: string): ReadKind | undefined {
 function pyClassify(label: string): ReadKind | undefined {
   const l = norm(label);
   if (["save", "delete", "insert", "update", "hydrate", "towire"].includes(l)) return "write";
-  // `_can_read_org` is the `x-org-context` switch gate's admission read of the
+  // `_can_read_tenant` is the `x-tenant-context` switch gate's admission read of the
   // registry: it must carry the registry's full read scope, like a by-id read.
   if (
     [
@@ -1003,7 +1046,7 @@ function pyClassify(label: string): ReadKind | undefined {
       "list",
       "history",
       "getbyid",
-      "canreadorg",
+      "canreadtenant",
     ].includes(l)
   )
     return "root";
@@ -1045,7 +1088,7 @@ function efFilterName(
         body = guard[2] ?? "";
       }
       if (f.kind === "deny" && /^\s*false\s*$/.test(body)) return m[1];
-      if (f.kind !== "deny" && /_currentUser|__SelfScope|CurrentUser/.test(body)) return m[1];
+      if (f.kind !== "deny" && /_currentUser|SelfScope|CurrentUser/.test(body)) return m[1];
     }
   }
   return undefined;
@@ -1088,7 +1131,7 @@ function javaCallerWindow(site: ReadSite, files: ReadonlyMap<string, string>): s
 /** The names of the auto-enabled Hibernate `@Filter`s that carry principal
  *  conjunct `f` for `agg`: a filter on the aggregate's entity, or on an entity
  *  it `extends` (a TPH concrete's are hosted on the root), whose condition
- *  binds every claim of `f` as a `:__cu<Claim>` parameter. */
+ *  binds every claim of `f` as a `:currentUser<Claim>` parameter. */
 function javaPrincipalFilterNames(
   f: FilterFact,
   agg: AggFacts,
@@ -1108,7 +1151,9 @@ function javaPrincipalFilterNames(
       const cond = m[2] ?? "";
       if (
         f.claims.every((c) =>
-          new RegExp(`:__cu(?:Subtree|IsNull|Name|Csv)?${esc(pascal(c))}(?:AsUuid)?\\b`).test(cond),
+          new RegExp(
+            `:currentUser(?:Subtree|IsNull|Name|Csv)?${esc(pascal(c))}(?:AsUuid)?\\b`,
+          ).test(cond),
         )
       ) {
         out.push(m[1]!);
@@ -1144,7 +1189,7 @@ function mikroFilterName(
     body: block.slice(m.index!, starts[i + 1]?.index ?? block.length),
   }));
   if (f.kind === "deny") return entries.find((e) => e.name === "loom.deny")?.name;
-  const principal = entries.filter((e) => /requireCurrentUser\(/.test(e.body));
+  const principal = entries.filter((e) => /\b(?:requireCurrentUser|filterUser)\(/.test(e.body));
   const named = f.origin === undefined ? "loom.filter" : f.origin;
   return (
     principal.find((e) => e.name === named) ?? (f.origin === undefined ? principal[0] : undefined)
@@ -1269,13 +1314,15 @@ export function readSites(variant: VariantId, files: ReadonlyMap<string, string>
           if (def) window += `\n/*helper*/ ${def}`;
         }
       }
+      const line = lineOf(text, h.at);
       out.push({
         file,
-        line: lineOf(text, h.at),
+        line,
         storage: h.storage,
         scope: scope.label,
         fileLabel,
         window,
+        ...(isNodeVariant(variant) && !reachedAt(files, file, line) ? { unreached: true } : {}),
       });
     });
   }
@@ -1301,6 +1348,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   const fileLabel = norm(site.fileLabel);
   const byName = (r: ReadFact): boolean => {
     const n = norm(r.name);
+    if (loc.nodeMethods && r.nodeMethod !== undefined) {
+      const method = norm(r.nodeMethod);
+      if (label === method || label === `${method}async`) return true;
+    }
     if (r.name === "all" && ["findall", "findallpaged", "list", "listall"].includes(label))
       return true;
     return (
@@ -1309,6 +1360,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}projection` ||
       label === `${n}qp` ||
       label === `readquery${n}` ||
+      // The same read, one page of it.
+      label === `readquery${n}page` ||
+      label === `${n}page` ||
+      label === `${n}projectionpage` ||
       // A read port runs the `from` query of another database's projection.
       label === `${n}source` ||
       label === `run${n}` ||
@@ -1316,7 +1371,15 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
     );
   };
   const find =
-    agg.finds.find(byName) ?? agg.finds.find((r) => fileLabel === norm(r.name) && label === "run");
+    agg.finds.find(byName) ??
+    agg.finds.find(
+      (r) =>
+        label === "run" &&
+        (fileLabel === norm(r.name) ||
+          (variant === "elixir" &&
+            r.elixirModule !== undefined &&
+            fileLabel === norm(r.elixirModule))),
+    );
   if (find) {
     return {
       ...site,
@@ -1345,18 +1408,26 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       own: proj.own,
     };
   }
+  // The history reader selects one target's `audit_entries` rows by (kind,
+  // targetType, targetId), with no predicate of the store's own: it runs only
+  // after that target row's filtered load, which the target's sites judge.  The
+  // history store's `trail` and `trailPage` are the same read, and take the
+  // loaded row itself.
+  const trail = /^trail(Page)?$/.test(site.scope) && site.file.endsWith("/history.store.ts");
+  if (agg.name === "AuditEntry" && (trail || /^read\w+History$/.test(site.scope)))
+    return { ...site, aggregate: agg.name, kind: "helper", bypass: NO_BYPASS };
   const k = loc.classify(site.scope, site.fileLabel);
   if (k) return { ...site, aggregate: agg.name, kind: k, bypass: NO_BYPASS };
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
 }
 
-/** The switch gate's admission read (`canRead`) of a tenancy with no claim
+/** The switch gate's admission read (`orgReadable`) of a tenancy with no claim
  *  names the conjunct it drops: the registry's self-scope keys on the
- *  operating org, the value the gate is deciding, so the read passes
+ *  operating tenant, the value the gate is deciding, so the read passes
  *  `{ ignoring: ["tenancy"] }` and a membership admits the switch.  Read off
  *  the site's raw source line (the window has the scope call expanded). */
 function gateBypass(site: ClassifiedSite, files: ReadonlyMap<string, string>): BypassFact {
-  if (norm(site.scope) !== "canread") return site.bypass;
+  if (norm(site.scope) !== "orgreadable") return site.bypass;
   const line = files.get(site.file)?.split("\n")[site.line - 1] ?? "";
   const m = /\{\s*ignoring:\s*\[([^\]]*)\]\s*\}/.exec(line);
   if (!m) return site.bypass;
@@ -1399,7 +1470,8 @@ export function uncoveredReads(
 ): string[] {
   const out: string[] = [];
   for (const agg of facts) {
-    const mine = sites.filter((s) => s.aggregate === agg.name);
+    // A read nothing calls serves no request, so it proves nothing about one.
+    const mine = sites.filter((s) => s.aggregate === agg.name && !s.unreached);
     for (const r of [...agg.finds, ...agg.projections]) {
       if (r.onConcretes) {
         const concretes = facts.filter(
@@ -1408,7 +1480,17 @@ export function uncoveredReads(
         if (concretes.length === 0) out.push(`${agg.name}.${r.name}`);
         continue;
       }
-      if (!mine.some((s) => s.read === r.name)) out.push(`${agg.name}.${r.name}`);
+      // A shared table answers a base's projection in one read of the base's own,
+      // so the concrete's copy of it stands uncalled beside that one.
+      const byBase = sites.some(
+        (s) =>
+          s.aggregate === agg.table && agg.table !== agg.name && s.read === r.name && !s.unreached,
+      );
+      const uncalled = sites.some(
+        (s) => s.aggregate === agg.name && s.read === r.name && s.unreached,
+      );
+      if (!mine.some((s) => s.read === r.name) && !(uncalled && byBase))
+        out.push(`${agg.name}.${r.name}`);
     }
     if (
       !agg.abstract &&
@@ -1495,6 +1577,9 @@ export function scopeFilterSweep(
 // gate's aggregate.  A gate emitted as NOTHING — the #2446 shape — loses its
 // literal from exactly the scope that should hold it, even when an identical
 // predicate guards a sibling operation elsewhere.
+//
+// On node the sites come from `test/_helpers/node-gate-sites.ts` instead, and
+// `nodeCallFindings` adds what only a followed call can tell.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface GateFact {
@@ -1508,25 +1593,34 @@ export interface GateFact {
   /** A token the context must ALSO contain when set — the owning aggregate,
    *  so `destroy` on `Crate` cannot be satisfied by `destroy` on `Shipment`. */
   readonly owner?: string;
+  /** The model wrote `requires true`: a guard that refuses nobody applies it. */
+  readonly open?: boolean;
 }
 
-function requiresIn(stmts: readonly StmtIR[]): string[] {
-  const out: string[] = [];
+type Requires = Extract<StmtIR | WorkflowStmtIR, { kind: "requires" }>;
+
+function requiresIn(stmts: readonly StmtIR[]): Requires[] {
+  const out: Requires[] = [];
   for (const s of stmts)
     walkStmtsDeep(s, (n) => {
-      if (n.kind === "requires") out.push(n.source);
+      if (n.kind === "requires") out.push(n);
     });
   return out;
 }
 
-function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): string[] {
-  const out: string[] = [];
+function workflowRequiresIn(stmts: readonly WorkflowStmtIR[]): Requires[] {
+  const out: Requires[] = [];
   for (const s of stmts)
     walkWorkflowStmtsDeep(s, (n) => {
-      if (n.kind === "requires") out.push(n.source);
+      if (n.kind === "requires") out.push(n);
     });
   return out;
 }
+
+const gateDetail = (g: Pick<Requires, "source" | "expr">) => ({
+  details: [`Forbidden: ${g.source}`],
+  open: isLiteralTrue(g.expr),
+});
 
 const isLiteralTrue = (e: ExprIR): boolean =>
   e.kind === "literal" && e.lit === "bool" && e.value === "true";
@@ -1548,10 +1642,10 @@ export function gateFacts(model: LoomModel): GateFact[] {
         for (const agg of ctx.aggregates) {
           for (const op of agg.operations ?? []) {
             if (op.visibility !== undefined && op.visibility !== "public") continue;
-            for (const src of requiresIn(op.statements)) {
+            for (const g of requiresIn(op.statements)) {
               out.push({
                 key: `operation ${agg.name}.${op.name}`,
-                details: [`Forbidden: ${src}`],
+                ...gateDetail(g),
                 anchors: [op.name],
                 owner: agg.name,
               });
@@ -1560,7 +1654,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
           for (const g of lifecycleGates(canonicalCreate(agg))) {
             out.push({
               key: `create ${agg.name}`,
-              details: [`Forbidden: ${g.source}`],
+              ...gateDetail(g),
               anchors: ["create"],
               owner: agg.name,
             });
@@ -1568,7 +1662,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
           for (const g of lifecycleGates(canonicalDestroy(agg))) {
             out.push({
               key: `destroy ${agg.name}`,
-              details: [`Forbidden: ${g.source}`],
+              ...gateDetail(g),
               anchors: ["destroy", "delete"],
               owner: agg.name,
             });
@@ -1586,7 +1680,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               owner: repo.aggregateName,
             });
           }
-          if (repo.historyFind?.requires) {
+          if (repo.historyFind?.requires && !isLiteralTrue(repo.historyFind.requires)) {
             out.push({
               key: `history ${repo.aggregateName}`,
               details: [`Forbidden: find ${repo.historyFind.name}`],
@@ -1617,10 +1711,10 @@ export function gateFacts(model: LoomModel): GateFact[] {
               .map((c) => ({ name: c.name ?? "create", stmts: c.statements })),
           ];
           for (const e of entries) {
-            for (const src of workflowRequiresIn(e.stmts)) {
+            for (const g of workflowRequiresIn(e.stmts)) {
               out.push({
                 key: `workflow ${wf.name}.${e.name}`,
-                details: [`Forbidden: ${src}`],
+                ...gateDetail(g),
                 anchors: [e.name, wf.name],
               });
             }
@@ -1635,11 +1729,15 @@ export function gateFacts(model: LoomModel): GateFact[] {
             !routedHandlers.has(`${ctx.name}.${h.name}`)
           )
             continue;
-          for (const src of workflowRequiresIn(h.statements)) {
+          for (const g of workflowRequiresIn(h.statements)) {
             out.push({
               key: `handler ${h.name}`,
-              details: [`Forbidden: ${src}`],
-              anchors: [h.name],
+              ...gateDetail(g),
+              // A handler a `send` reaches is emitted under its record's name.
+              anchors: [
+                h.name,
+                ...h.params.map((p) => requestRecordFor(p.type, ctx)?.name ?? h.name),
+              ],
             });
           }
         }
@@ -1653,6 +1751,8 @@ export interface GateSite {
   readonly file: string;
   readonly line: number;
   readonly detail: string;
+  /** Its condition is constant: it refuses nobody.  Told for node only. */
+  readonly vacuous?: boolean;
   /** Normalized `<file label>|<enclosing scope label>` — what anchors match. */
   readonly context: string;
 }
@@ -1665,22 +1765,145 @@ const FORBIDDEN_LITERAL =
 
 const unescapeLiteral = (s: string): string => s.replace(/\\(.)/g, "$1");
 
-/** Scope openers for the gate sweep — the read sweep's, plus the TS route's
- *  `operationId` (a Hono route's handler is an anonymous closure; its
- *  operationId names the surface). */
-function gateOpeners(variant: VariantId): readonly RegExp[] {
-  const base = LOCATORS[variant].openers;
-  if (variant === "node" || variant === "mikroorm") return [...base, /\boperationId:\s*"(\w+)"/m];
-  return base;
+/** The variants whose output is TypeScript: what they apply is read from what
+ *  their code calls (`test/_helpers/node-calls.ts`), not from its text. */
+export const isNodeVariant = (variant: VariantId): boolean =>
+  variant === "node" || variant === "mikroorm";
+
+/** The rules only a followed call can tell, over a node emission.  Empty when the
+ *  app is sound: every act behind its gate (A), every handler running what it owes
+ *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
+ *  no scope built and dropped (D). */
+export function nodeCallFindings(
+  files: ReadonlyMap<string, string>,
+  gates: readonly GateFact[],
+  model: LoomModel,
+): string[] {
+  return [
+    ...ungatedActs(files, gates).map((f) => `A ${f}`),
+    ...handlerGaps(files, model).map((f) => `B ${f}`),
+    ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
+    ...nodeAppsOf(files).flatMap((app) => [
+      ...storeScopes(app).findings.map((f) => `O ${f}`),
+      ...droppedScopes(app).map((f) => `D ${f}`),
+    ]),
+  ];
+}
+
+/** Whether the running app reaches the code at `line` of `file`. */
+function reachedAt(files: ReadonlyMap<string, string>, file: string, line: number): boolean {
+  return nodeAppsOf(files).some((app) => {
+    if (!file.startsWith(app.root)) return false;
+    const body = app.bodyAt(file.slice(app.root.length), line);
+    return body !== undefined && app.reached(body);
+  });
+}
+
+const NODE_GATES = new WeakMap<ReadonlyMap<string, string>, NodeGates[]>();
+function nodeGatesOf(files: ReadonlyMap<string, string>): NodeGates[] {
+  const hit = NODE_GATES.get(files);
+  if (hit) return hit;
+  const made = nodeAppsOf(files).map(nodeGates);
+  NODE_GATES.set(files, made);
+  return made;
+}
+
+function nodeGateSites(files: ReadonlyMap<string, string>): GateSite[] {
+  return nodeGatesOf(files).flatMap((app) =>
+    app.sites.map(({ file, line, detail, vacuous, body }) => {
+      const label = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");
+      const folder = file.split("/").slice(-3, -1).join("");
+      return {
+        file,
+        line,
+        detail,
+        vacuous,
+        context: `${norm(folder)}|${norm(label)}|${norm(body.label)}`,
+      };
+    }),
+  );
+}
+
+/** Sweep A (node): the acts a request reaches that run without a gate the IR
+ *  gives them, wherever in the app they run. */
+export function ungatedActs(
+  files: ReadonlyMap<string, string>,
+  gates: readonly GateFact[],
+): string[] {
+  const acts = gates.flatMap((g) =>
+    g.details.map((detail) => ({ act: g.key, detail, open: g.open === true })),
+  );
+  return nodeGatesOf(files).flatMap((app) => unguardedActs(app, acts));
+}
+
+/** Sweep B (node): what a handler's body owes that its emitted body does not run:
+ *  the acts its statements name, and every gate the plan puts on it, the read gate
+ *  ahead of a write's load included.  `context.handler: <act or refusal>`. */
+export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel): string[] {
+  const out: string[] = [];
+  const apps = nodeGatesOf(files);
+  for (const sys of model.systems) {
+    for (const ctx of sys.subdomains.flatMap((sd) => sd.contexts)) {
+      const routed = [
+        ...(ctx.commandHandlers ?? []).map((handler) => ({ kind: "command" as const, handler })),
+        ...(ctx.queryHandlers ?? []).map((handler) => ({ kind: "query" as const, handler })),
+      ];
+      for (const r of routed) {
+        const h = r.handler;
+        // The function dispatching its record, or the route it is bound to.
+        const record = h.params.map((p) => requestRecordFor(p.type, ctx)?.name).find((n) => n);
+        const names = [`dispatch${record}`, lowerFirst(h.name)];
+        const emitted = apps.flatMap((app) =>
+          [...app.runs]
+            .filter(([b]) => names.includes(b.label))
+            .map(([body, ran]) => ({
+              ran: [...ran].map(norm),
+              sites: app.sites.filter((s) => s.body === body),
+            })),
+        );
+        const owes = new Set<string>();
+        for (const s of h.statements)
+          walkWorkflowStmtsDeep(s, (n) => {
+            if (n.kind === "op-call") owes.add(`operation ${n.aggName}.${n.op}`);
+            else if (n.kind === "factory-let") owes.add(`create ${n.aggName}`);
+            else if (n.kind === "repo-delete") owes.add(`destroy ${n.aggName}`);
+          });
+        for (const act of owes) {
+          if (!emitted.some((e) => e.ran.includes(norm(act))))
+            out.push(`${ctx.name}.${h.name}: ${act}`);
+        }
+        // A handler nothing emits serves no request: its acts, if any, say so above.
+        if (emitted.length === 0) continue;
+        // Two gates may refuse with one detail (a row's read gate and its trail's),
+        // so a detail is owed once per predicate the plan gives it.
+        const byDetail = new Map<string, { open: boolean; predicates: Set<string> }>();
+        for (const g of routedGates(r, ctx)) {
+          const { details, open } = gateDetail(g);
+          const owed = byDetail.get(details[0]!) ?? { open, predicates: new Set() };
+          owed.predicates.add(JSON.stringify(g.expr, (k, x) => (k === "origin" ? undefined : x)));
+          byDetail.set(details[0]!, { ...owed, open: owed.open || open });
+        }
+        for (const [detail, { open, predicates }] of byDetail) {
+          const passes = (e: (typeof emitted)[number]): boolean => {
+            const guards = e.sites.filter((s) => s.detail === detail && (open || !s.vacuous));
+            return new Set(guards.map((s) => s.when)).size >= predicates.size;
+          };
+          if (!emitted.some(passes)) out.push(`${ctx.name}.${h.name}: ${detail}`);
+        }
+      }
+    }
+  }
+  return [...new Set(out)];
 }
 
 export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>): GateSite[] {
+  if (isNodeVariant(variant)) return nodeGateSites(files);
   const loc = LOCATORS[variant];
   const out: GateSite[] = [];
   for (const [file, text] of files) {
     if (!loc.files(file)) continue;
     if (!text.includes("Forbidden: ")) continue;
-    const scopes = scopesOf(text, gateOpeners(variant));
+    const scopes = scopesOf(text, loc.openers);
     const fileLabel = (file.split("/").pop() ?? file).replace(/\.[^.]+$/, "");
     for (const m of text.matchAll(FORBIDDEN_LITERAL)) {
       const at = m.index ?? 0;
@@ -1699,6 +1922,7 @@ export function gateSites(variant: VariantId, files: ReadonlyMap<string, string>
  *  surface (and the owner, when the gate has one)? */
 export function siteAppliesGate(s: GateSite, g: GateFact): boolean {
   if (!g.details.includes(s.detail)) return false;
+  if (s.vacuous && !g.open) return false;
   // The owner may be spelled singular or plural in the path (`Categories/`).
   if (g.owner && !s.context.includes(norm(g.owner)) && !s.context.includes(norm(plural(g.owner))))
     return false;
@@ -1759,14 +1983,14 @@ export function maskFacts(model: LoomModel): MaskFact[] {
           const parts = agg.parts
             .map((p) => ({
               name: p.name,
-              wire: responseWireFor(ctx.payloads, p).filter((w) => w.maskUnless !== undefined),
+              wire: responseWireFor(ctx.payloads, p).filter((w) => wireMask(w) !== undefined),
             }))
             .filter((p) => p.wire.length > 0);
           if (masked.length === 0 && parts.length === 0) continue;
           const markers = new Set<string>();
           const preds = [
             ...masked.map(([, pred]) => pred),
-            ...parts.flatMap((p) => p.wire.map((w) => w.maskUnless!)),
+            ...parts.flatMap((p) => p.wire.map((w) => wireMask(w)!)),
           ];
           for (const pred of preds) {
             walkExprDeep(pred, (n) => {
@@ -1802,6 +2026,10 @@ interface MaskLocator {
   readonly rawUse: (agg: string) => RegExp;
   /** The line of a raw use that makes it an audit SNAPSHOT (allowed). */
   readonly snapshot: RegExp;
+  /** The snapshot local is only ever an argument on a line of its own (the
+   *  audit row's constructor).  Its name is an ordinary word, so the name alone
+   *  does not prove that the value stays out of a response. */
+  readonly snapshotIsArgument?: true;
   /** A masked key spelled as an audit-history literal. */
   readonly historyKey: (field: string) => RegExp;
 }
@@ -1816,7 +2044,8 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     partRecord: (part) => new RegExp(`\\b${esc(part)}Response(?:::|\\.)fromMasked\\b`),
     partMapper: (part) => new RegExp(`\\bstatic\\s+${esc(part)}Response\\s+fromMasked\\(`),
     rawUse: (agg) => new RegExp(`\\b${esc(agg)}Response(?:\\.from|::from)\\b(?!Masked)`),
-    snapshot: /\bvar\s+__(?:before|after|auditBefore\d+)\s*=/,
+    snapshot: /\bvar\s+(?:before|after|auditBefore)\d*\s*=/,
+    snapshotIsArgument: true,
     historyKey: (f) => new RegExp(`snapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   python: {
@@ -1826,12 +2055,11 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     historyKey: (f) => new RegExp(`audit_snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   elixir: {
-    masked: () => /^[ \t]*defp\s+serialize\(record\)\s+do/m,
-    rawUse: () => /\bserialize_unmasked\(record\)/,
+    masked: (agg) => new RegExp(`^[ \\t]*defp\\s+serialize\\(${esc(snake(agg))}\\)\\s+do`, "m"),
+    rawUse: (agg) => new RegExp(`\\bserialize_unmasked\\(${esc(snake(agg))}\\)`),
     // The masked serializer's own first line is the one allowed raw use; the
     // audit writer's `before:`/`after:` snapshots are the others.
-    snapshot:
-      /\bwire\s*=\s*serialize_unmasked\(record\)|\b(?:before|after):\s*serialize_unmasked\(/,
+    snapshot: /\bwire\s*=\s*serialize_unmasked\(\w+\)|\b(?:before|after):\s*serialize_unmasked\(/,
     // A history entry is a change row naming its field (`%{"field" =>
     // "salary", …}`) or the key list the unmasked entries fold over
     // (`Enum.flat_map(["name", "grade"], …)`); a handler's request key list
@@ -1856,9 +2084,10 @@ function tsMask(): MaskLocator {
         `(?:\\b(?:repo|this|${esc(lowerFirst(plural(agg)))})\\.|(?<!\\.))\\btoWire\\(|\\b${esc(lowerFirst(agg))}Snapshot\\(`,
       ),
     // The audit writer's named `before:`/`after:` snapshots, the handler's
-    // `__auditBefore<n>` capture of them, or the positional
+    // `auditBefore` capture of them, or the positional
     // `auditSnapshots(type, before, after)` that builds them.
-    snapshot: /\b(?:before|after)\b\s*[:=]|\b__audit(?:Before|After)\d*\s*=|\bauditSnapshots\(/,
+    snapshot:
+      /\b(?:before|after)\b\s*[:=]|\b(?:__)?audit(?:Before|After)\d*\s*=|\bauditSnapshots\(/,
     historyKey: (f) => new RegExp(`auditSnapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   };
 }
@@ -1914,7 +2143,7 @@ export function maskSweep(
       const names = (a: string) => [norm(a), norm(plural(a))];
       // A scaffolded unit file (`<api>/routes.ts`, `<context>/dispatch.ts`)
       // serves several aggregates: it is about the one whose repository it
-      // reads through (`employees.toWireMasked(…)`).
+      // reads through (`employees.getById(…)`).
       const viaRepository =
         /^(?:routes|dispatch)ts$/.test(base) &&
         new RegExp(`\\b${esc(lowerFirst(plural(fact.aggregate)))}\\.`).test(text);
@@ -1935,7 +2164,8 @@ export function maskSweep(
           : scopeAt(scopes, at + 1).end;
         const window = text.slice(at, end);
         maskedSpans.push([at, end]);
-        masked++;
+        // A serializer nothing calls masks no answer.
+        if (!isNodeVariant(variant) || reachedAt(files, file, lineOf(text, at))) masked++;
         // Every masked field the window must redact: the root's, plus each
         // contained part's where the backend inlines the part's redaction.
         const expected =
@@ -1988,11 +2218,15 @@ export function maskSweep(
           !/=/.test(line.split("(")[0] ?? "")
         )
           continue;
-        if (/^\s*toWire\(root:/.test(line)) continue;
+        const own = `(\\w+): ${esc(fact.aggregate)}\\): unknown \\{$`;
+        if (new RegExp(`^\\s*toWire\\(${own}`).test(line)) continue;
         // node: the snapshot function's declaration, and the one line of the
         // repository's `toWire` that calls it.
         if (/^export function \w+Snapshot\(/.test(line)) continue;
-        if (/^\s*return \w+Snapshot\(root\);$/.test(line)) continue;
+        const above = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart - 1);
+        const passed = /^\s*return \w+Snapshot\((\w+)\);$/.exec(line)?.[1];
+        const taken = new RegExp(`^\\s*toWire\\(${own}`).exec(above)?.[1];
+        if (passed !== undefined && passed === taken) continue;
         rawUses++;
         // The masked serializer's own base projection (`const wire =
         // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is
@@ -2001,8 +2235,15 @@ export function maskSweep(
         // java: the audit row's constructor takes the `after` snapshot as the
         // argument following the captured `before` one.
         const before = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart);
-        if (/^\s*__auditBefore\d+,\s*$/.test(before)) continue;
-        if (!m.snapshot.test(line)) {
+        if (/^\s*auditBefore\d*,\s*$/.test(before)) continue;
+        const local = m.snapshotIsArgument && /\bvar\s+(\w+)\s*=/.exec(line)?.[1];
+        const rest = text.slice(lineEnd, scopeAt(scopes, at).end).split("\n");
+        const escapes =
+          !!local &&
+          rest.some(
+            (l) => new RegExp(`\\b${local}\\b`).test(l) && !new RegExp(`^\\s*${local},$`).test(l),
+          );
+        if (!m.snapshot.test(line) || escapes) {
           findings.push(
             `M2 ${variant} ${fact.aggregate}: raw serializer used outside an audit snapshot at ${short}:${lineOf(text, at)}: ${line.trim().slice(0, 120)}`,
           );

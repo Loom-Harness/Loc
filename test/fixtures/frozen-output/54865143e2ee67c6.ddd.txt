@@ -3,10 +3,10 @@ system S {
   subdomain O {
     context O has handlers {
       event Touched { who: string }
-      aggregate Doc persistedAs: eventLog audited {
+      aggregate Doc persistedAs: eventLog is changeAudited {
         name: string
         create open(name: string) { emit Touched { who: name } }
-        operation rename(name: string) audited { emit Touched { who: name } }
+        operation rename(name: string) { emit Touched { who: name } }
         apply(e: Touched) { name := e.who }
       }
     }

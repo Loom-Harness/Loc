@@ -1,0 +1,21 @@
+{
+  "title": "a query-time projection column calls a `function` of its `from` source row",
+  "doc": "language",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python"
+  ],
+  "note": "elixir declares the function outside the projection module, so the call does not compile there",
+  "behavioural": {
+    "xfail": {
+      "elixir": {
+        "issue": "#8139",
+        "expect": "error",
+        "match": "undefined function short/1",
+        "reason": "frozen target: a source row's function is called unqualified"
+      }
+    }
+  }
+}

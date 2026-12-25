@@ -75,10 +75,10 @@ async function expectExplained(body: string, needle: string): Promise<void> {
 }
 
 describe("loom.callable-modifier-not-allowed-here — the declared legality table", () => {
-  it("explains `audited` on a domain-service operation (was an unexplained parse error)", async () => {
+  it("explains `extern` on a domain-service operation (was an unexplained parse error)", async () => {
     await expectExplained(
       `      domainService Pricing {
-        operation quote(base: int): int audited { return base }
+        operation quote(base: int): int extern { return base }
       }
       aggregate Thing { name: string }
      `,
@@ -97,13 +97,13 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
     );
   });
 
-  it("explains `audited` on an applier", async () => {
+  it("explains `extern` on an applier", async () => {
     await expectExplained(
       `      event Bumped { name: string }
       aggregate Thing persistedAs: eventLog {
         name: string
         operation bump() { emit Bumped { name: name } }
-        apply(e: Bumped) audited { name := e.name }
+        apply(e: Bumped) extern { name := e.name }
       }
      `,
       "An applier is a PURE FOLD replayed from the event log",
@@ -121,11 +121,11 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
     );
   });
 
-  it("explains `audited` on a command handler", async () => {
+  it("explains `when` on a command handler", async () => {
     await expectExplained(
       `      aggregate Thing { name: string }
       command Rename { name: string }
-      commandHandler rename(cmd: Rename) audited { }`,
+      commandHandler rename(cmd: Rename) when true { }`,
       "A handler is dispatched by the API layer",
     );
   });
@@ -145,7 +145,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
       `
 system Demo {
   subdomain S { context C {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   ui Web {
     page Home {
@@ -170,9 +170,9 @@ system Demo {
       `      event Bumped { name: string }
       aggregate Thing persistedAs: eventLog {
         name: string
-        private operation rename(n: string) audited requires true when true { emit Bumped { name: n } }
-        create mk(name: string) audited { name := name }
-        destroy audited { }
+        private operation rename(n: string) requires true when true { emit Bumped { name: n } }
+        create mk(name: string) requires true { name := name }
+        destroy requires true { }
         apply(e: Bumped) { name := e.name }
         function twice(x: int): int = x + x
       }

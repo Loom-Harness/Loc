@@ -34,7 +34,9 @@ system MaskedAudit {
   subdomain People {
     permissions { unmask }
     context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
-      aggregate Employee audited has crud {
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.unmask) }
+
+      aggregate Employee is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
@@ -63,7 +65,7 @@ system MaskedAudit {
 
         // The audited mutation — its handler snapshots the wire shape before
         // AND after the state change, in one method body.
-        operation promote(newGrade: int) audited {
+        operation promote(newGrade: int) {
           precondition newGrade > 0
           grade := newGrade
         }
@@ -113,9 +115,9 @@ system MaskedAudit {
   // the gate is load-bearing, since a mask that never fires is a leak and a
   // mask that always fires is merely useless.)
   test e2e "a principal without `unmask` reads the masked fields as null" against d {
-    let e = api.employees.create({ name: "Ada", salary: 90000, nationalId: "NID-1", grade: 2 })
+    let e = StaffApi.createEmployee(name: "Ada", salary: 90000, nationalId: "NID-1", grade: 2)
 
-    let read = api.employees.getById(e)
+    let read = StaffApi.getEmployeeById(id: e.id)
     expect(read.name).toBe("Ada")
     expect(read.grade).toBe(2)
     // The two masked fields — both wraps live in ONE projection expression, so
@@ -128,8 +130,8 @@ system MaskedAudit {
     // The AUDITED operation: its handler renders the same masked projection
     // twice (before + after snapshots) into one method body.  It must still
     // answer like any other command, and the read after it must still redact.
-    api.employees.promote(e, { newGrade: 5 })
-    let promoted = api.employees.getById(e)
+    StaffApi.promoteEmployee(id: e.id, newGrade: 5)
+    let promoted = StaffApi.getEmployeeById(id: e.id)
     expect(promoted.grade).toBe(5)
     expect(promoted.salary).toBe(null)
     expect(promoted.nationalId).toBe(null)
@@ -137,8 +139,8 @@ system MaskedAudit {
     // A contained part's masked field redacts on every element, and the part
     // `derived` computed from it redacts with it; the part's unmasked fields
     // keep their values.
-    api.employees.addReview(e, { period: "2025-H1", score: 4, note: "strong" })
-    let reviewed = api.employees.getById(e)
+    StaffApi.addReviewEmployee(id: e.id, period: "2025-H1", score: 4, note: "strong")
+    let reviewed = StaffApi.getEmployeeById(id: e.id)
     expect(reviewed.reviews.length).toBe(1)
     expect(reviewed.reviews.first().period).toBe("2025-H1")
     expect(reviewed.reviews.first().score).toBe(4)
@@ -147,7 +149,7 @@ system MaskedAudit {
 
     // The LIST route projects through the same mapper, once per row — the
     // position where a per-row projection can quietly skip the mask.
-    let listed = api.employees.all()
+    let listed = StaffApi.listEmployees()
     expect(listed.total).toBe(1)
     expect(listed.items.length).toBe(1)
     expect(listed.items.first().salary).toBe(null)
@@ -156,7 +158,7 @@ system MaskedAudit {
 
     // A DECLARED FIND — a third projection site, and the one that returns the
     // row through a repository query rather than the by-id read.
-    let found = api.staff.getEmployeeByName({ name: "Ada" })
+    let found = StaffApi.getEmployeeByName(name: "Ada")
     expect(found.nationalId).toBe(null)
     expect(found.badge).toBe(null)
     expect(found.grade).toBe(5)
@@ -164,52 +166,36 @@ system MaskedAudit {
     // A read whose PREDICATE is the masked field would be an existence oracle
     // on it (200 for a right guess, 404 for a wrong one), so it is refused
     // before the query runs — the right guess and the wrong one answer alike.
-    expect(api.staff.getEmployeeByNationalId({ nid: "NID-1" })).toThrow(403)
-    expect(api.staff.getEmployeeByNationalId({ nid: "NID-WRONG" })).toThrow(403)
+    expect(StaffApi.getEmployeeByNationalId(nid: "NID-1")).toThrow(403)
+    expect(StaffApi.getEmployeeByNationalId(nid: "NID-WRONG")).toThrow(403)
 
     // Ordering by a masked field is refused the same way, whatever the filter.
-    expect(api.staff.rankEmployees({ grade: 5 })).toThrow(403)
+    expect(StaffApi.rankEmployees(grade: 5)).toThrow(403)
 
     // The WRITE side inherits the mask too: a caller who cannot read a masked
     // field cannot change it.  The gate is the mask predicate alone, never a
     // comparison with the stored value, so sending the RIGHT value (90000) is
     // refused exactly like a wrong one — the answer says nothing about it.
-    expect(api.employees.update(e, { salary: 90000 })).toThrow(403)
-    expect(api.employees.update(e, { name: "Ada L", salary: 120000 })).toThrow(403)
-    expect(api.employees.update(e, { nationalId: "NID-1" })).toThrow(403)
-    expect(api.employees.update(e, { nationalId: "NID-2" })).toThrow(403)
+    expect(StaffApi.updateEmployee(id: e.id, salary: 90000)).toThrow(403)
+    expect(StaffApi.updateEmployee(id: e.id, name: "Ada L", salary: 120000)).toThrow(403)
+    expect(StaffApi.updateEmployee(id: e.id, nationalId: "NID-1")).toThrow(403)
+    expect(StaffApi.updateEmployee(id: e.id, nationalId: "NID-2")).toThrow(403)
     // …while a patch that leaves the masked keys out (the merge-patch
     // update keeps their stored values) goes through.
-    api.employees.update(e, { name: "Ada L" })
-    let updated = api.employees.getById(e)
+    StaffApi.updateEmployee(id: e.id, name: "Ada L")
+    let updated = StaffApi.getEmployeeById(id: e.id)
     expect(updated.name).toBe("Ada L")
     expect(updated.salary).toBe(null)
 
-    // The AUDIT TRAIL of the same row, read by the same unprivileged principal.
-    // Four entries — the create, the audited `promote`, `addReview`, and the
-    // crud update (aggregate-wide `audited` covers them all).  The refused
-    // updates wrote nothing, so they left no entry; the one that went through
-    // moved `name`.  `addReview` changed only `reviews`, whose elements carry
-    // a masked field, so that change is dropped for this caller.  Each entry's
-    // `actor` is the principal's declared `user` shape (RS-45) — the recorded
-    // body is where the wire golden pins it.
-    let trail = api.employees.history(e)
-    expect(trail.count).toBe(4)
-    expect(trail.first().action).toBe("create")
-    expect(trail.skip(1).first().action).toBe("promote")
-    expect(trail.skip(1).first().changes.first().field).toBe("grade")
-    let annotated = trail.skip(2).first()
-    expect(annotated.action).toBe("addReview")
-    expect(annotated.changes.count).toBe(0)
-    let edited = trail.skip(3).first()
-    expect(edited.action).toBe("update")
-    expect(edited.changes.count).toBe(1)
-    expect(edited.changes.first().field).toBe("name")
-
-    api.employees.destroy(e)
-    expect(api.employees.getById(e)).toThrow(404)
-    let empty = api.employees.all()
+    StaffApi.destroyEmployee(id: e.id)
+    expect(StaffApi.getEmployeeById(id: e.id)).toThrow(404)
+    let empty = StaffApi.listEmployees()
     expect(empty.total).toBe(0)
+  }
+
+  test e2e "a principal without `unmask` cannot read the trail, which holds what the mask hides" against d {
+    let e = StaffApi.createEmployee(name: "Ada", salary: 90000, nationalId: "NID-1", grade: 2)
+    expect(StaffApi.getEmployeeHistory(id: e.id)).toThrow(403)
   }
 }
 

@@ -54,7 +54,7 @@ function applyEdits(text: string, edits: TextEdit[]): string {
 // leave the `{`'s space stranded as trailing whitespace.
 const SOURCE = `system Demo {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       subject: string
       total: money
       status: OrderStatus
@@ -148,7 +148,7 @@ describe("unfold output layout", () => {
 
 const ONE_LINE_BODY = `system Demo {
   context Sales {
-    aggregate Order has crud { subject: string }
+    aggregate Order is optimisticallyConcurrent, has crud { subject: string }
   }
 }
 `;
@@ -156,8 +156,10 @@ const ONE_LINE_BODY = `system Demo {
 describe("unfold into a single-line body", () => {
   it("moves the existing member down instead of stranding it on the header line", async () => {
     const text = (await allUnfolds(ONE_LINE_BODY, "crud")).get("Unfold macro 'crud'")!;
-    expect(text).toContain("    aggregate Order {\n      subject: string\n");
-    expect(text).not.toMatch(/aggregate Order \{ subject: string\n/);
+    expect(text).toContain(
+      "    aggregate Order is optimisticallyConcurrent {\n      subject: string\n",
+    );
+    expect(text).not.toMatch(/Concurrent \{ subject: string\n/);
   });
 
   it("separates the relocated member from a multi-line insertion", async () => {
@@ -176,11 +178,13 @@ describe("unfold into a single-line body", () => {
     // A capability's mixin fields are one-liners — no blank line wanted.
     const src = `system Demo {
   context Sales {
-    aggregate Order is tenantOwned { subject: string }
+    aggregate Order is tenantOwned, optimisticallyConcurrent { subject: string }
   }
 }
 `;
     const text = (await allUnfolds(src, "tenantOwned")).get("Unfold capability 'tenantOwned'")!;
-    expect(text).toMatch(/aggregate Order \{\n {6}subject: string\n {6}\w/);
+    expect(text).toMatch(
+      /aggregate Order is optimisticallyConcurrent \{\n {6}subject: string\n {6}\w/,
+    );
   });
 });

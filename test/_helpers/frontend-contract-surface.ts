@@ -32,6 +32,7 @@ import type {
 } from "../../src/ir/types/loom-ir.js";
 import { declaredResponseFor } from "../../src/ir/util/declared-response.js";
 import { exposedContexts } from "../../src/ir/util/exposed-contexts.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 
 interface Surface {
   /** Response record → field → masked. */
@@ -83,6 +84,12 @@ const ENVELOPE_KEYS = [
   "events",
   "workflows",
   "projections",
+  "foldedProjections",
+  "readModelListeners",
+  "readModels",
+  "source",
+  "sourceKind",
+  "projection",
   "valueObjects",
   "enums",
   "values",
@@ -97,6 +104,8 @@ const ENVELOPE_KEYS = [
   "name",
   "type",
   "optional",
+  // A `secret` value object member, which a client sends and no read answers.
+  "writeOnly",
   "kind",
 ];
 
@@ -161,7 +170,7 @@ export function exposedSurface(model: EnrichedLoomModel, sys: EnrichedSystemIR):
           ent.name,
           new Map([
             ["id", false],
-            ...r.fields.map((f) => [f.name, f.maskUnless !== undefined] as const),
+            ...r.fields.map((f) => [f.name, fieldMask(f) !== undefined] as const),
           ]),
         );
       }
@@ -304,6 +313,7 @@ export function surfaceViolations(
       out.push(`wire.workflows.${w.name}: a request base on a workflow no command starts`);
   }
   against(wire.projections, "projections", s.projections);
+  against(wire.foldedProjections, "foldedProjections", s.projections);
   for (const a of (wire.aggregates as Json[]) ?? []) {
     if (a.createRequest !== undefined && !s.records.has(a.createRequest as string))
       out.push(

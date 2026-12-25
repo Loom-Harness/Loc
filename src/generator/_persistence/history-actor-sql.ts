@@ -6,7 +6,7 @@
 // repository, and each statement names the viewed tenant itself.
 //
 //   members   the membership rows of the distinct actors in the viewed tenant
-//   access    the access records of the actors whose home org is not the
+//   access    the access records of the actors whose home tenant is not the
 //             viewed tenant, in the viewed tenant
 //
 // `?` marks a bound value; a value that is an array stands for a list of

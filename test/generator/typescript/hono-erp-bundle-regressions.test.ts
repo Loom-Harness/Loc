@@ -176,10 +176,10 @@ describe("Hono ERP-bundle generator regressions", () => {
       system Sys {
         subdomain D {
           context Crm has handlers {
-            abstract aggregate Contact {
+            abstract aggregate Contact is optimisticallyConcurrent {
               email: string
             }
-            aggregate PersonContact extends Contact has crud {
+            aggregate PersonContact extends Contact is optimisticallyConcurrent, has crud {
               firstName: string
             }
           }
@@ -242,7 +242,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       "from(schema.products)",
     );
     expect(baseReader, "base reader dispatches on kind").toContain(
-      'case "Car": return [Car._rehydrate(',
+      'case "Car": return [storedRow(Car._rehydrate(',
     );
     expect(baseReader, "inline hydration of a VO's money uses Decimal").toContain("new Decimal(");
     expect(baseReader, "and the reader imports decimal.js").toContain(

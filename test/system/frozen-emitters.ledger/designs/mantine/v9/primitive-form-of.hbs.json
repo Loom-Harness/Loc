@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "Generated names read as words (#7747): the shared API client, form runtime and pack templates name their locals, hooks and search schemas once for every frontend, so the frozen ones follow; names only, no new rendering",
+  "reviewUntil": "2027-01-23",
+  "hash": "e91784c01b7b42ffa68f72c673b488ba57b0e34b51db99b8846e6891d524746d"
+}

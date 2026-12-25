@@ -29,7 +29,7 @@ The Elixir project **compiles cleanly** (`mix compile` validates the schema
 module and the migration module separately — both are valid Elixir). The
 collision only exists in the executed DDL, so it surfaces only at migrate time.
 
-**Root cause.** A `with audit` / `auditable` capability declares explicit
+**Root cause.** A `timestamped` / `attributed` capability declares explicit
 `created_at` / `updated_at` columns on the state table. The Ecto migration
 emitter *also* appended a bundled `timestamps()` macro on every state table,
 which adds its **own** `updated_at` — two `updated_at`s in one `CREATE TABLE`.
@@ -40,7 +40,7 @@ an `updated_at` column is present (the audit columns are the only timestamps) �
 matches `src/generator/elixir/vanilla/schema-emit.ts`, so the audit `updated_at`
 is emitted exactly once.
 
-**How to catch it locally.** Generate a `.ddd` with an `auditable` aggregate
+**How to catch it locally.** Generate a `.ddd` with a `timestamped` aggregate
 against the Elixir backend, boot the compose stack, and watch for the migrate
 abort in `docker compose logs phoenix_api`. The unit guard is
 `test/generator/elixir/elixir-stamping.test.ts` (asserts exactly one

@@ -176,7 +176,9 @@ export type TypeIR =
    *  principal, or a compiler-synthesized shape.  `declKind` says which,
    *  resolved once in lowering, so a consumer switches on it instead of
    *  looking the name up again. */
-  | { kind: "entity"; name: string; declKind: EntityDeclKind }
+  /** `createAnswer`: the value is what a typed api `create` answers, which on
+   *  the wire is the `{ id }` envelope (RS-13), never the whole record. */
+  | { kind: "entity"; name: string; declKind: EntityDeclKind; createAnswer?: true }
   | { kind: "array"; element: TypeIR }
   | { kind: "optional"; inner: TypeIR }
   /** Carrier-bounded generic payload instantiation — `Customer paged`.

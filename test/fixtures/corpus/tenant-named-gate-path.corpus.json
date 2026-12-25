@@ -1,5 +1,5 @@
 {
-  "title": "`tenant: path` with no membership — naming an org admits nobody; only the registry rung does, on reads, writes and history",
+  "title": "`tenant: path` with no membership — naming a tenant admits nobody; only the registry rung does, on reads, writes and history",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "authzGate": {
-    "//": "The e2e block drives the refused callers (a signed-in caller who only names the org, 403); the harness identities share one tenancy predicate, so no ladder arm can tell them apart.",
+    "//": "The e2e block drives the refused callers (a signed-in caller who only names the tenant, 403); the harness identities share one tenancy predicate, so no ladder arm can tell them apart.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -32,16 +32,30 @@
     "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/access_records": "sharedTenancyIdentity",
-    "explicitHandler GET /api/notes/{id}/history": "sharedTenancyIdentity"
+    "explicitHandler GET /api/notes/{id}/history": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries": "sharedTenancyIdentity",
+    "find GET /api/audit_entries": "sharedTenancyIdentity",
+    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {
       "n": 3,
       "why": "the 3 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
     }
   }
 }

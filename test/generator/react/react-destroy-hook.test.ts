@@ -13,28 +13,27 @@ const FIXTURE = `
   system S {
     subdomain Ops {
       context Ops has handlers {
-        aggregate Widget has crud {
+        aggregate Widget is optimisticallyConcurrent, has crud {
           label: string
           size: int
         }
-        aggregate Gadget { name: string }
+        aggregate Gadget is optimisticallyConcurrent { name: string }
       }
     }
     api OpsApi has routes(of: Ops)
     ui WebApp {
-      api Ops: OpsApi
       page List {
         route: "/widgets"
         body: Stack {
           Heading { "Widgets" },
-          Text { Ops.Widget.all.isLoading }
+          Text { OpsApi.Widget.all.isLoading }
         }
       }
     }
     storage loomDb { type: postgres }
     resource opsState { for: Ops, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Ops], dataSources: [opsState], serves: OpsApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Ops: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp { OpsApi: api }, port: 3001 }
   }
 `;
 
@@ -44,7 +43,7 @@ describe("React canonical-destroy → useDelete hook", () => {
     const mod = files.get("web/src/api/widget.ts");
     expect(mod, "widget.ts api module should be emitted").toBeDefined();
     expect(mod).toContain("export function useDeleteWidget()");
-    expect(mod).toContain("await api.delete(`/widgets/${seg(id)}`);");
+    expect(mod).toContain("await api.delete(`/widgets/${pathSegment(id)}`);");
   });
 
   it("adds the api.delete helper to the shared client", async () => {

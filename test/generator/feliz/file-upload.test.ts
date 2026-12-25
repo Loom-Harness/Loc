@@ -61,7 +61,7 @@ system Docs {
   api DocsApi has routes(of: Media)
   subdomain Media {
     context Documents has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         attachment: File
         thumb: File?
@@ -74,14 +74,13 @@ system Docs {
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
     framework: feliz
-    api Docs: DocsApi
     page NewAttachment {
       route: "/new"
       body: Stack { CreateForm { of: Attachment } }
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Docs: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain { term Attachment { plural: Attachments } }
@@ -180,7 +179,7 @@ describe("feliz in-form File field (CreateForm)", () => {
     expect(app).toContain('    "size", Encode.int f.size');
     // The form entry ships that object (or JSON null when nothing was picked).
     expect(app).toContain(
-      '      "attachment", (match form.attachment with | Some __f -> fileRefEncoder __f | None -> Encode.nil)',
+      '      "attachment", (match form.attachment with | Some file -> fileRefEncoder file | None -> Encode.nil)',
     );
     // THE bug: a string body for a File field is a guaranteed 422.
     expect(app).not.toContain("Encode.string form.attachment");
@@ -194,30 +193,30 @@ describe("feliz in-form File field (CreateForm)", () => {
     );
     // A file input is uncontrolled — no `prop.value` bound to the cell (which is
     // a FileRef option, not a string), and no text placeholder.
-    expect(app).not.toContain("prop.value model.AttachmentCreateForm.attachment");
+    expect(app).not.toContain("prop.value model.CreateAttachmentForm.attachment");
     expect(app).not.toContain('prop.placeholder "attachment"');
   });
 
   it("projects the pick + upload-result Msg pair per File field", async () => {
     const app = await formAppFs();
-    expect(app).toContain("| SelectAttachmentCreateFormAttachmentFile of Browser.Types.File");
-    expect(app).toContain("| AttachmentCreateFormAttachmentUploaded of Result<FileRef, string>");
-    expect(app).toContain("| SelectAttachmentCreateFormThumbFile of Browser.Types.File");
-    expect(app).toContain("| AttachmentCreateFormThumbUploaded of Result<FileRef, string>");
+    expect(app).toContain("| SelectCreateAttachmentFormAttachmentFile of Browser.Types.File");
+    expect(app).toContain("| CreateAttachmentFormAttachmentUploaded of Result<FileRef, string>");
+    expect(app).toContain("| SelectCreateAttachmentFormThumbFile of Browser.Types.File");
+    expect(app).toContain("| CreateAttachmentFormThumbUploaded of Result<FileRef, string>");
     // The string setter a text field would have contributed is NOT emitted.
-    expect(app).not.toContain("| SetAttachmentCreateFormAttachment of string");
+    expect(app).not.toContain("| SetCreateAttachmentFormAttachment of string");
   });
 
   it("uploads on pick and writes the FileRef into the form cell", async () => {
     const app = await formAppFs();
     expect(app).toContain(
-      "  | SelectAttachmentCreateFormAttachmentFile file -> model, Cmd.OfAsync.perform Api.uploadFile file AttachmentCreateFormAttachmentUploaded",
+      "  | SelectCreateAttachmentFormAttachmentFile file -> model, Cmd.OfAsync.perform Api.uploadFile file CreateAttachmentFormAttachmentUploaded",
     );
     expect(app).toContain(
-      "  | AttachmentCreateFormAttachmentUploaded (Ok fileRef) -> { model with AttachmentCreateForm = { model.AttachmentCreateForm with attachment = Some fileRef } }, Cmd.none",
+      "  | CreateAttachmentFormAttachmentUploaded (Ok fileRef) -> { model with CreateAttachmentForm = { model.CreateAttachmentForm with attachment = Some fileRef } }, Cmd.none",
     );
     expect(app).toContain(
-      "  | AttachmentCreateFormAttachmentUploaded (Error _) -> model, Cmd.none",
+      "  | CreateAttachmentFormAttachmentUploaded (Error _) -> model, Cmd.none",
     );
   });
 
@@ -249,7 +248,7 @@ describe("feliz in-form File field (CreateForm)", () => {
     expect(await formFsproj()).toContain('Include="Fable.Browser.Dom"');
     // The record must precede the form types that reference it (F# is
     // order-sensitive) and the encoder must precede the `Encoders` module.
-    expect(app.indexOf("type FileRef =")).toBeLessThan(app.indexOf("type AttachmentCreateForm ="));
+    expect(app.indexOf("type FileRef =")).toBeLessThan(app.indexOf("type CreateAttachmentForm ="));
     expect(app.indexOf("let fileRefEncoder")).toBeLessThan(app.indexOf("module Encoders ="));
   });
 });

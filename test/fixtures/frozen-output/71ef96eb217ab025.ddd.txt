@@ -2,7 +2,7 @@
 system Shop {
   subdomain M {
     context C has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         name: string
         derived display: string = sku
@@ -15,7 +15,25 @@ system Shop {
     // nothing, and loom.ui-read-unresolved refuses the model — before that
     // gate this fixture emitted undefined into the page while
     // ddd generate system reported success.
-    api ShopApi: ShopApi
+    page Listing {
+      route: "/listing"
+      state { q: string = "" }
+      body: QueryView(
+        of: ShopApi.Product.all,
+        data: rows => Table(
+          Column("Sku", o => o.sku),
+          Column("Name", o => o.name),
+          rows: rows,
+          filter: q
+        )
+      )
+    }
+  }
+  ui ShopWeb {
+    // The of: read binds through this handle. Without it the read names
+    // nothing, and loom.ui-read-unresolved refuses the model — before that
+    // gate this fixture emitted undefined into the page while
+    // ddd generate system reported success.
     page Listing {
       route: "/listing"
       state { q: string = "" }
@@ -37,7 +55,7 @@ system Shop {
     ui: ShopUi { ShopApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb { ShopApi: phoenixApp }, port: 3000
   }
 }
 

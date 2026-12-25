@@ -9,7 +9,7 @@
 > `src/diagnostics/messages.ts`; the family is the one whose `segments`
 > owns the code's first segment); its language-reference anchor lives in
 > the same family under `src/diagnostics/code-docs/`; a minimal `.ddd` that
-> makes it fire lives in `test/system/diagnostic-firing-census.test.ts`. A
+> makes it fire lives in `test/system/diagnostic-firing-fixtures/<code>.ddd.txt`. A
 > new code owes all three.
 
 ## Why codes

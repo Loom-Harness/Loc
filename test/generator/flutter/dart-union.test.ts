@@ -17,6 +17,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 // A named union over two events (record variants) plus a union over a scalar
 // (`int`) and a value object (record) variant.
@@ -36,7 +37,7 @@ const SRC = `
 async function shopContract() {
   const { model } = await parseString(withBackendSystem(SRC, "node").source, { validate: false });
   const enriched = enrichLoomModel(lowerModel(model));
-  return buildFrontendContract(enriched, enriched.systems[0]!);
+  return buildFrontendContract(enriched, theSystem(enriched));
 }
 
 function unionPayload(contract: Awaited<ReturnType<typeof shopContract>>, name: string) {

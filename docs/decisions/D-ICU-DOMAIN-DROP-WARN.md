@@ -1,5 +1,7 @@
 # D-ICU-DOMAIN-DROP-WARN — a format code on a template hole in backend domain code is refused; domain code formats with plain methods
 
+**Reference:** [ch 05 § String interpolation](../language-reference/05-expressions.md#string-interpolation)
+
 **Status:** applied (owner ruling 178 on #5438, which replaces ruling D8's warning).
 
 **Question.** A template hole may carry a format code (`, number`, `, date`,

@@ -13,7 +13,7 @@ system DevRealm {
     tenancy using Org
     permissions { found }
     context People has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.permissions.contains(permissions.found) }
     }
   }

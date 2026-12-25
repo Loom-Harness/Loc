@@ -1,10 +1,9 @@
 
 system Acme {
-  subdomain Sales { context S has handlers { aggregate Order { sku: string } } }
+  subdomain Sales { context S has handlers { aggregate Order is optimisticallyConcurrent { sku: string } } }
   api SalesApi has routes(of: Sales)
   ui WebApp has scaffold(subdomains: [Sales]) {
     framework: svelte
-    api Sales: SalesApi
     page Confirm {
       route: "/confirm"
       title: "Confirm"
@@ -19,7 +18,7 @@ system Acme {
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api { platform: node contexts: [S] dataSources: [sState] serves: SalesApi port: 3001 }
-  deployable webx { platform: web targets: api ui: WebApp { Sales: api } port: 5173 design: flowbite }
+  deployable webx { platform: web targets: api ui: WebApp port: 5173 design: flowbite }
 }
 
 language Domain {

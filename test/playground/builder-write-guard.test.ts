@@ -32,12 +32,12 @@ const PAGE_SRC = `system S {
 const MODEL_SRC = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         invariant total >= 0
         invariant total < 1000
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
       criterion OrdersByTotal(t: int) of Order = this.total == t
@@ -92,7 +92,7 @@ describe("renameConstruct — write-back gate", () => {
   it("renames the declaration and every reference to it", async () => {
     const next = await renameConstruct(MODEL_SRC, "aggregate", "Order", "PurchaseOrder");
     expect(next).not.toBeNull();
-    expect(next).toContain("aggregate PurchaseOrder {");
+    expect(next).toContain("aggregate PurchaseOrder is optimisticallyConcurrent {");
     // The repository's `for Order` reference moved with it.
     expect(next).toContain("");
     expect(parseDdd(next as string).parserErrors).toHaveLength(0);
@@ -133,7 +133,7 @@ describe("v2 delete splices — write-back gate", () => {
     expect(next).not.toBeNull();
     expect(next).not.toContain("aggregate Customer");
     // Its sibling is untouched.
-    expect(next).toContain("aggregate Order {");
+    expect(next).toContain("aggregate Order is optimisticallyConcurrent {");
     expect(parseDdd(next as string).parserErrors).toHaveLength(0);
   });
 
@@ -182,6 +182,6 @@ describe("v2 delete splices — no TOCTOU between lookup and edit", () => {
     expect(next).not.toBeNull();
     expect(next).toContain("// a comment the memoised parse didn't have");
     expect(next).not.toContain("aggregate Customer");
-    expect(next).toContain("aggregate Order {");
+    expect(next).toContain("aggregate Order is optimisticallyConcurrent {");
   });
 });

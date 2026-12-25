@@ -14,6 +14,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../../ir/util/declared-response.js";
+import { fieldMask, wireMask } from "../../../ir/util/mask-of.js";
 import { type MergePatchField, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { valueObjectFieldLookup } from "../../../ir/util/reachable-types.js";
@@ -646,7 +647,7 @@ function wireRecord(
     for (const declaredField of declared.payload.fields) {
       // A masked field is redacted to null by `fromMasked`, so its component
       // takes the nullable wire type, exactly as on the derived path.
-      const f = declaredField.maskUnless ? { ...declaredField, optional: true } : declaredField;
+      const f = fieldMask(declaredField) ? { ...declaredField, optional: true } : declaredField;
       let projected: string;
       if (provNames.has(f.name)) {
         imports.add(`${kernelPkg(basePkg)}.${JAVA_PROVENANCED_RECORD}`);
@@ -661,13 +662,14 @@ function wireRecord(
       }
       args.push(projected);
       const maskedContainment = declaredMaskedPart(f, parts, payloads);
-      if (f.maskUnless) {
+      const seenWhen = fieldMask(f);
+      if (seenWhen) {
         maskedAny = true;
-        const pred = renderJavaExpr(f.maskUnless, {
+        const pred = renderJavaExpr(seenWhen, {
           thisName: "value",
-          currentUserExpr: "__maskUser",
+          currentUserExpr: "__viewer",
         });
-        maskedArgs.push(`(__maskUser != null && (${pred})) ? ${projected} : null`);
+        maskedArgs.push(`(__viewer != null && (${pred})) ? ${projected} : null`);
       } else if (maskedContainment) {
         maskedAny = true;
         maskedArgs.push(
@@ -683,7 +685,8 @@ function wireRecord(
   } else {
     const shape = responseWireFor(payloads, entity);
     for (const w of shape) {
-      const masked = w.maskUnless !== undefined;
+      const seenWhen = wireMask(w);
+      const masked = seenWhen !== undefined;
       // A `mask unless` field can be redacted to null on a RESPONSE (fail-closed),
       // so its component must admit null — force the boxed/nullable wire type even
       // when the field is declared non-optional (authorization.md §5).  The
@@ -706,17 +709,17 @@ function wireRecord(
       // `from` stays UNMASKED — internal audit before/after snapshots project
       // through it and must record the real value.
       args.push(projected);
-      if (masked) {
+      if (seenWhen) {
         // `fromMasked` redacts unless the ambient principal satisfies the
-        // predicate.  `__maskUser` is bound off the STATIC `CurrentUserAccessor
+        // predicate.  `__viewer` is bound off the STATIC `CurrentUserAccessor
         // .currentOrNull()` (a static mapper injects no bean); an unauthenticated
-        // request (`__maskUser == null`) always redacts.
+        // request (`__viewer == null`) always redacts.
         maskedAny = true;
-        const pred = renderJavaExpr(w.maskUnless!, {
+        const pred = renderJavaExpr(seenWhen, {
           thisName: "value",
-          currentUserExpr: "__maskUser",
+          currentUserExpr: "__viewer",
         });
-        maskedArgs.push(`(__maskUser != null && (${pred})) ? ${projected} : null`);
+        maskedArgs.push(`(__viewer != null && (${pred})) ? ${projected} : null`);
       } else if (w.source === "containment" && maskedPart(w, entity, parts, payloads)) {
         // A contained part carrying a mask projects through ITS `fromMasked`,
         // so the root's redacting mapper redacts the part's members too.
@@ -755,7 +758,7 @@ function wireRecord(
           `     *  unless the ambient principal satisfies each field's predicate`,
           `     *  (fail-closed — unauthenticated redacts). */`,
           `    public static ${recordName} fromMasked(${javaProjectRef(entity.name)} value) {`,
-          `        ${javaRef(authPkg(basePkg), "User")} __maskUser = ${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.currentOrNull();`,
+          `        ${javaRef(authPkg(basePkg), "User")} __viewer = ${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.currentOrNull();`,
           `        return new ${recordName}(${maskedArgs.join(", ")});`,
           `    }`,
         ]

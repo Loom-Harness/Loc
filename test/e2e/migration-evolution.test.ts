@@ -1,9 +1,11 @@
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { runMigrationChainGate } from "./support/migration-chain-gate.js";
 import {
   type BackendDriver,
   handleFor,
   type PgConn,
+  readFixtureFile,
   runChildlessTphEvolutionGate,
   runCrossContextMoveGate,
   runFieldDefaultEvolutionGate,
@@ -147,7 +149,7 @@ describe.skipIf(!ENABLED)(
 );
 
 describe.skipIf(!ENABLED)(
-  "FK toggle gate — a cross-context reference moves between checked and `unchecked`",
+  "FK toggle gate — a reference, within a context and across two, moves between checked and `unchecked`",
   () => {
     it("drops the key keeping rows, refuses re-adding it over a dangling id, applies once clean", async () => {
       await runFkToggleGate();
@@ -204,8 +206,148 @@ describe.skipIf(!ENABLED)(
   "projection initial-fill gate — a read model added in release 2 serves release 1's rows",
   () => {
     it("fills the new projection from the rows its `where` keeps", async () => {
-      const { board, large } = await runProjectionFillEvolutionGate(nodeDriver);
+      const { board, started, computed, large } = await runProjectionFillEvolutionGate(nodeDriver);
       expect(board).toEqual([{ order: large, total: 100, note: null }]);
+      expect(started).toEqual([{ order: large, total: 100, note: null, seen: 0 }]);
+      // `seen` is release 3's column, already recorded; only `doubled` is new here.
+      expect(computed).toEqual([{ order: large, total: 100, note: null, seen: 0, doubled: 200 }]);
     }, 480_000);
   },
 );
+
+const ID = (n: number): string => `0000000${n}-0000-4000-8000-000000000000`;
+const migration = (block: string): [string, string] => [
+  "\nlanguage Domain {",
+  `\nmigration ${block}\nlanguage Domain {`,
+];
+
+describe.skipIf(!ENABLED)("migration-chain gate — a model's changes over stored rows", () => {
+  it("records or refuses each change, keeps the rows, and matches a fresh database", async () => {
+    const held = await runMigrationChainGate(
+      readFixtureFile("chain.ddd"),
+      `
+      INSERT INTO shop.shoppers (id, first, last, tier) VALUES ('${ID(1)}', 'Ann', 'Lee', 'gold, {a}');
+      INSERT INTO shop.notes (id, shopper_id, text) VALUES ('${ID(2)}', '${ID(1)}', 'hi');
+      INSERT INTO shop.note_costs (note_id, ordinal, street, city) VALUES ('${ID(2)}', 0, 's', 'c');
+      INSERT INTO shop.marks (id, note_id, at) VALUES ('${ID(3)}', '${ID(2)}', 7);
+      INSERT INTO shop.baskets (id, label) VALUES ('${ID(4)}', 'b');
+      INSERT INTO shop.basket_friends (basket_id, shopper_id) VALUES ('${ID(4)}', '${ID(1)}');
+      INSERT INTO shop.basket_stops (basket_id, ordinal, street, city) VALUES ('${ID(4)}', 0, 's', 'c');
+      INSERT INTO shop.receipts (id, data) VALUES ('${ID(5)}', '{"store":"S","lines":[{"label":"L","amount":"5.0000"}]}');
+      INSERT INTO shop.pays (id, kind, holder, network) VALUES ('${ID(6)}', 'Card', 'Ann', 'visa');
+      INSERT INTO shop.pays (id, kind, holder, bank) VALUES ('${ID(7)}', 'Giro', 'Bob', 'abn');
+      `,
+      [
+        {
+          name: "document-default",
+          edit: [
+            [
+              "store: string\n        contains lines",
+              "store: string\n        till: int = 1\n        contains lines",
+            ],
+          ],
+          holds: [["SELECT data->>'till', data->>'store' FROM shop.receipts", "1|S"]],
+        },
+        {
+          name: "document-part-rename",
+          edit: [["amount: money", "price: money"]],
+          refused: {
+            message:
+              /lines\[\]\.amount: removed or renamed[\s\S]*UPDATE shop\.receipts SET data = /,
+            answer: [
+              migration(
+                `"price" { sql "UPDATE shop.receipts SET data = data || jsonb_build_object('lines', (SELECT jsonb_agg((e.v - 'amount') || jsonb_build_object('price', e.v->'amount')) FROM jsonb_array_elements(data->'lines') AS e(v)))" }`,
+              ),
+            ],
+          },
+          holds: [["SELECT data->'lines'->0->>'price' FROM shop.receipts", "5.0000"]],
+        },
+        {
+          name: "document-field-rename",
+          edit: [
+            ["store: string\n", "shop: string\n"],
+            ["create(store: string)", "create(shop: string)"],
+            migration('"shop" { Receipt.store -> shop }'),
+          ],
+          holds: [["SELECT data->>'shop', data ? 'store' FROM shop.receipts", "S|f"]],
+        },
+        {
+          name: "subtype-required-field",
+          edit: [["network: string }", "network: string  issuer: string }"]],
+          refused: {
+            message: /Card: shop\.pays\.issuer is required now/,
+            answer: [migration('"issuer" { Card.issuer := "bank" }')],
+          },
+          holds: [["SELECT issuer FROM shop.pays WHERE kind = 'Card'", "bank"]],
+        },
+        {
+          name: "subtype-rename",
+          edit: [["aggregate Giro", "aggregate Transfer"]],
+          refused: {
+            message: /Giro: its rows in shop\.pays/,
+            answer: [migration('"transfer" { Giro -> Transfer }')],
+          },
+          holds: [["SELECT string_agg(kind, ',' ORDER BY kind) FROM shop.pays", "Card,Transfer"]],
+        },
+        {
+          name: "part-rename",
+          edit: [
+            ["notes: Note[]", "notes: Memo[]"],
+            ["entity Note", "entity Memo"],
+          ],
+          refused: {
+            message: /DROP TABLE shop\.note/,
+            answer: [migration('"memo" { Shopper.Note -> Memo }')],
+          },
+          holds: [
+            [
+              "SELECT m.text, c.city, k.at FROM shop.memos m JOIN shop.memo_costs c ON c.memo_id = m.id JOIN shop.marks k ON k.memo_id = m.id",
+              "hi|c|7",
+            ],
+          ],
+        },
+        {
+          name: "list-renames",
+          edit: [
+            ["friends: Shopper id[]  stops: Address[]", "buddies: Shopper id[]  visits: Address[]"],
+            migration('"lists" { Basket.friends -> buddies  Basket.stops -> visits }'),
+          ],
+          holds: [
+            ["SELECT count(*) FROM shop.basket_buddies", "1"],
+            ["SELECT city FROM shop.basket_visits", "c"],
+          ],
+        },
+        {
+          name: "swap",
+          edit: [migration('"swap" { Shopper.first -> last  Shopper.last -> first }')],
+          holds: [["SELECT first, last FROM shop.shoppers", "Lee|Ann"]],
+        },
+        {
+          name: "scalar-to-list",
+          edit: [["tier: string", "tier: string[]"]],
+          holds: [["SELECT tier[1], cardinality(tier) FROM shop.shoppers", "gold, {a}|1"]],
+        },
+        {
+          name: "reference-and-unique",
+          edit: [["label: string }", "label: string  owner: Shopper id?  unique (label) }"]],
+          insert: `UPDATE shop.baskets SET owner = '${ID(1)}'`,
+          holds: [["SELECT count(*) FROM pg_index WHERE NOT indisvalid", "0"]],
+        },
+        {
+          name: "aggregate-rename-and-drop",
+          edit: [
+            ["Shopper", "Client"],
+            ["  label: string  owner", "  owner"],
+            ["  unique (label)", ""],
+            migration('"client" { Shopper -> Client }'),
+          ],
+          refused: { message: /DROP COLUMN shop\.baskets\.label/, answer: "--allow-destructive" },
+          holds: [
+            ["SELECT c.first FROM shop.baskets b JOIN shop.clients c ON c.id = b.owner", "Lee"],
+          ],
+        },
+      ],
+    );
+    expect(held).toBe(11);
+  }, 240_000);
+});

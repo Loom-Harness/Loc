@@ -11,7 +11,7 @@ system WorkflowSaveOnceBranches {
     context Bank has handlers {
       error Shortfall { need: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         label: string
         bal: int
 
@@ -84,40 +84,40 @@ system WorkflowSaveOnceBranches {
   }
 
   test e2e "a handler saves a row once when branches change it" against d {
-    let x = api.accts.create({ label: "x", bal: 0 })
-    let y = api.accts.create({ label: "y", bal: 50 })
-    let v0 = api.accts.getById(x).rowVersion
+    let x = BankApi.createAcct(label: "x", bal: 0)
+    let y = BankApi.createAcct(label: "y", bal: 50)
+    let v0 = BankApi.getAcctById(id: x.id).rowVersion
 
     // `if let`: the else branch, then the branch with a bonus.
-    api.bank.creditBonus({ a: x.id, source: "bonus" })
-    let afterElse = api.accts.getById(x)
+    BankApi.creditBonus(a: x.id, source: "bonus")
+    let afterElse = BankApi.getAcctById(id: x.id)
     expect(afterElse.bal).toBe(102)
     expect(afterElse.rowVersion).toBe(v0 + 1)
-    let bonus = api.accts.create({ label: "bonus", bal: 10 })
-    api.bank.creditBonus({ a: x.id, source: "bonus" })
-    let afterBonus = api.accts.getById(x)
+    let bonus = BankApi.createAcct(label: "bonus", bal: 10)
+    BankApi.creditBonus(a: x.id, source: "bonus")
+    let afterBonus = BankApi.getAcctById(id: x.id)
     expect(afterBonus.bal).toBe(114)
     expect(afterBonus.rowVersion).toBe(v0 + 2)
 
     // `match`: the success arm deposits what `take` left, then the error arm.
-    api.bank.settle({ a: x.id, payer: y.id, n: 20 })
-    let afterTake = api.accts.getById(x)
+    BankApi.settle(a: x.id, payer: y.id, n: 20)
+    let afterTake = BankApi.getAcctById(id: x.id)
     expect(afterTake.bal).toBe(146)
     expect(afterTake.rowVersion).toBe(v0 + 3)
-    expect(api.accts.getById(y).bal).toBe(30)
-    api.bank.settle({ a: x.id, payer: y.id, n: 500 })
-    let afterShort = api.accts.getById(x)
+    expect(BankApi.getAcctById(id: y.id).bal).toBe(30)
+    BankApi.settle(a: x.id, payer: y.id, n: 500)
+    let afterShort = BankApi.getAcctById(id: x.id)
     expect(afterShort.bal).toBe(1148)
     expect(afterShort.rowVersion).toBe(v0 + 4)
-    expect(api.accts.getById(y).bal).toBe(30)
+    expect(BankApi.getAcctById(id: y.id).bal).toBe(30)
 
     // Two transfers: each row is saved once.
-    let s = api.accts.create({ label: "s", bal: 10 })
-    let d = api.accts.create({ label: "d", bal: 0 })
-    let sv0 = api.accts.getById(s).rowVersion
-    api.bank.moveTwice({ a: s.id, b: d.id, n: 4 })
-    let sAfter = api.accts.getById(s)
-    let dAfter = api.accts.getById(d)
+    let s = BankApi.createAcct(label: "s", bal: 10)
+    let d = BankApi.createAcct(label: "d", bal: 0)
+    let sv0 = BankApi.getAcctById(id: s.id).rowVersion
+    BankApi.moveTwice(a: s.id, b: d.id, n: 4)
+    let sAfter = BankApi.getAcctById(id: s.id)
+    let dAfter = BankApi.getAcctById(id: d.id)
     expect(sAfter.bal).toBe(3)
     expect(sAfter.rowVersion).toBe(sv0 + 1)
     expect(dAfter.bal).toBe(9)
@@ -125,19 +125,19 @@ system WorkflowSaveOnceBranches {
 
     // The second transfer is refused after the first changed both rows in
     // memory: nothing is written.
-    expect(api.bank.moveTwice({ a: s.id, b: d.id, n: 3 })).toThrow(422)
-    expect(api.accts.getById(s).bal).toBe(3)
-    expect(api.accts.getById(d).bal).toBe(9)
+    expect(BankApi.moveTwice(a: s.id, b: d.id, n: 3)).toThrow(422)
+    expect(BankApi.getAcctById(id: s.id).bal).toBe(3)
+    expect(BankApi.getAcctById(id: d.id).bal).toBe(9)
 
     // The rest of the derived surface, so every route the fixture serves has
     // a caller.
-    api.accts.deposit(x, { n: 1 })
-    api.accts.withdraw(x, { n: 1 })
-    expect(api.accts.take(y, { n: 10 }).value).toBe(20)
-    api.accts.update(y, { label: "y", bal: 0 })
-    api.accts.destroy(bonus)
-    api.accts.destroy(d)
-    expect(api.accts.all().total).toBe(3)
+    BankApi.depositAcct(id: x.id, n: 1)
+    BankApi.withdrawAcct(id: x.id, n: 1)
+    expect(BankApi.takeAcct(id: y.id, n: 10).value).toBe(20)
+    BankApi.updateAcct(id: y.id, label: "y", bal: 0)
+    BankApi.destroyAcct(id: bonus.id)
+    BankApi.destroyAcct(id: d.id)
+    expect(BankApi.listAccts().total).toBe(3)
   }
 }
 

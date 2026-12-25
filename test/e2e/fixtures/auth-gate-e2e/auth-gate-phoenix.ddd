@@ -9,7 +9,7 @@ system Gatekeeper {
 
   subdomain Ops {
     context Work has handlers {
-      aggregate Job {
+      aggregate Job is optimisticallyConcurrent {
         title: string
         status: string
         operation approve() requires currentUser.role == admin {
@@ -25,7 +25,6 @@ system Gatekeeper {
   api OpsApi has routes(of: Ops)
 
   ui WebApp {
-    api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
@@ -37,7 +36,7 @@ system Gatekeeper {
     contexts: [Work]
     dataSources: [jobState]
     serves: OpsApi
-    ui: WebApp { Ops: phoenixApp }
+    ui: WebApp
     port: 4000
     auth: required
   }

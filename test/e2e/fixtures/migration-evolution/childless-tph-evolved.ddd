@@ -6,9 +6,9 @@
 system ChildlessTph {
   subdomain Shop {
     context Shop has handlers {
-      abstract aggregate Asset { label: string }
-      aggregate Lathe extends Asset has crud { spindles: int }
-      aggregate Note has crud { text: string }
+      abstract aggregate Asset is optimisticallyConcurrent { label: string }
+      aggregate Lathe extends Asset is optimisticallyConcurrent, has crud { spindles: int }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   api ShopApi has routes(of: Shop)

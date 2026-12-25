@@ -23,7 +23,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { consumedEventNames } from "../util/channel-consumption.js";
-import { backendListenersDurable } from "../util/channels.js";
+import { backendClaimsReplicatedDeliveries, backendListenersDurable } from "../util/channels.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
@@ -95,11 +95,9 @@ export interface ChannelPlan {
   /** Consumed events whose redelivery the consumer must dedupe on the
    *  envelope id: every consumed durable event, hosted or foreign. */
   dedupedEvents: ReadonlySet<string>;
-  /** The deployable's consumers claim durably delivered events in the
-   *  consumer inbox (`src/ir/plan/consumer-inbox.ts`): it hosts a durable
-   *  channel, or it consumes a durable event a wired foreign channel carries.
-   *  A broker redelivers a foreign durable event exactly as the local relay
-   *  redelivers a hosted one. */
+  /** Some hosted consumer can be handed one event id twice — a durable
+   *  redelivery, or a copy per replica from a redis broadcast — so consumers
+   *  claim it in the consumer inbox. */
   receivesDurable: boolean;
 }
 
@@ -122,7 +120,7 @@ function durableCarries(channels: readonly ChannelIR[]): Set<string> {
  *  included, are at-most-once too.  An event no channel carries is not one,
  *  and neither is an event some durable channel also carries — durable stays
  *  durable (docs/target-language.md section 5). */
-function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
+export function ephemeralOnlyEvents(channels: readonly ChannelIR[]): Set<string> {
   const carried = new Set(channels.flatMap((ch) => ch.carries));
   const durable = durableCarries(channels);
   return new Set([...carried].filter((ev) => !durable.has(ev)));
@@ -210,12 +208,27 @@ export function channelPlan(
   const hasOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
   const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
   const producerOnly = hasOutbox && consumed.size === 0;
+  // Redis pub/sub has no consumer group: every replica is handed each message,
+  // so its listeners claim the envelope id and one of them applies it.  (Kafka
+  // and rabbitmq deliver to the deployable's group, one replica.)
+  const replicated = new Set(
+    system && backendClaimsReplicatedDeliveries(system.deployable.platform)
+      ? bindings
+          .filter((b) => b.transport === "redis" && b.delivery === "broadcast")
+          .flatMap((b) => b.events)
+          .filter((ev) => consumed.has(ev))
+      : [],
+  );
   const dedupedEvents = new Set(
-    [...consumed].filter((ev) => hostedDurable.has(ev) || foreignDurable.has(ev)),
+    [...consumed].filter(
+      (ev) => hostedDurable.has(ev) || foreignDurable.has(ev) || replicated.has(ev),
+    ),
   );
 
   const receivesDurable =
-    hostedDurable.size > 0 || [...consumed].some((ev) => foreignDurable.has(ev));
+    hostedDurable.size > 0 ||
+    replicated.size > 0 ||
+    [...consumed].some((ev) => foreignDurable.has(ev));
 
   return {
     bindings,
@@ -237,6 +250,20 @@ export function channelPlan(
     dedupedEvents,
     receivesDurable,
   };
+}
+
+/** Whether a binding's events need a second consumer per replica for its
+ *  browsers: kafka hands a record to one member of a consumer group, and the
+ *  deployable's listeners share one.  (Redis pub/sub reaches every replica.) */
+export function fansOutToReplicas(
+  binding: { transport: string; delivery: string; events: readonly string[] },
+  streamed: ReadonlySet<string>,
+): boolean {
+  return (
+    binding.transport === "kafka" &&
+    binding.delivery === "broadcast" &&
+    binding.events.some((e) => streamed.has(e))
+  );
 }
 
 /** How `event`, raised by a hosted context, leaves its transaction. */

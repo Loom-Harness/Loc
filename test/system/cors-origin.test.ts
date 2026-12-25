@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -8,7 +9,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // system; an auth-bearing one denies cross-origin by default (session cookie +
 // `*` is unsafe).
 
-const backend = (platform: string, auth: boolean) => `
+const backend = (platform: string, auth: boolean) =>
+  bindUiApis(`
 system Shop {
   ${auth ? "user { id: string\n    role: string\n    permissions: string[] }" : ""}
   subdomain Sales {
@@ -30,7 +32,7 @@ system Shop {
     ${auth ? "auth: required" : ""}
   }
 }
-`;
+`);
 
 // Node backend + a separate-origin React frontend (so compose has a frontend
 // origin to pin, and the topology exercises the CORS wiring end to end).
@@ -38,11 +40,10 @@ const nodeWithFrontend = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
     }
   }
   ui Web has scaffold(aggregates: [Order], api: [OrdersApi]) {
-    api Sales: OrdersApi
   }
   api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
@@ -58,7 +59,7 @@ system Shop {
     platform: web
     design: mantine
     targets: api
-    ui: Web { Sales: api }
+    ui: Web { OrdersApi: api }
     port: 5173
   }
 }

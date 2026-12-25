@@ -11,17 +11,18 @@ import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { derivedRouteTag, servedOperations } from "../../../src/ir/util/api-surface.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud { carrier: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { carrier: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -38,7 +39,7 @@ system Shop {
 // Both deployables are frozen dotnet backends: they serve a `routes` api
 // through its derived surface, so the system is read as they see it.
 async function system(): Promise<SystemIR> {
-  const sys = (await buildLoomModel(withPlurals(SRC))).systems[0]! as unknown as SystemIR;
+  const sys = theSystem(await buildLoomModel(withPlurals(SRC)));
   return { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
 }
 

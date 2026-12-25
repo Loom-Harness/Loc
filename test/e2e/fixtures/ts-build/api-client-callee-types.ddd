@@ -8,8 +8,8 @@ system A {
       enum Unit { Kg, Lb }
       valueObject Weight { amount: decimal  unit: Unit }
       valueObject Parcel { weight: Weight  price: money }
-      aggregate Customer { name: string }
-      aggregate Order {
+      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: OrderStatus
         total: money
@@ -23,11 +23,11 @@ system A {
   }
   subdomain Ship {
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string  total: money  at: datetime }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  total: money  at: datetime }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          send CreateShipmentCommand { orderCode: o.code, total: o.total, at: o.placedAt }
+          send CreateShipment { orderCode: o.code, total: o.total, at: o.placedAt }
         }
       }
     }

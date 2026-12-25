@@ -7,6 +7,7 @@
 
 import { PROBLEM_KEY_TS, submitFailureTs } from "../_frontend/error-codes.js";
 import { MONEY_SCHEMA_TS } from "../_frontend/money-schema.js";
+import { LIVE_STATUS_PROBLEM_CODE } from "../_frontend/submit-failure.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 
 // Shared `moneySchema` helper for React projects — emitted to
@@ -60,7 +61,7 @@ export type StrictFieldMap<TPayload, TFormState> = {
  *
  * The server never translates a response: every refusal carries the catalog
  * `code` it is localized by (and the `params` its message names), so this is
- * the app's one server-error localizer — `t(pd.code, pd.detail, pd.params)`
+ * the app's one server-error localizer — `t(problem.code, problem.detail, problem.params)`
  * for the refusal, `t(e.code, e.message, e.params)` per field.  Under i18n
  * `t` is the app's catalog lookup; without it the English `detail` /
  * `message` the server sent is shown as-is.
@@ -111,7 +112,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
   }
 }
 
-${submitFailureTs(i18n)}
+${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE)}
 /** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (\`FormFailure\`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({
@@ -127,10 +128,10 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
   }
   // The generated API client throws an \`ApiError\` carrying the parsed \`body\`
   // (an RFC 7807 ProblemDetails whose \`errors\` the rule found non-empty).
-  const pd = (error as { body?: ProblemDetails }).body ?? {};
+  const problem = (error as { body?: ProblemDetails }).body ?? {};
   let shown = false;
   let formMessage: string | undefined;
-  for (const { pointer, message, code, params } of pd.errors ?? []) {
+  for (const { pointer, message, code, params } of problem.errors ?? []) {
     const flatKey = pointerToFlat(pointer);
     const target = (fieldMap as Record<string, string | undefined>)[flatKey] ?? flatKey;
     const text = localizeProblem(code ?? "field.rule", message, params);
@@ -167,20 +168,20 @@ export function FormFailure({ error, testid }: { error?: { message?: string }; t
 `;
 
 /** `src/lib/zod-resolver.ts` — `@hookform/resolvers`' `zodResolver`, keeping
- *  the catalog code a Loom check put on its zod issue (`params.code`) on
+ *  the catalog code a form check put on its zod issue (`params.code`) on
  *  the field error it becomes.  The stock resolver keeps only zod's own issue
  *  code, so without this a client-side rule could only render the English
  *  its schema was built with. */
 export const REACT_LIB_ZOD_RESOLVER_TS = `// Auto-generated.  Do not edit by hand.
 import { zodResolver as baseZodResolver } from "@hookform/resolvers/zod";
 
-interface LoomIssue {
+interface ProblemIssue {
   path: PropertyKey[];
   params?: { ${TS_RUNTIME.issueCode}?: string; ${TS_RUNTIME.issueValues}?: Record<string, unknown> };
 }
 
-/** The stock zodResolver, plus each Loom issue's catalog code (\`loomCode\`)
- *  and a field limit's bound (\`loomValues\`) on its field error, so the
+/** The stock zodResolver, plus each issue's catalog code (\`messageCode\`)
+ *  and a field limit's bound (\`messageValues\`) on its field error, so the
  *  error localizes when the form RENDERS
  *  (\`fieldErrorText\`) rather than when the schema was built. */
 export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?: any) => {
@@ -189,14 +190,14 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
     const result = await resolve(values, context, options);
     if (Object.keys(result.errors).length === 0) return result;
     const parsed = await schema.safeParseAsync(values);
-    for (const issue of (parsed.error?.issues ?? []) as LoomIssue[]) {
+    for (const issue of (parsed.error?.issues ?? []) as ProblemIssue[]) {
       const code = issue.params?.${TS_RUNTIME.issueCode};
       if (!code) continue;
       let node: any = result.errors;
-      for (const seg of issue.path) node = node?.[seg as string];
-      if (node && typeof node === "object" && node.loomCode === undefined) {
-        node.loomCode = code;
-        if (issue.params?.${TS_RUNTIME.issueValues}) node.loomValues = issue.params.${TS_RUNTIME.issueValues};
+      for (const segment of issue.path) node = node?.[segment as string];
+      if (node && typeof node === "object" && node.messageCode === undefined) {
+        node.messageCode = code;
+        if (issue.params?.${TS_RUNTIME.issueValues}) node.messageValues = issue.params.${TS_RUNTIME.issueValues};
       }
     }
     return result;
@@ -217,30 +218,30 @@ const t = (_code: string, fallback: string, _params?: Record<string, unknown>): 
 ${tSource}
 /** A field error as react-hook-form holds it, plus the catalog code a Loom
  *  check put on it (\`zod-resolver.ts\`). */
-interface LoomFieldError {
+interface CodedFieldError {
   type?: string | number;
   message?: string;
-  loomCode?: string;
+  messageCode?: string;
   /** A field limit's bound (\`{ min: 1 }\`), the values its text names. */
-  loomValues?: Record<string, unknown>;
+  messageValues?: Record<string, unknown>;
 }
 
 /** The zod issue codes that mean the value has the wrong type or shape. */
 const TYPE_MISMATCH: ReadonlySet<string> = new Set(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
 
 /** A field error's text in the active locale, computed when the form RENDERS:
- *  the issue's catalog code (a Loom check's own, else the field reason its zod
+ *  the issue's catalog code (a form check's own, else the field reason its zod
  *  code names), falling back to the English message.  A server error was
  *  localized when it was applied (\`applyServerErrors\`), so it renders as-is. */
 export function fieldErrorText(error: unknown): string | undefined {
-  const e = error as LoomFieldError | undefined;
-  if (!e?.message) return undefined;
-  if (e.type === "server") return e.message;
-  const code = e.loomCode ?? (TYPE_MISMATCH.has(String(e.type)) ? "field.type-mismatch" : "field.rule");
+  const fieldError = error as CodedFieldError | undefined;
+  if (!fieldError?.message) return undefined;
+  if (fieldError.type === "server") return fieldError.message;
+  const code = fieldError.messageCode ?? (TYPE_MISMATCH.has(String(fieldError.type)) ? "field.type-mismatch" : "field.rule");
   try {
-    return t(code, e.message, e.loomValues as Parameters<typeof t>[2]);
+    return t(code, fieldError.message, fieldError.messageValues as Parameters<typeof t>[2]);
   } catch {
-    return e.message;
+    return fieldError.message;
   }
 }
 `;

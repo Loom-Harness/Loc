@@ -90,7 +90,7 @@ system P {
   user { role: string }
   subdomain D {
     context C has handlers {
-      aggregate Doc { title: string }
+      aggregate Doc is optimisticallyConcurrent { title: string }
       policy { read Doc requires currentUser.role == editor }
     }
   }

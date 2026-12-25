@@ -1,0 +1,32 @@
+{
+  "title": "an optional contained part is cleared with null and read under a null test",
+  "doc": "language",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "CS8625",
+        "reason": "null is assigned to a non-nullable part"
+      },
+      "dapper": {
+        "issue": "#8533",
+        "expect": "error",
+        "match": "CS8625",
+        "reason": "null is assigned to a non-nullable part"
+      }
+    }
+  }
+}

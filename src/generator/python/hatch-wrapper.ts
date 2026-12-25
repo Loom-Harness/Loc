@@ -117,8 +117,8 @@ export function renderHatchWrapper(
         // A context that declares no event has nothing `ctx.emit` could raise
         // (its `DomainEvent` is `Never`), so there is nothing to dispatch.
         if (hatch.ctx.events.length === 0) break;
-        out.push("    for ev in workflow_events:");
-        out.push("        await dispatcher.dispatch(ev)");
+        out.push("    for __event in workflow_events:");
+        out.push("        await dispatcher.dispatch(__event)");
         break;
       }
       default: {

@@ -34,7 +34,7 @@ const SRC = `
 system ObsShop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
     }
   }
   api OrdersApi has routes(of: Sales)

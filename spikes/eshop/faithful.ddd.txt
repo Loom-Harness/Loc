@@ -48,16 +48,16 @@ system EShop {
   // ═════════════════════════════ Catalog ═════════════════════════════
   subdomain Products {
     context Catalog has handlers {
-      aggregate CatalogBrand has crud {
+      aggregate CatalogBrand is optimisticallyConcurrent, has crud {
         brand: string check brandIsRequired: brand.trim().length > 0
         derived display: string = brand
       }
-      aggregate CatalogType has crud {
+      aggregate CatalogType is optimisticallyConcurrent, has crud {
         type: string check typeIsRequired: type.trim().length > 0
         derived display: string = type
       }
 
-      aggregate CatalogItem {
+      aggregate CatalogItem is optimisticallyConcurrent {
         name: string check nameIsRequired: name.trim().length > 0
         description: string?
         price: decimal
@@ -217,7 +217,7 @@ system EShop {
       published valueobject OrderStockItem { productId: Catalog.CatalogItem id, units: int }
 
       // ── Buyer aggregate ──
-      aggregate Buyer {
+      aggregate Buyer is optimisticallyConcurrent {
         identityGuid: string check identityRequired: identityGuid.trim().length > 0
         name: string check nameRequired: name.trim().length > 0
         unique (identityGuid)
@@ -225,7 +225,7 @@ system EShop {
 
         entity PaymentMethod {
           alias: string
-          paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
+          paymentToken: string sensitive(cred) of this check tokenRequired: paymentToken.trim().length > 0
         }
 
         create(identityGuid: string, name: string)
@@ -246,7 +246,7 @@ system EShop {
       }
 
       // ── Order aggregate ──
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         orderDate: datetime
         address: Address
         buyer: Buyer id?
@@ -363,7 +363,7 @@ system EShop {
       }
 
       // IRequestManager's ClientRequest table — the x-requestid dedupe.
-      aggregate ClientRequest {
+      aggregate ClientRequest is optimisticallyConcurrent {
         requestId: string
         name: string
         time: datetime
@@ -648,7 +648,7 @@ system EShop {
   // row served over REST.
   subdomain Shopping {
     context Basket has handlers {
-      aggregate CustomerBasket {
+      aggregate CustomerBasket is optimisticallyConcurrent {
         buyerId: string
         unique (buyerId)
         contains items: BasketItem[]
@@ -723,13 +723,13 @@ system EShop {
     sensitivity { cred }
     context Webhooks has handlers {
       enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
-      aggregate WebhookSubscription {
+      aggregate WebhookSubscription is optimisticallyConcurrent {
         type: WebhookType
         date: datetime
         destUrl: string check urlRequired: destUrl.trim().length > 0
         // WORKAROUND: upstream returns the token to its owner; a mask cannot
         // read the row (loom.field-mask-not-current-user), so it is write-only.
-        token: string? sensitive(cred) secret
+        token: string? sensitive(cred) of this secret
         userId: string
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string)
       }
@@ -857,9 +857,8 @@ system EShop {
   // frontend targets ONE backend (loom.ui-multi-backend-unsupported), so only
   // the catalog admin pages are modelled.
   ui CatalogAdmin has scaffold(subdomains: [Products]) {
-    api Catalog: CatalogApi
   }
-  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin port: 5100 }
 }
 
 language Domain {

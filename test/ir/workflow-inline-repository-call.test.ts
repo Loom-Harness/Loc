@@ -28,12 +28,12 @@ const CODE = "loom.workflow-inline-repository-call";
 const src = (body: string) => `
   system S { subdomain M { context C {
     event Assigned { skill: string }
-    aggregate Asset {
+    aggregate Asset is optimisticallyConcurrent {
       requiredSkill: string
       operation retire() { requiredSkill := "" }
     }
     criterion AnySkill of Asset = requiredSkill != ""
-    aggregate Job {
+    aggregate Job is optimisticallyConcurrent {
       assetId: Asset id
       skill: string
       operation assign() { skill := "x" }
@@ -135,8 +135,8 @@ describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
     const { model } = await parseString(
       `
   system S { subdomain M { context C {
-    aggregate Asset { requiredSkill: string }
-    aggregate Job { skill: string }
+    aggregate Asset is optimisticallyConcurrent { requiredSkill: string }
+    aggregate Job is optimisticallyConcurrent { skill: string }
     workflow W {
       create(jobId: Job id) {
         let Assets = Job.get(jobId)

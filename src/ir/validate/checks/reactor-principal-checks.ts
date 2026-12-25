@@ -15,19 +15,31 @@
 //      that reads `currentUser` and that no data lets the system principal
 //      pass, so the reactor 403s at runtime on every event.  The fix is a
 //      disjunct:
-//      `requires currentUser.isSystem || …`.
+//      `requires currentUser.isSystem || …`.  On the membership entry's
+//      erase-everywhere workflow it is the error
+//      `loom.tenant-membership-erase-gate`: the job would leave the person's
+//      rows in place, and nobody would hear of it.
 //
-//   2. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
+//      A gate of a sent command is an error: the send can never succeed.
+//
+//   2. `loom.reactor-cause-claim` (warning) — a command sent under
+//      `with currentUser = cause` has a gate that reads a claim the stored copy
+//      of the caller leaves out, so it refuses on every delivery.
+//
+//   3. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
 //      `tenantOwned` aggregate without opting out of the tenant filter.  A
 //      tick has no tenant, so the read's tenant filter matches nothing; the
 //      read must say it is deliberately cross-tenant (`ignoring tenantOwned`
-//      on the inline `Repo.run` / natural-key read).
+//      on the read), or sit inside a `with currentTenant = …`
+//      block.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { repoOpVerb } from "../../../util/repository-contract.js";
+import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
+import { claimOutsideCopy } from "../../plan/principal-copy.js";
 import { sentBody } from "../../plan/route-handler.js";
+import { workflowBodyReads } from "../../plan/tenant-scope.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -38,7 +50,7 @@ import {
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { reactorBodies } from "../../util/system-principal.js";
-import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
+import { hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -54,11 +66,15 @@ function eachStmt(statements: readonly WorkflowStmtIR[], visit: (s: WorkflowStmt
 }
 
 /** The statements that run inside a `with currentUser = …` block: their caller
- *  is that user, not the system principal. */
-function sentAsUser(statements: readonly WorkflowStmtIR[]): ReadonlySet<WorkflowStmtIR> {
+ *  is that user, not the system principal.  `only` keeps one kind of user. */
+function sentAsUser(
+  statements: readonly WorkflowStmtIR[],
+  only?: "cause",
+): ReadonlySet<WorkflowStmtIR> {
   const inside = new Set<WorkflowStmtIR>();
   eachStmt(statements, (s) => {
-    if (s.kind === "with-user") eachStmt(s.body, (b) => inside.add(b));
+    if (s.kind === "with-user" && (only === undefined || s.principal.kind === only))
+      eachStmt(s.body, (b) => inside.add(b));
   });
   return inside;
 }
@@ -96,15 +112,35 @@ function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
   return gates;
 }
 
-export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+/** `membership` is the system's membership aggregate, by name. */
+export function validateReactorGates(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  sys: SystemIR | undefined,
+  membership?: string,
+): void {
   for (const wf of ctx.workflows ?? []) {
     for (const body of reactorBodies(wf)) {
       const reported = new Set<string>();
-      const report = (where: string, source: string): void => {
+      const report = (where: string, source: string, sent = false): void => {
         if (reported.has(where)) return;
         reported.add(where);
+        if (membership && wf.name === membershipEraseWorkflow(membership)) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenant-membership-erase-gate",
+            message: diagMessage("loom.tenant-membership-erase-gate", {
+              workflow: wf.name,
+              member: membership,
+              where,
+              gate: source,
+            }),
+            source: `${ctx.name}/${wf.name}`,
+          });
+          return;
+        }
         diags.push({
-          severity: "warning",
+          severity: sent ? "error" : "warning",
           code: "loom.reactor-gate-unsatisfiable",
           message: diagMessage("loom.reactor-gate-unsatisfiable", {
             reactor: body.label,
@@ -116,6 +152,7 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
         });
       };
       const asUser = sentAsUser(body.statements);
+      const asCause = sentAsUser(body.statements, "cause");
       eachStmt(body.statements, (s) => {
         if (s.kind === "requires") {
           if (gateExcludesSystem(s.expr)) report(`its own \`requires\``, s.source);
@@ -130,7 +167,25 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
         if (s.kind === "send") {
           if (!asUser.has(s) && s.context === ctx.name) {
             for (const gate of sentGates(s.record, ctx)) {
-              if (gateExcludesSystem(gate.expr)) report(`the command '${s.record}'`, gate.source);
+              if (gateExcludesSystem(gate.expr))
+                report(`the command '${s.record}'`, gate.source, true);
+            }
+          }
+          if (asCause.has(s) && s.context === ctx.name) {
+            for (const gate of sentGates(s.record, ctx)) {
+              const claim = sys && claimOutsideCopy(gate.expr, sys);
+              if (claim === undefined || reported.has(claim)) continue;
+              reported.add(claim);
+              diags.push({
+                severity: "warning",
+                code: "loom.reactor-cause-claim",
+                message: diagMessage("loom.reactor-cause-claim", {
+                  record: s.record,
+                  gate: gate.source,
+                  claim,
+                }),
+                source: `${ctx.name}/${wf.name}`,
+              });
             }
           }
           return;
@@ -147,14 +202,6 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
   }
 }
 
-/** Does a workflow read opt out of the tenant filter?  An inline
- *  `Repo.all(…)`, a natural-key read and a widened `find` carry their `ignoring` stance on
- *  the statement; `get(id)` and the auto-reads cannot widen. */
-function readIgnoresTenant(s: Extract<WorkflowStmtIR, { kind: "repo-let" | "repo-run" }>): boolean {
-  const stance = s.kind === "repo-run" ? s : (s.key ?? s.bypassRead);
-  return !!stance?.bypassAll || (stance?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
-}
-
 export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const timers = sys.timerSources ?? [];
   if (timers.length === 0 || !sys.tenancy) return;
@@ -168,10 +215,10 @@ export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[])
         for (const body of reactorBodies(wf)) {
           const timer = ticks.get(body.event);
           if (!timer) continue;
-          eachStmt(body.statements, (s) => {
-            if (s.kind !== "repo-let" && s.kind !== "repo-run") return;
-            const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-            if (!agg || !hasTenantOwned(agg) || readIgnoresTenant(s)) return;
+          for (const read of workflowBodyReads(body.statements, ctx)) {
+            if (read.scoped || read.ignoresTenant) continue;
+            const agg = ctx.aggregates.find((a) => a.name === read.aggName);
+            if (!agg || !hasTenantOwned(agg)) continue;
             diags.push({
               severity: "error",
               code: "loom.timer-tenant-read",
@@ -179,11 +226,11 @@ export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[])
                 reactor: body.label,
                 timer,
                 agg: agg.name,
-                read: `${s.repoName}.${s.kind === "repo-run" ? `all(${s.retrievalName})` : `${repoOpVerb(s.op)}(…)`}`,
+                read: read.label,
               }),
               source: `${ctx.name}/${wf.name}`,
             });
-          });
+          }
         }
       }
     }

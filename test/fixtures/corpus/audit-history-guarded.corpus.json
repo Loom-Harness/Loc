@@ -3,21 +3,19 @@
   "doc": "audit",
   "backends": "ALL",
   "note": "split from `audit-history` (auth-less, so it can pose none of these) rather than widening it, so that golden stays the reviewed answer key it is; the refused side of every gate is AUTHZ_LADDERS[\"audit-history-guarded\"]",
-  "apiCaller": {
-    "unattributed": [
-      "api.promoteIfPresent.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
-    "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; the ladder reads Employee's history with both principals and the golden pins the two bodies (salary's entries kept for `ops.manage`, dropped for `ops.none`) — the mask's witness, as a body and not a status.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
+    "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; its history takes the gate of `read AuditEntry`.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
     "find GET /api/employees": "maskIsNotAStatus",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
-    "history GET /api/employees/{id}/history": "maskIsNotAStatus"
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   },
   "authzLadder": {
     "//": [
       "Entity history behind its guards (audit-history-guarded.ddd) — the half of each guard the fixture's `test e2e` cannot pose, because the e2e has one principal and it passes every gate and the mask.",
-      "1. THE MASK, unprivileged side.  Employee's reads are ungated, so the unauthorized principal (`permissions: [\"ops.none\"]`) reads the SAME trail as the authorized one (`ops.manage`) and both bodies are recorded.  The seed creates a row and raises its salary, so the trail is `create` + `raise`: the authorized body carries `salary` in both entries, the unauthorized body has `salary` DROPPED from the create and the raise entry's `changes` EMPTY.  A backend that redacted (`before: null, after: null`) instead of dropping, or that keyed the mask on \"is there a principal\" rather than the permission, differs here. 2. THE GATED OPERATION — 403 / 204. 3. THE INHERITED GATE.  `Payslip`'s history read has no `requires` of its own; it inherits the list read's.  A backend that served history through a path that skipped the inherited gate answers 200 where the list answers 403.  The ABSENT-id arm is the ordering witness: the gate runs before the row lookup, so the unauthorized caller gets 403 — not a 404 that would confirm the row does not exist — while the authorized caller gets the 404. 4. NO ROUTE.  `Desk` is not audited, so its `/{id}/history` is the framework's route-miss 404 for both principals — a backend that emitted the route for every aggregate (an empty `[]`) differs here."
+      "1. THE TRAIL'S OWN GATE.  Employee's reads are ungated, but its history is `AuditEntry` rows, so `policy { read AuditEntry requires … }` decides it: the unauthorized principal (`permissions: [\"ops.none\"]`) reads the row and is refused its trail, the authorized one (`ops.manage`) reads both. 2. THE GATED OPERATION — 403 / 204. 3. THE INHERITED GATE.  `Payslip`'s history read has no `requires` of its own; it inherits the list read's.  A backend that served history through a path that skipped the inherited gate answers 200 where the list answers 403.  The ABSENT-id arm is the ordering witness: the gate runs before the row lookup, so the unauthorized caller gets 403 — not a 404 that would confirm the row does not exist — while the authorized caller gets the 404. 4. NO ROUTE.  `Desk` is not audited, so its `/{id}/history` is the framework's route-miss 404 for both principals — a backend that emitted the route for every aggregate (an empty `[]`) differs here."
     ],
     "seed": [
       {
@@ -36,12 +34,12 @@
     ],
     "gated": [
       {
-        "label": "masked field — ungated history, both principals read it",
+        "label": "the trail of an ungated aggregate — `read AuditEntry` decides",
         "method": "GET",
         "path": "/api/employees/{id}/history",
         "arms": {
           "anonymous": null,
-          "unauthorized": 200,
+          "unauthorized": 403,
           "authorized": 200
         }
       },
@@ -138,27 +136,34 @@
       "dotnet": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "dapper": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "java": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "python": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "elixir": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
   }

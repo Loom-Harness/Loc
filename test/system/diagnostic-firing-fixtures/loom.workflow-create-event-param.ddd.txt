@@ -1,0 +1,9 @@
+system S {
+  subdomain D { context Ops {
+    aggregate Order { ref: string }
+    event OrderPaid { order: Order id }
+    workflow Settle {
+      create(paid: OrderPaid) { let o = Order.get(paid.order) }
+    }
+  } }
+}

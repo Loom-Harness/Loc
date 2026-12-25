@@ -23,6 +23,7 @@ import { registeredSourceTypes, sourceTypeFor } from "../../src/util/source-type
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = path.join(REPO_ROOT, "test/fixtures/corpus/resource-endpoints.ddd");
@@ -54,16 +55,6 @@ function fixtureResources(src: string): Map<string, string> {
 /** Generated files that hold client code, not deployment config. */
 const isClientSource = (p: string) =>
   !/(docker-compose|\.env|README|\.md$|\.loom\/|k8s|helm|\.ya?ml$|\.json$)/.test(p);
-
-function sources(dir: string): string[] {
-  const out: string[] = [];
-  for (const e of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...sources(rel));
-    else if (e.name.endsWith(".ts")) out.push(rel);
-  }
-  return out;
-}
 
 describe("resource endpoint env census", () => {
   it("every client-backing sourceType has a host-env row", () => {
@@ -98,8 +89,8 @@ describe("resource endpoint env census", () => {
   });
 
   it("no emitter spells a provider host", () => {
-    const files = ["src/generator", "src/platform"].flatMap(sources);
-    expectReach("emitter sources", files.length, 500);
+    const files = ["src/generator", "src/platform"].flatMap(liveSourceFiles);
+    expectReach("emitter sources", files.length, 380);
     const hits: string[] = [];
     for (const file of files) {
       fs.readFileSync(path.join(REPO_ROOT, file), "utf8")

@@ -5,8 +5,13 @@ import type { TypeIR } from "./types.js";
 import type { ApiIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
- * deployable artefacts that ship subsets of those contexts. */
-export interface SystemIR {
+ * deployable artefacts that ship subsets of those contexts.
+ *
+ * This is the system as declared, with every tenancy it holds.  It carries no
+ * single tenancy, so a reader of tenant facts can't take it: such a reader
+ * takes a {@link SystemIR}, the system as one tenancy sees it
+ * (`src/ir/util/tenancy-view.ts`). */
+export interface DeclaredSystemIR {
   name: string;
   subdomains: SubdomainIR[];
   deployables: DeployableIR[];
@@ -18,9 +23,6 @@ export interface SystemIR {
    *  JWT tokens into; `currentUser` references in expression bodies
    *  resolve members against this shape. */
   user?: UserIR;
-  /** The system's role catalogue (`roles { … }`): the roles a principal's
-   *  `role` claim may hold.  Absent when the system declares none. */
-  roles?: RoleDeclIR[];
   /** The declared service principals (`user Janitor { role: janitor }`):
    *  named non-human actors a body runs as through `with currentUser = X`. */
   servicePrincipals?: ServicePrincipalIR[];
@@ -29,12 +31,11 @@ export interface SystemIR {
    *  `user { ... }` block (validator enforces).  Drives the generated
    *  OIDC verifier + `/auth/*` handshake on opted-in deployables. */
   auth?: AuthIR;
-  /** Optional system-wide tenancy declaration (tenancy.md).
-   *  Populated when a subdomain declares `tenancy using <Registry>`; the
-   *  claim is the one its deployables' `tenant: user.<claim>` name.  Claim-exists / registry-exists / stance checks are the
-   *  phase-④/⑦ tenancy validators' job — this carries the declared
-   *  facts only. */
-  tenancy?: TenancyIR;
+  /** The tenancies the system declares, one per subdomain with a `tenancy
+   *  using <Registry>` block, in source order (tenancy.md).  Which one a
+   *  context or a deployable belongs to is `tenancyOfContext` /
+   *  `tenancyOfDeployable` (`src/ir/util/tenancy-view.ts`). */
+  tenancies: TenancyIR[];
   /** Optional system-wide visual-identity tokens.  Populated when the
    *  source declares a `theme { ... }` block at system scope.  Each
    *  deployable rendering a ui consumes the same ThemeIR; the platform's
@@ -53,7 +54,7 @@ export interface SystemIR {
   /** API declarations at system scope.  Each is a contract derived
    *  from a module's domain — its aggregates, repositories,
    *  workflows become the api's exposed operations.  UIs
-   *  reference apis via their `api X: ApiName` parameters; backend
+   *  reference apis via their own name (`SalesApi.…`); backend
    *  deployables `serves:` a named api; frontend deployables
    *  `consumes:` an api from a named target. */
   apis: ApiIR[];
@@ -84,6 +85,18 @@ export interface SystemIR {
   adapters?: AdapterIR[];
 }
 
+/** The system as one tenancy sees it: what every generator, plan fact and
+ *  tenancy check reads.  Its contexts, apis, uis and deployables are the ones of
+ *  that tenancy plus the shared ones, so it is a complete system with at most
+ *  one tenancy.  Built by `tenancyViews` (`src/ir/util/tenancy-view.ts`) and
+ *  nowhere else.
+ *
+ *  `tenancy` is a required key: `undefined` says "this system has no tenancy",
+ *  never "nobody chose one", and a {@link DeclaredSystemIR} is not assignable. */
+export interface SystemIR extends DeclaredSystemIR {
+  tenancy: TenancyIR | undefined;
+}
+
 /** Physical binding of a `channel` to a `storage` (channels.md).
  *  System-scope, mirroring `DataSourceIR`.  `channelName` is the bare
  *  channel name; `storageName` the bound storage instance. */
@@ -98,19 +111,12 @@ export interface ChannelSourceIR {
  *  name of the plain `EventDecl` the timer fires; `context` is the bounded
  *  context that declares it (used to derive the emit/lock owner from the
  *  subdomain's `migrationsOwner`).  `cadence` is discriminated by which of the
- *  grammar's `cron:` / `every:` fields was set.  `timezone` / `overlap` parse
- *  and are carried, but no emitter reads them. */
+ *  grammar's `cron:` / `every:` fields was set. */
 export interface TimerSourceIR {
   name: string;
   event: string;
   context: string;
   cadence: TimerCadenceIR;
-  /** `in: "<tz>"` — inert; carried for future timezone support. */
-  timezone?: string;
-  /** `overlap: allow` — inert; the emitted scheduler always skips on overlap.
-   *  Set only when declared: `loom.reserved-not-emitted` reports a written
-   *  clause, so absence must stay distinct from `false`. */
-  overlap?: boolean;
 }
 
 /** Timer cadence, discriminated by the grammar field that set it.  `cron` is a
@@ -316,6 +322,8 @@ export interface AuthIR {
  *  `crossTenant` + capabilities (derive-don't-stamp), never stored on
  *  the IR. */
 export interface TenancyIR {
+  /** The subdomain whose `tenancy using` block declares it. */
+  subdomain: string;
   claimField: string;
   registryName: string;
   /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
@@ -324,7 +332,7 @@ export interface TenancyIR {
   /** The `membership using M(inviteTtl: N)` days, when the entry writes one. */
   inviteTtlDays?: number;
   /** The `membership using M(founderRole: R)` role, when the entry writes one:
-   *  founding an org with an `owner` invites them in this role. */
+   *  founding a tenant with an `owner` invites them in this role. */
   founderRole?: string;
 }
 

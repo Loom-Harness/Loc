@@ -69,6 +69,7 @@ on:
       - 'src/generator/_i18n/**'
       - 'src/generator/_packs/**'
       - 'src/generator/_symbols/**'
+      - 'src/generator/_type/**'
       - 'src/platform/frontend-dispatch.ts'
       - 'src/platform/web.ts'
       - 'src/platform/target-facts.ts'

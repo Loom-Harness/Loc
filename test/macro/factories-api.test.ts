@@ -121,13 +121,11 @@ describe("member factories", () => {
     expect((p2 as { $containerIndex?: number }).$containerIndex).toBe(1);
     expect(op.private).toBe(false);
     expect(op.extern).toBe(false);
-    expect(op.audited).toBe(false);
   });
 
-  it("operation honours private/audited opts", () => {
-    const op = operation("rotate", [], [], { private: true, audited: true });
+  it("operation honours the private opt", () => {
+    const op = operation("rotate", [], [], { private: true });
     expect(op.private).toBe(true);
-    expect(op.audited).toBe(true);
   });
 });
 
@@ -325,8 +323,8 @@ describe("cross-decl helpers (aggregatesIn / workflowsIn)", () => {
       system S {
         subdomain Sales {
           context Sales {
-            aggregate Order { name: string operation go() {} }
-            aggregate Customer { email: string operation go() {} }
+            aggregate Order is optimisticallyConcurrent { name: string operation go() {} }
+            aggregate Customer is optimisticallyConcurrent { email: string operation go() {} }
             workflow fulfil {
       create() { }
     }
@@ -395,6 +393,6 @@ describe("targetFields — Property filter", () => {
       derived display: string = name
       operation rotate() { }
     `);
-    expect(targetFields(agg).map((f) => f.name)).toEqual(["name", "email", "rowVersion"]);
+    expect(targetFields(agg).map((f) => f.name)).toEqual(["name", "email"]);
   });
 });

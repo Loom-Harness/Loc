@@ -47,7 +47,7 @@ system VoFieldDefault {
         invariant amount >= 0
       }
 
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         // The subject of the fixture: a VO-typed default.
         total: Cost = Cost { amount: 0, currency: "USD" }
@@ -79,8 +79,8 @@ system VoFieldDefault {
   // the wrong SHAPE is a compile error, while a wire default that is silently
   // dropped compiles perfectly and is only visible here.
   test e2e "omitted defaults arrive with their declared values" against d {
-    let i = api.invoices.create({ reference: "R1" })
-    let read = api.invoices.getById(i)
+    let i = BillingApi.createInvoice(reference: "R1")
+    let read = BillingApi.getInvoiceById(id: i.id)
     expect(read.total.currency).toBe("USD")
     expect(read.credit.currency).toBe("EUR")
     expect(read.note).toBe("none")
@@ -91,21 +91,19 @@ system VoFieldDefault {
     // caller.  `update` matters on its own: its request DTO carries the VO
     // fields as REQUIRED (no default), which is the branch the create path's
     // nullable-param fix must not have disturbed.
-    let all = api.invoices.all({})
-    api.invoices.update(i, {
-      reference: "R2",
+    let all = BillingApi.listInvoices()
+    BillingApi.updateInvoice(id: i.id, reference: "R2",
       total: { amount: 5, currency: "GBP" },
       credit: { amount: 1, currency: "GBP" },
-      tier: "paid",
+      tier: paid,
       note: "changed",
       seats: 3,
-      tags: ["vip"]
-    })
-    let after = api.invoices.getById(i)
+      tags: ["vip"])
+    let after = BillingApi.getInvoiceById(id: i.id)
     expect(after.total.currency).toBe("GBP")
     expect(after.seats).toBe(3)
     expect(after.tags.length).toBe(1)
-    api.invoices.destroy(i)
+    BillingApi.destroyInvoice(id: i.id)
   }
 
   deployable d {

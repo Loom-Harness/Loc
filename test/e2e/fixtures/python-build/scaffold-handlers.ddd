@@ -14,7 +14,7 @@ system HandlerScaffold {
     context Ordering has handlers {
       enum Priority { low  high }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string = "new"
         priority: Priority = Priority.low
@@ -44,13 +44,13 @@ system HandlerScaffold {
     // Written by hand, so a frozen backend renders these routes and the
     // scaffolded handlers they reach (a route the scaffold writes is served
     // there through the derived surface instead).
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/reprice" send Ordering.RepriceOrderCommand
-    route POST "/orders/{id}/escalate" send Ordering.EscalateOrderCommand
-    route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
-    route DELETE "/orders/{id}" send Ordering.DestroyOrderCommand
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/reprice" send Ordering.RepriceOrder
+    route POST "/orders/{id}/escalate" send Ordering.EscalateOrder
+    route POST "/orders/{id}/cancel" send Ordering.CancelOrder
+    route DELETE "/orders/{id}" send Ordering.DestroyOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }

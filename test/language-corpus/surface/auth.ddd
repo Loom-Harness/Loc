@@ -33,11 +33,18 @@ system Desk {
       ordersRead
       ordersArchive implies ordersRead
     }
-    context Sales has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Order is tenantOwned, auditable has sharing, crud {
+
+      policy {
+        write Org requires currentUser.role == manager
+        read Org requires currentUser.role == manager
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
         archived: bool immutable = false
 
@@ -45,14 +52,14 @@ system Desk {
           archived := true
         }
       }
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         body: string
         draft: string? mask unless currentUser.role == clerk
         // `exposed(…)`: the author accepts that a masked value leaves by this
         // one exit.  It warns on every build.
         operation publishDraft() { body := exposed(draft ?? "") }
       }
-      aggregate Secret is tenantOwned has crud {
+      aggregate Secret is optimisticallyConcurrent has crud {
         body: string
       }
 
@@ -76,13 +83,12 @@ system Desk {
         allow share on Order when currentUser.role == manager
         deny on Secret
         read AuditEntry requires currentUser.role == manager
-        write Org requires currentUser.role == manager
         write Order requires currentUser.role == manager
         write Note requires currentUser.role == manager
         write Secret requires currentUser.role == manager
-        read Org requires currentUser.role == manager
         read Note requires currentUser.role == manager
         read Secret requires currentUser.role == manager
+        read OrderShare requires currentUser.role == manager
       }
     }
   }
@@ -91,11 +97,12 @@ system Desk {
     route POST "/orders/sweep" send Sales.Sweep
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {
     platform: node
-    contexts: [Sales]
-    dataSources: [salesState]
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
     serves: ShopApi
     port: 4000
     auth: required
@@ -104,9 +111,9 @@ system Desk {
 
   test e2e "a manager sweeps an order as the janitor" against d {
     as { id: "mia", tenantId: "acme", role: "manager", permissions: [] }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.sweepAsJanitor(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
 }
 

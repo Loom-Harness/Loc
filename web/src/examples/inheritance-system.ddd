@@ -34,7 +34,7 @@ system InheritanceSystem {
 
       // --- Inheritance (TPH / sharedTable) -------------------------------
       // The abstract base: shared fields, no table / repository / routes.
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
         invariant holderNameIsRequired: holderName.trim().length > 0
@@ -45,14 +45,14 @@ system InheritanceSystem {
       // Concrete subtypes inherit holderName / last4 and add their own.
       // Their wire shape is id → base fields → own fields, identical
       // across every backend's DTO.
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
         expiryYear: int check expiryYearMustHaveFourDigits: expiryYear >= 1000 && expiryYear <= 9999
         invariant expiryMonthMustBeFromOneToTwelve: expiryMonth >= 1 && expiryMonth <= 12
       }
 
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string check routingNumberMustContainOnlyDigits: routingNumber.matches("^[0-9]*$")
         invariant routingNumberIsRequired: routingNumber.length > 0
       }
@@ -107,7 +107,7 @@ system InheritanceSystem {
     dataSources: [walletState, walletEvents] port: 3000
     serves: WalletApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp { WalletApi: api } port: 3001 }
 }
 
 language Domain {

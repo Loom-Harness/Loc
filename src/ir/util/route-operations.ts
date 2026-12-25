@@ -8,9 +8,17 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
-import { type RoutedHandler, resolveRoute } from "../plan/route-handler.js";
-import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
-import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
+import { type RoutedHandler, resolveRoute, startedWorkflow } from "../plan/route-handler.js";
+import type {
+  BoundedContextIR,
+  CommandHandlerIR,
+  QueryHandlerIR,
+  RouteIR,
+  TypeIR,
+  WorkflowIR,
+} from "../types/loom-ir.js";
+import { pagesInReadOrder } from "./paged-run.js";
+import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
 export interface RouteOperationParam {
@@ -32,6 +40,9 @@ export interface RouteOperation {
   readonly params: readonly RouteOperationParam[];
   /** The handler's declared answer. */
   readonly responseType?: TypeIR;
+  /** The workflow whose command route this is (`POST /workflows/<w>`): a page
+   *  names it only as a `WorkflowForm`'s operand. */
+  readonly startsWorkflow?: string;
 }
 
 /** One route that reaches a handler, with the operation a page sees of it. */
@@ -40,6 +51,26 @@ export interface ResolvedRouteOperation {
   readonly route: RouteIR;
   readonly context: BoundedContextIR;
   readonly routed: RoutedHandler;
+}
+
+/** The query controls a paged handler's route reads beside its own parameters:
+ *  the page window, and the order of a run (one row's records, a workflow's
+ *  instances and a projection's rows page in the order of their read).  All optional, as the route defaults them. */
+function pageControls(
+  h: CommandHandlerIR | QueryHandlerIR,
+): { name: string; type: TypeIR; location: "query"; wire: string }[] {
+  if (!routedPagedRun(h)) return [];
+  const control = (name: string, of: "int" | "string") => ({
+    name,
+    type: { kind: "optional", inner: { kind: "primitive", name: of } } as TypeIR,
+    location: "query" as const,
+    wire: name,
+  });
+  return [
+    control("page", "int"),
+    control("pageSize", "int"),
+    ...(pagesInReadOrder(h) ? [] : [control("sort", "string"), control("dir", "string")]),
+  ];
 }
 
 /** The routes among `routes` that reach a handler in `contexts`, one per
@@ -79,5 +110,61 @@ export function routeOperationsOf(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
 ): RouteOperation[] {
-  return resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+  const out: RouteOperation[] = resolvedRouteOperations(routes, contexts).map((r) => r.operation);
+  for (const { id, route, workflow } of workflowStartRoutes(routes, contexts)) {
+    if (out.some((o) => o.id === id)) continue;
+    out.push({
+      id,
+      method: "POST",
+      path: `${API_BASE_PATH}${route.path}`,
+      params: [],
+      startsWorkflow: workflow.name,
+    });
+  }
+  return out;
+}
+
+/** A route that is a workflow's own command route. */
+export interface WorkflowStartRoute {
+  /** The operation id: it reaches no handler (the command route answers its
+   *  slot), so it is named by the start record it sends. */
+  readonly id: string;
+  readonly route: RouteIR;
+  readonly context: BoundedContextIR;
+  readonly workflow: WorkflowIR;
+}
+
+/** The workflow command routes among `routes`. */
+export function workflowStartRoutes(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): WorkflowStartRoute[] {
+  return routes.flatMap((route) => {
+    const b = route.binding;
+    const context = b.kind === "send" ? contexts.find((c) => c.name === b.context) : undefined;
+    const workflow = context && startedWorkflow(route, context);
+    return b.kind === "send" && context && workflow
+      ? [{ id: camelId(opHandler(b.record)), route, context, workflow }]
+      : [];
+  });
+}
+
+/** The same operations as a page calls them: a paged handler's also takes its
+ *  route's page controls (`SalesApi.getOrderHistory(id: id, page: p)`). */
+export function pageRouteOperationsOf(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): RouteOperation[] {
+  const handlers = new Map(
+    resolvedRouteOperations(routes, contexts).map((r) => [r.operation.id, r.routed.handler]),
+  );
+  return routeOperationsOf(routes, contexts).map((operation) => {
+    const h = handlers.get(operation.id);
+    if (!h) return operation;
+    const own = new Set(operation.params.map((p) => p.name));
+    return {
+      ...operation,
+      params: [...operation.params, ...pageControls(h).filter((c) => !own.has(c.name))],
+    };
+  });
 }

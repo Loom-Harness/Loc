@@ -109,7 +109,7 @@ test("editing the source surfaces a migration diff against a pinned baseline", a
   // OPTIONAL (`phone: string?`) for the same reason as `brand` in
   // `loom-views.spec.ts`: a required field is new create input, and this
   // model's `test e2e` bodies already create a Customer without it, so the
-  // edit would raise `loom.e2e-missing-required-field`.  The assertion below
+  // edit would raise `loom.e2e-call-argument`.  The assertion below
   // only needs the column to REACH the migration SQL, which an optional one
   // does (`ADD COLUMN phone …`).  Do not drop the `?`.
   await page.evaluate(() => {

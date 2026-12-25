@@ -9,7 +9,7 @@
 // ════════════════════════════════════════════════════════════════════
 subdomain Finance {
 
-  context Billing {
+  context Billing has handlers {
 
     enum InvoiceStatus { Draft, Issued, Paid, Void }
     enum PaymentMethod { Card, BankTransfer, Cash, Cheque }
@@ -17,7 +17,7 @@ subdomain Finance {
     // `money` primitive — a precise decimal with closed arithmetic
     // (money ± money, money × decimal), distinct from the Money VO.
     // `json` primitive — an opaque blob Loom never looks inside.
-    aggregate Invoice has crud {
+    aggregate Invoice is optimisticallyConcurrent, has crud {
       number: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       subtotal: money
@@ -48,7 +48,7 @@ subdomain Finance {
       }
     }
 
-    aggregate Payment has crud {
+    aggregate Payment is optimisticallyConcurrent, has crud {
       invoiceRef: string check invoiceIsRequired: invoiceRef.trim().length > 0
       amount: money check paymentAmountMustBePositive: amount > 0
       method: PaymentMethod
@@ -59,7 +59,7 @@ subdomain Finance {
     // shape: document — the whole aggregate (root + contained lines)
     // serialises to one JSONB blob.  Document/embedded aggregates use an
     // explicit canonical `create` (no crud hard-delete on a blob).
-    aggregate Receipt {
+    aggregate Receipt is optimisticallyConcurrent {
       store: string check storeIsRequired: store.trim().length > 0
       contains lines: ReceiptLine[]
 
@@ -83,7 +83,7 @@ subdomain Finance {
 
     // shape: embedded — the root (owner, label) stays queryable columns;
     // the contained TagItem parts fold into a JSONB column.
-    aggregate TagList {
+    aggregate TagList is optimisticallyConcurrent {
       owner: string check ownerIsRequired: owner.trim().length > 0
       label: string
       contains tags: TagItem[]
@@ -110,7 +110,7 @@ subdomain Finance {
     criterion PaymentsByInvoice(invoiceRef: string) of Payment = this.invoiceRef == invoiceRef
   }
 
-  context Ledger {
+  context Ledger has handlers {
 
     enum AccountKind { Asset, Liability, Equity, Revenue, Expense }
 
@@ -121,17 +121,17 @@ subdomain Finance {
     // Abstract base, no table of its own; each concrete gets its OWN
     // table (no discriminator).  The polymorphic reader is auto-emitted
     // as the union of the concrete loaders.
-    abstract aggregate Account {
+    abstract aggregate Account is optimisticallyConcurrent {
       name: string
       kind: AccountKind
       invariant accountNameIsRequired: name.length > 0
       derived display: string = name
     }
 
-    aggregate CashAccount extends Account has crud {
+    aggregate CashAccount extends Account is optimisticallyConcurrent, has crud {
       location: string check locationIsRequired: location.trim().length > 0
     }
-    aggregate BankAccount extends Account has crud {
+    aggregate BankAccount extends Account is optimisticallyConcurrent, has crud {
       iban: string check ibanMustBeValid: iban.matches("^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$")
       bankName: string check bankNameIsRequired: bankName.trim().length > 0
     }

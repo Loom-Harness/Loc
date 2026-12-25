@@ -12,9 +12,9 @@
 //     plain `$effect` (runes auto-track, no deps array)
 //   - operation forms can't be module-scope components (one
 //     component per .svelte file) — the pack's `form-op-module`
-//     template emits a top-level `{#snippet <op>OpModal()}` placed
+//     template emits a top-level `{#snippet <op>Modal()}` placed
 //     after the main markup; `primitive-modal` renders
-//     `{@render <op>OpModal()}` at the modal site
+//     `{@render <op>Modal()}` at the modal site
 //   - navigation imports `{ goto as navigate }` so walker-emitted
 //     `navigate(...)` calls (incl. pack default-submit redirects)
 //     resolve unchanged
@@ -92,10 +92,10 @@ import { renderSvelteApiHookImports, renderSvelteImportLines } from "./import-li
 import { svelteTarget } from "./svelte-target.js";
 
 /** The `IdLink` reference-label child's import, keyed off the tag the template
- *  carries (the `LoomChart` discipline) — `svelte/ref-label-runtime.ts`. */
+ *  carries (the `AppChart` discipline) — `svelte/ref-label-runtime.ts`. */
 function refLabelImport(markup: string): string {
-  return markup.includes("<LoomRefLabel")
-    ? `  import LoomRefLabel from "$lib/components/LoomRefLabel.svelte";\n`
+  return markup.includes("<RefLabel")
+    ? `  import RefLabel from "$lib/components/RefLabel.svelte";\n`
     : "";
 }
 
@@ -188,7 +188,7 @@ type FormWiring = {
  *
  *  Every form on a Svelte page shares one page-level `<script>` (Svelte
  *  allows exactly one component per file), so the `const <hookVar> =
- *  useAll<X>()` lines the three `*-decls` pack templates emit all land in
+ *  use<X>List()` lines the three `*-decls` pack templates emit all land in
  *  the SAME lexical scope.  Two forms that reference the same target —
  *  two operations on one aggregate each taking a `Location id`, say —
  *  would otherwise redeclare it: `Identifier '__locations' has already
@@ -215,7 +215,7 @@ function undeclaredIdTargets(
 }
 
 /** Fold every form state on the page into one wiring block, sharing the
- *  `declaredPickers` set across them so each `useAll<X>()` is declared once. */
+ *  `declaredPickers` set across them so each `use<X>List()` is declared once. */
 function renderFormOfsWiring(formOfs: readonly FormOfState[], pack: LoadedPack): FormWiring {
   const declaredPickers = new Set<string>();
   return formOfs.reduce<FormWiring>(
@@ -600,11 +600,9 @@ export function renderSveltePage(
   // The chart component (`Chart`, M-T1.3).  Keyed off the same MARKER
   // the template carries rather than a walker import, so the emitted file and
   // its import cannot dangle apart — the discipline the Flutter and Vue shells
-  // already use for `LoomModalHost` / `LoomChart`.
+  // already use for `AppModalHost` / `AppChart`.
   const chartImport = `${
-    tsx.includes("<LoomChart")
-      ? `  import LoomChart from "$lib/components/LoomChart.svelte";\n`
-      : ""
+    tsx.includes("<AppChart") ? `  import AppChart from "$lib/components/AppChart.svelte";\n` : ""
   }${refLabelImport(tsx)}${localeSwitcherImport(tsx)}`;
   const userComponentImports = [...usedUserComponents]
     .sort()
@@ -952,9 +950,7 @@ export function renderSvelteComponentFile(
   // Same marker-keyed chart import as the page shell above — a ui-scoped
   // component can host a `Chart` too.
   const chartImport = `${
-    tsx.includes("<LoomChart")
-      ? `  import LoomChart from "$lib/components/LoomChart.svelte";\n`
-      : ""
+    tsx.includes("<AppChart") ? `  import AppChart from "$lib/components/AppChart.svelte";\n` : ""
   }${refLabelImport(tsx)}${localeSwitcherImport(tsx)}`;
   const userComponentImports = [...usedUserComponents]
     .sort()

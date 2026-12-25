@@ -1,5 +1,7 @@
 # D-HANDLE-REMOVAL — workflow `handle` is removed; `commandHandler` is the named command entry
 
+**Reference:** [ch 03 § `commandHandler` & `queryHandler`](../language-reference/03-domain-modeling.md#commandhandler--queryhandler)
+
 **Status:** applied — the owner signed option (b), remove, on 2026-10-21
 (#3316 / M-T6.58, recorded on #3458), and the removal shipped as a hard cutover:
 `HandleDecl` left the

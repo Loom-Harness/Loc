@@ -85,7 +85,7 @@ export interface ColumnShape {
    *  is what the database holds).  Optional ⇒ `schemaVersion` stays 1. */
   addColumnDefault?: string;
   /** The built-in capability that contributed this column (`softDeletable`'s
-   *  `is_deleted`, `tenantOwned`'s `tenant_id`, `auditable`'s stamps) — the
+   *  `is_deleted`, `tenantOwned`'s `tenant_id`, `timestamped` / `attributed`'s stamps) — the
    *  author never declared it, so when it arrives on a populated table the
    *  destructive-change gate explains what the capability needs instead of
    *  naming a column the source does not spell.  Derivation-only, exactly like
@@ -139,6 +139,10 @@ export interface IndexShape {
    *  The SQL renderer (`sql-pg.ts`) appends `WHERE <predicate>`; the Ecto
    *  emitter passes it as the `where:` index option. */
   predicate?: string;
+  /** The access method; absent is the default b-tree.  `gin` indexes one JSON
+   *  column for the containment operator `@>` alone (`jsonb_path_ops`), the
+   *  question the lookup of a file's holders asks (`fileIndexes`). */
+  using?: "gin";
 }
 
 /** What a {@link CheckShape} enforces.  The kind decides which backends carry
@@ -259,6 +263,9 @@ export interface InheritanceStamp {
   /** Root-base aggregate name — the grouping key that pairs a TPH shared table
    *  with the TPC concrete tables of the SAME hierarchy across a flip. */
   base: string;
+  /** The concretes that share a `sharedTable`, and the columns each requires:
+   *  the shared column is nullable, so the table's own shape shows neither. */
+  concretes?: { name: string; required: string[] }[];
 }
 
 export interface SchemaSnapshot {
@@ -275,6 +282,19 @@ export interface SchemaSnapshot {
   /** The shapes of the events the chain's event log holds
    *  (`src/ir/plan/stored-events.ts`).  Absent when it holds none. */
   storedEvents?: StoredEventShape[];
+  /** What the JSON columns of the chain's tables hold
+   *  (`src/system/stored-json.ts`).  Absent when there are none. */
+  storedJson?: StoredJsonShape[];
+}
+
+/** The shape of one JSON column of an aggregate's table. */
+export interface StoredJsonShape {
+  table: string;
+  schema?: string;
+  column: string;
+  type: StoredTypeShape;
+  /** The column is a Postgres array of JSON values, not one JSON array. */
+  sqlArray?: true;
 }
 
 export interface StoredEventShape {
@@ -363,6 +383,10 @@ export type MigrationStep =
       name: string;
       from: ColumnType;
       to: ColumnType;
+      /** A scalar became a list of the same type: each stored value becomes a
+       *  one-element list.  Recorded with the step, so an entry recorded
+       *  without it renders unchanged. */
+      wrap?: true;
     }
   // A column's DEFAULT changed (added, removed, or its literal edited) with
   // the column's type/nullability unchanged — without this step a `.ddd`
@@ -449,16 +473,16 @@ export type MigrationStep =
   // Optional ⇒ a step replayed from a pre-`kind` baseline reads as
   // `voNullConsistent`, which is what every check in such a baseline is.
   | { op: "dropCheck"; table: string; schema?: string; name: string; kind?: CheckKind }
-  // Add a foreign key to a column of a table that already exists — a
-  // cross-context `X id` (`FKShape.refSchema`) the database now guards.  The
-  // constraint is named `<table>_<column>_fkey`, exactly what an inline FK
-  // gets by default, so `dropForeignKey` finds it either way.  Rendered
+  // Add a foreign key to a column that already exists: an `X id` the database
+  // now guards, or one that names another aggregate.  The constraint is named
+  // `<table>_<column>_fkey`, what an inline FK gets by default.  Rendered
   // `NOT VALID` then `VALIDATE CONSTRAINT`: the first holds only a brief lock
   // and enforces every later write, the second scans the stored rows under a
   // lock that lets writes continue and fails the migration naming a row that
   // already dangles.  Gated as destructive: a referenced row may be missing.
   | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape }
-  // Drop the foreign key of `column` (loosens; never gated).
+  // Drop the foreign key of `column` (loosens; never gated), found by its
+  // column rather than its name.
   | { op: "dropForeignKey"; table: string; schema?: string; column: string }
   // Raw one-shot DML: a `sql "…"` step from a `migration` block,
   // emitted verbatim.  NOT naturally inert — the builder records the step's

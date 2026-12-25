@@ -14,10 +14,11 @@
 //           the waivers ratchet and only fall.
 //   split   `ignoring tenantOwned` drops only the floor (row 320): a tenancy
 //           restriction whose scope has a reach conjunct (`rowScopeParts`) is
-//           never dropped whole.  Every backend applies the tenancy term as one
-//           filter today and drops it whole, so the rule is held behind a
-//           dated deferral that asserts it still fails; it goes stale — and
-//           fails — the day the split lands.
+//           never dropped whole.  Node asks the plan for the split form
+//           (`split: true`), and every node reader of a scope must.  The frozen
+//           backends apply the tenancy term as one filter and drop it whole,
+//           so for them the rule is held behind a dated deferral that asserts
+//           it still fails.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -34,6 +35,7 @@ import { TENANT_OWNED_CAPABILITY } from "../../src/ir/util/tenant-stance.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -53,24 +55,14 @@ const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {};
 /** The `single` waiver count may only fall. */
 const SINGLE_WAIVER_CEILING = 0;
 
-/** The held `split` rule: today the tenancy restriction drops whole. */
+/** The held `split` rule: a frozen backend's tenancy restriction drops whole. */
 const SPLIT_HELD: Waiver | undefined = {
   deferred:
-    "every backend applies the tenancy term as one filter, so `ignoring tenantOwned` drops " +
+    "every frozen backend applies the tenancy term as one filter, so `ignoring tenantOwned` drops " +
     "the caller's reach with the floor; splitting it is the held half of #6373 (row 320)",
   reviewUntil: "2027-03-31",
   blockedBy: "#6373",
 };
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {
@@ -94,7 +86,7 @@ function waiverProblem(w: Waiver, today: Date): string {
 
 /** Every policy-shaped tenancy restriction an `ignoring tenantOwned` read
  *  drops whole, over the tracked models. */
-async function wholeDrops(): Promise<{ violations: string[]; shaped: number }> {
+async function wholeDrops(split: boolean): Promise<{ violations: string[]; shaped: number }> {
   const violations: string[] = [];
   let shaped = 0;
   for (const ddd of trackedDddFiles()) {
@@ -119,8 +111,13 @@ async function wholeDrops(): Promise<{ violations: string[]; shaped: number }> {
           shaped++;
           const read = rowScopeRestrictions(agg, ctx.aggregates, {
             ignoring: { bypassCaps: [TENANT_OWNED_CAPABILITY] },
+            split,
           });
-          if (read.dropped.some((r) => r.kind === "tenancy")) {
+          // Outside tenancy the reach is a restriction of its own.
+          const kept = read.restrictions.some(
+            (r) => r.kind === "tenancy" || (r.slot !== undefined && r.slot === agg.reachSlot),
+          );
+          if (!kept) {
             violations.push(`${ddd} → ${ctx.name}.${agg.name}`);
           }
         }
@@ -131,7 +128,7 @@ async function wholeDrops(): Promise<{ violations: string[]; shaped: number }> {
 }
 
 describe("ignoring census: the plan decides what a clause drops", () => {
-  const files = SCANNED.flatMap(sourceFiles);
+  const files = SCANNED.flatMap(liveSourceFiles);
 
   it("single: no emitter decides `ignoring` membership outside a live waiver", () => {
     expectReach("emitter source files", files.length, 100);
@@ -159,8 +156,25 @@ describe("ignoring census: the plan decides what a clause drops", () => {
     expect(Object.keys(SINGLE_WAIVERS).length).toBeLessThanOrEqual(SINGLE_WAIVER_CEILING);
   });
 
-  it("split: `ignoring tenantOwned` never drops a reach-bearing tenancy restriction whole", async () => {
-    const { violations, shaped } = await wholeDrops();
+  it("split: on node, `ignoring tenantOwned` keeps the reach of every aggregate that has one", async () => {
+    const { violations, shaped } = await wholeDrops(true);
+    expectReach("policy-shaped tenancy restrictions", shaped, 1);
+    expect(violations, violations.join("\n")).toEqual([]);
+  }, 600_000);
+
+  it("split: every node reader of a scope asks for the split form", () => {
+    const READS =
+      /\b(rowScopeRestrictions|rowScopeWriteGuard|streamTenancyFor|existsScopePredicates|cachePlanFor)\(((?:[^()]|\([^()]*\))*)\)/g;
+    const calls = ["src/generator/typescript", "src/platform/hono"]
+      .flatMap(liveSourceFiles)
+      .flatMap((f) => [...code(f).matchAll(READS)].map((m) => ({ f, call: m[0] })));
+    expectReach("node readers of a row scope", calls.length, 10);
+    const whole = calls.filter((c) => !/split: true/.test(c.call)).map((c) => `${c.f}: ${c.call}`);
+    expect(whole, "pass `split: true`: the whole form drops the caller's rules").toEqual([]);
+  });
+
+  it("split: a frozen backend still drops a reach-bearing tenancy restriction whole", async () => {
+    const { violations, shaped } = await wholeDrops(false);
     expectReach("policy-shaped tenancy restrictions", shaped, 1);
     if (SPLIT_HELD) {
       expect(waiverProblem(SPLIT_HELD, new Date())).toBe("");

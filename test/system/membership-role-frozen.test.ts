@@ -6,6 +6,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js"
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseValid } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { systemsOf, theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A tenant membership is rendered on node only: every other backend refuses it.
@@ -44,14 +45,14 @@ system Mem {
 async function diags(platform: string): Promise<LoomDiagnostic[]> {
   const loom = enrichLoomModel(lowerModel(await parseValid(withPlurals(system(platform)))));
   const out: LoomDiagnostic[] = [];
-  for (const sys of loom.systems) validateFrozenTargets(sys, out);
+  for (const sys of systemsOf(loom)) validateFrozenTargets(sys, out);
   return out.filter((d) => d.message.includes("tenant membership"));
 }
 
 describe("a tenant membership on a frozen target", () => {
   it("is found by the plan", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(withPlurals(system("node")))));
-    const plan = membershipRole(loom.systems[0]!);
+    const plan = membershipRole(theSystem(loom));
     expect(plan?.aggregate.name).toBe("Member");
     expect(plan?.repository?.name).toBe("Members");
   });

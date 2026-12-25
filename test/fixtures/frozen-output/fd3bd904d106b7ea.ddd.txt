@@ -4,7 +4,7 @@ system Acme {
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         status: string
         operation confirm() requires currentUser.role == manager {  status := "confirmed" }
@@ -14,11 +14,10 @@ system Acme {
   }
   api SalesApi has routes(of: Sales)
   ui SalesAdmin {
-    api Sales: SalesApi
     page Detail {
       route: "/customers/:id"
       body: QueryView {
-        of: Sales.Customer.byId(id),
+        of: SalesApi.Customer.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "Not found" },
@@ -33,7 +32,7 @@ system Acme {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: SalesAdmin { Sales: phoenixApp }
+    ui: SalesAdmin { SalesApi: phoenixApp }
     port: 4000
     auth: required
   }

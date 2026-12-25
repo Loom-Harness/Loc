@@ -1,6 +1,6 @@
-function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mut: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
+function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof use{{opPascal}}{{aggregateName}}>{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
   const [open, setOpen] = useState(false);
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.namePlural}}Options();
+{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
     resolver: zodResolver({{opPascal}}{{aggregateName}}Request),
     defaultValues: {{{defaultValuesTs}}},
@@ -17,9 +17,9 @@ function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}},
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(async (vals) => {
+            onSubmit={form.handleSubmit(async (values) => {
               try {
-                {{#if onResultSuccessJs}}const result = {{/if}}await mut.mutateAsync(vals);
+                {{#if onResultReadsResponse}}const result = {{/if}}await mutation.mutateAsync(values);
                 {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
                 setOpen(false);{{/if}}
               } catch (e) {
@@ -34,7 +34,7 @@ function {{opPascal}}OpModal({ mut{{#if recordVar}}, record{{/if}}{{#if gated}},
               {{/if}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{{{cancelLabel}}}</Button>
-                <Button type="submit" disabled={mut.isPending} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
+                <Button type="submit" disabled={mutation.isPending} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
               </div>
             </div>
           </form>

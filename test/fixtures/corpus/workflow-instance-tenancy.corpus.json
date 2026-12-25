@@ -1,5 +1,5 @@
 {
-  "title": "workflow instance rows carry their org: another org lists none and reads 404, and a shared event's start is read only through a gate on token permissions",
+  "title": "workflow instance rows carry their tenant: another tenant lists none and reads 404, and a shared event's start is read only through a gate on token permissions",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -13,7 +13,7 @@
     }
   },
   "authzGate": {
-    "//": "The cross-org statement is the e2e body itself: another org lists no instance and reads 404.",
+    "//": "The cross-tenant statement is the e2e body itself: another tenant lists no instance and reads 404.",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "create POST /api/quotes": "sharedTenancyIdentity",
@@ -38,7 +38,7 @@
         "issue": "#7818",
         "expect": "fail",
         "tests": {
-          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
         },
         "reason": "frozen target: workflow instance reads apply no tenant floor"
       },
@@ -46,7 +46,7 @@
         "issue": "#7818",
         "expect": "fail",
         "tests": {
-          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
         },
         "reason": "frozen target: workflow instance reads apply no tenant floor"
       },
@@ -54,7 +54,7 @@
         "issue": "#7818",
         "expect": "fail",
         "tests": {
-          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
         },
         "reason": "frozen target: workflow instance reads apply no tenant floor"
       },
@@ -62,7 +62,7 @@
         "issue": "#7818",
         "expect": "fail",
         "tests": {
-          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
         },
         "reason": "frozen target: workflow instance reads apply no tenant floor"
       },
@@ -70,7 +70,7 @@
         "issue": "#7818",
         "expect": "fail",
         "tests": {
-          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+          "a tenant reads only its own workflow instances against d": "expected 1 to be 0"
         },
         "reason": "frozen target: workflow instance reads apply no tenant floor"
       }

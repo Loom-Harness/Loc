@@ -9,8 +9,10 @@ import { lowerFirst } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
   repoOpVerb,
+  repoVerbMethod,
   retrievalBaseName,
 } from "../../../util/repository-contract.js";
+import { UNIGNORABLE_STAMP_CAPABILITY } from "../../../util/unignorable-stamp.js";
 import {
   constructionBlockingInvariants,
   createInputFields,
@@ -18,10 +20,19 @@ import {
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
-import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
+import {
+  ignoresStamps,
+  importedStampFields,
+  stampingCapabilities,
+} from "../../plan/imported-stamps.js";
+import {
+  commandStartAppends,
+  hasStateRow,
+  isWorkflowSelfType,
+  refsRead,
+} from "../../plan/index.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import { verbsForKind } from "../../resource-verbs.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type { EffectKind } from "../../types/effect-ir.js";
@@ -47,9 +58,10 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
-import { emitsCommandRoute } from "../../util/workflow-command-route.js";
+import { commandStarts } from "../../util/workflow-command-route.js";
 import {
   commandCreateCorrelationParam,
+  commandCreateKeyParam,
   facadeCreate,
   workflowBodyUsesOwnState,
 } from "../../util/workflow-own-state.js";
@@ -203,24 +215,6 @@ export function validateWorkflows(
         origin: wf.origin,
       });
     }
-    // `create(…): T` on a COMMAND create the POST route does not serve (a named
-    // create beside the unnamed one): its result has no caller.  The
-    // event-triggered twin is refused at phase ④ (`checkWorkflowCreateReturn`),
-    // where the `by` clause is visible; which create the route serves is the
-    // facade rule, an IR fact.
-    const routed = facadeCreate(wf);
-    for (const c of wf.creates) {
-      if (!c.returnType || c.triggerKind !== "command" || c === routed) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.workflow-return-no-caller",
-        message: diagMessage("loom.workflow-return-no-caller#unrouted", {
-          workflow: wf.name,
-          create: c.name ?? "create",
-        }),
-        source: `${ctx.name}/${wf.name}`,
-      });
-    }
     // `create(…): <Wf>` / `<Wf> or E` answers the workflow's instance state —
     // the row the instance-read route serves, keyed by the correlation field.
     // An uncorrelated workflow persists no such row, so there is nothing to
@@ -254,7 +248,10 @@ export function validateWorkflows(
     validateWorkflowInlineRepoCalls(ctx, wf, diags);
     validateWorkflowUnresolvedNames(ctx, wf, foreignRepos, projectionNames, declaredNames, diags);
     validateWorkflowCorrelation(ctx, wf, diags, allEvents);
-    validateWorkflowOwnStateAddressable(ctx, wf, diags);
+    // Each command start runs its own create against the instance row.
+    for (const start of commandStarts(wf)) {
+      validateWorkflowOwnStateAddressable(ctx, start.wf, diags);
+    }
     validateWorkflowEffectVocabulary(ctx, wf, diags);
     validateWorkflowCreates(wf, diags, ctx.name);
     validateWorkflowFunctions(wf, diags, ctx.name);
@@ -335,7 +332,9 @@ function validateHandlerUnboundNames(
           where,
           name,
           reason: projectionNames.has(name)
-            ? "a projection, which a handler cannot load — it is read through its own GET endpoint"
+            ? ctx.projections.some((p) => p.name === name)
+              ? `a projection, which a handler reads as '${name}.get(…)' or '${name}.all()' bound to a 'let'`
+              : "a projection of another context, which a handler cannot load — it is read through its own GET endpoint"
             : foreignRepos.has(name)
               ? `a repository of context '${foreignRepos.get(name)}', which a handler of '${ctx.name}' cannot reach`
               : "not declared anywhere in the model",
@@ -486,23 +485,25 @@ export function validateHandlerInlineRepoCalls(
   validateInlineRepoReads(ctx, bodies, diags);
 }
 
-/** `loom.workflow-load-array-unsupported` over a context's command / query
- *  handler bodies: a `let` over a bare repository list read (`let xs =
- *  Repo.all()`) reads the whole table, and no repository emits an unbounded
- *  load to run it (the implicit relational `all()` is paged).  The rows of a
- *  list come from `Repo.all(<Criterion>(…))`, which runs a retrieval every
- *  backend emits.  The one admitted bare read is the run a `paged` query
- *  handler returns: it pages through the aggregate's own list read, so it
- *  never loads the table (`loom.paged-query-handler-shape` owns its shape).
- *  A bare read over an event-log or document-shape aggregate is admitted too:
- *  those aggregates list in memory, with no SQL page to bound. */
-export function validateHandlerCollectionLets(
-  ctx: BoundedContextIR,
-  diags: LoomDiagnostic[],
-): void {
-  const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
+/** `loom.workflow-load-array-unsupported` over every body that can bind a bare
+ *  repository list read outside a workflow: command / query handlers (a
+ *  `repo-let` statement) and `domainService` operations (a `repo-read` call).
+ *  `Repo.all()` with no criterion reads the whole table, and no repository
+ *  emits an unbounded load to run it (the implicit relational `all()` is
+ *  paged).  The rows of a list come from `Repo.all(<Criterion>(…))`, which runs
+ *  a retrieval every backend emits.
+ *
+ *  Admitted: the run a `paged` query handler returns, which pages through the
+ *  aggregate's own list read (`loom.paged-query-handler-shape` owns its shape);
+ *  and a read over an event-log or document-shape aggregate, which lists in
+ *  memory with no SQL page to bound. */
+export function validateBareListReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const pagedInSql = (aggName: string): boolean => {
+    const agg = ctx.aggregates.find((a) => a.name === aggName);
+    return !agg || pagedListIsSingleTable(agg);
+  };
   const retrievals = new Set(ctx.retrievals.map((r) => r.name));
-  for (const h of handlers) {
+  for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     // `all(<Ref>)` whose reference is no criterion lowers to a run of a
     // retrieval of that name; an undeclared one has no repository method.
     for (const top of h.statements) {
@@ -525,21 +526,49 @@ export function validateHandlerCollectionLets(
     for (const top of h.statements) {
       walkWorkflowStmtsDeep(top, (st) => {
         if (st.kind !== "repo-let" || st.op !== "select-many" || st === pagedRun) return;
-        // An event-log or document-shape aggregate lists in memory, so its bare read is
-        // bounded by what the repository already loads for the derived list.
-        const agg = ctx.aggregates.find((a) => a.name === st.aggName);
-        if (agg && !pagedListIsSingleTable(agg)) return;
+        if (!pagedInSql(st.aggName)) return;
         diags.push({
           severity: "error",
           code: "loom.workflow-load-array-unsupported",
           message: diagMessage("loom.workflow-load-array-unsupported#handler", {
-            repoName: st.repoName,
+            aggName: st.aggName,
           }),
           source: `${ctx.name}/${h.name}`,
+          ...(h.origin ? { origin: h.origin } : {}),
         });
       });
     }
   }
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "domain-service" || b.form !== "stmts") return;
+    const op = b.decl;
+    const svc = b.source.split("/")[1];
+    for (const top of b.stmts) {
+      walkStmtExprsDeep(top, (e) => {
+        if (e.kind !== "call" || e.callKind !== "repo-read") return;
+        const read = e.repoRead;
+        // A read with a `retrievalName` runs that retrieval; a declared find
+        // keeps its own name.
+        if (
+          read.op !== "select-many" ||
+          read.method !== repoVerbMethod("all") ||
+          read.retrievalName
+        )
+          return;
+        if (!pagedInSql(read.aggregate)) return;
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-load-array-unsupported",
+          message: diagMessage("loom.workflow-load-array-unsupported#domain-service", {
+            where: `domainService '${svc}' operation '${op.name}'`,
+            repoName: read.repo,
+          }),
+          source: `${ctx.name}/${svc}.${op.name}`,
+          ...(op.origin ? { origin: op.origin } : {}),
+        });
+      });
+    }
+  });
 }
 
 /** The statement checks a command / query handler body shares with a workflow
@@ -668,8 +697,24 @@ function checkCreateCallContract(
     return;
   }
   const { inputFields, omittable } = createCallInput(agg);
-  const required = inputFields.filter((n) => !omittable.has(n));
   const provided = new Set(st.fields.map((f) => f.name));
+  // `ignoring X`: what X would have stamped is the caller's to supply.
+  const imported = checkIgnoredStamps(ctx, st, agg, where, diags);
+  const required = inputFields.filter((n) => !omittable.has(n) && !imported.includes(n));
+  const missingImports = imported.filter((n) => !provided.has(n));
+  if (missingImports.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.ignoring-create-missing-field",
+      message: diagMessage("loom.ignoring-create-missing-field", {
+        name: wf.name,
+        aggName: st.aggName,
+        fields: missingImports.map((f) => `'${f}'`).join(", "),
+      }),
+      source: `${ctx.name}/${wf.name}`,
+      origin: wf.origin,
+    });
+  }
   for (const r of required) {
     if (!provided.has(r)) {
       diags.push({
@@ -695,7 +740,7 @@ function checkCreateCallContract(
   // A `has handlers` macro body passes every member of its command record,
   // which the factory call drops; only a workflow body is held to the set.
   if (where.ownerKind !== "workflow") return;
-  const allowed = new Set(inputFields);
+  const allowed = new Set([...inputFields, ...imported]);
   for (const p of provided) {
     if (!allowed.has(p)) {
       diags.push({
@@ -712,6 +757,66 @@ function checkCreateCallContract(
       });
     }
   }
+}
+
+/** The `ignoring` clause on a create: every name is a capability that stamps
+ *  the aggregate, never the tenant's, and the aggregate keeps a row to write.
+ *  Returns the fields the caller has to supply in the stamps' place. */
+function checkIgnoredStamps(
+  ctx: BoundedContextIR,
+  st: Extract<WorkflowStmtIR, { kind: "factory-let" }>,
+  agg: AggregateIR,
+  where: { owner: { name: string; origin?: import("../../types/origin.js").OriginRef } },
+  diags: LoomDiagnostic[],
+): string[] {
+  if (!ignoresStamps(st)) return [];
+  const at = { source: `${ctx.name}/${where.owner.name}`, origin: where.owner.origin };
+  const stamping = stampingCapabilities(agg);
+  const noStamp = (cap: string): void => {
+    diags.push({
+      severity: "error",
+      code: "loom.ignoring-create-no-stamp",
+      message: diagMessage("loom.ignoring-create-no-stamp", {
+        name: where.owner.name,
+        aggName: agg.name,
+        cap,
+        stamping: stamping
+          .filter((c) => c !== UNIGNORABLE_STAMP_CAPABILITY)
+          .map((c) => `'${c}'`)
+          .join(", "),
+      }),
+      ...at,
+    });
+  };
+  for (const cap of st.bypassCaps ?? []) {
+    if (cap === UNIGNORABLE_STAMP_CAPABILITY) {
+      diags.push({
+        severity: "error",
+        code: "loom.ignoring-create-tenant",
+        message: diagMessage("loom.ignoring-create-tenant", {
+          name: where.owner.name,
+          aggName: agg.name,
+          cap,
+        }),
+        ...at,
+      });
+    } else if (!stamping.includes(cap)) noStamp(cap);
+  }
+  if (st.bypassAll && importedStampFields(agg, st).length === 0) {
+    noStamp("*");
+  }
+  if (agg.persistedAs === "eventLog") {
+    diags.push({
+      severity: "error",
+      code: "loom.ignoring-create-event-log",
+      message: diagMessage("loom.ignoring-create-event-log", {
+        name: where.owner.name,
+        aggName: agg.name,
+      }),
+      ...at,
+    });
+  }
+  return importedStampFields(agg, st);
 }
 
 /** {@link checkCreateCallContract} over the command / query handler bodies, at
@@ -990,6 +1095,40 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
     });
   }
 
+  // An event-typed parameter is legal in one shape only: the sole parameter of
+  // a `by`-routed create, which subscribes to the event.  Without `by` the
+  // create is a command: its route takes the event as the request body, so any
+  // caller can forge it and the real event never starts anything.  With `by`
+  // beside other parameters nothing subscribes and no route is emitted.
+  for (const c of creates) {
+    const param = c.params.find((p) => eventTypeName(p.type) !== undefined);
+    if (!param) continue;
+    if (c.triggerKind === "event" && c.eventRef && c.params.length === 1) continue;
+    const event = eventTypeName(param.type);
+    const create = c.name ?? "create";
+    const name = param.name;
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-create-event-param",
+      message:
+        c.triggerKind === "command"
+          ? diagMessage("loom.workflow-create-event-param", {
+              name: wf.name,
+              create,
+              param: name,
+              event,
+            })
+          : diagMessage("loom.workflow-create-event-param#not-sole", {
+              name: wf.name,
+              create,
+              param: name,
+              event,
+            }),
+      source: src,
+      origin: wf.origin,
+    });
+  }
+
   // rule 22 — no two creates share a name.
   const nameCounts = new Map<string, number>();
   for (const c of creates) {
@@ -1033,6 +1172,13 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
       });
     }
   }
+}
+
+/** The event a parameter type carries, looking through `?` and `[]`. */
+function eventTypeName(t: TypeIR): string | undefined {
+  if (t.kind === "optional") return eventTypeName(t.inner);
+  if (t.kind === "array") return eventTypeName(t.element);
+  return t.kind === "entity" && t.declKind === "event" ? t.name : undefined;
 }
 
 /** The resolved type a `by <expr>` correlation expression yields — a member
@@ -1083,6 +1229,28 @@ function validateWorkflowCorrelation(
   // for diagnostics.
   const stateless = isStatelessWorkflow(wf);
   const src = `${ctx.name}/${wf.name}`;
+  // A `create` that takes an event but has no `by` lowers as a command: a
+  // public route anyone can post a forged event to.
+  for (const c of wf.creates ?? []) {
+    if (c.triggerKind !== "command") continue;
+    const eventParam = c.params.find(
+      (p) =>
+        p.type.kind === "entity" &&
+        (allEvents ?? ctx.events).some((e) => e.name === (p.type as { name: string }).name),
+    );
+    if (!eventParam) continue;
+    diags.push({
+      severity: "error",
+      source: src,
+      origin: wf.origin,
+      code: "loom.workflow-event-create-without-by",
+      message: diagMessage("loom.workflow-event-create-without-by", {
+        name: wf.name,
+        param: eventParam.name,
+        event: (eventParam.type as { name: string }).name,
+      }),
+    });
+  }
   if (stateless) {
     // A stateless workflow has no instance, so everything that addresses one is
     // refused by name rather than silently ignored.
@@ -1236,6 +1404,9 @@ function validateWorkflowCorrelation(
 //       contract yet (it emits `z.unknown()`, so the key would be
 //       `unknown`-typed and node still would not compile — that half is
 //       #2886's), and the author has a spelling that works today.
+//   loom.workflow-create-correlation-unsupplied#stream    an event-sourced
+//       workflow whose create emits an event it folds: without the key the
+//       event belongs to no stream and would be lost.
 //
 // TWO THINGS DELIBERATELY NOT GATED, named so the silence is not read as a
 // claim that they are fine:
@@ -1259,8 +1430,22 @@ function validateWorkflowOwnStateAddressable(
   const src = `${ctx.name}/${wf.name}`;
   const idFields = stateFields.filter((f) => f.type.kind === "id");
   if (idFields.length !== 1) return; // 0: see above.  >1: `correlation-field-ambiguous`.
-  if (wf.eventSourced) return; // folded from a stream; no mutable row to key.
-  if (!emitsCommandRoute(wf)) return; // event-triggered facade: routed by `by`.
+  if (wf.eventSourced) {
+    // The stream is keyed like the row: a start that emits an event the
+    // workflow folds must name the stream it appends to.
+    if (!commandStartAppends(wf) || commandCreateKeyParam(wf)) return;
+    diags.push({
+      severity: "error",
+      message: diagMessage("loom.workflow-create-correlation-unsupplied#stream", {
+        name: wf.name,
+        corr: idFields[0].name,
+      }),
+      source: src,
+      origin: wf.origin,
+      code: "loom.workflow-create-correlation-unsupplied",
+    });
+    return;
+  }
   if (commandCreateCorrelationParam(wf)) return; // addressable — the emitters key on it.
 
   const corr = idFields[0].name;
@@ -1703,6 +1888,16 @@ function validateWorkflowStatements(
   /** `let`s bound to an optional read (`T?`): not op-call receivers until an
    *  `if let` narrows them. */
   const optionalBindings = new Set<string>();
+  // A call statement whose head is a declaration, not a binding, is refused on
+  // the AST (`loom.statement-receiver`, `loom.repo-unknown-call`); an
+  // aggregate's name reaches the IR spelled as its repository's.
+  const declarationHeads = new Set<string>(
+    [...ctx.repositories, ...ctx.aggregates, ...ctx.enums, ...ctx.valueObjects, ...ctx.events].map(
+      (d) => d.name,
+    ),
+  );
+  /** `let` names bound to a list read this body refuses. */
+  const refusedListReads = new Set<string>();
   const checkCriterionRead = (
     repoName: string,
     critName: string,
@@ -1766,7 +1961,9 @@ function validateWorkflowStatements(
   /** Refuse a call of a `private` operation: only the aggregate's own bodies
    *  call one.  Returns whether it did. */
   const refusePrivate = (aggName: string, op: OperationIR | undefined): boolean => {
-    if (op?.visibility !== "private") return false;
+    // The private `patch` operation is the one lowering writes for `n.patch(cmd)`:
+    // that call is its author's, and `patch(…)` is legal in no other private one.
+    if (op?.visibility !== "private" || op.patch) return false;
     diags.push({
       severity: "error",
       code: "loom.workflow-private-operation",
@@ -1810,7 +2007,7 @@ function validateWorkflowStatements(
      *  key behind a local is invisible to it — the catalog then reports the
      *  site as inline wording and both keys as orphans (CLAUDE.md,
      *  "Diagnostic wording lives in one catalog"). */
-    nesting: "for" | "if-let" | "if" | "match" | "with-org",
+    nesting: "for" | "if-let" | "if" | "match" | "with-tenant",
   ): void => {
     const bodyLocal: string[] = [];
     /** Check a body nested one level further, with `v` bound for it only (a
@@ -1820,7 +2017,7 @@ function validateWorkflowStatements(
       v: string | undefined,
       agg: string,
       innerVar: string,
-      innerNesting: "for" | "if-let" | "if" | "match" | "with-org",
+      innerNesting: "for" | "if-let" | "if" | "match" | "with-tenant",
     ): void => {
       const shadowed = v === undefined ? undefined : bindingAgg.get(v);
       if (v !== undefined) bindingAgg.set(v, agg);
@@ -1844,7 +2041,8 @@ function validateWorkflowStatements(
           if (
             !bindingAgg.get(inner.target) &&
             !crossContextBindings.has(inner.target) &&
-            !optionalBindings.has(inner.target)
+            !optionalBindings.has(inner.target) &&
+            !declarationHeads.has(inner.target)
           ) {
             if (nesting === "if") {
               diags.push({
@@ -1859,7 +2057,7 @@ function validateWorkflowStatements(
               });
               break;
             }
-            if (nesting === "with-org") {
+            if (nesting === "with-tenant") {
               diags.push({
                 severity: "error",
                 code: "loom.workflow-foreach-unknown-binding",
@@ -1922,8 +2120,8 @@ function validateWorkflowStatements(
           nestedWith(inner.elseBody ?? [], undefined, "", "", "if");
           break;
         case "with-user":
-        case "with-org":
-          nestedWith(inner.body, undefined, "", "", "with-org");
+        case "with-tenant":
+          nestedWith(inner.body, undefined, "", "", "with-tenant");
           break;
         case "variant-match":
           checkMatchArmOpCalls(inner, nestedWith);
@@ -2103,12 +2301,12 @@ function validateWorkflowStatements(
             code: "loom.workflow-load-array-unsupported",
             message: diagMessage("loom.workflow-load-array-unsupported", {
               owner: wf.owner,
-              repoName: st.repoName,
-              method: st.method,
+              aggName: st.aggName,
             }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
+          refusedListReads.add(st.name);
           break;
         }
         // An optional read binds `T?`: it is not an op-call receiver until
@@ -2255,7 +2453,9 @@ function validateWorkflowStatements(
         // binding is the supported shape.
         const iterableBinding = st.iterable.kind === "ref" ? st.iterable.name : undefined;
         const isArrayBinding = iterableBinding ? arrayBindingAgg.has(iterableBinding) : false;
-        if (st.varAggName === "Unknown" || !isArrayBinding) {
+        // A binding whose read is already refused above is not refused twice.
+        const readRefused = iterableBinding ? refusedListReads.has(iterableBinding) : false;
+        if (!readRefused && (st.varAggName === "Unknown" || !isArrayBinding)) {
           diags.push({
             severity: "error",
             code: "loom.workflow-foreach-source",
@@ -2322,10 +2522,10 @@ function validateWorkflowStatements(
         checkNestedBodyOpCalls(st.elseBody ?? [], "", "if");
         break;
       case "with-user":
-      case "with-org":
+      case "with-tenant":
         // The block binds nothing: its body's op-calls are checked the way an
         // `if` branch's are.
-        checkNestedBodyOpCalls(st.body, "", "with-org");
+        checkNestedBodyOpCalls(st.body, "", "with-tenant");
         break;
       case "variant-match":
         // Each arm's binding is bound for its own body only; the arm bodies'
@@ -2346,6 +2546,10 @@ function validateWorkflowStatements(
           // An op-call on an un-narrowed optional binding is reported by the
           // nullable-receiver check, which names the actual defect.
           if (optionalBindings.has(st.target)) {
+            markMutated();
+            break;
+          }
+          if (declarationHeads.has(st.target)) {
             markMutated();
             break;
           }
@@ -2446,12 +2650,10 @@ function validateWorkflowStatements(
             origin: wf.origin,
           });
         }
-        // `let x = files.get(k)` — the bound form of a resource-op.
-        checkResourceOpExpr(st.expr, ctx, wf, diags);
         break;
       }
+      // Its verb is checked at every position (`resource-op-positions.ts`).
       case "resource-call":
-        checkResourceOpExpr(st.call, ctx, wf, diags);
         break;
       case "domain-service-call":
         // A service changes nothing, so the call is no effect; `Svc.op(...)`
@@ -2478,38 +2680,5 @@ function validateWorkflowStatements(
         void _exhaustive;
       }
     }
-  }
-}
-
-// Validate a resource-op call expression in a workflow body: the verb must
-// belong to the resource's kind vocabulary (lowering leaves
-// `capability === ""` on an unknown verb).  A call inside a transaction is
-// legal; an effect there is the `loom.effect-in-transaction` advisory.
-// The capability-gap check (need ⊆ sourceType) is handled by
-// `validateNeedCapabilities`, which consumes the usage-derived needs.
-function checkResourceOpExpr(
-  expr: import("../../types/loom-ir.js").ExprIR,
-  ctx: BoundedContextIR,
-  wf: { name: string; transactional: boolean; origin?: import("../../types/origin.js").OriginRef },
-  diags: LoomDiagnostic[],
-): void {
-  if (expr.kind !== "call" || expr.callKind !== "resource-op" || !expr.resourceOp) return;
-  const op = expr.resourceOp;
-  // An api-bound resource has no verb vocabulary at all; its `#api-bound`
-  // refusal is raised (at every position) by `resource-op-positions.ts`.
-  if (op.capability === "" && !op.boundApi) {
-    diags.push({
-      severity: "error",
-      code: "loom.resource-verb-invalid",
-      message: diagMessage("loom.resource-verb-invalid", {
-        name: wf.name,
-        resourceName: op.resourceName,
-        verb: op.verb,
-        resourceKind: op.resourceKind,
-        resourceKind2: verbsForKind(op.resourceKind).join(", ") || "(none)",
-      }),
-      source: `${ctx.name}/${wf.name}`,
-      origin: wf.origin,
-    });
   }
 }

@@ -7,11 +7,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { instanceReadsOf } from "../../plan/instance-view.js";
-import type { ExprIR, SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, ExprIR } from "../../types/loom-ir.js";
 import { forEachUiExpr } from "../../util/model-exprs.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateInstanceViews(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateInstanceViews(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const apiNames = new Set(sys.apis.map((a) => a.name));
   const reads = new Set(
     sys.subdomains

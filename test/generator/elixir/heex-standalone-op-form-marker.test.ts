@@ -27,7 +27,7 @@ const SYSTEM = `
 system HeexOpForm {
   subdomain S {
     context Shop has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         operation rename(newName: string) { name := newName }
       }
@@ -36,11 +36,10 @@ system HeexOpForm {
   api ShopApi has routes(of: S)
   ui Web {
     framework: phoenixLiveView
-    api S: ShopApi
     page Kitchen {
       route: "/k"
       body: QueryView {
-        of: S.Item.all,
+        of: ShopApi.Item.all,
         single: true,
         loading: Loader { },
         empty: Empty { "none" },
@@ -57,7 +56,7 @@ system HeexOpForm {
     contexts: [Shop]
     dataSources: [shopState]
     serves: ShopApi
-    ui: Web { S: api }
+    ui: Web { ShopApi: api }
     port: 4000
   }
 }`;

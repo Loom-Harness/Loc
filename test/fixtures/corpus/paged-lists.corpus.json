@@ -1,0 +1,243 @@
+{
+  "title": "workflow instances and projection rows a page at a time: a queryHandler returning `T paged` over `W.instances()` or `P.all()`",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "THE PAGES the e2e cannot ask for, over the four orders it created: `total` counts the read's own rows on every page (4 for the unfiltered reads, 3 orders under 100, 2 under 25, 3 codes), the pages hold every row once in key order, and a page past the end is empty.",
+      "THE GATES.  Every read holds an order's id, so each repeats the gate of `Order`: 403 for the visitor."
+    ],
+    "seed": {
+      "path": "/api/shops",
+      "body": {
+        "name": "South"
+      }
+    },
+    "gated": [
+      {
+        "label": "a state-stored workflow's instances, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/shipments?page=1&pageSize=2"
+      },
+      {
+        "label": "a state-stored workflow's instances, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/shipments?page=2&pageSize=2"
+      },
+      {
+        "label": "a state-stored workflow's instances, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/shipments?page=3&pageSize=2"
+      },
+      {
+        "label": "an event-stored workflow's instances, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/audits?page=1&pageSize=2"
+      },
+      {
+        "label": "an event-stored workflow's instances, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/audits?page=2&pageSize=2"
+      },
+      {
+        "label": "an event-stored workflow's instances, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/audits?page=3&pageSize=2"
+      },
+      {
+        "label": "a folded projection, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/placed?page=1&pageSize=2"
+      },
+      {
+        "label": "a folded projection, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/placed?page=2&pageSize=2"
+      },
+      {
+        "label": "a folded projection, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/placed?page=3&pageSize=2"
+      },
+      {
+        "label": "a filtered projection, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/cheap?page=1&pageSize=2"
+      },
+      {
+        "label": "a filtered projection, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/cheap?page=2&pageSize=2"
+      },
+      {
+        "label": "a filtered projection, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/cheap?page=3&pageSize=2"
+      },
+      {
+        "label": "a projection with a parameter, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/under?max=25&page=1&pageSize=2"
+      },
+      {
+        "label": "a projection with a parameter, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/under?max=25&page=2&pageSize=2"
+      },
+      {
+        "label": "a projection with a parameter, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/under?max=25&page=3&pageSize=2"
+      },
+      {
+        "label": "a joined projection, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/with-shop?page=1&pageSize=2"
+      },
+      {
+        "label": "a joined projection, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/with-shop?page=2&pageSize=2"
+      },
+      {
+        "label": "a joined projection, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/with-shop?page=3&pageSize=2"
+      },
+      {
+        "label": "a grouped projection, page 1 of two rows each",
+        "method": "GET",
+        "path": "/api/by-code?page=1&pageSize=2"
+      },
+      {
+        "label": "a grouped projection, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/by-code?page=2&pageSize=2"
+      },
+      {
+        "label": "a grouped projection, page 3 of two rows each",
+        "method": "GET",
+        "path": "/api/by-code?page=3&pageSize=2"
+      },
+      {
+        "label": "a keyed query-time projection, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/projections/order_board?page=2&pageSize=2"
+      },
+      {
+        "label": "a projection with a list parameter",
+        "method": "GET",
+        "path": "/api/projections/picked?codes=a&codes=b&page=1&pageSize=2"
+      },
+      {
+        "label": "a projection with a list parameter of one element",
+        "method": "GET",
+        "path": "/api/projections/picked?codes=a&page=1&pageSize=2"
+      },
+      {
+        "label": "the orders the scaffold lists",
+        "method": "GET",
+        "path": "/api/orders"
+      },
+      {
+        "label": "the scaffolded page of a state-stored workflow",
+        "method": "GET",
+        "path": "/api/workflows/shipping/instances"
+      },
+      {
+        "label": "the scaffolded page of an event-stored workflow",
+        "method": "GET",
+        "path": "/api/workflows/audit/instances"
+      },
+      {
+        "label": "the scaffolded page of a folded projection",
+        "method": "GET",
+        "path": "/api/projections/placements"
+      },
+      {
+        "label": "the scaffolded page of a filtered projection",
+        "method": "GET",
+        "path": "/api/projections/cheap_orders"
+      },
+      {
+        "label": "the scaffolded page of a grouped projection",
+        "method": "GET",
+        "path": "/api/projections/orders_by_code"
+      },
+      {
+        "label": "the derived read of a joined projection",
+        "method": "GET",
+        "path": "/api/projections/shop_orders"
+      },
+      {
+        "label": "the derived read of a projection with a parameter",
+        "method": "GET",
+        "path": "/api/projections/orders_under?max=25"
+      },
+      {
+        "label": "an absent order: the gate runs first",
+        "method": "GET",
+        "path": "/api/orders/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "an absent state-stored instance: the gate runs first",
+        "method": "GET",
+        "path": "/api/workflows/shipping/instances/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "an absent event-stored instance: the gate runs first",
+        "method": "GET",
+        "path": "/api/workflows/audit/instances/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "an absent row of a folded projection: the gate runs first",
+        "method": "GET",
+        "path": "/api/projections/placements/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "a count over a workflow's instances",
+        "method": "GET",
+        "path": "/api/projections/shipping_totals"
+      },
+      {
+        "label": "a handler that reads that count",
+        "method": "GET",
+        "path": "/api/shipped-worth"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

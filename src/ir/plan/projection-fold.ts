@@ -26,6 +26,8 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
+import { loweredProjectionOn } from "../types/lowered.js";
+import { isServerSourcedDefault } from "./server-default.js";
 
 /** One step of a fold, against the row (`this`). */
 export type FoldStep =
@@ -45,7 +47,7 @@ export type FoldStep =
  *  `loom.projection-key-assign` refuse those before any backend runs, so
  *  reaching one is a validator gap. */
 export function foldSteps(p: ProjectionIR, h: ProjectionOnIR): FoldStep[] {
-  return h.statements.map((st) => foldStep(st, p, h));
+  return loweredProjectionOn(h).statements.map((st) => foldStep(st, p, h));
 }
 
 /** True when fold statement `st` assigns projection `p`'s key field. */
@@ -135,6 +137,25 @@ export function foldRowSeeds(p: ProjectionIR): FoldRowSeed[] {
     if (zero) out.push({ field, kind: "zero", zero });
   }
   return out;
+}
+
+/** What a field of an event-sourced aggregate holds before any event assigns it. */
+export type FoldStart =
+  | { readonly kind: "default"; readonly expr: ExprIR }
+  | { readonly kind: "null" }
+  | { readonly kind: "zero"; readonly zero: FoldRowZero };
+
+/** The start value of field `f`: its declared default, else `null` for `T?`,
+ *  else its type's neutral zero.  A default the server reads per request
+ *  (`now()`, `currentUser.*`) is none, because a stream folds to the same state
+ *  on every load.  Undefined for a required field whose type has no zero (a
+ *  datetime, an enum, an id, a value object): its first event assigns it. */
+export function foldStart(f: FieldIR): FoldStart | undefined {
+  if (f.default && !isServerSourcedDefault(f.default)) return { kind: "default", expr: f.default };
+  if (f.type.kind === "array") return { kind: "zero", zero: "list" };
+  if (f.optional || f.type.kind === "optional") return { kind: "null" };
+  const zero = neutralZero(f.type);
+  return zero ? { kind: "zero", zero } : undefined;
 }
 
 /** The required non-key columns of `p` that have no starting value: no

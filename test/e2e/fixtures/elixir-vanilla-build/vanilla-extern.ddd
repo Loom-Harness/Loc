@@ -8,7 +8,7 @@ system ExternSys {
   subdomain Sales {
     context Sales has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: OrderStatus
         riskScore: int

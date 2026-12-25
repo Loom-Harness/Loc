@@ -217,7 +217,7 @@ export function renderPyByIdCacheModule(
           '    slots, which are class attributes and so not part of `asdict`."""',
           "    return {",
           `        **${C.asdict}(user),`,
-          '        "operating_org": getattr(user, "operating_org", ""),',
+          '        "operating_tenant": getattr(user, "operating_tenant", ""),',
           "    }",
           "",
           "",

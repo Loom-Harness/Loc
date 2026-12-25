@@ -1,0 +1,33 @@
+system D {
+  subdomain S {
+    context Sales has handlers {
+      aggregate Order has crud { code: string
+        operation place() { emit Placed { order: id }  emit Shipped { order: id } } }
+      published event Placed { order: Order id }
+      published event Shipped { order: Order id }
+      published event Lost { order: Order id }
+      channel A { carries: [Placed]  delivery: queue  retention: work }
+      channel B { carries: [Placed]  delivery: broadcast  retention: log }
+      channel C { carries: [Shipped]  delivery: queue  retention: work }
+      aggregate Spare has crud { x: int  operation lose(o: Order id) { emit Lost { order: o } } }
+    }
+    context Billing {
+      workflow Invoice { o: Sales.Order id  create(e: Sales.Placed) by e.order { o := e.order }  on(x: Sales.Lost) by x.order { o := x.order } }
+      workflow Bad { o: Sales.Order id  create(e: Sales.Shipped) { o := e.order } }
+    }
+  }
+  api X has routes(of: S)
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  storage k { type: kafka }
+  resource s1 { for: Sales, kind: state, use: pg }
+  resource s2 { for: Billing, kind: state, use: pg }
+  channelSource a { for: A, use: bus }
+  channelSource b { for: B, use: k }
+  channelSource c { for: C, use: bus }
+  deployable sales { platform: node, contexts: [Sales], dataSources: [s1], serves: X, port: 4000 }
+  deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
+  deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
+}
+
+language Domain { term Order { plural: Orders } term Spare { plural: Spares } term Invoice { plural: Invoices } term Bad { plural: Bads } }

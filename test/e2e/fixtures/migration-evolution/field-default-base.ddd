@@ -13,7 +13,7 @@
 system OrderDefaults {
   subdomain Ordering {
     context Ord has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         note: string
       }
     }

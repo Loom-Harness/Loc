@@ -1,7 +1,8 @@
 
 system St {
   subdomain S { context C {
-    aggregate Item { name: string }
+    aggregate Item is optimisticallyConcurrent { name: string }
+    response ItemResponse { name: string, rowVersion: int }
   } }
   ui App {
     store Prefs persist: local {

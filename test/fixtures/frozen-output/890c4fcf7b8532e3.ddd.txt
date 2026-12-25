@@ -2,7 +2,7 @@
 system KwSys {
   subdomain Words {
     context Hostile has handlers {
-      aggregate Kw has crud {
+      aggregate Kw is optimisticallyConcurrent, has crud {
         after: int
         end: int
         fn: string
@@ -49,21 +49,21 @@ system KwSys {
           let do = fn
           let rows = Kw.all(EndsAt(end), page: { offset: 0, limit: 10 })
           for catch in rows {
-            send CreateKwCommand { after: catch.after, end: end, fn: do, do: do, quote: receive }
+            send CreateKw { after: catch.after, end: end, fn: do, do: do, quote: receive }
           }
-          let k: Kw id = send CreateKwCommand { after: 1, end: end, fn: do, do: do, quote: fn }
-          send MoveKwCommand { id: k, after: 1, end: end, fn: fn, do: do, quote: receive }
+          let k: Kw id = send CreateKw { after: 1, end: end, fn: do, do: do, quote: fn }
+          send MoveKw { id: k, after: 1, end: end, fn: fn, do: do, quote: receive }
         }
       }
     }
     context Caller has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
       }
       workflow ping {
         create(quote: string, kw: string) {
           let moved = kws.moveKw(kw, 1, 2, quote, quote, quote)
-          send CreateNoteCommand { text: quote }
+          send CreateNote { text: quote }
         }
       }
     }
@@ -75,7 +75,6 @@ system KwSys {
   // Scaffold only what 'api' hosts: a page over Caller's Note would read an
   // aggregate this self-hosting deployable cannot serve (loom.ui-aggregate-unserved).
   ui WebApp has scaffold(contexts: [Hostile]) {
-    api Words: HostileApi
     store Box {
       state {
         count: int = 0
@@ -105,7 +104,7 @@ system KwSys {
     contexts: [Hostile]
     dataSources: [hostileState]
     serves: HostileApi
-    ui: WebApp { Words: api }
+    ui: WebApp
     port: 4000
   }
   deployable callerSvc {

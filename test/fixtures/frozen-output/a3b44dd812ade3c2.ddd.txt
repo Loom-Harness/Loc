@@ -30,7 +30,7 @@
 system DomainFloorMessages {
   subdomain Banking {
     context Accounts has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         balance: int
         ceiling: int
@@ -70,32 +70,6 @@ system DomainFloorMessages {
     dataSources: [accountsState]
     serves: BankingApi
     port: 4000
-  }
-
-  test e2e "a rule tripped at the domain floor answers 422 with its code in errors[]" against d {
-    let acct = api.accounts.create({ owner: "Ada", balance: 10, ceiling: 100 })
-    api.accounts.withdraw(acct, { amount: 3 })
-    api.accounts.deposit(acct, { amount: 5 })
-    let read = api.accounts.getById(acct)
-    expect(read.balance).toBe(12)
-
-    // The four domain-floor refusals — each leaves the row untouched.
-    expect(api.accounts.withdraw(acct, { amount: 50 })).toThrow(422)
-    expect(api.accounts.overdraw(acct, { amount: 50 })).toThrow(422)
-    expect(api.accounts.deposit(acct, { amount: 500 })).toThrow(422)
-    expect(api.accounts.drain(acct, { amount: 50 })).toThrow(422)
-    let after = api.accounts.getById(acct)
-    expect(after.balance).toBe(12)
-
-    // The rest of the crud surface, so every derived route has a caller.
-    api.accounts.drain(acct, { amount: 2 })
-    api.accounts.overdraw(acct, { amount: 1 })
-    let listed = api.accounts.all()
-    expect(listed.total).toBe(1)
-    api.accounts.update(acct, { owner: "Ada L.", balance: 9, ceiling: 100 })
-    expect(api.accounts.getById(acct).owner).toBe("Ada L.")
-    api.accounts.destroy(acct)
-    expect(api.accounts.getById(acct)).toThrow(404)
   }
 }
 

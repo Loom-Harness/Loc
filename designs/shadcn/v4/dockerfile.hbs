@@ -28,9 +28,9 @@ COPY --from=build /app/vite.config.ts ./vite.config.ts
 COPY --from=build /app/node_modules ./node_modules
 # Run unprivileged: the base image's `node` user (uid 1000), by number so a
 # k8s `runAsNonRoot` check can verify it.  The app tree stays root-owned and
-# read-only to it; node_modules/.vite-temp is the one directory `vite preview`
-# writes (it bundles vite.config.ts there before loading it).
-RUN mkdir -p /app/node_modules/.vite-temp && chown 1000:1000 /app/node_modules/.vite-temp
+# read-only to it, and the server writes nothing: `--configLoader native` has Node
+# load vite.config.ts itself instead of Vite bundling it to a file, so the
+# container also runs with a read-only root file system.
 USER 1000:1000
 EXPOSE 3000
-CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "3000"]
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "3000", "--configLoader", "native"]

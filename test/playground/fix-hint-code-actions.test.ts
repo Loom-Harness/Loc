@@ -30,8 +30,8 @@ const BARE = `context Sales {
  *  neither — `missingUiFix`'s multi-option path, the only `choose`-kind hint
  *  that ships today. */
 const TWO_UIS = `system Shop {
-  context Orders {
-    aggregate Order { name: string }
+  context Orders has handlers {
+    aggregate Order is optimisticallyConcurrent { name: string }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

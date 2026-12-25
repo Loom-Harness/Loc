@@ -24,7 +24,7 @@ const SEEDED = `system SeedSys {
   subdomain D {
     context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Part has crud {
+      aggregate Part is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier
@@ -111,7 +111,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
       `insert!("default", "Account", Api1.Bank.create_account(%{"owner" => "seeded-alice"}))`,
     );
     expect(seeds).not.toContain("AccountRepository.insert(");
-    // No unused repository alias for an aggregate the domain path never
+    // No unused aggregate the domain path never
     // touches through its repository (mix compile --warnings-as-errors).
     expect(seeds).not.toContain("alias Api1.Bank.AccountRepository");
   });

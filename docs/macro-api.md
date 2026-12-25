@@ -51,7 +51,7 @@ The four host kinds:
 |---|---|---|
 | `"aggregate"` | `Aggregate` | `AggregateMember[]` — properties, operations, invariants, capability declarations. |
 | `"context"` | `BoundedContext` | `ContextMember[]` — aggregates, repositories, workflows, views, capability declarations, value objects, enums. |
-| `"ui"` | `Ui` | `UiMember[]` — pages, components, menu blocks, helper imports, api parameters. |
+| `"ui"` | `Ui` | `UiMember[]` — pages, components, menu blocks, helper imports. |
 | `"api"` | `Api` | `Route[]` — `route <METHOD> <path> -> Context.Handler` / `send Context.Record` bindings, spliced into the api's `routes[]` (`routes`, `pagedRoute`). |
 
 The expander rejects a macro applied at the wrong target with a
@@ -112,7 +112,7 @@ expand({ target, args, origin, invokeMacro, warn, error, sibling, facts }):
 | `target` | The host AST node (typed against `MacroTarget`). |
 | `args` | Parsed, type-checked, default-filled argument bag. |
 | `origin` | Opaque tag attached to every synthesised member by the factories so diagnostics on synthesised code point back at the `with` call site: a check that fails inside a synthesised body is reported on the macro's name in that clause, with `(in code synthesised by '<macro>')` appended to its message. |
-| `invokeMacro(name, { target, args? })` | Programmatic invocation of another registered macro.  Used by composer macros (`scaffoldContext` calls `scaffoldAggregate`; `softDeleteByDefault` calls `softDelete` per aggregate).  The returned nodes are tagged with the passed target, not the caller's host — splice-time descendant checks reject inside-out invocation (an aggregate macro can't call a context macro). |
+| `invokeMacro(name, { target, args? })` | Programmatic invocation of another registered macro.  Used by composer macros (`scaffoldContext` calls `scaffoldAggregate`; a context `softDelete` calls `softDelete` per aggregate).  The returned nodes are tagged with the passed target, not the caller's host — splice-time descendant checks reject inside-out invocation (an aggregate macro can't call a context macro). |
 | `warn(code, message)` / `error(code, message)` | Report a `loom.*` warning or error against the `with` call.  The code needs a catalog entry like any other. |
 | `sibling(node)` | Mark `node` as a declaration emitted **beside** the host: the expander splices it into the host aggregate's context and expands its own `with` clause once.  See [Sibling emission](#sibling-emission). |
 | `facts` | Workspace facts read off the model's written declarations: `tenancyRegistry` (the `tenancy using <Registry>` name) and `userIdType` (the `user { id: <T> }` type). |
@@ -199,7 +199,7 @@ Used by the context- and api-target scaffold macros.
 | Helper | Returns |
 |---|---|
 | `targetFields(agg)` | Plain `Property[]` on the aggregate (excludes containments, derived, operations, entity parts, tests). |
-| `writableUpdateFields(agg)` | Subset of `targetFields` suitable for `update(...)` operation parameters — applies the access-modifier matrix (excludes `immutable` / `managed` / `token` / `internal`; keeps `secret`).  See [`language.md`](language.md#field-access-modifiers). |
+| `writableUpdateFields(agg)` | Subset of `targetFields` suitable for `update(...)` operation parameters — applies the access-modifier matrix (excludes `immutable` / `managed` / `token` / `internal`; keeps `secret`).  See [domain modeling § Access modifiers](language-reference/03-domain-modeling.md#access-modifiers). |
 | `writableCreateFields(agg)` | Subset suitable for `create(...)` — keeps `immutable`, excludes `managed` / `token` / `internal`. |
 | `createInputProperties(agg)` | The properties a create's input record carries (narrowed the way the IR narrows a declared factory). |
 | `entityPartNames(agg)` / `containmentOf(member, partNames)` | The aggregate's entity-part names / the containment a member declares. |
@@ -252,9 +252,9 @@ export default defineMacro({
 ```
 ```ddd
 context C {
-  aggregate Doc has noted { title: string }
+  aggregate Doc is optimisticallyConcurrent, has noted { title: string }
   // unfolds to, beside Doc:
-  aggregate DocNote { text: string }
+  aggregate DocNote is optimisticallyConcurrent { text: string }
 }
 ```
 
@@ -272,7 +272,7 @@ Composer macros call leaf macros via `invokeMacro`.  The rule is
 **outside-in only**:
 
 - A `context` macro can call an `aggregate` macro against each
-  child aggregate (`softDeleteByDefault` calls `softDelete`
+  child aggregate (a context `softDelete` calls `softDelete`
   per aggregate).
 - A `ui` macro can call other `ui` macros (`scaffold` calls
   `scaffoldSubdomain`).
@@ -280,7 +280,7 @@ Composer macros call leaf macros via `invokeMacro`.  The rule is
   expander's splice-time descendant check rejects it.
 
 The factories tag each returned node with the **invocation's** target,
-not the caller's.  So when `softDeleteByDefault` runs at context
+not the caller's.  So when a context `softDelete` runs at context
 scope and calls `softDelete` against a child aggregate, the
 returned `AggregateMember[]` is spliced into that aggregate, not the
 context.
@@ -314,7 +314,7 @@ export default defineMacro({
 Usage:
 
 ```ddd
-aggregate Order has tagged {
+aggregate Order is optimisticallyConcurrent, has tagged {
   total: int
 }
 ```
@@ -322,7 +322,7 @@ aggregate Order has tagged {
 …lowers to:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   total: int
   tag: string                          // <- spliced by `tagged`
 }

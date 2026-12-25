@@ -12,6 +12,17 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["route"] as const;
 
 export const messages = {
+  "loom.route-operation-duplicate": (p: {
+    name: unknown;
+    first: unknown;
+    second: unknown;
+    handler: unknown;
+    operationId: unknown;
+  }) =>
+    `Deployable '${p.name}' serves routes '${p.first}' and '${p.second}', which both reach ` +
+    `'${p.handler}', so its OpenAPI document would publish operationId '${p.operationId}' twice.  ` +
+    `An operation is named by the handler its route reaches: keep one of the routes, or give the ` +
+    `second its own handler.`,
   "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
     `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
     'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',
@@ -52,7 +63,7 @@ export const messages = {
     field: unknown;
     header: unknown;
   }) =>
-    `route '${p.label}' binds '${p.field}' to header "${p.header}", which the runtime reads or writes itself (credentials, the org switch, request dedupe, tracing, framing). Bind the field to a header of its own, or drop the binding.`,
+    `route '${p.label}' binds '${p.field}' to header "${p.header}", which the runtime reads or writes itself (credentials, the tenant switch, request dedupe, tracing, framing). Bind the field to a header of its own, or drop the binding.`,
   "loom.route-send-binding#wire-twice": (p: { label: unknown; where: unknown }) =>
     `route '${p.label}' binds ${p.where} to more than one field. Each request part binds one field.`,
   "loom.route-send-binding#path-missing": (p: { label: unknown; field: unknown; wire: unknown }) =>
@@ -107,7 +118,7 @@ export const messages = {
     record: unknown;
     variant: unknown;
   }) =>
-    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', whose variant '${p.variant}' cannot be read from a request body.  A union a route takes holds records, value objects and scalars: replace an aggregate with its '<Aggregate> id', list a nested union's variants in this one, and wrap a list of records in a record of its own.`,
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', whose variant '${p.variant}' cannot be read from a request body.  A union a route takes holds records, value objects and scalars: replace an aggregate with its '<Aggregate> id', list a nested union's variants in this one, and take a list of value objects instead of a list of records.`,
   "loom.route-param-undecodable#nested": (p: {
     label: unknown;
     handler: unknown;

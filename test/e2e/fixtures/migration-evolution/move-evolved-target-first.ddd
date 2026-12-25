@@ -6,7 +6,7 @@
 system MoveEvo {
   subdomain Archive {
     context B {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -17,11 +17,15 @@ system MoveEvo {
         operation charge(amount: int) { emit Charged { ledgerId: id, amount: amount } }
         apply(e: Charged) { balance := balance + e.amount }
       }
+      response NoteResponse { text: string, rowVersion: int, lines: LineResponse[] }
+      response LineResponse { sku: string }
+      response LedgerResponse { balance: int }
+      command CreateNote { text: string }
     }
   }
   subdomain Notes {
     context A has handlers {
-      aggregate Keep has crud { name: string }
+      aggregate Keep is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api NotesApi has routes(of: Notes)

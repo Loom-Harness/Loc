@@ -52,9 +52,9 @@ describe("json emission — IR + wire shape", () => {
 });
 
 describe("json emission — Hono Zod schema", () => {
-  it("zodFor(json) → 'z.unknown()' (opaque, no coercion)", async () => {
+  it("zodFor(json) → opaque, no coercion, and required", async () => {
     const { zodFor } = await import("../../src/platform/hono/shared/routes-builder.js");
-    expect(zodFor({ kind: "primitive", name: "json" })).toBe("z.unknown()");
+    expect(zodFor({ kind: "primitive", name: "json" })).toBe("z.unknown().nonoptional()");
   });
 });
 

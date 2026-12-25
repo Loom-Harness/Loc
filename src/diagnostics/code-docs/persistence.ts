@@ -13,6 +13,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.repo-sort-placement": "10-repositories-and-queries.md#sorting-an-all-over-a-criterion",
   "loom.repo-unknown-call": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.repo-unknown-read": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
+  "loom.history-read-unpaged": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.history-read-placement": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.history-not-audited": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.repo-key-not-unique": "10-repositories-and-queries.md#natural-key-reads--getby--findby",
@@ -35,7 +36,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.retrieval-where-not-queryable": "10-repositories-and-queries.md#the-queryable-subset",
 
   // --- docs-root-relative (no language-reference chapter covers migrations) ---
-  "loom.unique-ignoring-invalid": "../tenancy.md#unique-keys-are-per-org",
+  "loom.unique-ignoring-invalid": "../tenancy.md#unique-keys-are-per-tenant",
   "loom.unique-tpc-not-hierarchy-wide":
     "../inheritance.md#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide",
   "loom.repository-base-read": "10-repositories-and-queries.md#the-repository-verbs",

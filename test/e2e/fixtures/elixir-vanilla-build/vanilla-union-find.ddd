@@ -6,7 +6,7 @@ system Catalog {
   subdomain Core {
     context Shop has handlers {
       error NotFound { resource: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
       }
       criterion OrdersLocate(ref: string) of Order = this.customerId == ref

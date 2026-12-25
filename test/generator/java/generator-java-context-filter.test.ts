@@ -21,7 +21,7 @@ system CF {
   user { id: string  name: string }
   subdomain D {
     context Docs has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         owner: string
         filter this.owner == currentUser.name
       }

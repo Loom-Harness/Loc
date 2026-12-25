@@ -70,11 +70,6 @@ export interface DataSourceIR extends Sourced {
   apiName?: string;
   schema?: string;
   tablePrefix?: string;
-  keyPrefix?: string;
-  /** Cache TTL in seconds (the source's duration literal, converted).
-   *  Validator requires storage type to be cache-capable (e.g. redis) when
-   *  this is set. */
-  ttl?: number;
   isolationLevel?: "readUncommitted" | "readCommitted" | "repeatableRead" | "serializable";
   /** Set only when the resource declares `readonly:` — absence is "not
    *  declared", which the target-capability check tells apart from a
@@ -209,7 +204,7 @@ export interface DeployableIR extends Sourced {
    *  side is derived from the hosted contexts).  Empty ⇒ the channel's
    *  events reach this deployable only via in-process dispatch. */
   channelSourceNames: string[];
-  /** How a request names its org (`tenant:`): a claim of the `user { }` block,
+  /** How a request names its tenant (`tenant:`): a claim of the `user { }` block,
    *  a request header or a path parameter.  Absent when the deployable
    *  declares no `tenant:` (the plan fact `tenantSourceOf` then falls back to
    *  the system's tenancy claim). */
@@ -292,13 +287,6 @@ export interface DeployableIR extends Sourced {
    *  for frontend deployables and for backends that haven't yet
    *  migrated to the explicit composition syntax. */
   serves: string[];
-  /** UI api parameter bindings for frontend
-   *  deployables.  Each entry binds a UI parameter (declared as
-   *  `api <Name>: <Api>` in the ui block) to the backend
-   *  deployable that supplies it (which must `serves:` the
-   *  param's contract).  Empty for backend deployables and for
-   *  frontends whose UI declares no api parameters. */
-  uiBindings: UiParamBindingIR[];
   /** Optional favicon path — relative to the source `.ddd` file.
    *  Carried verbatim through lowering; the React generator
    *  resolves the path, copies the referenced file into
@@ -328,14 +316,4 @@ export interface GatheredPartIR {
   deployable: string;
   /** The base path it is served under (`/`, `/ops`). */
   path: string;
-}
-
-/** A single UI-parameter binding on a frontend deployable.
- *  Maps the UI parameter's local name to the backend deployable
- *  that fills it. */
-export interface UiParamBindingIR {
-  /** Local UI parameter name (matches `api <name>: <Api>` in the ui block). */
-  paramName: string;
-  /** Name of the backend deployable that supplies the param's contract. */
-  sourceDeployableName: string;
 }

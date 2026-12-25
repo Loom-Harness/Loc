@@ -1,0 +1,103 @@
+// A reference checked through its target's repository (`ref-in-process-target`)
+// is checked only when the save changes it.  A clerk reads no account and no
+// location, still edits an order that names them, and may not point it at
+// another one: `Acct` is a document behind a read gate in another context,
+// `Loc` a document behind a row rule in the order's own.
+system RefInProcessHeld {
+  roles { manager clerk }
+  user { id: string  tenantId: string  role: string }
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Prod has handlers {
+      aggregate Acct is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      policy { read Acct requires currentUser.role == manager }
+    }
+    context Sales has handlers {
+      aggregate Loc is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
+        acct: Prod.Acct id
+        loc: Loc id?
+        note: string?
+        create(acct: Prod.Acct id, loc: Loc id?) {
+          acct := acct
+          loc := loc
+        }
+        operation annotate(text: string) { note := text }
+        operation rebill(to: Prod.Acct id) { acct := to }
+        operation relocate(to: Loc id) { loc := to }
+      }
+      policy { allow local on Loc when currentUser.role == manager }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource prodState { for: Prod, kind: state, use: primary, shape: { Acct: document } }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Loc: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Prod, Sales]
+    dataSources: [directoryState, prodState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "an order keeps the references its editor cannot read" against d {
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
+    in { tenant: acme }
+    let acct = ShopApi.createAcct(name: "main")
+    let other = ShopApi.createAcct(name: "other")
+    let loc = ShopApi.createLoc(name: "north")
+    let south = ShopApi.createLoc(name: "south")
+    let order = ShopApi.createOrder(acct: acct.id, loc: loc.id)
+
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    in { tenant: acme }
+    expect(ShopApi.getAcctById(id: acct.id)).toThrow(403)
+    expect(ShopApi.listAccts()).toThrow(403)
+    expect(ShopApi.getLocById(id: loc.id)).toThrow(404)
+    ShopApi.annotateOrder(id: order.id, text: "seen")
+    expect(ShopApi.getOrderById(id: order.id).note).toBe("seen")
+    expect(ShopApi.rebillOrder(id: order.id, to: other.id)).toThrow(422)
+    expect(ShopApi.relocateOrder(id: order.id, to: south.id)).toThrow(422)
+    expect(ShopApi.getOrderById(id: order.id).acct).toBe(acct.id)
+    expect(ShopApi.getOrderById(id: order.id).loc).toBe(loc.id)
+
+    // Another tenant reaches none of the order's operations.
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "manager" }
+    in { tenant: globex }
+    expect(ShopApi.annotateOrder(id: order.id, text: "x")).toThrow(404)
+    expect(ShopApi.rebillOrder(id: order.id, to: other.id)).toThrow(404)
+    expect(ShopApi.relocateOrder(id: order.id, to: south.id)).toThrow(404)
+    expect(ShopApi.getOrderById(id: order.id)).toThrow(404)
+    expect(ShopApi.getAcctById(id: acct.id)).toThrow(404)
+    expect(ShopApi.getLocById(id: loc.id)).toThrow(404)
+    expect(ShopApi.listOrders().items.length).toBe(0)
+    expect(ShopApi.listAccts().length).toBe(0)
+    expect(ShopApi.listLocs().length).toBe(0)
+    expect(ShopApi.listOrgs().items.length).toBe(1)
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
+    in { tenant: acme }
+    ShopApi.rebillOrder(id: order.id, to: other.id)
+    ShopApi.relocateOrder(id: order.id, to: south.id)
+    expect(ShopApi.getOrderById(id: order.id).loc).toBe(south.id)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Acct { plural: Accts }
+  term Loc { plural: Locs }
+  term Order { plural: Orders }
+}

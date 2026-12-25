@@ -14,7 +14,7 @@ system TV {
   subdomain S {
     context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         price: Cost
       }
@@ -50,8 +50,8 @@ describe("value-object migration — flatten into columns on every backend", () 
   it("the drizzle schema column names match the migration (so boot ⇄ ORM agree)", async () => {
     const files = await generate();
     const schema = findFile(files, /^h\/c\/schema\.ts$/);
-    expect(schema).toMatch(/price_amount:\s*numeric\("price_amount"\)/);
-    expect(schema).toMatch(/price_currency:\s*text\("price_currency"\)/);
+    expect(schema).toMatch(/priceAmount:\s*numeric\("price_amount"\)/);
+    expect(schema).toMatch(/priceCurrency:\s*text\("price_currency"\)/);
   });
 
   it(".NET names the EF owned-type columns to match the migration's snake columns", async () => {
@@ -74,7 +74,7 @@ describe("value-object migration — flatten into columns on every backend", () 
     expect(exs).toMatch(/add :price_currency, :text, null: false/);
     expect(exs).not.toMatch(/add :price, :map/);
     const schema = findFile(files, /p\/lib\/p\/c\/order\.ex$/);
-    expect(schema).toMatch(/field :price, Loom\.ValueObject, .*virtual: true/);
+    expect(schema).toMatch(/field :price, P\.ValueObject, .*virtual: true/);
     expect(schema).toContain("field :price_amount, :decimal");
     expect(schema).toContain("field :price_currency, :string");
   });

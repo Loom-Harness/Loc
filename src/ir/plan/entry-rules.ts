@@ -17,8 +17,8 @@
 //   - the tenancy floor — the predicate the aggregate's read scope starts
 //     from, with the registry's self-scope and how its claim binds;
 //   - the operating-scope switch — `version-rung.ts`'s sibling
-//     `orgContextDeclared`: the `x-org-context` header is part of the
-//     contract only where the model reads `organizationContext`.
+//     `tenantContextDeclared`: the `x-tenant-context` header is part of the
+//     contract only where the model reads `currentTenant`.
 //
 // A reader takes these from `entryRules` and renders them; it never reads the
 // underlying IR fields itself (`test/system/entry-rules-census.test.ts`).
@@ -30,6 +30,7 @@ import type {
   OperationIR,
   SavePreconditionIR,
   SystemIR,
+  WorkflowIR,
 } from "../types/loom-ir.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
@@ -50,12 +51,13 @@ import { type CallDoor, callGates, routedGates } from "./gate-ladder.js";
 import { declaringContext } from "./gathered-read.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
+import { type RowScopeTarget, workflowInstanceTarget } from "./route-scope.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
-import { type EntryConcurrency, entryConcurrency, orgContextDeclared } from "./version-rung.js";
+import { type EntryConcurrency, entryConcurrency, tenantContextDeclared } from "./version-rung.js";
 import { sendsIn } from "./workflow-sends.js";
 import { workflowRunsInTransaction } from "./workflow-transaction.js";
 
-export { orgContextDeclared } from "./version-rung.js";
+export { tenantContextDeclared } from "./version-rung.js";
 
 /** One rule a save checks, with the wire `code` a refusal carries when the
  *  rule is named. */
@@ -135,8 +137,8 @@ export interface EntryRules {
   readonly concurrency: EntryConcurrency;
   /** The floor of the entry's own aggregate (aggregate routes only). */
   readonly floor?: EntryFloor;
-  /** The request may carry the `x-org-context` operating-scope switch. */
-  readonly orgContext: boolean;
+  /** The request may carry the `x-tenant-context` operating-scope switch. */
+  readonly tenantContext: boolean;
   /** How the entry's writes commit:
    *  - `save` — the one row (with its admission probes) in one transaction;
    *  - `body` — the whole handler or workflow body in one transaction;
@@ -213,7 +215,7 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     ...(update ? { update } : {}),
     concurrency: entryConcurrency(entry, agg, op),
     ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
-    orgContext: entry.principal === "caller" && orgContextDeclared(sys),
+    tenantContext: entry.principal === "caller" && tenantContextDeclared(sys),
     commits: commitsOf(entry, saves.length > 0, ctx),
     emits: emitsOf(
       op,
@@ -226,6 +228,28 @@ function operationNamed(agg: AggregateIR, name: string): OperationIR | undefined
   return [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])].find(
     (o) => o.name === name,
   );
+}
+
+/** The rows `entry` writes, itself or through the commands it sends: each
+ *  aggregate's, and the instance of each workflow it starts or continues.  An
+ *  entry that writes a tenant-owned row needs a tenant to write it in. */
+export function entryWrites(entry: Entry, contexts: readonly BoundedContextIR[]): RowScopeTarget[] {
+  if (entry.kind === "gateProbe") return [];
+  const instances = reachedBodies(entry, contexts).flatMap(({ context, workflow }) =>
+    workflow?.correlationField ? [workflowInstanceTarget(context, workflow.name)] : [],
+  );
+  return [
+    ...writtenAggregates(entry, contexts).map(
+      ({ ctx, agg }): RowScopeTarget => ({
+        kind: "aggregate",
+        context: ctx.name,
+        aggregate: agg.name,
+        access: "write",
+        via: "body",
+      }),
+    ),
+    ...new Map(instances.map((t) => [JSON.stringify(t), t])).values(),
+  ];
 }
 
 /** The aggregates an entry writes, once each: a derived route's `write` row
@@ -379,15 +403,21 @@ function entryBodies(entry: Entry, contexts: readonly BoundedContextIR[]): Effec
 /** The bodies an entry runs, and those its sends reach: a workflow changes
  *  aggregates only through the commands it sends, so what the entry writes and
  *  raises is written in their handlers.  Each body comes once, with the context
- *  that declares it. */
+ *  that declares it and the workflow it is a body of, if any. */
 function reachedBodies(
   entry: Entry,
   contexts: readonly BoundedContextIR[],
-): { context: string; body: EffectBodyIR }[] {
-  const out = entryBodies(entry, contexts).map((body) => ({
-    context: entry.owner.context ?? "",
-    body,
-  }));
+): { context: string; body: EffectBodyIR; workflow?: WorkflowIR }[] {
+  const workflowIn = (ctx: BoundedContextIR | undefined, name: string | undefined) =>
+    ctx?.workflows.find((w) => w.name === name);
+  const own = workflowIn(
+    contexts.find((c) => c.name === entry.owner.context),
+    entry.owner.workflow,
+  );
+  const out: { context: string; body: EffectBodyIR; workflow?: WorkflowIR }[] = entryBodies(
+    entry,
+    contexts,
+  ).map((body) => ({ context: entry.owner.context ?? "", body, workflow: own }));
   const seen = new Set<EffectBodyIR>(out.map((r) => r.body));
   // `out` grows while it is walked: a sent handler's own sends are reached too.
   for (const { body } of out) {
@@ -395,15 +425,15 @@ function reachedBodies(
       const ctx = contexts.find((c) => c.name === send.context);
       const target = ctx && handlerFor(ctx, send.record)?.handler;
       if (!ctx || !target) continue;
+      const workflow =
+        target.form === "workflow-create" ? workflowIn(ctx, target.workflow) : undefined;
       const handler =
         target.form === "workflow-create"
-          ? ctx.workflows
-              .find((w) => w.name === target.workflow)
-              ?.creates.find((c) => (c.name ?? "create") === target.name)
+          ? workflow?.creates.find((c) => (c.name ?? "create") === target.name)
           : declaredHandler(target.name, ctx)?.handler;
       if (!handler || seen.has(handler)) continue;
       seen.add(handler);
-      out.push({ context: ctx.name, body: handler });
+      out.push({ context: ctx.name, body: handler, workflow });
     }
   }
   return out;

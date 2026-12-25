@@ -1,15 +1,57 @@
-import type { ExprIR } from "../../ir/types/loom-ir.js";
+import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { ref } from "../_imports/symbol.js";
-import { tsNamed } from "../_imports/ts.js";
-import { barrel } from "./layout.js";
-import { renderTsExpr, type TsRenderContext } from "./render-expr.js";
+import { refType, tsNamed } from "../_imports/ts.js";
+import { barrel, resourceClientModule, resourceModule } from "./layout.js";
+import { renderTsExpr, renderTsType, type TsRenderContext } from "./render-expr.js";
+
+/** The module that declares a value object or an enum. */
+export type DomainTypeHome = (type: string) => string;
+
+/** The barrel of the importing file's context, which re-exports every value
+ *  object and enum in its scope. */
+const inBarrel: DomainTypeHome = () => barrel("value-objects");
 
 /** A reference to the runtime class of a value object or the object of an
- *  enum, from the module that declares the hosted context's own. */
-export const domainTypeRef = (type: string): string => ref(tsNamed(barrel("value-objects"), type));
+ *  enum, from the module that declares it. */
+export const domainTypeRef = (type: string, home: DomainTypeHome = inBarrel): string =>
+  ref(tsNamed(home(type), type));
 
-/** `renderTsExpr` for a module whose imports are derived from use: every
- *  domain type the expression names is written as a symbol. */
+/** What `renderTsExpr` spells its domain types with, for a module that takes
+ *  them from `home`. */
+export const domainTypesFrom = (home: DomainTypeHome): Pick<TsRenderContext, "typeName"> => ({
+  typeName: (type) => domainTypeRef(type, home),
+});
+
+/** The same, taking them from the importing file's barrel. */
+export const MODULE_TYPES = domainTypesFrom(inBarrel);
+
+/** A reference to the namespace of a domain service of the hosted context. */
+const domainServiceRef = (service: string): string => ref(tsNamed(barrel("services"), service));
+
+/** What `renderTsExpr` spells the names of other modules with, for a module
+ *  whose imports are derived from use: a domain type, a domain service and a
+ *  resource client are written as symbols. */
+export const MODULE_NAMES: Pick<TsRenderContext, "typeName" | "serviceName" | "clientHelper"> = {
+  ...MODULE_TYPES,
+  serviceName: domainServiceRef,
+  clientHelper: (helper, resource) =>
+    ref(
+      tsNamed(
+        resource === undefined ? resourceModule("api-clients") : resourceClientModule(resource),
+        helper,
+      ),
+    ),
+};
+
+/** `renderTsExpr` for such a module. */
 export function renderModuleExpr(e: ExprIR, ctx: TsRenderContext = { thisName: "this" }): string {
-  return renderTsExpr(e, { typeName: domainTypeRef, ...ctx });
+  return renderTsExpr(e, { ...MODULE_NAMES, ...ctx });
+}
+
+/** `renderTsType` for such a module: a value object or an enum is a reference
+ *  in a type position. */
+export function renderModuleType(t: TypeIR, home: DomainTypeHome = inBarrel): string {
+  return renderTsType(t, (kind, name) =>
+    kind === "entity" ? name : refType(tsNamed(home(name), name)),
+  );
 }

@@ -1,0 +1,3 @@
+{
+  "test/ir/seed-lowering.test.ts#dc86dc50f2 :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"}
+}

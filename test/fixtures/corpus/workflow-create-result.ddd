@@ -19,10 +19,10 @@
 system WorkflowCreateResult {
   subdomain Banking {
     context Banking has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         owner: Customer id
         number: string
         balance: int
@@ -54,8 +54,8 @@ system WorkflowCreateResult {
       workflow transfer transactional {
         create(fromAccount: Account id, toAccount: Account id, amount: int): int {
           let source = Account.get(fromAccount)
-          send WithdrawAccountCommand { id: fromAccount, amount: amount }
-          send DepositAccountCommand { id: toAccount, amount: amount }
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
           let sourceNow = Account.get(fromAccount)
           return sourceNow.balance
         }
@@ -63,7 +63,7 @@ system WorkflowCreateResult {
 
       workflow topUp {
         create(acct: Account id, amount: int) {
-          send DepositAccountCommand { id: acct, amount: amount }
+          send DepositAccount { id: acct, amount: amount }
         }
       }
     }
@@ -84,44 +84,44 @@ system WorkflowCreateResult {
   // the account is then read back by, and `transfer` answers the balance the
   // commit left behind.
   test e2e "a workflow create answers its declared result" against d {
-    let alice = api.customers.create({ name: "Alice" })
-    let a = api.openAccount.run({ owner: alice.id, number: "A-1", opening: 100 })
-    let b = api.openAccount.run({ owner: alice.id, number: "B-1", opening: 5 })
-    let opened = api.accounts.getById(a)
+    let alice = BankApi.createCustomer(name: "Alice")
+    let a = BankApi.startOpenAccount(owner: alice.id, number: "A-1", opening: 100)
+    let b = BankApi.startOpenAccount(owner: alice.id, number: "B-1", opening: 5)
+    let opened = BankApi.getAccountById(id: a)
     expect(opened.number).toBe("A-1")
     expect(opened.balance).toBe(100)
 
-    let left = api.transfer.run({ fromAccount: a, toAccount: b, amount: 30 })
+    let left = BankApi.startTransfer(fromAccount: a, toAccount: b, amount: 30)
     expect(left).toBe(70)
-    let credited = api.accounts.getById(b)
+    let credited = BankApi.getAccountById(id: b)
     expect(credited.balance).toBe(35)
 
     // No declared result: still the 204 (the client reads an empty body).
-    api.topUp.run({ acct: b, amount: 1 })
-    let topped = api.accounts.getById(b)
+    BankApi.startTopUp(acct: b, amount: 1)
+    let topped = BankApi.getAccountById(id: b)
     expect(topped.balance).toBe(36)
 
     // A failed precondition inside the transaction answers its error, not a
     // value, and rolls the withdraw back.
-    expect(api.transfer.run({ fromAccount: a, toAccount: b, amount: 1000 })).toThrow(422)
-    let unchanged = api.accounts.getById(a)
+    expect(BankApi.startTransfer(fromAccount: a, toAccount: b, amount: 1000)).toThrow(422)
+    let unchanged = BankApi.getAccountById(id: a)
     expect(unchanged.balance).toBe(70)
 
     // The rest of the derived surface, so every route the fixture serves has a
     // caller: the account operations a workflow id feeds straight into, and
     // the customer CRUD.
-    api.accounts.deposit(b, { amount: 4 })
-    api.accounts.withdraw(b, { amount: 10 })
-    let after = api.accounts.getById(b)
+    BankApi.depositAccount(id: b, amount: 4)
+    BankApi.withdrawAccount(id: b, amount: 10)
+    let after = BankApi.getAccountById(id: b)
     expect(after.balance).toBe(30)
-    let accounts = api.accounts.all()
+    let accounts = BankApi.listAccounts()
     expect(accounts.items.length).toBe(2)
-    api.customers.update(alice, { name: "Alicia" })
-    let renamed = api.customers.getById(alice)
+    BankApi.updateCustomer(id: alice.id, name: "Alicia")
+    let renamed = BankApi.getCustomerById(id: alice.id)
     expect(renamed.name).toBe("Alicia")
-    let spare = api.customers.create({ name: "Spare" })
-    api.customers.destroy(spare)
-    let customers = api.customers.all()
+    let spare = BankApi.createCustomer(name: "Spare")
+    BankApi.destroyCustomer(id: spare.id)
+    let customers = BankApi.listCustomers()
     expect(customers.total).toBe(1)
   }
 }

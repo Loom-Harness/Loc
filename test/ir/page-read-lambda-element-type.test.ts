@@ -2,14 +2,14 @@
 // — a page-body read's lambda binding must carry the RECORD type, not the
 // `string` placeholder.
 //
-// A page-body read (`Sales.Order.byId(id)`) is headed by a ui-local
+// A page-body read (`SalesApi.Order.byId(id)`) is headed by a ui-local
 // `api <handle>: <Api>` alias, which links to nothing, so the whole chain
 // lowers to an untyped `method-call`.  The `data:` lambda therefore bound its
 // parameter at the bare-lambda `string` placeholder, every member read off it
 // typed `string` too, and `binaryResultType` selected IMPLICIT STRING
 // CONCATENATION for `o.qty + 1`:
 //
-//     Text { string(o.qty + 1) }   →   String((orderById.data.qty + String(1)))
+//     Text { string(o.qty + 1) }   →   String((order.data.qty + String(1)))
 //
 // i.e. `"51"` for qty=5 — silently wrong on the four JS frontends and a hard
 // build break on Feliz/Flutter, where `int + string` does not compile.  The
@@ -28,12 +28,13 @@
 // `expected '…qty + String(1)…' to contain '…qty + 1…'`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 /** `unpaged`: a document-shaped aggregate (`shape: { Order: document }` on its binding), whose implicit `all` is a bare
  *  array rather than the paged envelope. */
 function system(pageBody: string, unpaged = false): string {
-  return `
+  return bindUiApis(`
     system Demo {
       subdomain Sales {
         context Sales has handlers {
@@ -45,7 +46,6 @@ function system(pageBody: string, unpaged = false): string {
       }
       api SalesApi has routes(of: Sales)
       ui Web {
-        api Sales: SalesApi
         page Detail {
           route: "/o/:id"
           ${pageBody}
@@ -61,9 +61,9 @@ function system(pageBody: string, unpaged = false): string {
         serves: SalesApi
         port: 3000
       }
-      deployable webApp { platform: web design: mantine, targets: api, ui: Web { Sales: api }, port: 3001 }
+      deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
-  `;
+  `);
 }
 
 async function detailTsx(pageBody: string, unpaged = false): Promise<string> {
@@ -74,7 +74,7 @@ async function detailTsx(pageBody: string, unpaged = false): Promise<string> {
 
 const SINGLE_BODY = `
   body: QueryView {
-    of: Sales.Order.byId(id),
+    of: SalesApi.Order.byId(id),
     single: true,
     loading: Loader {},
     empty: Empty { "none" },
@@ -88,8 +88,8 @@ const SINGLE_BODY = `
 describe("page-body read lambda binding carries the record type", () => {
   it("keeps `<int member> + <int literal>` as arithmetic, not concatenation", async () => {
     const tsx = await detailTsx(SINGLE_BODY);
-    expect(tsx).toContain("String((orderById.data.qty + 1))");
-    expect(tsx).toContain("String((1 + orderById.data.qty))");
+    expect(tsx).toContain("String((order.data.qty + 1))");
+    expect(tsx).toContain("String((1 + order.data.qty))");
     // The literal is never wrapped in a stringify — that wrap IS the defect.
     expect(tsx).not.toContain("String(1)");
   });
@@ -98,14 +98,14 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(SINGLE_BODY);
     // `*` never selected concat, and a genuinely string-typed member still
     // renders as a bare read.
-    expect(tsx).toContain("String((orderById.data.qty * 2))");
-    expect(tsx).toContain("{orderById.data.label}");
+    expect(tsx).toContain("String((order.data.qty * 2))");
+    expect(tsx).toContain("{order.data.label}");
   });
 
   it("types a `string` member's concat as a concat (the rule still applies)", async () => {
     const tsx = await detailTsx(`
       body: QueryView {
-        of: Sales.Order.byId(id),
+        of: SalesApi.Order.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "none" },
@@ -113,14 +113,14 @@ describe("page-body read lambda binding carries the record type", () => {
     // `label: string` — the implicit `string + X` rule is correct here, so the
     // literal DOES get the stringify wrap.  This is what separates the fix from
     // "stop wrapping literals".
-    expect(tsx).toContain("orderById.data.label + String(1)");
+    expect(tsx).toContain("order.data.label + String(1)");
   });
 
   it("threads the element type through `For { each: rows, o => … }`", async () => {
     const tsx = await detailTsx(
       `
       body: QueryView {
-        of: Sales.Order.all,
+        of: SalesApi.Order.all,
         loading: Loader {},
         empty: Empty { "none" },
         data: rows => For { each: rows, o => Text { string(o.qty + 1) } }}`,
@@ -137,12 +137,12 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(
       `
       body: QueryView {
-        of: Sales.Order.all,
+        of: SalesApi.Order.all,
         loading: Loader {},
         empty: Empty { "none" },
         data: rows => Table { rows: rows, Column { field: "qty" } }}`,
       true,
     );
-    expect(tsx).toContain("orderAll.data");
+    expect(tsx).toContain("order.data");
   });
 });

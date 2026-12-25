@@ -26,7 +26,7 @@ export class OrderListPage {
   }
 
   async open(id: string): Promise<OrderDetailPage> {
-    await this.page.getByTestId(`orders-row-${id}-link`).click();
+    await this.row(id).locator(`a[href$="/orders/${id}"]`).first().click();
     await this.page.waitForURL(new RegExp(`/orders/${id}$`));
     return new OrderDetailPage(this.page, id);
   }
@@ -52,25 +52,25 @@ export class OrderNewPage {
   async fill(input: Partial<CreateOrderRequest>): Promise<this> {
     if (input.customerId !== undefined) {
       {
-        const __f = this.page.getByTestId("orders-new-input-customerId");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.customerId!);
+        const field = this.page.getByTestId("orders-new-input-customerId");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
       }
     }
     if (input.status !== undefined) {
       {
-        const __sel = this.page.getByTestId("orders-new-input-status");
-        await __sel.click();
-        const __listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
-        await __listbox.waitFor({ state: "visible" });
-        await __listbox.getByRole("option", { name: input.status!, exact: true }).click();
+        const select = this.page.getByTestId("orders-new-input-status");
+        await select.click();
+        const listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
+        await listbox.waitFor({ state: "visible" });
+        await listbox.getByRole("option", { name: input.status!, exact: true }).click();
       }
     }
     if (input.placedAt !== undefined) {
       {
-        const __f = this.page.getByTestId("orders-new-input-placedAt");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.placedAt!.slice(0, 16));
+        const field = this.page.getByTestId("orders-new-input-placedAt");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.placedAt!.slice(0, 16));
       }
     }
     return this;
@@ -122,16 +122,16 @@ export class OrderDetailPage {
     if (input.productId !== undefined) {
       {
         await this.page.getByTestId("orders-op-addLine-input-productId").click();
-        const __opt = this.page.getByTestId(`orders-op-addLine-input-productId-option-${input.productId!}`);
-        await __opt.waitFor({ state: "visible" });
-        await __opt.click();
+        const option = this.page.getByTestId(`orders-op-addLine-input-productId-option-${input.productId!}`);
+        await option.waitFor({ state: "visible" });
+        await option.click();
       }
     }
     if (input.qty !== undefined) {
       {
-        const __f = this.page.getByTestId("orders-op-addLine-input-qty");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(String(input.qty));
+        const field = this.page.getByTestId("orders-op-addLine-input-qty");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(String(input.qty));
       }
     }
     await this.page.getByTestId("orders-op-addLine-submit").click();
@@ -155,25 +155,25 @@ export class OrderDetailPage {
     await this.page.getByTestId("orders-op-update-form").waitFor();
     if (input.customerId !== undefined) {
       {
-        const __f = this.page.getByTestId("orders-op-update-input-customerId");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.customerId!);
+        const field = this.page.getByTestId("orders-op-update-input-customerId");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
       }
     }
     if (input.status !== undefined) {
       {
-        const __sel = this.page.getByTestId("orders-op-update-input-status");
-        await __sel.click();
-        const __listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
-        await __listbox.waitFor({ state: "visible" });
-        await __listbox.getByRole("option", { name: input.status!, exact: true }).click();
+        const select = this.page.getByTestId("orders-op-update-input-status");
+        await select.click();
+        const listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
+        await listbox.waitFor({ state: "visible" });
+        await listbox.getByRole("option", { name: input.status!, exact: true }).click();
       }
     }
     if (input.placedAt !== undefined) {
       {
-        const __f = this.page.getByTestId("orders-op-update-input-placedAt");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.placedAt!.slice(0, 16));
+        const field = this.page.getByTestId("orders-op-update-input-placedAt");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.placedAt!.slice(0, 16));
       }
     }
     await this.page.getByTestId("orders-op-update-submit").click();

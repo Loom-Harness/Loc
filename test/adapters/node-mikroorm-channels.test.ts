@@ -39,7 +39,7 @@ system M {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -79,7 +79,7 @@ system M {
   api A has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -87,7 +87,7 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      event OrderPlaced { orderRef: Order id, at: datetime }
+      published event OrderPlaced { orderRef: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }
   }
@@ -143,7 +143,7 @@ describe("MikroORM broker channels", () => {
     // `db` here is the EntityManager (mikro connection) index.ts hands to
     // bootApp, and the tee wraps the in-process dispatcher built on it.
     expect(index).toContain("const db = orm.em;");
-    expect(index).toContain("await bootApp(db);");
+    expect(index).toContain("await underBootLock(() => bootApp(db));");
     expect(boot).toContain(
       "const app = createApp(db, channelPublishTee(channelTransports, requestEvents));",
     );

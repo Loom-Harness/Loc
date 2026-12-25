@@ -16,7 +16,7 @@ system P {
   subdomain M {
     permissions { read, edit implies read, approve implies edit }
     context C {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         amt: int
         cap: int

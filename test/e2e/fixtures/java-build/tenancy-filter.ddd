@@ -15,7 +15,7 @@ system JavaTenancy {
 
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
         // Always-on row scoping by the requesting principal's tenant.

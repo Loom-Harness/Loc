@@ -54,7 +54,7 @@ system Helpdesk {
         on(t: SlaTick) {
           let due = Ticket.all(OverdueTickets(t.at))
           for ticket in due {
-            send FlagBreachedTicketCommand { id: ticket.id }
+            send FlagBreachedTicket { id: ticket.id }
           }
         }
       }
@@ -64,14 +64,14 @@ system Helpdesk {
       workflow openTicket requires currentUser.role == agent {
         ticket: Ticket id
         create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.customerId == customer {
-          let t: Ticket id = send CreateTicketCommand { number: number, subject: subject, description: description, priority: priority, customer: customer }
+          let t: Ticket id = send CreateTicket { number: number, subject: subject, description: description, priority: priority, customer: customer }
           emit TicketOpened { ticket: t, priority: priority, at: now() }
         }
       }
 
       workflow escalation {
         on(e: SlaBreached) {
-          send EscalateTicketCommand { id: e.ticket }
+          send EscalateTicket { id: e.ticket }
         }
       }
 
@@ -91,7 +91,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Customer has crud(requires: AgentOnly) {
+      aggregate Customer is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         email: string
         company: string?
@@ -100,7 +100,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent has crud(requires: AgentOnly) {
+      aggregate Agent is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         email: string
         active: bool = true
@@ -108,14 +108,14 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Category has crud(requires: AgentOnly) {
+      aggregate Category is optimisticallyConcurrent, has crud(requires: AgentOnly) {
         name: string
         derived display: string = name
         unique (name)
       }
 
       // Internal notes live outside the Ticket so a row filter can hide them.
-      aggregate InternalNote {
+      aggregate InternalNote is optimisticallyConcurrent {
         ticket: Ticket id
         body: string
         author: string managed
@@ -125,7 +125,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Ticket is auditable {
+      aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
         number: string
         subject: string
         description: string
@@ -259,7 +259,7 @@ system Helpdesk {
       // One read gate per aggregate: `mine` is agent-gated like every other Ticket
       // read. A customer's own-ticket view needs its own exposure (a queryHandler
       // with `requires currentUser.customerId != null` over a criterion).
-      policy { read Ticket requires currentUser.role == agent }
+      policy { read Ticket requires currentUser.isSystem || currentUser.role == agent }
     }
   }
 

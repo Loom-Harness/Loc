@@ -6,7 +6,7 @@
 system SendRoutes {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         carrier: string = ""
         paid: int = 0
@@ -60,31 +60,31 @@ system SendRoutes {
   }
 
   test e2e "a sent record binds its path, body and query-string fields" against d {
-    let o = api.orders.create({ code: "A-1" })
-    api.ordering.shipOrderHandler({ id: o.id, carrier: "DHL" })
-    expect(api.orders.getById(o).carrier).toBe("DHL")
-    expect(api.ordering.getOrderCarrierHandler({ id: o.id, prefix: "via " })).toBe("via DHL")
-    api.ordering.shipOrderHandler({ id: o.id, carrier: "UPS" })
-    expect(api.ordering.getOrderCarrierHandler({ id: o.id, prefix: "by " })).toBe("by UPS")
+    let o = SalesApi.createOrder(code: "A-1")
+    SalesApi.shipOrderHandler(id: o.id, carrier: "DHL")
+    expect(SalesApi.getOrderById(id: o.id).carrier).toBe("DHL")
+    expect(SalesApi.getOrderCarrierHandler(id: o.id, prefix: "via ")).toBe("via DHL")
+    SalesApi.shipOrderHandler(id: o.id, carrier: "UPS")
+    expect(SalesApi.getOrderCarrierHandler(id: o.id, prefix: "by ")).toBe("by UPS")
     // An expected failure behind a sent record: the success arm answers its
     // tagged value and persists; the error arm answers its mapped status and
     // rolls the command back.
-    let settled = api.ordering.payOrderHandler({ id: o.id, note: "a" })
+    let settled = SalesApi.payOrderHandler(id: o.id, note: "a")
     expect(settled.type).toBe("int")
     expect(settled.value).toBe(1)
-    expect(api.ordering.payOrderHandler({ id: o.id, note: "b" }).value).toBe(2)
-    expect(api.ordering.payOrderHandler({ id: o.id, note: "c" })).toThrow(409)
-    expect(api.orders.getById(o).paid).toBe(2)
-    let other = api.orders.create({ code: "B-1" })
-    expect(api.orders.settle(other).type).toBe("int")
-    api.orders.destroy(other)
+    expect(SalesApi.payOrderHandler(id: o.id, note: "b").value).toBe(2)
+    expect(SalesApi.payOrderHandler(id: o.id, note: "c")).toThrow(409)
+    expect(SalesApi.getOrderById(id: o.id).paid).toBe(2)
+    let other = SalesApi.createOrder(code: "B-1")
+    expect(SalesApi.settleOrder(id: other.id).type).toBe("int")
+    SalesApi.destroyOrder(id: other.id)
     // The derived routes the aggregate also serves agree with the sent ones.
-    api.orders.ship(o, { c: "FedEx" })
-    expect(api.ordering.getOrderCarrierHandler({ id: o.id, prefix: "now " })).toBe("now FedEx")
-    api.orders.update(o, { code: "A-2", carrier: "FedEx" })
-    expect(api.orders.all().total).toBe(1)
-    api.orders.destroy(o)
-    expect(api.orders.all().total).toBe(0)
+    SalesApi.shipOrder(id: o.id, c: "FedEx")
+    expect(SalesApi.getOrderCarrierHandler(id: o.id, prefix: "now ")).toBe("now FedEx")
+    SalesApi.updateOrder(id: o.id, code: "A-2", carrier: "FedEx")
+    expect(SalesApi.listOrders().total).toBe(1)
+    SalesApi.destroyOrder(id: o.id)
+    expect(SalesApi.listOrders().total).toBe(0)
   }
 }
 

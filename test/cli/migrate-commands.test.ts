@@ -243,7 +243,7 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
         .replace(
           "  api SalesApi has routes(of: Sales)",
           invoice
-            ? "  subdomain Billing { context Billing { aggregate Invoice has crud { total: int } } }\n  api SalesApi has routes(of: Sales)"
+            ? "  subdomain Billing { context Billing has handlers { aggregate Invoice has crud { total: int } } }\n  api SalesApi has routes(of: Sales)"
             : "  api SalesApi has routes(of: Sales)",
         )
         .replace(
@@ -326,4 +326,112 @@ describe("ddd generate system over a rewritten initial migration", () => {
     expect(runCli(["migrate", "add", "note", "app.ddd"], dir).status).toBe(0);
     expect(generate(dir).out).not.toContain("initial migration changed");
   });
+});
+
+describe("a reshape's backup table", () => {
+  const source = (shape: string, extra = ""): string => `system S {
+  subdomain Sales {
+    context Sales has handlers {
+      aggregate Cart has crud { label: string ${extra} }
+      aggregate Order has crud { code: string }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg${shape} }
+  deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
+}
+language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
+`;
+  const DOC = ", shape: { Cart: document }";
+  const BOTH = ", shape: { Cart: document, Order: document }";
+  const write = (dir: string, text: string) => fs.writeFileSync(path.join(dir, "app.ddd"), text);
+  const add = (dir: string, name: string, flag = "") =>
+    runCli(["migrate", "add", name, "app.ddd", flag], dir);
+  const held = (dir: string): string[] => {
+    const { out } = runCli(["migrate", "status", "--json", "app.ddd"], dir);
+    return JSON.parse(out.slice(out.indexOf("{"))).reshapeBackups;
+  };
+  const reshaped = (): string => {
+    const dir = project("label: string");
+    write(dir, source(""));
+    expect(add(dir, "initial").status).toBe(0);
+    write(dir, source(DOC));
+    expect(add(dir, "reshape", "--allow-destructive").status).toBe(0);
+    return dir;
+  };
+
+  it("is not a pending change, and is dropped by an acknowledged entry of its own", () => {
+    const dir = reshaped();
+    expect(held(dir)).toEqual(["sales.carts__pre_reshape"]);
+    const status = runCli(["migrate", "status", "app.ddd"], dir).out;
+    expect(status).toMatch(/context Sales\s+up to date/);
+    expect(status).toContain("Held from a reshape: sales.carts__pre_reshape");
+    runCli(["scaffold", "app.ddd", "-o", "out"], dir);
+    expect(runCli(["generate", "system", "app.ddd", "-o", "out"], dir)).toMatchObject({
+      status: 0,
+    });
+    add(dir, "nothing");
+    expect(held(dir)).toHaveLength(1);
+    expect(add(dir, "drop-backup", "--allow-destructive").status).toBe(0);
+    expect(held(dir)).toEqual([]);
+  }, 60_000);
+
+  it("survives another destructive entry, and a second reshape of its table", () => {
+    const dir = reshaped();
+    write(dir, source(BOTH));
+    expect(add(dir, "other", "--allow-destructive").status).toBe(0);
+    expect(held(dir)).toEqual(["sales.carts__pre_reshape", "sales.orders__pre_reshape"]);
+    write(dir, source(", shape: { Order: document }"));
+    expect(add(dir, "back", "--allow-destructive").status).toBe(0);
+    expect(held(dir)).toEqual([
+      "sales.carts__pre_reshape",
+      "sales.carts__pre_reshape_2",
+      "sales.orders__pre_reshape",
+    ]);
+  }, 60_000);
+
+  it("a rebase that re-records nothing does not drop it", () => {
+    const dir = project("label: string");
+    write(dir, source(""));
+    add(dir, "initial");
+    const base = path.join(dir, "migrations");
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), "loom-migrate-"));
+    tmpDirs.push(other);
+    fs.cpSync(base, path.join(other, "migrations"), { recursive: true });
+    write(dir, source(DOC));
+    write(other, source(DOC));
+    add(dir, "reshape-a", "--allow-destructive");
+    // The other branch's entry must not share this one's second.
+    execSync("sleep 1.1");
+    add(other, "reshape-b", "--allow-destructive");
+    fs.cpSync(path.join(other, "migrations"), base, { recursive: true });
+    const rebased = runCli(["migrate", "rebase", "app.ddd"], dir);
+    expect(rebased.out).toContain("nothing to re-record");
+    expect(held(dir)).toEqual(["sales.carts__pre_reshape"]);
+  }, 60_000);
+});
+
+describe("a merge that drops what the other branch recorded", () => {
+  it("is refused with the command that accepts it, and recorded by that command", () => {
+    const main = project("label: string");
+    expect(runCli(["migrate", "add", "initial", "app.ddd"], main).status).toBe(0);
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), "loom-migrate-"));
+    tmpDirs.push(other);
+    fs.cpSync(main, other, { recursive: true });
+    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string  a: string?"));
+    runCli(["migrate", "add", "from-a", "app.ddd"], main);
+    fs.writeFileSync(path.join(other, "app.ddd"), model("label: string  b: int?"));
+    runCli(["migrate", "add", "from-b", "app.ddd"], other);
+    fs.cpSync(path.join(other, "migrations"), path.join(main, "migrations"), { recursive: true });
+    fs.writeFileSync(path.join(main, "app.ddd"), model("label: string"));
+    const refused = runCli(["migrate", "rebase", "app.ddd"], main);
+    expect(refused.status).toBe(1);
+    expect(refused.out).toContain("ddd migrate rebase app.ddd --allow-destructive");
+    const accepted = runCli(["migrate", "rebase", "app.ddd", "--allow-destructive"], main);
+    expect(accepted.status, accepted.out).toBe(0);
+    expect(runCli(["migrate", "status", "app.ddd"], main).out).toMatch(
+      /context Sales\s+up to date/,
+    );
+  }, 120_000);
 });

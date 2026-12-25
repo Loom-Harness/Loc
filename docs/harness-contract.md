@@ -1,6 +1,6 @@
 # Harness contract — what the conformance gate needs from your server
 
-**Version 3.** A config may name version 1, 2 or 3: the later versions only add optional entries (`H6-clock` in 2, `H7-delivery` in 3). The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
+**Version 4.** A config may name version 1, 2, 3 or 4: the later versions only add optional entries (`H6-clock` in 2, `H7-delivery` in 3, `H8-member` in 4). The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
 
 The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against a Loom model. What the server must answer is already in the model's contract: the reference OpenAPI document `contracts/<deployable>.openapi.json`, whose `x-rules` state the rules each operation checks. This page lists the little more the gate needs to drive the server. It names nothing of Loom's runtime: no environment variable, no header of Loom's own, no database, no migration runner. A server in any stack meets it with an ordinary OIDC verifier.
 
@@ -15,6 +15,7 @@ The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) j
 | `H5-reset` | optional | Serve `POST <baseUrl>/__test/reset` with `x-test-reset-token: <token>`, returning to the just-deployed state (2xx; 403 on a wrong token), only when the operator enables it. | Not needed by the probes, which write under tenant claims nobody else uses. A reset keeps rows of earlier runs from piling up in aggregates every tenant shares (shared data, the tenant registry). With `reset.token` in the config the gate calls it once before the run. |
 | `H6-clock` | optional | Serve `POST <baseUrl>/__test/clock` with `x-test-reset-token: <token>`: `{ "ms": n }` moves the server's clock forward and answers once what came due has run (each timer whose boundary fell inside fires once); `{ "reset": true }` puts it back on the wall clock. Token expiry stays on the wall clock. Only when the operator enables it. | Needed only by a model whose `test e2e` suite writes `advance`; the probes never move time. |
 | `H7-delivery` | optional | With `x-test-reset-token: <token>`: `POST <baseUrl>/__test/settle` answers `{ "settled", "parked": [{ "type", "destination", "error" }] }` once no listener is still owed a delivery, listing what parked since the last answer (`{ "forget": true }` forgets it); `POST <baseUrl>/__test/fail-send` makes the workflow sends named in `{ "records" }` fail until `{ "clear": true }`. Only when the operator enables it. | Needed only by a model whose `test e2e` suite writes `settle`, `toPark` or `fail send`; the probes use neither. |
+| `H8-member` | optional | Serve `POST <baseUrl>/__test/member` with `x-test-reset-token: <token>`: the body `{ "user", "tenant", "role", "email" }` (`email` may be null) gives that person one active membership in that tenant with that role, replacing the role of the one they hold. Only when the operator enables it. | Needed only by a model that binds a membership and whose `test e2e` suite names a role (`as { role: … }`); the probes seat their members through the model's own invite. |
 
 ## What the gate does not need
 
@@ -44,23 +45,29 @@ Tenants and roles are claim values the gate chooses: two tenant values per run t
 
 `ddd conform <file> --config harness.json --suite <dir>` also runs the model's backend `test e2e` suite (a skeleton bundle's `tests/e2e`) against the server. A block's `as { role: "clerk" }` clause is a literal claim set, so the gate knows every distinct principal before the run. It mints one token per principal from the same issuer, in the form above: the claims the clause names, over the identity a block with no clause runs as (every other `user` field at its test value: the `permissions` claim holds every permission the model declares, a string claim carries its own name). The suite finds its block's token by the clause's claims as JSON, keys in code-unit order, in `E2E_PRINCIPAL_TOKENS` (a JSON map from that string to a token); a block with no clause sends `E2E_BEARER_TOKEN`. A block whose principal has no token fails with a message naming the claims. The report lists every principal minted and the claims its token carries, and the suite's failures fail the gate. A server needs nothing more for this: the tokens are the ones it already verifies.
 
-### Members of an org
+### Members of a tenant
 
-Where the tenancy binds a membership (`membership using …`), `currentUser.role` is not a claim: it is the role of the caller's membership row in the org, and a caller with none is refused. The gate seats its callers through the model's own routes, so the server needs nothing beyond them:
+Where the tenancy binds a membership (`membership using …`), `currentUser.role` is not a claim: it is the role of the caller's membership row in the tenant, and a caller with none is refused. The gate seats its callers through the model's own routes, so the server needs nothing beyond them:
 
-1. A caller the registry's create admits founds the org, naming a mock e-mail as `owner`.
+1. A caller the registry's create admits founds the tenant, naming a mock e-mail as `owner`.
 2. The founder signs in with that e-mail, verified, and invites each caller by e-mail with a role.
 3. The invitee's first request carries the same e-mail, verified, which binds the invite; the gate then checks that it bound (the caller's own-memberships feed).
 
 The tokens of steps 2 and 3 carry `email` and `emailVerified` under their claim names (`H3`). The gate sends an invite again for a few seconds while it answers 403, for a server that writes the founder's invite after answering the create.
 
-A model that gives no way in (a membership without `founderRole:`, a registry whose create takes no `owner`, no membership create) has its member checks reported as not probed, with the reason. A deployable that names the org per request (`tenant: header` or `tenant: path`) reports them as not probed too.
+A model that gives no way in (a membership without `founderRole:`, a registry whose create takes no `owner`, no membership create) has its member checks reported as not probed, with the reason. A deployable that names the tenant per request (`tenant: header` or `tenant: path`) reports them as not probed too.
+
+## Hand-written fakes
+
+A model's port is served by a hand-written adapter, and under test that adapter talks to a fake provider. The gate and a `test e2e` block have no control channel to the fake and no switch that swaps adapters: the fake is reached through the environment (the base URL of the storage the port's adapter uses points at it, and the adapter's settings are environment variables), and a test drives it only through the application's own operations.
+
+So a fake answers deterministically: it numbers its results in call order (`ch_1`, `ch_2`), and an effect retried with the same idempotency key answers the first number again. A test asserts those numbers on the values the application stored.
 
 ## The harness config
 
 ```json
 {
-  "harnessContract": 3,
+  "harnessContract": 4,
   "baseUrl": "http://127.0.0.1:4000",
   "issuer": { "port": 9400, "clientId": "loom-conformance" },
   "reset": { "token": "a-secret" },

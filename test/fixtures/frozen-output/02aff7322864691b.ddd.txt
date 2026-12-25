@@ -1,7 +1,7 @@
 
 system Ship {
   subdomain F { context Fulfillment has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed" }
     }

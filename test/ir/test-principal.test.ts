@@ -6,6 +6,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 // ---------------------------------------------------------------------------
 // The `as { … }` test principal (#3759 / #3469): a context integration `test`
@@ -21,7 +22,8 @@ const principalSys = (opts: {
   ctxTest?: string;
   e2e?: string;
   extra?: string;
-}): string => `
+}): string =>
+  bindUiApis(`
 system P {
 ${opts.user ?? "  user { id: guid  role: string  tags: string[]  level: int  nick: string?  org: Org id }"}
 ${opts.extra ?? ""}
@@ -37,7 +39,7 @@ ${opts.ctxTest ?? ""}
 ${opts.e2e ?? ""}
 }
 language Domain { term Org { plural: Orgs } term Note { plural: Notes } }
-`;
+`);
 
 async function codesOf(src: string): Promise<string[]> {
   const r = await validate(src);
@@ -58,9 +60,9 @@ const VALID = principalSys({
       expect(r).toBeNull()
     }`,
   e2e: `  test e2e "second principal" against d as { role: "agent" } {
-    let n = api.notes.create({ text: "a" })
+    let n = A.createNote(text: "a")
     as { role: "viewer", tags: [], nick: "bob" }
-    let r = api.notes.getById(n)
+    let r = A.getNoteById(id: n.id)
     expect(r.text).toBe("a")
   }`,
 });
@@ -179,23 +181,22 @@ describe("test principal: negative gates", () => {
     [
       "loom.e2e-principal-claim-not-carried",
       principalSys({
-        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = api.notes.create({ text: "a" }) }`,
+        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = A.createNote(text: "a") }`,
       }),
     ],
     [
       "loom.e2e-principal-claim-not-carried",
       principalSys({
-        e2e: `  test e2e "e" against d { let n = api.notes.create({ text: "a" })  as { org: "00000000-0000-0000-0000-000000000001" } }`,
+        e2e: `  test e2e "e" against d { let n = A.createNote(text: "a")  as { org: "00000000-0000-0000-0000-000000000001" } }`,
       }),
     ],
     [
       "loom.e2e-principal-ui",
       principalSys({
         extra: `  ui WebApp {
-    api Core: A
     page Home { route: "/"  body: Stack { } }
   }`,
-        e2e: `  deployable web { platform: web design: mantine targets: d ui: WebApp { Core: d } port: 3001 }
+        e2e: `  deployable web { platform: web design: mantine targets: d ui: WebApp { A: d } port: 3001 }
   test e2e "e" against web as { role: "agent" } { expect(1).toBe(1) }`,
       }),
     ],

@@ -27,7 +27,7 @@ describe("sensitivity — printer round-trip", () => {
   it("single tag survives parse → print → parse", () => {
     const src = `context T {
   aggregate A {
-    payload: string sensitive(pii)
+    payload: string sensitive(pii) of this
   }
 }`;
     const orig = parseRawResult(src);
@@ -37,7 +37,7 @@ describe("sensitivity — printer round-trip", () => {
     const ctx = (orig.value as Model).members[0]!;
     const printed = printStructural(ctx);
     expect(printed, `printed source should contain the clause`).toContain(
-      "payload: string sensitive(pii)",
+      "payload: string sensitive(pii) of this",
     );
 
     const cst = ctx.$cstNode!;
@@ -50,7 +50,7 @@ describe("sensitivity — printer round-trip", () => {
   it("multiple tags survive parse → print → parse", () => {
     const src = `context T {
   aggregate A {
-    payload: string sensitive(pii, phi, regulated)
+    payload: string sensitive(pii, phi, regulated) of this
   }
 }`;
     const orig = parseRawResult(src);
@@ -59,7 +59,7 @@ describe("sensitivity — printer round-trip", () => {
 
     const ctx = (orig.value as Model).members[0]!;
     const printed = printStructural(ctx);
-    expect(printed).toContain("payload: string sensitive(pii, phi, regulated)");
+    expect(printed).toContain("payload: string sensitive(pii, phi, regulated) of this");
 
     const cst = ctx.$cstNode!;
     const text = src.slice(0, cst.offset) + printed + src.slice(cst.end);
@@ -75,14 +75,14 @@ describe("sensitivity — printer round-trip", () => {
     // and is no longer a Property modifier.)
     const src = `context T {
   aggregate A {
-    label: string provenanced sensitive(pii) immutable
+    label: string provenanced sensitive(pii) of this immutable
   }
 }`;
     const orig = parseRawResult(src);
     expect(orig.parserErrors).toEqual([]);
     const ctx = (orig.value as Model).members[0]!;
     const printed = printStructural(ctx);
-    expect(printed).toContain("label: string provenanced sensitive(pii) immutable");
+    expect(printed).toContain("label: string provenanced sensitive(pii) of this immutable");
 
     const cst = ctx.$cstNode!;
     const text = src.slice(0, cst.offset) + printed + src.slice(cst.end);

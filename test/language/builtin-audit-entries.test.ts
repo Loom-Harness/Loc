@@ -134,7 +134,7 @@ describe("built-in AuditEntry", () => {
     const files = await generateSystemFiles(system());
     const schema = nodeFile(files, "d/db/schema.ts") ?? "";
     const table =
-      /export const auditEntries = \w+Schema\.table\("audit_entries", \{([\s\S]*?)\n\}\);/.exec(
+      /export const auditEntries = \w+Schema\.table\("audit_entries", \{([\s\S]*?)\n\}(?:\)|, \(table\) => )/.exec(
         schema,
       );
     expect(table, "audit_entries table in the drizzle schema").not.toBeNull();

@@ -37,7 +37,7 @@ system NodeDebugDemo {
         currency: string
       }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerName: string
         total: Cost
         operation confirm() {
@@ -48,12 +48,12 @@ system NodeDebugDemo {
   }
   subdomain Finance {
     context Billing has handlers {
-      aggregate Invoice { code: string }
+      aggregate Invoice is optimisticallyConcurrent { code: string }
     }
   }
   subdomain Logistics {
     context Shipping has handlers {
-      aggregate Parcel { code: string }
+      aggregate Parcel is optimisticallyConcurrent { code: string }
     }
   }
 
@@ -187,7 +187,7 @@ describe("Node debug wiring (--sourcemap only)", () => {
 system PythonOnlyDemo {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { customerName: string }
+      aggregate Order is optimisticallyConcurrent { customerName: string }
     }
   }
   storage primary { type: postgres }

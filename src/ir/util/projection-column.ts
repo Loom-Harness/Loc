@@ -49,7 +49,7 @@
 // ---------------------------------------------------------------------------
 
 import { moneyAggregateAdvice } from "../../util/money-algebra.js";
-import { snake } from "../../util/naming.js";
+import { nestedKey, snake } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import type {
   AggregateIR,
@@ -80,10 +80,10 @@ export type ProjectionColumnResolution =
   /** `reason` is the "…, which …" tail of `loom.projection-columnless-source`. */
   | { ok: false; reason: string };
 
-/** `amount_amount` — the FLATTENED column key, joining the DECLARED hop names.
- *  The drizzle schema key (`${f.name}_${voField.name}`, emit/schema.ts). */
+/** `amountAmount` — the FLATTENED column key, joining the DECLARED hop names:
+ *  the drizzle schema key (`nestedKey`, emit/schema.ts). */
 export function flatColumnKey(col: ProjectionColumn): string {
-  return col.path.join("_");
+  return col.path.reduce(nestedKey);
 }
 
 /** `amount_amount` / `contractor_estimate_amount` — the physical SQL column,

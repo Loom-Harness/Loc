@@ -40,7 +40,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, resetDatabase, awaitOutboxDrained, settlesOutbox, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, settlesOutbox, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { writeCaseSource } from "./case-source.mjs";
 import { BEHAVIOURAL_XFAIL } from "./registers.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
@@ -53,7 +53,7 @@ import {
   fingerprintDiff,
   onNode,
   schemaFingerprint,
-  withoutNodeOnlyDelivery,
+  withoutNodeOnlyParts,
 } from "./shared-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { httpRequest, PROBE_RETURN_ENV, probeCodeFlow } from "../support/oidc-code-flow.mjs";
@@ -308,7 +308,7 @@ async function waitForReady(base, timeoutMs = 60_000) {
 
 /** The e2e-run entry (bundled by esbuild): loads the emitted api suite and
  *  dispatches each request over real HTTP at the booted Phoenix server. */
-function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, mountsFiles, dropTests = null) {
+function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, fileProbes, dropTests = null) {
   const J = JSON.stringify;
   const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
   return `
@@ -349,7 +349,7 @@ export async function run() {
   const results = await runTests(DROP_TESTS ? cases.filter((t) => !DROP_TESTS.test(t.name)) : cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)} });
+  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(fileProbes)} });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.
@@ -376,7 +376,7 @@ async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
   const ectoDatabaseUrl = ectoUrl.toString().replace(/^postgresql:/, "ecto:");
   execFileSync("mix", ["ecto.migrate"], { cwd: deplDir, stdio: "pipe", env: menv({ DATABASE_URL: ectoDatabaseUrl }) });
   const ecto = await schemaFingerprint(ectoUrl.toString());
-  const diff = fingerprintDiff(withoutNodeOnlyDelivery(await schemaFingerprint(pgUrl), ecto), ecto);
+  const diff = fingerprintDiff(withoutNodeOnlyParts(await schemaFingerprint(pgUrl), ecto), ecto);
   if (diff.length > 0) {
     throw new Error(`shared-schema: the elixir migrations create a different schema than the shared one (- shared, + ecto):\n${diff.join("\n")}`);
   }
@@ -461,8 +461,8 @@ async function runCase(c) {
     // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
     const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
     // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
-    // absent-file probe — see __frameworkProbes.
-    const mountsFiles = mountsFileRoutes(c.source);
+    // file probes — see __frameworkProbes.
+    const fileProbes = fileProbesOf(c);
     const oidcEnv =
       isOidc && oidc
         ? { OIDC_ISSUER: oidc.issuer, OIDC_CLIENT_ID: "loom-behavioural", ...PROBE_RETURN_ENV, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
@@ -627,7 +627,7 @@ async function runCase(c) {
         AUTHZ_LADDERS[c.name] ?? null,
         unauthorizedCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none", isOidc && oidc ? oidc.unauthorizedToken : null),
         otherTenantCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none"),
-        mountsFiles,
+        fileProbes,
         null,
       ),
     );
@@ -676,10 +676,16 @@ function sharedSchemaCases(cases) {
       tracked.push(c.name);
       continue;
     }
+    // Node keeps a change-audited aggregate's trail in `audit_entries`, this
+    // backend in `audit_records`: the two share no schema for it (#7821).
+    if (/\bchangeAudited\b/.test(c.source)) {
+      tracked.push(c.name);
+      continue;
+    }
     out.push(c);
   }
   process.stdout.write(
-    `shared-schema: ${out.length} case(s) run on the node schema; ${tracked.length} tracked expected failure(s) left to the main leg\n`,
+    `shared-schema: ${out.length} case(s) run on the node schema; ${tracked.length} case(s) left to the main leg (tracked expected failures, change-audited)\n`,
   );
   return out;
 }

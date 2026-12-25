@@ -29,9 +29,9 @@ import {
   defaultInitForJs,
   escapeJsFamilyText,
   hookFnName,
-  hookVarName,
   jsRichTranslateCall,
   lowerFirstName,
+  queryLocal,
   referencesIdent,
   renderJsMatch,
   renderJsNavigate,
@@ -183,21 +183,21 @@ export const svelteTarget: WalkerTarget = {
     return renderSvelteDataGridChild(spec, ctx);
   },
 
-  /** `<LoomRefLabel>` (`$lib/components/LoomRefLabel.svelte`) — the pack's
+  /** `<RefLabel>` (`$lib/components/RefLabel.svelte`) — the pack's
    *  `formatId` markup becomes its `children` snippet, i.e. the fallback.  The
-   *  page shell imports the component off this tag (the `LoomChart`
+   *  page shell imports the component off this tag (the `AppChart`
    *  discipline). */
   renderRefLabelWrap(spec) {
     return {
-      open: `<LoomRefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
-      close: "</LoomRefLabel>",
+      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
+      close: "</RefLabel>",
     };
   },
 
   // --- API binding seam ---------------------------------------------------
 
   /** Identical naming to the TSX target — the svelte api modules
-   *  export the same `useAll<Plural>` / `useCreate<Single>`
+   *  export the same `use<Plural>List` / `useCreate<Single>`
    *  factories (svelte-query v6's createQuery returns a
    *  reactive object with the React-Query property surface), so the
    *  page-level wiring is name-compatible.  Only the import root
@@ -209,7 +209,7 @@ export const svelteTarget: WalkerTarget = {
       const isAll = detected.operation === "all";
       return {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
-        hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
+        hookName: isAll ? `use${wf}InstanceList` : `use${wf}InstanceById`,
         importFrom: "$lib/api/workflows",
         argsRendered: detected.args.map(renderArg),
       };
@@ -231,7 +231,7 @@ export const svelteTarget: WalkerTarget = {
     const aggregate = detected.aggregateName;
     const op = detected.operation;
     return {
-      varName: hookVarName(aggregate, op),
+      varName: queryLocal(aggregate, op),
       hookName: hookFnName(aggregate, op),
       importFrom: `$lib/api/${lowerFirstName(upperFirstName(aggregate))}`,
       argsRendered: detected.args.map(renderArg),
@@ -242,7 +242,7 @@ export const svelteTarget: WalkerTarget = {
    *  access (`.data`, `.mutate(args)`) comes from the surrounding IR
    *  walk. */
   renderApiCall(call: ApiCallSite, _renderedArgs: string): string {
-    return call.varName ?? hookVarName(call.aggregateName, call.operation);
+    return call.varName ?? queryLocal(call.aggregateName, call.operation);
   },
 
   /** Hoist `const <var> = use<X>(args);` lines — svelte-query
@@ -255,7 +255,7 @@ export const svelteTarget: WalkerTarget = {
     const seen = new Set<string>();
     const lines: string[] = [];
     for (const u of uses) {
-      const varName = u.varName ?? hookVarName(u.aggregateName, u.operation);
+      const varName = u.varName ?? queryLocal(u.aggregateName, u.operation);
       if (seen.has(varName)) continue;
       seen.add(varName);
       const hookName = u.hookName ?? hookFnName(u.aggregateName, u.operation);

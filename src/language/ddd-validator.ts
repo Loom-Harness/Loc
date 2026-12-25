@@ -14,6 +14,7 @@ import {
   type ValidationChecks,
 } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
+import { inLanguageOf } from "../util/naming.js";
 import { apiCoveredSubdomainName } from "./api-subdomain.js";
 import type { DddServices } from "./ddd-module.js";
 import type {
@@ -32,6 +33,7 @@ import type {
   Ui,
 } from "./generated/ast.js";
 import { isSystem, isUserBlock } from "./generated/ast.js";
+import { projectLanguage } from "./language-terms.js";
 import { checkBuiltinAggregateUses } from "./validators/builtin-aggregates.js";
 import { composedRoots } from "./validators/composition.js";
 import { checkImportPlacement, checkLanguageVersion } from "./validators/file-statements.js";
@@ -50,6 +52,7 @@ import {
   checkBytesTypes,
   checkCallableBodies,
   checkCallableSites,
+  checkCallStatements,
   checkCanExprs,
   checkChannels,
   checkComponent,
@@ -75,6 +78,8 @@ import {
   checkFrames,
   checkGenericCarriers,
   checkHandlerBodies,
+  checkHostedRecords,
+  checkHostedSubscriptionNameClashes,
   checkI18nBlock,
   checkIconOnlyButtonName,
   checkIdTargets,
@@ -86,22 +91,24 @@ import {
   checkLetRebindings,
   checkMacroExpansion,
   checkMatchExpressions,
+  checkMatcherArgTypes,
   checkMatcherArity,
   checkMatchesCalls,
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
-  checkOrgContextSurface,
+  checkObserveJoinPoints,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
   checkPortOperationKinds,
-  checkPredicateSlotArgs,
   checkPrimitiveConversions,
+  checkPrimitiveTargets,
   checkProjectSingletons,
   checkPublished,
   checkQueueStatsName,
+  checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
   checkRemovedForms,
@@ -117,14 +124,18 @@ import {
   checkSavePreconditions,
   checkSeeds,
   checkSelfType,
+  checkSensitivitySubjects,
   checkSlotMemberAccess,
   checkSlotTypePosition,
+  checkStampFields,
   checkStatementPlacement,
   checkStorageType,
   checkStoreActionCallArgs,
   checkStringPlaceholders,
+  checkSubscriptionNameClashes,
   checkTemplateHoles,
   checkTenancyDecls,
+  checkTenantContextSurface,
   checkTernaryExprs,
   checkTestBodyCallArgs,
   checkTestPlacement,
@@ -138,14 +149,19 @@ import {
   checkTransportTypePositions,
   checkTypeReferences,
   checkUi,
+  checkUiAggregateCalls,
   checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
   checkUnknownMemberAccess,
   checkUnknownNameRefs,
+  checkUnpagedTables,
   checkUseHandles,
   checkUserVisibleConcat,
   checkValueMenus,
+  checkValueObject,
+  checkValueObjectCycles,
+  checkValueSites,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -204,7 +220,6 @@ const FOLDABLE_TOP_LEVEL: ReadonlySet<string> = new Set([
   "Api",
   "Storage",
   "Resource",
-  "Layout",
   "Subdomain",
 ]);
 
@@ -274,6 +289,7 @@ export class DddValidator {
     // Test-assertion matchers (`toBe`/`toHaveText`/…) are a known builtin
     // surface — enforce their fixed argument arity.
     guard("matcher-arity", model, () => checkMatcherArity(model, accept));
+    guard("matcher-arg-types", model, () => checkMatcherArgTypes(model, accept));
     // Assertions are method-based: every `expect(...)` must end in a matcher
     // (no bare boolean); `toThrow`'s status arg is e2e-only and its KIND arg
     // (`precondition` / `invariant`) is unit-tier-only.
@@ -320,13 +336,16 @@ export class DddValidator {
     // field but whose value type mismatches (`Order.create(qty: "abc")` where
     // `qty: int`) — the factory analogue of construction-field-type.
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
-    // Per-argument TYPE checks at the predicate-bearing
-    // expression slots the statement/expression walk never reaches: find
-    // `where`/`requires`, retrieval `where`, criterion / policy-fn bodies, and
-    // operation `requires`/`when` gates.  (Predicate arity is already model-wide.)
-    guard("predicate-slot-args", model, () => checkPredicateSlotArgs(model, accept));
+    // Every value flowing into a declared slot: record entries, `send` fields,
+    // call arguments.
+    guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
+    guard("primitive-targets", model, () => checkPrimitiveTargets(model, accept));
+    guard("stamp-fields", model, () => checkStampFields(model, accept));
+    guard("value-sites", model, () => checkValueSites(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
     guard("save-preconditions", model, () => checkSavePreconditions(model, accept));
+    guard("observe-join-points", model, () => checkObserveJoinPoints(model, accept));
+    guard("sensitivity-subjects", model, () => checkSensitivitySubjects(model, accept));
     // Store-action calls (`Cart.add(42)`) in page/component/store action bodies —
     // never walked by the aggregate statement checker, so arity + arg types went
     // unchecked. Resolve `<store>.<action>` and check both invocation forms.
@@ -510,7 +529,11 @@ export class DddValidator {
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
     // `let x: T = e` — the value against the declared type.
     guard("let-annotations", model, () => checkLetAnnotations(model, accept));
+    // Every hosted aggregate has its response record written down.
+    guard("hosted-records", model, () => checkHostedRecords(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
+    // A `Table` over a paged read that shows no pager (loom.table-paged-read).
+    guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));
@@ -539,12 +562,16 @@ export class DddValidator {
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("foreign-names", model, () => checkForeignNames(model, accept));
+    guard("subscription-names", model, () => checkSubscriptionNameClashes(model, accept));
+    guard("hosted-subscription-names", model, () =>
+      checkHostedSubscriptionNameClashes(model, accept),
+    );
     // `published`: what a context opens to the others, and what it requires.
     guard("published", model, () => checkPublished(model, accept));
     guard("foreign-internal", model, () => checkForeignInternal(model, accept));
-    // `organizationContext` — the operating-scope accessor admits `.org`
+    // `currentTenant` — the operating-scope accessor admits `.tenant`
     // only, and never on a `ui` (no switch gate there).
-    guard("org-context-surface", model, () => checkOrgContextSurface(model, accept));
+    guard("current-tenant-surface", model, () => checkTenantContextSurface(model, accept));
     // Primitive conversion expressions (`string(x)`, `money(d)`):
     // restrict to the infallible (source, target) pairs.  Fallible
     // parses (`int("42")`) and narrowing (`int(longValue)`) are
@@ -577,11 +604,14 @@ export class DddValidator {
     // The repository verbs' shape rules and the retired-verb cutover
     // (D-REPO-VERBS).  See `validators/repo-verbs.ts`.
     guard("repo-verbs", model, () => checkRepoVerbs(model, accept));
+    guard("call-statements", model, () => checkCallStatements(model, accept));
+    guard("ui-aggregate-calls", model, () => checkUiAggregateCalls(model, accept));
     // The callable legality table: the grammar's callable fragments
     // accept the whole modifier/clause surface at every site, so an excluded
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an
     // unexplained parse error.  See `validators/callable-sites.ts`.
     guard("callable-sites", model, () => checkCallableSites(model, accept));
+    guard("rate-limit", model, () => checkRateLimits(model, accept));
     this.checkProject(model, accept, guard);
   }
 
@@ -596,6 +626,11 @@ export class DddValidator {
     for (const m of model.members) {
       if (m.$type === "BoundedContext") {
         guard("context", m, () => checkContext(m, accept));
+      }
+      // A value object at the model root is the one declaration `checkContext`
+      // checks that may also stand outside a context.
+      if (m.$type === "ValueObject") {
+        guard("value-object", m, () => checkValueObject(m, accept));
       }
     }
     // Bare top-level `context` keeps its legacy loose meaning and is checked
@@ -733,21 +768,8 @@ export class DddValidator {
       } else {
         apiNamesSeen.set(api.name, api);
       }
-      // `from <Subdomain>` is not part of the language: a whole-subdomain
-      // api is `has routes(of: S)`.  The keyword still parses so the
-      // refusal can name the rewrite.
-      if (api.source && mine.has(api)) {
-        accept(
-          "error",
-          diagMessage("loom.api-from-removed", {
-            name: api.name,
-            sub: api.source.$refText,
-          }),
-          { node: api, property: "source", code: "loom.api-from-removed" },
-        );
-      }
       // An api with neither a `has` macro nor a route serves nothing.
-      if (mine.has(api) && !api.source && !api.header && api.routes.length === 0) {
+      if (mine.has(api) && !api.header && api.routes.length === 0) {
         accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
           node: api,
           property: "name",
@@ -846,7 +868,8 @@ export function registerValidationChecks(services: DddServices): void {
   const registry = services.validation.ValidationRegistry;
   const validator = services.validation.DddValidator;
   const checks: ValidationChecks<DddAstType> = {
-    Model: validator.check.bind(validator),
+    Model: (model, accept) =>
+      inLanguageOf(projectLanguage(model), () => validator.check(model, accept)),
   };
   registry.register(checks, validator);
 }

@@ -2,9 +2,9 @@
       system Demo {
         subdomain M {
           context C has handlers {
-            aggregate Customer { name: string  derived display: string = name }
-            aggregate Product has crud { sku: string  derived display: string = sku }
-            aggregate Order has crud {
+            aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
+            aggregate Product is optimisticallyConcurrent, has crud { sku: string  derived display: string = sku }
+            aggregate Order is optimisticallyConcurrent, has crud {
               customerId: Customer id
               productId: Product id
               derived display: string = "ord"

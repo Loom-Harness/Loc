@@ -11,7 +11,7 @@
 system ComponentHostBindings {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         operation rename(n: string) { name := n }
       }
@@ -22,7 +22,7 @@ system ComponentHostBindings {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
+      workflow Signup { create(n: string) { send CreateCustomer { name: n } } }
     }
   }
 
@@ -33,8 +33,6 @@ system ComponentHostBindings {
   resource salesBlobs { for: Sales, kind: objectStore, use: blobs }
 
   ui Admin {
-    api S: SalesApi
-
     // Stateless, rendered twice on one page: its bindings are identical, so the
     // host emits one load and one submit clause.
     component NewCustomerCard(label: string) {
@@ -59,15 +57,17 @@ system ComponentHostBindings {
 
     // Renders a stateful component: itself inlined transitively.
     component Wrapper() {
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: QueryView {
-        of: Customer.all,
-        data: rows => Table { rows: rows }
+        of: Customer.all(pageNum, 20, sortKey, sortDir),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages }
       }
     }
 
     component Dashboard() {
       body: Stack {
-        Chart { kind: "bar", of: S.ByName, x: r => r.name, y: r => r.n },
+        Chart { kind: "bar", of: SalesApi.ByName, x: r => r.name, y: r => r.n },
         Wrapper()
       }
     }
@@ -106,7 +106,7 @@ system ComponentHostBindings {
     contexts: [Sales]
     dataSources: [salesState, salesBlobs]
     serves: SalesApi
-    ui: Admin { S: phoenixApp }
+    ui: Admin { SalesApi: phoenixApp }
     port: 4000
   }
 }

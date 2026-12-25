@@ -26,7 +26,7 @@ export class CustomerListPage {
   }
 
   async open(id: string): Promise<CustomerDetailPage> {
-    await this.page.getByTestId(`customers-row-${id}-link`).click();
+    await this.row(id).locator(`a[href$="/customers/${id}"]`).first().click();
     await this.page.waitForURL(new RegExp(`/customers/${id}$`));
     return new CustomerDetailPage(this.page, id);
   }
@@ -52,23 +52,23 @@ export class CustomerNewPage {
   async fill(input: Partial<CreateCustomerRequest>): Promise<this> {
     if (input.username !== undefined) {
       {
-        const __f = this.page.getByTestId("customers-new-input-username");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.username!);
+        const field = this.page.getByTestId("customers-new-input-username");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.username!);
       }
     }
     if (input.email !== undefined) {
       {
-        const __f = this.page.getByTestId("customers-new-input-email");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.email!);
+        const field = this.page.getByTestId("customers-new-input-email");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.email!);
       }
     }
     if (input.age !== undefined) {
       {
-        const __f = this.page.getByTestId("customers-new-input-age");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(String(input.age));
+        const field = this.page.getByTestId("customers-new-input-age");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(String(input.age));
       }
     }
     return this;
@@ -109,23 +109,23 @@ export class CustomerDetailPage {
     await this.page.getByTestId("customers-op-update-form").waitFor();
     if (input.username !== undefined) {
       {
-        const __f = this.page.getByTestId("customers-op-update-input-username");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.username!);
+        const field = this.page.getByTestId("customers-op-update-input-username");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.username!);
       }
     }
     if (input.email !== undefined) {
       {
-        const __f = this.page.getByTestId("customers-op-update-input-email");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(input.email!);
+        const field = this.page.getByTestId("customers-op-update-input-email");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.email!);
       }
     }
     if (input.age !== undefined) {
       {
-        const __f = this.page.getByTestId("customers-op-update-input-age");
-        const __input = this.page.locator("input, textarea");
-        await __f.locator(__input).or(__f.and(__input)).first().fill(String(input.age));
+        const field = this.page.getByTestId("customers-op-update-input-age");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(String(input.age));
       }
     }
     await this.page.getByTestId("customers-op-update-submit").click();

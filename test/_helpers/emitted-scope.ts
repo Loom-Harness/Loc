@@ -211,23 +211,46 @@ export function boundNames(stripped: string): Set<string> {
     /\b(?:const|let|var|function|class|interface|type|enum|namespace)\s+(\w+)/g,
   ))
     add(m[1]);
+  // The exported spelling of a renamed one is no reference either.
   for (const m of stripped.matchAll(/export\s*(?:type\s+)?\{([^}]*)\}/g))
-    for (const part of (m[1] as string).split(","))
-      add(
-        part
-          .trim()
-          .split(/\s+as\s+/)[0]
-          ?.trim(),
-      );
+    for (const name of (m[1] as string).split(/,|\s+as\s+/)) add(name.trim());
   for (const m of stripped.matchAll(/<\s*([A-Z]\w*)\s*(?:,|>|\s+extends)/g)) add(m[1]);
+  for (const m of stripped.matchAll(/\binfer\s+([\w$]+)/g)) add(m[1]);
+  for (const m of stripped.matchAll(/\[\s*(\w+)\s+in\b/g)) add(m[1]);
+  for (const m of stripped.matchAll(/\b(?:type|interface|class|function)\s+[\w$]+\s*</g))
+    for (const n of typeParameters(stripped, m.index + m[0].length)) add(n);
   return out;
+}
+
+/** The names in the type-parameter list that starts at `from`, just past its
+ *  `<`: `Row$ extends A | B, K extends keyof Row$ = never` binds two. */
+function typeParameters(src: string, from: number): string[] {
+  const names: string[] = [];
+  let depth = 0;
+  let start = from;
+  for (let i = from; i < src.length; i++) {
+    const c = src[i] as string;
+    if (c === "=" && src[i + 1] === ">") {
+      i++;
+      continue;
+    }
+    const closes = depth === 0 && c === ">";
+    if (closes || (depth === 0 && c === ",")) {
+      const name = /^\s*(?:const\s+)?([\w$]+)/.exec(src.slice(start, i))?.[1];
+      if (name) names.push(name);
+      start = i + 1;
+      if (closes) break;
+    } else if ("<({[".includes(c)) depth++;
+    else if (">)}]".includes(c)) depth--;
+  }
+  return names;
 }
 
 /** Capitalised tokens the module references as free identifiers — skipping
  *  member accesses (`foo.Bar`) and object-literal keys (`Bar:`). */
 export function referencedNames(stripped: string): Set<string> {
   const out = new Set<string>();
-  const re = /(^|[^.\w$])([A-Z][A-Za-z0-9_]*)/g;
+  const re = /(^|[^.\w$])([A-Z][\w$]*)/g;
   let m: RegExpExecArray | null = re.exec(stripped);
   while (m !== null) {
     if (stripped[re.lastIndex] !== ":") out.add(m[2] as string);
@@ -239,6 +262,7 @@ export function referencedNames(stripped: string): Set<string> {
 /** Ambient names no module has to import.  Kept to the ECMAScript + Node +
  *  TypeScript-utility surface the emitters actually reach for. */
 export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
+  "AbortSignal",
   "Array",
   "ArrayBuffer",
   "AsyncIterable",
@@ -287,6 +311,7 @@ export const AMBIENT_TS_NAMES: ReadonlySet<string> = new Set([
   "Reflect",
   "RegExp",
   "Request",
+  "RequestInit",
   "Required",
   "Response",
   "ReturnType",

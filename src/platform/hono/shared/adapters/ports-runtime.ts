@@ -17,11 +17,13 @@
 //   adapters/<adapter>.ts — the hand-written adapter, written once
 //       (`hatchStub`); its stub throws, so an unfilled adapter answers 502.
 //
-// A deployable with no port emits neither file.
+// A deployable with no port emits neither file.  `platform/resources/port-kit.ts`
+// (`portKitSource`) holds `UpstreamFailed`, which a mailer client raises too.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../../../generator/_obs/render-hono.js";
+import { DOMAIN_NAMES, tsSignatureName } from "../../../../generator/_symbols/plan.js";
 import { renderOperationReturnType } from "../../../../generator/typescript/emit/aggregate.js";
 import { resourceFile } from "../../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
@@ -62,7 +64,7 @@ function portInterfaceName(context: string, port: string): string {
 }
 
 const settingsTypeName = (a: AdapterIR): string => `${upperFirst(a.name)}Settings`;
-const adapterFactory = (a: AdapterIR): string => lowerFirst(a.name);
+const adapterFactory = (a: AdapterIR): string => DOMAIN_NAMES.ts.binding(lowerFirst(a.name));
 
 function settingTs(t: TypeIR): string {
   const base = t.kind === "optional" ? t.inner : t;
@@ -71,10 +73,12 @@ function settingTs(t: TypeIR): string {
 }
 
 function opSignature(op: PortOperationIR, ctx: BoundedContextIR): string {
-  const params = op.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
+  const params = op.params.map(
+    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+  );
   if (op.kind === "effect") params.push("opts: { idempotencyKey: string }");
   const ret = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
-  return `${op.name}(${params.join(", ")}): Promise<${ret}>`;
+  return `${tsSignatureName(op.name)}(${params.join(", ")}): Promise<${ret}>`;
 }
 
 function portInterface(context: string, port: PortIR, ctx: BoundedContextIR): string[] {
@@ -99,6 +103,48 @@ function payloadDecls(text: string, ctxs: readonly BoundedContextIR[]): string[]
       out.push(`export interface ${pl.name} { ${fields} }`);
     }
   return out;
+}
+
+/** `platform/resources/port-kit.ts`: the failure an outside call raises, and the
+ *  calls type of a hand-written body's ports.  A module of its own that binds no
+ *  model name, so a domain record of the same name is imported beside them under
+ *  an alias. */
+export function portKitSource(): string {
+  return [
+    `/** A port as a hand-written body calls it: an effect without its options,`,
+    ` *  which the generated wrapper supplies. */`,
+    `export type PortCallsOf<I> = {`,
+    `  [K in keyof I]: I[K] extends (...a: infer P) => infer R`,
+    `    ? (...a: P extends [...infer A, { idempotencyKey: string }] ? A : P) => R`,
+    `    : never;`,
+    `};`,
+    "",
+    `/** A call on an outside system that failed: a port call in a way its`,
+    ` *  operation does not declare, a mail, or a resource call.  The request answers 502. */`,
+    `export class UpstreamFailed extends Error {`,
+    `  readonly port: string;`,
+    `  readonly op: string;`,
+    `  constructor(port: string, op: string, cause: unknown) {`,
+    "    super(`${port}.${op} failed`, { cause });",
+    `    this.name = "UpstreamFailed";`,
+    `    this.port = port;`,
+    `    this.op = op;`,
+    `  }`,
+    `}`,
+    "",
+    `/** Run a call on an outside system: a failure is logged and raised as`,
+    ` *  \`UpstreamFailed\`.  What \`run\` answers, an absent read included, passes. */`,
+    `export async function upstreamCall<T>(port: string, op: string, run: () => Promise<T>): Promise<T> {`,
+    `  try {`,
+    `    return await run();`,
+    `  } catch (err) {`,
+    `    if (err instanceof UpstreamFailed) throw err;`,
+    `    ${T.requestLog}().error({ event: "port_call_failed", port, op, error: String(err) });`,
+    `    throw new UpstreamFailed(port, op, err);`,
+    `  }`,
+    `}`,
+    "",
+  ].join("\n");
 }
 
 /** The files a deployable's ports need, or none when it hosts no port. */
@@ -218,10 +264,9 @@ export function emitPortsRuntime(
     "",
     `const keyScope = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<{ base: string; position: number }>();`,
     "",
-    `/** Start the effect keys of one body: \`base\` is the message id, else the`,
-    ` *  request's Idempotency-Key, else a fresh id for this execution. */`,
-    `export function beginPortKeys(base: string | undefined): void {`,
-    `  keyScope.enterWith({ base: base ?? ${ref(tsNamed("node:crypto", "randomUUID"))}(), position: 0 });`,
+    `/** Start the effect keys of one body under \`base\` (platform/effect-keys.ts). */`,
+    `export function beginPortKeys(base: string): void {`,
+    `  keyScope.enterWith({ base, position: 0 });`,
     `}`,
     "",
     `function keys(): { base: string; position: number } {`,
@@ -260,7 +305,7 @@ export function emitPortsRuntime(
     `    const result = await Promise.race([`,
     `      call(opts),`,
     `      new Promise<never>((_, reject) => {`,
-    "        timer = setTimeout(() => reject(new Error(`timed out after " +
+    `        timer = setTimeout(() => reject(new ${jsGlobal("Error")}(\`timed out after ` +
       PORT_CALL_TIMEOUT_MS +
       " ms`)), " +
       PORT_CALL_TIMEOUT_MS +
@@ -289,36 +334,6 @@ export function emitPortsRuntime(
   // An id type renders as `Ids.<Agg>Id`; spelled through the namespace
   // symbol, the module imports `Ids` exactly when a port names an id.
   out.set(resourceFile("ports"), `${lines.join("\n").replace(/\bIds\./g, `${TT.Ids}.`)}\n`);
-
-  // The failure and the calls type live in a module of their own, which binds
-  // no model name, so a domain record of the same name is imported beside them
-  // under an alias.
-  out.set(
-    resourceFile("port-kit"),
-    [
-      `/** A port as a hand-written body calls it: an effect without its options,`,
-      ` *  which the generated wrapper supplies. */`,
-      `export type PortCallsOf<I> = {`,
-      `  [K in keyof I]: I[K] extends (...a: infer P) => infer R`,
-      `    ? (...a: P extends [...infer A, { idempotencyKey: string }] ? A : P) => R`,
-      `    : never;`,
-      `};`,
-      "",
-      `/** A port call that threw or timed out, which its operation does not`,
-      ` *  declare: the request answers 502. */`,
-      `export class UpstreamFailed extends Error {`,
-      `  readonly port: string;`,
-      `  readonly op: string;`,
-      `  constructor(port: string, op: string, cause: unknown) {`,
-      "    super(`${port}.${op} failed`, { cause });",
-      `    this.name = "UpstreamFailed";`,
-      `    this.port = port;`,
-      `    this.op = op;`,
-      `  }`,
-      `}`,
-      "",
-    ].join("\n"),
-  );
 
   for (const [i, a] of adapters.entries()) {
     const b = bindings[i]!;

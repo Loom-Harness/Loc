@@ -92,7 +92,7 @@ describe("built-in aggregates", () => {
     const src = system({
       top: `subdomain N {
     context E has handlers {
-      aggregate Ticket has crud { n: string  operation open() { emit Opened { ticket: id } } }
+      aggregate Ticket is optimisticallyConcurrent, has crud { n: string  operation open() { emit Opened { ticket: id } } }
       event Opened { ticket: Ticket id }
       channel K { carries: Opened  delivery: queue  retention: work }
     }

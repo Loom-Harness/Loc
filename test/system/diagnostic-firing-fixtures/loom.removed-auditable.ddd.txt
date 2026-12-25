@@ -1,0 +1,4 @@
+// The retired name is the point of this fixture, so keep it as written.
+system S { subdomain M { context C {
+  aggregate Order is auditable { code: string }
+} } }

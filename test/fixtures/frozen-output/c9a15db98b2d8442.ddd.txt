@@ -5,8 +5,8 @@ system Cached {
   subdomain Core {
     tenancy using Org
     context Catalog has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Item is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Item is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         cost: int mask unless currentUser.role == manager
       }

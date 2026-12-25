@@ -17,7 +17,7 @@ const CODE = "loom.applier-impure-call";
 const sys = (aggApplier: string, wfApplier = "count := paid.amount") => `
 system Ledger {
   subdomain Accounts { context Accounts {
-    aggregate Owner has crud { name: string }
+    aggregate Owner is optimisticallyConcurrent, has crud { name: string }
     aggregate Account persistedAs: eventLog {
       owner: string
       create open(ref: Owner id) { emit Opened { account: id, ref: ref } }

@@ -5,7 +5,7 @@ version 0
 system Clocked {
   subdomain Billing {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
         operation issue() { emit Issued { invoice: id } }
       }
@@ -26,10 +26,10 @@ system Clocked {
 
   test e2e "time moves" against api {
     advance 31d
-    let invoice = api.invoices.create({ number: "I-1" })
+    let invoice = BillingApi.createInvoice(number: "I-1")
     settle
     fail send Note
-    api.invoices.issue(invoice)
+    BillingApi.issueInvoice(id: invoice.id)
     expect(settle).toPark()
   }
 }

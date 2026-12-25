@@ -1,3 +1,0 @@
-{
-  "test/language/seed.test.ts#79ef8e55aa :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"}
-}

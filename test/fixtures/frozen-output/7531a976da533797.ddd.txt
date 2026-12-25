@@ -4,7 +4,7 @@ system O {
     context C has handlers {
       enum Kind { A, B }
       valueObject Meta { kind: Kind  label: string  maybe: Kind?  due: date  ok: bool }
-      aggregate Req has crud { note: string  meta: Meta }
+      aggregate Req is optimisticallyConcurrent, has crud { note: string  meta: Meta }
       criterion OfKind(k: Kind) of Req = this.meta.kind == k
       criterion OfKindLit of Req = this.meta.kind == Kind.A
       criterion NotKind(k: Kind) of Req = this.meta.kind != k

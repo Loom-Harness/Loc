@@ -31,13 +31,17 @@ system D { subdomain M { context C {
       text,
       index: 0,
       expectedItems: [
-        "auditable",
+        "timestamped",
+        "attributed",
         "softDeletable",
         "tenantOwned",
         "tenantRegistry",
-        "versioned",
+        "shareable",
+        "optimisticallyConcurrent",
         "appendOnly",
         "changeAudited",
+        "disclosureAudited",
+        "readAudited",
         "orgScoped",
       ],
       disposeAfterCheck: true,
@@ -48,7 +52,7 @@ system D { subdomain M { context C {
     const text = `
 capability orgScoped { note: string }
 system D { subdomain M { context C {
-  aggregate Org is orgScoped, <|> { label: string }
+  aggregate Org is orgScoped, <|>, optimisticallyConcurrent { label: string }
 }}}
 `;
     const completion = expectCompletion(freshServices());
@@ -57,7 +61,13 @@ system D { subdomain M { context C {
       index: 0,
       assert: (items) => {
         const labels = items.items.map((i) => i.label);
-        for (const cap of ["auditable", "softDeletable", "tenantOwned", "orgScoped"]) {
+        for (const cap of [
+          "timestamped",
+          "attributed",
+          "softDeletable",
+          "tenantOwned",
+          "orgScoped",
+        ]) {
           expect(labels).toContain(cap);
         }
       },
@@ -68,7 +78,7 @@ system D { subdomain M { context C {
   it("does not offer capability names in member-access position", async () => {
     const text = `
 system D { subdomain M { context C {
-  aggregate Org { name: string  derived greeting: string = this.<|> }
+  aggregate Org is optimisticallyConcurrent { name: string  derived greeting: string = this.<|> }
 }}}
 `;
     const completion = expectCompletion(freshServices());
@@ -77,7 +87,7 @@ system D { subdomain M { context C {
       index: 0,
       assert: (items) => {
         const labels = items.items.map((i) => i.label);
-        expect(labels).not.toContain("auditable");
+        expect(labels).not.toContain("timestamped");
         expect(labels).not.toContain("softDeletable");
       },
       disposeAfterCheck: true,

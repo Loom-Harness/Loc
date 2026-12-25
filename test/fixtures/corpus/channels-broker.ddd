@@ -13,7 +13,7 @@
 system ChannelsBrokerSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string = "Draft"
         create(customerId: string) { }
@@ -23,7 +23,7 @@ system ChannelsBrokerSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
         delivery: queue
@@ -45,13 +45,13 @@ system ChannelsBrokerSys {
     port: 4000
   }
   test e2e "placing an order publishes OrderPlaced to the channel's exchange" against d {
-    let a = api.orders.create({ customerId: "c1" })
-    let b = api.orders.create({ customerId: "c2" })
-    api.orders.place(a)
-    api.orders.place(b)
+    let a = OrdersApi.createOrder(customerId: "c1")
+    let b = OrdersApi.createOrder(customerId: "c2")
+    OrdersApi.placeOrder(id: a.id)
+    OrdersApi.placeOrder(id: b.id)
     // Both orders are readable, singly and as a list, once they are placed.
-    expect(api.orders.getById(a).customerId).toBe("c1")
-    expect(api.orders.all().total).toBe(2)
+    expect(OrdersApi.getOrderById(id: a.id).customerId).toBe("c1")
+    expect(OrdersApi.listOrders().total).toBe(2)
   }
 }
 

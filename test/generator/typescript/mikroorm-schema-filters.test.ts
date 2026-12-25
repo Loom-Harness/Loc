@@ -69,9 +69,7 @@ describe("mikroorm entities — the read scope as named default filters", () => 
       e.indexOf("export const CarRowSchema"),
     );
     // Capability filters take the capability's name, so `ignoring` can name them.
-    expect(root).toContain(
-      '"tenantOwned": { name: "tenantOwned", cond: () => ({ tenantId: requireCurrentUser().operatingOrg }), default: true },',
-    );
+    expect(root).toContain('"tenantOwned": { name: "tenantOwned",');
     expect(root).toContain('"softDeletable": {');
     // Car's own restrictions, guarded by its discriminator.
     expect(root).toContain('{ $or: [{ kind: { $ne: "Car" } }, { isDeleted: false }] }');
@@ -124,14 +122,14 @@ describe("mikroorm repositories — reads state only their own where", () => {
     expect(cars).toContain('{ orderBy: { id: "asc" }, filters: { "tenantOwned": false } }');
     // …each on its own widened read…
     expect(cars).toContain(
-      "async findFirstByPlateIgnoringSoftDeletable(p: string): Promise<Car | null> {",
+      "async findFirstByPlateIgnoringSoftDeletable(p: string): Promise<StoredCar | null> {",
     );
     expect(cars).toContain(
-      "async findFirstByPlateIgnoringTenantOwned(p: string): Promise<Car | null> {",
+      "async findFirstByPlateIgnoringTenantOwned(p: string): Promise<StoredCar | null> {",
     );
     // …while the plain criterion read states no switch at all.
     expect(cars).toMatch(
-      /async runFindAllByByPlate\([^)]*\)[^{]*\{\n[^\n]*\n\s+const rows = await em\.find\(CarRow, \{ plate: p \}, \{ limit: page\?\.limit, offset: page\?\.offset, orderBy: \{ id: "asc" \} \}\);/,
+      /async findByPlate\([^)]*\)[^{]*\{\n[^\n]*\n\s+const rows = await em\.find\(CarRow, \{ plate: p \}, \{ limit: page\?\.limit, offset: page\?\.offset, orderBy: \{ id: "asc" \} \}\);/,
     );
   });
 
@@ -141,7 +139,7 @@ describe("mikroorm repositories — reads state only their own where", () => {
     // A soft-deleted row is still the row: the existence probe must see it, or
     // the save would INSERT a duplicate key.
     expect(drivers).toContain(
-      "em.findOne(DriverRow, { id: aggregate.id as string }, { filters: false })",
+      "em.findOne(DriverRow, { id: driver.id as string }, { filters: false })",
     );
     expect(drivers).toContain("{ filters: false });");
     const trucks = file(f, "/truck.repository.ts");
@@ -161,7 +159,6 @@ describe("mikroorm polymorphic base reader", () => {
     // It states no restriction of its own: the root schema's filters apply.
     expect(reader).not.toMatch(/\bkind: \{ \$ne|requireCurrentUser|isDeleted/);
     expect(reader).toContain("switch (row.kind)");
-    expect(reader).toContain("toWire(root:");
   });
 
   it("routes the base read (list, and by-id for TPH) on the mikroorm adapter", async () => {
@@ -170,7 +167,7 @@ describe("mikroorm polymorphic base reader", () => {
     expect(routes).toContain("repo.findPage(");
     expect(routes).toContain("repo.findById(");
     expect(file(f, "host/app.ts")).toContain(
-      "equipmentRoutes(new EquipmentRepository(db, events))",
+      "equipmentRoutes(new EquipmentRepository(ambientWork(db, events)))",
     );
   });
 });

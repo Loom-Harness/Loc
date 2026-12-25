@@ -1,0 +1,7 @@
+{
+  "title": "Several joins in one projection — the same aggregate under two aliases, and a join keyed off an earlier join's row",
+  "doc": "language",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "The chained join renders on the live targets only (`join:chained@projection`).  An absent optional key leaves the joined field null and keeps the source row."
+}

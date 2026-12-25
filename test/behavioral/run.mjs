@@ -29,7 +29,7 @@ import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
@@ -48,21 +48,38 @@ import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
+import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
+import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
+import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
+import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
+import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
+import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
+import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
+import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
+import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
+import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runEffectKeyOwnerChecks } from "./effect-key-owners.mjs";
+import { runListenerOnlyChecks } from "./listener-only.mjs";
+import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
+import { runFileAccessChecks } from "./file-access.mjs";
+import { runFileLinkChecks } from "./file-link.mjs";
+import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -126,7 +143,7 @@ function bootOptions(options) {
 }
 
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
-function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain, inProcessInfra }) {
+function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, fileProbes, channelBoot, outboxDrain, inProcessInfra }) {
   // The databases of a deployable that keeps state in several (empty for one).
   const dbNames = databasesOfDeployable(deplDir);
   const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
@@ -295,7 +312,7 @@ export async function run() {
     for (const r of await runTests(cases)) out.push({ tier: "api", ...r });
     // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
     // golden aligns on, and so a failing tier is diagnosed on its own requests.
-    await __frameworkProbes(dispatch, { auth: ${J(authMode !== "none")}, files: ${J(!!mountsFiles)} });
+    await __frameworkProbes(dispatch, { auth: ${J(authMode !== "none")}, files: ${J(fileProbes)}, filesBase: "/api" });
     // The asserting probes (the two-writer probe) settle like the tier's own tests.
     for (const r of __probeResults) out.push(r);
     // M-T9.28 / M-T9.11 — the authorization ladder, on the cases that declare
@@ -305,7 +322,7 @@ export async function run() {
     ${authzLadderTail("out")}
     // The OIDC authorization-code handshake against the fake issuer — straight
     // into app.fetch, off the recorder, so it adds no wire ordinals.
-    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals })} })) out.push(r);` : ""}
+    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
   const req = createRequire(import.meta.url);
@@ -415,6 +432,10 @@ function assertRunnerBounded(caseName, ms) {
   process.exit(1);
 }
 
+/** What the current case's normal run answered; the fast run is compared with it. */
+let normal = null;
+let fastFailed = 0;
+
 /** Load the typed feature corpus (`test/fixtures/corpus/manifest.ts`) via a
  *  one-shot esbuild bundle — the SAME single source of truth the generation and
  *  compile tiers iterate, so the behavioural tier needs no hand-maintained
@@ -468,11 +489,11 @@ async function runCase(c) {
         : "none";
     const bearerToken = authMode === "oidc" ? oidc?.token ?? null : null;
     const unauthorizedToken = authMode === "oidc" ? oidc?.unauthorizedToken ?? null : null;
-    // Does this deployable mount the root /files pair (M-T6.39)?  Drives the
-    // absent-file probe — see __frameworkProbes.  Same shared source predicate
+    // Does this deployable mount the /files pair (M-T6.39)?  Drives the
+    // file probes — see __frameworkProbes.  Same shared source predicate
     // the four cross-backend legs use, so the ORACLE and the legs comparing
     // against its golden cannot disagree about whether the probe fired.
-    const mountsFiles = mountsFileRoutes(c.source);
+    const fileProbes = fileProbesOf(c);
     // `host/seed.ts` exists iff the system declares `seed` datasets — same
     // derived-from-the-file-map rule as the tiers above, so a system without
     // seeds boots byte-identically to before.
@@ -492,10 +513,10 @@ async function runCase(c) {
     // with the in-process `cron:` loop (pg-boss needs a Postgres connection of
     // its own, which PGlite cannot give it).
     const clockBoot = existsSync(join(deplDir, "platform", "test-clock.ts")) && existsSync(bootPath);
-    // The operating-org switch gate reads the registry and writes the access
+    // The operating-tenant switch gate reads the registry and writes the access
     // record through what `bootApp` binds (`registerOrgRegistry`,
     // `registerAccessRecorder`); booted through `createApp` alone it admits no
-    // foreign org.  Such a deployable boots like its entrypoint too.
+    // foreign tenant.  Such a deployable boots like its entrypoint too.
     const registryBoot =
       existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
     // The outbox a channel-bound deployable's relay drains: its table as the
@@ -517,13 +538,14 @@ async function runCase(c) {
     writeFileSync(entry, entrySource({
       deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken,
       authzLadder: AUTHZ_LADDERS[c.name] ?? null,
-      seedFile, mountsFiles, channelBoot: channelBoot || registryBoot || clockBoot, outboxDrain,
+      seedFile, fileProbes, channelBoot: channelBoot || registryBoot || clockBoot, outboxDrain,
       inProcessInfra: clockBoot,
     }));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     // A gated broker counts the backend's boot from here (the worker boots it).
     fakes.backendStarting();
     const out = await runInWorker(bundle, fakes.env);
+    normal = { results: out.results, waits: !!outboxDrain?.settle };
     return { ...out, effects: await fakes.effects() };
   } finally {
     await fakes?.stop();
@@ -571,6 +593,11 @@ const exampleCases = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
 // a case fails the leg on every shard rather than passing with a hole.
 const SHARD = parseShard(process.env.LOOM_BH_SHARD);
 const allCases = [...features, ...shared, ...exampleCases];
+const unknownFast = [...FAST_CASES].filter((n) => !allCases.some((c) => c.name === n));
+if (unknownFast.length) {
+  process.stdout.write(`\n✗ fast-run.mjs names no such case: ${unknownFast.join(", ")}\n`);
+  process.exit(1);
+}
 const slices = partition(allCases, SHARD.count);
 const splitProblems = coverageProblems(allCases, slices);
 if (splitProblems.length) {
@@ -645,8 +672,18 @@ for (const c of corpus) {
   // static coverage gates require goldens only of e2e-declaring cases.  One
   // rule, all seven legs.
   const t0 = Date.now();
+  normal = null;
   await loop.run(c, runCase, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
   assertRunnerBounded(c.name, Date.now() - t0);
+  // The same model through `ddd test`'s in-process run gets the same verdicts.
+  if (normal && comparesFast(c.name)) {
+    const fast = await compareFastRun(c, normal);
+    for (const p of fast.problems) process.stdout.write(`  ✗ [fast] ${p}\n`);
+    for (const w of fast.waited) process.stdout.write(`  ○ [fast] needs a \`settle\`, which this leg's own wait hides: ${w}\n`);
+    for (const r of fast.skips) process.stdout.write(`  ○ [fast] ${r.name}: ${r.reason}\n`);
+    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
+    else fastFailed = 1;
+  }
 }
 
 await oidc?.stop();
@@ -655,6 +692,17 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
+// `ddd test` agrees with the normal run on tests that FAIL (fast-run.mjs).
+if (runsCheck("fast-run")) {
+  process.stdout.write("\n▶ fast-run\n");
+  const checks = await runFastRunChecks(runCase);
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.some((c) => !c.ok)) fastFailed = 1;
+}
+await closeFastHost();
 // A single-row save and its outbox record commit together (save-outbox-atomic.mjs).
 if (runsCheck("save-outbox-atomic")) {
   process.stdout.write("\n▶ save-outbox-atomic\n");
@@ -747,7 +795,7 @@ if (runsCheck("handler-history")) {
 }
 
 // The history actors' runtime checks (history-actors.mjs): the pseudonym arm
-// needs the org-switch headers, which no `test e2e` block can send.
+// needs the tenant-switch headers, which no `test e2e` block can send.
 if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();
@@ -758,11 +806,95 @@ if (runsCheck("history-actors")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The history-store checks (history-store.mjs): a rendered module no generated
-// app emits.
+// The membership entry's listeners under default-deny (membership-default-deny.mjs):
+// a signed-in caller of the emulated issuer per step, which no corpus `as` gives.
+if (runsCheck("membership-default-deny")) {
+  process.stdout.write("\n▶ membership-default-deny\n");
+  const checks = await runMembershipDefaultDenyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The member-seating test hook (test-member-hook.mjs): an app started as it
+// ships has no such route, which a suite that needs the hook cannot show.
+if (runsCheck("test-member-hook")) {
+  process.stdout.write("\n▶ test-member-hook\n");
+  const checks = await runTestMemberHookChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The closed-tenant checks (closed-tenant.mjs): the switch header, the live stream and
+// the log line, counter and outbox row of a dropped delivery, which no
+// `test e2e` block can reach.
+if (runsCheck("closed-org")) {
+  process.stdout.write("\n▶ closed-org\n");
+  const checks = await runClosedOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The history-store checks (history-store.mjs): the stored rows, and a frame
+// handed in, are not on the wire.
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The rename of a field of the caller's copy, on stored rows
+// (caller-copy-rename.mjs).
+if (runsCheck("caller-copy-rename")) {
+  process.stdout.write("\n▶ caller-copy-rename\n");
+  const checks = await runCallerCopyRenameChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Who may read a row's history (history-read-gate.mjs): `policy { read AuditEntry … }`.
+if (runsCheck("history-read-gate")) {
+  process.stdout.write("\n▶ history-read-gate\n");
+  const checks = await runHistoryReadGateChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The nested-sensitive checks (nested-sensitive.mjs): what a read and a
+// browser push show of a tagged value inside a value object or a part.
+if (runsCheck("nested-sensitive")) {
+  process.stdout.write("\n▶ nested-sensitive\n");
+  const checks = await runNestedSensitiveChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): rendered modules no generated app emits.
+if (runsCheck("workflow-stores")) {
+  process.stdout.write("\n▶ workflow-stores\n");
+  const checks = await runWorkflowStoreChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -776,6 +908,18 @@ if (runsCheck("history-store")) {
 if (runsCheck("workflow-reactions")) {
   process.stdout.write("\n▶ workflow-reactions\n");
   const checks = await runWorkflowReactionChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The named-start checks (named-starts.mjs): a `test e2e` block calls a
+// workflow by its name alone, so no corpus block reaches a named create.
+if (runsCheck("named-starts")) {
+  process.stdout.write("\n▶ named-starts\n");
+  const checks = await runNamedStartChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -809,11 +953,59 @@ if (runsCheck("cross-database-sends")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+if (runsCheck("effect-key-owners")) {
+  process.stdout.write("\n▶ effect-key-owners\n");
+  const checks = await runEffectKeyOwnerChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The two-tenancy checks (two-tenancies.mjs): three apps in one process, and a
+// token of one tenancy at the other's app, which no `test e2e` block can send.
+if (runsCheck("two-tenancies")) {
+  process.stdout.write("\n▶ two-tenancies\n");
+  const checks = await runTwoTenancyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The listener-only checks (listener-only.mjs): two apps in one process, one of
+// which takes no request, so no `test e2e` block can reach what it wrote.
+if (runsCheck("listener-only")) {
+  process.stdout.write("\n▶ listener-only\n");
+  const checks = await runListenerOnlyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The masked-result checks (mask-results.mjs): the same route asked by a
 // caller the mask admits and one it refuses.
 if (runsCheck("mask-results")) {
   process.stdout.write("\n▶ mask-results\n");
   const checks = await runMaskResultChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The masked-reader checks (masked-readers.mjs): an event stream and a read
+// port, asked by a caller the mask admits and one it refuses.
+if (runsCheck("masked-readers")) {
+  process.stdout.write("\n▶ masked-readers\n");
+  const checks = await runMaskedReaderChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -833,11 +1025,59 @@ if (runsCheck("request-dedupe")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The file-access checks (file-access.mjs): who is answered an uploaded file,
+// which a `test e2e` block cannot upload.
+if (runsCheck("file-access")) {
+  process.stdout.write("\n▶ file-access\n");
+  const checks = await runFileAccessChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The file-link checks (file-link.mjs): a stored file's address opens it with the
+// sign-in alone, however the deployable's request names its tenant.
+if (runsCheck("file-link")) {
+  process.stdout.write("\n▶ file-link\n");
+  const checks = await runFileLinkChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The browser-backplane checks (browser-backplane.mjs): two replicas over one
 // broker, a browser on each, which a single-app \`test e2e\` block cannot boot.
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Folds of one row that run at once are each kept (fold-concurrency.mjs): the
+// case calls the folds together, which a `test e2e` block cannot.
+if (runsCheck("fold-concurrency")) {
+  process.stdout.write("\n▶ fold-concurrency\n");
+  const checks = await runFoldConcurrencyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
+// saves a row it loaded before the delete, which a `test e2e` block cannot.
+if (runsCheck("save-after-delete")) {
+  process.stdout.write("\n▶ save-after-delete\n");
+  const checks = await runSaveAfterDeleteChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -856,8 +1096,8 @@ if (runsCheck("realtime-gate")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The realtime-org checks (realtime-org.mjs): the stream room is keyed on the
-// org the request operates in, which a single-app \`test e2e\` block cannot read.
+// The realtime-tenant checks (realtime-tenant.mjs): the stream room is keyed on the
+// tenant the request operates in, which a single-app \`test e2e\` block cannot read.
 if (only.length === 0 || only.includes("realtime-org")) {
   process.stdout.write("\n▶ realtime-org\n");
   const checks = await runRealtimeOrgChecks();
@@ -869,7 +1109,7 @@ if (only.length === 0 || only.includes("realtime-org")) {
 }
 
 // The tenant-gate checks (tenant-gate.mjs): every route, the file and stream
-// routes included, refuses a caller who only names an org.
+// routes included, refuses a caller who only names a tenant.
 if (only.length === 0 || only.includes("tenant-gate")) {
   process.stdout.write("\n▶ tenant-gate\n");
   const checks = await runTenantGateChecks();
@@ -883,7 +1123,7 @@ if (only.length === 0 || only.includes("tenant-gate")) {
 const wireBad = await wire.finish();
 
 process.exit(
-  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
+  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed || fastFailed,
 );
 
 /** A schema module's source with the modules it re-exports (`export * from`)

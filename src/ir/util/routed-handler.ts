@@ -1,40 +1,34 @@
 // ---------------------------------------------------------------------------
-// Routed-handler resolution — the ONE place that answers "does
-// `api.<contextSlug>.<handlerName>(…)` name an explicit `route <METHOD> <PATH>
-// -> <Context>.<Handler>` binding this compilation emits?".
+// How a `route` binds its handler: where each parameter (or request-record
+// field) rides, what the route parses, how it lays out a reply and which
+// statuses it declares.
 //
-// Shared on purpose by the three readers that must agree:
-//   • `src/ir/validate/checks/test-checks.ts`      — is the call addressable?
-//   • `src/ir/validate/checks/e2e-route-checks.ts` — does it match the route's
-//     own arity / request shape?
-//   • `src/system/e2e-render.ts`                   — what request does it emit?
-// A second copy of the match is exactly how a validator and an emitter drift
-// apart (the `create`-with-no-route case `e2e-route-checks.ts` was minted for),
-// so the lookup, the path-token split and the param BINDING all live here and
-// the three call sites only decide what to do with the answer.
-//
-// The binding mirrors what every backend's explicit-route emitter actually
-// reads (`src/platform/hono/shared/explicit-handlers-builder.ts` `emitRouteHandler`,
-// `src/generator/dotnet/explicit-handlers-emit.ts` `emitExplicitRouteController`,
-// and their python / java / elixir twins): a handler param whose NAME is a
-// `{token}` in the route path binds from the URL; every other param rides the
-// JSON request body — except on the paged-run shape and on a bodyless method
-// (`GET` / `DELETE` / `HEAD`), where the emitters put them on the query string
-// instead (`routedParamSource`).
+// Every backend's explicit-route emitter, the reference OpenAPI document and
+// the api tests read these facts, so none binds a value from another place: a
+// parameter whose NAME is a `{token}` in the route path binds from the URL;
+// every other one rides the JSON request body — except on the paged-run shape
+// and on a bodyless method (`GET` / `DELETE` / `HEAD`), where it rides the
+// query string (`routedParamSource`), and except where a `send` route's
+// binding block names another place.
 // ---------------------------------------------------------------------------
 
+import { API_BASE_PATH } from "../../util/api-base.js";
 import { resolveErrorStatus } from "../../util/error-defaults.js";
-import { lowerFirst, snake } from "../../util/naming.js";
 import { routedGates } from "../plan/gate-ladder.js";
+import { UPSTREAM_FAILED } from "../plan/ports.js";
+import { entryLimits, RATE_LIMITED_STATUS } from "../plan/rate-limit.js";
 import { bodyReachesDelete, referencedDeleteAnswer } from "../plan/referenced-delete.js";
 import { routeConcurrency } from "../plan/route-concurrency.js";
-import { resolveRoute, routeHandler } from "../plan/route-handler.js";
+import { routeHandler } from "../plan/route-handler.js";
+import { bodyCanRepeatKey, uniqueConflictStatus } from "../plan/unique-conflict.js";
+import { bodyCallsUpstream } from "../plan/upstream-answer.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import type {
   ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
   DeployableIR,
+  ExprIR,
   FieldIR,
   ParamIR,
   PayloadIR,
@@ -44,9 +38,10 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { workflowCanAnswerNotFound } from "../types/queries.js";
-import { deriveContextOperations, explicitRouteSlot, routeSlot } from "./api-surface.js";
+import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js";
 import { bytesType } from "./bytes-type.js";
-import { requestRecordFor } from "./handler-contracts.js";
+import { emitsRestCreate } from "./canonical-lifecycle.js";
+import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -56,22 +51,6 @@ import { wireStatus } from "./wire-policy.js";
  *  for a field a `send` route's binding block names — the raw request body,
  *  one request header, a form field or a multipart part. */
 export type RoutedParamSource = "path" | "body" | "query" | "raw-body" | "header" | "form" | "part";
-
-export interface RoutedHandlerBinding {
-  readonly param: ParamIR;
-  readonly source: RoutedParamSource;
-}
-
-export interface RoutedHandlerTarget {
-  readonly apiName: string;
-  readonly route: RouteIR;
-  readonly context: BoundedContextIR;
-  readonly handler: CommandHandlerIR | QueryHandlerIR;
-  readonly handlerKind: "command" | "query";
-  /** One entry per declared param, in DECLARED order — which is also the
-   *  positional order a `test e2e` call passes its arguments in. */
-  readonly bindings: readonly RoutedHandlerBinding[];
-}
 
 /** `GET`/`DELETE` carry no request body (`fetch` refuses one), so a handler
  *  param that is not path-bound rides their query string. */
@@ -89,48 +68,6 @@ export function isPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
 export function apisServedBy(d: DeployableIR, apis: readonly ApiIR[]): ApiIR[] {
   const want = new Set(d.serves ?? []);
   return apis.filter((a) => want.has(a.name));
-}
-
-/** Spellings a `test e2e` body may use for a bounded-context / handler name.
- *  Deliberately the same shapes the aggregate slug accepts (`lowerFirst` and
- *  `snake`), so one rule covers every magic receiver. */
-const matchesName = (name: string, slug: string): boolean =>
-  name === slug || lowerFirst(name) === slug || snake(name) === slug;
-
-/**
- * Resolve `api.<contextSlug>.<handlerSlug>(…)` to the routed handler it names.
- *
- * Resolution requires ALL THREE of: a bounded context on this deployable, a
- * command/query handler declared in it, and a `route … -> <Ctx>.<Handler>`
- * binding in an api the deployable serves.  Requiring the ROUTE is what keeps
- * this from shadowing an aggregate whose slug collides with a context name: a
- * handler with no route has no HTTP surface to drive, so it is not addressable
- * and the caller falls through to its ordinary aggregate error.
- */
-export function resolveRoutedHandler(
-  contextSlug: string,
-  handlerSlug: string,
-  contexts: readonly BoundedContextIR[],
-  apis: readonly ApiIR[],
-): RoutedHandlerTarget | undefined {
-  for (const api of apis) {
-    for (const route of api.routes) {
-      const resolved = resolveRoute(route, contexts);
-      if (!resolved) continue;
-      const { context: ctx, routed } = resolved;
-      if (!matchesName(ctx.name, contextSlug)) continue;
-      if (!matchesName(routed.handler.name, handlerSlug)) continue;
-      return {
-        apiName: api.name,
-        route,
-        context: ctx,
-        handler: routed.handler,
-        handlerKind: routed.kind,
-        bindings: bindParams(routed.handler, route),
-      };
-    }
-  }
-  return undefined;
 }
 
 /** Where one handler param (or request-record field) named `name` rides on
@@ -197,38 +134,6 @@ export function routeTakesRawBody(route: RouteIR): boolean {
   );
 }
 
-/** Per-param wire source, in declared order.  See the file header for why this
- *  mirrors the emitters rather than restating the wire in its own words. */
-function bindParams(
-  handler: CommandHandlerIR | QueryHandlerIR,
-  route: RouteIR,
-): RoutedHandlerBinding[] {
-  const paged = isPagedRun(handler);
-  return handler.params.map((param) => ({
-    param,
-    source: routedParamSource(param.name, route, paged),
-  }));
-}
-
-/** Every `api.<ctx>.<handler>(…)` spelling this deployable answers — the
- *  "Available:" tail of an unresolved-call diagnostic. */
-export function routedHandlerCallHints(
-  contexts: readonly BoundedContextIR[],
-  apis: readonly ApiIR[],
-): string[] {
-  const out: string[] = [];
-  for (const api of apis) {
-    for (const route of api.routes) {
-      const resolved = resolveRoute(route, contexts);
-      if (!resolved) continue;
-      out.push(
-        `api.${lowerFirst(resolved.context.name)}.${lowerFirst(resolved.routed.handler.name)}`,
-      );
-    }
-  }
-  return [...new Set(out)].sort();
-}
-
 /** One wire value a routed handler's route parses: a handler param, or one
  *  field of a `command`/`query` record param (a record binds field by field,
  *  each from where an equivalent flat param would ride). */
@@ -239,6 +144,8 @@ export interface RoutedRequestSlot {
   /** The name the value carries on the wire (`routedWireName`): the field's
    *  own unless its binding names another.  The raw body's is the field's. */
   readonly wire: string;
+  /** The record field's declared default: the value may be left off the wire. */
+  readonly default?: ExprIR;
 }
 
 /** How one handler param binds from the request: a flat param is one slot;
@@ -262,12 +169,15 @@ export function routedParamBindings(
   const paged = routedPagedRun(h);
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
-    const fields = rec ? rec.fields.map((f) => ({ name: f.name, type: f.type })) : [p];
+    const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
+      ? rec.fields
+      : [p];
     const slots = fields.map((f) => ({
       name: f.name,
       type: f.type,
       source: routedParamSource(f.name, route, paged),
       wire: routedWireName(f.name, route) ?? f.name,
+      ...(rec && f.default ? { default: f.default } : {}),
     }));
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });
@@ -299,8 +209,11 @@ export function routedPagedRun(h: CommandHandlerIR | QueryHandlerIR): boolean {
 export function claimsDerivedCreate(route: RouteIR, ctx: BoundedContextIR): boolean {
   if (route.method.toUpperCase() !== "POST") return false;
   const slot = explicitRouteSlot(route);
-  return deriveContextOperations(ctx).some(
-    (op) => op.kind === "create" && routeSlot(op.method, op.path) === slot,
+  return ctx.aggregates.some(
+    (agg) =>
+      !agg.isAbstract &&
+      emitsRestCreate(agg) &&
+      routeSlot("post", `${API_BASE_PATH}/${aggregateSegment(agg.name)}`) === slot,
   );
 }
 
@@ -385,7 +298,8 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - 400 and 415 where a JSON body is read (the media-type guard and the body
  *     parse run only then);
  *   - the context's not-found status (`httpStatus NotFound` resolved), where
- *     the body loads a row that may be absent;
+ *     the body loads a row that may be absent, or the route refuses the
+ *     `null` of a single-row `T?` result (`routedAbsenceAnswers404`);
  *   - 403 where the body refuses a caller (`routedGates`: its own
  *     `requires`, its call-site gates, a query's by-id read deny);
  *   - 409 where the route reads `If-Match` (`routeConcurrency`) and where an
@@ -393,11 +307,14 @@ function bodyAnswers(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR
  *   - the context's `ReferencedInUse` status where the body reaches a delete
  *     of a row another row can still name, itself or through a `send`
  *     (`referenced-delete.ts`);
+ *   - the context's `UniquenessConflict` status where the body writes a row
+ *     under a `unique (…)` key (`unique-conflict.ts`);
  *   - 422 where any request part is parsed — a typed path / query param, a
  *     body field, or a paged run's `page` / `pageSize` — since a value that
  *     fails its type answers the shared wire-validation 422, and for every
  *     command, whose body can refuse on the domain floor.  A param-less,
- *     un-paged query parses nothing and declares none. */
+ *     un-paged query parses nothing and declares none;
+ *   - 502 on a live backend where the body calls a port or sends a mail. */
 export function routedErrorStatuses(
   route: RouteIR,
   h: CommandHandlerIR | QueryHandlerIR,
@@ -414,17 +331,24 @@ export function routedErrorStatuses(
   const overrides = ctx.structuralErrorStatuses;
   const statuses = [
     ...(hasBody ? [wireStatus("malformed-body"), wireStatus("unsupported-media-type")] : []),
-    ...(answers.notFound ? [wireStatus("not-found", overrides)] : []),
+    ...(answers.notFound || routedAbsenceAnswers404(h, ctx)
+      ? [wireStatus("not-found", overrides)]
+      : []),
     ...(gated ? [wireStatus("forbidden", overrides)] : []),
     ...(answers.stateGate ? [wireStatus("state-gate", overrides)] : []),
     ...(answers.referencedInUse || (!h.extern && bodyReachesDelete(h.statements, [ctx]))
       ? [referencedDeleteAnswer(ctx).status]
+      : []),
+    ...(!h.extern && bodyCanRepeatKey(h.statements, [ctx])
+      ? [uniqueConflictStatus(ctx.structuralErrorStatuses)]
       : []),
     ...answers.saveErrors,
     ...(validates ? [wireStatus("field-invalid")] : []),
     ...(isQuery ? [] : [wireStatus("domain-floor", overrides)]),
     ...(routeConcurrency(route, ctx, h)?.readsIfMatch ? [wireStatus("version-conflict")] : []),
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
+    ...(ctx.readsBeforeWrites && bodyCallsUpstream(h.statements) ? [UPSTREAM_FAILED.status] : []),
+    ...(entryLimits(h, ctx).length > 0 ? [RATE_LIMITED_STATUS] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
 }

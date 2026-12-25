@@ -90,8 +90,8 @@ describe("paged queryHandler — Hono emission", () => {
     expect(joined).not.toContain('path: "/orders/in_region"');
     // Calls the paged repo method with page/pageSize/sort/dir and wraps the
     // envelope, wire-projecting items.
-    expect(joined).toMatch(/findAllByInRegion\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
-    expect(joined).toMatch(/items:\s*result\.items\.map\(/);
+    expect(joined).toMatch(/pageInRegion\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
+    expect(joined).toMatch(/answer\(c, wirePage\(result, \(item\) => \w+Wire\(item\)\), 200\)/);
   });
 });
 
@@ -149,7 +149,7 @@ describe("paged queryHandler over a retrieval", () => {
   it("node: the route's sort defaults to the declared order and the repo applies it", async () => {
     const files = await generateSystemFiles(SYS_RETRIEVAL("node"));
     const all = [...files.values()].join("\n");
-    expect(all).toContain('sort: z.string().default("")');
+    expect(all).toMatch(/sort: z\.enum\(\[[^\]]*"code"[^\]]*\]\)\.default\(""\)/);
     expect(all).toMatch(/orders\.pageRegionByCode\([^)]*page[^)]*pageSize[^)]*sort[^)]*dir/);
   });
 });

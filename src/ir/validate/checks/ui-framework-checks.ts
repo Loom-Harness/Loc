@@ -16,10 +16,10 @@ import {
 } from "../../../util/target-capabilities.js";
 import type {
   ActionIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
   StmtIR,
-  SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../types/loom-ir.js";
@@ -85,7 +85,7 @@ const TS_PROP_FRAMEWORKS: ReadonlySet<string> = frameworksWithScope("props:types
  *  internal floors naming this code.  See
  *  `src/ir/util/frontend-prop-type.ts` for the measured evidence per shape. */
 
-export function validateFrontendPropTypes(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateFrontendPropTypes(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (!TS_PROP_FRAMEWORKS.has(fw)) continue;
@@ -133,7 +133,7 @@ export function validateFrontendPropTypes(sys: SystemIR, diags: LoomDiagnostic[]
  *  are refused HERE; the emitter keeps its throws as internal floors naming
  *  these codes.  See `src/ir/util/liveview-hoisting.ts`. */
 
-export function validateLiveViewHoisting(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateLiveViewHoisting(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (!HOISTING_FRAMEWORKS.has(fw)) continue;
@@ -176,7 +176,7 @@ export function validateLiveViewHoisting(sys: SystemIR, diags: LoomDiagnostic[])
  *  the FIRST hosted ui only.  Same idiom as `validateUiRealtimeSupport` /
  *  `validateFlutterPrimitiveSupport`. */
 
-export function mountedUis(sys: SystemIR, d: DeployableIR): { ui: UiIR; fw: string }[] {
+export function mountedUis(sys: DeclaredSystemIR, d: DeployableIR): { ui: UiIR; fw: string }[] {
   const uiNames = d.hostedUiNames.length > 0 ? d.hostedUiNames : d.uiName ? [d.uiName] : [];
   const out: { ui: UiIR; fw: string }[] = [];
   for (const uiName of uiNames) {
@@ -184,6 +184,36 @@ export function mountedUis(sys: SystemIR, d: DeployableIR): { ui: UiIR; fw: stri
     if (ui) out.push({ ui, fw: ui.framework ?? d.uiFramework ?? "" });
   }
   return out;
+}
+
+/** `loom.ui-several-frameworks`: a ui renders in one framework, so the
+ *  deployables that mount it agree on which.  Reported once per ui, on the first
+ *  deployable that differs. */
+export function validateUiOneFramework(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  const first = new Map<string, { host: DeployableIR; fw: string }>();
+  const reported = new Set<string>();
+  for (const d of sys.deployables) {
+    for (const { ui, fw } of mountedUis(sys, d)) {
+      const seen = first.get(ui.name);
+      if (seen === undefined) first.set(ui.name, { host: d, fw });
+      else if (seen.fw !== fw && !reported.has(ui.name)) {
+        reported.add(ui.name);
+        diags.push({
+          severity: "error",
+          code: "loom.ui-several-frameworks",
+          message: diagMessage("loom.ui-several-frameworks", {
+            uiName: ui.name,
+            host: seen.host.name,
+            fw: seen.fw,
+            other: d.name,
+            otherFw: fw,
+          }),
+          source: `${sys.name}/${d.name}`,
+          origin: d.origin,
+        });
+      }
+    }
+  }
 }
 
 // Frontends whose generated client can READ a query-time projection
@@ -213,7 +243,10 @@ export function mountedUis(sys: SystemIR, d: DeployableIR): { ui: UiIR; fw: stri
  *  ui-checks.ts; this one decides whether the page's own frontend has the
  *  client, which needs the deployable in scope. */
 
-export function validateUiProjectionReadFramework(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiProjectionReadFramework(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const readable = readableProjectionNames(sys.subdomains.flatMap((sd) => sd.contexts));
   if (readable.size === 0) return;
   const projectionReadFrameworks = frameworksSupporting("read:projection@body");
@@ -276,7 +309,7 @@ function projectionReads(
   return found;
 }
 
-export function validateAuthUiFramework(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateAuthUiFramework(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     if (!d.auth?.ui) continue;
     if (!AUTH_UI_FRAMEWORKS.has(d.uiFramework ?? "")) {
@@ -312,7 +345,10 @@ export function validateAuthUiFramework(sys: SystemIR, diags: LoomDiagnostic[]):
  *  never resolves to a `current-user` ref at all, and `loom.auth-no-user-block`
  *  (plus the AST-level `auth`-without-`user` error) already names it. */
 
-export function validateCurrentUserNeedsAuthUi(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateCurrentUserNeedsAuthUi(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const d of sys.deployables) {
     // A guard is mounted — the session user is in scope, nothing to say.
     if (d.auth?.ui || d.auth?.required) continue;
@@ -399,7 +435,7 @@ function hostReadsCurrentUser(host: UiRenderHost): boolean {
  *  than hard-coding a frontend list, so a future frontend without the wire
  *  warns until it grows realtime consumption. */
 
-export function validateUiRealtimeSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiRealtimeSupport(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     const uiNames = d.hostedUiNames.length > 0 ? d.hostedUiNames : d.uiName ? [d.uiName] : [];
     for (const uiName of uiNames) {
@@ -453,7 +489,10 @@ export function validateUiRealtimeSupport(sys: SystemIR, diags: LoomDiagnostic[]
 // real Flutter renderer and leaves `FLUTTER_UNRENDERED_PRIMITIVES`, the gate
 // auto-closes with no edit here (as Field / Toggle / NumberField / Tabs did).
 
-export function validateFlutterPrimitiveSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateFlutterPrimitiveSupport(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const d of sys.deployables) {
     if (platformUi(d.platform)?.unrenderedPrimitives === undefined) continue;
     const uiNames = d.hostedUiNames.length > 0 ? d.hostedUiNames : d.uiName ? [d.uiName] : [];
@@ -514,7 +553,10 @@ export function validateFlutterPrimitiveSupport(sys: SystemIR, diags: LoomDiagno
  *  is a hand-written Angular class, and Loom would have to be TOLD its
  *  selector (a second clause on `extern from`) to address it by tag.  Until
  *  that surface exists this row stays a `scope` row, not a gap. */
-export function validateComponentChildrenSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateComponentChildrenSupport(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (!EXTERN_CHILDREN_DROPPED.has(fw)) continue;
@@ -564,7 +606,7 @@ export function validateComponentChildrenSupport(sys: SystemIR, diags: LoomDiagn
  *  Ratchet: the fix is Angular's aggregate prefix generalised to a per-FORM
  *  prefix, threaded through the ~68 pack templates that hardcode these names.
  *  The PR that lands it deletes this gate and its register row. */
-export function validateFormLocalCollisions(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateFormLocalCollisions(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (!FORM_LOCAL_FRAMEWORKS.has(fw)) continue;
@@ -651,7 +693,10 @@ function awaitedAggregateOp(e: ExprIR): { aggregate: string; operation: string }
  *  ui's action bodies — the shape the Riverpod and Elmish action renderers
  *  resolve through `agg.operations` and cannot find.  One entry per
  *  (action, `Agg.op`), in source order with the ops of an action sorted. */
-export function standardOpAwaitUses(sys: SystemIR, ui: UiIR): { where: string; name: string }[] {
+export function standardOpAwaitUses(
+  sys: DeclaredSystemIR,
+  ui: UiIR,
+): { where: string; name: string }[] {
   // aggregate name → its DECLARED operation names: the set the renderers
   // resolve `match await` against.
   const declaredOps = new Map<string, Set<string>>();
@@ -691,7 +736,7 @@ export function standardOpAwaitUses(sys: SystemIR, ui: UiIR): { where: string; n
   return out;
 }
 
-export function validateFlutterActionBodies(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateFlutterActionBodies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const owners = frameworksOwned("stmt:match-await-standard-op@action");
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
@@ -834,7 +879,7 @@ function unresolvedParamReads(visit: (f: (e: ExprIR) => void) => void): string[]
   return names;
 }
 
-export function validateLambdaParamTypes(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateLambdaParamTypes(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ui of sys.uis) {
     const flag = (where: string, visit: (f: (e: ExprIR) => void) => void): void => {
       for (const param of new Set(unresolvedParamReads(visit))) {
@@ -866,7 +911,7 @@ export function validateLambdaParamTypes(sys: SystemIR, diags: LoomDiagnostic[])
   }
 }
 
-export function validateUiThisUnbound(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiThisUnbound(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (THIS_BOUND_FRAMEWORKS.has(fw)) continue;
@@ -925,7 +970,7 @@ function liveViewStoreRefusedKinds(stmts: readonly StmtIR[]): string[] {
   return [...found].sort();
 }
 
-export function validateUiBodyStatementKinds(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUiBodyStatementKinds(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {
       if (SERVER_PROCESS_STORES.has(fw)) {
@@ -1092,7 +1137,7 @@ function pageGateProblem(e: ExprIR): { kind: string; detail: string } | undefine
   }
 }
 
-export function validatePageGateExprs(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePageGateExprs(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   for (const d of sys.deployables) {
     for (const { ui, fw } of mountedUis(sys, d)) {

@@ -126,6 +126,7 @@ export const SWEEP_PROMISE = {
   reference: "P-1",
   gate: "P-2",
   mask: "P-3",
+  existence: "P-2",
 } as const satisfies Record<SweepRule, PromiseId>;
 
 /** An expected failure of the sweep names it: `sweep: mask read Emp.salary`,

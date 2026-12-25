@@ -16,7 +16,7 @@ system Crud {
     // `pagedHandler` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's `sort:` (unfold it to see the source).
     context Projects has handlers, pagedHandler(of: TasksInProject) {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
@@ -25,7 +25,7 @@ system Crud {
 
       enum Priority { Low, High }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
         priority: Priority
@@ -62,7 +62,7 @@ system Crud {
     contexts: [Projects],
     dataSources: [appState],
     serves: TasksApi,
-    ui: WebApp,
+    ui: WebApp { TasksApi: app },
     port: 4000,
     design: coreComponents
   }

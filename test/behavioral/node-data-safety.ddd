@@ -5,10 +5,10 @@ system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
       // --- ref-collection-set ---
-      aggregate Profile has crud {
+      aggregate Profile is optimisticallyConcurrent, has crud {
         handle: string
       }
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         favoritedBy: Profile id[]
 
@@ -21,7 +21,7 @@ system NodeDataSafety {
       }
       // --- projection-fold-self-read ---
       event Paid { acct: Account id, amount: money, rate: decimal }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         operation pay(amount: money, rate: decimal) { emit Paid { acct: id, amount: amount, rate: rate } }
       }
@@ -40,27 +40,46 @@ system NodeDataSafety {
       }
       // --- reactor-parent-first ---
       event Asked { id2: Trigger id, name: string }
-      aggregate Trigger has crud { name: string
+      aggregate Trigger is optimisticallyConcurrent, has crud { name: string
         operation ask() { emit Asked { id2: id, name: name } }
       }
-      aggregate Batch has crud { name: string }
-      aggregate Seed has crud { label: string }
-      aggregate Line has crud { batch: Batch id  label: string }
+      aggregate Batch is optimisticallyConcurrent, has crud { name: string }
+      aggregate Seed is optimisticallyConcurrent, has crud { label: string }
+      aggregate Line is optimisticallyConcurrent, has crud { batch: Batch id  label: string }
       criterion AnySeed of Seed = label != ""
       workflow fanOut {
         key: Trigger id
         create(a: Asked) by a.id2 {
-          let b: Batch id = send CreateBatchCommand { name: a.name }
+          let b: Batch id = send CreateBatch { name: a.name }
           let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-          for s in rows { send CreateLineCommand { batch: b, label: s.label } }
+          for s in rows { send CreateLine { batch: b, label: s.label } }
         }
       }
+      // --- projection-fold-reads-value-object ---
+      valueObject Mark { n: int  note: string? }
+      event Hit { acct: Account id, m: Mark }
+      projection Last keyed by acct {
+        acct: Account id
+        mark: Mark = Mark { n: 0 }
+        seen: Mark?
+        total: int
+        on(e: Hit) {
+          total := total + mark.n + e.m.n
+          mark := e.m
+          seen := mark
+        }
+      }
+      aggregate Source is optimisticallyConcurrent, has crud {
+        name: string
+        operation hit(acct: Account id, n: int) { emit Hit { acct: acct, m: Mark { n: n } } }
+      }
+      channel Hits { carries: Hit  retention: ephemeral }
       // --- inherited-crud-update ---
-      abstract aggregate Unit {
+      abstract aggregate Unit is optimisticallyConcurrent {
         code: string
         rent: money
       }
-      aggregate Flat extends Unit has crud {
+      aggregate Flat extends Unit is optimisticallyConcurrent, has crud {
         beds: int
       }
     }
@@ -78,42 +97,58 @@ system NodeDataSafety {
   }
 
   test e2e "appending a held member leaves the set unchanged" against d {
-    let ann = api.profiles.create({ handle: "ann" })
-    let post = api.articles.create({ title: "t", favoritedBy: [] })
+    let ann = CoreApi.createProfile(handle: "ann")
+    let post = CoreApi.createArticle(title: "t", favoritedBy: [])
 
-    expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
-    expect(api.articles.favorite(post.id, { by: ann.id })).toBe(1)
-    expect(api.articles.getById(post.id).favoritedBy.count()).toBe(1)
+    expect(CoreApi.favoriteArticle(id: post.id, by: ann.id)).toBe(1)
+    expect(CoreApi.favoriteArticle(id: post.id, by: ann.id)).toBe(1)
+    expect(CoreApi.getArticleById(id: post.id).favoritedBy.count()).toBe(1)
+  }
+  test e2e "a member listed twice on a write is held once" against d {
+    let bob = CoreApi.createProfile(handle: "bob")
+    let post = CoreApi.createArticle(title: "d", favoritedBy: [bob.id, bob.id])
+    expect(CoreApi.getArticleById(id: post.id).favoritedBy.count()).toBe(1)
+    CoreApi.updateArticle(id: post.id, title: "d2", favoritedBy: [bob.id, bob.id])
+    expect(CoreApi.getArticleById(id: post.id).favoritedBy.count()).toBe(1)
   }
   test e2e "a fold accumulates into the column it reads" against d {
-    let a = api.accounts.create({ owner: "ann" })
-    api.accounts.pay(a.id, { amount: money("10.50"), rate: 0.25 })
-    api.accounts.pay(a.id, { amount: money("1.25"), rate: 0.5 })
-    let row = api.totals.byKey(a.id)
+    let a = CoreApi.createAccount(owner: "ann")
+    CoreApi.payAccount(id: a.id, amount: money("10.50"), rate: 0.25)
+    CoreApi.payAccount(id: a.id, amount: money("1.25"), rate: 0.5)
+    let row = CoreApi.getTotals(key: a.id)
     expect(row.times).toBe(2)
     expect(row.paid).toBe("11.7500")
     expect(row.rates).toBe(0.75)
   }
+  test e2e "a fold reads the value object it wrote" against d {
+    let a = CoreApi.createAccount(owner: "bea")
+    let src = CoreApi.createSource(name: "s")
+    CoreApi.hitSource(id: src.id, acct: a.id, n: 3)
+    CoreApi.hitSource(id: src.id, acct: a.id, n: 4)
+    let row = CoreApi.getLast(key: a.id)
+    expect(row.total).toBe(10)
+    expect(row.mark.n).toBe(4)
+  }
   test e2e "a reactor saves the parent before the rows that reference it" against d {
-    api.seeds.create({ label: "a" })
-    api.seeds.create({ label: "b" })
-    let t = api.triggers.create({ name: "first" })
-    api.triggers.ask(t.id)
-    expect(api.batches.all().total).toBe(1)
-    expect(api.lines.all().total).toBe(2)
+    CoreApi.createSeed(label: "a")
+    CoreApi.createSeed(label: "b")
+    let t = CoreApi.createTrigger(name: "first")
+    CoreApi.askTrigger(id: t.id)
+    expect(CoreApi.listBatches().total).toBe(1)
+    expect(CoreApi.listLines().total).toBe(2)
   }
   test e2e "an update writes the inherited fields" against d {
-    let flat = api.flats.create({ code: "F-1", rent: money("100.00"), beds: 1 })
-    api.flats.update(flat, { code: "F-2", rent: money("200.00"), beds: 5 })
-    let read = api.flats.getById(flat)
+    let flat = CoreApi.createFlat(code: "F-1", rent: money("100.00"), beds: 1)
+    CoreApi.updateFlat(id: flat.id, code: "F-2", rent: money("200.00"), beds: 5)
+    let read = CoreApi.getFlatById(id: flat.id)
     expect(read.code).toBe("F-2")
     expect(read.rent).toBe("200.0000")
     expect(read.beds).toBe(5)
-    expect(api.flats.all().total).toBe(1)
-    expect(api.units.getById(flat).code).toBe("F-2")
-    expect(api.units.all().total).toBe(1)
-    api.flats.destroy(flat)
-    expect(api.flats.getById(flat)).toThrow(404)
+    expect(CoreApi.listFlats().total).toBe(1)
+    expect(CoreApi.getUnitById(id: flat.id).code).toBe("F-2")
+    expect(CoreApi.listUnits().total).toBe(1)
+    CoreApi.destroyFlat(id: flat.id)
+    expect(CoreApi.getFlatById(id: flat.id)).toThrow(404)
   }
 }
 
@@ -129,4 +164,6 @@ language Domain {
   term fanOut { plural: fanOuts }
   term Unit { plural: Units }
   term Flat { plural: Flats }
+  term Source { plural: Sources }
+  term Last { plural: Lasts }
 }

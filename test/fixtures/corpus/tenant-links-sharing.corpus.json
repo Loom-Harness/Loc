@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is an org share across a link and an unlink; the surfaces scaffolded around Doc, DocShare, Partner and the registry are driven by the shareable and tenant-links fixtures.",
+    "//": "The fixture's subject is a tenant share across a link and an unlink; the surfaces scaffolded around Doc, DocShare, Partner and the registry are driven by the shareable and tenant-links fixtures.",
     "uncalled": {
       "route:GET /api/doc_shares/{id}": "getById",
       "route:POST /api/doc_shares/{id}/revoke": "domainOp",
@@ -28,7 +28,7 @@
     }
   },
   "authzLadder": {
-    "//": "The permission half of Partner's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded org.",
+    "//": "The permission half of Partner's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded tenant.",
     "seed": {
       "path": "/api/partners",
       "body": {
@@ -63,7 +63,7 @@
     "explicitHandler POST /api/doc_shares/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",
-    "//": "The share gates turn on data (the row in the sharer's org, the partnership with the grantee's org): the e2e drives the refused arm (an org that is not a partner, 403) and the admitted one.  The tenant floor's refusal arms are the tenancy fixtures' subject.",
+    "//": "The share gates turn on data (the row in the sharer's tenant, the partnership with the grantee's tenant): the e2e drives the refused arm (a tenant that is not a partner, 403) and the admitted one.  The tenant floor's refusal arms are the tenancy fixtures' subject.",
     "create POST /api/doc_shares": "rowDataGate",
     "operation POST /api/doc_shares/{id}/revoke": "rowDataGate",
     "create POST /api/docs": "sharedTenancyIdentity",

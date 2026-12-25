@@ -2,12 +2,12 @@
 system Cross {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud { code: string  factor: decimal }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  factor: decimal }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
       command CreateShipment { orderCode: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderCode: cmd.orderCode)
@@ -20,6 +20,7 @@ system Cross {
           send CreateShipment { orderCode: o.code }
         }
       }
+      response ShipmentResponse { orderCode: string, rowVersion: int }
     }
   }
   api OrdersApi has routes(of: Core)

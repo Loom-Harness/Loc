@@ -25,8 +25,8 @@ const selfHosted = (frontend: string): boolean =>
 const timelineSystem = (frontend: string): string => `
   system TimelineDemo {
     subdomain Ordering {
-      context Ordering {
-        aggregate Order audited has crud {
+      context Ordering has handlers {
+        aggregate Order is changeAudited has crud {
           reference: string
           quantity: int
           derived display: string = reference
@@ -90,13 +90,13 @@ describe("Timeline — ordered-list markup on every JSX frontend", () => {
   it("guards the in-flight list on react — the query has not resolved on first render", async () => {
     const out = allFiles(await generateSystemFiles(timelineSystem("react")));
     // An unguarded `.map` throws before the response lands.
-    expect(out).toMatch(/\?\? \[\]\)\.map\(\(__e\)/);
+    expect(out).toMatch(/\?\? \[\]\)\.map\(\(item\)/);
   });
 
   it("keys entries by auditId and changes by field", async () => {
     const out = allFiles(await generateSystemFiles(timelineSystem("react")));
-    expect(out).toContain("key={__e.auditId}");
-    expect(out).toContain("key={__c.field}");
+    expect(out).toContain("key={item.auditId}");
+    expect(out).toContain("key={c.field}");
   });
 
   it("renders an entry header even when its changes list is empty", async () => {
@@ -104,7 +104,7 @@ describe("Timeline — ordered-list markup on every JSX frontend", () => {
     // A command that touched only diff-excluded fields still happened, and
     // "someone ran it at 14:02" is information.  So the `changes` <dl> is
     // conditional, the <li> is not.
-    expect(out).toContain("__e.changes.length > 0");
+    expect(out).toContain("item.changes.length > 0");
     expect(out).toMatch(/<li[^>]*app-timeline-entry/);
   });
 });

@@ -5,6 +5,7 @@ import { historyActor, resolvesHistoryActors } from "../../src/ir/plan/history-a
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseValid } from "../_helpers/index.js";
+import { systemsOf, theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A history whose actors resolve from the viewed tenant's memberships is
@@ -25,8 +26,8 @@ system Mem {
       aggregate Member is tenantOwned { }`
           : ""
       }
-      aggregate Account audited is tenantOwned has crud { label: string }
-      aggregate Loose audited has crud { label: string }
+      aggregate Account is changeAudited, tenantOwned has crud { label: string }
+      aggregate Loose is changeAudited has crud { label: string }
     }
   }
   api MemApi has routes(of: Core)
@@ -45,20 +46,20 @@ system Mem {
 async function diags(platform: string, membership = true): Promise<LoomDiagnostic[]> {
   const loom = enrichLoomModel(lowerModel(await parseValid(system(platform, membership))));
   const out: LoomDiagnostic[] = [];
-  for (const sys of loom.systems) validateFrozenTargets(sys, out);
+  for (const sys of systemsOf(loom)) validateFrozenTargets(sys, out);
   return out.filter((d) => d.message.includes("history with each actor"));
 }
 
 describe("a history that resolves its actors on a frozen target", () => {
   it("is found by the plan: tenant-scoped audited aggregates only", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(system("node"))));
-    const sys = loom.systems[0]!;
+    const sys = theSystem(loom);
     const plan = historyActor(sys);
     expect(plan?.membership?.aggregate.name).toBe("Member");
     const ctx = sys.subdomains[0]!.contexts[0]!;
     const resolving = ctx.aggregates.filter((a) => resolvesHistoryActors(plan, ctx, a));
     expect(resolving.map((a) => a.name)).toEqual(["Account"]);
-    const bare = enrichLoomModel(lowerModel(await parseValid(system("node", false)))).systems[0]!;
+    const bare = theSystem(enrichLoomModel(lowerModel(await parseValid(system("node", false)))));
     expect(historyActor(bare)).toMatchObject({ membership: undefined });
   });
 

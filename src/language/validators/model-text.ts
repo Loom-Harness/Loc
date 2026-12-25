@@ -17,7 +17,7 @@ import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { DddServices } from "../ddd-module.js";
 import { isBinaryChain, type Model, type ModelText } from "../generated/ast.js";
-import { buildModelTextIndex, resolveModelText } from "../model-text.js";
+import { buildModelTextIndex, contextsReadBy, resolveModelText } from "../model-text.js";
 import { modelContents } from "./model-contents.js";
 
 /** The text of a call as the user wrote it, for messages. */
@@ -61,14 +61,16 @@ export function checkModelText(
   // `label(Order)` ambiguous.
   const local = buildModelTextIndex([model]);
   let workspace: ReturnType<typeof buildModelTextIndex> | undefined;
-  const workspaceIndex = () => {
-    if (workspace) return workspace;
+  const allRoots = (): AstNode[] => {
     const roots: AstNode[] = [model];
     for (const d of services?.shared.workspace.LangiumDocuments.all ?? []) {
       const root = d.parseResult?.value;
       if (root && root !== model) roots.push(root);
     }
-    workspace = buildModelTextIndex(roots);
+    return roots;
+  };
+  const workspaceIndex = () => {
+    workspace ??= buildModelTextIndex(allRoots());
     return workspace;
   };
   for (const node of calls) {
@@ -87,10 +89,11 @@ export function checkModelText(
       });
     }
     const kind = node.kind ?? "label";
-    const first = resolveModelText(kind, node.path, local);
+    const read = () => contextsReadBy(node, allRoots());
+    const first = resolveModelText(kind, node.path, local, read);
     const r =
       !first.ok && first.reason === "unresolved"
-        ? resolveModelText(kind, node.path, workspaceIndex())
+        ? resolveModelText(kind, node.path, workspaceIndex(), read)
         : first;
     if (r.ok) continue;
     if (r.reason === "plural-member") {

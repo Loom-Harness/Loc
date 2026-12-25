@@ -54,12 +54,12 @@ system Shared {
   subdomain Left {
     context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud { total: Cost }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: Cost }
     }
   }
   subdomain Right {
     context Beta has handlers {
-      aggregate Payment has crud { paid: Alpha.Cost }
+      aggregate Payment is optimisticallyConcurrent, has crud { paid: Alpha.Cost }
     }
   }
   api LeftApi has routes(of: Left)
@@ -68,16 +68,16 @@ system Shared {
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
   deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
-  ui WebReact  has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: react   api Left: LeftApi  api Right: RightApi }
-  ui WebVue    has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: vue     api Left: LeftApi  api Right: RightApi }
-  ui WebSvelte has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: svelte  api Left: LeftApi  api Right: RightApi }
-  ui WebNg     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: angular api Left: LeftApi  api Right: RightApi }
-  ui WebFl     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: flutter api Left: LeftApi  api Right: RightApi }
-  deployable webReact  { platform: web design: mantine, targets: apiNet, ui: WebReact  { Left: apiNet, Right: apiNet }, port: 3001 }
-  deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue    { Left: apiNet, Right: apiNet }, port: 3002 }
-  deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { Left: apiNet, Right: apiNet }, port: 3003 }
-  deployable webNg     { platform: web design: angularMaterial,  targets: apiNet, ui: WebNg { Left: apiNet, Right: apiNet }, port: 3004 }
-  deployable webFl     { platform: flutter, targets: apiNet, ui: WebFl { Left: apiNet, Right: apiNet }, port: 3006 }
+  ui WebReact  has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: react   }
+  ui WebVue    has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: vue     }
+  ui WebSvelte has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: svelte  }
+  ui WebNg     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: angular }
+  ui WebFl     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: flutter }
+  deployable webReact  { platform: web design: mantine, targets: apiNet, ui: WebReact { LeftApi: apiNet }, port: 3001 }
+  deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue { LeftApi: apiNet }, port: 3002 }
+  deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { LeftApi: apiNet }, port: 3003 }
+  deployable webNg     { platform: web design: angularMaterial,  targets: apiNet, ui: WebNg { LeftApi: apiNet }, port: 3004 }
+  deployable webFl     { platform: flutter, targets: apiNet, ui: WebFl { LeftApi: apiNet }, port: 3006 }
 }
 `;
 
@@ -88,8 +88,8 @@ system Shared {
   subdomain Left {
     context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud { total: Cost }
-      aggregate Payment has crud { paid: Cost }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: Cost }
+      aggregate Payment is optimisticallyConcurrent, has crud { paid: Cost }
     }
   }
   api LeftApi has routes(of: Left)

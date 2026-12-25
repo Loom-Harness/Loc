@@ -39,7 +39,7 @@ const SHADOWED = `
 system Shop {
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         total: money
         operation rename(name: string) {
@@ -145,7 +145,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
     const src = `
       system S { subdomain D { context C {
         valueObject LineItem { sku: string }
-        aggregate Order has crud { reference: string  items: LineItem[] }
+        aggregate Order is optimisticallyConcurrent, has crud { reference: string  items: LineItem[] }
       } } }`;
     const { diagnostics } = await parseString(src, { validate: true });
     expect(diagnostics.filter((d) => d.code === "loom.assign-type-mismatch")).toEqual([]);

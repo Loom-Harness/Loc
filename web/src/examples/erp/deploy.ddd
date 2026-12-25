@@ -75,12 +75,16 @@ ui BackOffice has scaffold(subdomains: [Sales, Inventory, Procurement, Crm]) {
   }
 }
 
+api SalesApi has routes(of: Sales)
+api InventoryApi has routes(of: Inventory)
+api ProcurementApi has routes(of: Procurement)
+api CrmApi has routes(of: Crm)
 deployable coreApi {
   platform: node
   contexts: [Sales, Inventory, Procurement, Crm, Ledger]
   dataSources: [salesState, inventoryState, procurementState, crmState, ledgerState, ledgerEvents]
   port: 3000
-  serves: none
+  serves: [SalesApi, InventoryApi, ProcurementApi, CrmApi]
 }
 deployable webApp {
   platform: web
@@ -118,36 +122,36 @@ deployable peopleApi {
 }
 
 test e2e "create a customer and read it back" against coreApi {
-  let c = api.customers.create({
+  let c = SalesApi.createCustomer(
     name: "Acme Test Co",
     contact: { email: "test@acme.example" },
-    billingAddress: { line1: "1 Way", city: "Town", region: "TS", postalCode: "00001", country: "US" },
-    creditLimit: { amount: money("1000.0"), currency: "USD" }
-  })
-  let read = api.customers.getById(c)
+    billingAddress: { line1: "1 Way", city: "Town", region: "TS", postalCode: "00001", country: US },
+    creditLimit: { amount: money("1000.0"), currency: USD }
+  )
+  let read = SalesApi.getCustomerById(id: c.id)
   expect(read.name).toBe("Acme Test Co")
 }
 
 test e2e "create a product and read its sku back" against coreApi {
-  let p = api.products.create({
+  let p = InventoryApi.createProduct(
     sku: "E2E-WIDGET",
     name: "E2E Widget",
-    uom: "Each",
-    unitCost: { amount: money("2.50"), currency: "USD" },
+    uom: Each,
+    unitCost: { amount: money("2.50"), currency: USD },
     active: true
-  })
-  let read = api.products.getById(p)
+  )
+  let read = InventoryApi.getProductById(id: p.id)
   expect(read.sku).toBe("E2E-WIDGET")
 }
 
 test e2e "register a supplier" against coreApi {
-  let s = api.suppliers.create({
+  let s = ProcurementApi.createSupplier(
     name: "E2E Supplies Ltd",
     contact: { email: "hello@e2e-supplies.example" },
-    address: { line1: "9 Vendor Rd", city: "Cleveland", region: "OH", postalCode: "44101", country: "US" },
+    address: { line1: "9 Vendor Rd", city: "Cleveland", region: "OH", postalCode: "44101", country: US },
     rating: 4,
     active: true
-  })
-  let read = api.suppliers.getById(s)
+  )
+  let read = ProcurementApi.getSupplierById(id: s.id)
   expect(read.name).toBe("E2E Supplies Ltd")
 }

@@ -54,9 +54,9 @@ const withProjection = (clauses: string) => `
 const LEGAL_READS = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
@@ -147,9 +147,9 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     const singleRow = (wfBody: string, svcBody = "return true") => `
       system S {
         capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-        subdomain D { context C {
+        subdomain D { context C has handlers {
           criterion Big(min: int) of Order = this.total > min
-          aggregate Order is softDeletable {
+          aggregate Order is softDeletable, optimisticallyConcurrent {
             total: int
             operation bump() { total := total + 1 }
           }

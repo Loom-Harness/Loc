@@ -1,10 +1,10 @@
-// `has multitenancy` (docs/tenancy.md → "An event's org and shared data"): a
-// context that has multitenancy gives every aggregate and event in it an org;
-// a context without it is shared data, read by every org.
+// `has multitenancy` (docs/tenancy.md → "An event's tenant and shared data"): a
+// context that has multitenancy gives every aggregate and event in it a tenant;
+// a context without it is shared data, read by every tenant.
 //
-//   - `Billing has multitenancy`: an `Invoice` is invisible to another org.
-//   - `Catalog` is shared: every org reads the same `Plan`, and a fold over
-//     its event `PlanPublished` keeps one row that every org reads.
+//   - `Billing has multitenancy`: an `Invoice` is invisible to another tenant.
+//   - `Catalog` is shared: every tenant reads the same `Plan`, and a fold over
+//     its event `PlanPublished` keeps one row that every tenant reads.
 //   - The registry `Org` lives in a context of its own (`Directory`).
 // The deployable platform is substituted per leg.
 system Multitenancy {
@@ -14,19 +14,19 @@ system Multitenancy {
   subdomain Core {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
     context Billing has handlers, multitenancy {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         number: string
       }
     }
     context Catalog has handlers {
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation publish() {
           emit PlanPublished { plan: this.id }
@@ -34,7 +34,7 @@ system Multitenancy {
       }
       event PlanPublished { plan: Plan id }
 
-      // A fold over a shared event: one row, read by every org.
+      // A fold over a shared event: one row, read by every tenant.
       projection Publications keyed by plan {
         plan: Plan id
         count: int
@@ -59,33 +59,33 @@ system Multitenancy {
     tenant: user.tenantId
   }
 
-  test e2e "a multitenant context keeps each org's rows; a shared context is read by every org" against d {
+  test e2e "a multitenant context keeps each tenant's rows; a shared context is read by every tenant" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let inv = api.invoices.create({ number: "A-1" })
-    let basic = api.plans.create({ code: "basic" })
-    api.plans.publish(basic)
-    expect(api.publications.byKey(basic.id).count).toBe(1)
+    let inv = CoreApi.createInvoice(number: "A-1")
+    let basic = CoreApi.createPlan(code: "basic")
+    CoreApi.publishPlan(id: basic.id)
+    expect(CoreApi.getPublications(key: basic.id).count).toBe(1)
 
-    // Another org: the invoice is invisible; the shared plan and its fold are not.
+    // Another tenant: the invoice is invisible; the shared plan and its fold are not.
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.invoices.all().total).toBe(0)
-    expect(api.invoices.getById(inv)).toThrow(404)
-    expect(api.plans.all().total).toBe(1)
-    expect(api.plans.getById(basic).code).toBe("basic")
-    expect(api.publications.byKey(basic.id).count).toBe(1)
-    api.plans.publish(basic)
-    expect(api.publications.list().length).toBe(1)
+    expect(CoreApi.listInvoices().total).toBe(0)
+    expect(CoreApi.getInvoiceById(id: inv.id)).toThrow(404)
+    expect(CoreApi.listPlans().total).toBe(1)
+    expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
+    expect(CoreApi.getPublications(key: basic.id).count).toBe(1)
+    CoreApi.publishPlan(id: basic.id)
+    expect(CoreApi.listPublications().items.length).toBe(1)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.publications.byKey(basic.id).count).toBe(2)
-    expect(api.invoices.getById(inv).number).toBe("A-1")
-    api.invoices.update(inv, { number: "A-1b" })
-    expect(api.invoices.all().total).toBe(1)
-    api.invoices.destroy(inv)
-    expect(api.invoices.getById(inv)).toThrow(404)
-    api.plans.update(basic, { code: "basic-2" })
-    api.plans.destroy(basic)
-    expect(api.plans.getById(basic)).toThrow(404)
+    expect(CoreApi.getPublications(key: basic.id).count).toBe(2)
+    expect(CoreApi.getInvoiceById(id: inv.id).number).toBe("A-1")
+    CoreApi.updateInvoice(id: inv.id, number: "A-1b")
+    expect(CoreApi.listInvoices().total).toBe(1)
+    CoreApi.destroyInvoice(id: inv.id)
+    expect(CoreApi.getInvoiceById(id: inv.id)).toThrow(404)
+    CoreApi.updatePlan(id: basic.id, code: "basic-2")
+    CoreApi.destroyPlan(id: basic.id)
+    expect(CoreApi.getPlanById(id: basic.id)).toThrow(404)
   }
 }
 

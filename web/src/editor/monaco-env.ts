@@ -8,8 +8,6 @@
 // throws "Cannot read properties of undefined (reading 'toUrl')";
 // returning a no-op worker silences the spawn without breaking
 // syntax highlighting (Monarch tokenizers run on the main thread).
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-
 const EDITOR_LABELS = new Set(["", "editorWorkerService"]);
 
 function makeNoopWorker(): Worker {
@@ -29,7 +27,9 @@ export function installMonacoEnvironment(): void {
   if (window.MonacoEnvironment) return;
   window.MonacoEnvironment = {
     getWorker(_workerId: string, label: string) {
-      if (EDITOR_LABELS.has(label)) return new EditorWorker();
+      if (EDITOR_LABELS.has(label)) {
+        return new Worker(new URL("./editor.worker.ts", import.meta.url), { type: "module" });
+      }
       return makeNoopWorker();
     },
   };

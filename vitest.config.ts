@@ -119,6 +119,8 @@ export default defineConfig({
     // 401 otherwise).  The runtime legs boot such backends as child processes
     // that inherit this environment, so the suite switches the dev login on.
     env: { DEV_AUTH: "1" },
+    // Process-wide compiler state that must not carry from one file to the next.
+    setupFiles: ["./test/_setup/reset-declared-plurals.ts"],
     projects: [
       {
         extends: true,

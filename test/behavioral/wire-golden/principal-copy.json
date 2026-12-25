@@ -23,58 +23,64 @@
       "method": "GET",
       "path": "/api/notes/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": "acme",
-            "permissions": [
-              "notes.file"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "acme",
+              "permissions": [
+                "notes.file"
+              ],
+              "role": "clerk"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "hello",
+                "before": null,
+                "field": "body"
+              }
             ],
-            "role": "clerk"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "hello",
-              "before": null,
-              "field": "body"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "edit",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": "acme",
-            "permissions": [
-              "notes.file"
+          {
+            "action": "edit",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "acme",
+              "permissions": [
+                "notes.file"
+              ],
+              "role": "clerk"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "hello again",
+                "before": "hello",
+                "field": "body"
+              }
             ],
-            "role": "clerk"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "hello again",
-              "before": "hello",
-              "field": "body"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
@@ -120,11 +126,17 @@
       "method": "GET",
       "path": "/api/workflows/acknowledge/instances",
       "status": 200,
-      "body": [
-        {
-          "note": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "note": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -195,58 +207,64 @@
       "method": "GET",
       "path": "/api/notes/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": "acme",
-            "permissions": [
-              "notes.file"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "acme",
+              "permissions": [
+                "notes.file"
+              ],
+              "role": "clerk"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "hello",
+                "before": null,
+                "field": "body"
+              }
             ],
-            "role": "clerk"
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "hello",
-              "before": null,
-              "field": "body"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "dial",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": "acme",
-            "permissions": [
-              "notes.file"
+          {
+            "action": "dial",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": "acme",
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "acme",
+              "permissions": [
+                "notes.file"
+              ],
+              "role": "clerk"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "555-0100",
+                "before": null,
+                "field": "phone"
+              }
             ],
-            "role": "clerk"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": null,
-              "before": null,
-              "field": "phone"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,
@@ -422,6 +440,34 @@
         "code": "problem.forbidden",
         "detail": "Forbidden",
         "instance": "/api/notes/{id}/dial",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/notes/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/notes/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/notes/{id}/history",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

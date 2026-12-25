@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -31,10 +32,11 @@ const platformOf = (target: string): string => (selfHosted(target) ? target : "w
 const frameworkClause = (target: string): string =>
   selfHosted(target) ? "" : `framework: ${target}`;
 
-const displaySystem = (target: string): string => `
+const displaySystem = (target: string): string =>
+  bindUiApis(`
   system Library {
     subdomain Core {
-      context Projects {
+      context Projects has handlers {
         aggregate Project has crud {
           name: string
           derived display: string = name
@@ -49,20 +51,22 @@ const displaySystem = (target: string): string => `
     ui WebApp has scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
+    api CoreApi has routes(of: Core)
+    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 
 language Domain { term Project { plural: Projects } term Task { plural: Tasks } }
-`;
+`);
 
 /** No `display` on `Customer` — so no `X id` FIELD may point at it from a
  *  ui-mounting deployable (`loom.ui-id-ref-no-display`); the only way to link
  *  to one is a hand-written `IdLink`, which is the fallback case. */
-const noDisplaySystem = (target: string): string => `
+const noDisplaySystem = (target: string): string =>
+  bindUiApis(`
   system S {
     subdomain M {
-      context C {
+      context C has handlers {
         aggregate Customer { name: string }
       }
     }
@@ -75,12 +79,13 @@ const noDisplaySystem = (target: string): string => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 
 language Domain { term Customer { plural: Customers } }
-`;
+`);
 
 interface Case {
   target: string;
@@ -103,41 +108,41 @@ const CASES: readonly Case[] = [
     target: "react",
     runtime: "web/src/lib/ref-label.tsx",
     listWrap:
-      /<LoomRefLabel path="\/projects\/" id=\{ row\.project \}><IdValue id=\{ row\.project \} \/><\/LoomRefLabel>/,
+      /<RefLabel path="\/projects\/" id=\{ row\.project \}><IdValue id=\{ row\.project \} \/><\/RefLabel>/,
     detailWrap:
-      /<LoomRefLabel path="\/projects\/" id=\{ taskById\.data\.project \}><IdValue id=\{ taskById\.data\.project \} \/><\/LoomRefLabel>/,
-    importLine: /import \{ LoomRefLabel \} from "\.\.\/\.\.\/lib\/ref-label";/,
-    selfWrap: /<LoomRefLabel path="\/tasks\/"/,
-    token: "LoomRefLabel",
+      /<RefLabel path="\/projects\/" id=\{ task\.data\.project \}><IdValue id=\{ task\.data\.project \} \/><\/RefLabel>/,
+    importLine: /import \{ RefLabel \} from "\.\.\/\.\.\/lib\/ref-label";/,
+    selfWrap: /<RefLabel path="\/tasks\/"/,
+    token: "RefLabel",
   },
   {
     target: "vue",
-    runtime: "web/src/components/LoomRefLabel.vue",
+    runtime: "web/src/components/RefLabel.vue",
     listWrap:
-      /<LoomRefLabel path="\/projects\/" :id="row\.project">\{\{ shortId\(row\.project\) \}\}<\/LoomRefLabel>/,
-    detailWrap: /<LoomRefLabel path="\/projects\/" :id="taskById\.data\.project">/,
-    importLine: /import LoomRefLabel from "\.\.\/\.\.\/components\/LoomRefLabel\.vue";/,
-    selfWrap: /<LoomRefLabel path="\/tasks\/"/,
-    token: "LoomRefLabel",
+      /<RefLabel path="\/projects\/" :id="row\.project">\{\{ shortId\(row\.project\) \}\}<\/RefLabel>/,
+    detailWrap: /<RefLabel path="\/projects\/" :id="task\.data\.project">/,
+    importLine: /import RefLabel from "\.\.\/\.\.\/components\/RefLabel\.vue";/,
+    selfWrap: /<RefLabel path="\/tasks\/"/,
+    token: "RefLabel",
   },
   {
     target: "svelte",
-    runtime: "web/src/lib/components/LoomRefLabel.svelte",
+    runtime: "web/src/lib/components/RefLabel.svelte",
     listWrap:
-      /<LoomRefLabel path="\/projects\/" id=\{ row\.project \}><code[^>]*>\{formatId\(row\.project\)\}<\/code><\/LoomRefLabel>/,
-    detailWrap: /<LoomRefLabel path="\/projects\/" id=\{ taskById\.data\.project \}>/,
-    importLine: /import LoomRefLabel from "\$lib\/components\/LoomRefLabel\.svelte";/,
-    selfWrap: /<LoomRefLabel path="\/tasks\/"/,
-    token: "LoomRefLabel",
+      /<RefLabel path="\/projects\/" id=\{ row\.project \}><code[^>]*>\{formatId\(row\.project\)\}<\/code><\/RefLabel>/,
+    detailWrap: /<RefLabel path="\/projects\/" id=\{ task\.data\.project \}>/,
+    importLine: /import RefLabel from "\$lib\/components\/RefLabel\.svelte";/,
+    selfWrap: /<RefLabel path="\/tasks\/"/,
+    token: "RefLabel",
   },
   {
     target: "angular",
     runtime: "web/src/lib/ref-label.ts",
     listWrap:
       /<app-ref-label path="\/projects\/" \[refId\]='row\.project'>\{\{ shortId\(row\.project\) \}\}<\/app-ref-label>/,
-    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='taskById\.data\(\)!\.project'>/,
+    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='task\.data\(\)!\.project'>/,
     importLine:
-      /import \{ LoomRefLabel \} from "\.\.\/\.\.\/lib\/ref-label";[\s\S]*imports: \[[^\]]*\bLoomRefLabel\b/,
+      /import \{ RefLabel \} from "\.\.\/\.\.\/lib\/ref-label";[\s\S]*imports: \[[^\]]*\bRefLabel\b/,
     selfWrap: /<app-ref-label path="\/tasks\/"/,
     token: "app-ref-label",
   },
@@ -145,21 +150,21 @@ const CASES: readonly Case[] = [
     target: "feliz",
     runtime: "web/src/App.fs",
     listWrap:
-      /prop\.children \[ LoomRefLabel\.view "\/projects\/" \(row\.project\) \(Html\.text \(string \(row\.project\)\)\) \]/,
-    detailWrap: /LoomRefLabel\.view "\/projects\/" \(taskById\.project\)/,
-    importLine: /module LoomRefLabel =/,
-    selfWrap: /LoomRefLabel\.view "\/tasks\/"/,
-    token: "LoomRefLabel",
+      /prop\.children \[ RefLabel\.view "\/projects\/" \(row\.project\) \(Html\.text \(string \(row\.project\)\)\) \]/,
+    detailWrap: /RefLabel\.view "\/projects\/" \(task\.project\)/,
+    importLine: /module RefLabel =/,
+    selfWrap: /RefLabel\.view "\/tasks\/"/,
+    token: "RefLabel",
   },
   {
     target: "flutter",
     runtime: "web/lib/ref_label.dart",
     listWrap:
-      /child: LoomRefLabel\(path: '\/projects\/\$\{row\.project\}', fallback: Text\(row\.project\.toString\(\)\)\)/,
-    detailWrap: /LoomRefLabel\(path: '\/projects\/\$\{taskById\.project\}'/,
+      /child: RefLabel\(path: '\/projects\/\$\{row\.project\}', fallback: Text\(row\.project\.toString\(\)\)\)/,
+    detailWrap: /RefLabel\(path: '\/projects\/\$\{task\.project\}'/,
     importLine: /import '\.\.\/ref_label\.dart';/,
-    selfWrap: /LoomRefLabel\(path: '\/tasks\//,
-    token: "LoomRefLabel",
+    selfWrap: /RefLabel\(path: '\/tasks\//,
+    token: "RefLabel",
   },
 ];
 

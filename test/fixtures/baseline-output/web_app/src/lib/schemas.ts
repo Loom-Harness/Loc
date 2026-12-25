@@ -47,8 +47,8 @@ export const moneySchema = z.union([z.instanceof(Decimal), z.string()]).transfor
  */
 export const moneyText = z.union([z.instanceof(Decimal), z.string()]).transform((v, ctx): Decimal => {
   if (v instanceof Decimal) return v;
-  const r = parseFormText("money", v, false);
-  return r.ok ? asTyped(new Decimal(r.value as string), r.value as string) : refuseFormText(ctx, r.refusal);
+  const parsed = parseFormText("money", v, false);
+  return parsed.ok ? asTyped(new Decimal(parsed.value as string), parsed.value as string) : refuseFormText(ctx, parsed.refusal);
 });
 
 /** An optional money form field: a blank is `null`, a key the form does
@@ -57,9 +57,9 @@ export const moneyTextOpt = z
   .union([z.instanceof(Decimal), z.string(), z.null()])
   .transform((v, ctx): Decimal | null => {
     if (v instanceof Decimal) return v;
-    const r = parseFormText("money", v, true);
-    if (!r.ok) return refuseFormText(ctx, r.refusal);
-    return r.value === null ? null : asTyped(new Decimal(r.value as string), r.value as string);
+    const parsed = parseFormText("money", v, true);
+    if (!parsed.ok) return refuseFormText(ctx, parsed.refusal);
+    return parsed.value === null ? null : asTyped(new Decimal(parsed.value as string), parsed.value as string);
   })
   .optional();
 

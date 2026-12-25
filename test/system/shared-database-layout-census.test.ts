@@ -50,8 +50,8 @@ system Shared {
     context Catalog has handlers {
       enum Tier { Basic, Pro }
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Tag has crud { label: string }
-      aggregate Item is versioned has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Item is optimisticallyConcurrent has crud {
         name: string
         note: string?
         tier: Tier

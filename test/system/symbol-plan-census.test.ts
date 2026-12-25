@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // The domain layer spells names only through the symbol plan
@@ -22,7 +23,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 // clean.
 //
 // Scope: the domain class emitters (aggregate / part / value object / enum /
-// event / domain service) of the five backends, and the USE-SITE emitters
+// event / domain service) of the live backends, and the USE-SITE emitters
 // that name those constructs from outside: the workflow and command / query
 // handler emitters.  The other emitters still name symbols locally.
 //
@@ -42,18 +43,6 @@ const DOMAIN_EMITTERS: readonly string[] = [
   "src/generator/typescript/emit/aggregate.ts",
   "src/generator/typescript/emit/value-objects.ts",
   "src/generator/typescript/emit/domain-service.ts",
-  "src/generator/python/emit/aggregate.ts",
-  "src/generator/python/emit/value-objects.ts",
-  "src/generator/python/emit/domain-service.ts",
-  "src/generator/python/emit/events.ts",
-  "src/generator/dotnet/emit/entity.ts",
-  "src/generator/dotnet/emit/enums-vos.ts",
-  "src/generator/dotnet/emit/domain-service.ts",
-  "src/generator/java/emit/entity.ts",
-  "src/generator/java/emit/enums-vos.ts",
-  "src/generator/java/emit/domain-service.ts",
-  "src/generator/java/emit/events.ts",
-  "src/generator/elixir/vanilla/domain-core-emit.ts",
 ];
 
 /** A casing call a use-site emitter keeps: the name it formats is not a code
@@ -67,82 +56,46 @@ interface CasingWaiver {
   readonly standing: string;
 }
 
+/** Modules of a split emitter that spell no domain name of their own: they
+ *  take names already rendered.  One that starts to read the plan leaves this
+ *  list. */
+const SPELLS_NO_NAME: ReadonlySet<string> = new Set([
+  "src/platform/hono/shared/workflow-builder.ts",
+  "src/platform/hono/shared/workflow/counted.ts",
+  "src/platform/hono/shared/workflow/exits.ts",
+  "src/platform/hono/shared/workflow/outbox.ts",
+  "src/platform/hono/shared/workflow/reactors.ts",
+  "src/platform/hono/shared/workflow/request.ts",
+  "src/platform/hono/shared/workflow/state.ts",
+]);
+
 /** The workflow and command / query handler emitters, per backend, with the
  *  casing calls each one keeps. */
 const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
-  "src/platform/hono/shared/workflow-builder.ts": [
-    { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },
+  "src/platform/hono/shared/workflow-builder.ts": [],
+  "src/platform/hono/shared/workflow/counted.ts": [],
+  "src/platform/hono/shared/workflow/exits.ts": [],
+  "src/platform/hono/shared/workflow/instances.ts": [
+    { call: "snake(wf.name)", count: 1, standing: "route segment of the workflow's endpoints" },
   ],
+  "src/platform/hono/shared/workflow/outbox.ts": [],
+  "src/platform/hono/shared/workflow/reactors.ts": [],
+  "src/platform/hono/shared/workflow/request.ts": [],
+  "src/platform/hono/shared/workflow/route.ts": [],
+  "src/platform/hono/shared/workflow/shared.ts": [],
+  "src/platform/hono/shared/workflow/state.ts": [],
+  "src/platform/hono/shared/workflow/statements.ts": [],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
-  "src/platform/hono/shared/explicit-handlers-builder.ts": [
+  "src/platform/hono/shared/explicit-handlers-builder.ts": [],
+  "src/platform/hono/shared/explicit-handlers/dispatch.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-answers.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-body.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts": [],
+  "src/platform/hono/shared/explicit-handlers/shared.ts": [
     { call: "snake(stem)", count: 1, standing: "file stem of the extern handler module" },
   ],
-  "src/generator/python/workflows-builder.ts": [
-    { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },
-  ],
-  "src/generator/python/workflow-eventsourced-emit.ts": [],
-  "src/generator/python/explicit-handlers-emit.ts": [
-    { call: "snake(name)", count: 2, standing: "route path parameter, a wire name" },
-    { call: "snake(p.name)", count: 1, standing: "request-model attribute, a wire name" },
-  ],
-  "src/generator/python/dispatch-builder.ts": [],
-  "src/generator/python/entry-result-emit.ts": [],
-  "src/generator/dotnet/workflow-emit.ts": [
-    { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },
-    {
-      call: "snake(wf.correlationField as string)",
-      count: 1,
-      standing: "primary-key column of the workflow state table",
-    },
-  ],
-  "src/generator/dotnet/workflow-eventsourced-emit.ts": [],
-  "src/generator/dotnet/workflow-state-emit.ts": [
-    { call: "snake(f.name)", count: 1, standing: "column of the workflow state table" },
-  ],
-  "src/generator/dotnet/explicit-handlers-emit.ts": [],
-  "src/generator/dotnet/entry-result-emit.ts": [],
-  "src/generator/dotnet/cqrs/commands.ts": [],
-  "src/generator/dotnet/cqrs/queries.ts": [],
-  "src/generator/dotnet/emit/dapper-workflow.ts": [
-    {
-      call: "snake(proj.correlationField as string)",
-      count: 1,
-      standing: "key column of the projection table",
-    },
-    {
-      call: "snake(wf.correlationField as string)",
-      count: 1,
-      standing: "key column of the workflow state table",
-    },
-  ],
-  "src/generator/java/emit/workflow.ts": [
-    { call: "snake(wf.name)", count: 1, standing: "route segment of the workflow's endpoint" },
-  ],
-  "src/generator/java/emit/workflow-eventsourced.ts": [],
-  "src/generator/java/emit/workflow-instances.ts": [
-    { call: "snake(wf.name)", count: 1, standing: "route segment of the instance endpoints" },
-  ],
-  "src/generator/java/emit/workflow-state.ts": [
-    { call: "snake(corr)", count: 1, standing: "correlation column of the workflow state table" },
-  ],
-  "src/generator/java/emit/service.ts": [],
-  "src/generator/java/emit/dispatch.ts": [],
-  "src/generator/java/emit/entry-result.ts": [],
-  "src/generator/java/explicit-handlers-emit.ts": [],
-  "src/generator/elixir/vanilla/workflow-execution-emit.ts": [
-    { call: "snake(wf.name)", count: 1, standing: "route segment of the workflow's endpoint" },
-    { call: "upperFirst(aggName)", count: 1, standing: "not-found message text" },
-  ],
-  "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": [
-    { call: "snake(f.name)", count: 2, standing: "key of the event's jsonb data, a stored name" },
-  ],
-  "src/generator/elixir/vanilla/workflow-instances-emit.ts": [
-    { call: "upperFirst(wf.name)", count: 1, standing: "not-found message text" },
-  ],
-  "src/generator/elixir/vanilla/explicit-handlers-emit.ts": [],
-  "src/generator/elixir/vanilla/entry-result-emit.ts": [],
-  "src/generator/elixir/dispatch-emit.ts": [],
-  "src/generator/elixir/reactor-target.ts": [],
   // node: repository / query / projection emitters
   "src/platform/hono/shared/projection-builder.ts": [
     { call: "snake(p.name)", count: 1, standing: "route segment of the projection's endpoints" },
@@ -151,12 +104,12 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
     { call: "snake(p.name)", count: 2, standing: "route segment of the projection's endpoint" },
     {
       call: "snake(k.field)",
-      count: 3,
+      count: 2,
       standing: "SQL alias of a grouped key column, read back off the raw result row",
     },
     {
       call: "snake(sel.field)",
-      count: 6,
+      count: 4,
       standing: "SQL alias of an aggregate column, read back off the raw result row",
     },
     { call: "snake(key.column)", count: 1, standing: "SQL column of a group-by key" },
@@ -208,173 +161,6 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
         "the plan's `op` escapes `then` / `constructor` — one spelling is decided in #6318",
     },
   ],
-  // python: repository / query / projection emitters
-  "src/generator/python/repository-builder.ts": [
-    {
-      call: "snake(path)",
-      count: 1,
-      standing: "insert-values key of a flattened value-object column, a column name",
-    },
-    { call: "snake(f.name)", count: 1, standing: "insert-values key of a column, a column name" },
-    {
-      call: "snake(directParentName(agg, c.partName, tableOwnerName(agg, ctx.aggregates)))",
-      count: 1,
-      standing: "parent foreign-key column of a part table",
-    },
-  ],
-  "src/generator/python/repository-document-builder.ts": [
-    { call: "snake(f.name)", count: 2, standing: "key of the stored jsonb document" },
-    { call: "snake(c.name)", count: 4, standing: "key of the stored jsonb document" },
-    { call: "snake(vf.name)", count: 2, standing: "key of the stored jsonb document" },
-  ],
-  "src/generator/python/repository-embedded-builder.ts": [
-    { call: "snake(f.name)", count: 1, standing: "insert-values key of a column, a column name" },
-    { call: "snake(c.name)", count: 1, standing: "insert-values key of a jsonb column" },
-  ],
-  "src/generator/python/query-projections-builder.ts": [
-    { call: "snake(proj.name)", count: 4, standing: "route segment of the projection endpoint" },
-  ],
-  "src/generator/python/projections-builder.ts": [
-    { call: "snake(proj.name)", count: 1, standing: "route segment of the projection endpoints" },
-    {
-      call: "snake(t.claim)",
-      count: 1,
-      standing: "attribute of the generated User claims class, which the auth emitter spells",
-    },
-  ],
-  "src/generator/python/repository-eventsourced-builder.ts": [],
-  "src/generator/python/find-predicate.ts": [
-    {
-      call: "snake(selfScope.claim)",
-      count: 1,
-      standing: "claim attribute name User.guid_claim looks up, which the auth emitter spells",
-    },
-    {
-      call: "snake(field)",
-      count: 1,
-      standing: "attribute of the generated User claims class, which the auth emitter spells",
-    },
-    {
-      call: "snake(e.member)",
-      count: 1,
-      standing: "attribute of the generated User claims class, which the auth emitter spells",
-    },
-  ],
-  // dotnet: repository / query / projection emitters
-  "src/generator/dotnet/query-projection-emit.ts": [
-    { call: "snake(key.column)", count: 1, standing: "grouping column of the projection's SQL" },
-    {
-      call: "upperFirst(key.transform)",
-      count: 2,
-      standing: "grouping-key transform keyword (a stdlib intrinsic, not a .ddd name)",
-    },
-    {
-      call: "snake(s.field)",
-      count: 5,
-      standing: "SQL alias of an aggregate select, which the Dapper row member mirrors",
-    },
-    {
-      call: "snake(agg.field)",
-      count: 1,
-      standing: "SQL alias of an aggregate select, which the Dapper row member mirrors",
-    },
-    {
-      call: "snake(sqlGroupKeyAlias(k.expr, proj.name))",
-      count: 1,
-      standing: "SQL alias of a grouping key",
-    },
-    {
-      call: "upperFirst(agg.op)",
-      count: 1,
-      standing: "LINQ aggregate method from the IR op keyword",
-    },
-    { call: "snake(proj.name)", count: 1, standing: "route segment of the projection's endpoint" },
-  ],
-  "src/generator/dotnet/projection-emit.ts": [
-    { call: "snake(proj.name)", count: 1, standing: "route segment of the projection's endpoints" },
-    {
-      call: "snake(proj.correlationField as string)",
-      count: 1,
-      standing: "key column of the projection table",
-    },
-  ],
-  "src/generator/dotnet/projection-state-emit.ts": [
-    { call: "snake(f.name)", count: 1, standing: "column of the projection table" },
-  ],
-  "src/generator/dotnet/emit/repository.ts": [],
-  "src/generator/dotnet/find-emit.ts": [],
-  "src/generator/dotnet/find-method-name.ts": [],
-  "src/generator/dotnet/spec-emit.ts": [],
-  "src/generator/dotnet/ef-read-source.ts": [],
-  "src/generator/dotnet/emit/base-reader.ts": [],
-  "src/generator/dotnet/emit/dapper-base-reader.ts": [],
-  "src/generator/dotnet/emit/dapper.ts": [
-    { call: "snake(name)", count: 1, standing: "column of a value-object leaf" },
-    { call: "snake(f.name)", count: 3, standing: "column, child table or provenance column" },
-    { call: "snake(owner)", count: 2, standing: "child table and its parent foreign-key column" },
-    {
-      call: "upperFirst(childTable.replace(/_([a-z0-9])/g, (_m, c: string) => c.toUpperCase()))",
-      count: 1,
-      standing: "element row class named after the child table, a SQL name",
-    },
-    { call: "snake(cont.name)", count: 1, standing: "jsonb column of an embedded containment" },
-    { call: "snake(fkOwner)", count: 1, standing: "parent foreign-key column of a part table" },
-    { call: "snake(e.binding)", count: 1, standing: "SQL alias of an `exists` subquery" },
-    { call: "snake(e.member)", count: 2, standing: "column a SQL predicate reads" },
-    { call: "snake(e.name)", count: 1, standing: "column a SQL predicate reads" },
-    {
-      call: "snake(a.field)",
-      count: 4,
-      standing: "column a stamp writes, which also suffixes the stamp's local",
-    },
-    { call: "snake(wf)", count: 1, standing: "column of a sortable field in the ORDER BY" },
-    { call: "snake(t.field)", count: 1, standing: "column of a sort term in the ORDER BY" },
-  ],
-  // java: repository / query / projection emitters
-  "src/generator/java/emit/repository.ts": [
-    {
-      call: "snake(ROW_VERSION_FIELD)",
-      count: 1,
-      standing: "row-version column of the aggregate table",
-    },
-  ],
-  "src/generator/java/emit/projection-state.ts": [
-    { call: "snake(corr)", count: 2, standing: "key column of the projection table" },
-  ],
-  "src/generator/java/emit/projection-reads.ts": [
-    { call: "snake(proj.name)", count: 1, standing: "route segment of the projection endpoints" },
-  ],
-  "src/generator/java/emit/query-projection-reads.ts": [
-    { call: "snake(proj.name)", count: 1, standing: "route segment of the projection endpoint" },
-  ],
-  // elixir: repository / query / projection emitters
-  "src/generator/elixir/vanilla/repository-emit.ts": [
-    {
-      call: "snake(stamp.claim)",
-      count: 2,
-      standing: "principal claim key of the current-user map, a token claim name",
-    },
-  ],
-  "src/generator/elixir/vanilla/retrieval-emit.ts": [
-    { call: "upperFirst(r.name)", count: 3, standing: "moduledoc text" },
-    { call: "upperFirst(aggName)", count: 1, standing: "moduledoc text" },
-    { call: "upperFirst(target.name)", count: 2, standing: "moduledoc text" },
-  ],
-  "src/generator/elixir/vanilla/query-projections-emit.ts": [
-    { call: "upperFirst(proj.name)", count: 3, standing: "moduledoc text" },
-    { call: "upperFirst(source)", count: 3, standing: "moduledoc text" },
-    { call: "snake(proj.name)", count: 1, standing: "route segment of the projection's endpoint" },
-  ],
-  "src/generator/elixir/vanilla/projections-emit.ts": [
-    { call: "upperFirst(proj.name)", count: 3, standing: "moduledoc and not-found message text" },
-    {
-      call: "snake(t.claim)",
-      count: 1,
-      standing: "principal claim key of the current-user map, a token claim name",
-    },
-  ],
-  "src/generator/elixir/vanilla/read-preload.ts": [],
-  "src/generator/elixir/find-facade-name.ts": [],
 };
 
 /** The raw escaping funnels the plan wraps. */
@@ -385,7 +171,8 @@ const RAW_FUNNEL =
 const CASING = /(?<![\w.])(snake|pascal|camel|lowerFirst|upperFirst)\(/g;
 
 /** The plan's reader surface. */
-const PLAN_READ = /\b(DOMAIN_NAMES|tsServiceOpFn|tsServiceSiblingScope|pythonModuleFnName)\b/;
+const PLAN_READ =
+  /\b(DOMAIN_NAMES|tsServiceOpFn|tsServiceSiblingScope|tsProjectionFind|pythonModuleFnName)\b/;
 
 function stripComments(src: string): string {
   return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -438,15 +225,34 @@ describe("symbol-plan census: the use-site emitters spell names through the plan
         `${rel} cases a name itself — read DOMAIN_NAMES.<target>.{op,prop,type,stem}, or waive ` +
           `the call in USE_SITE_EMITTERS when the name is not a code symbol`,
       ).toEqual(Object.fromEntries(waivers.map((w) => [w.call, w.count])));
-      expect(PLAN_READ.test(stripComments(src)), `${rel} never reads the symbol plan`).toBe(true);
+      expect(PLAN_READ.test(stripComments(src)), `${rel} reads the symbol plan`).toBe(
+        !SPELLS_NO_NAME.has(rel),
+      );
     });
   }
+
+  it("a file of the handler emitter that spells no name is not listed, and cases none", () => {
+    const dir = "src/platform/hono/shared/explicit-handlers";
+    const unlisted = fs
+      .readdirSync(path.join(ROOT, dir))
+      .map((f) => `${dir}/${f}`)
+      .filter((rel) => !Object.hasOwn(USE_SITE_EMITTERS, rel));
+    const offenders = unlisted.filter((rel) => {
+      const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      return (
+        rawFunnelCalls(src).length > 0 ||
+        casingCalls(src).length > 0 ||
+        PLAN_READ.test(stripComments(src))
+      );
+    });
+    expect(offenders, "list each in USE_SITE_EMITTERS").toEqual([]);
+  });
 
   it("scans every listed use-site emitter", () => {
     const present = Object.keys(USE_SITE_EMITTERS).filter((rel) =>
       fs.existsSync(path.join(ROOT, rel)),
     );
-    expectReach("use-site emitter files", present.length, 78);
+    expectReach("use-site emitter files", present.length, 21);
   });
 
   it("the detector reads a casing call with its argument and ignores a plan read", () => {
@@ -455,6 +261,33 @@ describe("symbol-plan census: the use-site emitters spell names through the plan
       "snake(f(a))",
     ]);
     expect(casingCalls("DOMAIN_NAMES.ts.stem(r.repoName)")).toEqual([]);
+  });
+});
+
+// A lower-cased plural is a table's constant or a repository's variable, and both
+// may be a reserved word (`New` → `new`), so the node emitters ask the plan.
+describe("symbol-plan census: no node emitter lower-cases a plural itself", () => {
+  const LOWERED_PLURAL = /\b(?:lowerFirst|stem|camel)\(\s*(?:plural|repositoryName)\(/;
+  const NODE_DIRS = ["src/generator/typescript", "src/platform/hono"];
+
+  it("tsTableConst and tsRepoHandle are the only spellings", () => {
+    const files = NODE_DIRS.flatMap((dir) =>
+      fs
+        .readdirSync(path.join(ROOT, dir), { recursive: true, encoding: "utf8" })
+        .filter((f) => f.endsWith(".ts"))
+        .map((f) => `${dir}/${f}`),
+    );
+    expectReach("node emitter files", files.length, 60);
+    const offenders = files.filter((f) =>
+      LOWERED_PLURAL.test(stripComments(fs.readFileSync(path.join(ROOT, f), "utf8"))),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("sees both spellings", () => {
+    expect(LOWERED_PLURAL.test("N.stem(plural(agg.name))")).toBe(true);
+    expect(LOWERED_PLURAL.test("lowerFirst(plural(agg.name))")).toBe(true);
+    expect(LOWERED_PLURAL.test("tsTableConst(agg.name)")).toBe(false);
   });
 });
 
@@ -473,7 +306,7 @@ describe("symbol-plan census: the domain emitters spell names through the plan",
 
   it("scans every listed domain emitter", () => {
     const present = DOMAIN_EMITTERS.filter((rel) => fs.existsSync(path.join(ROOT, rel)));
-    expectReach("domain emitter files", present.length, 15);
+    expectReach("domain emitter files", present.length, 3);
   });
 
   it("the detector sees a raw funnel call and ignores a commented one", () => {
@@ -499,15 +332,6 @@ describe("symbol-plan census: the domain emitters spell names through the plan",
 // value already named `operationId` / `opId`.  And no emitter imports the
 // token module except through the plan.
 // ---------------------------------------------------------------------------
-
-/** A line that spells an operationId from something other than the deciders
- *  and is not one — the API-client operations a `resource` declares by name. */
-const OPERATION_ID_WAIVERS: Readonly<Record<string, { line: string; standing: string }>> = {
-  "src/generator/elixir/api-client.ts": {
-    line: "operation_id: ${JSON.stringify(op.id)},",
-    standing: "an outbound API client's operation, named in the `.ddd` resource declaration",
-  },
-};
 
 const OPERATION_ID_SITE = /\b(?:operation_?[iI]d\s*[:=]|opId\s*=)\s*/g;
 /** An interpolation that renders a decided id, or forwards one already made. */
@@ -563,36 +387,17 @@ function handSpelledOperationIds(src: string): string[] {
   return out;
 }
 
-function sourceFiles(dir: string): string[] {
-  return fs
-    .readdirSync(path.join(ROOT, dir), { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".ts"))
-    .map((e) => path.relative(ROOT, path.join(e.parentPath, e.name)));
-}
-
 describe("symbol-plan census: OpenAPI operationIds come from the plan", () => {
-  const files = [...sourceFiles("src/generator"), ...sourceFiles("src/platform")];
+  const files = ["src/generator", "src/platform"].flatMap(liveSourceFiles);
 
   it("no emitter spells an operationId by hand", () => {
     const found: string[] = [];
     for (const rel of files) {
-      const waiver = OPERATION_ID_WAIVERS[rel];
       for (const hit of handSpelledOperationIds(fs.readFileSync(path.join(ROOT, rel), "utf8"))) {
-        if (waiver && hit.includes(waiver.line)) continue;
         found.push(`${rel}:${hit}`);
       }
     }
     expect(found, "spell it as camelId(op…(…)) / snakeId(op…(…)) from the symbol plan").toEqual([]);
-  });
-
-  it("every operationId waiver still names a live line", () => {
-    for (const [rel, w] of Object.entries(OPERATION_ID_WAIVERS)) {
-      const hits = handSpelledOperationIds(fs.readFileSync(path.join(ROOT, rel), "utf8"));
-      expect(
-        hits.some((h) => h.includes(w.line)),
-        `${rel}: stale waiver`,
-      ).toBe(true);
-    }
   });
 
   it("no emitter imports the operationId tokens except through the plan", () => {
@@ -607,7 +412,7 @@ describe("symbol-plan census: OpenAPI operationIds come from the plan", () => {
   });
 
   it("scans the generator and platform sources", () => {
-    expectReach("generator + platform source files", files.length, 750);
+    expectReach("generator + platform source files", files.length, 380);
   });
 
   it("the detector refuses a hand-spelled id and accepts a decider or a forwarded value", () => {
@@ -649,11 +454,6 @@ const SCHEMA_NAME_WAIVERS: readonly { file: string; text: string; standing: stri
     text: "${AUDIT_ENTRY_TYPE}ListResponse",
     standing: "the audit-history entry is a fixed runtime type, not a domain name",
   },
-  {
-    file: "src/generator/dotnet/emit/program.ts",
-    text: '+ "Paged"',
-    standing: "emitted C#: the Swashbuckle schema-id hook names the generic Paged<T> at runtime",
-  },
 ];
 
 /** Schema names in `src` spelled from an interpolation or a concatenation. */
@@ -677,9 +477,9 @@ function handSpelledSchemaNames(src: string): string[] {
 }
 
 describe("symbol-plan census: OpenAPI schema component names come from the plan", () => {
-  const files = [...sourceFiles("src/generator"), ...sourceFiles("src/platform")].filter(
-    (rel) => rel !== "src/generator/_symbols/plan.ts",
-  );
+  const files = ["src/generator", "src/platform"]
+    .flatMap(liveSourceFiles)
+    .filter((rel) => rel !== "src/generator/_symbols/plan.ts");
   const hits = files.flatMap((rel) =>
     handSpelledSchemaNames(fs.readFileSync(path.join(ROOT, rel), "utf8")).map((text) => ({
       file: rel,
@@ -702,7 +502,7 @@ describe("symbol-plan census: OpenAPI schema component names come from the plan"
   });
 
   it("scans the generator and platform sources", () => {
-    expectReach("generator + platform source files", files.length, 750);
+    expectReach("generator + platform source files", files.length, 380);
   });
 
   it("the detector refuses a hand-spelled name and accepts the plan", () => {
@@ -741,8 +541,8 @@ describe("symbol-plan census: OpenAPI schema component names come from the plan"
 // ---------------------------------------------------------------------------
 
 const DECIMAL_HOOK_SOURCES: readonly string[] = [
-  ...sourceFiles("src/generator/typescript"),
-  ...sourceFiles("src/platform/hono"),
+  ...liveSourceFiles("src/generator/typescript"),
+  ...liveSourceFiles("src/platform/hono"),
   "src/generator/_expr/js-intrinsics.ts",
   "src/generator/_expr/js-collection-ops.ts",
   "src/generator/zod-refine.ts",

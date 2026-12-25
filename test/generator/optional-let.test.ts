@@ -29,7 +29,7 @@ const CASES: [string, string[]][] = [
   [
     "node",
     [
-      "const c = (await customers.runFindAllByByEmail(e, { limit: 1 }))[0] ?? null;",
+      "const c = (await customers.findByEmail(e, { limit: 1 }))[0] ?? null;",
       "const o = await orders.findById(oid);",
       "const o = x;",
       "const p = k;",
@@ -38,8 +38,8 @@ const CASES: [string, string[]][] = [
   [
     "python",
     [
-      "__c_hits = await customers.run_find_all_by_by_email(e, limit=1)",
-      "c = __c_hits[0] if __c_hits else None",
+      "c_matches = await customers.find_by_email(e, limit=1)",
+      "c = c_matches[0] if c_matches else None",
       "o = await orders.find_by_id(oid)",
       "o = x",
     ],
@@ -47,8 +47,8 @@ const CASES: [string, string[]][] = [
   [
     "dotnet",
     [
-      "var __cHits = await _customers.RunFindAllByByEmailAsync(command.E, (null, 1), cancellationToken: cancellationToken);",
-      "var c = __cHits.Count > 0 ? __cHits[0] : null;",
+      "var matches = await _customers.FindByEmailAsync(query.E, (null, 1), cancellationToken: cancellationToken);",
+      "var c = matches.Count > 0 ? matches[0] : null;",
       "var o = await _orders.GetByIdAsync(command.Oid, cancellationToken);",
       "var o = x;",
       // The domain-service read of `findById`: `GetByIdAsync`, not a
@@ -59,34 +59,34 @@ const CASES: [string, string[]][] = [
   [
     "dotnet { persistence: dapper }",
     [
-      "var c = __cHits.Count > 0 ? __cHits[0] : null;",
+      "var c = matches.Count > 0 ? matches[0] : null;",
       "var o = await _orders.GetByIdAsync(command.Oid, cancellationToken);",
     ],
   ],
   [
     "java",
     [
-      "var c = customersRepository.runFindAllByByEmail(e, null, 1).stream().findFirst().orElse(null);",
+      "var c = customerRepository.findByEmail(e, null, 1).stream().findFirst().orElse(null);",
       // `findById` answers `Optional<Order>` — in a workflow `let`, an
       // `if let` source and a domain-service read alike.
-      "var again = ordersRepository.findById(c.oid()).orElse(null);",
-      "var o = ordersRepository.findById(c.oid()).orElse(null);",
-      "var o = ordersRepository.findById(oid).orElse(null);",
+      "var again = orderRepository.findById(c.oid()).orElse(null);",
+      "var o = orderRepository.findById(c.oid()).orElse(null);",
+      "var o = orderRepository.findById(oid).orElse(null);",
       "var o = x;",
     ],
   ],
   [
     "elixir",
     [
-      "with c <- (case Context.run_find_all_by_by_email_customer(e, limit: 1) do",
-      "o = case Context.get_order(oid) do",
+      "with c <- (case Sales.find_customers_by_email(e, limit: 1) do",
+      "o = case Sales.get_order(oid) do",
       "o = x",
       // The reactor (dispatcher) body: each source answers the row or nil,
       // bound first, and the then-arm runs on presence.
       "o = case D.Sales.get_order(event.order) do",
       "if o != nil do",
       "if q != nil do",
-      "k <- (case D.Sales.find_by_code_order(event.code) do",
+      "k <- (case D.Sales.find_order_by_code(event.code) do",
       "p = k",
       "if p != nil do",
     ],

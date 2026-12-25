@@ -21,16 +21,16 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping has handlers {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
-          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
     }
@@ -61,6 +61,15 @@ describe("Hono typed in-system api client", () => {
     expect(src).toContain(`process.env.${resourceEnvUrlVar("orders")}`);
   });
 
+  it("falls back to the callee's declared port, for a caller run outside compose", async () => {
+    const files = await emit(
+      SRC.replace("serves: OrdersApi port: 3000", "serves: OrdersApi port: 8080"),
+    );
+    expect(files.get("shipping_svc/platform/resources/api-clients.ts")).toContain(
+      'ordersBaseUrl = process.env.ORDERS_URL || "http://localhost:8080";',
+    );
+  });
+
   it("emits the callee's ABSOLUTE path, interpolating path params", async () => {
     const src = await client();
     // `/api/...` — not the router-relative `/{id}` the callee's own emitter
@@ -89,8 +98,8 @@ describe("Hono typed in-system api client", () => {
   it("types a collection operation argument as an array, not unknown", async () => {
     const files = await emit(
       SRC.replace(
-        "aggregate Order has crud { code: string  status: string }",
-        "aggregate Order has crud { code: string  status: string  tags: string[] }",
+        "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }",
+        "aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  tags: string[] }",
       ),
     );
     const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";
@@ -100,7 +109,8 @@ describe("Hono typed in-system api client", () => {
 
   it("throws a status-carrying error rather than collapsing failures", async () => {
     const src = await client();
-    expect(src).toContain("export class RemoteCallError extends Error");
+    // An `UpstreamFailed`, so the error ladder answers 502.
+    expect(src).toContain("export class RemoteCallError extends UpstreamFailed");
     expect(src).toContain(
       'throw new RemoteCallError("orders", "getOrderById", res.status, "orders.getOrderById")',
     );

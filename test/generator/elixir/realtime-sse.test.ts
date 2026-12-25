@@ -33,6 +33,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const BROADCAST = `channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }`;
@@ -42,7 +43,7 @@ const QUEUE_SYS = `
 system RtQueue {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order { customerId: string  status: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
       published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: ephemeral }
     }
@@ -66,7 +67,7 @@ const sys = (channel: string, extraFields = ""): string => `
 system RtShop {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -76,7 +77,6 @@ system RtShop {
   }
   api SalesApi has routes(of: Sales)
   ui SalesAdmin {
-    api Sales: SalesApi
     on Sales.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -93,7 +93,7 @@ system RtShop {
   deployable web {
     platform: web
     design: mantine
-    ui: SalesAdmin { Sales: backend }
+    ui: SalesAdmin
     targets: backend
     port: 3000
   }
@@ -102,14 +102,14 @@ system RtShop {
 
 /** A tenant-owned context — the emitter must degrade the tenant-scoped event to
  *  a refetch ticket (type + `<Agg> id` refs only), never a scalar payload. */
-const TENANT_SYS = `
+const TENANT_SYS = bindUiApis(`
 system RtTenant {
   user { id: string  tenantId: string }
   subdomain Sales {
     tenancy using Tenant
     context Sales has handlers {
-      aggregate Tenant { name: string }
-      aggregate Order is tenantOwned {
+      aggregate Tenant is optimisticallyConcurrent { name: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -131,18 +131,18 @@ system RtTenant {
     tenant: user.tenantId
   }
 }
-`;
+`);
 
 /** An `auth: required` deployable over an UNTENANTED context — the strongest
  *  witness for the SSE auth hole.  Untenanted means no refetch-ticket degrade:
  *  every carried event goes out with its FULL scalar payload, so an
  *  unauthenticated `GET /api/realtime/events` streams domain data to anyone. */
-const AUTH_SYS = `
+const AUTH_SYS = bindUiApis(`
 system RtAuth {
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
@@ -163,7 +163,7 @@ system RtAuth {
     auth: required
   }
 }
-`;
+`);
 
 const get = (files: Map<string, string>, suffix: string): string =>
   files.get([...files.keys()].find((k) => k.endsWith(suffix)) ?? "") ?? "";
@@ -262,12 +262,12 @@ describe("realtime SSE wire — vanilla Phoenix (delivery: broadcast)", () => {
       "realtime_controller.ex",
     );
     // RS-12 fixed money scale (a JSON string) / RS-24 plain decimal (a number).
-    expect(ctrl).toContain(`"total" => __money_round(event.total)`);
-    expect(ctrl).toContain(`"rate" => __decimal_num(event.rate)`);
+    expect(ctrl).toContain(`"total" => round_money(event.total)`);
+    expect(ctrl).toContain(`"rate" => decimal_to_number(event.rate)`);
     expect(ctrl).toContain(
-      "defp __money_round(%Decimal{} = dec), do: Decimal.round(dec, 4, :half_even)",
+      "defp round_money(%Decimal{} = dec), do: Decimal.round(dec, 4, :half_even)",
     );
-    expect(ctrl).toContain("defp __decimal_num(%Decimal{} = dec), do: Decimal.to_float(dec)");
+    expect(ctrl).toContain("defp decimal_to_number(%Decimal{} = dec), do: Decimal.to_float(dec)");
   });
 
   it("emits nothing for a queue-only channel (byte-identical, no route, no pipeline)", async () => {

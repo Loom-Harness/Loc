@@ -98,7 +98,8 @@ page OrderDetail {
 }
 ```
 
-- The subject is `await <api>.<Agg>.<op>(args)` — an instance operation, so it is
+- The subject is `await <api>.<Agg>.<op>(args)` (on React with the shadcn pack,
+  the api operation: `await OrdersApi.confirmOrder(id: id)`) — an instance operation, so it is
   invoked against the page's **route-id record**. The hosting page **must** declare
   a `:id` route param (a detail page): the instance is that record. A paramless page
   has no record in scope, so an instance-op `match await` there is rejected on every
@@ -113,6 +114,29 @@ page OrderDetail {
   the aggregate itself (`Order`); the rest are **error** variants.
 - Arm bodies run statements (state writes, `navigate`), binding the narrowed
   variant (`o`, `r`).
+- An operation that **returns nothing** is matched by its outcome: `Ok => { … }`
+  runs on success, `else` on a refusal. `Ok` binds no value, and an arm naming a
+  type is refused. A value operation keeps its arms by type.
+
+```ddd
+action cancel(o: Order) {
+  match await SalesApi.cancelOrder(id: o.id) {
+    Ok => { toast("Cancelled") }
+    else => { message := "Refused" }
+  }
+}
+```
+
+```tsx
+let refused = false;
+try {
+  await cancelOrder.mutateAsync({ id: o.id, input: {} });
+} catch (e) {
+  if (!(e instanceof ApiError)) throw e;
+  refused = true;
+}
+if (refused) { setMessage("Refused"); } else { sonnerToast.success("Cancelled"); }
+```
 - An `else` arm is the catch-all; it may replace the error arms entirely if you
   don't need to distinguish them.
 
@@ -194,9 +218,9 @@ action confirm() {
 ```tsx
 } catch (e) {
   if (e instanceof ApiError) {
-    const __t = (e.body as Record<string, unknown>)?.type;
-    const __tag = __t === "/errors/rejected" ? "Rejected" : "Blocked";
-    result = { ...(e.body as Record<string, unknown>), type: __tag } as ConfirmOrderResponse;
+    const t = (e.body as Record<string, unknown>)?.type;
+    const tag = t === "/errors/rejected" ? "Rejected" : "Blocked";
+    result = { ...(e.body as Record<string, unknown>), type: tag } as ConfirmOrderResponse;
   } else { throw e; }
 }
 ```
@@ -209,9 +233,8 @@ On HEEx each variant is its own `case` clause (`{:error, "Rejected", r}`,
 
 An `error` declared inside a `context` is **context-scoped** — it is not exported
 globally (so it can't collide across contexts). It is still nameable in a
-match-await arm **when the page's `api X: Y` handle binds the context that owns
-it** — the page can only match errors from contexts it actually talks to. An error
-from an unbound context does not resolve.
+match-await arm **when an api of the page's system routes the context that owns
+it**. An error from a context no api covers does not resolve.
 
 ## signOut()
 
@@ -274,7 +297,7 @@ type-zero placeholder — a *suggestion* the user can still override (unlike a
 `stamp`, which the server owns and hides from the form entirely).
 
 ```ddd
-aggregate Shipment {
+aggregate Shipment is optimisticallyConcurrent {
   eta:    datetime
   status: string
   // constant default → seeds the op form's input
@@ -342,7 +365,7 @@ defaultValues: { placedAt: new Date(Date.now() - new Date().getTimezoneOffset() 
 ```
 
 ```ddd
-aggregate Order has crud { customerId: string  createdAt: datetime = now() }
+aggregate Order is optimisticallyConcurrent, has crud { customerId: string  createdAt: datetime = now() }
 ```
 ```ts
 // Hono — the create field is optional; the factory coalesces per-request

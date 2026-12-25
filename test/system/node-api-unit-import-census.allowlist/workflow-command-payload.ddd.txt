@@ -1,0 +1,5 @@
+workflow-command-payload.ddd d/claims-api/cargo.routes.ts repository claims/cargo.repository
+workflow-command-payload.ddd d/claims-api/claim.routes.ts repository claims/claim.repository
+workflow-command-payload.ddd d/claims-api/routes.ts host-schema host/schema
+workflow-command-payload.ddd d/claims-api/routes.ts repository claims/cargo.repository
+workflow-command-payload.ddd d/claims-api/routes.ts repository claims/claim.repository

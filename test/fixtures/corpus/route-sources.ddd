@@ -8,7 +8,7 @@
 system RouteSources {
   subdomain Legacy {
     context Legacy has handlers {
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
       }
       query Search {
@@ -56,23 +56,23 @@ system RouteSources {
   }
 
   test e2e "the host aggregate's reads stay plain" against d {
-    expect(api.notes.all().items.length).toBe(0)
-    expect(api.notes.getById("00000000-0000-4000-8000-000000000000")).toThrow(404)
+    expect(LegacyApi.listNotes().items.length).toBe(0)
+    expect(LegacyApi.getNoteById(id: "00000000-0000-4000-8000-000000000000")).toThrow(404)
   }
 
   test e2e "query and path bindings read their wire names" against d {
-    expect(api.legacy.search({ text: "boots", page: 2 })).toBe("boots")
-    expect(api.legacy.lookup({ code: "x1", lang: "et" })).toBe("et")
+    expect(LegacyApi.search(text: "boots", page: 2)).toBe("boots")
+    expect(LegacyApi.lookup(code: "x1", lang: "et")).toBe("et")
   }
 
   test e2e "a form binding reads a urlencoded body" against d {
-    expect(api.legacy.signup({ email: "a@b.c", age: 30 })).toBe("a@b.c")
-    expect(api.legacy.signup({ email: "a@b.c", age: "old" })).toThrow(422)
+    expect(LegacyApi.signup(email: "a@b.c", age: 30)).toBe("a@b.c")
+    expect(LegacyApi.signup(email: "a@b.c", age: "old")).toThrow(422)
   }
 
   test e2e "a part binding reads a multipart body and keeps its maximum" against d {
-    expect(api.legacy.upload({ cv: "hello", caption: "mine" })).toBe(405)
-    expect(api.legacy.upload({ cv: "0123456789abcdefX", caption: "big" })).toThrow(413)
+    expect(LegacyApi.upload(cv: "hello", caption: "mine")).toBe(405)
+    expect(LegacyApi.upload(cv: "0123456789abcdefX", caption: "big")).toThrow(413)
   }
 }
 

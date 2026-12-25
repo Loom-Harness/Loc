@@ -1,0 +1,5 @@
+scaffold-get-find.ddd d/a/item.routes.ts repository shop/item.repository
+scaffold-get-find.ddd d/a/order.routes.ts repository shop/order.repository
+scaffold-get-find.ddd d/a/routes.ts host-schema host/schema
+scaffold-get-find.ddd d/a/routes.ts repository shop/item.repository
+scaffold-get-find.ddd d/a/routes.ts repository shop/order.repository

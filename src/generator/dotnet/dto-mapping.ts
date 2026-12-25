@@ -15,6 +15,7 @@ import {
   type WirePrimitive,
   wireTypeInfo,
 } from "../../ir/types/wire-types.js";
+import { wireMask, wireMaskable } from "../../ir/util/mask-of.js";
 import {
   collectReachableTypes,
   findValueObjectInScope,
@@ -22,7 +23,7 @@ import {
 } from "../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../ir/util/response-wire.js";
 import { fieldCode } from "../../ir/util/wire-policy.js";
-import { upperFirst } from "../../util/naming.js";
+import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { PROVENANCED_REQUEST_ERROR } from "../_payload/provenanced-wire.js";
 import { wireSurfaceTypes } from "../_payload/union-wire.js";
@@ -35,6 +36,7 @@ import {
   csInstantWire,
   csMoneyMaxExclusive,
 } from "./codec-spelling.js";
+import { reservedLocal } from "./cs-names.js";
 import { CS, CS_NAME } from "./cs-symbols.js";
 import { csProvSibling, PROVENANCED_CS_RECORD } from "./emit/provenance.js";
 import { ROLE_ROOT } from "./layout.js";
@@ -89,11 +91,12 @@ function maskWrap(
   ctx: EnrichedBoundedContextIR,
   names: MaskNamer,
 ): string {
-  if (!wf.maskUnless) return valueExpr;
+  const seenWhen = wireMask(wf);
+  if (!seenWhen) return valueExpr;
   let t = wireType(wf.type, ctx, "response");
   if (!t.endsWith("?")) t = `${t}?`;
   const maskUser = names.next();
-  const pred = renderCsExpr(wf.maskUnless, { thisName: "this", currentUserExpr: maskUser });
+  const pred = renderCsExpr(seenWhen, { thisName: "this", currentUserExpr: maskUser });
   return `(${CS_NAME.RequestContext}.Current?.CurrentUser is { } ${maskUser} && (${pred})) ? (${t})(${valueExpr}) : null`;
 }
 
@@ -401,8 +404,8 @@ export interface WireArgSite {
  *  position — no statement hoisting, no emitter restructuring:
  *
  *      decimal.TryParse(request.NewPrice, NumberStyles.Number,
- *          CultureInfo.InvariantCulture, out var __wp_request_NewPrice)
- *        ? __wp_request_NewPrice
+ *          CultureInfo.InvariantCulture, out var newPrice)
+ *        ? newPrice
  *        : throw new global::D.Domain.Common.WireFormatException(
  *            "/newPrice", "Invalid decimal: \"12,50\"")
  *
@@ -433,7 +436,7 @@ function wireParseGuard(
    *  (datetime's millisecond truncation, RS-38). */
   mapParsed?: (outVar: string) => string,
 ): string {
-  const outVar = `__wp_${expr.replace(/[^A-Za-z0-9]/g, "_")}`;
+  const outVar = wireLocal(expr);
   const make = (message: string, reason: "money-grammar" | "money-range" | "rule"): string =>
     `new global::${site.ns}.${ROLE_ROOT.Domain}.Common.WireFormatException(` +
     `${JSON.stringify(site.pointer)}, ${message}, ${JSON.stringify(fieldCode(reason))}` +
@@ -456,6 +459,19 @@ function wireParseGuard(
     ? `throw (global::${site.ns}.${ROLE_ROOT.Domain}.Common.WireFormatException.IsMoneyGrammar(${expr})\n                    ? ${make(`$"${postParse.message}: \\"{${expr}}\\""`, "money-range")}\n                    : ${make(grammarMessage, formatReason)})`
     : refuse(grammarMessage, formatReason);
   return `${tryParse(outVar)}\n                ? ${ok}\n                : ${otherwise}`;
+}
+
+/** The out-variable a wire value parses into, named after the field it holds:
+ *  `request.Balance.Amount` → `balanceAmount`, an element of a collection →
+ *  `parsed`. */
+function wireLocal(expr: string): string {
+  const path = expr.split(/[^A-Za-z0-9]+/).filter((part) => part !== "" && part !== "Value");
+  const word = path
+    .slice(1)
+    .map(upperFirst)
+    .filter((part, i, all) => part !== all[i - 1])
+    .join("");
+  return reservedLocal(word === "" ? "parsed" : lowerFirst(word), expr);
 }
 
 /** Map a wire-shaped expression to a domain-typed argument for a command. */
@@ -923,7 +939,7 @@ function responseRecordParams(
       let csType = wireType(wf.type, ctx, "response");
       // A `mask unless` field is redacted to null for callers who fail the
       // predicate (see `maskWrap`), so its response param must be nullable.
-      if ((wf.optional || wf.maskUnless) && !csType.endsWith("?")) csType = `${csType}?`;
+      if ((wf.optional || wireMaskable(wf)) && !csType.endsWith("?")) csType = `${csType}?`;
       parts.push(dtoParam(csType, upperFirst(wf.name)));
     }
   }

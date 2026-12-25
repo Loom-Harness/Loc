@@ -2,7 +2,7 @@
 // its canonical `create` and its `revoke` operation each lead with the rules'
 // conditions as a `requires`.  What the gate DOES on a booted app (403 for a
 // caller it refuses) is the `shareable` fixture's job
-// (`test/e2e/tenancy-org-context.test.ts`); this pins the derived statement —
+// (`test/e2e/tenancy-tenant-context.test.ts`); this pins the derived statement —
 // which operations carry it, and the deny-by-default with no rule — that no
 // booted tier can name.
 import { describe, expect, it } from "vitest";
@@ -38,7 +38,7 @@ describe("allow share on X", () => {
   it("unfolds the share aggregate with a create and a revoke", async () => {
     const s = await share("");
     expect(s.capabilities).toContain("tenantOwned");
-    // A plain share names one person: no grantee kind and no org (D4).
+    // A plain share names one person: no grantee kind and no tenant (D4).
     expect(s.fields.map((f) => f.name)).toEqual(
       expect.arrayContaining(["doc", "user", "write", "revoked"]),
     );
@@ -66,12 +66,12 @@ describe("allow share on X", () => {
     expect(gate(s, "create")).toEqual({ kind: "literal", lit: "bool", value: "true" });
   });
 
-  it("requires write access to the row in the sharer's org, as one synthesized read per gate", async () => {
+  it("requires write access to the row in the sharer's tenant, as one synthesized read both gates share", async () => {
     const m = await buildLoomModel(
       system(`policy {
         allow share on Doc when currentUser.role == manager
         allow write own on Doc when currentUser.role == manager
-      }`).replace("tenantOwned, shareable", "tenantOwned, auditable, shareable"),
+      }`).replace("is tenantOwned has", "is tenantOwned, timestamped, attributed has"),
     );
     const ctx = m.systems[0]!.subdomains[0]!.contexts[0]!;
     const s = ctx.aggregates.find((a) => a.name === "DocShare")!;
@@ -84,13 +84,10 @@ describe("allow share on X", () => {
     }
     const reads = ctx.repositories
       .flatMap((r) => r.finds)
-      .filter((f) => f.name.startsWith("existsForDocShare"));
-    // One read per gate: the share rule nested in Doc's write scope is part of
+      .filter((f) => f.name.startsWith("findWritable"));
+    // Both gates ask the same question.  The share rule nested in Doc's write scope is part of
     // that read's filter, never a read of its own.
-    expect(reads.map((f) => f.name).sort()).toEqual([
-      "existsForDocShareCreate0",
-      "existsForDocShareRevoke0",
-    ]);
+    expect(reads.map((f) => f.name)).toEqual(["findWritableByIdAndTenantId"]);
     const gateRead = (op: "create" | "revoke") => {
       const action = op === "create" ? s.creates[0]! : s.operations.find((o) => o.name === op)!;
       const req = action.statements[1]!;

@@ -1,27 +1,23 @@
-// A path source (`tenant: path "org"`) in a system with no membership aggregate
-// (docs/tenancy.md): the path only NAMES the org, and naming one admits nobody.
+// A path source (`tenant: path "tenant"`) in a system with no membership aggregate
+// (docs/tenancy.md): the path only NAMES the tenant, and naming one admits nobody.
 // The switch gate reads the registry through its own read scope, so only a
 // registry rung admits a caller (here `support`, with the access reason every
 // entry by the rung carries).  Every other signed-in caller is refused 403 on
-// every read, write and history route, in every org.
+// every read, write and history route, in every tenant.
 system TenantNamedGatePath {
   roles { support clerk }
   user { id: string  tenantId: string  role: string }
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
-      }
-      aggregate Note audited is tenantOwned has crud {
-        text: string
       }
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
-        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
       }
 
       policy {
@@ -31,63 +27,85 @@ system TenantNamedGatePath {
         read AccessRecord requires currentUser.role == support
       }
     }
+    context Books has handlers, multitenancy {
+      aggregate Note is changeAudited, optimisticallyConcurrent has crud {
+        text: string
+      }
+
+      seed default raw {
+        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+      }
+
+      policy {
+        // Admits both roles, so a refused history read below is the tenant gate's.
+        read AuditEntry requires currentUser.role == support || currentUser.role == clerk
+      }
+    }
   }
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required
     tenant: path "org"
   }
 
-  test e2e "a signed-in caller who only names an org is refused on every read" against d {
+  test e2e "a signed-in caller who only names a tenant is refused on every read" against d {
     as { id: "ann", tenantId: "none", role: "clerk" }
-    in { org: globex }
-    expect(api.notes.all()).toThrow(403)
-    expect(api.notes.getById("00000000-0000-4000-8000-000000000011")).toThrow(403)
-    expect(api.notes.history("00000000-0000-4000-8000-000000000011")).toThrow(403)
-    expect(api.orgs.all()).toThrow(403)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2")).toThrow(403)
-    in { org: acme }
-    expect(api.notes.all()).toThrow(403)
+    in { tenant: globex }
+    expect(BooksApi.listNotes()).toThrow(403)
+    expect(BooksApi.getNoteById(id: "00000000-0000-4000-8000-000000000011")).toThrow(403)
+    expect(BooksApi.getNoteHistory(id: "00000000-0000-4000-8000-000000000011")).toThrow(403)
+    expect(BooksApi.listOrgs()).toThrow(403)
+    expect(BooksApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2")).toThrow(403)
+    in { tenant: acme }
+    expect(BooksApi.listNotes()).toThrow(403)
   }
 
   test e2e "nor on any write, with a reason or without one" against d {
     as { id: "ann", tenantId: "none", role: "clerk" }
-    in { org: globex, reason: "curious" }
-    expect(api.notes.create({ text: "planted" })).toThrow(403)
-    expect(api.notes.update("00000000-0000-4000-8000-000000000011", { text: "taken" })).toThrow(403)
-    expect(api.notes.destroy("00000000-0000-4000-8000-000000000011")).toThrow(403)
-    expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Taken" })).toThrow(403)
-    expect(api.orgs.create({ name: "Mine" })).toThrow(403)
-    expect(api.orgs.destroy("00000000-0000-4000-8000-0000000000b2")).toThrow(403)
+    in { tenant: globex, reason: "curious" }
+    expect(BooksApi.createNote(text: "planted")).toThrow(403)
+    expect(BooksApi.updateNote(id: "00000000-0000-4000-8000-000000000011", text: "taken")).toThrow(403)
+    expect(BooksApi.destroyNote(id: "00000000-0000-4000-8000-000000000011")).toThrow(403)
+    expect(BooksApi.updateOrg(id: "00000000-0000-4000-8000-0000000000b2", name: "Taken")).toThrow(403)
+    expect(BooksApi.createOrg(name: "Mine")).toThrow(403)
+    expect(BooksApi.destroyOrg(id: "00000000-0000-4000-8000-0000000000b2")).toThrow(403)
     as { id: "sam", tenantId: "none", role: "support" }
-    in { org: globex, reason: "ticket 8104" }
-    expect(api.notes.getById("00000000-0000-4000-8000-000000000011").text).toBe("globex only")
-    expect(api.notes.all().total).toBe(1)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    in { tenant: globex, reason: "ticket 8104" }
+    expect(BooksApi.getNoteById(id: "00000000-0000-4000-8000-000000000011").text).toBe("globex only")
+    expect(BooksApi.listNotes().total).toBe(1)
+    expect(BooksApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
   }
 
-  test e2e "a caller the registry rung admits enters the named org" against d {
+  test e2e "a caller the registry rung admits enters the named tenant" against d {
     as { id: "sam", tenantId: "none", role: "support" }
-    in { org: globex, reason: "ticket 8104" }
-    let n = api.notes.create({ text: "checked" })
-    api.notes.update(n, { text: "checked twice" })
-    expect(api.notes.getById(n).text).toBe("checked twice")
-    expect(api.notes.history(n).length).toBe(2)
-    expect(api.notes.all().total).toBe(2)
-    // The named org is still the only one read.
-    in { org: acme, reason: "ticket 8104" }
-    expect(api.notes.all().total).toBe(0)
-    expect(api.notes.getById(n)).toThrow(404)
-    in { org: globex, reason: "ticket 8104" }
-    api.notes.destroy(n)
-    expect(api.notes.all().total).toBe(1)
+    in { tenant: globex, reason: "ticket 8104" }
+    let n = BooksApi.createNote(text: "checked")
+    BooksApi.updateNote(id: n.id, text: "checked twice")
+    expect(BooksApi.getNoteById(id: n.id).text).toBe("checked twice")
+    expect(BooksApi.listNotes().total).toBe(2)
+    // The named tenant is still the only one read.
+    in { tenant: acme, reason: "ticket 8104" }
+    expect(BooksApi.listNotes().total).toBe(0)
+    expect(BooksApi.getNoteById(id: n.id)).toThrow(404)
+    in { tenant: globex, reason: "ticket 8104" }
+    BooksApi.destroyNote(id: n.id)
+    expect(BooksApi.listNotes().total).toBe(1)
+  }
+
+  test e2e "the admitted caller reads the history of the named tenant's row" against d {
+    as { id: "sam", tenantId: "none", role: "support" }
+    in { tenant: globex, reason: "ticket 8104" }
+    let n = BooksApi.createNote(text: "checked")
+    BooksApi.updateNote(id: n.id, text: "checked twice")
+    expect(BooksApi.getNoteHistory(id: n.id).total).toBe(2)
   }
 }
 

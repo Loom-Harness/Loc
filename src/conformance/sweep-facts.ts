@@ -20,15 +20,19 @@ import type {
   SystemIR,
   TenantSourceIR,
   TypeIR,
+  ValueObjectIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { fieldMask } from "../ir/util/mask-of.js";
+import { declaredRoleGrants } from "../ir/util/role-names.js";
 import {
   classifyTenantStance,
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
-import { walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
@@ -86,6 +90,9 @@ export interface HiddenColumn {
   readonly unless?: ExprIR;
   /** The scalar the sweep can write a marker into, when it is one. */
   readonly scalar?: "string" | "integer" | "decimal";
+  /** A value object's member: its column is null where the row holds no value
+   *  object, and takes no marker there. */
+  readonly member?: true;
 }
 
 /** Who may write a table's rows, by kind of write.  Each entry is one declared
@@ -112,6 +119,10 @@ export interface TableFacts {
   /** `policy { read X requires … }`: who may read the rows at all. */
   readonly read: readonly ExprIR[];
   readonly hidden: readonly HiddenColumn[];
+  /** `policy { read AuditEntry requires … }` over an aggregate whose changes are
+   *  recorded: who reads the values the trail holds, as recorded
+   *  (docs/audit.md).  Absent when the model opens no trail over the rows. */
+  readonly trail?: readonly ExprIR[];
   /** Absent on a table whose writes are not judged by gate: an entity part's
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
@@ -119,6 +130,19 @@ export interface TableFacts {
   /** An event writes the rows too, some time after the request that set it off:
    *  a fold, or an aggregate or a run an event-driven body changes. */
   readonly byEvents?: true;
+}
+
+/** A predicate of the model asks, per row of `about`, whether a row of the
+ *  read-gated `asked` exists: which rows of `about` come back tells what is in
+ *  rows the gate closes. */
+export interface AskedRow {
+  readonly asked: string;
+  readonly about: string;
+  /** The columns the two rows must share for the answer to be yes. */
+  readonly equal: readonly { readonly asked: string; readonly about: string }[];
+  /** The columns of the asked row compared with a value the caller sends: a
+   *  right guess and a wrong one are told apart. */
+  readonly sent: readonly string[];
 }
 
 export interface UserField {
@@ -142,7 +166,12 @@ export interface SweepFacts {
     readonly table: string;
     readonly roles: Readonly<Record<string, readonly string[]>>;
   };
+  /** The table of the built-in `AccessRecord`: one row per entry into a tenant
+   *  by a caller of another one, stored in the tenant he entered. */
+  readonly accessRecords?: string;
   readonly tables: readonly TableFacts[];
+  /** The rows a predicate asks about across a read gate. */
+  readonly asks: readonly AskedRow[];
   /** Every gate and mask the model writes, for choosing the callers. */
   readonly predicates: readonly ExprIR[];
   /** Declared rules the sweep does not judge, with the reason. */
@@ -182,7 +211,8 @@ export function sweepFacts(
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields, sys);
+      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
+      const trail = trailOf(ctx, agg);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
@@ -204,6 +234,7 @@ export function sweepFacts(
         ...(shares ? { shares } : {}),
         read,
         hidden,
+        ...(trail ? { trail } : {}),
         ...(bySystem ? { byEvents: true as const } : { writes }),
       });
       for (const part of agg.parts) {
@@ -215,7 +246,8 @@ export function sweepFacts(
           ...(crossTenant ? { crossTenant } : {}),
           ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
-          hidden: hiddenColumns(part.fields, sys),
+          hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
+          ...(trail ? { trail } : {}),
         });
       }
       predicates.push(
@@ -224,6 +256,7 @@ export function sweepFacts(
           [l.when, l.where].filter((e) => e !== undefined),
         ),
         ...read,
+        ...(trail ?? []),
         ...hidden.flatMap((h) => (h.unless ? [h.unless] : [])),
         ...[...writes.insert, ...writes.update, ...writes.delete].flat(),
       );
@@ -242,6 +275,7 @@ export function sweepFacts(
       predicates.push(...requiresOf(h.statements));
     }
   }
+  const entries = pool.find((a) => a.builtin && a.name === ACCESS_RECORD);
   return {
     deployable: deployable.name,
     signIn: deployable.auth?.required === true,
@@ -256,14 +290,82 @@ export function sweepFacts(
       ? {
           membership: {
             table: tableNameFor(sys.tenancy.bindings.membership),
-            roles: Object.fromEntries((sys.roles ?? []).map((r) => [r.name, r.grants])),
+            roles: declaredRoleGrants(sys),
           },
         }
       : {}),
+    ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
+    asks: contexts.flatMap((c) => asksOf(c, contexts)),
     predicates,
     notJudged,
   };
+}
+
+/** What the criteria and retrievals of `ctx` ask about read-gated rows.  One
+ *  written `exposed(…)` says that much may be seen, and an aggregate a filter
+ *  or a row rule asks about decides whose rows a caller has, so its rows shape
+ *  answers by declaration. */
+function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
+  const gated = new Set(contexts.flatMap((c) => c.policyReadGates.map((g) => g.aggregate)));
+  for (const c of contexts) {
+    const scopes = [
+      ...c.aggregates.flatMap((a) => a.contextFilters ?? []),
+      ...c.policyRowRules.map((r) => r.where),
+      ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
+    ];
+    for (const s of scopes)
+      walkExprDeep(s, (e) => {
+        if (e.kind === "exists") gated.delete(e.aggregate);
+      });
+  }
+  const out: AskedRow[] = [];
+  const ask = (about: string, e: ExprIR): void => {
+    if (e.kind === "paren" && e.exposed) return;
+    if (e.kind === "exists" && gated.has(e.aggregate)) {
+      const terms = conjuncts(e.where).flatMap((c) => comparedColumn(c, e.binding));
+      const equal = terms.flatMap((t) => (t.about ? [{ asked: t.asked, about: t.about }] : []));
+      const sent = terms.flatMap((t) => (t.about ? [] : [t.asked]));
+      if (terms.length > 0) out.push({ asked: e.aggregate, about, equal, sent });
+    }
+    walkExprChildren(e, { expr: (x) => ask(about, x) });
+  };
+  for (const c of ctx.criteria) if (c.targetType.kind === "entity") ask(c.targetType.name, c.body);
+  for (const r of ctx.retrievals)
+    if (r.targetType.kind === "entity") ask(r.targetType.name, r.where);
+  return out;
+}
+
+function conjuncts(e: ExprIR): ExprIR[] {
+  if (e.kind === "paren") return conjuncts(e.inner);
+  return e.kind === "binary" && e.op === "&&" ? [...conjuncts(e.left), ...conjuncts(e.right)] : [e];
+}
+
+/** `<binding>.<column> == this.<column>`, or `== <parameter>` (then without
+ *  `about`), either way round. */
+function comparedColumn(
+  e: ExprIR,
+  binding: string,
+): { readonly asked: string; readonly about?: string }[] {
+  if (e.kind !== "binary" || e.op !== "==") return [];
+  const asked = (x: ExprIR): string | undefined =>
+    x.kind === "member" && x.receiver.kind === "ref" && x.receiver.name === binding
+      ? snake(x.member)
+      : undefined;
+  const about = (x: ExprIR): string | undefined => {
+    if (x.kind === "member" && x.receiver.kind === "this") return snake(x.member);
+    if (x.kind === "id") return "id";
+    return x.kind === "ref" && x.refKind === "this-prop" ? snake(x.name) : undefined;
+  };
+  for (const [l, r] of [
+    [e.left, e.right],
+    [e.right, e.left],
+  ] as const) {
+    const [a, b] = [asked(l), about(r)];
+    if (a !== undefined && b !== undefined) return [{ asked: a, about: b }];
+    if (a !== undefined && r.kind === "ref" && r.refKind === "param") return [{ asked: a }];
+  }
+  return [];
 }
 
 /** The table an aggregate's rows live in: its own, or the topmost base's when
@@ -343,7 +445,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     ownership: owned ? "tenant" : "shared",
     ...(events.length > 0 || wf.subscriptions.length > 0 ? { byEvents: true as const } : {}),
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
-    hidden: hiddenColumns(wf.stateFields, sys),
+    hidden: hiddenColumns(wf.stateFields, sys, ctx.valueObjects),
   };
 }
 
@@ -366,23 +468,67 @@ function foldTable(
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     byEvents: true,
     read: p.query?.requires ? [p.query.requires] : [],
-    hidden: hiddenColumns(p.stateFields, sys),
+    hidden: hiddenColumns(
+      p.stateFields,
+      sys,
+      contexts.flatMap((c) => c.valueObjects),
+    ),
   };
+}
+
+/** Who the model lets read the recorded changes of `agg`'s rows. */
+function trailOf(ctx: BoundedContextIR, agg: AggregateIR): readonly ExprIR[] | undefined {
+  const lines = ctx.policyReadGates.filter((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE);
+  return lines.length > 0 && (agg.observers ?? []).length > 0
+    ? lines.map((g) => g.gate)
+    : undefined;
 }
 
 /** The fields some caller may not read.  The tenant field `tenantOwned` adds is
  *  not one of them: it holds the tenant, which its own callers know. */
-function hiddenColumns(fields: readonly FieldIR[], sys: SystemIR): HiddenColumn[] {
+function hiddenColumns(
+  fields: readonly FieldIR[],
+  sys: SystemIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
   return fields.flatMap((f) => {
     if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return [];
+    const seenWhen = fieldMask(f);
+    if (!never && !seenWhen) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
-        ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(never || !seenWhen ? {} : { unless: seenWhen }),
+        ...(scalar ? { scalar } : {}),
+      },
+    ];
+  });
+}
+
+/** The `internal` / `secret` members of a value object the row stores flat:
+ *  one column each, `<field>_<member>`. */
+function voHiddenColumns(
+  path: string,
+  t: TypeIR,
+  valueObjects: readonly ValueObjectIR[],
+): HiddenColumn[] {
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind !== "valueobject") return [];
+  const vo = valueObjects.find((v) => v.name === inner.name);
+  return (vo?.fields ?? []).flatMap((m) => {
+    const at = `${path}.${m.name}`;
+    if (m.access !== "secret" && m.access !== "internal") {
+      return voHiddenColumns(at, m.type, valueObjects);
+    }
+    const scalar = markerScalar(m.type);
+    return [
+      {
+        field: at,
+        column: at.split(".").map(snake).join("_"),
+        member: true as const,
         ...(scalar ? { scalar } : {}),
       },
     ];

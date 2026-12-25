@@ -27,7 +27,7 @@ context Sales has handlers {
     quantity: int
   }
 
-  aggregate Customer has crud {
+  aggregate Customer is optimisticallyConcurrent, has crud {
     name: string
     email: string
     verified: bool
@@ -35,12 +35,12 @@ context Sales has handlers {
     operation verify() { verified := true }
   }
 
-  aggregate Product has crud {
+  aggregate Product is optimisticallyConcurrent, has crud {
     sku: string
     price: Cost
   }
 
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime
@@ -116,7 +116,7 @@ context Sales has handlers {
     create(needle: string) {
       let matched = Customer.all(ByName(needle), page: { offset: 0, limit: 100 })
       for c in matched {
-        send VerifyCustomerCommand { id: c.id }
+        send VerifyCustomer { id: c.id }
       }
     }
   }
@@ -135,7 +135,7 @@ context Sales has handlers {
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
       let customer = Customer.get(customerId)
-      send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: placedAt }
+      send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
     }
   }
 }

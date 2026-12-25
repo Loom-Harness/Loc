@@ -16,7 +16,7 @@ system Todo {
       event TaskReopened  { task: Task id, at: datetime }
       event ProjectArchived { project: Project id, at: datetime }
 
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         description: string?
         archived: bool immutable
@@ -38,7 +38,7 @@ system Todo {
 
       criterion ProjectsActive of Project = this.archived == false
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         project: Project id
         title: string
         status: Status immutable
@@ -109,9 +109,9 @@ system Todo {
         create(projectId: Project id) {
           let open = Task.all(OpenByPriority(projectId), page: { offset: 0, limit: 500 })
           for t in open {
-            send CompleteTaskCommand { id: t.id }
+            send CompleteTask { id: t.id }
           }
-          send ArchiveProjectCommand { id: projectId }
+          send ArchiveProject { id: projectId }
         }
       }
     }
@@ -135,7 +135,7 @@ system Todo {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { CoreApi: api },
     port: 3001,
     design: mantine
   }

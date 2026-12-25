@@ -2,12 +2,11 @@
 system A11y {
   subdomain S {
     context Shop has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   ui MobileApp {
     framework: flutter
-    api Shop: A
     page Screen {
       route: "/"
       body: Container {
@@ -19,7 +18,7 @@ system A11y {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp port: 3006 }
 }
 
 language Domain {

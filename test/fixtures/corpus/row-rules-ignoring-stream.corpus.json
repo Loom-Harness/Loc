@@ -1,0 +1,93 @@
+{
+  "title": "`ignoring tenantOwned` over an event stream keeps the rules, and a `filter` and a `deny` hide a folded stream",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends apply the read scope of an event stream wrongly, each in the way its expected failure records (#8520).",
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#4686",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": "MikroORM refuses a tenant-owned event stream: its event store applies no tenant filter"
+      },
+      "dotnet": {
+        "issue": "#8520",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 2 to be 0",
+          "a `filter` and a `deny` hide a stream from its own tenant too": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` over an event stream drops the row rules with the tenant floor, so a caller no rule admits reads every tenant's rows; a `filter` and a `deny` do not hide a folded stream"
+      },
+      "dapper": {
+        "issue": "#8520",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 2 to be 0",
+          "a `filter` and a `deny` hide a stream from its own tenant too": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` over an event stream drops the row rules with the tenant floor, so a caller no rule admits reads every tenant's rows; a `filter` and a `deny` do not hide a folded stream"
+      },
+      "java": {
+        "issue": "#8520",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "expected 2 to be 0",
+          "a `filter` and a `deny` hide a stream from its own tenant too": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen backend: `ignoring tenantOwned` over an event stream drops the row rules with the tenant floor, so a caller no rule admits reads every tenant's rows; a `filter` and a `deny` do not hide a folded stream"
+      },
+      "python": {
+        "issue": "#8520",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "500 Internal Server Error",
+          "a `filter` and a `deny` hide a stream from its own tenant too": "500 Internal Server Error"
+        },
+        "reason": "frozen backend: a read of an event stream under row rules, a `filter` or a `deny` answers 500"
+      },
+      "elixir": {
+        "issue": "#8520",
+        "expect": "fail",
+        "tests": {
+          "a caller no rule admits reads no stream, in their tenant or beyond it": "500 Internal Server Error",
+          "a `filter` and a `deny` hide a stream from its own tenant too": "500 Internal Server Error"
+        },
+        "reason": "frozen backend: a read of an event stream under row rules, a `filter` or a `deny` answers 500"
+      }
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/entries/{id}/events": "eventStream",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/secrets/{id}/events": "eventStream"
+    }
+  },
+  "authzGate": {
+    "//": "The row rules sit on the same slot as the tenant floor; what each role and tenant reads is asserted by the fixture's own `test e2e`.",
+    "create POST /api/entries": "tenancyProvenByFixture",
+    "explicitHandler GET /api/entries": "tenancyProvenByFixture",
+    "explicitHandler GET /api/entries/anywhere": "tenancyProvenByFixture",
+    "explicitHandler GET /api/entries/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/entries/{id}/events": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/entries": "tenancyProvenByFixture",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/entries/{id}": "tenancyProvenByFixture",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "create POST /api/secrets": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets/{id}": "streamDenyByFixture",
+    "explicitHandler GET /api/secrets/{id}/events": "streamDenyByFixture",
+    "explicitHandler POST /api/entries/{id}/amend": "tenancyProvenByFixture",
+    "find GET /api/secrets": "streamDenyByFixture",
+    "getById GET /api/secrets/{id}": "streamDenyByFixture",
+    "operation POST /api/entries/{id}/amend": "tenancyProvenByFixture"
+  }
+}

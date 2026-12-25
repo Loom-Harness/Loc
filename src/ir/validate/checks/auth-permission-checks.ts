@@ -6,7 +6,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { PRINCIPAL_CAUSED_BY, PRINCIPAL_IS_SYSTEM } from "../../../util/principal.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -30,7 +30,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //      allowed.
 // ---------------------------------------------------------------------------
 
-export function validateAuth(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateAuth(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // (1) Duplicate user-field names — Property doesn't structurally
   // enforce uniqueness, so a hand-rolled `user { id: string, id: int }`
   // would silently lower to two fields with the same name.
@@ -93,7 +93,7 @@ export function validateAuth(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-export function validatePermissions(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validatePermissions(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     if (mod.permissions.length === 0) continue;
     const seen = new Set<string>();

@@ -15,9 +15,9 @@ system S {
   user { id: string  tenantId: string  role: string }
   subdomain M {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Doc is tenantOwned, auditable has crud { title: string  owner: string }
+      aggregate Doc is tenantOwned, timestamped, attributed has crud { title: string  owner: string }
       aggregate Tag is tenantOwned has crud { doc: Doc id  grantee: string }
       ${extra}
       policy { ${policy} }
@@ -69,6 +69,16 @@ describe("policy scope composition", () => {
     expect(ops).toContain("==");
     expect(ops).not.toContain("!=");
     expect(ops).not.toContain("||");
+  });
+
+  it("reads a bool claim that stands by itself as the comparison it means", async () => {
+    const written = await doc(
+      "allow own on Doc when !currentUser.isSystem && currentUser.isSystem",
+    );
+    const spelled = await doc(
+      "allow own on Doc when !(currentUser.isSystem == true) && (currentUser.isSystem == true)",
+    );
+    expect(kinds(written.contextFilters[0])).toEqual(kinds(spelled.contextFilters[0]));
   });
 
   it("composes the registry rung onto the registry's self-scope", async () => {

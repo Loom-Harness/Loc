@@ -45,6 +45,7 @@ const generateSystemFiles = (src: string, ...rest: unknown[]) =>
     ...rest,
   );
 
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- probes ------------------------------------------------------------------
@@ -61,7 +62,8 @@ interface Probe {
   readonly witness?: string;
 }
 
-const ROWS = "QueryView { of: Shop.Customer.all, data: rows =>";
+const ROWS = "QueryView { of: ShopApi.Customer.all, data: rows =>";
+const PAGE = "QueryView { of: ShopApi.Customer.all, paged: true, data: rows =>";
 
 const PROBES: Readonly<Record<string, Probe>> = {
   Stack: { body: `Stack { Text { "stackChild" } }`, witness: "stackChild" },
@@ -78,7 +80,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Card: { body: `Card { "CardTitle", Text { "cardBody" } }`, witness: "CardTitle" },
   Paper: { body: `Paper { Text { "onPaper" }, padding: "lg" }`, witness: "onPaper" },
   Breadcrumbs: {
-    body: `Breadcrumbs { Anchor { "Home", to: "/" }, Text { "HereCrumb" } }`,
+    body: `Breadcrumbs { Anchor { "Home", to: "#top" }, Text { "HereCrumb" } }`,
     witness: "HereCrumb",
   },
   KeyValueRow: { body: `KeyValueRow { "kvKey", "kvValue" }`, witness: "kvValue" },
@@ -118,7 +120,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Loader: { body: `Loader {}` },
   LocaleSwitcher: { body: `LocaleSwitcher {}` },
   Apps: { body: `Apps {}` },
-  Anchor: { body: `Anchor { "anchorText", to: "/x" }`, witness: "anchorText" },
+  Anchor: { body: `Anchor { "anchorText", to: "#x" }`, witness: "anchorText" },
   Image: { body: `Image { src: "/logo.png", alt: "LogoAlt" }`, witness: "/logo.png" },
   Avatar: { body: `Avatar { alt: "AvatarAlt" }`, witness: "AvatarAlt" },
   Dropdown: {
@@ -155,23 +157,23 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Bold: { body: `Bold { "boldText" }`, witness: "boldText" },
   Italic: { body: `Italic { "italicText" }`, witness: "italicText" },
   InlineCode: { body: `InlineCode { "codeText" }`, witness: "codeText" },
-  Button: { body: `Button { "ButtonText", to: "/x" }`, witness: "ButtonText" },
+  Button: { body: `Button { "ButtonText", to: "#x" }`, witness: "ButtonText" },
   Stat: { body: `Stat { "StatLabel", "42" }`, witness: "StatLabel" },
   Badge: { body: `Badge { "badgeText" }`, witness: "badgeText" },
   Divider: { body: `Divider { label: "dividerLbl" }`, witness: "dividerLbl" },
   Table: {
-    body: `${ROWS} Table { rows: rows, Column { "NameHeader", o => Text { o.name } } } }`,
+    body: `${PAGE} Table { rows: rows.items, Column { "NameHeader", o => Text { o.name } } } }`,
     witness: "NameHeader",
   },
   Column: {
-    body: `${ROWS} Table { rows: rows, Column { "ColA", o => Text { o.name } }, Column { "ColB", o => EnumBadge { o.tier } } } }`,
+    body: `${PAGE} Table { rows: rows.items, Column { "ColA", o => Text { o.name } }, Column { "ColB", o => EnumBadge { o.tier } } } }`,
     witness: "ColB",
   },
   DataGrid: {
     body: `${ROWS} DataGrid { rows: rows, Column { "GridHeader", o => o.name } } }`,
     witness: "GridHeader",
   },
-  Chart: { body: `Chart { kind: "bar", of: Shop.ByName, x: r => r.name, y: r => r.n }` },
+  Chart: { body: `Chart { kind: "bar", of: ShopApi.ByName, x: r => r.name, y: r => r.n }` },
   Money: { body: `${ROWS} For { each: rows, o => Money { o.balance } } }` },
   DateDisplay: { body: `${ROWS} For { each: rows, o => DateDisplay { o.joined } } }` },
   EnumBadge: { body: `${ROWS} For { each: rows, o => EnumBadge { o.tier } } }` },
@@ -187,7 +189,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Skeleton: { body: `Skeleton { count: 3 }` },
   Alert: { body: `Alert { "alertBody", title: "AlertTitle" }`, witness: "alertBody" },
   QueryView: {
-    body: `QueryView { of: Shop.Customer.all, loading: Skeleton { count: 2 }, empty: Empty { "noRows" }, data: rows => Text { "loadedRows" } }`,
+    body: `QueryView { of: ShopApi.Customer.all, loading: Skeleton { count: 2 }, empty: Empty { "noRows" }, data: rows => Text { "loadedRows" } }`,
     witness: "loadedRows",
   },
   // Refused on every frozen cell (see REFUSED).
@@ -218,7 +220,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   // (`component P(c: Customer) { Action { c.op } }`) is driven by
   // `react/walker-action.test.ts` and the operation-button gates.
   Action: {
-    body: `${ROWS} Table { rows: rows, Column { "Act", o => Action { o.activate } } } }`,
+    body: `${PAGE} Table { rows: rows.items, Column { "Act", o => Action { o.activate } } } }`,
     witness: "Activate",
   },
   For: { body: `${ROWS} For { each: rows, o => Text { o.name } } }` },
@@ -228,7 +230,7 @@ const DOMAIN = `
   subdomain S {
     context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer audited has crud {
+      aggregate Customer is changeAudited, optimisticallyConcurrent, has crud {
         name: string
         tier: Tier
         joined: datetime
@@ -239,7 +241,7 @@ const DOMAIN = `
         operation activate() { tier := Gold }
         derived display: string = name
       }
-      aggregate Lead has crud { name: string }
+      aggregate Lead is optimisticallyConcurrent, has crud { name: string }
       projection ByName {
         name: string
         n: int
@@ -247,7 +249,7 @@ const DOMAIN = `
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { send CreateLeadCommand { name: n } } }
+      workflow Signup { create(n: string) { send CreateLead { name: n } } }
       workflow Pairing { lead: Lead id  note: string?  create(l: Lead id) { lead := l } }
     }
   }
@@ -385,26 +387,25 @@ function systemFor(cell: Cell, probes: readonly string[]): string {
     cell.platform === "elixir"
       ? `deployable phoenixApp {
       platform: elixir, contexts: [C], dataSources: [st, fs], serves: ShopApi,
-      design: "${cell.pack}", ui: Web { Shop: phoenixApp }, port: 4000
+      design: "${cell.pack}", ui: Web { ShopApi: phoenixApp }, port: 4000
     }`
       : `deployable api { platform: node contexts: [C] dataSources: [st, fs] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${cell.platform}
       ${cell.pack ? `design: "${cell.pack}"` : designClauseFor(cell.platform)}
       targets: api
-      ui: Web { Shop: api }
+      ui: Web { ShopApi: api }
       port: 3005
     }`;
-  return `system Census {${DOMAIN}
+  return bindUiApis(`system Census {${DOMAIN}
   ui Web {
     ${cell.framework ? `framework: ${cell.framework}` : ""}
-    api Shop: ShopApi
     ${probes.map((n) => PROBES[n]!.uiMembers ?? "").join("\n    ")}
     component Framed() { body: Card { "Frame", Slot {} } }
 ${pages}
   }
   ${deployables}
-}`;
+}`);
 }
 
 /** Lower-cased alphanumerics — the one spelling every target's page path

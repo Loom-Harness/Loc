@@ -84,7 +84,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
     const domain = nodeFile(await generate(), "domain/account.ts")!;
     // The deposit body's emit pushes the event AND folds it via _apply.
     expect(domain).toMatch(
-      /const __ev: Events\.DomainEvent = \{ type: "Deposited", account: this\._id, amount: amount \};\s*this\._events\.push\(__ev\);\s*this\._apply\(__ev\);/,
+      /const event: Events\.DomainEvent = \{ type: "Deposited", account: this\._id, amount: amount \};\s*this\._events\.push\(event\);\s*this\._apply\(event\);/,
     );
     // The fold itself mutates state (balance := balance + e.amount).
     expect(uncheckedInt(domain)).toContain("this._balance = this._balance + e.amount;");
@@ -96,10 +96,10 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
     // _fromEvents.
     expect(repo).toContain("from(schema.accountsEvents)");
     expect(repo).toContain('eq(schema.accountsEvents.streamType, "Account")');
-    expect(repo).toContain(".orderBy(schema.accountsEvents.version);");
+    expect(repo).toContain(".orderBy(schema.accountsEvents.version)");
     expect(repo).toContain("Account._fromEvents(");
     // Save: append pulled events with gap-free versions continuing the stream.
-    expect(repo).toContain("const pending = aggregate.pullEvents();");
+    expect(repo).toContain("const pending = account.pullEvents();");
     expect(repo).toContain("version: ++version,");
     expect(repo).toContain("data: eventToData(event),");
     // Stream (de)serialisers present.

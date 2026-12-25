@@ -22,7 +22,7 @@ system Catalog {
   subdomain Core {
     context Shop has handlers {
       event Resolved { label: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
       }
       criterion Locate(ref: string) of Order = this.customerId == ref
@@ -50,7 +50,7 @@ system Catalog {
       workflow discardUnreadReads {
         create(ref: string, id: Order id) {
           let probe = Order.get(id)
-          send CreateOrderCommand { customerId: ref }
+          send CreateOrder { customerId: ref }
           emit Resolved { label: ref }
         }
       }
@@ -60,8 +60,8 @@ system Catalog {
       workflow discardUnreadRetrieval {
         create(ref: string) {
           let rows = Order.all(ByCustomer(ref))
-          send CreateOrderCommand { customerId: ref }
-          send CreateOrderCommand { customerId: ref }
+          send CreateOrder { customerId: ref }
+          send CreateOrder { customerId: ref }
         }
       }
 

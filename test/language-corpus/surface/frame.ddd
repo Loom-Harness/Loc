@@ -2,31 +2,41 @@
 // area that replaces it, an area `subframe:`, a frame removed with `none`, a
 // page's `description`, `ogImage` and `canonical`, a deployable `favicon`, a ui
 // `function … extern from`, a context-qualified page link, the system `i18n`
-// block, and an api `urlStyle` with an `httpStatus` override.
+// block, an api `urlStyle` with an `httpStatus` override, and a read-model
+// listener (`on X.updated`).
 version 0
 
 system Shop {
   i18n { source: "en" }
 
-  context Shelves {
-    error OutOfStock {}
-    aggregate Card {
-      name: string
-      create(name: string)
-    }
-    queryHandler FindCard(name: string): Card {
-      if let c = Card.find(name) {
-        return c
-      } else {
-        notFound "no such card"
+  // The context sits in a subdomain so the api can serve its workflow.
+  subdomain Store {
+    context Shelves has handlers {
+      error OutOfStock {}
+      aggregate Card is optimisticallyConcurrent {
+        name: string
+        create(name: string)
+      }
+      // A workflow with state: its `updated` notice has a ui listener below.
+      workflow Restock {
+        cardId: Card id
+        count: int
+        create(cardId: Card id) { count := count + 1 }
+      }
+      queryHandler FindCard(cardId: Card id): Card {
+        if let c = Card.find(cardId) {
+          return c
+        } else {
+          notFound "no such card"
+        }
       }
     }
   }
 
-  api ShopApi {
+  api ShopApi has routes(of: Store) {
     urlStyle: resource
     httpStatus OutOfStock -> 409
-    route GET "/cards/{name}" -> Shelves.FindCard
+    route GET "/cards/{cardId}" -> Shelves.FindCard
   }
 
   ui WebApp {
@@ -35,6 +45,7 @@ system Shop {
       nav: Nav { NavLink { Home() }, NavLink { About() } },
       notFound: Text { "no-such-page" }
     }
+    on Restock.updated(k) { toast("restocked " + k)  refetch(Restock) }
     function shout(text: string): string extern from "./shout"
     page Home {
       route: "/"
@@ -83,4 +94,5 @@ system Shop {
 
 language Domain {
   term Card { plural: Cards }
+  term Restock { plural: Restocks }
 }

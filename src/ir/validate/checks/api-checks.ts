@@ -10,6 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
@@ -24,10 +25,10 @@ import { variantTag } from "../../stdlib/unions.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
+  DeclaredSystemIR,
   EnrichedLoomModel,
   QueryHandlerIR,
   RouteIR,
-  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -74,8 +75,10 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "event-stream-let":
         aggs.add(s.aggName);
         break;
+      // A loop over no rows binds no aggregate: `loom.workflow-foreach-source`
+      // names that mistake.
       case "for-each":
-        aggs.add(s.varAggName);
+        if (s.varAggName !== "Unknown") aggs.add(s.varAggName);
         break;
       // A `match` arm that binds an aggregate variant touches that aggregate.
       case "variant-match":
@@ -107,7 +110,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "if":
       case "send":
       case "with-user":
-      case "with-org":
+      case "with-tenant":
         break;
       default: {
         const _exhaustive: never = s;
@@ -115,7 +118,10 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       }
     }
   });
+  // A loop over no row list, or a read of no aggregate, lowers with a
+  // placeholder name; its own check reports it.
   aggs.delete("");
+  aggs.delete("Unknown");
   return aggs;
 }
 
@@ -714,7 +720,7 @@ function validateSendRoute(
  *  a system with no deployables at all (a domain-only model serves nothing on
  *  purpose), and an api a `resource { kind: api, use: … }` binds — that one
  *  already raises the `loom.resource-api-unserved` ERROR. */
-export function validateUnservedApis(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateUnservedApis(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   if (sys.deployables.length === 0) return;
   const served = new Set(
     sys.deployables.filter((d) => !descriptorFor(d.platform).isFrontend).flatMap((d) => d.serves),
@@ -746,7 +752,7 @@ export function validateUnservedApis(sys: SystemIR, diags: LoomDiagnostic[]): vo
  *  the deployable does not host is never mounted.  Hosting some of the
  *  subdomain's contexts is legal: one api may be split across deployables.
  *  IR-level for the same reason as `validateUnservedApis`. */
-export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateServedApiContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const contextsOf = new Map(sys.subdomains.map((sd) => [sd.name, sd.contexts.map((c) => c.name)]));
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
@@ -828,11 +834,17 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
  *  same-named handlers of two hosted contexts are left to
  *  `loom.hosted-type-name-collision`, which reports the clashing names: renaming
  *  them renames the scaffolded routes too. */
-export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateServedRouteDuplicates(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const contexts = new Map(sys.subdomains.flatMap((sd) => sd.contexts).map((c) => [c.name, c]));
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const owner = new Map<string, { api: string; context: string; handler: string }>();
+    // The served document names an operation by the handler its route reaches,
+    // so one handler behind two routes publishes one operationId twice.
+    const operations = new Map<string, { mount: string; label: string }>();
     const shared = new Map<string, { first: string; second: string; labels: string[] }>();
     for (const apiName of new Set(d.serves)) {
       const api = sys.apis.find((a) => a.name === apiName);
@@ -845,6 +857,28 @@ export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnost
           handler: routeTarget(route, contexts),
         };
         const seen = owner.get(key);
+        const ctx = contexts.get(mount.context);
+        const name = ctx && !startedWorkflow(route, ctx) && routeHandlerName(route, ctx);
+        if (name) {
+          const operation = `${mount.context}.${name}`;
+          const label = `${route.method} ${route.path}`;
+          const first = operations.get(operation);
+          if (first === undefined) operations.set(operation, { mount: key, label });
+          else if (first.mount !== key) {
+            diags.push({
+              severity: "error",
+              code: "loom.route-operation-duplicate",
+              message: diagMessage("loom.route-operation-duplicate", {
+                name: d.name,
+                first: first.label,
+                second: label,
+                handler: operation,
+                operationId: lowerFirst(name),
+              }),
+              source: `${sys.name}/${d.name}`,
+            });
+          }
+        }
         if (seen === undefined) {
           owner.set(key, mount);
           continue;

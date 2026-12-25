@@ -1,7 +1,7 @@
 
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       code: string  n: int
       operation bump(by: int) { n := n + by }
     }

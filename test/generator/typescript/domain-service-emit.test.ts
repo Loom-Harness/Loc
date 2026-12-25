@@ -3,6 +3,7 @@
 // exported namespace of pure functions, and a member call from an aggregate
 // operation renders as `Pricing.quote(...)`.
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
@@ -36,10 +37,10 @@ describe("typescript generator — domainService", () => {
     expect(services).toBeDefined();
     expect(services!).not.toContain("namespace");
     expect(services!).toContain("export const Pricing = {");
-    expect(services!).toContain("  quote: pricing_quote,");
-    expect(services!).toContain("function pricing_quote(cart: Cart, customer: Cart)");
+    expect(services!).toContain("  quote: pricingQuote,");
+    expect(services!).toContain("function pricingQuote(cart: Cart, customer: Cart)");
     // The or-union return reuses the exception-less union shape.
-    expect(services!).toMatch(/applyCoupon\w*\(price: Decimal\):.*type: "CouponExpired"/s);
+    expect(services!).toMatch(/ApplyCoupon\(price: Decimal\):.*type: "CouponExpired"/s);
   });
 
   it("renders a domain-service member call as Pricing.quote(...)", async () => {
@@ -47,5 +48,29 @@ describe("typescript generator — domainService", () => {
     // The aggregate file carries the lowered call site.
     const cart = nodeFile(files, "domain/cart.ts")!;
     expect(cart).toContain("Pricing.quote(");
+  });
+
+  it("names a function so that no other service and no let of its own hides it", async () => {
+    const files = await generateBackendFiles(
+      `context Rates {
+        domainService Tax { operation rateAll(x: int): int { return x + 10 } }
+        domainService TaxRate { operation all(x: int): int { return x + 20 } }
+        domainService Rating {
+          operation premium(x: int): int { return x + 1 }
+          operation quote(x: int): int {
+            let ratingPremium = premium(x)
+            return ratingPremium
+          }
+        }
+      }`,
+      "node",
+    );
+    const services = nodeFile(files, "domain/services.ts")!;
+    const load = new Function(
+      `${ts.transpile(services.replace(/^import .*$/gm, "").replaceAll("export const", "const"))}; return { Rating, Tax, TaxRate };`,
+    ) as () => Record<string, Record<string, (x: number) => number>>;
+    const { Rating, Tax, TaxRate } = load();
+    expect(Rating!.quote!(1)).toBe(2);
+    expect([Tax!.rateAll!(1), TaxRate!.all!(1)]).toEqual([11, 21]);
   });
 });

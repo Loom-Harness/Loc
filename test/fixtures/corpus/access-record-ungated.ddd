@@ -2,24 +2,30 @@
 // until a `policy { read AccessRecord requires … }` line names who may read
 // it, as for every built-in.  The switch still writes the record: the gate
 // guards the read, never the write.  `access-record.ddd` is the same system
-// with the gate.
+// with the gate.  A handler that reads it through a `domainService` is refused
+// alike.
 system UngatedAccessRecords {
   roles { support agent }
   user { id: string  tenantId: string  role: string }
 
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Org {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
         name: string
-      }
-      aggregate Note is tenantOwned has crud {
-        text: string
       }
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+
+      criterion ForReason(why: string) of AccessRecord = this.reason == why
+      domainService Peek {
+        operation noAccess(why: string): bool { return AccessRecords.find(ForReason(why)) == null }
+      }
+      queryHandler AccessedViaService(id: string): bool {
+        return Peek.noAccess(id)
       }
 
       // The built-in access record, read through the ordinary repository.
@@ -32,17 +38,24 @@ system UngatedAccessRecords {
         allow on Org when currentUser.role == support
       }
     }
+    context Books has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
+        text: string
+      }
+    }
   }
 
   api BooksApi has routes(of: Core) {
-    route GET "/access" -> Books.Accesses
+    route GET "/access" -> Directory.Accesses
+    route GET "/access_via/{id}" -> Directory.AccessedViaService
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required
@@ -51,19 +64,20 @@ system UngatedAccessRecords {
 
   test e2e "no one reads the access records before a gate names who may" against d {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
-    in { org: globex, reason: "ticket 4711" }
-    let n = api.notes.create({ text: "checked" })
-    api.notes.update(n, { text: "checked twice" })
-    expect(api.notes.getById(n).text).toBe("checked twice")
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n)
-    expect(api.books.accesses()).toThrow(403)
+    expect(BooksApi.listOrgs().total).toBe(2)
+    expect(BooksApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    in { tenant: globex, reason: "ticket 4711" }
+    let n = BooksApi.createNote(text: "checked")
+    BooksApi.updateNote(id: n.id, text: "checked twice")
+    expect(BooksApi.getNoteById(id: n.id).text).toBe("checked twice")
+    expect(BooksApi.listNotes().total).toBe(1)
+    BooksApi.destroyNote(id: n.id)
+    expect(BooksApi.accesses()).toThrow(403)
+    expect(BooksApi.accessedViaService(id: "ticket 4711")).toThrow(403)
 
     as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
-    in { org: globex }
-    expect(api.books.accesses()).toThrow(403)
+    in { tenant: globex }
+    expect(BooksApi.accesses()).toThrow(403)
   }
 }
 

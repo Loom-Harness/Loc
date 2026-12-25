@@ -1,0 +1,4 @@
+// The retired word is the point of this fixture, so keep it as written.
+system S { subdomain M { context C {
+  aggregate Order audited { code: string }
+} } }

@@ -22,37 +22,13 @@ import * as path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 
-const PAGE_GATE = new Set([
-  "src/generator/react/pages-emitter.ts",
-  "src/generator/svelte/routes-emitter.ts",
-  "src/generator/vue/walker/page-shell.ts",
-  "src/generator/angular/walker/page-shell.ts",
-  "src/generator/feliz/auth-gate.ts",
-  "src/generator/flutter/from-contract.ts",
-  "src/generator/elixir/heex-walker-core.ts",
-]);
-
-const FROZEN_NAV = new Set([
-  "src/generator/svelte/routes-emitter.ts",
-  "src/generator/vue/from-contract.ts",
-  "src/generator/angular/from-contract.ts",
-  "src/generator/feliz/from-contract.ts",
-  "src/generator/flutter/menu-emit.ts",
-  "src/generator/elixir/sidebar-emit.ts",
-]);
+const PAGE_GATE = new Set(["src/generator/react/pages-emitter.ts"]);
 
 const RECEIVERS = new Set(["page", "p", "pg"]);
-
-function sources(dir: string): string[] {
-  return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
-    const rel = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return sources(rel);
-    return e.name.endsWith(".ts") ? [rel] : [];
-  });
-}
 
 function readsPageRequires(file: string): boolean {
   const text = fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -75,21 +51,21 @@ function readsPageRequires(file: string): boolean {
 }
 
 describe("nav-link gate census", () => {
-  const files = sources("src/generator");
+  const files = liveSourceFiles("src/generator");
   const readers = files.filter(readsPageRequires);
 
   it("reaches the generator tree", () => {
-    expectReach("generator sources", files.length, 400);
-    expectReach("page.requires readers", readers.length, 8);
+    expectReach("generator sources", files.length, 320);
+    expectReach("page.requires readers", readers.length, 1);
   });
 
-  it("only a page guard or a frozen menu reads a page's gate", () => {
-    const offenders = readers.filter((f) => !PAGE_GATE.has(f) && !FROZEN_NAV.has(f));
+  it("only a page guard reads a page's gate", () => {
+    const offenders = readers.filter((f) => !PAGE_GATE.has(f));
     expect(offenders, "ask navLinkGate(page, authUi) (src/ir/plan/nav-link-gate.ts)").toEqual([]);
   });
 
   it("every listed file still reads it", () => {
-    const stale = [...PAGE_GATE, ...FROZEN_NAV].filter((f) => !readers.includes(f));
+    const stale = [...PAGE_GATE].filter((f) => !readers.includes(f));
     expect(stale, "drop the entry: the read is gone").toEqual([]);
   });
 

@@ -12,7 +12,7 @@ system FulfillmentSys {
       event PaymentRegistered { order: Order id, amount: int }
       event FulfillmentCancelled { order: Order id }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         // `Order` is STATE-BASED (only the workflow below is event-sourced), so
         // a `create` body reaches no backend — neither named (no route, no

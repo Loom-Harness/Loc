@@ -26,11 +26,13 @@
 // `controls.ts` fails all three per-framework assertions.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYS = (framework: string) => `
+const SYS = (framework: string) =>
+  bindUiApis(`
 system Soft {
   subdomain Work {
     context W has handlers {
@@ -43,7 +45,6 @@ system Soft {
   api WorkApi has routes(of: Work)
   ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) {
     framework: ${framework}
-    api Work: WorkApi
   }
   storage primary { type: postgres }
   resource wState { for: W, kind: state, use: primary }
@@ -57,11 +58,11 @@ system Soft {
   deployable web {
     platform: web${designClauseFor(framework)}
     targets: api
-    ui: WebApp { Work: api }
+    ui: WebApp
     port: 4502
   }
 }
-`;
+`);
 
 function find(files: Map<string, string>, suffix: string): string {
   for (const [k, v] of files) if (k.endsWith(suffix)) return v;
@@ -83,21 +84,21 @@ const CASES: Array<{ framework: string; page: string; hoist: string; unfixed: st
   {
     framework: "react",
     page: "src/pages/projects/detail.tsx",
-    hoist: 'const softDeleteProject = useSoftDeleteProject(projectById.data?.id ?? "");',
-    unfixed: "useSoftDeleteProject(projectById.data?.id)",
+    hoist: 'const softDeleteProject = useSoftDeleteProject(project.data?.id ?? "");',
+    unfixed: "useSoftDeleteProject(project.data?.id)",
   },
   {
     framework: "vue",
     page: "src/pages/projects/detail.vue",
     hoist:
-      'const softDeleteProject = reactive(useSoftDeleteProject(() => projectById.data?.id ?? ""));',
-    unfixed: "useSoftDeleteProject(() => projectById.data?.id)",
+      'const softDeleteProject = reactive(useSoftDeleteProject(() => project.data?.id ?? ""));',
+    unfixed: "useSoftDeleteProject(() => project.data?.id)",
   },
   {
     framework: "svelte",
     page: "src/routes/(app)/projects/[id]/+page.svelte",
-    hoist: 'const softDeleteProject = useSoftDeleteProject(() => projectById.data?.id ?? "");',
-    unfixed: "useSoftDeleteProject(() => projectById.data?.id)",
+    hoist: 'const softDeleteProject = useSoftDeleteProject(() => project.data?.id ?? "");',
+    unfixed: "useSoftDeleteProject(() => project.data?.id)",
   },
 ];
 
@@ -121,7 +122,7 @@ describe("Action mutation hoist coalesces the optional-chained receiver id", () 
 
       // The `?.` itself must SURVIVE — the coalesce is not licence to drop the
       // guard that keeps the page from dereferencing pending query data.
-      expect(src, `${framework}: optional chain dropped`).toContain("projectById.data?.id");
+      expect(src, `${framework}: optional chain dropped`).toMatch(/\bproject(?:ById)?\.data\?\.id/);
 
       // Control: the sibling hoists on the same page are unchanged and already
       // coalesced, so this is "one site joined the convention", not "every

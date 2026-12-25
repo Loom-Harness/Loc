@@ -5,7 +5,7 @@
 // judged as its first variant.
 
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
-import { upperFirst } from "../../util/naming.js";
+import { instanceRecordName } from "../../util/instance-record.js";
 import { type RecordShape, type Ty, tyKey } from "./ty.js";
 
 /** `none` is the unit variant only an `option` builds, so a two-variant union
@@ -47,7 +47,8 @@ export function typeToString(t: Ty): string {
       case "array":
         return `${typeToString(t.element)}[]`;
       case "optional":
-        return `${typeToString(t.inner)}?`;
+        // The type of the `null` literal.
+        return t.inner.kind === "never" ? "null" : `${typeToString(t.inner)}?`;
       case "union": {
         const arg = optionArg(t);
         return arg ? `${typeToString(arg)} option` : t.variants.map(typeToString).join(" or ");
@@ -142,8 +143,7 @@ function isWireProjection(value: Ty, target: Ty): boolean {
   const p = target.shape.ref;
   if (p.kind !== "response") return false;
   // A workflow instance (`W.instance(k)`) fits its `<W>Instance` record.
-  if (value.shape.of === "workflow")
-    return p.name === `${upperFirst(value.shape.ref.name)}Instance`;
+  if (value.shape.of === "workflow") return p.name === instanceRecordName(value.shape.ref.name);
   if (value.shape.of !== "aggregate" && value.shape.of !== "part") return false;
   return p.name === `${value.shape.ref.name}Response`;
 }
@@ -172,23 +172,58 @@ function guidStringBridge(a: PrimitiveName, b: PrimitiveName): boolean {
  *  - numeric widening `int → long → decimal`, the guid/string bridge;
  *  - the empty list literal (`never[]`) fits any list;
  *  - an aggregate or part fits its `<Name>Response` wire record;
+ *  - a payload-family record fits another with exactly the same fields
+ *    (`recordFits`);
  *  - a union value fits only when EVERY variant does — a value that may be
  *    `NotFound` does not fit an `Order` slot; a union slot takes a value that
  *    fits one of its variants. `none` is a variant like any other: `null` is
  *    not an `option`'s absent case. */
 export function isAssignable(value: Ty, target: Ty): boolean {
+  return fits(value, target, new Set());
+}
+
+/** Exact structural fit between two payload-family records: the same field
+ *  names, each value field assignable to the slot's (arrays element-wise).  A
+ *  named union (`payload U = A | B`) has no fields and keeps its identity.
+ *  `seen` cuts the walk on records that name each other. */
+function recordFits(value: Ty, target: Ty, seen: Set<string>): boolean {
+  if (value.kind === "array" && target.kind === "array")
+    return recordFits(value.element, target.element, seen);
+  if (value.kind !== "record" || target.kind !== "record") return false;
+  const v = value.shape;
+  const t = target.shape;
+  if (v.of !== "payload" || t.of !== "payload" || !v.fields || !t.fields) return false;
+  if (v.ref.variants.length > 0 || t.ref.variants.length > 0) return false;
+  const pair = `${v.ref.name}>${t.ref.name}`;
+  if (seen.has(pair)) return true;
+  seen.add(pair);
+  const have = v.fields();
+  const want = t.fields();
+  const names = Object.keys(want);
+  return (
+    names.length === Object.keys(have).length &&
+    names.every((n) => {
+      const h = have[n];
+      return h !== undefined && fits(h, want[n] as Ty, seen);
+    })
+  );
+}
+
+function fits(value: Ty, target: Ty, seen: Set<string>): boolean {
   if (typesEqual(value, target)) return true;
   if (value.kind === "any" || target.kind === "any") return true;
   if (enumCandidateFits(value, target)) return true;
   if (isWireProjection(value, target)) return true;
-  if (value.kind === "union") return value.variants.every((v) => isAssignable(v, target));
-  if (target.kind === "union") return target.variants.some((v) => isAssignable(value, v));
+  if (value.kind === "union") return value.variants.every((v) => fits(v, target, seen));
+  // A union slot stays nominal: the wire `type` tag is the variant's name.
+  if (target.kind === "union") return target.variants.some((v) => nominallyFits(value, v));
+  if (recordFits(value, target, seen)) return true;
   if (target.kind === "optional") {
     return (
       value.kind === "never" ||
-      isAssignable(value, target.inner) ||
+      fits(value, target.inner, seen) ||
       (value.kind === "optional" &&
-        (value.inner.kind === "never" || isAssignable(value.inner, target.inner)))
+        (value.inner.kind === "never" || fits(value.inner, target.inner, seen)))
     );
   }
   if (value.kind === "array" && target.kind === "array" && value.element.kind === "never")
@@ -237,6 +272,13 @@ export function ternaryJoin(a: Ty, b: Ty): Ty | undefined {
   if (isNullish(a)) return opt(b);
   if (isNullish(b)) return opt(a);
   return undefined;
+}
+
+/** `isAssignable` without the structural record fit. */
+function nominallyFits(value: Ty, target: Ty): boolean {
+  if (value.kind === "record" && target.kind === "record" && target.shape.of === "payload")
+    return typesEqual(value, target) || isWireProjection(value, target);
+  return isAssignable(value, target);
 }
 
 /** The wire name of a fixed-fields record (the runtime defines one per name). */

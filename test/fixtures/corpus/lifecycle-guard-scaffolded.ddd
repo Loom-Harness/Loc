@@ -33,7 +33,7 @@ system LifecycleGuardScaffolded {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
         held: bool = false
@@ -73,7 +73,7 @@ system LifecycleGuardScaffolded {
         retention: ephemeral
       }
 
-      aggregate Crate audited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.
@@ -88,6 +88,7 @@ system LifecycleGuardScaffolded {
         destroy requires currentUser.permissions.contains(permissions.manage) {
         }
       }
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
 
       // The in-process door: a subscriber creates the guarded aggregate with
@@ -95,7 +96,7 @@ system LifecycleGuardScaffolded {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateShipmentCommand { reference: "auto" }
+          send CreateShipment { reference: "auto" }
         }
       }
     }
@@ -106,50 +107,53 @@ system LifecycleGuardScaffolded {
   // a no-op gate fails the ladder's `unauthorized` arms.
   test e2e "the manage permission opens the handler gates, and the ungated control needs none" against d {
     // ── GATE 1: principal-only CREATE through the create handler ────────────
-    let ship = api.shipments.create({ reference: "SH-1" })
-    expect(api.shipments.getById(ship).reference).toBe("SH-1")
+    let ship = WarehouseApi.createShipment(reference: "SH-1")
+    expect(WarehouseApi.getShipmentById(id: ship.id).reference).toBe("SH-1")
 
     // ── The UNGATED control ─────────────────────────────────────────────────
-    let crate = api.crates.create({ label: "C-1" })
-    expect(api.crates.getById(crate).label).toBe("C-1")
+    let crate = WarehouseApi.createCrate(label: "C-1")
+    expect(WarehouseApi.getCrateById(id: crate.id).label).toBe("C-1")
 
     // ── GATE 2: principal AND row through the destroy handler ──────────────
     // Principal half true, row half false → 403, and the row stays.
-    api.shipments.restock(ship, { by: 3 })
-    api.shipments.hold(ship, { })
-    expect(api.shipments.getById(ship).held).toBe(true)
+    WarehouseApi.restockShipment(id: ship.id, by: 3)
+    WarehouseApi.holdShipment(id: ship.id)
+    expect(WarehouseApi.getShipmentById(id: ship.id).held).toBe(true)
 
     // ── The scaffolded query-time projection reads, routed where the derived ones were ──
-    expect(api.warehouse.listHeldShipments().count).toBe(1)
-    expect(api.warehouse.getShipmentTotals().shipments).toBe(1)
-    expect(api.warehouse.listShipmentsOver({ min: 3 }).count).toBe(1)
-    expect(api.warehouse.listShipmentsOver({ min: 4 }).count).toBe(0)
+    expect(WarehouseApi.listHeldShipments().total).toBe(1)
+    expect(WarehouseApi.getShipmentTotals().shipments).toBe(1)
+    expect(WarehouseApi.listShipmentsOver(min: 3).total).toBe(1)
+    expect(WarehouseApi.listShipmentsOver(min: 4).total).toBe(0)
 
-    expect(api.shipments.destroy(ship)).toThrow(403)
-    expect(api.shipments.getById(ship).reference).toBe("SH-1")
+    expect(WarehouseApi.destroyShipment(id: ship.id)).toThrow(403)
+    expect(WarehouseApi.getShipmentById(id: ship.id).reference).toBe("SH-1")
 
     // Both halves true → it destroys.
-    let zeroed = api.shipments.create({ reference: "SH-2" })
-    api.shipments.destroy(zeroed)
-    expect(api.shipments.getById(zeroed)).toThrow(404)
+    let zeroed = WarehouseApi.createShipment(reference: "SH-2")
+    WarehouseApi.destroyShipment(id: zeroed.id)
+    expect(WarehouseApi.getShipmentById(id: zeroed.id)).toThrow(404)
 
     // ── The IN-PROCESS door: the subscriber's create is not gated ───────────
-    api.crates.release(crate, { })
-    expect(api.crates.all().total).toBe(1)
-    expect(api.shipments.all().total).toBe(2)
+    WarehouseApi.releaseCrate(id: crate.id)
+    expect(WarehouseApi.listCrates().total).toBe(1)
+    expect(WarehouseApi.listShipments().total).toBe(2)
 
     // ── The scaffolded instance reads, routed where the derived ones were ──
-    expect(api.warehouse.getReceivingInstance({ id: crate.id }).crateId).toBe(crate.id)
-    expect(api.warehouse.listReceivingInstances().count).toBe(1)
-
-    // ── The scaffolded history read, routed where the derived one was ──────
-    let trail = api.warehouse.getCrateHistory({ id: crate.id })
-    expect(trail.count).toBe(2)
-    expect(trail.first().action).toBe("create")
+    expect(WarehouseApi.getReceivingInstance(id: crate.id).crateId).toBe(crate.id)
+    expect(WarehouseApi.listReceivingInstances().total).toBe(1)
 
     // ── GATE 3: principal-only destroy, on the audited aggregate ────────────
-    api.crates.destroy(crate)
-    expect(api.crates.getById(crate)).toThrow(404)
+    WarehouseApi.destroyCrate(id: crate.id)
+    expect(WarehouseApi.getCrateById(id: crate.id)).toThrow(404)
+  }
+
+  test e2e "the scaffolded history read, routed where the derived one was" against d {
+    let crate = WarehouseApi.createCrate(label: "C-2")
+    WarehouseApi.releaseCrate(id: crate.id)
+    let trail = WarehouseApi.getCrateHistory(id: crate.id)
+    expect(trail.total).toBe(2)
+    expect(trail.items.first().action).toBe("create")
   }
 
   api WarehouseApi has routes(of: Ops)

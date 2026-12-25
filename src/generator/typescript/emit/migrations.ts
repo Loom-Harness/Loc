@@ -1,10 +1,11 @@
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { chainHistories } from "../../../ir/plan/migration-chains.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import type { MigrationsIR } from "../../../ir/types/migrations-ir.js";
+import type { MigrationStep, MigrationsIR } from "../../../ir/types/migrations-ir.js";
 import type { SystemIR } from "../../../ir/types/system.js";
 import { splitTransactionalSteps } from "../../../ir/util/migration-steps.js";
 import { refusesAlways } from "../../../ir/util/save-preconditions.js";
+import { contentHash } from "../../../util/content-hash.js";
 import { snake } from "../../../util/naming.js";
 import {
   CHAIN_MANIFEST,
@@ -13,6 +14,7 @@ import {
 } from "../../_persistence/chain-folders.js";
 import { NO_TRANSACTION_MARKER, renderPgStep, splitPgStatements } from "../../sql-pg.js";
 import { NODE_FILES, NODE_MODULES } from "../layout.js";
+import { T } from "../ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Hono / Drizzle migration emitter.
@@ -74,6 +76,20 @@ export interface MigrationUnit {
   version: string;
   tag: string;
   sql: string;
+  /** The recorded entry the file renders ({@link entryIdentity}). */
+  entry: string;
+}
+
+/** What an entry changes, as one hash: its recorded steps, not the SQL they
+ *  render to, so an upgraded renderer leaves it alone.  The runner keeps it per
+ *  applied file, and stops when the chain holds another entry at that place. */
+function entryIdentity(steps: readonly MigrationStep[]): string {
+  // A step read back from the chain's file may list its keys in another order.
+  const ordered = (_key: string, value: unknown): unknown =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value;
+  return contentHash(JSON.stringify(steps, ordered));
 }
 
 /** The migration files `generations` render to, in their order — one chain's
@@ -85,10 +101,11 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
   for (const m of generations) {
     if (m.steps.length === 0) continue;
     const tag = migrationTag(m.version, m.module, m.name);
+    const entry = entryIdentity(m.steps);
     const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
     if (transactional.length > 0) {
       const sql = transactional.map(renderPgStep).join(`\n${STATEMENT_BREAKPOINT}\n`);
-      units.push({ version: m.version, tag, sql: `${sql}\n` });
+      units.push({ version: m.version, tag, sql: `${sql}\n`, entry });
     }
     if (nonTransactional.length > 0) {
       // One statement per breakpoint chunk: node-postgres sends a chunk as one
@@ -98,6 +115,7 @@ export function migrationUnits(generations: readonly MigrationsIR[]): MigrationU
         version: m.version,
         tag: `${tag}_concurrent`,
         sql: `${NO_TRANSACTION_MARKER}\n${statements.join(`\n${STATEMENT_BREAKPOINT}\n`)}\n`,
+        entry,
       });
     }
   }
@@ -119,6 +137,8 @@ export function emitTypescriptMigrations(
   tables: SystemTables,
   persistence: "drizzle" | "mikroorm" = "drizzle",
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
+  /** The deployable keeps state in several databases (`platform/databases.ts`). */
+  severalDatabases = false,
 ): void {
   // The runner ships whenever the project migrates at boot — `index.ts`
   // imports it on exactly that condition.
@@ -130,7 +150,13 @@ export function emitTypescriptMigrations(
   );
   out.set(
     NODE_FILES.migrateCli,
-    persistence === "mikroorm" ? MIGRATE_MIKRO_CLI_TS : MIGRATE_CLI_TS,
+    persistence === "mikroorm"
+      ? severalDatabases
+        ? MIGRATE_MIKRO_DATABASES_CLI_TS
+        : MIGRATE_MIKRO_CLI_TS
+      : severalDatabases
+        ? MIGRATE_DATABASES_CLI_TS
+        : MIGRATE_CLI_TS,
   );
   const root = MIGRATIONS_DIR;
   const chains = chainHistories(sys, migrations);
@@ -197,7 +223,7 @@ function renderJournal(units: readonly MigrationUnit[]): string {
   // One row per emitted file of one chain, in chain order (ascending version,
   // then the transactional unit before its `_concurrent` companion).
   const ordered = units
-    .map((u) => ({ version: u.version, tag: u.tag }))
+    .map((u) => ({ version: u.version, tag: u.tag, entry: u.entry }))
     .sort((a, b) => {
       const d = BigInt(a.version) - BigInt(b.version);
       return d !== 0n ? (d < 0n ? -1 : 1) : a.tag < b.tag ? -1 : 1;
@@ -208,6 +234,7 @@ function renderJournal(units: readonly MigrationUnit[]): string {
     when: number;
     tag: string;
     breakpoints: boolean;
+    entry: string;
   }[] = ordered.map((row, idx) => ({
     idx,
     version: "7",
@@ -233,6 +260,8 @@ function renderJournal(units: readonly MigrationUnit[]): string {
     when: WHEN_BASE + (idx + 1) * 2,
     tag: row.tag,
     breakpoints: true,
+    // Drizzle ignores it; the emitted runner compares it (`renderReplacedCheck`).
+    entry: row.entry,
   }));
   // Drizzle journal envelope.  Version "7" matches what drizzle-kit
   // 0.30.x emits for the postgresql dialect; if a future drizzle-kit
@@ -250,6 +279,39 @@ function renderJournal(units: readonly MigrationUnit[]): string {
     ) + "\n"
   );
 }
+
+/** The runners' guard against a chain entry replaced after this database
+ *  applied it: the watermark is a position, so the entry now at that position
+ *  would be skipped in silence.  A ledger row without an identity (written
+ *  before the ledger kept one) is not judged. */
+const REPLACED_CHECK = `// The entry each journal position holds, by \`when\`.
+function journalEntries(folder: string): Map<number, { tag: string; entry?: string }> {
+  const journal = JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8")) as {
+    entries: { tag: string; when: number; entry?: string }[];
+  };
+  return new Map<number, { tag: string; entry?: string }>(
+    journal.entries.map((e) => [e.when, e]),
+  );
+}
+
+// The journal is applied by position, so an entry that was replaced after this
+// database applied it would never run here.
+function refuseReplaced(
+  chain: string,
+  entries: Map<number, { tag: string; entry?: string }>,
+  applied: { created_at: string | number | null; entry: string | null }[],
+): void {
+  for (const row of applied) {
+    const now = entries.get(Number(row.created_at));
+    if (!now?.entry || row.entry === null || row.entry === now.entry) continue;
+    throw new Error(
+      \`migrations/\${chain}: this database has already applied another migration in the place of "\${now.tag}", \` +
+        "so that one would never run here. The model's change was not recorded, or a recorded migration was replaced " +
+        "(\`ddd migrate remove\`, \`ddd migrate rebase\`) after this database applied it. Recreate the database; to keep " +
+        "it, restore the migration it applied and record the change as a new one with \`ddd migrate add\`.",
+    );
+  }
+}`;
 
 /** `db/migrate.ts` — the boot-time runner.  Per chain it is Drizzle's own
  *  `node-postgres` migrator (a hash and `created_at` per applied file, the
@@ -306,20 +368,25 @@ function ledger(schema: string): SQL {
   return sql.raw(\`"\${schema.replace(/"/g, '""')}"."${ledgerTable}"\`);
 }
 
-function record(schema: string, chain: string, m: Migration): SQL {
-  return sql\`insert into \${ledger(schema)} ("chain", "hash", "created_at") values (\${chain}, \${m.hash}, \${m.folderMillis})\`;
+function record(schema: string, chain: string, m: Migration, entry: string | undefined): SQL {
+  return sql\`insert into \${ledger(schema)} ("chain", "hash", "created_at", "entry") values (\${chain}, \${m.hash}, \${m.folderMillis}, \${entry ?? null})\`;
 }
+
+${REPLACED_CHECK}
 
 async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string, schema: string): Promise<void> {
   const migrations = readMigrationFiles({ migrationsFolder: join(root, chain) });
+  const entries = journalEntries(join(root, chain));
   await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS "\${schema.replace(/"/g, '""')}"\`));
   await db.execute(
     sql\`CREATE TABLE IF NOT EXISTS \${ledger(schema)} (id SERIAL PRIMARY KEY, chain text NOT NULL, hash text NOT NULL, created_at bigint)\`,
   );
-  const last = await db.execute<{ created_at: string | number | null }>(
-    sql\`select created_at from \${ledger(schema)} where chain = \${chain} order by created_at desc limit 1\`,
+  await db.execute(sql\`ALTER TABLE \${ledger(schema)} ADD COLUMN IF NOT EXISTS entry text\`);
+  const applied = await db.execute<{ created_at: string | number | null; entry: string | null }>(
+    sql\`select created_at, entry from \${ledger(schema)} where chain = \${chain} order by created_at desc\`,
   );
-  const watermark = last.rows[0] ? Number(last.rows[0].created_at) : undefined;
+  refuseReplaced(chain, entries, applied.rows);
+  const watermark = applied.rows[0] ? Number(applied.rows[0].created_at) : undefined;
   const pending = migrations.filter((m) => watermark === undefined || watermark < m.folderMillis);
   for (let i = 0; i < pending.length; ) {
     const head = pending[i]!;
@@ -327,7 +394,7 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
       for (const stmt of head.sql) {
         if (stmt.trim().length > 0) await db.execute(sql.raw(stmt));
       }
-      await db.execute(record(schema, chain, head));
+      await db.execute(record(schema, chain, head, entries.get(head.folderMillis)?.entry));
       i++;
       continue;
     }
@@ -337,7 +404,7 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
     await db.transaction(async (tx) => {
       for (const m of batch) {
         for (const stmt of m.sql) await tx.execute(sql.raw(stmt));
-        await tx.execute(record(schema, chain, m));
+        await tx.execute(record(schema, chain, m, entries.get(m.folderMillis)?.entry));
       }
     });
     i = end;
@@ -406,10 +473,7 @@ export async function migrate(
  *  required of every insert.  An applied migration is never re-run, so a model
  *  change that was not recorded (\`ddd migrate add\`) shows up here and nowhere
  *  else.  Each table is looked for in every database in \`dbs\`. */
-export async function schemaGaps(
-  dbs: NodePgDatabase<any>[],
-  tables: Record<string, unknown>,
-): Promise<string[]> {
+export async function schemaGaps(dbs: NodePgDatabase<any>[]): Promise<string[]> {
   const found = new Map<string, Map<string, boolean>>();
   for (const db of dbs) {
     const res = await db.execute<{ t: string; c: string; required: boolean }>(
@@ -428,7 +492,7 @@ export async function schemaGaps(
     }
   }
   const expected = new Map<string, Set<string>>();
-  for (const table of Object.values(tables)) {
+  for (const table of Object.values(${T.schema})) {
     if (!is(table, PgTable)) continue;
     const { schema, name, columns } = getTableConfig(table);
     const key = \`\${schema ?? "public"}.\${name}\`;
@@ -511,6 +575,61 @@ main().catch((err: unknown) => {
 });
 `;
 
+/** The rest of a several-databases `platform/migrate-cli.ts`: each database gets
+ *  the chains that go in it, as at boot.  The runner is told which database it is
+ *  on; left untold it applies every chain to the one it is given.  Every address
+ *  is read before the first migration, so a missing one changes nothing. */
+const migrateDatabasesMain = (address: string, migrateOne: string): string => `
+// Standalone migration (npm run db:migrate) of every database.  The server boot
+// path calls the same migrate() from index.ts.
+async function main(): Promise<void> {
+  const targets = DATABASES.map((d) => {
+${address}
+    return { name: d.name, url };
+  });
+  for (const { name, url } of targets) {
+${migrateOne}
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exitCode = 1;
+});
+`;
+
+const MIGRATE_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import { DATABASES } from "${NODE_MODULES.databases}";
+import { migrate } from "${NODE_MODULES.migrate}";
+${migrateDatabasesMain(
+  `    const url = process.env[d.migratorUrl] || process.env[d.url];
+    if (!url) throw new Error(\`\${d.migratorUrl} or \${d.url} is required to run migrations.\`);`,
+  `    const pool = new pg.Pool({ connectionString: url });
+    try {
+      await migrate(drizzle(pool), { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+    } finally {
+      await pool.end();
+    }`,
+)}`;
+
+const MIGRATE_MIKRO_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
+import { MikroORM } from "@mikro-orm/postgresql";
+import { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";
+import { DATABASES } from "${NODE_MODULES.databases}";
+import { migrate } from "${NODE_MODULES.migrate}";
+${migrateDatabasesMain(
+  `    const url = process.env[d.url];
+    if (!url) throw new Error(\`\${d.url} is required to run migrations.\`);`,
+  `    const orm = await MikroORM.init(mikroConfigFor(url, name));
+    try {
+      await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+    } finally {
+      await orm.close();
+    }`,
+)}`;
+
 /** `db/migrate.ts` on `persistence: mikroorm` — the same runner as
  *  {@link renderMigrateTs} over the same chains, journals and ledger rows (the
  *  `sha256` of a file's text, the journal's \`when\`), executed through the
@@ -585,21 +704,26 @@ function literal(text: string): string {
 }
 
 // The hash is hex and the watermark an integer, so both inline safely.
-function record(schema: string, chain: string, m: Migration): string {
-  return \`insert into \${ledger(schema)} ("chain", "hash", "created_at") values (\${literal(chain)}, '\${m.hash}', \${m.folderMillis})\`;
+function record(schema: string, chain: string, m: Migration, entry: string | undefined): string {
+  return \`insert into \${ledger(schema)} ("chain", "hash", "created_at", "entry") values (\${literal(chain)}, '\${m.hash}', \${m.folderMillis}, \${entry === undefined ? "null" : literal(entry)})\`;
 }
+
+${REPLACED_CHECK}
 
 async function migrateChain(em: EntityManager, root: string, chain: string, schema: string): Promise<void> {
   const migrations = readMigrations(join(root, chain));
+  const entries = journalEntries(join(root, chain));
   const db = em.fork();
   await db.execute(\`CREATE SCHEMA IF NOT EXISTS \${quoted(schema)}\`);
   await db.execute(
     \`CREATE TABLE IF NOT EXISTS \${ledger(schema)} (id SERIAL PRIMARY KEY, chain text NOT NULL, hash text NOT NULL, created_at bigint)\`,
   );
-  const last = await db.execute<{ created_at: string | number | null }[]>(
-    \`select created_at from \${ledger(schema)} where chain = \${literal(chain)} order by created_at desc limit 1\`,
+  await db.execute(\`ALTER TABLE \${ledger(schema)} ADD COLUMN IF NOT EXISTS entry text\`);
+  const applied = await db.execute<{ created_at: string | number | null; entry: string | null }[]>(
+    \`select created_at, entry from \${ledger(schema)} where chain = \${literal(chain)} order by created_at desc\`,
   );
-  const watermark = last[0] ? Number(last[0].created_at) : undefined;
+  refuseReplaced(chain, entries, applied);
+  const watermark = applied[0] ? Number(applied[0].created_at) : undefined;
   const pending = migrations.filter((m) => watermark === undefined || watermark < m.folderMillis);
   for (let i = 0; i < pending.length; ) {
     const head = pending[i]!;
@@ -607,7 +731,7 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
       for (const stmt of head.sql) {
         if (stmt.trim().length > 0) await db.execute(stmt);
       }
-      await db.execute(record(schema, chain, head));
+      await db.execute(record(schema, chain, head, entries.get(head.folderMillis)?.entry));
       i++;
       continue;
     }
@@ -617,7 +741,7 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
     await db.transactional(async (tx) => {
       for (const m of batch) {
         for (const stmt of m.sql) if (stmt.trim().length > 0) await tx.execute(stmt);
-        await tx.execute(record(schema, chain, m));
+        await tx.execute(record(schema, chain, m, entries.get(m.folderMillis)?.entry));
       }
     });
     i = end;

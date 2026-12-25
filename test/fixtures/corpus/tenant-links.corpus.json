@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the link and unlink commands and each org's Partner list; the registry's derived routes and Partner's by-id read are pinned, and its create and destroy are driven by their refusals and by the ladder.",
+    "//": "The fixture's subject is the link and unlink commands and each tenant's Partner list; the registry's derived routes and Partner's by-id read are pinned, and its create and destroy are driven by their refusals and by the ladder.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
       "route:GET /api/orgs": "tenantRegistryRow",
@@ -34,7 +34,7 @@
     }
   },
   "authzLadder": {
-    "//": "The permission half of Partner's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded org.",
+    "//": "The permission half of Partner's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded tenant.",
     "seed": {
       "path": "/api/partners",
       "body": {
@@ -66,7 +66,7 @@
     ]
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here each org reading only its own links is the e2e body itself.",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here each tenant reading only its own links is the e2e body itself.",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/partners/{id}": "sharedTenancyIdentity",
@@ -121,6 +121,16 @@
       "n": 5,
       "why": "the 5 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
     }
   }
 }

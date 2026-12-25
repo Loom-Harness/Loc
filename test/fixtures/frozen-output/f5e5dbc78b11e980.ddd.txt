@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain Sales { context Ordering has handlers {
-    aggregate Order { code: string  qty: int }
-    aggregate Customer { name: string }
+    aggregate Order is optimisticallyConcurrent { code: string  qty: int }
+    aggregate Customer is optimisticallyConcurrent { name: string }
     valueObject Address { street: string  city: string }
     test "an address holds its city" {
       let a = Address { street: "Main", city: "Oslo" }

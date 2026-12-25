@@ -5,14 +5,17 @@ import {
   observerAppendCallOf,
 } from "../../language/factory-call.js";
 import type {
+  AssignOrCallStmt,
   EmitStmt,
   EventDecl,
   Expression,
   LValue,
+  MatchExpr as MatchExprAst,
   MatchStmt,
   Statement,
 } from "../../language/generated/ast.js";
 import {
+  isAggregate,
   isAssignOrCallStmt,
   isBoundedContext,
   isEmitStmt,
@@ -21,12 +24,17 @@ import {
   isLetStmt,
   isMatchExpr,
   isMatchStmt,
+  isNameRef,
+  isParenExpr,
   isPreconditionStmt,
   isProperty,
   isRequiresStmt,
   isReturnStmt,
   isWithStmt,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
+import { aggregateChainProperty } from "../../language/type-system.js";
+import { upperFirst } from "../../util/naming.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
@@ -42,6 +50,7 @@ import {
   pageApiOpCall,
   passTargetSteps,
   passType,
+  patchCallArgs,
   provSiteFor,
   retargetCallArgs,
 } from "./lower-expr.js";
@@ -51,6 +60,7 @@ import {
   findDomainServiceByName,
   findFunctionInEnv,
   findOperationInEnv,
+  isOkArm,
   lowerAtom,
   lowerType,
   withLocal,
@@ -73,13 +83,14 @@ export function lowerStatements(stmts: readonly Statement[], env: Env): StmtIR[]
 }
 
 /** Lower one statement of an operation body to the statements it stands for.
- *  A `with organizationContext.org = <org> { … }` block around emits (the one
+ *  A `with currentTenant = <tenant> { … }` block around emits (the one
  *  `with` an aggregate operation admits, `loom.with-operation`) stands for
- *  its emits, each raised in `<org>`: the block has no other effect in a
+ *  its emits, each raised in `<tenant>`: the block has no other effect in a
  *  domain method, which reads no repository and saves nothing.  Every other
  *  statement lowers to itself. */
 export function lowerBodyStatement(stmt: Statement, env: Env): { stmts: StmtIR[]; envAfter: Env } {
-  if (isWithStmt(stmt) && stmt.provider === "organizationContext.org") {
+  if (isPatchStmt(stmt)) return { stmts: lowerPatch(stmt, env), envAfter: env };
+  if (isWithStmt(stmt) && stmt.provider === "currentTenant") {
     const inOrg = lowerExpr(stmt.value, env);
     const stmts = lowerStatements(stmt.body, env).map((s) =>
       s.kind === "emit" ? { ...s, inOrg } : s,
@@ -88,6 +99,30 @@ export function lowerBodyStatement(stmt: Statement, env: Env): { stmts: StmtIR[]
   }
   const lowered = lowerStatement(stmt, env);
   return { stmts: [lowered.stmt], envAfter: lowered.envAfter };
+}
+
+/** `patch(a, b)` is the assignments `a := a`, `b := b`; the operation's
+ *  `patch` flag (`lowerOperation`) is what makes a request able to leave one
+ *  out.  An argument the validator refuses (`loom.operation-patch`) lowers to
+ *  nothing. */
+function lowerPatch(stmt: AssignOrCallStmt, env: Env): StmtIR[] {
+  const agg = AstUtils.getContainerOfType(stmt, isAggregate);
+  return stmt.target.args.flatMap((arg): StmtIR[] => {
+    const value = arg.value;
+    if (!isNameRef(value)) return [];
+    const field = agg && aggregateChainProperty(agg, value.name);
+    if (!field) return [];
+    const path: PathIR = { segments: [field.name] };
+    const ir: StmtIR = {
+      kind: "assign",
+      target: path,
+      value: lowerExpr(value, env),
+      targetType: lowerType(field.type, env),
+      prov: provSiteFor(path, value, stmt, env),
+      origin: originFor(stmt),
+    };
+    return [ir];
+  });
 }
 
 /** Lower one statement, then stamp its `.ddd` (or macro-call) origin onto
@@ -175,7 +210,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       subjectType?.kind === "optional" ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
     const arms = stmt.varArms.map((arm) => {
-      const varType = lowerAtom(arm.varType, env);
+      const ok = isOkArm(arm.varType);
+      const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
       const armEnv = !arm.binding
         ? env
         : absenceSubject
@@ -191,7 +227,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         varType,
         binding: arm.binding,
         body: lowerStatements(arm.body, armEnv),
-        isError: isErrorVariantTag(unionVariantTag(varType), env),
+        isError: !ok && isErrorVariantTag(unionVariantTag(varType), env),
+        ...(ok ? { ok: true as const } : {}),
       };
     });
     return {
@@ -235,9 +272,13 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     // value has no single variant, so tagging it with one (the first arm's)
     // mislabels every other arm on the wire.
     if (env.returnVariants) {
-      const armVariants = matchArmVariants(stmt.value, value, env.returnVariants, env);
-      if (armVariants) {
-        return { stmt: { kind: "return", value, armVariants }, envAfter: env };
+      const variants = env.returnVariants;
+      if (unparenValue(value).kind === "match") {
+        const r = tagAnswer(stmt.value, value, env, (t) => returnVariantOf(t, variants));
+        if (r && Array.isArray(r.tag)) {
+          const armVariants = armVariantsOf(r.tag);
+          return { stmt: { kind: "return", value: r.value, armVariants }, envAfter: env };
+        }
       }
       const whole = returnVariantOf(passType(stmt.value, env), env.returnVariants);
       return { stmt: { kind: "return", value, ...whole }, envAfter: env };
@@ -479,7 +520,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         return { stmt: { kind: "expression", expr }, envAfter: env };
       }
       // `a.b.c(args)` — chained call.  Two shapes share this path:
-      //   - an e2e body chain (`api.orders.addLine(...)`) whose head is not an
+      //   - an e2e body chain (`SalesApi.addLine(...)`, `ui.orders.addLine(...)`) whose head is not an
       //     in-scope local — receiver stays an `unknown` ref / string types, as
       //     before;
       //   - a `param.op(args)` call on an in-scope aggregate-typed LOCAL
@@ -497,7 +538,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         // The receiver type entering the final call: the head local's type when
         // the call is directly on the head (`src.withdraw(...)` — the common
         // `param.op()` shape, single tail); intermediate members in a longer
-        // chain (e2e `api.orders.addLine`) stay string-typed as before.
+        // chain (e2e `ui.orders.addLine`) stay string-typed as before.
         let recvType: TypeIR = headLocal?.type ?? stringType;
         for (let i = 0; i < lv.tail.length - 1; i++) {
           recv = {
@@ -510,12 +551,17 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           recvType = stringType;
         }
         const lastMember = lv.tail[lv.tail.length - 1]!;
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const written = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const args =
+          patchCallArgs(lastMember, lv.args ?? [], written, recv, recvType, env)?.args ?? written;
         const expr: ExprIR = {
           kind: "method-call",
           receiver: recv,
           member: lastMember,
           args,
+          ...((lv.args ?? []).some((a) => a.name)
+            ? { argNames: (lv.args ?? []).map((a) => a.name || undefined) }
+            : {}),
           receiverType: recvType,
           isCollectionOp: false,
         };
@@ -591,30 +637,74 @@ export function returnVariantOf(
   };
 }
 
-/** The per-arm variants of a returned value `match` — index-aligned with its
- *  arms (`arms` for the predicate form, `variantArms` for the variant form),
- *  then its `else`.  Undefined unless the match is exhaustive (an `else`, or a
- *  variant form naming every variant of its subject) and every arm resolves to
- *  a declared variant: a non-exhaustive match has a fall-through with no
- *  variant to answer, so it keeps the whole-value tagging. */
-function matchArmVariants(
+/** The variant tag of a returned value: a leaf where the value produces one
+ *  declared variant, or a list — index-aligned with a value `match`'s arms
+ *  (`arms` for the predicate form, `variantArms` for the variant form), then
+ *  its `else` — where it decides between several. */
+export type Tagged<L> = L | Tagged<L>[];
+
+type MatchExpr = Extract<ExprIR, { kind: "match" }>;
+
+function unparenValue(value: ExprIR): ExprIR {
+  return value.kind === "paren" ? unparenValue(value.inner) : value;
+}
+
+/** Tag one answered value of a union result.  A nested `match` is tagged arm by
+ *  arm, and a value that already has a union type is re-dispatched on its own
+ *  variants (`passThroughMatch`), so every leaf names exactly one variant.  The
+ *  returned `value` is the one to render — it differs from the input where a
+ *  union-typed value became a `match`.  Undefined when some leaf has no
+ *  declared variant, or a `match` can fall through without answering. */
+export function tagAnswer<L>(
   ast: Expression,
   value: ExprIR,
-  variants: readonly TypeIR[],
   env: Env,
-): ReturnVariantIR[] | undefined {
-  if (!isMatchExpr(ast) || value.kind !== "match") return undefined;
-  const armTypes: TypeIR[] = [];
-  if (value.subject) {
-    const subject = value.subject;
+  leaf: (t: TypeIR) => L | undefined,
+): { value: ExprIR; tag: Tagged<L> } | undefined {
+  let at = ast;
+  while (isParenExpr(at)) at = at.inner;
+  const inner = unparenValue(value);
+  if (isMatchExpr(at) && inner.kind === "match") {
+    const m = tagMatch(at, inner, env, leaf);
+    return m && { value: m.value, tag: m.tags };
+  }
+  const t = passType(at, env);
+  if (t.kind === "union") {
+    if (inner.kind !== "ref") return undefined;
+    const through = passThroughMatch(inner, t, env);
+    const tags = t.variants.map(leaf);
+    if (!tags.every((x) => x !== undefined)) return undefined;
+    return { value: through, tag: tags as Tagged<L>[] };
+  }
+  const tag = leaf(t);
+  return tag === undefined ? undefined : { value, tag };
+}
+
+function tagMatch<L>(
+  ast: MatchExprAst,
+  value: MatchExpr,
+  env: Env,
+  leaf: (t: TypeIR) => L | undefined,
+): { value: MatchExpr; tags: Tagged<L>[] } | undefined {
+  const subject = value.subject;
+  const tags: Tagged<L>[] = [];
+  const one = (arm: Expression, lowered: ExprIR, at: Env): ExprIR | undefined => {
+    const r = tagAnswer(arm, lowered, at, leaf);
+    if (r) tags.push(r.tag);
+    return r?.value;
+  };
+  let arms = value.arms;
+  let variantArms = value.variantArms;
+  if (subject) {
     const subjectVariants = value.subjectType?.kind === "union" ? value.subjectType.variants : [];
     const named = new Set(value.variantArms.map((a) => typeKey(a.varType)));
     const exhaustive =
       subjectVariants.length > 0 && subjectVariants.every((v) => named.has(typeKey(v)));
     if (!ast.elseExpr && !exhaustive) return undefined;
-    ast.varArms.forEach((arm, i) => {
-      const varType = value.variantArms[i]?.varType;
-      if (!varType) return;
+    const out: MatchExpr["variantArms"] = [];
+    for (const [i, arm] of ast.varArms.entries()) {
+      const low = value.variantArms[i];
+      if (!low) return undefined;
       // The arm value reads its binding narrowed to the arm's variant, exactly
       // as `lowerExpr` bound it (an alias of the subject on an absence
       // subject, a match-binding local otherwise).
@@ -625,24 +715,69 @@ function matchArmVariants(
               ...env,
               refAliases: new Map([
                 ...(env.refAliases ?? []),
-                [arm.binding, { ...subject, type: varType }],
+                [arm.binding, { ...subject, type: low.varType }],
               ]),
             }
-          : withLocal(env, arm.binding, "match-binding", varType);
-      armTypes.push(passType(arm.value, armEnv));
-    });
+          : withLocal(env, arm.binding, "match-binding", low.varType);
+      const v = one(arm.value, low.value, armEnv);
+      if (!v) return undefined;
+      out.push({ ...low, value: v });
+    }
+    variantArms = out;
   } else {
     if (!ast.elseExpr) return undefined;
-    for (const arm of ast.arms) armTypes.push(passType(arm.value, env));
+    const out: MatchExpr["arms"] = [];
+    for (const [i, arm] of ast.arms.entries()) {
+      const low = value.arms[i];
+      const v = low && one(arm.value, low.value, env);
+      if (!low || !v) return undefined;
+      out.push({ ...low, value: v });
+    }
+    arms = out;
   }
-  if (ast.elseExpr) armTypes.push(passType(ast.elseExpr, env));
-  const out: ReturnVariantIR[] = [];
-  for (const t of armTypes) {
-    const v = returnVariantOf(t, variants);
-    if (!v) return undefined;
-    out.push(v);
+  let otherwise = value.otherwise;
+  if (ast.elseExpr) {
+    otherwise = otherwise && one(ast.elseExpr, otherwise, env);
+    if (!otherwise) return undefined;
   }
-  return out;
+  return { value: { ...value, arms, variantArms, ...(otherwise ? { otherwise } : {}) }, tags };
+}
+
+/** A value `match` over `r`, a ref that already has a union type, whose every
+ *  arm answers its own binding. */
+export function passThroughMatch(
+  subject: Extract<ExprIR, { kind: "ref" }>,
+  t: Extract<TypeIR, { kind: "union" }>,
+  env: Env,
+): MatchExpr {
+  const absence = env.locals.get(subject.name)?.absenceUnion === true;
+  const variantArms = t.variants.map((varType) => {
+    const binding = `${subject.name}${upperFirst(unionVariantTag(varType))}`;
+    const value: ExprIR = absence
+      ? { ...subject, type: varType }
+      : { kind: "ref", name: binding, refKind: "match-binding", type: varType };
+    return {
+      varType,
+      binding,
+      value,
+      isError: isErrorVariantTag(unionVariantTag(varType), env),
+    };
+  });
+  return {
+    kind: "match",
+    subject,
+    subjectType: t,
+    ...(absence ? { subjectShape: "absence" as const } : {}),
+    arms: [],
+    variantArms,
+  };
+}
+
+/** `StmtIR.return.armVariants` for a tagged `match`. */
+function armVariantsOf(tags: Tagged<ReturnVariantIR>[]): ReturnVariantIR[] {
+  return tags.map((t) =>
+    Array.isArray(t) ? { variantTag: "", variantShape: "record", arms: armVariantsOf(t) } : t,
+  );
 }
 
 /** An `observe` body's `Agg.create(…)` statement: its arguments map onto the

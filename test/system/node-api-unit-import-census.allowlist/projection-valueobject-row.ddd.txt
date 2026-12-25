@@ -1,0 +1,3 @@
+projection-valueobject-row.ddd d/orders-api/order.routes.ts repository orders/order.repository
+projection-valueobject-row.ddd d/orders-api/routes.ts host-schema host/schema
+projection-valueobject-row.ddd d/orders-api/routes.ts repository orders/order.repository

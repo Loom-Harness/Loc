@@ -43,7 +43,6 @@ const PINNED: Readonly<Record<string, number>> = {
   // A hand-built `Capability` node.
   "src/macros/prelude.ts": 1,
   // A member-only suffix list, and a reflective container-slot write.
-  "src/macros/stdlib/auto-paged-table.ts": 2,
 };
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

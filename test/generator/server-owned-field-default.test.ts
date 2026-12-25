@@ -36,8 +36,8 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 const FIXTURE = `
 system D2 {
-  context D {
-    aggregate A {
+  context D has handlers {
+    aggregate A is optimisticallyConcurrent {
       name: string
       n: int = 5
       m: money = money("1.50")
@@ -97,14 +97,14 @@ const MATRIX: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
     mm: /\bmm=Decimal\("2\.50"\),/,
   },
   dotnet: {
-    nm: /\be\.Nm = 7;/,
-    im: /\be\.Im = "hidden";/,
-    mm: /\be\.Mm = 2\.50m;/,
+    nm: /\ba\.Nm = 7;/,
+    im: /\ba\.Im = "hidden";/,
+    mm: /\ba\.Mm = 2\.50m;/,
   },
   java: {
-    nm: /\be\.nm = 7;/,
-    im: /\be\.im = "hidden";/,
-    mm: /\be\.mm = new BigDecimal\("2\.50"\);/,
+    nm: /\ba\.nm = 7;/,
+    im: /\ba\.im = "hidden";/,
+    mm: /\ba\.mm = new BigDecimal\("2\.50"\);/,
   },
   elixir: {
     nm: /field :nm, :integer, default: 7/,
@@ -122,8 +122,8 @@ const REGRESSIONS: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
   python: { nm: /\bnm=0,/, im: /\bim="",/, mm: /\bmm=None,/ },
   // dotnet/java dropped the assignment entirely; the positive assertion is what
   // catches that, so the negative half pins the zero-value shape instead.
-  dotnet: { nm: /\be\.Nm = 0;/, im: /\be\.Im = "";/, mm: /\be\.Mm = 0m;/ },
-  java: { nm: /\be\.nm = 0;/, im: /\be\.im = "";/, mm: /\be\.mm = BigDecimal\.ZERO;/ },
+  dotnet: { nm: /\ba\.Nm = 0;/, im: /\ba\.Im = "";/, mm: /\ba\.Mm = 0m;/ },
+  java: { nm: /\ba\.nm = 0;/, im: /\ba\.im = "";/, mm: /\ba\.mm = BigDecimal\.ZERO;/ },
   elixir: { nm: /field :nm, :integer, default: 0/, im: /default: ""/, mm: /default: nil/ },
 };
 
@@ -178,11 +178,11 @@ describe("a server-owned field's declared default survives to construction (D2)"
   it.each([
     ["node", /\bn: input\.n \?\? 5/, /\bm: input\.m \?\? new Decimal\("1\.50"\)/],
     ["python", /\bn=n if n is not None else 5/, /\bm=m if m is not None else Decimal\("1\.50"\)/],
-    ["dotnet", /\be\.N = n \?\? 5;/, /\be\.M = m \?\? 1\.50m;/],
+    ["dotnet", /\ba\.N = n \?\? 5;/, /\ba\.M = m \?\? 1\.50m;/],
     [
       "java",
-      /\be\.n = n != null \? n : 5;/,
-      /\be\.m = m != null \? m : new BigDecimal\("1\.50"\);/,
+      /\ba\.n = n != null \? n : 5;/,
+      /\ba\.m = m != null \? m : new BigDecimal\("1\.50"\);/,
     ],
   ] as const)("%s: a create-input default is still applied from the input", async (b, int, money) => {
     const site = await siteFor(b as Backend);

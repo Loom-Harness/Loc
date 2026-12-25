@@ -2,7 +2,7 @@
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Application {
+      aggregate Application is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }

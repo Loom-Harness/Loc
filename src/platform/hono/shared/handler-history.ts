@@ -1,35 +1,25 @@
 // What a handler's body announces about its writes: the log line and counter of
-// each domain operation, the audit row of each audited write, and the
-// provenance lineage of each provenanced save, spelled as the derived routes
-// spell them (`routes-builder.ts`) and decided by the plan
-// (`ir/plan/handler-observation.ts`, `ir/plan/handler-audit.ts`).
+// each domain operation, and the provenance lineage of each provenanced save,
+// decided by the plan (`ir/plan/handler-observation.ts`,
+// `ir/plan/handler-audit.ts`).  A change-audited row is recorded by the save
+// itself, through its observers.
 //
 // Every write is announced after the save that persists it, wherever that save
 // stands (`ir/plan/after-save.ts`): a failed save leaves no line and no row
-// behind, and an audit row's `after` is the saved state.  This module therefore
+// behind.  The lineage rows are the history store's
+// (`emit/history-store.ts`).  This module therefore
 // spells the handler's saves too, the exit's and every block's.
 
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
-import {
-  camelId,
-  DOMAIN_NAMES,
-  opCreate,
-  opDestroy,
-  opOperation,
-} from "../../../generator/_symbols/plan.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { LiveWorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import {
-  auditSnapshotMembers,
-  auditTenancyMembers,
-} from "../../../generator/typescript/emit/audit-history.js";
-import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
+import { historyStoreName } from "../../../generator/typescript/emit/history-store.js";
+import { historyStoreModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { type AnnouncingSave, announcementPlan } from "../../../ir/plan/after-save.js";
-import {
-  type AuditedWrite,
-  auditedHandlerWrite,
-  leavesLineage,
-} from "../../../ir/plan/handler-audit.js";
+import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
@@ -39,11 +29,8 @@ export interface HistoryScope {
   /** The persistence handle the rows insert through: `tx`, never `db`, because
    *  the rows commit with the write. */
   readonly handle: string;
-  /** Aggregate name → the repository variable that projects it (`toWire`). */
-  readonly repoVarByAgg: ReadonlyMap<string, string>;
   /** Repository name → the variable that holds it (`repoHandles`). */
   readonly handleOf: (repoName: string) => string;
-  readonly usingMikro: boolean;
 }
 
 export interface HandlerAnnouncer {
@@ -72,30 +59,22 @@ export function handlerAnnouncer(
   const held = new Map<WorkflowStmtIR, Lines[]>();
   const queued = new Set<AnnouncingSave>();
   const queue = (s: AnnouncingSave): string => `__afterSave${s.index}`;
-  let seq = 0;
 
   /** `lines` where the plan announces the write `st`: held for its save, or
-   *  queued when the save stands outside the block `st` runs in.  `capture` is
-   *  what they read from the frame the write runs in. */
-  const place = (
-    st: WorkflowStmtIR,
-    lines: Lines,
-    indent: string,
-    capture: Lines = () => [],
-  ): string[] => {
+   *  queued when the save stands outside the block `st` runs in. */
+  const place = (st: WorkflowStmtIR, lines: Lines, indent: string): string[] => {
     const at = plan.savesOf(st);
-    if (at.length === 0) return [...capture(indent), ...lines(indent)];
+    if (at.length === 0) return lines(indent);
     const outer = at.find((s) => s.queued);
     if (outer) {
       queued.add(outer);
       return [
-        ...capture(indent),
         `${indent}${queue(outer)}.push(async () => {`,
         ...lines(`${indent}  `),
         `${indent}});`,
       ];
     }
-    held.set(st, [...(held.get(st) ?? []), (i) => [...capture(i), ...lines(i)]]);
+    held.set(st, [...(held.get(st) ?? []), lines]);
     return [];
   };
 
@@ -112,7 +91,9 @@ export function handlerAnnouncer(
   const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
     `${indent}await ${scope.handleOf(e.repoName)}.save(${DOMAIN_NAMES.ts.binding(e.name)});`,
     ...announce(at, indent),
-    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx.name) : []),
+    ...(lineage(e)
+      ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
+      : []),
   ];
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
@@ -126,22 +107,9 @@ export function handlerAnnouncer(
     ...owed.flatMap((e) => saveLines(e, plan.atEnd(list ?? [], e.name), `${indent}  `)),
   ];
 
-  const insert = (aggregate: string, indent: string, values: string[]): string[] => [
-    scope.usingMikro
-      ? `${indent}await ${scope.handle}.insert(${T.auditRecordRowOf}.${ctx.name}.${aggregate}, {`
-      : `${indent}await ${scope.handle}.insert(${historyTableOf("audit", ctx.name, aggregate, `${T.schema}`)}).values({`,
-    ...values.map((v) => `${indent}  ${v}`),
-    `${indent}});`,
-  ];
-
-  const operationId = (w: AuditedWrite): string =>
-    camelId(
-      w.kind === "create"
-        ? opCreate(w.aggregate)
-        : w.kind === "destroy"
-          ? opDestroy(w.aggregate)
-          : opOperation(w.aggregate, w.action),
-    );
+  /** The history of an aggregate, opened in the handler's transaction. */
+  const history = (aggregate: string): string =>
+    `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(${scope.handle})`;
 
   return {
     exitSaves: (owed, indent) =>
@@ -180,8 +148,8 @@ export function handlerAnnouncer(
           st.arms.map((a, i) => saved(arms[i]!, a.body, a.savesInArm, indent)),
           saved(other, st.elseBody, st.savesInElse, indent),
         ),
-      withOrg: (st, indent, body) =>
-        target.withOrg(
+      withTenant: (st, indent, body) =>
+        target.withTenant(
           { ...st, savesInScope: [] },
           indent,
           saved(body, st.body, st.savesInScope, indent),
@@ -204,113 +172,6 @@ export function handlerAnnouncer(
         ];
         return op.announce === "after" ? place(st, line, indent) : line(indent);
       },
-      audit: (st, indent) => {
-        const w = auditedHandlerWrite(st, ctx);
-        if (!w) return undefined;
-        const repo = scope.repoVarByAgg.get(w.aggregate);
-        if (!repo) return undefined;
-        const n = seq++;
-        const subject = DOMAIN_NAMES.ts.binding(w.subject);
-        const before = `__auditBefore${n}`;
-        // A queued row may be one of several its save covers (one per loop
-        // turn), so each keeps the state its own write left.
-        const own = plan.savesOf(st).some((s) => s.queued);
-        const after = own ? `__auditAfter${n}` : `${repo}.toWire(${subject})`;
-        const org = own ? `__auditOrg${n}` : `${T.auditOperatingOrg}()`;
-        const capture: Lines = (i) => [
-          ...(own ? [`${i}const ${after} = ${repo}.toWire(${subject});`] : []),
-          `${i}const __auditActor${n} = ${T.auditActor}();`,
-          ...(own ? [`${i}const ${org} = ${T.auditOperatingOrg}();`] : []),
-          `${i}const __auditCtx${n} = ${T.requestContext}();`,
-        ];
-        const row = (i: string, beforeExpr: string, afterExpr: string): string[] => [
-          ...insert(w.aggregate, i, [
-            `auditId: ${T.randomUUID}(),`,
-            `operationId: ${JSON.stringify(operationId(w))},`,
-            `action: ${JSON.stringify(w.action)},`,
-            `targetType: ${JSON.stringify(w.aggregate)},`,
-            `targetId: ${subject}.id as string,`,
-            `actor: __auditActor${n},`,
-            ...auditSnapshotMembers(
-              ctx.aggregates.find((a) => a.name === w.aggregate) ?? {
-                name: w.aggregate,
-                fields: [],
-              },
-              beforeExpr,
-              afterExpr,
-              `${T.auditSnapshots}`,
-            ),
-            ...auditTenancyMembers(
-              ctx.aggregates.find((a) => a.name === w.aggregate),
-              subject,
-              org,
-            ),
-            `at: new Date(),`,
-            `status: "ok",`,
-            `correlationId: __auditCtx${n}?.correlationId ?? null,`,
-            `scopeId: __auditCtx${n}?.scopeId ?? null,`,
-            `parentId: __auditCtx${n}?.parentId ?? null,`,
-          ]),
-          `${i}${renderHonoStoreLogCall("auditRecorded", `action: ${JSON.stringify(w.action)}, target: ${JSON.stringify(w.aggregate)}, actor: __auditActor${n}`, T.requestLog)}`,
-        ];
-        if (w.kind === "destroy") {
-          return {
-            after: [],
-            before: [
-              `${indent}const ${before} = ${repo}.toWire(${subject});`,
-              ...capture(indent),
-              ...row(indent, before, "null"),
-            ],
-          };
-        }
-        if (w.kind === "create") {
-          return {
-            after: place(st, (i) => row(i, "null", after), indent, capture),
-            before: [],
-          };
-        }
-        return {
-          after: place(st, (i) => row(i, before, after), indent, capture),
-          before: [`${indent}const ${before} = ${repo}.toWire(${subject});`],
-        };
-      },
     }),
   };
-}
-
-/** The lineage a provenanced save drains into `provenance_records`, at
- *  `indent`, right after it.  `n` tells the locals of two saves in one block
- *  apart. */
-function provenanceFlushLines(
-  save: SaveEntry,
-  n: number,
-  indent: string,
-  scope: HistoryScope,
-  context: string,
-): string[] {
-  const v = DOMAIN_NAMES.ts.binding(save.name);
-  return [
-    `${indent}const __prov${n} = ${v}.drainProv();`,
-    `${indent}const __provCtx${n} = ${T.requestContext}();`,
-    `${indent}for (const t of __prov${n}) {`,
-    scope.usingMikro
-      ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
-      : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
-    `${indent}    traceId: ${T.randomUUID}(),`,
-    `${indent}    snapshotId: t.snapshotId,`,
-    `${indent}    targetType: t.target.type,`,
-    `${indent}    field: t.target.field,`,
-    `${indent}    inputs: t.inputs,`,
-    `${indent}    computedValue: t.computedValue,`,
-    `${indent}    at: new Date(),`,
-    `${indent}    correlationId: __provCtx${n}?.correlationId ?? null,`,
-    `${indent}    scopeId: __provCtx${n}?.scopeId ?? null,`,
-    `${indent}    actorId: __provCtx${n}?.actorId ?? null,`,
-    `${indent}    parentId: __provCtx${n}?.parentId ?? null,`,
-    `${indent}  });`,
-    `${indent}}`,
-    `${indent}if (__prov${n}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: __prov${n}.length`, T.requestLog)}`,
-    `${indent}}`,
-  ];
 }

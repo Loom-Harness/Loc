@@ -8,15 +8,17 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const system = (body: string, design = "shadcn") => `
+const system = (body: string, design = "shadcn") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum ShipStatus { Packed, Shipped }
       valueObject Address { street: string  city: string? }
-      aggregate Order has crud { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
       workflow Ship {
         order: Order id
         status: ShipStatus
@@ -38,7 +40,7 @@ system Shop {
   ui Web { page P(id: string) { route: "/p/:id" body: ${body} } }
   deployable web { platform: web, design: ${design}, targets: api, ui: Web, port: 3001 }
 }
-language Domain { term Order { plural: Orders } term Ship { plural: Ships } }`;
+language Domain { term Order { plural: Orders } term Ship { plural: Ships } }`);
 
 const VIEW = "InstanceView { of: SalesApi.getShipInstance(id: id) }";
 
@@ -53,7 +55,7 @@ describe("InstanceView on React with shadcn", () => {
   it("shows each state field with its type's rendering", async () => {
     const files = await generateSystemFiles(system(VIEW));
     const page = files.get("web/src/pages/p.tsx") ?? "";
-    expect(row(page, "order")).toContain("<LoomRefLabel path=");
+    expect(row(page, "order")).toContain("<RefLabel path=");
     expect(row(page, "status")).toContain('t("Orders.ShipStatus.value.Packed", "Packed")');
     expect(row(page, "total")).toContain("currency={ getShipInstance.data.total.currency }");
     expect(row(page, "started_on")).toContain("<DateTimeValue");

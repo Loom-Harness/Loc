@@ -21,7 +21,7 @@
 // its own `JSON.parse(JSON.stringify(…))`.
 
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
-import { snake } from "../../util/naming.js";
+import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
@@ -40,9 +40,7 @@ import type {
   EnrichedLoomModel,
   EnrichedSystemIR,
   EnumIR,
-  EventIR,
   ExprIR,
-  FieldIR,
   MessageIR,
   PayloadIR,
   RouteBindingIR,
@@ -51,11 +49,14 @@ import type {
   UiIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { isMaterializedProjection } from "../types/loom-ir.js";
+import type { LoweredEventIR, LoweredFieldIR, LoweredPayloadIR } from "../types/lowered.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
-  deriveContextOperations,
+  operationCallName,
 } from "../util/api-surface.js";
+import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,
   type ContractResponseField,
@@ -69,8 +70,10 @@ import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
+import { routedApiOperations } from "../util/routed-api-operations.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep } from "../util/walk.js";
+import { forApiRead } from "../util/wire-access.js";
 import {
   emitsCommandRoute,
   workflowResultSegment,
@@ -115,6 +118,9 @@ export interface FrontendContract {
     /** Every projection of an exposed context a client reads, in declaration
      *  order. */
     projections: ContractProjection[];
+    /** Every folded projection of an exposed context: a client has no hook for
+     *  one, but reads its rows through a route.  Absent with none. */
+    foldedProjections?: ContractProjection[];
     valueObjects: ContractValueObject[];
     enums: ContractEnum[];
   };
@@ -240,7 +246,9 @@ export interface ContractValueObject {
   context?: string;
   /** A built-in (`Money`, `Currency`): the contexts that carry a copy of it. */
   carriers?: string[];
-  fields: ContractField[];
+  /** An `internal` field is not here.  `writeOnly`: a `secret` field, which a
+   *  client sends and no read answers. */
+  fields: (ContractField & { writeOnly?: true })[];
   derived: ContractField[];
   /** The invariants a client validates before sending (`classifyForWire`). */
   invariants: { expr: ExprIR; guard?: ExprIR; message?: MessageIR }[];
@@ -324,12 +332,13 @@ const field = record<ContractField>("ContractField", {
   optional: keep,
   default: exprRule,
 });
-const fieldIR = record<FieldIR>("FieldIR", {
+const fieldIR = record<LoweredFieldIR>("FieldIR", {
   name: keep,
   type: typeRule,
   optional: keep,
   provenanced: drop,
   sensitivity: drop,
+  subjectField: drop,
   access: drop,
   accessSource: drop,
   default: exprRule,
@@ -444,6 +453,7 @@ const apiRule = record<ApiIR>("ApiIR", {
   urlStyle: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
   routeStatuses: drop,
+  baseReadSlots: drop,
   routes: list(
     record<RouteIR>("RouteIR", {
       origin: drop,
@@ -474,7 +484,7 @@ const responseRule = record<ContractResponse>("ContractResponse", {
   ),
 });
 
-const payloadRule = record<PayloadIR>("PayloadIR", {
+const payloadRule = record<LoweredPayloadIR>("PayloadIR", {
   name: keep,
   kind: keep,
   fields: list(fieldIR),
@@ -489,7 +499,7 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   }),
 });
 
-const eventRule = record<EventIR>("EventIR", {
+const eventRule = record<LoweredEventIR>("EventIR", {
   name: keep,
   fields: list(fieldIR),
   origin: drop,
@@ -551,6 +561,23 @@ export function buildFrontendContract(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
   reads?: ReadonlySet<string>,
+  /** The aggregate operations of a context; by default the ones the written
+   *  routes serve.  A frozen frontend's caller hands the list its output is
+   *  locked to. */
+  operationsOf: (ctx: EnrichedBoundedContextIR) => readonly ApiOperationIR[] = (ctx) =>
+    routedApiOperations(
+      sys.apis.flatMap((a) => a.routes),
+      ctx,
+    ),
+): FrontendContract {
+  return inLanguageOf(model, () => buildFrontendContractIn(model, sys, reads, operationsOf));
+}
+
+function buildFrontendContractIn(
+  model: EnrichedLoomModel,
+  sys: EnrichedSystemIR,
+  reads: ReadonlySet<string> | undefined,
+  operationsOf: (ctx: EnrichedBoundedContextIR) => readonly ApiOperationIR[],
 ): FrontendContract {
   const at = `system ${sys.name}`;
   const served = exposedContexts(sys);
@@ -583,7 +610,7 @@ export function buildFrontendContract(
         responses.push(as(responseRule, r, `${at}.responses.${r.name}`));
       }
     }
-    operations.push(...contractOperations(ctx, at, serverOnlyRole));
+    operations.push(...contractOperations(ctx, operationsOf(ctx), at, serverOnlyRole));
     for (const agg of ctx.aggregates) {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
       aggregates.push(
@@ -637,6 +664,7 @@ export function buildFrontendContract(
 
   const workflows: ContractWorkflow[] = [];
   const projections: ContractProjection[] = [];
+  const foldedProjections: ContractProjection[] = [];
   const requestNames = requestNamesForContexts(contexts);
   for (const ctx of contexts) {
     for (const wf of ctx.workflows) {
@@ -680,6 +708,23 @@ export function buildFrontendContract(
       );
     }
     for (const proj of ctx.projections ?? []) {
+      if (isMaterializedProjection(proj)) {
+        foldedProjections.push(
+          as(
+            projectionRule,
+            {
+              name: proj.name,
+              context: ctx.name,
+              fields: (proj.wireShape ?? []).map((f) => ({
+                name: f.name,
+                type: f.type,
+                optional: !!f.optional,
+              })),
+            },
+            `${at}.projections.${proj.name}`,
+          ),
+        );
+      }
       if (!isFrontendReadableProjection(proj)) continue;
       const joined = joinReadFieldNames(proj);
       projections.push(
@@ -714,7 +759,11 @@ export function buildFrontendContract(
       if (!exposed.has(ctx.name) && !eventNames.has(ev.name)) continue;
       if (events.some((e) => e.name === ev.name)) continue;
       events.push({
-        ...as<ContractRecord>(eventRule, ev, `${at}.events.${ev.name}`),
+        ...as<ContractRecord>(
+          eventRule,
+          { ...ev, fields: forApiRead(ev.fields) },
+          `${at}.events.${ev.name}`,
+        ),
         context: ctx.name,
       });
     }
@@ -750,6 +799,7 @@ export function buildFrontendContract(
       events,
       workflows,
       projections,
+      ...(foldedProjections.length > 0 ? { foldedProjections } : {}),
       valueObjects: [],
       enums: [],
     },
@@ -878,12 +928,16 @@ function valueObjectContract(
   at: string,
   carriers?: readonly string[],
 ): ContractValueObject {
-  const available = new Set(vo.fields.map((f) => f.name));
+  const fields = vo.fields.filter((f) => f.access !== "internal");
+  const available = new Set(fields.map((f) => f.name));
   return {
     name: vo.name,
     ...(context !== undefined ? { context } : {}),
     ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
-    fields: vo.fields.map((f) => as<ContractField>(fieldIR, f, `${at}.${f.name}`)),
+    fields: fields.map((f) => ({
+      ...as<ContractField>(fieldIR, f, `${at}.${f.name}`),
+      ...(f.access === "secret" ? { writeOnly: true as const } : {}),
+    })),
     derived: vo.derived.map((d) =>
       as<ContractField>(
         field,
@@ -930,18 +984,22 @@ export function renderFrontendContract(contract: FrontendContract): string {
   return `${JSON.stringify(contract, null, 2)}\n`;
 }
 
-/** The operations `ctx` serves, as the contract carries them. */
+/** `ops` of `ctx`, as the contract carries them. */
 export function contractOperations(
   ctx: EnrichedBoundedContextIR,
+  ops: readonly ApiOperationIR[],
   at = `context ${ctx.name}`,
   serverOnlyRole = false,
 ): ContractOperation[] {
-  return deriveContextOperations(ctx).map((op) => {
+  return ops.map((op) => {
     const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
     return as<ContractOperation>(
       operationRule,
       {
         ...op,
+        // The name a caller writes (`listOrders`); the list read's emitted
+        // token (`allOrder`) stays in the frozen emitters.
+        id: operationCallName(op),
         ...operationFacts(op, agg, serverOnlyRole),
         ...(agg ? createFacts(op, ctx, agg) : {}),
       },
@@ -957,12 +1015,22 @@ function operationFacts(
   serverOnlyRole: boolean,
 ): OperationFacts {
   const domain = op.operation;
-  if (!domain) return {};
+  if (!domain) {
+    // Create and DELETE are lifted without their members; the member's gate
+    // still decides whether a client offers it.
+    const member = !agg
+      ? null
+      : op.kind === "create"
+        ? canonicalCreate(agg)
+        : op.kind === "destroy"
+          ? canonicalDestroy(agg)
+          : null;
+    const gates = member ? clientActionGates(member, serverOnlyRole) : undefined;
+    return gates ? { clientGates: gates } : {};
+  }
   const optional = [...maskedPatchParams(domain)];
   const clientGates =
-    op.kind === "operation" || op.kind === "destroy"
-      ? clientActionGates(domain, serverOnlyRole)
-      : undefined;
+    op.kind === "operation" ? clientActionGates(domain, serverOnlyRole) : undefined;
   const paramDefaults =
     op.kind === "operation"
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))

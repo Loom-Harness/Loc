@@ -18,7 +18,7 @@ const SRC = `
 system Acme {
   subdomain People {
     context P has handlers {
-      aggregate Engineer {
+      aggregate Engineer is optimisticallyConcurrent {
         handle: string
         onCall: bool
       }
@@ -26,7 +26,6 @@ system Acme {
   }
   api PeopleApi has routes(of: People)
   ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) {
-    api People: PeopleApi
   }
   storage primarySql { type: postgres }
   resource pState { for: P, kind: state, use: primarySql }
@@ -41,7 +40,7 @@ system Acme {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { People: api }
+    ui: WebApp { PeopleApi: api }
     port: 5173
   }
 }

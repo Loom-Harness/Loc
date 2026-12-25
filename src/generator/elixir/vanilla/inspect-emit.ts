@@ -25,7 +25,7 @@
 // aggregate with no sensitive field emits no impl — byte-identical to before.
 // ---------------------------------------------------------------------------
 
-import { fieldRedactedInInspect } from "../../../ir/enrich/mask-taint.js";
+import { fieldRedactedInInspect } from "../../../ir/enrich/mask-members.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,

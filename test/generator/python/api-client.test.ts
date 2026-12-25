@@ -27,12 +27,13 @@ function system(paramType: string): string {
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      response ShipmentResponse { orderCode: string  status: string  rowVersion: int }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       command CreateShipment { orderCode: string  status: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderCode: cmd.orderCode, status: cmd.status)
@@ -81,12 +82,12 @@ function fileSystem(): string {
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string  spec: File? }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  spec: File? }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       command CreateShipment { orderCode: string  status: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderCode: cmd.orderCode, status: cmd.status)
@@ -99,6 +100,7 @@ system Acme {
           send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderCode: string, status: string, rowVersion: int }
     }
   }
   api OrdersApi has routes(of: Sales)
@@ -149,7 +151,7 @@ describe("Python typed in-system api client", () => {
     expect(src).toContain('row_version: int = Field(alias="rowVersion")');
     expect(src).toContain("from pydantic import BaseModel, Field");
     // The pydantic twin of zod's `.parse` — a real runtime check, not a cast.
-    expect(src).toContain("return OrderResponse.model_validate(res.json())");
+    expect(src).toContain("return OrderResponse.model_validate(response.json())");
   });
 
   it("sends EVERY body argument of a multi-arg operation", async () => {
@@ -161,7 +163,7 @@ describe("Python typed in-system api client", () => {
   it("raises a status-carrying error rather than collapsing failures", async () => {
     const src = await client();
     expect(src).toContain("class RemoteCallError(Exception):");
-    expect(src).toContain('raise RemoteCallError("orders", "getOrderById", res.status_code)');
+    expect(src).toContain('raise RemoteCallError("orders", "getOrderById", response.status_code)');
   });
 
   it("declares httpx, which the sourceType adapter never reaches for an api binding", async () => {
@@ -175,7 +177,7 @@ describe("Python typed in-system api client", () => {
 
   it("wires the call site and its import into the workflow routes", async () => {
     const files = await emit(system("string"));
-    const routes = pyFile(files, "shipping_svc/app/http/workflows_routes.py") ?? "";
+    const routes = pyFile(files, "shipping_svc/app/http/workflow_routes.py") ?? "";
     expect(routes).toContain(
       "from app.platform.resources.api_clients import orders_get_order_by_id",
     );
@@ -190,7 +192,7 @@ describe("Python typed in-system api client", () => {
     expect(pyFile(files, "shipping_svc/app/domain/ids.py") ?? "").toContain(
       'OrderId = NewType("OrderId"',
     );
-    expect(pyFile(files, "shipping_svc/app/http/workflows_routes.py") ?? "").toContain(
+    expect(pyFile(files, "shipping_svc/app/http/workflow_routes.py") ?? "").toContain(
       "from app.kernel.ids import OrderId",
     );
   });

@@ -56,7 +56,7 @@ system Payroll {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department has crud {
+      aggregate Department is optimisticallyConcurrent, has crud {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == hr || currentUser.role == admin
         headcount: int provenanced immutable
@@ -80,7 +80,7 @@ system Payroll {
         derived display: string = name
       }
 
-      aggregate Employee has crud {
+      aggregate Employee is optimisticallyConcurrent, has crud {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level
@@ -123,11 +123,11 @@ system Payroll {
 
       workflow closeMonth transactional {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
-          send StartMonthDepartmentCommand { id: department }
+          send StartMonthDepartment { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
           // The caller may read pay, and `payroll` is masked like it.
-          for e in staff { send AddCostDepartmentCommand { id: department, cost: exposed(e.salary + e.bonus) } }
-          send FinishMonthDepartmentCommand { id: department }
+          for e in staff { send AddCostDepartment { id: department, cost: exposed(e.salary + e.bonus) } }
+          send FinishMonthDepartment { id: department }
         }
       }
     }
@@ -136,16 +136,14 @@ system Payroll {
   api PayrollApi has routes(of: People), pagedRoute(of: TopPerformers), pagedRoute(of: HighEarners)
 
   ui PayrollWeb has scaffold(subdomains: [People], api: [PayrollApi]) {
-    api People: PayrollApi
-
     // A hand-written explanation page: each provenanced value with its rule
     // in words, beside the lineage disclosure.  The lineage itself is opaque
     // to a page body, so the inputs come from ProvenanceInfo.
-    page ExplainEmployee {
+    page ExplainEmployee(id: Employee id) {
       route: "/employees/:id/explain"
       title: "How was this computed?"
       body: QueryView {
-        of: People.Employee.byId(id),
+        of: PayrollApi.Employee.byId(id),
         single: true,
         error: Alert { "Couldn't load this employee" },
         data: e => Stack {
@@ -186,7 +184,7 @@ system Payroll {
       route: "/departments/:id/explain"
       title: "How was this computed?"
       body: QueryView {
-        of: People.Department.byId(id),
+        of: PayrollApi.Department.byId(id),
         single: true,
         error: Alert { "Couldn't load this department" },
         data: e => Stack {
@@ -239,7 +237,7 @@ system Payroll {
       body: Stack {
         Heading { "Top performers (rating ≥ 10)", level: 2 },
         QueryView {
-          of: People.Employee.findAllByTopPerformers(10),
+          of: PayrollApi.Employee.findAllByTopPerformers(10),
           error: Alert { "Couldn't load top performers" },
           empty: Empty { "Nobody rated 10 or more yet — run Review on an employee." },
           data: rows => Table {
@@ -248,12 +246,12 @@ system Payroll {
             Column { "Rating", e => Text { e.rating } },
             Column { "Standing", e => Text { e.standing } },
             Column { "Why", e => ProvenanceInfo { of: e, field: "rating" } },
-            Column { "Details", e => Anchor { "Explain", to: "/employees/" + e.id + "/explain" } }
+            Column { "Details", e => Anchor { "Explain", to: ExplainEmployee(e.id) } }
           }
         },
         Heading { "Earning 100k or more", level: 2 },
         QueryView {
-          of: People.Employee.findAllByHighEarners(),
+          of: PayrollApi.Employee.findAllByHighEarners(),
           error: Alert { "Not available to your role — this query filters on the masked salary." },
           empty: Empty { "Nobody earns that much." },
           data: rows => Table {
@@ -276,7 +274,7 @@ system Payroll {
     dataSources: [staffState], port: 3000,
     auth: required
   }
-  deployable webApp { platform: web design: mantine targets: api ui: PayrollWeb { People: api } port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: PayrollWeb { PayrollApi: api } port: 3001 }
 }
 
 language Domain {

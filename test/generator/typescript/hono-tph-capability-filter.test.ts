@@ -115,16 +115,16 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         subdomain D {
           tenancy using Org
           context Accounts has handlers {
-            aggregate Org { title: string }
+            aggregate Org is optimisticallyConcurrent { title: string }
           }
           context Fleet has handlers {
-            abstract aggregate Vehicle is tenantOwned {
+            abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent {
               name: string
             }
-            aggregate Car extends Vehicle is tenantOwned {
+            aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent {
               doors: int
             }
-            aggregate Truck extends Vehicle is tenantOwned {
+            aggregate Truck extends Vehicle is tenantOwned, optimisticallyConcurrent {
               payloadKg: int
             }
           }
@@ -152,9 +152,11 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
       const repo = nodeFile(files, file) ?? "";
       expect(repo, `${file} emitted`).not.toEqual("");
       const fn = `${table.slice(0, -1)}Scope`;
-      expect(repo, `${file} reads through its scope helper`).toContain(`${fn}()`);
+      expect(repo, `${file} reads through its scope helper`).toContain(
+        `${fn}({ by: this.work.caller })`,
+      );
       expect(scopeFn(files, fn), `${fn} scopes by tenant on the shared table`).toContain(
-        "eq(schema.vehicles.tenantId, requireCurrentUser().operatingOrg)",
+        "eq(schema.vehicles.tenantId, whose(use).operatingTenant)",
       );
       expect(repo, `${file} must not name schema.${table}`).not.toContain(`schema.${table}`);
     }

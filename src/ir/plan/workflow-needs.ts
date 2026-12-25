@@ -16,10 +16,12 @@ import {
   type QueryHandlerIR,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { commandAudited } from "../util/command-audited.js";
 import { workflowNeedsCurrentUser } from "../util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { bodyCallGatesUseCurrentUser } from "./gate-ladder.js";
 import { lookupOp } from "./operation-lookup.js";
+import { entryLimits, limitsReadUser } from "./rate-limit.js";
 
 export { workflowNeedsCurrentUser };
 
@@ -35,7 +37,7 @@ export function auditedOpCallAggregates(
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind !== "op-call") return;
       const op = lookupOp(ctx, s.aggName, s.op);
-      if (op?.audited && !op.extern) aggs.add(s.aggName);
+      if (op && commandAudited(op) && !op.extern) aggs.add(s.aggName);
     });
   }
   return aggs;
@@ -59,6 +61,7 @@ export function handlerNeedsCurrentUser(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: Pick<BoundedContextIR, "aggregates"> & Partial<Pick<BoundedContextIR, "projections">>,
 ): boolean {
+  if (limitsReadUser(entryLimits(h, ctx))) return true;
   return (
     !h.extern &&
     (handlerUsesCurrentUser(h) ||

@@ -6,9 +6,9 @@
 // operation's change back.
 system ApiScopeByRoutes {
   subdomain Shop {
-    context Sales {
+    context Sales has handlers {
       error OutOfStock { code: string }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         stock: int
         create(code: string, stock: int) {
@@ -46,17 +46,6 @@ system ApiScopeByRoutes {
     dataSources: [salesState]
     serves: ShopApi
     port: 4000
-  }
-
-  test e2e "an api without from maps its declared error status" against d {
-    let i = api.items.create({ code: "A-1", stock: 2 })
-    let left = api.sales.reserve({ id: i.id, n: 1 })
-    expect(left.value).toBe(1)
-    expect(api.sales.reserve({ id: i.id, n: 5 })).toThrow(409)
-    expect(api.items.take(i, { n: 5 })).toThrow(409)
-    expect(api.items.take(i, { n: 1 }).value).toBe(0)
-    expect(api.items.getById(i).stock).toBe(0)
-    expect(api.items.all().items.length).toBe(1)
   }
 }
 language Domain {

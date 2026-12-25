@@ -27,9 +27,9 @@ system Multi {
 
   subdomain S {
     tenancy using Org
-    context C {
-      aggregate Org has crud { name: string }
-      aggregate Widget is tenantOwned has crud { label: string }
+    context C has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Widget is tenantOwned, optimisticallyConcurrent has crud { label: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -71,21 +71,21 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
   it("node — the shared stamp helper throws ForbiddenError before building the row", async () => {
     const src = await file("api_node/platform/audit-stamp.ts");
     expect(src).toContain(
-      'if (currentUser.operatingOrg == null || currentUser.operatingOrg === "") {',
+      'if (currentUser.operatingTenant == null || currentUser.operatingTenant === "") {',
     );
     expect(src).toContain("throw new ForbiddenError(");
     expect(src).toContain('import { ForbiddenError } from "../kernel/errors";');
     // The refusal must come BEFORE the row is assembled, or the null is already
     // in the values and the guard is decoration.
     expect(src.indexOf("throw new ForbiddenError(")).toBeLessThan(
-      src.indexOf("tenantId: currentUser.operatingOrg"),
+      src.indexOf("tenantId: currentUser.operatingTenant"),
     );
   });
 
   it("dotnet — the SaveChanges interceptor throws ForbiddenException in the Added arm", async () => {
     const src = await file("Infrastructure/Persistence/AuditableInterceptor.cs");
     expect(src).toContain(
-      "if (string.IsNullOrEmpty(RequestContext.Current!.CurrentUser!.OperatingOrg))",
+      "if (string.IsNullOrEmpty(RequestContext.Current!.CurrentUser!.OperatingTenant))",
     );
     expect(src).toContain("throw new ForbiddenException(");
     expect(src.indexOf("throw new ForbiddenException(")).toBeLessThan(
@@ -96,29 +96,29 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
   it("python — the stamp method raises ForbiddenError and imports it", async () => {
     const src = await file("app/domain/widget.py");
     expect(src).toContain("def _stamp_on_create(self, current_user: User) -> None:");
-    expect(src).toContain("if not current_user.operating_org:");
+    expect(src).toContain("if not current_user.operating_tenant:");
     expect(src).toContain("raise ForbiddenError(");
     expect(src).toContain("from app.kernel.errors import ForbiddenError");
     expect(src.indexOf("raise ForbiddenError(")).toBeLessThan(
-      src.indexOf("self._tenant_id = current_user.operating_org"),
+      src.indexOf("self._tenant_id = current_user.operating_tenant"),
     );
   });
 
   it("java — the @PrePersist hook throws ForbiddenException before assigning", async () => {
     const src = await file("/Widget.java");
     expect(src).toContain(
-      "if (currentUser.operatingOrg() == null || currentUser.operatingOrg().isEmpty()) {",
+      "if (currentUser.operatingTenant() == null || currentUser.operatingTenant().isEmpty()) {",
     );
     expect(src).toContain("throw new ForbiddenException(");
     expect(src.indexOf("throw new ForbiddenException(")).toBeLessThan(
-      src.indexOf("this.tenantId = currentUser.operatingOrg();"),
+      src.indexOf("this.tenantId = currentUser.operatingTenant();"),
     );
   });
 
   it("elixir — insert short-circuits to the {:error, {:forbidden, _}} tuple", async () => {
     const repo = await file("lib/api_ex/c/widget_repository.ex");
     expect(repo).toContain("{:error, {:forbidden,");
-    expect(repo).toContain("is_nil(current_user.operating_org)");
+    expect(repo).toContain("is_nil(current_user.operating_tenant)");
     // …and the controller must ANSWER that tuple.  Without this arm the tuple
     // falls through the `case` and raises, turning the refusal back into the 500
     // it exists to replace — the exact half-fix this assertion exists to catch.
@@ -129,7 +129,7 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
     );
   });
 
-  it("every backend names the missing operating org in its message", async () => {
+  it("every backend names the missing operating tenant in its message", async () => {
     // `"internal"` was the whole complaint.  The operator must be able to read
     // the answer off the response without opening a log.
     for (const suffix of [
@@ -140,16 +140,16 @@ describe("a missing tenancy claim refuses the write (F-018)", () => {
       "lib/api_ex/c/widget_repository.ex",
     ]) {
       const src = await file(suffix);
-      // The stamp reads the operating org — a derived member, not a token
-      // claim — so the message names the operating organization.
-      expect(src, suffix).toContain("this request has no operating organization");
-      expect(src, suffix).not.toContain('\\"operatingOrg\\" claim');
+      // The stamp reads the operating tenant — a derived member, not a token
+      // claim — so the message names the operating tenant.
+      expect(src, suffix).toContain("this request has no operating tenant");
+      expect(src, suffix).not.toContain('\\"operatingTenant\\" claim');
     }
   });
 
   it("guards the tenant stamp exactly once", async () => {
     const src = await file("api_node/platform/audit-stamp.ts");
-    expect((src.match(/no operating organization/g) ?? []).length).toBe(1);
+    expect((src.match(/no operating tenant/g) ?? []).length).toBe(1);
     // The other refusal is the tenant-less insert's: no principal, no tenant.
     expect((src.match(/throw new ForbiddenError\(/g) ?? []).length).toBe(2);
   });

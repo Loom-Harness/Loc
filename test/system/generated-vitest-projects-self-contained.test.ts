@@ -38,8 +38,8 @@ import { withPlurals } from "../_helpers/plurals.js";
 const SYS = `
   system Shop {
     subdomain Sales {
-      context Orders {
-        aggregate Order has crud {
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           qty: int
           function doubled(): int = qty * 2
@@ -50,6 +50,7 @@ const SYS = `
         }
       }
     }
+    api OrdersApi has routes(of: Sales)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable api {
@@ -57,11 +58,11 @@ const SYS = `
       contexts: [Orders]
       dataSources: [s]
       port: 4000
-      serves: none
+      serves: OrdersApi
 }
     test e2e "round trip" against api {
-      let o = api.orders.create({ code: "c", qty: 1 })
-      let r = api.orders.getById(o)
+      let o = OrdersApi.createOrder(code: "c", qty: 1)
+      let r = OrdersApi.getOrderById(id: o.id)
       expect(r.code).toBe("c")
     }
   }

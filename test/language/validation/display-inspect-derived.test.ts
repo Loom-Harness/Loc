@@ -263,7 +263,7 @@ describe("auto-injected `derived inspect`", () => {
         }
         aggregate Session {
           userId: string
-          authToken: Token sensitive(pii)
+          authToken: Token sensitive(pii) of this
         }
       }
     `);
@@ -297,7 +297,7 @@ describe("auto-injected `derived inspect`", () => {
       context X {
         valueObject CardInfo {
           brand: string
-          number: string sensitive(pii)
+          number: string sensitive(pii) of this
         }
         aggregate Payment {
           card: CardInfo
@@ -333,7 +333,7 @@ describe("auto-injected `derived inspect`", () => {
       context X {
         aggregate User {
           name: string
-          ssn: string sensitive(pii)
+          ssn: string sensitive(pii) of this
         }
       }
     `);

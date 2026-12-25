@@ -8,7 +8,11 @@
 // value) — and each backend supplies only its spellings.
 
 import type { ExprIR } from "../../ir/types/loom-ir.js";
-import type { PrincipalOperand, PrincipalTerm } from "../../ir/util/principal-term.js";
+import type {
+  PrincipalMembership,
+  PrincipalOperand,
+  PrincipalTerm,
+} from "../../ir/util/principal-term.js";
 
 export interface PrincipalTestSpelling {
   /** A `currentUser.<field>` read against the backend's principal accessor. */
@@ -41,4 +45,15 @@ export function renderPrincipalTest(pt: PrincipalTerm, s: PrincipalTestSpelling)
   const r = side(pt.right, s);
   if (l === null || r === null) return null;
   return pt.op === "==" ? s.eq(l, r) : s.ne(l, r);
+}
+
+/** The TypeScript boolean for a permission test, or null when its value has no
+ *  spelling.  An absent list holds nothing. */
+export function renderPrincipalMembership(
+  held: PrincipalMembership,
+  principal: string,
+  value: (e: ExprIR) => string | null,
+): string | null {
+  const v = value(held.value);
+  return v === null ? null : `(${principal}.${held.field} ?? []).includes(${v})`;
 }

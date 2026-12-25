@@ -1,9 +1,9 @@
 // The share-record proof: when a row rule may open rows beyond the caller's
-// org, and what it must prove to do so (`docs/auth.md` → "Sharing").
+// tenant, and what it must prove to do so (`docs/auth.md` → "Sharing").
 //
 // A bare row rule `allow [write] on X as x where P` is a SHARE: it shows rows
 // of X whatever the caller's reach.  It is legal only when P proves, from the
-// rule itself, that every row it opens was granted by the row's own org to
+// rule itself, that every row it opens was granted by the row's own tenant to
 // this caller.  P proves it when each of its alternatives holds an
 //
 //     exists S as s where … s.tenantId == x.tenantId … <s addressed to the caller> …
@@ -11,12 +11,12 @@
 // conjunct whose S is a share record:
 //
 //   - ANCHORED — `s.tenantId == x.tenantId` is a conjunct: the grant sits in
-//     the shared row's own org, so another org's grant (or a grantee's own
+//     the shared row's own tenant, so another tenant's grant (or a grantee's own
 //     re-share) opens nothing;
 //   - ADDRESSED — a conjunct compares a column of `s` with the caller
-//     (`currentUser.*`, `organizationContext.org`);
+//     (`currentUser.*`, `currentTenant`);
 //     without it the grant opens the row to everyone;
-//   - WRITTEN ONLY BY ITS ORG — S's rows carry their org under the tenant
+//   - WRITTEN ONLY BY ITS ORG — S's rows carry their tenant under the tenant
 //     floor (`tenantOwned`) and no row rule widens who may write it, so the
 //     anchor cannot be forged.
 //
@@ -44,11 +44,11 @@ import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 export type ShareProofFailure =
   /** An alternative holds no `exists` over a share record. */
   | { kind: "no-record" }
-  /** The `exists` row is not tied to the shared row's org. */
+  /** The `exists` row is not tied to the shared row's tenant. */
   | { kind: "unanchored"; record: string }
   /** The `exists` row names no caller. */
   | { kind: "unaddressed"; record: string }
-  /** Someone outside its org may write the `exists` row. */
+  /** Someone outside its tenant may write the `exists` row. */
   | { kind: "record-writable"; record: string };
 
 /** The share records a rule's alternatives go through, or why it fails. */
@@ -126,8 +126,8 @@ function selfRecordRule(
   });
 }
 
-/** True when nobody outside its own org may write `agg`'s rows: its rows
- *  carry their org (`tenantId`) under the tenant floor, and no row rule widens
+/** True when nobody outside its own tenant may write `agg`'s rows: its rows
+ *  carry their tenant (`tenantId`) under the tenant floor, and no row rule widens
  *  its write scope. */
 function writtenOnlyByItsOrg(agg: AggregateIR, ctx: BoundedContextIR): boolean {
   return (
@@ -166,7 +166,7 @@ function addresses(e: ExprIR, isRow: (x: ExprIR) => boolean): boolean {
   return (column(e.left) && callerValue(e.right)) || (column(e.right) && callerValue(e.left));
 }
 
-/** `currentUser.<claim>` or `organizationContext.org` — a value naming the
+/** `currentUser.<claim>` or `currentTenant` — a value naming the
  *  caller.  `isSystem` / `causedBy` name no caller. */
 function callerValue(x: ExprIR): boolean {
   return (

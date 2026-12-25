@@ -14,6 +14,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -35,11 +36,11 @@ function runCli(args: string[]): { stdout: string; stderr: string; status: numbe
 /** The field-test model, reduced to the two names the "rename" moves: an
  *  operation (whose .NET handler is what broke `dotnet build`) and a page. */
 function source(opts: { operation: string; page: string }): string {
-  return `
+  return bindUiApis(`
 system S {
   subdomain M {
     context Tracking has handlers {
-      aggregate Issue {
+      aggregate Issue is optimisticallyConcurrent {
         title: string
         note: string
         operation ${opts.operation}(text: string) {
@@ -53,7 +54,6 @@ system S {
   api TrackingApi has routes(of: M)
 
   ui WebApp {
-    api Tracking: TrackingApi
     page ${opts.page} {
       route: "/board"
       title: "Board"
@@ -77,12 +77,12 @@ system S {
   deployable webApp {
     platform: web
     targets: api
-    ui: WebApp { Tracking: api }
+    ui: WebApp
     port: 3001
     design: mantine
   }
 }
-`;
+`);
 }
 
 const tmpRoots: string[] = [];
@@ -137,8 +137,13 @@ describe("generate system — files the model no longer produces", () => {
     fs.writeFileSync(path.join(out, pinned), "mine\n");
     //  (b) a dot-entry and a build tool's directory inside a generated folder.
     fs.writeFileSync(path.join(out, "api", ".env"), "SECRET=1\n");
-    fs.mkdirSync(path.join(out, "webApp", "node_modules", "x"), { recursive: true });
-    fs.writeFileSync(path.join(out, "webApp", "node_modules", "x", "index.js"), "\n");
+    fs.mkdirSync(path.join(out, "web_app", "node_modules", "x"), { recursive: true });
+    fs.writeFileSync(path.join(out, "web_app", "node_modules", "x", "index.js"), "\n");
+    //  (d) a CA certificate dropped into a deployable's `certs/` for its build.
+    fs.mkdirSync(path.join(out, "api", "certs"), { recursive: true });
+    fs.writeFileSync(path.join(out, "api", "certs", "proxy.crt"), "CA\n");
+    //  (e) the lock file installing a generated project writes.
+    fs.writeFileSync(path.join(out, "web_app", "package-lock.json"), "{}\n");
     //  (c) a file at the output root (the team's own README, a licence).
     fs.writeFileSync(path.join(out, "LICENSE"), "ours\n");
 
@@ -179,8 +184,10 @@ describe("generate system — files the model no longer produces", () => {
     // Nothing else was touched.
     expect(fs.readFileSync(path.join(out, pinned), "utf8")).toBe("mine\n");
     expect(fs.existsSync(path.join(out, "api", ".env"))).toBe(true);
-    expect(fs.existsSync(path.join(out, "webApp", "node_modules", "x", "index.js"))).toBe(true);
+    expect(fs.existsSync(path.join(out, "web_app", "node_modules", "x", "index.js"))).toBe(true);
     expect(fs.readFileSync(path.join(out, "LICENSE"), "utf8")).toBe("ours\n");
+    expect(fs.existsSync(path.join(out, "api", "certs", "proxy.crt"))).toBe(true);
+    expect(fs.existsSync(path.join(out, "web_app", "package-lock.json"))).toBe(true);
     // A clean tree reports nothing.
     const clean = runCli(["generate", "system", dddPath, "-o", out]);
     expect(clean.stdout).not.toMatch(/not produced by the model/);
@@ -194,7 +201,7 @@ describe("generate system — files the model no longer produces", () => {
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }

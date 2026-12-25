@@ -2,7 +2,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       valueObject Reading { celsius: decimal  label: string }
-      aggregate Sample {
+      aggregate Sample is optimisticallyConcurrent {
         code: string
         price: decimal
         rate: decimal?

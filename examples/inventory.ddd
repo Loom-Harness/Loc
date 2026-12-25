@@ -15,7 +15,7 @@ context Inventory has handlers {
     qty: int
   }
 
-  aggregate Warehouse has crud {
+  aggregate Warehouse is optimisticallyConcurrent, has crud {
     code: string check warehouseCodeMustBeUppercaseLettersDigitsOrDashes: code.matches("^[A-Z0-9][A-Z0-9-]*$") && code.length <= 20
     contains stocks: Stock[]
 

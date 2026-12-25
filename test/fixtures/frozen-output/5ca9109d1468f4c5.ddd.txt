@@ -5,8 +5,8 @@ system Shop {
     context Cat has handlers {
       enum Status { active inactive }
       valueObject Contact { email: string  phone: string }
-      aggregate Category has crud { name: string  derived display: string = name }
-      aggregate Product has crud {
+      aggregate Category is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+      aggregate Product is optimisticallyConcurrent, has crud {
         name:     string
         price:    money
         inStock:  bool
@@ -19,17 +19,16 @@ system Shop {
         operation rename(newName: string) { name := newName }
       }
       workflow restock transactional {
-        create(sku: string, qty: int) { precondition qty > 0  send CreateProductCommand { name: sku, price: 0, inStock: false, status: Status.active, contact: Contact { email: sku, phone: sku } } }
+        create(sku: string, qty: int) { precondition qty > 0  send CreateProduct { name: sku, price: 0, inStock: false, status: Status.active, contact: Contact { email: sku, phone: sku } } }
       }
     }
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock]) {
-    api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

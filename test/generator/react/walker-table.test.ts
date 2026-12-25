@@ -3,7 +3,7 @@
 // Surface:
 //
 //   Table {
-//     rows: Sales.Order.all,
+//     rows: SalesApi.Order.all,
 //     Column { "ID", o => o.id },
 //     Column { "Status", o => Badge { o.status } },
 //     onRowClick: o => /* … */,
@@ -22,7 +22,7 @@
 //   3. Accessor lambdas with member-access bodies (`o => o.id`)
 //      emit `{row.id}` in the cell.
 //   4. `rows:` named arg drives the data source — any expression,
-//      including a hook-eligible api ref (`Sales.Order.all`).
+//      including a hook-eligible api ref (`SalesApi.Order.all`).
 //   5. `testid:` lands on the root <Table>.
 //   6. `onRowClick: o => …` lambdas wire to the row's onClick.
 
@@ -38,15 +38,14 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         ui WebApp {
-          api Sales: SalesApi
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  Sales.Order.all,
+              rows:  SalesApi.Order.all,
               Column { "ID",     o => o.id },
               Column { "Status", o => o.customerId }
             }
@@ -59,7 +58,7 @@ describe("Table primitive", () => {
           platform: web
           design: mantine
           targets: api
-          ui: WebApp { Sales: api }
+          ui: WebApp { SalesApi: api }
           port: 3001
         }
       }
@@ -75,7 +74,7 @@ describe("Table primitive", () => {
       /<Table\.Th>\{t\("\w+\.page\.\w+\.columnHeader\.\w+", "Status"\)\}<\/Table\.Th>/,
     );
     expect(tsx).toMatch(/<Table\.Tbody>/);
-    // The auto-injected hook for `Sales.Order.all` becomes a local
+    // The auto-injected hook for `SalesApi.Order.all` becomes a local
     // `orderAll` (or similar); we just check that some hook variable
     // is being .map'd over.
     expect(tsx).toMatch(/\.map\(\(row\) => \(/);
@@ -90,15 +89,14 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         ui WebApp {
-          api Sales: SalesApi
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  Sales.Order.all,
+              rows:  SalesApi.Order.all,
               keyExpr: "idx",
               Column { "Customer", o => o.customerId }
             }
@@ -107,7 +105,7 @@ describe("Table primitive", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
       }
     `);
     const tsx = files.get("web/src/pages/orders.tsx")!;
@@ -121,15 +119,14 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { status: string }
+            aggregate Order is optimisticallyConcurrent { status: string }
           }
         }
         ui WebApp {
-          api Sales: SalesApi
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  Sales.Order.all,
+              rows:  SalesApi.Order.all,
               Column { "Status", o => Badge { o.status } }
             }
           }
@@ -141,7 +138,7 @@ describe("Table primitive", () => {
           platform: web
           design: mantine
           targets: api
-          ui: WebApp { Sales: api }
+          ui: WebApp { SalesApi: api }
           port: 3001
         }
       }
@@ -158,15 +155,14 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp {
-          api Sales: SalesApi
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  Sales.Order.all,
+              rows:  SalesApi.Order.all,
               Column { "ID", o => o.id },
               testid: "orders-table"
             }
@@ -179,7 +175,7 @@ describe("Table primitive", () => {
           platform: web
           design: mantine
           targets: api
-          ui: WebApp { Sales: api }
+          ui: WebApp { SalesApi: api }
           port: 3001
         }
       }
@@ -195,14 +191,13 @@ describe("Table primitive", () => {
         api SalesApi has routes(of: Sales)
         subdomain Sales {
           context C has handlers {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
         ui WebApp {
-          api Sales: SalesApi
           page Orders {
             route: "/orders"
-            body:  Table { rows: Sales.Order.all }
+            body:  Table { rows: SalesApi.Order.all }
           }
         }
         storage loomDb { type: postgres }
@@ -212,7 +207,7 @@ describe("Table primitive", () => {
           platform: web
           design: mantine
           targets: api
-          ui: WebApp { Sales: api }
+          ui: WebApp { SalesApi: api }
           port: 3001
         }
       }

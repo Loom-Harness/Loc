@@ -2,7 +2,9 @@
   system Smoke {
     subdomain Sales {
       context Orders {
-        aggregate Order has crud { total: int }
+        aggregate Order is optimisticallyConcurrent, has crud { total: int }
+        response OrderResponse { total: int, rowVersion: int }
+        command CreateOrder { total: int }
       }
     }
     ui Web {

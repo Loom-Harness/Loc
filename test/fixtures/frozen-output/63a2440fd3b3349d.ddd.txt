@@ -1,9 +1,9 @@
 
   system P {
     subdomain S {
-      context C {
+      context C has handlers {
         valueObject Span { begin: string  end: string }
-        aggregate Circle has crud {
+        aggregate Circle is optimisticallyConcurrent, has crud {
           member: string
           val: string
           span: Span
@@ -34,7 +34,8 @@
     }
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary, shape: { Circle: document } }
-    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000  serves: none }
+    api SApi has routes(of: S)
+    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000  serves: SApi }
     deployable web { platform: feliz design: corporate  targets: api  ui: W  port: 3001 }
   }
 

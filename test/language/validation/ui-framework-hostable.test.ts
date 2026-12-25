@@ -25,7 +25,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
   it("rejects a LiveView ui hosted on a react (non-Phoenix) deployable", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui Admin { framework: phoenixLiveView }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -41,7 +41,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
   it("accepts a LiveView ui hosted on a phoenix deployable (its own runtime)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui Admin { framework: phoenixLiveView }
         deployable app { platform: elixir design: coreComponents, contexts: [C], ui: Admin, port: 4000, serves: none
 }
@@ -56,7 +56,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
   it("accepts a react ui hosted on a react deployable (static bundle, any static host)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui WebApp { framework: react }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -72,7 +72,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
   it("accepts a react ui embedded in a dotnet deployable (wwwroot static host)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui WebApp { framework: react }
         deployable app { platform: dotnet design: mantine, contexts: [C], ui: WebApp, port: 8080, serves: none
 }
@@ -87,7 +87,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
   it("does not fire for a ui with no declared framework (legacy path untouched)", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui WebApp { }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }

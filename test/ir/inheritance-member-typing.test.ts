@@ -52,12 +52,12 @@ const src = (body: string) => `
     subdomain D {
       context Fleet {
         criterion Probe of Car = ${body}
-        abstract aggregate Vehicle {
+        abstract aggregate Vehicle is optimisticallyConcurrent {
           name: string
           retired: bool
           capacity: int
         }
-        aggregate Car extends Vehicle {
+        aggregate Car extends Vehicle is optimisticallyConcurrent {
           doors: int
         }
       }
@@ -90,8 +90,8 @@ describe("a subtype's `this.<baseField>` carries the base's declared type", () =
         subdomain D {
           context Fleet {
             criterion Probe of Car = this.tag > 1
-            abstract aggregate Vehicle { tag: string }
-            aggregate Car extends Vehicle { tag: int }
+            abstract aggregate Vehicle is optimisticallyConcurrent { tag: string }
+            aggregate Car extends Vehicle is optimisticallyConcurrent { tag: int }
           }
         }
       }
@@ -108,9 +108,9 @@ describe("a subtype's `this.<baseField>` carries the base's declared type", () =
         subdomain D {
           context Fleet {
             criterion Probe of Sedan = !this.retired
-            abstract aggregate Vehicle { retired: bool }
-            abstract aggregate Car extends Vehicle { doors: int }
-            aggregate Sedan extends Car { trimLevel: string }
+            abstract aggregate Vehicle is optimisticallyConcurrent { retired: bool }
+            abstract aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int }
+            aggregate Sedan extends Car is optimisticallyConcurrent { trimLevel: string }
           }
         }
       }

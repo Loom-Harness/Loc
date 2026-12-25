@@ -11,6 +11,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { aggregateWireMasked, responseMaskedFields } from "../../src/ir/plan/mask-points.js";
 import type { EnrichedAggregateIR, PayloadIR } from "../../src/ir/types/loom-ir.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseWireFor } from "../../src/ir/util/response-wire.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -20,7 +21,7 @@ const SRC = `system S {
   subdomain M {
     permissions { unmask }
     context C has handlers {
-      aggregate P has crud {
+      aggregate P is optimisticallyConcurrent, has crud {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
       }
@@ -57,10 +58,10 @@ describe("mask unless — node wire serializer", () => {
   it("propagates maskUnless onto the wire field", async () => {
     const agg = await maskedAgg();
     const salary = responseWireFor(payloads, agg).find((wf) => wf.name === "salary");
-    expect(salary?.maskUnless).toBeDefined();
+    expect(salary && wireMask(salary)).toBeDefined();
     // A non-masked field carries no predicate.
     const name = responseWireFor(payloads, agg).find((wf) => wf.name === "name");
-    expect(name?.maskUnless).toBeUndefined();
+    expect(name && wireMask(name)).toBeUndefined();
   });
 
   it("aggregateWireMasked / responseMaskedFields detect the masked field", async () => {

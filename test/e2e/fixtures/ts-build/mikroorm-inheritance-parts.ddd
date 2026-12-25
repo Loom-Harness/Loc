@@ -7,11 +7,11 @@ system Wallet {
   subdomain Core {
     context Methods has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -20,7 +20,7 @@ system Wallet {
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
       criterion CreditCardsByNetwork(network: CardNetwork) of CreditCard = this.network == network

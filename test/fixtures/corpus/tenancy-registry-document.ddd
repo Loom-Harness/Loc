@@ -1,29 +1,40 @@
 // The tenancy registry stored `shape: document`.  Its read scope is evaluated
-// in its repository, so the switch gate (`x-org-context`) reads the requested
-// org through that: support, whom the registry rung lets read every org, may
-// enter one, and a clerk may not.
+// in its repository, so the switch gate (`x-tenant-context`) reads the requested
+// tenant through that: support, whom the registry rung lets read every tenant, may
+// enter one, and a clerk may not.  Its tenants can be closed (`softDeletable`) and
+// it declares no event, so the delivery that drops a closed tenant's events is
+// compiled here with none to drop.
+//
+// `Memo` and `Slip` are tenant-owned and stored `shape: embedded`, with and
+// without a row version: their save stamps the tenant and the author, or the
+// creator cannot read the row back.
 system TenancyRegistryDocument {
   roles { founder support clerk }
   user { id: string  tenantId: string  role: string }
   subdomain Core {
     tenancy using Org
-    context Books has handlers {
-      aggregate Org { name: string  create(name: string) { name := name } }
-      aggregate Note is tenantOwned { text: string  create(text: string) { text := text } }
+    context Directory has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
       policy {
         write Org requires currentUser.role == founder
         allow on Org when currentUser.role == support
         read AccessRecord requires currentUser.role == support
       }
     }
+    context Books has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent { text: string  create(text: string) { text := text } }
+      aggregate Memo is attributed, has crud { title: string  contains pages: MemoPage[]  entity MemoPage { text: string } }
+      aggregate Slip is attributed, optimisticallyConcurrent, has crud { title: string  contains pages: SlipPage[]  entity SlipPage { text: string } }
+    }
   }
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
-  resource booksState { for: Books, kind: state, use: primary, shape: { Org: document } }
+  resource directoryState { for: Directory, kind: state, use: primary, shape: { Org: document } }
+  resource booksState { for: Books, kind: state, use: primary, shape: { Memo: embedded, Slip: embedded } }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Books]
-    dataSources: [booksState]
+    contexts: [Directory, Books]
+    dataSources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required
@@ -32,24 +43,48 @@ system TenancyRegistryDocument {
 
   test e2e "a switch is admitted by the document registry's own read scope" against d {
     as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000f0", role: "founder" }
-    let globex = api.orgs.create({ name: "Globex" })
+    let globex = BooksApi.createOrg(name: "Globex")
 
-    // A clerk reads no org but the one the claim names, so enters no other.
+    // A clerk reads no tenant but the one the claim names, so enters no other.
     as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    expect(api.orgs.all().length).toBe(0)
-    in { org: globex, reason: "curious" }
-    expect(api.notes.all()).toThrow(403)
+    expect(BooksApi.listOrgs().length).toBe(0)
+    in { tenant: globex, reason: "curious" }
+    expect(BooksApi.listNotes()).toThrow(403)
 
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
-    in { org: globex, reason: "ticket 1" }
-    expect(api.orgs.getById(globex).name).toBe("Globex")
-    let note = api.notes.create({ text: "entered" })
-    expect(api.notes.getById(note).text).toBe("entered")
-    expect(api.notes.all().items.length).toBe(1)
+    in { tenant: globex, reason: "ticket 1" }
+    expect(BooksApi.getOrgById(id: globex.id).name).toBe("Globex")
+    let note = BooksApi.createNote(text: "entered")
+    expect(BooksApi.getNoteById(id: note.id).text).toBe("entered")
+    expect(BooksApi.listNotes().items.length).toBe(1)
+
+    // The embedded rows are stored under the caller's tenant, so the caller
+    // reads them back, and an update leaves the creator on the row.
+    let memo = BooksApi.createMemo(title: "m")
+    expect(BooksApi.getMemoById(id: memo.id).createdBy).toBe("sam")
+    BooksApi.updateMemo(id: memo.id, title: "m2")
+    expect(BooksApi.getMemoById(id: memo.id).title).toBe("m2")
+    expect(BooksApi.getMemoById(id: memo.id).createdBy).toBe("sam")
+    let slip = BooksApi.createSlip(title: "s")
+    expect(BooksApi.getSlipById(id: slip.id).createdBy).toBe("sam")
+    BooksApi.updateSlip(id: slip.id, title: "s2")
+    expect(BooksApi.getSlipById(id: slip.id).title).toBe("s2")
+    expect(BooksApi.getSlipById(id: slip.id).createdBy).toBe("sam")
+    // …and the list reads them, under the same floor.
+    expect(BooksApi.listMemos().length).toBe(1)
+    expect(BooksApi.listSlips().length).toBe(1)
+    BooksApi.destroyMemo(id: memo.id)
+    BooksApi.destroySlip(id: slip.id)
+    expect(BooksApi.getMemoById(id: memo.id)).toThrow(404)
+    expect(BooksApi.getSlipById(id: slip.id)).toThrow(404)
   }
 }
 
 language Domain {
   term Org { plural: Orgs }
   term Note { plural: Notes }
+  term Memo { plural: Memos }
+  term Slip { plural: Slips }
+  term MemoPage { plural: MemoPages }
+  term SlipPage { plural: SlipPages }
 }

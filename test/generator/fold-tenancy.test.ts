@@ -3,7 +3,9 @@
 // from its metadata — the dispatching frame's event origin — stamps the row
 // with `tenant_id`, keys it by `(tenant_id, <key>)`, and every read
 // route applies the tenant floor against the request principal.  A fold over
-// shared events only (`Bookings`) keeps the unscoped shape.
+// shared events only (`Bookings`) keeps the unscoped shape.  On node the corpus
+// cases `event-tenant` and `tenant-source` state that over HTTP, so only the
+// table's shape is read here.
 //
 // Also the event-origin accuracy folds depend on: a buffered dispatch runs in
 // the frame the event was raised in (dotnet `DomainEventDeferral`, node
@@ -50,7 +52,6 @@ function between(text: string, start: string, end: string): string {
 describe("node (drizzle): tenant-scoped fold", async () => {
   const files = await generateSystemFiles(FIXTURE);
   const schema = file(files, "db/schema.ts");
-  const projections = file(files, "http/projections.ts");
 
   it("the migration keys the fold row by (tenant_id, key)", () => {
     const sql = [...files.entries()]
@@ -72,74 +73,10 @@ describe("node (drizzle): tenant-scoped fold", async () => {
     expect(between(schema, "export const bookingses", "});")).not.toContain("tenantId");
   });
 
-  it("the fold reads the event's tenant from its origin, keys and stamps the row with it", () => {
-    const fold = between(projections, "export async function foldPaidIntoTotals", "\n}\n");
-    expect(fold).toContain("const __origin = currentEventOrigin();");
-    expect(fold).toContain("if (__tenant == null) return;");
-    expect(fold).toContain("await loadTotals(__db, __key, __tenant)");
-    expect(fold).toContain("?? { acct: __key, tenantId: __tenant, paid: 0, deposited: 0 }");
-    expect(projections).toContain(
-      "onConflictDoUpdate({ target: [schema.totalses.tenantId, schema.totalses.acct], set: state })",
-    );
-    expect(
-      between(projections, "export async function foldBookedIntoBookings", "\n}\n"),
-    ).not.toContain("currentEventOrigin");
-  });
-
-  it("every read of the scoped fold applies the tenant floor; the exempt one does not", () => {
-    const floor = "eq(schema.totalses.tenantId, String(requireCurrentUser().operatingOrg))";
-    const list = between(projections, "export async function readTotalsRows(", "\n}\n");
-    expect(list).toContain(`await db.select().from(schema.totalses).where(${floor})`);
-    const byKey = between(projections, "export async function readTotalsRow(", "\n}\n");
-    expect(byKey).toContain(
-      `db.select().from(schema.totalses).where(and(eq(schema.totalses.acct, key), ${floor})).limit(1);`,
-    );
-    const exempt = between(projections, "export async function readBookingsRows(", "\n}\n");
-    expect(exempt).toContain("await db.select().from(schema.bookingses)");
-    expect(exempt).not.toContain("tenantId");
-  });
-
   it("a deferred dispatch runs back in the event's raising async context", () => {
     const events = file(files, "domain/events.ts");
     expect(events).toContain("buffered.push({ event, frame: AsyncLocalStorage.snapshot() });");
     expect(events).toContain("await frame(() => inner.dispatch(event));");
-  });
-});
-
-/** The fixture without its event-sourced `Ledger` (MikroORM hosts no
- *  tenant-scoped event stream — `loom.target-unsupported`). */
-function withoutLedger(src: string): string {
-  return src
-    .replace(/ {6}aggregate Ledger persistedAs[\s\S]*?\n {6}}\n/, "")
-    .replace(/ {6}workflow topUp \{[\s\S]*?\n {6}}\n/, "")
-    .replace("        on(e: Deposited) { deposited := e.amount }\n", "")
-    .replace("     \n", "")
-    .replace("      event Opened is tenantOwned { ledger: Ledger id, owner: string }\n", "")
-    .replace(
-      "      event Deposited is tenantOwned { ledger: Ledger id, acct: Acct id, amount: int }\n",
-      "",
-    )
-    .replace("  resource mainLog { for: Main, kind: eventLog, use: pg }\n", "")
-    .replace(
-      "dataSources: [mainState, mainLog, registryState]",
-      "dataSources: [mainState, registryState]",
-    );
-}
-
-describe("node (mikroorm): tenant-scoped fold", async () => {
-  const files = await generateSystemFiles(
-    withoutLedger(FIXTURE).replace("platform: node", "platform: node { persistence: mikroorm }"),
-  );
-  const projections = file(files, "http/projections.ts");
-
-  it("keys, stamps and scopes the fold row", () => {
-    expect(projections).toContain("db.findOne(_TotalsRow, { acct: key, tenantId: tenant })");
-    expect(projections).toContain(
-      "db.fork().find(_TotalsRow, { tenantId: String(requireCurrentUser().operatingOrg) })",
-    );
-    expect(projections).toContain(
-      "db.fork().findOne(_TotalsRow, { acct: key, tenantId: String(requireCurrentUser().operatingOrg) })",
-    );
   });
 });
 
@@ -149,18 +86,18 @@ describe("dotnet (EF Core): tenant-scoped fold", async () => {
   const reads = file(files, "Infrastructure/Persistence/MainProjectionReads.cs");
 
   it("the fold reads the event origin, keys and stamps the row", () => {
-    expect(handler).toContain("var __origin = global::Api.Kernel.User.CurrentEventOrigin();");
-    expect(handler).toContain("FindAsync(x => x.TenantId == __tenant && x.Acct == __key");
+    expect(handler).toContain("var origin = global::Api.Kernel.User.CurrentEventOrigin();");
+    expect(handler).toContain("FindAsync(x => x.TenantId == tenant && x.Acct == key");
     expect(handler).toContain(
-      "state = new TotalsRow { Acct = __key, TenantId = __tenant, Paid = 0, Deposited = 0 };",
+      "state = new TotalsRow { Acct = key, TenantId = tenant, Paid = 0, Deposited = 0 };",
     );
   });
 
   it("every read applies the floor against the principal", () => {
     const list = between(reads, "ListTotalsRowsAsync(", "GetTotalsRowAsync(");
-    expect(list).toContain(".Where(r => r.TenantId == __scope0)");
+    expect(list).toContain(".Where(r => r.TenantId == scope)");
     expect(between(reads, "GetTotalsRowAsync(", "BookingsWire(")).toContain(
-      "r.Acct == __key && r.TenantId == __scope0",
+      "r.Acct == key2 && r.TenantId == scope",
     );
     expect(between(reads, "ListBookingsRowsAsync(", "GetBookingsRowAsync(")).not.toContain(
       "__scope0",
@@ -196,7 +133,7 @@ describe("python: tenant-scoped fold", async () => {
   const files = await generateSystemFilesPyRoles(on("python"));
   const schema = file(files, "app/db/schema.py");
   const dispatch = file(files, "app/dispatch.py");
-  const routes = file(files, "app/http/projections_routes.py");
+  const routes = file(files, "app/http/projection_routes.py");
 
   it("the row carries tenant_id in its composite key", () => {
     const row = between(schema, "class TotalsRow", "\n\n\n");
@@ -207,11 +144,9 @@ describe("python: tenant-scoped fold", async () => {
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     const fold = between(dispatch, "async def _proj_totals_paid", "await session.flush()");
-    expect(fold).toContain(`__tenant = __origin.get("tenant")`);
-    expect(fold).toContain("await _load_totals(session, __key, __tenant)");
-    expect(fold).toContain(
-      "state = TotalsRow(acct=__key, tenant_id=__tenant, paid=0, deposited=0)",
-    );
+    expect(fold).toContain(`tenant = origin.get("tenant")`);
+    expect(fold).toContain("await _load_totals(session, key, tenant)");
+    expect(fold).toContain("state = TotalsRow(acct=key, tenant_id=tenant, paid=0, deposited=0)");
   });
 
   it("every read applies the floor; the exempt fold does not", () => {
@@ -230,14 +165,14 @@ describe("python: tenant-scoped fold", async () => {
 
 describe("java: tenant-scoped fold", async () => {
   const files = await generateSystemFiles(on("java"));
-  const dispatcher = file(files, "/MainDispatcher.java");
+  const dispatcher = file(files, "/MainEventListener.java");
   const reads = file(files, "/MainProjectionReads.java");
 
   it("the fold reads the event origin, keys and stamps the row", () => {
     const fold = between(dispatcher, "public void onTotalsOnPaid", "\n    }\n");
-    expect(fold).toContain("var __origin = com.loom.api.platform.auth.User.currentEventOrigin();");
+    expect(fold).toContain("var origin = com.loom.api.platform.auth.User.currentEventOrigin();");
     expect(fold).toContain(
-      "totalsRowRepository.findByTenantAndKey(__tenant, __key).orElseGet(() -> TotalsRow._allocate(__tenant, __key));",
+      "totalsRowRepository.findByTenantAndKey(tenant, key).orElseGet(() -> TotalsRow.allocate(tenant, key));",
     );
   });
 

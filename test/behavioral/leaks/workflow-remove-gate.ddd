@@ -6,16 +6,16 @@ system LeakRemove {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Article is tenantOwned {
+      aggregate Article is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) { }
         destroy requires currentUser.role == hr { }
       }
       workflow Unpublish {
         create(article: Article id) {
-          send DestroyArticleCommand { id: article }
+          send DestroyArticle { id: article }
         }
       }
     }

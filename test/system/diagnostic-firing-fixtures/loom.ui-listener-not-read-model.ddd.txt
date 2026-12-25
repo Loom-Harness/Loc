@@ -1,0 +1,13 @@
+system S {
+  subdomain Sub { context C {
+    aggregate Order { code: string }
+    projection Totals {
+      orders: int
+      from Order as o
+      select orders = count()
+    }
+  } }
+  ui WebApp {
+    on Totals.updated(k) { toast("x") }
+  }
+}

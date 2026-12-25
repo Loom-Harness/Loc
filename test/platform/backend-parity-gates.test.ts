@@ -120,9 +120,9 @@ const auditedDdd = (platform: string): string => `
 system Shop {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        operation cancel() audited { status := "cancelled" }
+        operation cancel() { status := "cancelled" }
       }
     }
   }
@@ -365,10 +365,10 @@ const auditedLifecycleDdd = (platform: string): string => `
 system ShopLc {
   subdomain Core {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        create(status: string) audited { this.status := status }
-        destroy() audited { }
+        create(status: string) { this.status := status }
+        destroy() { }
       }
     }
   }
@@ -545,14 +545,14 @@ const FEATURES: readonly Feature[] = [
     ddd: documentFilterDdd,
     // All five evaluate the predicate over the REHYDRATED instance: node/python
     // filter the mapped list, java appends inside the loop, .NET hoists it into
-    // `_CapabilityVisible`, elixir filters the `%<Agg>.Data{}` embed the row
+    // `CapabilityVisible`, elixir filters the `%<Agg>.Data{}` embed the row
     // rehydrates to.
     marker: {
       node: ".filter((x) => (!x.archived))",
-      dotnet: "_CapabilityVisible(Order x) => (!x.Archived)",
+      dotnet: "CapabilityVisible(Order x) => (!x.Archived)",
       java: "if ((!x.archived())) out.add(x);",
-      python: "if ((not x.archived))",
-      elixir: "if not record.archived, do: {:ok, row}, else: {:error, :not_found}",
+      python: "if ((not order.archived))",
+      elixir: "if not order.archived, do: {:ok, row}, else: {:error, :not_found}",
     },
   },
   {
@@ -586,12 +586,12 @@ const FEATURES: readonly Feature[] = [
     },
   },
   {
-    name: "audited operation (`operation … audited`)",
+    name: "change-audited aggregate, operations",
     ddd: auditedDdd,
     // every backend emits it (vanilla emits the
     // audit_records side table).
     marker: {
-      node: "audit_records",
+      node: "audit_entries",
       dotnet: "audit_records",
       java: "audit_records",
       python: "audit_records",
@@ -629,15 +629,15 @@ const FEATURES: readonly Feature[] = [
     },
   },
   {
-    name: "audited LIFECYCLE action (`create … audited` / `destroy … audited`)",
+    name: "change-audited aggregate, lifecycle",
     ddd: auditedLifecycleDdd,
     // every backend emits it — a SEPARATE emit path from the operation row
     // above.  Markers pin the DESTROY staging so the operation row can't cover
     // for this one.
     marker: {
-      node: 'event: "audit_recorded", action: "destroy", target: "Order"',
+      node: 'targetType: "Order"',
       dotnet: '"audit_recorded", "destroy", "Order"',
-      java: 'CatalogLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
+      java: 'StructuredLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
       python: 'operation_id="destroyOrder",',
       elixir: 'operation_id: "destroyOrder",',
     },
@@ -651,9 +651,9 @@ const FEATURES: readonly Feature[] = [
     // state-based saga never emits.
     marker: {
       node: "async function appendFulfilEvents(",
-      dotnet: "private void _ApplyPaid(Paid pa)",
-      java: "private void _applyPaid(Paid pa) {",
-      python: "_load_fulfil_events",
+      dotnet: "private void ApplyPaid(Paid pa)",
+      java: "private void applyPaid(Paid pa) {",
+      python: "load_fulfil_events",
       elixir: "defmodule D.C.Workflows.FulfilFold do",
     },
   },
@@ -664,10 +664,10 @@ const FEATURES: readonly Feature[] = [
     // is a SECURITY hole (the value ships in the clear), so each marker is the
     // principal-guarded redaction itself.
     marker: {
-      node: "toWireMasked(root: Employee, currentUser: User | null): unknown {",
-      dotnet: 'is { } __maskUser0 && (__maskUser0.Role == "admin")',
+      node: "toWireMasked(employee: Employee, currentUser: User | null): unknown {",
+      dotnet: 'is { } viewer && (viewer.Role == "admin")',
       java: "public static EmployeeResponse fromMasked(Employee value) {",
-      python: "def to_wire_masked(self, root: Employee) -> dict[str, object]:",
+      python: "def to_wire_masked(self, employee: Employee) -> dict[str, object]:",
       elixir:
         'wire = if current_user != nil and (current_user.role == "admin"), do: wire, else: Map.put(wire, "salary", nil)',
     },
@@ -679,7 +679,7 @@ const FEATURES: readonly Feature[] = [
     // backend's page/pageSize/sort/dir handler surface — a handler that dropped
     // the paged branch would still exist, but not with this signature.
     marker: {
-      node: "orders.findAllByInRegion(rgn, query.page, query.pageSize, query.sort, query.dir)",
+      node: "orders.pageInRegion(rgn, query.page, query.pageSize, query.sort, query.dir)",
       dotnet: "IQueryHandler<ListInRegionQuery, Paged<OrderResponse>>",
       java: "public Paged<Order> handle(String rgn, int page, int pageSize, String sort, String dir)",
       python:
@@ -710,7 +710,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: ".Select(g => new { Orders = g.Count() })",
       java: '"select count(e) from Order e"',
       python: '"orders": int(row[0] or 0),',
-      elixir: "select: %{orders: count(record.id)}",
+      elixir: "select: %{orders: count(order.id)}",
     },
   },
   {
@@ -721,7 +721,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: ".GroupBy(o => new { o.Region })",
       java: '"select e.region, count(e) from Order e group by e.region order by e.region"',
       python: ".group_by(OrderRow.region)",
-      elixir: "group_by: record.region, order_by: record.region",
+      elixir: "group_by: order.region, order_by: order.region",
     },
   },
   {
@@ -754,9 +754,9 @@ const FEATURES: readonly Feature[] = [
     name: "generic carrier (`paged` find return)",
     ddd: genericCarrierDdd,
     marker: {
-      node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Order[]; page: number; pageSize: number; total: number; totalPages: number }>",
+      node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredOrder[]; page: number; pageSize: number; total: number; totalPages: number }>",
       dotnet:
-        "public async Task<Paged<Order>> All(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
+        "public async Task<Paged<Order>> AllAsync(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
       java: "Paged<Order> findAllPaged(int page, int pageSize, String sort, String dir);",
       python:
         "async def all(self, page: int, page_size: int, sort: str, dir: str) -> PagedResult[Order]:",
@@ -773,7 +773,7 @@ const FEATURES: readonly Feature[] = [
       dotnet: "public sealed record CanCancelQuery(OrderId Id) : IQuery<CanResponse>;",
       java: "public boolean canCancel(OrderId id) {",
       python: "async def can_cancel_order(",
-      elixir: 'json(conn, %{"allowed" => Orders.can_cancel_order(record)})',
+      elixir: 'json(conn, %{"allowed" => Orders.can_cancel_order(order)})',
     },
   },
   {
@@ -805,7 +805,7 @@ const FEATURES: readonly Feature[] = [
         '_db.Products.IgnoreQueryFilters(["IsDeletedFilter"]).Where(new NamedCriterion().ToExpression())',
       // ^ the SINGLETON list is load-bearing: it also pins that the model under
       // test carries exactly one capability filter (see the fixture note above).
-      java: '__session.disableFilter("softDeletable");',
+      java: 'session.disableFilter("softDeletable");',
       python: 'select(ProductRow).where((ProductRow.name != ""))',
       // Ecto: the filter is the schema's `prepare_query` clause, so the
       // bypass is the read's `skip_filters:` option (`normal()` passes none).

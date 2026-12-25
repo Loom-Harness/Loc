@@ -4,7 +4,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         items: LineItem[]
       }
@@ -13,10 +13,9 @@ system Shop {
   storage db { type: postgres }
   resource ordState { for: Ordering, kind: state, use: db }
   ui WebApp has scaffold(subdomains: [Sales]) {
-    api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

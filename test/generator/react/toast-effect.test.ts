@@ -13,17 +13,23 @@
 // module must not touch it.)
 
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 async function reactFiles(uiBody: string): Promise<Map<string, string>> {
-  return generateSystemFiles(`
+  return generateSystemFiles(
+    forReferencePair(
+      bindUiApis(`
     system Demo {
       subdomain S { context C has handlers { } }
       ui Web { ${uiBody} }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
-  `);
+  `),
+    ),
+  );
 }
 
 describe("React `toast()` effect", () => {
@@ -62,26 +68,27 @@ describe("React `toast()` effect", () => {
   });
 
   it("declares it for an `Action { …, then: toast(…) }` slot", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      forReferencePair(`
       system Demo {
         subdomain S { context C has handlers {
-          aggregate Order { customerId: string
+          aggregate Order is optimisticallyConcurrent { customerId: string
             operation cancel() { customerId := "" } }
         } }
         api DemoApi has routes(of: S)
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         ui Web {
-          api Demo: DemoApi
           component OrderPanel(order: Order) {
             body: Stack { Action { order.cancel, then: toast("Cancelled") } }
           }
           page P { route: "/p" body: Stack { Heading { "x", level: 1 } } }
         }
         deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: Web { Demo: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
-    `);
+    `),
+    );
     const comp = files.get("web/src/components/OrderPanel.tsx")!;
     expect(comp).toContain('.then(() => { toast("Cancelled"); }, showRefusalToast)');
     expect(comp).toContain('import { toast } from "../lib/toast";');
@@ -122,8 +129,8 @@ describe("React `toast()` effect beside the shadcn operation dialog", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("web/src/examples/action-showcase.ddd", "utf8")
       .replace("design: mantine", "design: shadcn")
-      .replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)");
-    const files = await generateSystemFiles(src);
+      .replace("SalesApi.Order.byId(id)", "SalesApi.getOrderById(id: id)");
+    const files = await generateSystemFiles(forReferencePair(src));
     const tsx = [...files].find(([p]) => p.endsWith("components/OrderActions.tsx"))?.[1] ?? "";
     expect(tsx).toContain('import { toast } from "../lib/toast";');
     expect(tsx).toContain('import { toast as sonnerToast } from "sonner";');

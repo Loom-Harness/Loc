@@ -18,24 +18,24 @@
 // renders this string".
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** One elixir (LiveView) deployable and one react deployable over the same
  *  page body, so every HEEx claim has its cross-target reference beside it. */
-const sys = (uiBody: string): string => `
+const sys = (uiBody: string): string =>
+  bindUiApis(`
 system Demo {
   subdomain M {
     context C has handlers {
-      aggregate Doc has crud { name: string }
+      aggregate Doc is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api DemoApi has routes(of: M)
   ui Live {
-    api C: DemoApi
     page Landing { route: "/" title: "L" body: ${uiBody} }
   }
   ui Web {
-    api C: DemoApi
     page Landing { route: "/" title: "L" body: ${uiBody} }
   }
   storage loomDb { type: postgres }
@@ -46,12 +46,12 @@ system Demo {
     contexts: [C]
     dataSources: [cState]
     serves: DemoApi
-    ui: Live { C: api }
+    ui: Live
     port: 4000
   }
-  deployable web { platform: web design: mantine, ui: Web { C: api }, targets: api, port: 3000 }
+  deployable web { platform: web design: mantine, ui: Web, targets: api, port: 3000 }
 }
-`;
+`);
 
 async function rendered(uiBody: string): Promise<{ live: string; tsx: string }> {
   const files = await generateSystemFiles(sys(uiBody));

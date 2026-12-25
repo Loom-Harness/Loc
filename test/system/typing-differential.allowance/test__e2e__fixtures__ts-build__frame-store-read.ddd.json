@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/ts-build/frame-store-read.ddd :: ir-differs": {"n": 4, "why": "builder calls of the page: a builder call lowers to a record, the pass types it a slot"}
+}

@@ -29,7 +29,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -40,13 +40,27 @@
       "seq": 3,
       "method": "POST",
       "path": "/{id}/api/notes",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
+        "instance": "/api/notes",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/{id}/api/notes",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 4,
+      "seq": 5,
       "method": "GET",
       "path": "/{id}/api/notes/{id}",
       "status": 404,

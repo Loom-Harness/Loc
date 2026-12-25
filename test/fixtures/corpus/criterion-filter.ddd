@@ -5,7 +5,7 @@ system Crit {
     context Orders has handlers {
       criterion Active of Order = !this.archived
       criterion InRegion(region: string) of Order = this.region == region
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         region: string
         archived: bool
@@ -33,11 +33,11 @@ system Crit {
   }
 
   test e2e "recent excludes archived orders" against d {
-    let a = api.orders.create({ code: "C1", region: "EU", archived: false })
-    let read = api.orders.getById(a)
+    let a = OrdersApi.createOrder(code: "C1", region: "EU", archived: false)
+    let read = OrdersApi.getOrderById(id: a.id)
     expect(read.code).toBe("C1")
-    api.orders.create({ code: "C2", region: "EU", archived: true })
-    let list = api.orders.listOrdersRecent()
+    OrdersApi.createOrder(code: "C2", region: "EU", archived: true)
+    let list = OrdersApi.listOrdersRecent()
     expect(list.length).toBe(1)
 
     // The WRITE side of the two capability criteria, which nothing drove: the
@@ -46,11 +46,11 @@ system Crit {
     // un-archived), so the write lands and the criterion-filtered reads still
     // see exactly one order — `update` must not fall outside the filter regime
     // the finds obey.
-    api.orders.update(a, { code: "C1B", region: "EU", archived: false })
-    let updated = api.orders.getById(a)
+    OrdersApi.updateOrder(id: a.id, code: "C1B", region: "EU", archived: false)
+    let updated = OrdersApi.getOrderById(id: a.id)
     expect(updated.code).toBe("C1B")
     expect(updated.region).toBe("EU")
-    let stillOne = api.orders.listOrdersRecent()
+    let stillOne = OrdersApi.listOrdersRecent()
     expect(stillOne.length).toBe(1)
 
     // The ROOT LIST route under the SAME two capability criteria.  Two rows are
@@ -58,7 +58,7 @@ system Crit {
     // one — and so must `total`, which is a separate count query and therefore
     // a separate place to forget the criteria.  Nothing had ever asked the
     // auto-`findAll` whether it obeys a `filter <Criterion>` at all.
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
@@ -66,11 +66,11 @@ system Crit {
     // so its delete lands, and the criterion-filtered reads empty out.  (The
     // archived row stays in the table and stays invisible — which is why `all`
     // reads 0 afterwards, not 1.)
-    api.orders.destroy(a)
-    expect(api.orders.getById(a)).toThrow(404)
-    let gone = api.orders.listOrdersRecent()
+    OrdersApi.destroyOrder(id: a.id)
+    expect(OrdersApi.getOrderById(id: a.id)).toThrow(404)
+    let gone = OrdersApi.listOrdersRecent()
     expect(gone.length).toBe(0)
-    let empty = api.orders.all()
+    let empty = OrdersApi.listOrders()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }

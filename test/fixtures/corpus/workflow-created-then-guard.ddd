@@ -4,7 +4,7 @@
 system WorkflowCreatedThenGuard {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         stock: int
 
@@ -14,15 +14,15 @@ system WorkflowCreatedThenGuard {
         }
       }
 
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         bin: Bin id
         left: int
       }
 
       workflow settle {
         create(b: Bin id, n: int) {
-          send CreateReceiptCommand { bin: b, left: 0 }
-          send TakeBinCommand { id: b, n: n }
+          send CreateReceipt { bin: b, left: 0 }
+          send TakeBin { id: b, n: n }
         }
       }
     }
@@ -41,34 +41,34 @@ system WorkflowCreatedThenGuard {
 
   test e2e "a failing guard after a create leaves the created row unsaved" against d {
     // The happy path saves both: the receipt and the bin's new stock.
-    let rich = api.bins.create({ name: "rich", stock: 500 })
-    api.settle.run({ b: rich.id, n: 100 })
-    let after = api.bins.getById(rich.id)
+    let rich = StockApi.createBin(name: "rich", stock: 500)
+    StockApi.startSettle(b: rich.id, n: 100)
+    let after = StockApi.getBinById(id: rich.id)
     expect(after.stock).toBe(400)
-    let receipts = api.receipts.all()
+    let receipts = StockApi.listReceipts()
     expect(receipts.total).toBe(1)
 
     // The guard refuses: the receipt the body created is not kept.
-    let poor = api.bins.create({ name: "poor", stock: 5 })
-    expect(api.settle.run({ b: poor.id, n: 100 })).toThrow(422)
-    let kept = api.receipts.all()
+    let poor = StockApi.createBin(name: "poor", stock: 5)
+    expect(StockApi.startSettle(b: poor.id, n: 100)).toThrow(422)
+    let kept = StockApi.listReceipts()
     expect(kept.total).toBe(1)
-    let untouched = api.bins.getById(poor.id)
+    let untouched = StockApi.getBinById(id: poor.id)
     expect(untouched.stock).toBe(5)
 
     // The remaining CRUD routes.
-    let bins = api.bins.all()
+    let bins = StockApi.listBins()
     expect(bins.total).toBe(2)
-    api.bins.take(rich.id, { n: 1 })
-    api.bins.update(rich.id, { name: "rich", stock: 399 })
-    let spare = api.bins.create({ name: "spare", stock: 1 })
-    api.bins.destroy(spare.id)
+    StockApi.takeBin(id: rich.id, n: 1)
+    StockApi.updateBin(id: rich.id, name: "rich", stock: 399)
+    let spare = StockApi.createBin(name: "spare", stock: 1)
+    StockApi.destroyBin(id: spare.id)
     let receipt = receipts.items.first()
-    let receiptRead = api.receipts.getById(receipt.id)
+    let receiptRead = StockApi.getReceiptById(id: receipt.id)
     expect(receiptRead.left).toBe(0)
-    api.receipts.update(receipt.id, { bin: rich.id, left: 1 })
-    let extra = api.receipts.create({ bin: rich.id, left: 2 })
-    api.receipts.destroy(extra.id)
+    StockApi.updateReceipt(id: receipt.id, bin: rich.id, left: 1)
+    let extra = StockApi.createReceipt(bin: rich.id, left: 2)
+    StockApi.destroyReceipt(id: extra.id)
   }
 }
 

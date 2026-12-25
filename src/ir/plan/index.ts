@@ -22,8 +22,9 @@
 //
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
-export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AccessRecordPlan, accessRecord, switchLeavesHomeTenant } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
+export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -51,8 +52,16 @@ export {
   deliversLocally,
   type EventRoute,
   eventRoute,
+  fansOutToReplicas,
   listenerDurableEvents,
 } from "./channel-plan.js";
+export {
+  type ClosableRegistry,
+  closableRegistry,
+  hostedClosableRegistry,
+  servesClosableTenancy,
+  servesUnseenClosing,
+} from "./closed-org.js";
 export {
   type CodeLayout,
   type CodeRole,
@@ -85,9 +94,10 @@ export {
   inboxPurgeSql,
   workflowClaims,
   workflowConsumerKey,
+  workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
-export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
+export { hasDurableEvents } from "./context-events.js";
 export {
   type DerivedSurface,
   derivedSurfaceOf,
@@ -178,12 +188,14 @@ export {
   historyActorTenant,
   resolvesHistoryActors,
 } from "./history-actor.js";
-export { type ByIdLoadScope, byIdLoadScope } from "./load-scope.js";
+export { type ByIdLoadScopes, byIdLoadScope } from "./load-scope.js";
 export {
   type MembershipRolePlan,
   membershipAdmitsSwitch,
+  membershipFeedRoutes,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
 } from "./membership-role.js";
 export {
   type AppendStmtIR,
@@ -197,6 +209,12 @@ export {
   observesAt,
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
+export {
+  hostedMembershipRole,
+  type OrgAdmission,
+  type OrgAdmissionRule,
+  orgAdmission,
+} from "./org-admission.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
 export {
   type AdapterSetting,
@@ -219,10 +237,12 @@ export {
   assignsFoldKey,
   type FoldRowSeed,
   type FoldRowZero,
+  type FoldStart,
   type FoldStep,
   foldRowHoldsValue,
   foldRowSeeds,
   foldRowUnseeded,
+  foldStart,
   foldSteps,
   foldsDedupe,
 } from "./projection-fold.js";
@@ -254,6 +274,7 @@ export {
   refScopeOf,
   type ScopedReference,
   scopedReferences,
+  subtypeReferences,
 } from "./ref-scope.js";
 export {
   bodyReachesDelete,
@@ -271,6 +292,7 @@ export {
   polymorphicReadGates,
   polymorphicReadMasked,
   polymorphicReadOperations,
+  routedContextOperations,
   routedPolymorphicRead,
 } from "./repo-polymorphic.js";
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";
@@ -315,6 +337,7 @@ export {
 } from "./snapshot.js";
 export {
   codePointSortFields,
+  orderingCollatesByCodePoint,
   type SortKey,
   type SortKeyClass,
   sortCollatesByCodePoint,
@@ -336,14 +359,13 @@ export {
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
+export { namesBound, namesUsed, paramsRead, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
   callsAuditedOp,
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -353,6 +375,7 @@ export {
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
 export {
+  commandStartAppends,
   POST_BODY_ORDER,
   type PostBodyStep,
   type PostBodyStepKind,
@@ -392,8 +415,11 @@ export {
 } from "./workflow-sets.js";
 export { isStatelessWorkflow } from "./workflow-stateless.js";
 export {
+  continuations,
   esStarterSharesEvent,
+  isContinuation,
   type SubscriptionHandler,
+  starterSharesEvent,
   subscriptionHandler,
   subscriptionOrdinal,
 } from "./workflow-subscriptions.js";
@@ -412,8 +438,6 @@ export {
   workflowTransactionBodies,
 } from "./workflow-transaction.js";
 export {
-  bodyWritesBeforeEnd,
   type WritePoint,
-  type WritePointStep,
   workflowWritePoint,
 } from "./workflow-write-point.js";

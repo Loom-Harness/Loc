@@ -28,13 +28,8 @@
 // Save-time preconditions travel the same way (a concrete's UPDATE / DELETE is
 // its base's), deduped by capability origin like the filters; so do observers.
 
-import type {
-  AggregateIR,
-  ContextStampIR,
-  ExprIR,
-  ObserverIR,
-  SavePreconditionIR,
-} from "../types/loom-ir.js";
+import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
+import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 
 type FilterEntry = {
   predicate: ExprIR;
@@ -77,10 +72,10 @@ function mergeSavePreconditions(
   ];
 }
 
-function mergeObservers(
-  inherited: readonly ObserverIR[],
-  own: readonly ObserverIR[],
-): ObserverIR[] {
+function mergeObservers<O extends { capabilityOrigin?: string }>(
+  inherited: readonly O[],
+  own: readonly O[],
+): O[] {
   const caps = new Set(inherited.map((o) => o.capabilityOrigin).filter((o) => o != null));
   return [
     ...inherited,
@@ -112,14 +107,16 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const inherited = filterEntries(base);
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
-    const basePreconditions = base.savePreconditions ?? [];
+    const basePreconditions = loweredAggregate(base).savePreconditions;
     const baseObservers = base.observers ?? [];
+    const baseReadObservers = base.readObservers ?? [];
     if (
       inherited.length === 0 &&
       baseCaps.length === 0 &&
       baseStamps.length === 0 &&
       basePreconditions.length === 0 &&
-      baseObservers.length === 0
+      baseObservers.length === 0 &&
+      baseReadObservers.length === 0
     ) {
       merged.set(a.name, a);
       return a;
@@ -129,15 +126,21 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const filters = [...inherited, ...own];
     const caps = [...new Set([...baseCaps, ...(a.capabilities ?? [])])].sort();
     const stamps = mergeStamps(baseStamps, a.contextStamps ?? []);
-    const out: AggregateIR = {
+    const out: LoweredAggregateIR = {
       ...a,
       contextFilters: filters.map((f) => f.predicate),
       contextFilterRefs: filters.map((f) => f.ref),
       contextFilterOrigins: filters.map((f) => f.origin),
       contextStamps: stamps,
-      savePreconditions: mergeSavePreconditions(basePreconditions, a.savePreconditions ?? []),
+      savePreconditions: mergeSavePreconditions(
+        basePreconditions,
+        loweredAggregate(a).savePreconditions,
+      ),
       ...(baseObservers.length + (a.observers ?? []).length > 0
         ? { observers: mergeObservers(baseObservers, a.observers ?? []) }
+        : {}),
+      ...(baseReadObservers.length + (a.readObservers ?? []).length > 0
+        ? { readObservers: mergeObservers(baseReadObservers, a.readObservers ?? []) }
         : {}),
       capabilities: caps,
     };

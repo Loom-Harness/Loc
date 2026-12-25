@@ -13,6 +13,7 @@ import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
+import { declareLocals } from "../_imports/ts.js";
 import { zodForResponse } from "./api-module.js";
 
 /** One route a page reads. */
@@ -29,11 +30,12 @@ export function routeHookName(operationId: string): string {
   return `use${upperFirst(operationId)}`;
 }
 
-/** `exports` maps each schema name to the module (`./order`) that exports it. */
+/** `exports` maps each schema name to the module (`./order`) that exports it;
+ *  `listSchemas` names the ones that are themselves arrays. */
 export function buildRoutesApiModule(
   reads: readonly RouteRead[],
   exports: ReadonlyMap<string, string>,
-  options: { queryPackage?: string } = {},
+  options: { queryPackage?: string; listSchemas?: ReadonlySet<string> } = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   const body: string[] = [];
@@ -44,11 +46,17 @@ export function buildRoutesApiModule(
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
         ? r.returnType.arg
         : undefined;
-    const rowSchema = zodForResponse(paged ?? r.returnType, false);
+    const answered = zodForResponse(paged ?? r.returnType, false);
+    // A list-shaped projection's `<P>Response` is already the array, where
+    // every other `<X>Response` names one row.
+    let answeredSchema = paged ? `z.array(${answered})` : answered;
+    for (const name of options.listSchemas ?? []) {
+      answeredSchema = answeredSchema.replaceAll(`z.array(${name})`, name);
+    }
     // A paged read answers the page envelope the aggregate modules' paged finds do.
     const schema = paged
-      ? `z.object({ items: z.array(${rowSchema}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
-      : rowSchema;
+      ? `z.object({ items: ${answeredSchema}, page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
+      : answeredSchema;
     for (const name of schema.match(
       new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
     ) ?? []) {
@@ -69,7 +77,7 @@ export function buildRoutesApiModule(
     const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
       const p = pathParams.find((q) => q.wire === w);
       usesSeg = true;
-      return `\${seg(${p ? p.name : w})}`;
+      return `\${pathSegment(${p ? p.name : w})}`;
     });
     const enabled =
       pathParams.length > 0 ? pathParams.map((p) => `!!${p.name}`).join(" && ") : "true";
@@ -82,17 +90,19 @@ export function buildRoutesApiModule(
     body.push(`    queryFn: async () => {`);
     if (queryParams.length > 0) {
       body.push(
-        `      const qs = new URLSearchParams([${queryParams
+        `      const search = new URLSearchParams([${queryParams
           .map((p) => `[${JSON.stringify(p.wire)}, ${p.name}] as const`)
           .join(
             ", ",
           )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString();`,
       );
-      body.push(`      const r = await api.get(\`${template}\${qs ? \`?\${qs}\` : ""}\`);`);
+      body.push(
+        `      const response = await api.get(\`${template}\${search ? \`?\${search}\` : ""}\`);`,
+      );
     } else {
-      body.push(`      const r = await api.get(\`${template}\`);`);
+      body.push(`      const response = await api.get(\`${template}\`);`);
     }
-    body.push(`      return ${schema}.parse(r);`);
+    body.push(`      return ${schema}.parse(response);`);
     body.push(`    },`);
     body.push(`  });`);
     body.push(`}`, "");
@@ -102,10 +112,12 @@ export function buildRoutesApiModule(
     `import { z } from "zod";`,
     `import { useQuery } from "${queryPackage}";`,
   ];
-  lines.push(usesSeg ? `import { api, seg } from "./client";` : `import { api } from "./client";`);
+  lines.push(
+    usesSeg ? `import { api, pathSegment } from "./client";` : `import { api } from "./client";`,
+  );
   for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
     lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
   }
   lines.push("", ...body);
-  return lines.join("\n");
+  return declareLocals(lines.join("\n"), "src/api/routes.ts");
 }

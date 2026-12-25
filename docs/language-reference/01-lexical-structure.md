@@ -2,13 +2,13 @@
 
 The tokens and file-level structure beneath every other chapter: comments, identifiers, literals and how their delimiters are stripped, the soft-keyword rule that lets reserved words double as field names, and multi-file source via `import`. Reach for it when a name won't parse, a string survives onto the wire differently than you wrote it, or you're splitting a project across files.
 
-> **Grammar:** `ID`, `STRING`, `INT`, `DECIMAL`, `DURATION`, `TRACE_ID`, `TEMPLATE_FULL`/`_START`/`_MIDDLE`/`_END`/`_FORMAT` (terminals), `WS`/`SL_COMMENT`/`ML_COMMENT` (hidden), `Model`, `ImportStmt`, `SoftKeywordsExceptSort`, `NameCore`, `Name`, `LooseName`, `Word` · **Validators:** `value-menus.ts` · **Docs:** [`../language.md`](../language.md)
+> **Grammar:** `ID`, `STRING`, `INT`, `DECIMAL`, `DURATION`, `TRACE_ID`, `TEMPLATE_FULL`/`_START`/`_MIDDLE`/`_END`/`_FORMAT` (terminals), `WS`/`SL_COMMENT`/`ML_COMMENT` (hidden), `Model`, `ImportStmt`, `SoftKeywordsExceptSort`, `NameCore`, `Name`, `LooseName`, `Word` · **Validators:** `value-menus.ts` · **Docs:** [`../stdlib.md`](../stdlib.md)
 
 Whitespace and comments are hidden terminals — ignored between tokens — so layout is free.
 
 ## Separators
 
-Separators are regular.  In every **block** (a `{ }` that declares fields, settings, rules, enum values, arms or clauses) the comma between members, and a trailing one, is **optional and carries no meaning**, so `aggregate Order { qty: int, total: money }` and the newline-separated spelling parse identically; this holds for `user` fields, `valueobject` / `aggregate` / entity-part members, `event` and `payload` fields, `permissions`, `menu`, `migration`, `match` arms, and the property blocks (`page`, `state`, `theme`, `requirement`, `policy`, `seed`, `projection`, `solution`, `testCase`, `retrieval`, `api`, `resource`, `storage`, `channel`, `channelSource`, `timerSource`, `deployable`, `auth` `claims`, and `ui: X { … }` bindings).  One block that uses the comma after some members and not after others draws the warning `loom.block-comma-mixed`.  The property blocks take their clauses in any order; `loom.block-key-missing` and `loom.block-key-duplicate` report an absent required clause or a repeated one.  In a **value list** (`( )`, `[ ]`, parameters, call and macro arguments, `sensitive( )`, `unique( )`, `implies [ ]`) the comma is required between items and a trailing one is allowed.  Every multi-item list is bracketed — `serves: [A, B]`, `carries: [E, F]`, `contexts: [A, B]` — so a list comma never sits beside a block comma.  There is no `;` statement separator anywhere in the language.
+Separators are regular.  In every **block** (a `{ }` that declares fields, settings, rules, enum values, arms or clauses) the comma between members, and a trailing one, is **optional and carries no meaning**, so `aggregate Order { qty: int, total: money }` and the newline-separated spelling parse identically; this holds for `user` fields, `valueobject` / `aggregate` / entity-part members, `event` and `payload` fields, `permissions`, `menu`, `migration`, `match` arms, and the property blocks (`page`, `state`, `theme`, `requirement`, `policy`, `seed`, `projection`, `solution`, `testCase`, `retrieval`, `api`, `resource`, `storage`, `channel`, `channelSource`, `timerSource`, `deployable`, `auth` `claims`, and `ui: X { … }` bindings).  One block that uses the comma after some members and not after others draws the warning `loom.block-comma-mixed`.  The property blocks take their clauses in any order; `loom.block-key-missing` and `loom.block-key-duplicate` report an absent required clause or a repeated one.  In a **value list** (`( )`, `[ ]`, parameters, call and macro arguments, `sensitive( )`, `unique( )`, `implies [ ]`) the comma is required between items and a trailing one is allowed.  A list setting with two or more items is bracketed — `serves: [A, B]`, `carries: [E, F]`, `contexts: [A, B]` — so a list comma never sits beside a block comma; with one item the brackets may be left off (`contexts: C`, `dataSources: ordersState`, `carries: E`). A call statement takes named arguments like a call expression (`this.bump(by: 1)`).  There is no `;` statement separator anywhere in the language.
 
 ## Number terminals
 
@@ -23,7 +23,7 @@ Line (`//` to end of line) and block (`/* … */`). Both are hidden terminals (`
 context Orders {
   /* block comment
      spanning lines */
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: money   // trailing comment
   }
 }
@@ -35,11 +35,11 @@ No generated tab: comments are discarded at the lexer, so no platform emits anyt
 
 `ID` is `/[_a-zA-Z][\w_]*/` — a letter or underscore, then letters, digits, or underscores. Case-sensitive: `Order` and `order` are distinct. There is no separate Unicode-identifier rule; identifiers are ASCII-word.
 
-One neighbour to know about: `TRACE_ID` (`/[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-[0-9]+/` — `US-001`, `AC-12`, the ids of `requirement` / `testCase` / `verifies`) is declared before `ID` for longest-match priority. It must end in `-<digits>`, so ordinary identifiers fall through to `ID`; the only collision is an **unspaced** subtraction ending in a number (`x-1`), which lexes as one trace id. House style spaces binary operators (`x - 1`).
+One neighbour to know about: `TRACE_ID` (`/[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-[0-9]+/` — `US-001`, `AC-12`) is matched only where a trace id stands: the ids after `requirement`, `parent`, `solution`, `for`, `testCase` and `verifies`. Everywhere else the same characters are a subtraction, so `qty-1` means `qty - 1`. House style spaces binary operators.
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     customerId: string     // camelCase
     order_total: money     // snake_case is admitted too
     _internalSeq: int      // leading underscore is legal
@@ -49,7 +49,7 @@ context Orders {
 
 Casing is **yours to choose in the source, but the backends re-case on emission** through `src/util/naming.ts` (`upperFirst` / `lowerFirst` / `snake` / `plural`). The important nuance: `upperFirst`/`lowerFirst` touch only the first character — they do **not** normalise `snake_case`. So a snake_case field name diverges across backends: TypeScript keeps it verbatim, while .NET property-cases it by uppercasing the first letter and leaving the underscore in place (`order_total` → `Order_total`), exactly as `upperFirst`'s contract states. The database column, derived via `snake`, stays `order_total` on both.
 
-`aggregate Order { order_total: money }` emits:
+`aggregate Order has crud { order_total: money }` emits:
 
 ::: tabs backend
 == node
@@ -57,7 +57,7 @@ Casing is **yours to choose in the source, but the backends re-case on emission*
 // <context>/order.ts — TS keeps the source casing verbatim
 private _order_total: Decimal;
 get order_total(): Decimal { return this._order_total; }
-static create(input: { order_total: Decimal; currency: Currency }): Order { /* … */ }
+static create(input: { order_total: Decimal }): Order { /* … */ }
 ```
 ```ts
 // <context>/schema.ts — column name via snake()
@@ -65,19 +65,17 @@ order_total: numeric("order_total", { precision: 19, scale: 4 }).notNull(),
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Orders/Order.cs — upperFirst: first char only, underscore kept
-public static Order Create(decimal order_total, Currency currency)
+// <Context>/Domain/Order/Order.cs — upperFirst: first char only, underscore kept
+public decimal Order_total { get; private set; } = default!;
+public static Order Create(decimal order_total)
 {
-    e.Order_total = order_total;   // property is PascalCase-of-first-char
     // …
+    e.Order_total = order_total;
 }
 ```
 ```csharp
-// <Context>/Application/Orders/Responses/OrderResponses.cs — wire record property
-public sealed record OrderResponse(
-    [property: Required] Guid Id,
-    [property: Required] string Order_total,
-    [property: Required] Currency Currency);
+// <Context>/Application/Order/Responses/OrderResponses.cs — wire record property
+public sealed record OrderResponse([property: Required] Guid Id, [property: Required(AllowEmptyStrings = true)] string Order_total, [property: Required] int RowVersion);
 ```
 ::: end
 
@@ -87,13 +85,15 @@ The DB column is identical on both (`"order_total" DECIMAL(19, 4) NOT NULL` in e
 
 A declaration that becomes a generated type — `aggregate`, `entity`, `valueobject`, `enum`, `event`, the payload records (`payload` / `command` / `query` / `response` / `error`) and `domainService` — may not take a name the generated backend code binds where no emitter can spell around it. Most clashes are spelled around: where a domain type shares a simple name with a framework type, the backend aliases or qualifies the framework side (`from fastapi import Request as _fastapi_Request`, `java.time.Instant` written out in full, `global::System.DateTime`), so `aggregate Request`, `aggregate Page` or `valueobject DateTime` build on every backend. What is left is a name the generated code binds on its own account: a module file the type would overwrite, a runtime type declared in the module the type lands in, a member the type cannot hold, or a language global. A domain type of that name gives one simple name two bindings, so the generated project does not build.
 
-Such a name is refused at validation with `loom.reserved-type-name`, on every platform alike, so a model that validates stays portable across the backend matrix. Nothing is renamed or escaped; rename the declaration.
+Such a name is refused at validation with `loom.reserved-type-name`, on every platform alike, so a model that validates stays portable across the backend matrix. Nothing is renamed or escaped; rename the declaration. A context is one folder of the generated project, so it may not be named `Host`, `Platform` or `Kernel`, the folders that hold what no context owns (`loom.reserved-context-name`).
+
+The runtime tables Loom adds to a database carry the reserved `__` prefix (`__outbox`, `__idempotency_key`), and the CSS classes it names in the generated frontend carry `app-`.
 
 ```ddd
 context Shop {
-  aggregate Schema has crud { path: string }    // error: loom.reserved-type-name
-  aggregate SchemaLog has crud { path: string } // fine
-  aggregate Request has crud { path: string }   // fine: the python routes alias FastAPI's Request
+  aggregate Schema is optimisticallyConcurrent, has crud { path: string }    // error: loom.reserved-type-name
+  aggregate SchemaLog is optimisticallyConcurrent, has crud { path: string } // fine
+  aggregate Request is optimisticallyConcurrent, has crud { path: string }   // fine: the python routes alias FastAPI's Request
 }
 ```
 
@@ -116,8 +116,8 @@ The table is checked against the emitters: every name they can import, annotate 
 A few member names are refused too. No field, `derived`, operation, `create`, function or request parameter may be named `constructor` or `__proto__` (`loom.reserved-member-name`), because every JavaScript object already has those members: a request that leaves an optional `constructor` out would still read one, and be refused as mistyped. An enum value may be named `constructor`, but not `__proto__`. `prototype` is an ordinary name.
 
 ```ddd
-aggregate Building has crud { constructor: string }  // error: loom.reserved-member-name
-aggregate Building has crud { builder: string }      // fine
+aggregate Building is optimisticallyConcurrent, has crud { constructor: string }  // error: loom.reserved-member-name
+aggregate Building is optimisticallyConcurrent, has crud { builder: string }      // fine
 ```
 
 An event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
@@ -127,9 +127,38 @@ event TypeChanged { item: Item id, type: Kind }     // error: loom.reserved-even
 event TypeChanged2 { item: Item id, itemType: Kind } // fine
 ```
 
+A union value carries its variant's name under the same key, beside the variant's own fields, and a problem document carries its URI there. So an `error` may not declare a field named `type`, and neither may a record, value object or aggregate that is a variant of a union (`loom.reserved-union-field`). A record that is no variant may.
+
+```ddd
+error OutOfStock { type: string }                    // error: loom.reserved-union-field
+error OutOfStock2 { kind: string }                   // fine
+payload Tag { type: string }                         // fine, until a union lists it
+commandHandler Pick(c: Pick): Tag or Missing extern;  // error: loom.reserved-union-field
+```
+
 One context name is refused under the same code for a different reason: `context permissions` would make `permissions.<name>` read two ways, since `<Context>.permissions.<name>` is the qualified spelling of a context's permission. That entry is language ambiguity, not a generated-code clash, so it carries no target.
 
 Otherwise the rule covers type names only. Any other field, parameter, operation or enum value named like a target keyword is escaped per backend instead (`class` → `class_`), never refused, and no other context or module name is in the table.
+
+## Built-in names
+
+The language owns the names it ships as built-in types and declarations, so no declaration may take one:
+
+- `File`, `AuditEntry`, `bytes` — type keywords;
+- `ParseError`, `ParseTarget`, `ParseFailure`, `TextParser` — the parse service ([Expressions](05-expressions.md));
+- `Money`, `Currency` — the built-in money value object and its ISO 4217 enum.
+
+```ddd
+valueObject ParseError { a: int }   // error
+```
+
+```
+'ParseError' is a Loom keyword, so it cannot be used as a declaration name here. Rename it — 'ParseErrorRef' or a domain-specific synonym.
+```
+
+A `Money` or `Currency` declaration is refused with its own message, which says to delete it and use the built-in. `Done`, `Rejected` and `Exhausted` are not reserved: they mean something only as the arms of a `match` on a `send`, and a declaration may use them. The full table is in [`../stdlib.md`](../stdlib.md#reserved-built-in-names).
+
+The built-in aggregates and their companions (`DeadLetter`, `AuditEntry`, `AccessRecord`, …) are reserved too. The retired names `auditable` (capability) and `crudish` (macro) are refused with a message naming the replacement. Names of built-ins planned after version 1 are reserved now (`src/util/planned-builtin-names.ts`): page primitives such as `Calendar`, `Markdown`, `Steps`, `Tooltip`, `TreeView`, `Board` and `FilterBar` for a component, stdlib macro names for a capability, and the type names `map`, `text`, `markdown`, `geo` and `Recurrence`.
 
 ## Literals
 
@@ -138,7 +167,7 @@ String, integer, decimal, boolean, `null`, plus the backtick **template string**
 ```ddd
 context Orders {
   enum Region { EU, US, UK }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     note: string = "ships in 2-3 days"   // string literal
     qty: int = 0                          // INT
     rate: decimal = 1.5                   // DECIMAL (the dot is required)
@@ -172,7 +201,7 @@ public enum Region
 
 Money has its own literal form, `money("10.50")` — see [Type system](04-type-system.md) — whose argument is a `STRING` (precise-decimal, never a float). It is distinct from `DECIMAL`; `1.5` is a lossy `decimal`, `money("1.50")` is precise.
 
-**Template strings** are backtick-delimited with `{expr}` holes: `` `Order {n} for {customer.name}` ``. The lexer splits one into `TEMPLATE_FULL` (no holes) or a `TEMPLATE_START … TEMPLATE_MIDDLE* … TEMPLATE_END` sequence with an expression between each pair; a dedicated `interpolation` lexer mode keeps a hole's `}` from closing the enclosing block (which is why a hole may not itself contain a `{ }` literal). A comma at hole-paren-depth 0 begins an optional ICU format suffix (`TEMPLATE_FORMAT`): `{total, number, ::currency/USD}`. Literal braces / backticks in the text are `\{` / `\}` / `` \` ``. See [Expressions](05-expressions.md) and [`../language.md`](../language.md) → "String interpolation".
+**Template strings** are backtick-delimited with `{expr}` holes: `` `Order {n} for {customer.name}` ``. The lexer splits one into `TEMPLATE_FULL` (no holes) or a `TEMPLATE_START … TEMPLATE_MIDDLE* … TEMPLATE_END` sequence with an expression between each pair; a dedicated `interpolation` lexer mode keeps a hole's `}` from closing the enclosing block (which is why a hole may not itself contain a `{ }` literal). A comma at hole-paren-depth 0 begins an optional ICU format suffix (`TEMPLATE_FORMAT`): `{total, number, ::currency/USD}`. Literal braces / backticks in the text are `\{` / `\}` / `` \` ``. See [Expressions → String interpolation](05-expressions.md#string-interpolation).
 
 ## Soft keywords
 
@@ -184,13 +213,13 @@ Loom keeps the hard-reserved set to declaration heads, type names and expression
 
 `test/language/parsing/keyword-identifier-completeness.test.ts` pins that a declarable word is readable everywhere, and its `keyword-identifier-coverage.snapshot.json` pins each keyword's positions. A new keyword joins `SoftKeywordsExceptSort`, nothing else.
 
-**Soft by default.** Hand-picked widenings kept losing the race against real domains — `event`, `theme`, `layout`, `channel`, `document`, `node`, `platform`, `port`, `header`, `seed`, `log` were all parse errors as field names — so the rule is now the other way round: **every word keyword is a soft keyword** unless it is on the short hard list below. That covers the declaration heads (`event`, `channel`, `api`, `ui`, `workflow`, `projection`, …), every block-config key and value (`platform`, `provider`, `theme`, `layout`, `react`, …) and the member modifiers (`check`, `mask`, `provenanced`, `sensitive`, …). A new keyword is soft too, unless one of the reasons below applies.
+**Soft by default.** Hand-picked widenings kept losing the race against real domains — `event`, `theme`, `channel`, `document`, `node`, `platform`, `port`, `header`, `seed`, `log` were all parse errors as field names — so the rule is now the other way round: **every word keyword is a soft keyword** unless it is on the short hard list below. That covers the declaration heads (`event`, `channel`, `api`, `ui`, `workflow`, `projection`, …), every block-config key and value (`platform`, `provider`, `theme`, `react`, …) and the member modifiers (`check`, `mask`, `provenanced`, `sensitive`, …). A new keyword is soft too, unless one of the reasons below applies.
 
-The words that are **not** field names today: `apply`, `as`, `AuditEntry`, `bool`, `datetime`, `decimal`, `DELETE`, `derived`, `else`, `emit`, `entity`, `expect`, `fail`, `false`, `File`, `for`, `function`, `GET`, `guid`, `id`, `if`, `in`, `int`, `invariant`, `json`, `let`, `long`, `match`, `now`, `null`, `on`, `operation`, `PATCH`, `persist`, `POST`, `precondition`, `private`, `PUT`, `requires`, `return`, `Self`, `string`, `test`, `this`, `true`, `unique`, `unless`, `when`, `with`. They stay hard for one of two reasons: they are types, literals, or expression / statement words (`int`, `true`, `this`, `if`, `match`, `where`, `let`, `emit`, `requires`, `precondition`, the HTTP verbs, …), where a name would make an expression or statement ambiguous; they head a member that shares a body with fields (`derived`, `operation`, `invariant`, `unique`, `function`, `entity`, `on`, `apply`, `test`, `private`), where admitting the name would turn a malformed member's real error into a vaguer one. (`enum`, `import`, `extends`, `system`, `repository` and `aggregate` were also held hard until every backend escaped or renamed a field, parameter or local spelled that way; they are soft now.) Declaring a field with one of them reports `'derived' is a Loom keyword, so it cannot be used as a name here. Rename it …` on the field's own line — never the bare `Expecting token of type '}'` it used to. The list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts`.
+The words that are **not** field names today: `apply`, `as`, `AuditEntry`, `bool`, `datetime`, `decimal`, `DELETE`, `derived`, `else`, `emit`, `entity`, `expect`, `fail`, `false`, `File`, `for`, `function`, `GET`, `guid`, `id`, `if`, `in`, `int`, `invariant`, `json`, `let`, `long`, `match`, `now`, `null`, `on`, `operation`, `PATCH`, `persist`, `POST`, `precondition`, `private`, `PUT`, `requires`, `return`, `Self`, `string`, `test`, `this`, `true`, `unique`, `unless`, `when`, `with`. They stay hard for one of two reasons: they are types, literals, or expression / statement words (`int`, `true`, `this`, `if`, `match`, `where`, `let`, `emit`, `requires`, `precondition`, the HTTP verbs, …), where a name would make an expression or statement ambiguous; they head a member that shares a body with fields (`derived`, `operation`, `invariant`, `unique`, `function`, `entity`, `on`, `apply`, `test`, `private`), where admitting the name would turn a malformed member's real error into a vaguer one. (`enum`, `import`, `extends`, `system` and `aggregate` were also held hard until every backend escaped or renamed a field, parameter or local spelled that way; they are soft now.) Declaring a field with one of them reports `'derived' is a Loom keyword, so it cannot be used as a name here. Rename it …` on the field's own line — never the bare `Expecting token of type '}'` it used to. The list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts`.
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     state: string      // `state` is the page-DSL state-block keyword — soft as a field
     kind: string       // `kind` is a DataSource clause key — soft as a field
     payload: string    // `payload` begins a PayloadDecl at context level — soft as a field
@@ -218,13 +247,13 @@ ui Web {
 }
 ```
 
-The soft keyword set today (a name everywhere, a keyword only in its own rule): `abstract`, `action`, `adapter`, `adapters`, `against`, `aggregate`, `aggregates`, `allow`, `api`, `app`, `apps`, `area`, `asc`, `at`, `attachment`, `audience`, `audited`, `auth`, `bind`, `body`, `by`, `bytes`, `can`, `canonical`, `capability`, `carries`, `channel`, `channelSource`, `channels`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `covers`, `criterion`, `cron`, `crossTenant`, `dataSources`, `date`, `delivery`, `deny`, `deployable`, `desc`, `description`, `design`, `domainService`, `dotnet`, `e2e`, `elixir`, `enforcement`, `entitles`, `enum`, `env`, `error`, `event`, `eventLog`, `eventSourced`, `every`, `exists`, `exposed`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `form`, `frame`, `framework`, `gateway`, `gathers`, `grants`, `group`, `has`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implements`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `is`, `isolation`, `isolationLevel`, `issuer`, `java`, `join`, `key`, `keyPrefix`, `keyed`, `kind`, `label`, `language`, `layout`, `link`, `literal`, `loads`, `local`, `main`, `managed`, `mask`, `menu`, `migration`, `mock`, `modules`, `money`, `node`, `none`, `observe`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onUpdate`, `or`, `origins`, `overlap`, `own`, `paged`, `parent`, `part`, `path`, `payload`, `permissions`, `persistedAs`, `persistence`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `raw`, `readonly`, `reply`, `repository`, `requirement`, `resource`, `response`, `retain`, `retention`, `retrieval`, `roles`, `route`, `schema`, `scopes`, `secret`, `section`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serves`, `service`, `sessions`, `shape`, `share`, `slot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `subframe`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `term`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `unchecked`, `undo`, `urlStyle`, `use`, `user`, `using`, `valueObject`, `valueobject`, `verifies`, `version`, `views`, `web`, `workflow`, `workflows`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts`. The grammar rules are the source of truth.
+The soft keyword set today (a name everywhere, a keyword only in its own rule): `abstract`, `action`, `adapter`, `adapters`, `against`, `aggregate`, `allow`, `api`, `app`, `apps`, `area`, `asc`, `at`, `attachment`, `audience`, `auth`, `body`, `by`, `bytes`, `can`, `canonical`, `capability`, `carries`, `channel`, `channelSource`, `channels`, `check`, `claims`, `clientId`, `clientSecret`, `command`, `commandHandler`, `component`, `config`, `connection`, `context`, `contexts`, `covers`, `criterion`, `cron`, `dataSources`, `date`, `delivery`, `deny`, `deployable`, `desc`, `description`, `design`, `domainService`, `dotnet`, `e2e`, `elixir`, `enforcement`, `entitles`, `enum`, `env`, `error`, `event`, `eventLog`, `every`, `exists`, `exposed`, `extends`, `extern`, `favicon`, `feliz`, `filter`, `final`, `flutter`, `form`, `frame`, `framework`, `gateway`, `gathers`, `grants`, `group`, `has`, `header`, `hosts`, `httpStatus`, `i18n`, `immutable`, `implies`, `import`, `index`, `inheritanceUsing`, `instance`, `internal`, `is`, `isolation`, `isolationLevel`, `issuer`, `java`, `join`, `key`, `keyPrefix`, `keyed`, `kind`, `label`, `language`, `literal`, `loads`, `local`, `managed`, `mask`, `migration`, `mock`, `money`, `node`, `none`, `observe`, `of`, `ogImage`, `oidc`, `onCreate`, `onDelete`, `onDisclose`, `onRead`, `onUpdate`, `or`, `origins`, `own`, `paged`, `parent`, `part`, `path`, `payload`, `permissions`, `persistedAs`, `persistence`, `platform`, `plural`, `policy`, `port`, `projection`, `provenanced`, `provider`, `published`, `python`, `query`, `queryHandler`, `rateLimited`, `raw`, `readonly`, `reply`, `requirement`, `resource`, `response`, `retention`, `retrieval`, `roles`, `route`, `schema`, `scopes`, `secret`, `seed`, `select`, `send`, `sensitive`, `sensitivity`, `serves`, `service`, `sessions`, `shape`, `share`, `slot`, `solution`, `sort`, `source`, `sql`, `stamp`, `state`, `step`, `storage`, `store`, `subdomain`, `subframe`, `system`, `tablePrefix`, `targets`, `tenancy`, `tenant`, `term`, `testCase`, `theme`, `timerSource`, `title`, `token`, `transactional`, `ttl`, `type`, `ui`, `unchecked`, `undo`, `updated`, `urlStyle`, `use`, `user`, `using`, `valueObject`, `verifies`, `version`, `web`, `workflow`, `write`. That list is pinned against the grammar by `test/language/parsing/reserved-field-name-widening.test.ts`. The grammar rules are the source of truth.
 
 No generated tab: soft-keyword admission is a parse-time concern; the resulting field/enum/declaration emits exactly as its non-keyword-named sibling would.
 
 ## Language version
 
-`version N` names the language version a model is written for. It is the first statement of the root file (a file no other file imports), before every import; comments may precede it. A toolchain compiles exactly one language version, its own semver major: toolchain `0.x.y` compiles `version 0`, toolchain `1.x.y` compiles `version 1`. `ddd new` writes the line. `version` is a soft keyword: `x.version` and a `version: int` field still parse.
+`version N` names the language version a model is written for. It is the first statement of the root file (a file no other file imports), before every import; comments may precede it. A toolchain compiles exactly one language version, its own semver major: toolchain `0.x.y` compiles `version 0`, toolchain `1.x.y` compiles `version 1`. `ddd new` writes the line; a root file without one is accepted. `version` is a soft keyword: `x.version` and a `version: int` field still parse.
 
 ```ddd
 // main.ddd
@@ -248,7 +277,6 @@ main.ddd:1:1 error: main.ddd is written for language version 1; this toolchain c
 | `loom.version-misplaced` | The line comes after an import or a declaration. |
 | `loom.version-repeated` | A file states its version twice. |
 | `loom.version-not-root` | The line stands in a file another file imports. |
-| `loom.version-missing` | A root file has no line. |
 
 ## `import` & multi-file source
 
@@ -273,7 +301,7 @@ enum Region { EU, US, UK }
 ```ddd
 // orders.ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     stock: Quantity      // root-level Quantity resolves here, across files
     region: Region
   }
@@ -283,8 +311,11 @@ context Orders {
 Semantics:
 
 - **Imports are file-loading, not visibility.** The CLI's project loader walks the import graph transitively from the entry file (conventionally `main.ddd`) and registers every reachable document with one shared global scope; the rest of the pipeline sees one merged model. There is no autodiscovery — a `.ddd` file nobody imports is not part of the project.
-- **Ambient (model-root) vs context-local.** `valueObject`, `enum`, the `payload` family, `capability`, expression-form `function`, and `component` may be declared at the model root. Those form an implicit shared kernel, visible workspace-wide: root VOs / enums / payloads resolve into every context's type space, root components into every page body. Aggregates, events, projections, workflows, handlers and policies stay inside their `context`. The deployment-shape members (`deployable`, `storage`, `resource`, `channelSource`, `ui`, `theme`, `user`, `roles`, `auth`, `api`, `test e2e`), a `migration "…" { … }` block, the traceability declarations and a `test "…" for <Subject>` are root-admissible too — root deployment members compose into the project's single `system`, so deployment can live in its own file.
-- **Cross-context aggregate references are unchanged** by imports — a `X id` reference still resolves only to an aggregate in the *same* context; `import` does not relax that. A context-local VO/enum that shadows a root-level one of the same name is a hard error, and root-level VO/enum, system, and context names must each be unique across the whole project.
-- `generate system <main.ddd>` is the multi-file-aware entry point.
+- **Ambient (model-root) vs context-local.** `valueObject`, `enum`, the `payload` family, `capability`, expression-form `function`, and `component` may be declared at the model root. Those form an implicit shared kernel, visible from every file: root value objects, enums and payloads resolve into every context's type space, and root components into every page body of every ui (a ui-scoped component of the same name shadows the root one — [`../page-metamodel.md`](../page-metamodel.md)). Aggregates, events, repositories, projections, workflows, handlers and policies stay inside their `context`.
+- **Also allowed at the root:** `system`, `subdomain`, `context`; the deployment-shape members `deployable`, `storage`, `resource`, `channelSource`, `ui`, `theme`, `user`, `auth`, `api` and `test e2e`, which compose into the project's single `system`, so deployment can live in its own file; a `migration "…" { … }` block; a `language` block ([The language dictionary](24-language-dictionary.md)); the traceability declarations (`requirement` / `solution` / `testCase`); and a `test "…" for <Subject>`. `roles`, `i18n`, `timerSource` and a service principal (`user Name { role: … }`) stand inside `system { … }` only.
+- **Uniqueness is project-wide** for root-level value object and enum names, the system name, context names and top-level `function` names (`loom.duplicate-toplevel-function`). The root's value objects, enums and payload records are one type-name namespace, checked as it would be inside a context. A context's aggregate, value object, enum, event or record that takes the name of a root-level value object, enum or record is an error (`loom.duplicate-context-type`; `loom.valueobject-shadows-root` / `loom.enum-shadows-root` for two of one kind).
+- **Other contexts.** `import` does not widen what one context sees of another: a declaration of another context is written qualified (`customer: Customers.Customer id`), and only the ids and `published` declarations are usable ([Foreign names](02-systems-and-topology.md#foreign-names), [Published declarations](02-systems-and-topology.md#published-declarations)).
+- `generate system <main.ddd>` is the multi-file-aware entry point ([`../tools.md`](../tools.md)).
+- Every `ddd` command that takes a model loads the entry file's import graph, in its human and `--json` forms alike. A toolkit or MCP call that is handed a source alone follows no import and refuses one (`loom.import-unread`).
 
-No generated tab: `import` shapes which documents compose into the model; the emitted code is identical to writing the same declarations in one file. See [`../language.md`](../language.md) §"Multi-file projects" for the full ruleset.
+No generated tab: `import` shapes which documents compose into the model; the emitted code is identical to writing the same declarations in one file.

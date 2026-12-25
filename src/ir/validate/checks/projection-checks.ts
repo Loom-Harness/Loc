@@ -22,6 +22,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
+import { scopeTenant } from "../../plan/tenant-scope.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -36,6 +37,11 @@ import {
   isQueryTimeProjection,
   isShorthandProjection,
 } from "../../types/loom-ir.js";
+
+import type { SystemIR } from "../../types/system.js";
+import { eachContextBody } from "../../util/bodies.js";
+import { joinReadFieldNames } from "../../util/join-read.js";
+
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
@@ -110,7 +116,11 @@ function firstUnresolvedRefName(e: ExprIR): string | null {
   return found;
 }
 
-export function validateProjections(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+export function validateProjections(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  sys?: SystemIR,
+): void {
   for (const proj of ctx.projections) {
     // Keyed projections name a routing key; a SINGLETON (no `keyed by`) has no
     // key to validate — its `correlationField` is undefined (the singleton
@@ -118,9 +128,83 @@ export function validateProjections(ctx: BoundedContextIR, diags: LoomDiagnostic
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
+    validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
   }
+}
+
+/** A `join <Agg> as x on <key>` loads rows by id, so the key is a stored field
+ *  (of the source or of an earlier join's row) holding an `<Agg> id`
+ *  (`loom.projection-join-key-mismatch`). */
+function validateJoinKeys(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+  sys: SystemIR | undefined,
+): void {
+  for (const j of proj.query?.joins ?? []) {
+    // A tenant-owned row's tenant column holds its registry row's id as a string.
+    if (j.aggregate === sys?.tenancy?.registryName && isTenantColumn(j.idRef, ctx, sys)) continue;
+    if (!isFieldPath(j.idRef)) {
+      diags.push({
+        severity: "error",
+        code: "loom.projection-join-key-mismatch",
+        message: diagMessage("loom.projection-join-key-mismatch#shape", {
+          name: proj.name,
+          aggregate: j.aggregate,
+          alias: j.alias,
+        }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
+    const type = joinKeyType(j.idRef);
+    // Only an unresolved name carries no type, and that is reported as such.
+    if (!type) continue;
+    const key = type.kind === "optional" ? type.inner : type;
+    if (key.kind === "id" && key.targetName === j.aggregate) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.projection-join-key-mismatch",
+      message: diagMessage("loom.projection-join-key-mismatch", {
+        name: proj.name,
+        aggregate: j.aggregate,
+        alias: j.alias,
+        type: typeLabel(type),
+      }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
+}
+
+/** True for a field reference: a name, or a member chain off one. */
+function isFieldPath(e: ExprIR): boolean {
+  if (e.kind === "paren") return isFieldPath(e.inner);
+  if (e.kind === "member") return e.receiver.kind === "this" || isFieldPath(e.receiver);
+  return e.kind === "ref";
+}
+
+/** True when `e` reads the tenant column of the aggregate it is read off
+ *  (`scopeTenant`): a field an author merely named `tenantId` is not one. */
+function isTenantColumn(e: ExprIR, ctx: BoundedContextIR, sys: SystemIR): boolean {
+  if (e.kind === "paren") return isTenantColumn(e.inner, ctx, sys);
+  if (e.kind !== "member" || e.receiverType.kind !== "entity") return false;
+  const owner = e.receiverType.name;
+  const row = [ctx, ...sys.subdomains.flatMap((s) => s.contexts)]
+    .flatMap((c) => c.aggregates)
+    .find((a) => a.name === owner);
+  const tenant = scopeTenant(row);
+  return tenant?.kind === "column" && tenant.field === e.member;
+}
+
+/** The type of a field reference. */
+function joinKeyType(e: ExprIR): TypeIR | undefined {
+  if (e.kind === "paren") return joinKeyType(e.inner);
+  if (e.kind === "member") return e.memberType;
+  return e.kind === "ref" ? e.type : undefined;
 }
 
 /** Workflow-source query-time projection gates (the projection twin of the
@@ -388,7 +472,6 @@ function validateQueryComprehension(
         aggregating: aggregating.map((s) => s.field).join(", "),
         perRow: perRow.join(", "),
         perRow2: perRow.join("/"),
-        perRow3: perRow.map((f) => `<source>.${f}`).join(", "),
       }),
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
@@ -415,6 +498,7 @@ function validateQueryComprehension(
       });
     }
   }
+  const joinRead = joinReadFieldNames(proj);
   for (const s of selects) {
     if (s.aggregate) {
       // An aggregation ARGUMENT must be a plain source column (`sum(o.total)`)
@@ -485,6 +569,38 @@ function validateQueryComprehension(
       });
       continue;
     }
+    // The row's schema says a required field is never null, so a value that may
+    // be absent cannot fill it.  A field read through a `join` is published
+    // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
+    // NULL is the author's choice (`checkAggregateDeclaredType`).
+    const declared = proj.stateFields.find((f) => f.name === s.field);
+    if (
+      s.type?.kind === "optional" &&
+      declared &&
+      !declared.optional &&
+      declared.type.kind !== "optional" &&
+      !joinRead.has(s.field)
+    ) {
+      const type = typeLabel(s.type.inner);
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-optional",
+        message: q.groupBy?.length
+          ? diagMessage("loom.projection-select-optional#group-key", {
+              name: proj.name,
+              field: s.field,
+              type,
+            })
+          : diagMessage("loom.projection-select-optional", {
+              name: proj.name,
+              field: s.field,
+              type,
+            }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
     const misAritied = misAritiedAggregation(s.expr);
     if (misAritied) {
       diags.push({
@@ -508,7 +624,9 @@ function validateQueryComprehension(
       continue;
     }
     const unresolved = firstUnresolvedRefName(s.expr);
-    if (!unresolved) continue;
+    if (!unresolved) {
+      continue;
+    }
     const hint = !WHOLE_TABLE_AGGREGATIONS.has(unresolved)
       ? ""
       : unresolved === "count"
@@ -779,7 +897,20 @@ function validateHandlers(
     }
   }
   const seen = new Set<string>();
+  const folds = new Map<object, readonly StmtIR[]>();
+  eachContextBody(
+    ctx,
+    {
+      expr: "a fold is a statement block",
+      workflow: "a fold is a statement block, not a workflow body",
+      test: "a fold is not a test",
+    },
+    (b) => {
+      if (b.form === "stmts" && b.kind === "projection-fold") folds.set(b.decl, b.stmts);
+    },
+  );
   for (const h of proj.handlers) {
+    const body = folds.get(h) ?? [];
     if (seen.has(h.event)) {
       diags.push({
         severity: "error",
@@ -828,7 +959,7 @@ function validateHandlers(
     // A running total needs a starting value.  A required field starts at its
     // type's zero; an optional one starts absent, and `absent + n` has no
     // answer, so it must declare the value it starts from.
-    for (const stmt of h.statements) {
+    for (const stmt of body) {
       if ((stmt.kind !== "add" && stmt.kind !== "remove") || stmt.collection) continue;
       const fieldName = stmt.target.segments[stmt.target.segments.length - 1];
       const field = proj.stateFields.find((f) => f.name === fieldName);
@@ -851,7 +982,7 @@ function validateHandlers(
     // The key is immutable: the row is addressed by it, so a fold that assigns
     // it would move the row (or, under `by <expr>`, write a key the routing
     // never reads).  The allocation stamps the key from the routing value.
-    for (const stmt of h.statements) {
+    for (const stmt of body) {
       if (assignsFoldKey(proj, stmt)) {
         diags.push({
           severity: "error",
@@ -871,7 +1002,7 @@ function validateHandlers(
     // Fold purity — the projection/reactor boundary (reuses the applier
     // discipline).  A handler that emits or calls out is a reactor, not a
     // projection (a derived read model must be replayable).
-    for (const stmt of h.statements) {
+    for (const stmt of body) {
       const impurity = foldImpurity(stmt);
       if (impurity) {
         diags.push({

@@ -3,6 +3,9 @@
 //
 //   loom.ui-listener-row-ruled-field  — a ui listener reads a field of an
 //                                       event whose source is row-ruled.
+//   loom.ui-listener-tagged-field     — a ui listens to an event with a
+//                                       `sensitive(…)` field: the push writes no
+//                                       disclosure entry.
 //   loom.projection-row-ruled-source  — a folded projection folds such an
 //                                       event: its rows would be readable by
 //                                       callers the source's rule excludes.
@@ -10,10 +13,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { noticeEvents, rowRuledEvents } from "../../plan/row-ruled-events.js";
-import type { EnrichedLoomModel, ExprIR } from "../../types/loom-ir.js";
+import type { EnrichedLoomModel, EnrichedSystemIR, ExprIR } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { perTenancy } from "./per-tenancy.js";
 
 /** The first field `e` reads off the listener's event binding. */
 function readOff(e: ExprIR, bind: string): string | undefined {
@@ -27,46 +31,68 @@ function readOff(e: ExprIR, bind: string): string | undefined {
 }
 
 export function validateRowRuledEvents(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
-  for (const sys of loom.systems) {
-    const contexts = sys.subdomains.flatMap((s) => s.contexts);
-    const ruled = new Set(contexts.flatMap((c) => [...rowRuledEvents(c).keys()]));
-    // What reaches a browser without its fields: the row-ruled events, and a
-    // tenant-less event of a gated source.
-    const noticed = new Set(contexts.flatMap((c) => [...noticeEvents(c, sys).keys()]));
-    if (noticed.size === 0) continue;
-    for (const ui of sys.uis) {
-      for (const n of ui.notifications ?? []) {
-        if (!noticed.has(n.eventType)) continue;
-        const field = n.toasts.map((t) => readOff(t, n.bind)).find((f) => f !== undefined);
-        if (field === undefined) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.ui-listener-row-ruled-field",
-          message: diagMessage("loom.ui-listener-row-ruled-field", {
-            ui: ui.name,
-            event: n.eventType,
-            field,
-          }),
-          source: `${sys.name}/${ui.name}`,
-        });
-      }
+  for (const sys of loom.systems) perTenancy(sys, diags, checkRowRuledEvents);
+}
+
+function checkRowRuledEvents(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = sys.subdomains.flatMap((s) => s.contexts);
+  const ruled = new Set(contexts.flatMap((c) => [...rowRuledEvents(c).keys()]));
+  // What reaches a browser without its fields: the row-ruled events, and a
+  // tenant-less event of a gated source.
+  const noticed = new Set(contexts.flatMap((c) => [...noticeEvents(c, sys).keys()]));
+  for (const ui of sys.uis) {
+    for (const n of ui.notifications ?? []) {
+      if (noticed.has(n.eventType)) continue;
+      const field = contexts
+        .flatMap((c) => c.events)
+        .find((e) => e.name === n.eventType)
+        ?.fields.find((f) => (f.sensitivity?.length ?? 0) > 0);
+      if (!field) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.ui-listener-tagged-field",
+        message: diagMessage("loom.ui-listener-tagged-field", {
+          ui: ui.name,
+          event: n.eventType,
+          field: field.name,
+        }),
+        source: `${sys.name}/${ui.name}`,
+      });
     }
-    for (const ctx of contexts) {
-      for (const proj of ctx.projections) {
-        if (!isMaterializedProjection(proj)) continue;
-        const handler = proj.handlers.find((h) => ruled.has(h.event));
-        if (!handler) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.projection-row-ruled-source",
-          message: diagMessage("loom.projection-row-ruled-source", {
-            name: proj.name,
-            event: handler.event,
-          }),
-          source: `${ctx.name}/${proj.name}`,
-          origin: proj.origin,
-        });
-      }
+  }
+  if (noticed.size === 0) return;
+  for (const ui of sys.uis) {
+    for (const n of ui.notifications ?? []) {
+      if (!noticed.has(n.eventType)) continue;
+      const field = n.toasts.map((t) => readOff(t, n.bind)).find((f) => f !== undefined);
+      if (field === undefined) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.ui-listener-row-ruled-field",
+        message: diagMessage("loom.ui-listener-row-ruled-field", {
+          ui: ui.name,
+          event: n.eventType,
+          field,
+        }),
+        source: `${sys.name}/${ui.name}`,
+      });
+    }
+  }
+  for (const ctx of contexts) {
+    for (const proj of ctx.projections) {
+      if (!isMaterializedProjection(proj)) continue;
+      const handler = proj.handlers.find((h) => ruled.has(h.event));
+      if (!handler) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.projection-row-ruled-source",
+        message: diagMessage("loom.projection-row-ruled-source", {
+          name: proj.name,
+          event: handler.event,
+        }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
     }
   }
 }

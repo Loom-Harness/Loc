@@ -28,7 +28,7 @@ function src(shape: string, persistence = ""): string {
   return `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is softDeletable { total: int  status: string }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
@@ -98,12 +98,12 @@ describe.each([
     expect(mentionsSoftDeleteFilter(methodBody(file, "all"))).toBe(true);
   });
 
-  // A plain `Repo.find(C)` read calls `repo.runFindAllBy<C>(…)` whatever the
+  // A plain `Repo.find(C)` read calls `repo.find<C>(…)` whatever the
   // saving shape, and that runner keeps the capability conjunct the
   // `ignoring` reads above drop.
   it("the plain criterion read is emitted and keeps the conjunct", async () => {
     const file = await repoFile(shape, persistence);
-    expect(mentionsSoftDeleteFilter(methodBody(file, "runFindAllByOrdersNormal"))).toBe(true);
+    expect(mentionsSoftDeleteFilter(methodBody(file, "findOrdersNormal"))).toBe(true);
   });
 
   it("`ignoring *` drops every capability conjunct", async () => {

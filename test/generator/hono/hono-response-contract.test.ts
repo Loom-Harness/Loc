@@ -51,7 +51,7 @@ const SCAFFOLD = `
     subdomain Sales {
       context Ordering has handlers {
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
           note: string internal
@@ -83,7 +83,7 @@ const BASELINE = `
     subdomain Sales {
       context Ordering has handlers {
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
           note: string internal
@@ -118,7 +118,7 @@ const DIVERGENT = `
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
         queryHandler GetOrder(id: Order id): Order { let o = Order.get(id)  return o }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
           note: string internal

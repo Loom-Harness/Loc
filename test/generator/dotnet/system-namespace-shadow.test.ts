@@ -99,7 +99,7 @@ describe("dotnet — `System` member shadows the System namespace", () => {
       const files = await generateSystemFiles(`
 system S {
   subdomain Core {
-    context Probes {
+    context Probes has handlers {
       aggregate Probe {
         System: string
         check: int
@@ -142,8 +142,8 @@ language Domain { term Probe { plural: Probes } }
     const files = await generateSystemFiles(`
 system S {
   subdomain Core {
-    context Probes {
-      aggregate Probe {
+    context Probes has handlers {
+      aggregate Probe is optimisticallyConcurrent {
         name: string
         check: int
         derived summary: string = name + string(check)
@@ -173,7 +173,7 @@ language Domain { term Probe { plural: Probes } }
   it("an event-sourced workflow with a `System` state field pins its codec + appliers", async () => {
     const files = await generateSystemFiles(`
 system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }

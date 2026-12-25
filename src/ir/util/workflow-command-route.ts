@@ -20,6 +20,7 @@ import {
   type CreateIR,
   type EnrichedBoundedContextIR,
   type ExprIR,
+  type ReturnTag,
   type TypeIR,
   type WorkflowIR,
   workflowEmitsCommandRoute,
@@ -32,6 +33,42 @@ import { type EntryResult, entryResult } from "./entry-result.js";
  *  imports THIS module (so it cannot be imported back without a cycle). */
 function routedCreate(wf: WorkflowIR): CreateIR | undefined {
   return wf.creates.find((c) => c.name === null && c.triggerKind === "command") ?? wf.creates[0];
+}
+
+/** One command start of a workflow: a route and the create it runs. */
+export interface CommandStart {
+  /** The workflow as this start's route sees it: that create's params, body
+   *  and saves in the facade fields, so every reader of a command route
+   *  (path, result, correlation key, write plan) answers for this create. */
+  wf: WorkflowIR;
+  /** The create's name, on a named create routed beside the workflow's own
+   *  start; it qualifies the operation id and the request record. */
+  beside?: string;
+}
+
+/** Every command start of `wf`: its own route (the unnamed create, else the
+ *  first) and one for each further named command `create`, at
+ *  `/workflows/<w>/<name>`. */
+export function commandStarts(wf: WorkflowIR): CommandStart[] {
+  const main = routedCreate(wf);
+  const own: CommandStart[] = workflowEmitsCommandRoute(wf) ? [{ wf }] : [];
+  const beside = (wf.creates ?? []).flatMap((c): CommandStart[] =>
+    c === main || c.triggerKind !== "command" || c.name === null
+      ? []
+      : [
+          {
+            wf: {
+              ...wf,
+              params: c.params,
+              statements: c.statements,
+              savesAtExit: c.savesAtExit,
+              creates: [c],
+            },
+            beside: c.name,
+          },
+        ],
+  );
+  return [...own, ...beside];
 }
 
 /** `/workflows/<w>[/<name>]` — the command route's path below the api base.  A
@@ -55,7 +92,7 @@ export const emitsCommandRoute: (wf: WorkflowIR) => boolean = workflowEmitsComma
  *  route return a body" cannot drift between them. */
 export function commandCreateResult(
   wf: WorkflowIR,
-): { type: TypeIR; value: ExprIR; returnTags?: string[] } | undefined {
+): { type: TypeIR; value: ExprIR; returnTags?: ReturnTag[] } | undefined {
   if (!emitsCommandRoute(wf)) return undefined;
   const c = routedCreate(wf);
   return c?.returnType && c.returnValue

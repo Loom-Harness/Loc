@@ -59,7 +59,7 @@ export const PROVENANCED_LINEAGE_OPTIONAL: boolean =
  *    the wire contract      `lineage: {"type":"object"}`, `required:["value"]`
  *                           → optional, NOT nullable
  *    elixir OpenApiSpex     `%Schema{type: :object}`      → optional, NOT nullable
- *    node zod               `ProvenanceLineage.nullable()` inside the object,
+ *    node zod               `z.lazy(() => ProvenanceLineage).nullable()` inside the object,
  *                           not `.optional()`             → required + nullable
  *    python / the frontends `dict | None = None` / `.nullish()`
  *                                                         → optional + nullable

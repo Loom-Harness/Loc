@@ -47,7 +47,7 @@ export const messages = {
   "loom.backfill-unknown-field": (p: { field: unknown; agg: unknown }) =>
     `'${p.field}' is not a field of aggregate '${p.agg}' — a backfill targets a live field (it names the newly-added column).`,
   "loom.backfill-unknown-field#inherited": (p: { field: unknown; agg: unknown; base: unknown }) =>
-    `'${p.field}' is inherited by '${p.agg}' from '${p.base}' — backfill it where it is declared: \`${p.base}.${p.field} = …\` fills it in every table that stores it.`,
+    `'${p.field}' is inherited by '${p.agg}' from '${p.base}' — backfill it where it is declared: \`${p.base}.${p.field} := …\` fills it in every table that stores it.`,
   "loom.backfill-duplicate": (p: { key: unknown }) =>
     `Field '${p.key}' is backfilled more than once in this block — one backfill per column per block (ambiguous value).`,
 
@@ -154,7 +154,7 @@ export const messages = {
   }) =>
     `Context '${p.context}' of deployable '${p.deployable}' was recorded in database '${p.from}', and the model now puts it in '${p.to}'.  Its migration chain would start over in an empty database and leave its rows behind.  Move it in three steps: add a new context whose state is in '${p.to}', copy the rows across, and drop the old context in a later release.`,
   "loom.migration-move-cycle": (p: { first: unknown; second: unknown }) =>
-    `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead.`,
+    `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead (in a block that also has a step naming an aggregate of that context).`,
   // src/ir/validate/checks/ref-scope-checks.ts — `validateForeignKeyCycles`.
   "loom.migration-fk-cycle": (p: {
     first: unknown;
@@ -173,14 +173,14 @@ export const messages = {
   }) =>
     `backfill '${p.aggregate}.${p.field}': expression type '${p.got}' does not fit the field's type '${p.expected}'.`,
   "loom.backfill-type-mismatch#guid-literal": (p: { aggregate: unknown; field: unknown }) =>
-    `backfill '${p.aggregate}.${p.field}': a guid column takes a UUID written as a string literal, e.g. ${p.aggregate}.${p.field} = "00000000-0000-4000-8000-000000000000".`,
+    `backfill '${p.aggregate}.${p.field}': a guid column takes a UUID written as a string literal, e.g. ${p.aggregate}.${p.field} := "00000000-0000-4000-8000-000000000000".`,
   "loom.backfill-type-mismatch#optional-source": (p: {
     aggregate: unknown;
     field: unknown;
     sources: unknown;
     example: unknown;
   }) =>
-    `backfill '${p.aggregate}.${p.field}': the value can be null (it reads the optional field(s) ${p.sources}), but '${p.field}' is required — a row the UPDATE leaves NULL makes the following SET NOT NULL fail. Give it a fallback, e.g. \`${p.aggregate}.${p.field} = ${p.example} ?? <value>\`.`,
+    `backfill '${p.aggregate}.${p.field}': the value can be null (it reads the optional field(s) ${p.sources}), but '${p.field}' is required — a row the UPDATE leaves NULL makes the following SET NOT NULL fail. Give it a fallback, e.g. \`${p.aggregate}.${p.field} := ${p.example} ?? <value>\`.`,
 
   // ----------------------------------------------------------------------
   // src/system/migrations-builder.ts — phase ⑨ (migration derivation)
@@ -194,7 +194,7 @@ export const messages = {
     `If this is a rename, declare it explicitly so the data is preserved. Add this block at the TOP LEVEL of the .ddd file — outside \`system { … }\`, as a sibling of it (inside it is a parse error):\n` +
     `  migration "<name>" { <Aggregate>.<oldField> -> <newField> }\n` +
     `(one line per renamed field; this handles both a rename that also changes type and two renames at once.)\n` +
-    `If you really mean to drop the old column and add a new empty one — losing the data — record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+    `If you really mean to drop the old column and add a new empty one — losing the data — record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\` (a required new column also needs a default).`,
   /** A declared backfill whose column is arriving in THIS migration, yet no
    *  step consumed it — the silent-discard shape (F-018). A backfill is
    *  legitimately inert once its column is in the baseline; this fires only
@@ -215,10 +215,10 @@ export const messages = {
   "loom.migration-rename-inferred": (p: { module: unknown; from: unknown; to: unknown }) =>
     `migration for module "${p.module}": inferred a RENAME of ${p.from} -> ${p.to} (one dropped column, one added column, same type and nullability, no backfill and no default). If these are unrelated columns, the old column's data will land under the new name. Declare the intent either way:\n` +
     `    migration "rename-…" { <Aggregate>.<oldField> -> <newField> }   // yes, a rename\n` +
-    `    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get`,
+    `    migration "backfill-…" { <Aggregate>.<newField> := <value> }     // no — a new column, and this is what its existing rows get`,
   /** One line of `loom.migration-destructive` for a NOT NULL column a built-in
    *  CAPABILITY adds to an existing table, when Loom cannot know what the rows
-   *  already there should hold (`tenantOwned`'s tenant, `auditable`'s
+   *  already there should hold (`tenantOwned`'s tenant, `timestamped`'s
    *  creation stamps).  The author never spelled the column, so the line names
    *  the capability and the field and says why there is no automatic backfill
    *  (`softDeletable`'s flag has one and never reaches this). */
@@ -227,22 +227,46 @@ export const messages = {
     capability: unknown;
     why: unknown;
   }) =>
-    `ADD COLUMN ${p.column} NOT NULL (no default) — contributed by \`is ${p.capability}\`. ${p.why} Declare what the existing rows hold in a migration block (\`migration "…" { <Agg>.<field> = <value> }\`), or add the capability before the table holds data.`,
+    `ADD COLUMN ${p.column} NOT NULL (no default) — contributed by \`is ${p.capability}\`. ${p.why} Declare what the existing rows hold in a migration block (\`migration "…" { <Agg>.<field> := <value> }\`), or add the capability before the table holds data.`,
   /** One line of `loom.migration-destructive` when a TABLE is dropped: a
    *  rename, or a move of the declaration to another context, reads as a
    *  drop + create to the diff, and the table step keeps the rows. */
-  /** `--allow-destructive` does not cover a NOT NULL add with nothing to put
-   *  in the rows already there. */
+  /** `--allow-destructive` does not cover a NOT NULL add, or a flip to NOT
+   *  NULL, with nothing to put in the rows already there. */
   "loom.migration-destructive#backfill-required": (p: {
     module: unknown;
     columns: unknown;
     blocks: unknown;
   }) =>
-    `migration for module "${p.module}" adds NOT NULL column(s) that the rows already in the table have no value for, so the migration would fail at boot (--allow-destructive accepts data loss; it cannot make this run):\n${p.columns}\n` +
-    `Say what the existing rows hold, at the TOP LEVEL of the .ddd file (outside \`system { … }\`):\n${p.blocks || '  migration "<name>" { <Aggregate>.<field> := <value> }'}\n` +
-    `Or give the field a default, or make it optional (\`?\`).`,
+    `migration for module "${p.module}" makes column(s) NOT NULL that rows already in the table may have no value for, so the migration would fail at boot (--allow-destructive accepts data loss; it cannot make this run):\n${p.columns}\n` +
+    `Say what those rows hold, at the TOP LEVEL of the .ddd file (outside \`system { … }\`):\n${p.blocks || '  migration "<name>" { <Aggregate>.<field> := <value> }'}\n` +
+    `Or make the field optional (\`?\`); a default also covers a column that is added.`,
+  /** One line of `loom.migration-destructive` for a column type change. */
+  "loom.migration-destructive#type-change": (p: {
+    table: string;
+    column: string;
+    from: string;
+    to: string;
+    query: string;
+  }) =>
+    `ALTER COLUMN ${p.table}.${p.column} TYPE ${p.to} (was ${p.from}) — fails on a stored value that is no ${p.to}, and may round one that is. List the values that do not read as ${p.to}:\n` +
+    `      ${p.query}\n` +
+    `    Rewrite them ahead of the change, in this same entry (it still needs the flag):\n` +
+    `      migration "fix-…" { sql before "UPDATE ${p.table} SET ${p.column} = … WHERE …" }`,
+  /** One line of `loom.migration-destructive` for a foreign key added to a
+   *  column that already holds rows. */
+  "loom.migration-destructive#foreign-key": (p: {
+    table: string;
+    column: string;
+    target: string;
+    query: string;
+  }) =>
+    `ADD FOREIGN KEY ${p.table}.${p.column} -> ${p.target} — fails on a row naming one that does not exist. List those rows:\n` +
+    `      ${p.query}\n` +
+    `    Repair or delete them ahead of the key, in this same entry (it still needs the flag):\n` +
+    `      migration "fix-…" { sql before "UPDATE ${p.table} SET ${p.column} = … WHERE ${p.column} NOT IN (SELECT id FROM ${p.target})" }`,
   "loom.migration-destructive#table-dropped":
-    'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
+    'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move. So does the table of an entity part or of a list field: migration "…" { <Aggregate>.<Old> -> <New> }.',
   /** A dropped table and a created one that differ only in plural. */
   "loom.migration-destructive#plural-changed": (p: {
     from: string;
@@ -253,8 +277,10 @@ export const messages = {
     `Table "${p.from}" would be dropped and "${p.to}" created: only the plural differs, and names are not inflected by rule. To keep "${p.from}", declare it: language Domain { term ${p.name} { plural: ${p.plural} } }`,
   "loom.migration-destructive#capability-tenant-owned":
     "Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill.",
-  "loom.migration-destructive#capability-auditable":
-    "The real creation time and author of a row written before auditing are unknown, so there is no automatic backfill.",
+  "loom.migration-destructive#capability-timestamped":
+    "The real creation and update times of a row written before timestamping are unknown, so there is no automatic backfill.",
+  "loom.migration-destructive#capability-attributed":
+    "The real author of a row written before attribution is unknown, so there is no automatic backfill.",
   /** B-20b — a `unique (…)` index added to a table the baseline already has.
    *  Rows may already violate it, which fails the migration at boot and
    *  queues every later generation behind it.  Silenced by declaring a
@@ -265,9 +291,14 @@ export const messages = {
     columns: unknown;
     index: unknown;
     partial: unknown;
+    query: string;
+    storedTable: string;
+    storedColumn: string;
   }) =>
-    `migration for module "${p.module}": adds unique index ${p.index} on existing table ${p.table} (${p.columns})${p.partial}. Rows already stored may violate it — a duplicate fails CREATE UNIQUE INDEX at boot, the migration rolls back, and later generations queue behind it. If the table can hold duplicates, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):\n` +
-    `    migration "dedupe-…" { sql before "UPDATE <schema>.<table> SET … WHERE …" }`,
+    `migration for module "${p.module}": adds unique index ${p.index} on existing table ${p.table} (${p.columns})${p.partial}. Rows already stored may violate it — a duplicate fails CREATE UNIQUE INDEX at boot, the migration rolls back, and later generations queue behind it. List the duplicates:\n` +
+    `    ${p.query}\n` +
+    `If there are any, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):\n` +
+    `    migration "dedupe-…" { sql before "UPDATE ${p.storedTable} SET ${p.storedColumn} = … WHERE …" }`,
   /** An enum CHECK on an existing table lost a member (deleted or renamed in
    *  the `enum`) and no migration step accounts for it.  The constraint lands
    *  NOT VALID, so the deploy would succeed, but rows still holding a removed
@@ -280,8 +311,18 @@ export const messages = {
     `migration for module "${p.module}" changes stored events so that the event log no longer reads:\n${p.changes}\n` +
     `Events in the log are never rewritten: a new field must be optional or have a default, and any other change takes a new event name, with the old event still declared and applied. ` +
     `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-stored-json": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes the fields of data stored as JSON, and rows already stored no longer fit:\n${p.changes}\n` +
+    `A migration block with a \`sql\` step naming the table answers it: complete and use the statement above, which is applied once with this migration. ` +
+    `Making a new field optional, or giving it a default, needs no statement. ` +
+    `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  "loom.migration-shared-table-rows": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes a shared table's subtypes, and rows already stored no longer fit:\n${p.changes}\n` +
+    `When no stored row matters, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
   /** A folded projection added to a context whose chain is already recorded:
    *  the events stored before this deployment never reach its fold. */
+  "loom.migration-projection-column-start": (p: { name: unknown; fields: unknown }) =>
+    `projection '${p.name}' already holds rows, so the new field(s) '${p.fields}' are filled with their start value: that is not what the rows would hold had they folded them from the beginning. To compute them from stored rows, select them in a \`migration\` block step \`${p.name} := from … select …\` before recording the migration.`,
   "loom.migration-projection-fill": (p: { name: unknown }) =>
     `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
     `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +
@@ -324,11 +365,13 @@ export const messages = {
     to: unknown;
     where: unknown;
   }) =>
-    `migration for module "${p.module}": the rename ${p.enumName}.${p.from} -> ${p.to} updates every column that stores the enum, but ${p.enumName} is also stored inside JSON the generated UPDATEs do not rewrite:\n${p.where}\nA stored '${p.from}' there still fails to load. Remap it with a \`sql\` step in the same migration block (for example \`UPDATE … SET data = jsonb_set(data, '{<path>}', '"${p.to}"') WHERE data #>> '{<path>}' = '${p.from}'\`), or upcast the old value where the event is read.`,
+    `migration for module "${p.module}": the rename ${p.enumName}.${p.from} -> ${p.to} updates every column that stores the enum, but ${p.enumName} is also stored inside JSON the generated UPDATEs do not rewrite:\n${p.where}\nA stored '${p.from}' there still fails to load. Remap it with a \`sql\` step in the same migration block (for example \`UPDATE … SET data = jsonb_set(data, '{<path>}', '"${p.to}"') WHERE data #>> '{<path>}' = '${p.from}'\`), or upcast the old value where the event is read. (This note stays after you do.)`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/query-checks.ts
   // ----------------------------------------------------------------------
+  "loom.seed-missing-field": (p: { aggregate: unknown; field: unknown }) =>
+    `seed '${p.aggregate}': the row names no '${p.field}', which '${p.aggregate}' requires. Add it, or give the field a default.`,
   "loom.seed-unknown-field": (p: { aggregate: unknown; name: unknown; suggestion?: unknown }) =>
     `seed '${p.aggregate}.${p.name}': '${p.aggregate}' has no field '${p.name}', so the seeder would drop it.` +
     didYouMean(p.suggestion),

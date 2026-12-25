@@ -5,7 +5,7 @@
         valueObject Geo { lat: decimal  lng: decimal }
         valueObject Address { street: string  geo: Geo }
         valueObject Stop { label: string  spot: Geo }
-        aggregate Venue has crud {
+        aggregate Venue is optimisticallyConcurrent, has crud {
           name: string
           address: Address
           stops: Stop[]
@@ -15,7 +15,6 @@
     api CatalogApi has routes(of: Sales)
     ui WebApp {
       framework: angular
-      api Sales: CatalogApi
       page VenueNew {
         route: "/"
         body: CreateForm { of: Venue, testid: "venues-new" }
@@ -34,7 +33,7 @@
       platform: web
       design: angularMaterial
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp
       port: 3005
     }
   }

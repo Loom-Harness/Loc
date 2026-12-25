@@ -19,9 +19,11 @@
 // paging / sorting / filtering) by `generated-feliz-build.yml`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const app = (table: string, state = "") => `
+const app = (table: string, state = "") =>
+  bindUiApis(`
 system Shop {
   subdomain S {
     context C has handlers {
@@ -32,19 +34,18 @@ system Shop {
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Listing {
       route: "/"
       state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1  q: string = "" ${state} }
-      body: QueryView { of: Shop.Product.all, data: rows => ${table} }
+      body: QueryView { of: ShopApi.Product.all, data: rows => ${table} }
     }
   }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain { term Product { plural: Products } }
-`;
+`);
 
 async function appFs(table: string, state = ""): Promise<string> {
   const files = await generateSystemFiles(app(table, state));
@@ -122,7 +123,7 @@ describe("feliz Table controls", () => {
     // Integer ceiling division — F# has no `Math.ceil` over an int quotient.
     expect(fs).toContain("+ 3 - 1) / 3)");
     // The count is bound once rather than recomputed per pager slot.
-    expect(fs).toContain("(let __tp = ");
+    expect(fs).toContain("(let totalPages = ");
     // The counter is one ICU chrome message through the F# runtime: this
     // fixture's `Column` headers are translatable text (the `columnHeader`
     // slot), so the app has i18n on and the pager binds rather than sprintf-ing.
@@ -130,14 +131,14 @@ describe("feliz Table controls", () => {
       'prop.text (I18n.tf "chrome.pageOf" "Page {page} of {pages}" [ "page", box (model.PageNum',
     );
     expect(fs).toContain("prop.disabled (model.PageNum <= 1)");
-    expect(fs).toContain("prop.disabled (model.PageNum >= __tp)");
+    expect(fs).toContain("prop.disabled (model.PageNum >= totalPages)");
   });
 
   it("filters over the DISPLAYED columns, case-insensitively", async () => {
     const fs = await appFs(`Table(${COLS}, rows: rows, filter: q)`);
     expect(fs).toContain(
-      'let __q = (model.Q).Trim().ToLower() in __q = "" || ' +
-        "([ string r.name; string r.qty ] |> List.exists (fun v -> v.ToLower().Contains(__q)))",
+      'let needle = (model.Q).Trim().ToLower() in needle = "" || ' +
+        "([ string r.name; string r.qty ] |> List.exists (fun v -> v.ToLower().Contains(needle)))",
     );
     expect(fs).toContain('prop.custom("data-testid", "table-filter")');
   });
@@ -179,7 +180,7 @@ describe("feliz Table controls", () => {
     // `totalPages: 3` is a literal here, so the pager reads it directly — the
     // sibling field only exists for a `paged:` QueryView.
     expect(fs).toContain("(max 1 (3))");
-    expect(fs).not.toContain("AllProductsTotalPages");
+    expect(fs).not.toContain("ProductsTotalPages");
   });
 });
 
@@ -202,15 +203,15 @@ const SCAFFOLD = `
 system Shop {
   subdomain S {
     context C has handlers {
-      aggregate Product has crud { name: string  qty: int }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  qty: int }
     }
   }
   api ShopApi has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { api Shop: ShopApi }
+  ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 
 language Domain { term Product { plural: Products } }
@@ -241,21 +242,21 @@ describe("feliz server-paged scaffold list", () => {
     const fs = await scaffoldFs();
     // The list field is also read by `View.idOptions` (FK selects) and by the
     // realtime refetch, so widening it to the envelope would break both.
-    expect(fs).toContain("AllProducts: Remote<Product list>");
+    expect(fs).toContain("Products: Remote<Product list>");
     // One `PageMeta` record rather than a Model field per member (M-T1.3
     // Defect B): every non-row member of the envelope travels together, so the
     // carrier can grow without another field and another Msg tuple slot.
-    expect(fs).toContain("AllProductsPageMeta: PageMeta");
-    expect(fs).toContain("| AllProductsLoaded of Result<Product list * PageMeta, string>");
+    expect(fs).toContain("ProductsPageMeta: PageMeta");
+    expect(fs).toContain("| ProductsLoaded of Result<Product list * PageMeta, string>");
     expect(fs).toContain(
-      "| AllProductsLoaded (Ok (data, meta)) -> { model with AllProducts = Loaded data; AllProductsPageMeta = meta }, Cmd.none",
+      "| ProductsLoaded (Ok (data, meta)) -> { model with Products = Loaded data; ProductsPageMeta = meta }, Cmd.none",
     );
     // The pager reads the sibling, not a member of the list binding.
-    expect(fs).toContain("(max 1 (model.AllProductsPageMeta.TotalPages))");
+    expect(fs).toContain("(max 1 (model.ProductsPageMeta.TotalPages))");
     // Seeded so the first render tells the truth about an empty list: 1 page,
     // 0 rows.  A `Total = 1` would render "1 result" beside no rows.
     expect(fs).toContain(
-      "AllProductsPageMeta = { Page = 1; PageSize = 0; Total = 0; TotalPages = 1 }",
+      "ProductsPageMeta = { Page = 1; PageSize = 0; Total = 0; TotalPages = 1 }",
     );
   });
 
@@ -263,12 +264,12 @@ describe("feliz server-paged scaffold list", () => {
     const fs = await scaffoldFs();
     // Bound before the Cmd is built, so what the pager renders and what the
     // server was asked for cannot disagree.
-    expect(fs).toContain("let __m =");
+    expect(fs).toContain("let model =");
     expect(fs).toContain(
-      "Cmd.OfAsync.perform (fun () -> Api.allProducts __m.PageNum 10 __m.SortKey __m.SortDir) () AllProductsLoaded",
+      "Cmd.OfAsync.perform (fun () -> Api.allProducts model.PageNum 10 model.SortKey model.SortDir) () ProductsLoaded",
     );
     expect(fs).toContain(
-      "AllProductsPageMeta = { Page = 1; PageSize = 0; Total = 0; TotalPages = 1 }",
+      "ProductsPageMeta = { Page = 1; PageSize = 0; Total = 0; TotalPages = 1 }",
     );
   });
 
@@ -279,11 +280,11 @@ describe("feliz server-paged scaffold list", () => {
     // sorts and the later ARRIVAL would win.  The direction arm is dispatched
     // last on every header branch, so the refetch rides it alone.
     expect(fs).toContain(
-      "| SetSortDir v -> let __m = { model with SortDir = v } in __m, Cmd.OfAsync.perform (fun () -> Api.allProducts __m.PageNum 10 __m.SortKey __m.SortDir) () AllProductsLoaded",
+      "| SetSortDir v -> let nextModel = { model with SortDir = v } in nextModel, Cmd.OfAsync.perform (fun () -> Api.allProducts nextModel.PageNum 10 nextModel.SortKey nextModel.SortDir) () ProductsLoaded",
     );
     expect(fs).toContain("| SetSortKey v -> { model with SortKey = v }, Cmd.none");
     expect(fs).toMatch(
-      /\| SetPageNum v -> let __m = \{ model with PageNum = [^}]+\} in __m, Cmd\.OfAsync\.perform/,
+      /\| SetPageNum v -> let nextModel = \{ model with PageNum = [^}]+\} in nextModel, Cmd\.OfAsync\.perform/,
     );
   });
 

@@ -3,13 +3,13 @@ system W {
   user { id: string  role: string }
   subdomain S { context C {
     enum Priority { Low, High }
-    aggregate Ticket is auditable {
+    aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
       subject: string
       priority: Priority
       create(subject: string, priority: Priority) requires true { }
     }
     policy { read Ticket requires true }
-    aggregate Tag {
+    aggregate Tag is optimisticallyConcurrent {
       label: string
       createdAt: datetime managed
       stamp onCreate { createdAt := now() }
@@ -46,6 +46,8 @@ system W {
         send CreateTag { label: label }
       }
     }
+    response TicketResponse { subject: string, priority: Priority, createdAt: datetime, updatedAt: datetime, createdBy: string, updatedBy: string, rowVersion: int }
+    response TagResponse { label: string, createdAt: datetime, rowVersion: int }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

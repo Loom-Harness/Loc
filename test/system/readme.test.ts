@@ -17,8 +17,8 @@ import { withPlurals } from "../_helpers/plurals.js";
 const BACKEND_ONLY = `
   system Ledger {
     subdomain Core {
-      context Accounting {
-        aggregate Entry has crud {
+      context Accounting has handlers {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           memo: string
           amount: int
 
@@ -42,8 +42,8 @@ const BACKEND_ONLY = `
 const BACKEND_AND_UI = `
   system Storefront {
     subdomain Core {
-      context Catalog {
-        aggregate Product has crud {
+      context Catalog has handlers {
+        aggregate Product is optimisticallyConcurrent, has crud {
           sku: string
         }
       }
@@ -51,14 +51,15 @@ const BACKEND_AND_UI = `
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     ui WebApp has scaffold(subdomains: [Core]) { }
+    api CoreApi has routes(of: Core)
     deployable api {
       platform: node, contexts: [Catalog],
-      dataSources: [catalogState], port: 3000, serves: none
+      dataSources: [catalogState], port: 3000, serves: CoreApi
 }
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     test e2e "create a product" against api {
-      let p = api.products.create({ sku: "WIDGET-1" })
-      let read = api.products.getById(p)
+      let p = CoreApi.createProduct(sku: "WIDGET-1")
+      let read = CoreApi.getProductById(id: p.id)
       expect(read.sku).toBe("WIDGET-1")
     }
   }
@@ -68,22 +69,23 @@ const BACKEND_AND_UI = `
 const TWO_BACKENDS = `
   system Split {
     subdomain Core {
-      context Orders { aggregate Order has crud { ref: string } }
-      context Billing { aggregate Invoice has crud { ref: string } }
+      context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { ref: string } }
+      context Billing has handlers { aggregate Invoice is optimisticallyConcurrent, has crud { ref: string } }
     }
+    api OrdersApi { route POST "/orders" send Orders.CreateOrder  route GET "/orders/{id}" send Orders.GetOrderById }
     storage ordersDb { type: postgres }
     storage billingDb { type: postgres }
     resource ordersState { for: Orders, kind: state, use: ordersDb }
     resource billingState { for: Billing, kind: state, use: billingDb }
     deployable ordersApi {
-      platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: none
+      platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: OrdersApi
 }
     deployable billingApi {
       platform: node, contexts: [Billing], dataSources: [billingState], port: 3100, serves: none
 }
     test e2e "create an order" against ordersApi {
-      let o = api.orders.create({ ref: "A-1" })
-      let read = api.orders.getById(o)
+      let o = OrdersApi.createOrder(ref: "A-1")
+      let read = OrdersApi.getOrderById(id: o.id)
       expect(read.ref).toBe("A-1")
     }
   }
@@ -93,7 +95,7 @@ const TWO_BACKENDS = `
 const DOTNET_BACKEND = `
   system Ledger {
     subdomain Core {
-      context Accounting { aggregate Entry has crud { memo: string } }
+      context Accounting has handlers { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }
     }
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
@@ -353,7 +355,7 @@ system Shop {
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage primary { type: postgres }
@@ -361,8 +363,8 @@ system Shop {
   api SalesApi has routes(of: Sales)
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [s] port: 4000 auth: required }
   test e2e "creates an order" against api {
-    let o = api.orders.create({ code: "A1" })
-    expect(api.orders.getById(o).code).toBe("A1")
+    let o = SalesApi.createOrder(code: "A1")
+    expect(SalesApi.getOrderById(id: o.id).code).toBe("A1")
   }
 }`;
 
@@ -443,8 +445,8 @@ describe("README.md — what the in-process suites need", () => {
     expect(md).toContain("npm test -- -t 'an entry keeps its memo'   # just one test");
     const dotnet = await readme(
       DOTNET_BACKEND.replace(
-        "context Accounting { aggregate Entry has crud { memo: string } }",
-        `context Accounting { aggregate Entry has crud { memo: string
+        "context Accounting has handlers { aggregate Entry is optimisticallyConcurrent, has crud { memo: string } }",
+        `context Accounting has handlers { aggregate Entry is optimisticallyConcurrent, has crud { memo: string
         test "an entry keeps its memo" { let e = Entry.create(memo: "rent")  expect(e.memo).toBe("rent") } } }`,
       ),
     );

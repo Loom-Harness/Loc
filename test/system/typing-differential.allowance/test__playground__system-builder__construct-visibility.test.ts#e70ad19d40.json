@@ -1,6 +1,0 @@
-{
-  "test/playground/system-builder/construct-visibility.test.ts#e70ad19d40 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge; re-keyed after the macro-name merge"},
-  "test/playground/system-builder/construct-visibility.test.ts#e70ad19d40 :: nobody-knows": {"n": 1, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components; re-keyed after the macro-name merge"},
-  "test/playground/system-builder/construct-visibility.test.ts#e70ad19d40 :: unknown{no-rule}": {"n": 2, "why": "the fixture's twelve `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either; re-keyed after the macro-name merge", "issue": "#6425"},
-  "test/playground/system-builder/construct-visibility.test.ts#e70ad19d40 :: unknown{unresolved-name}": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components; re-keyed after the macro-name merge"}
-}

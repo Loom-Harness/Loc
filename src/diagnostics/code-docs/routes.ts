@@ -5,6 +5,8 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.route-operation-duplicate":
+    "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
   "loom.route-tenant-param-reserved": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.route-send-record":
     "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",

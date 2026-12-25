@@ -1,26 +1,28 @@
 # 15. UI: pages & structure
 
-The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, an optional explicit `menu`, page-grouping `area`s, and the `has scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
+The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
-> **Grammar:** `Ui`, `UiMember`, `UiApiParam`, `UiChannelParam`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `PageMenuMeta`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `MenuBlock`, `MenuSection`, `MenuLink`, `Layout`, `LayoutSlot` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 The page metamodel is **framework-neutral**: one `ui { … }` source lowers onto **six** frontends — React (`react`), Vue 3 (`vue`), SvelteKit (`svelte`), Angular (`angular`), Feliz F#/Fable/Elmish (`feliz`) and Flutter/Dart+Riverpod (`flutter`) — plus the server-rendered `phoenixLiveView` framework hosted by a `platform: elixir` deployable. You switch target by the bound deployable's `platform:` (or the ui's `framework:`). Every `frontend` tab below is **real generated output** from the same `.ddd` — only the host framework's idiom differs.
 
 ## `ui` block & deployable binding
 
-A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`). A frontend deployable mounts it via `ui: <Name>`; the binding passes per-api handles (`ui: WebApp { Sales: api }`). `loom.ui-binding-unmountable-platform` rejects a `ui:`/`hosts:` binding on a platform that mounts no UI.
+A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`). A frontend deployable mounts it via `ui: <Name>` and binds each api the ui names to the backend that serves it (`ui: WebApp { SalesApi: api }`). `loom.ui-binding-unmountable-platform` rejects a `ui:`/`hosts:` binding on a platform that mounts no UI.
 
-`UiMember`s are: `api <name>: <Contract>` (a local handle on a system `api` that page data bindings resolve against — `Sales.Order.byId(id)`), `channel <name>: <Context>.<Channel>` + `on <name>.<Event>(e) { … }` (live events, below), `function <n>(…): T extern from "…"` (a typed pure helper implemented by a hand-written module — see [21. Externs](21-externs.md)), plus `page`, `component`, `store`, `area`, `frame:` and `subframe:`.
+A ui declares no api: a page names the system's api where it calls it (`SalesApi.getOrderById(id: id)`). `api Sales: SalesApi` inside a ui is `loom.removed-ui-api-param`. The binding is checked both ways: an api the ui names and the deployable does not bind is `loom.ui-binding-missing`, whose message is the clause to write; a bound api the ui never names is `loom.ui-binding-unused`. A ui that names no api is mounted with the bare `ui: WebApp`.
+
+`UiMember`s are: `on <Context>.<Event>(e) { … }` (live events, below), `function <n>(…): T extern from "…"` (a typed pure helper implemented by a hand-written module — see [21. Externs](21-externs.md)), plus `page`, `component`, `store`, `area`, `frame:` and `subframe:`.
 
 Every frontend deployable **must** name a ui — its absence is a hard error (`loom.web-deployable-missing-ui` and the `feliz`/`flutter` siblings); a frontend deployable without a ui is a host with no mount point. The deployable side of the binding (`platform:`, `targets:`, `auth:`, `design:`) belongs to [2. Systems & topology](02-systems-and-topology.md), which also owns the system-level `theme { … }` block.
 
-A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding the ui's api handles to several different backends is `loom.ui-multi-backend-unsupported`.
+A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
 
 ```ddd
 system Frontends {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation confirm() { }
@@ -32,7 +34,6 @@ system Frontends {
   api SalesApi has routes(of: Sales)
 
   ui WebApp has scaffold(aggregates: [Order]) {
-    api Sales: SalesApi
     page Home { route: "/" title: "Action showcase" body: Heading { "Action showcase", level: 1 } }
   }
 
@@ -50,13 +51,13 @@ system Frontends {
   deployable webApp {
     platform: web design: mantine       // ← swap for vue | svelte | angular | feliz | flutter
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp
     port: 3001
   }
 }
 ```
 
-The `framework:` key on the ui block sets its framework independently of the host (`ui Ops { framework: vue }` on a `platform: web` host) — the four static-bundle frameworks (react/vue/svelte/angular) all run on any static-bundle host, and a `platform: elixir` deployable hosts `phoenixLiveView` *plus* all four static bundles under `/app`. `feliz` and `flutter` host only themselves (their builds are `dotnet fable`+vite and the Flutter SDK, not the shared vite pipeline). `loom.ui-framework-unhostable` rejects a host/ui contradiction.
+The `framework:` key on the ui block sets its framework independently of the host (`ui Ops { framework: vue }` on a `platform: web` host) — the four static-bundle frameworks (react/vue/svelte/angular) all run on any static-bundle host, and a `platform: elixir` deployable hosts `phoenixLiveView` *plus* all four static bundles under `/app`. `feliz` and `flutter` host only themselves (their builds are `dotnet fable`+vite and the Flutter SDK, not the shared vite pipeline). `loom.ui-framework-unhostable` rejects a host/ui contradiction. Two deployables may mount one ui only if both render it in the same framework (`loom.ui-several-frameworks`); for a second framework, declare a second ui and share file-level components.
 
 ## `page` — route, title, body
 
@@ -108,6 +109,10 @@ Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-
 A `component` is a typed function from parameters (and optional local `state` / `derived` / `action` declarations) to a `body:` expression. It never declares a route. Parameters may be primitives, **aggregate instances** (`order: Order` — `order.confirm` resolves to the operation and the walker hoists the matching mutation hook), `slot` markers (caller-supplied children, walked in the *caller's* scope) or `action` / `action(T)` markers (caller-supplied behaviour). Components live `ui`-scoped or top-level (a `.ddd` can be a pure component library).
 
 A call names only the component's own parameters: `OrderActions { ordr: o }` is `loom.component-unknown-arg`.
+
+A `slot?` parameter declares an optional slot: its props field is optional, and a call may leave it out.
+
+A `component` may not take the name of a walker primitive (`Alert`, `Card`, `Table`, …): the page would render the primitive and never your component (`loom.component-shadows-stdlib`). A `valueObject`, `enum` or `domainService` may.
 
 ```ddd
 component OrderActions(order: Order) {
@@ -202,7 +207,9 @@ export class OrderActions {
 ```
 ::: end
 
-A `Slot {}` in the body renders the children the caller passed; the caller supplies them positionally (`Panel { "Basket", Stack { … } }`). `Slot {}` outside a component is rejected by `loom.slot-outside-component` (a page has no caller), and the `slot` / `action` param markers are valid only on a component parameter list (`loom.slot-out-of-position`, `loom.action-out-of-position`). A call site whose argument doesn't match the declared param type raises `loom.component-prop-type`.
+A `Slot {}` in the body renders the children the caller passed; the caller supplies them positionally (`Panel { "Basket", Stack { … } }`). `Slot {}` outside a component is rejected by `loom.slot-outside-component` (a page has no caller), and the `slot` / `action` param markers are valid only on a component parameter list (`loom.slot-out-of-position`, `loom.action-out-of-position`). A call site whose argument doesn't match the declared param type raises `loom.component-prop-type`. A slot value is opaque: reading a member of it (`s.title` on `s: slot`) is `loom.slot-member-access`.
+
+An `extern` component takes no children on Angular: Loom does not know its selector, so the children are dropped with the warning `loom.component-children-unsupported`.
 
 ```ddd
 component Panel(title: string) {
@@ -225,7 +232,7 @@ export default function Panel({ title, children }: PanelProps) {
 
 A component with no `body:` (and no `extern from "…"`) is rejected by `loom.component-missing-body`; `extern from "path"` declares a hand-written component the generator references (emitting a `<Name>.props.ts` typed-props interface) but does not itself emit — declaring both is `loom.extern-component-has-body`.
 
-> **Honest gaps — components that a target defers.** Angular and Feliz each **defer** component shapes their emitters can't render, and `loom.user-component-deferred-target` names the exact shape rather than letting the component vanish: on Angular, a body whose api read takes an `@Input()` as an argument (the hoisted read runs in the constructor, before Angular sets inputs); on Feliz, a body that needs a route id, reads a `store`, or issues a `<Agg>.byId(…)` read (whose fetch a *page* fires on route entry). Flutter drops a component carrying an async effect (`loom.flutter-async-effect-unsupported`). Phoenix/HEEx has no gap here: a component that renders a form, `QueryView`, `Table`, `FileUpload` or `Chart` needs the host page's LiveView process (assigns, uploads, `handle_event` clauses), so the walker inlines it into each caller — its params are the caller's argument expressions, its `Slot()` the call's children — and the bindings register on the host LiveView. Two instances on one page register identical bindings once and share the host assigns, so give them reads that do not depend on a differing param (two same-named reads on one page already collide the same way).
+> **Honest gaps — components that a target defers.** Angular and Feliz each **defer** component shapes their emitters can't render, and `loom.user-component-deferred-target` names the exact shape rather than letting the component vanish: on Angular, a body whose api read takes an `@Input()` as an argument (the hoisted read runs in the constructor, before Angular sets inputs); on Feliz, a body that needs a route id, reads a `store`, or issues a `<Agg>.byId(…)` read (whose fetch a *page* fires on route entry). Flutter drops a component carrying an async effect (`loom.flutter-async-effect-unsupported`). A Flutter component may issue reads, but it may not read the route `id`, a `store` or `currentUser`, or combine `state` with a read (`loom.user-component-deferred-target`); host that on the page and pass the value in. Phoenix/HEEx has no gap here: a component that renders a form, `QueryView`, `Table`, `FileUpload` or `Chart` needs the host page's LiveView process (assigns, uploads, `handle_event` clauses), so the walker inlines it into each caller — its params are the caller's argument expressions, its `Slot()` the call's children — and the bindings register on the host LiveView. Two instances on one page register identical bindings once and share the host assigns, so give them reads that do not depend on a differing param (two same-named reads on one page already collide the same way).
 
 ## `state` / `derived` / `action`
 
@@ -278,6 +285,8 @@ export default function Counter() {
 
 `action name(params) { stmts }` names a handler so it can be referenced by identity instead of an inline lambda — positionally distinct from the `action(T)` param type and the `Action {}` render primitive (`loom.action-out-of-position` guards the slot). `+=` / `-=` are **type-driven**: arithmetic on a scalar target, append/remove on a collection target (`tags += newTag` → `[...tags, newTag]`). Nested writes (`draft.zip := v`) rebuild immutably on React, mutate in place on Vue/Svelte.
 
+`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`.
+
 **What a ui body may hold.** A page, component or store body is checked against one vocabulary before any frontend sees it:
 
 | Code | Rejects (on every frontend) |
@@ -293,14 +302,14 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 
 ### Effect markers and `match await`
 
-A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <api>.<Agg>.<op>(…) { … }`, discriminating the operation's result union.
+A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, discriminating the operation's result union. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {
-    match await Sales.Order.confirm() {
+    match await SalesApi.confirmOrder(id: id) {
       Order o    => { message := o.code }
       Rejected r => { message := r.reason }
     }
@@ -310,22 +319,24 @@ page OrderDetail {
 ```
 
 ```tsx
-// src/pages/order_detail.tsx — the marker lowers to await + a tagged-union switch
-const orderConfirm = useConfirmOrder(id ?? "");
-const confirm = async () => {
+// src/pages/order-detail.tsx — the marker lowers to await + a tagged-union switch
+const confirmOrder = useConfirmOrder(id ?? "");
+const confirm = async () => { {
   let result: ConfirmOrderResponse;
   try {
-    result = await orderConfirm.mutateAsync({});
+    result = await confirmOrder.mutateAsync({});
   } catch (e) {
     if (e instanceof ApiError) {
       result = { ...(e.body as Record<string, unknown>), type: "Rejected" } as ConfirmOrderResponse;
-    } else { throw e; }
+    } else {
+      throw e;
+    }
   }
   switch (result.type) {
-    case "Order":    { const o = result; setMessage(o.code); break; }
+    case "Order": { const o = result; setMessage(o.code); break; }
     case "Rejected": { const r = result; setMessage(r.reason); break; }
   }
-};
+} };
 ```
 
 The gates around this shape:
@@ -374,7 +385,7 @@ class CartNotifier extends Notifier<CartState> {
   @override
   CartState build() {
     ref.listenSelf((_, next) => _persist(next));
-    final blob = LoomStorePersist.read(_persistKey);
+    final blob = StorePersist.read(_persistKey);
     return CartState(lines: _loadLines(blob), count: _loadCount(blob));
   }
   static const String _persistKey = 'shop.store.Cart';
@@ -417,7 +428,7 @@ The store gates:
 page OrderConsole {
   route: "/console/:id"
   body: QueryView {
-    of: Sales.Order.byId(id),
+    of: SalesApi.getOrderById(id: id),
     single: true,
     loading: Loader {},
     empty: Empty { "Order not found" },
@@ -428,25 +439,27 @@ page OrderConsole {
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/order_console.tsx
+// src/pages/order-console.tsx (React, shadcn)
 export default function OrderConsole() {
   const { id } = useParams<{ id: string }>();
-  const orderById = useOrderById(id);
+  const order = useOrderById(id);
   return (
     <>
-      { orderById.isLoading && ( <Loader /> ) }
-      { orderById.isError && ( null ) }
-      { !orderById.isLoading && !orderById.isError && !orderById.data && (
-        <Center mih={200}><Text c="dimmed">Order not found</Text></Center>
+      { order.isLoading && (
+        <Loader2 className="h-4 w-4 animate-spin" role="status" aria-label={t("chrome.loading", "Loading")} />
       ) }
-      { orderById.data && ( <OrderActions order={orderById.data} /> ) }
+      { order.isError && ( null ) }
+      { !order.isLoading && !order.isError && !order.data && (
+        <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("Web.page.OrderConsole.empty.r9m7fu", "Order not found")}</p></div>
+      ) }
+      { order.data && ( <OrderActions order={order.data} /> ) }
     </>
   );
 }
 ```
 == angular
 ```ts
-// src/app/pages/order-console.component.ts — a WALKED component mounts by its own selector
+// src/app/pages/order-console.component.ts (the read is spelled SalesApi.Order.byId(id) here) — a WALKED component mounts by its own selector
 @Component({ imports: [MatProgressSpinnerModule, OrderActions], template: `
   <div>
     @if (orderById.isLoading()) { <mat-progress-spinner mode="indeterminate" diameter="32"></mat-progress-spinner> }
@@ -466,11 +479,17 @@ export class OrderConsoleComponent {
 ```
 ::: end
 
+**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`). `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder, onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
+
+On the React, Vue and Svelte targets reads are cached with TanStack Query: a result goes stale after 5 s, and a failed read is retried once. A form or button submit that never reaches the server shows "Could not reach the server. Try again."
+
 **Projection reads.** A page may read a `projection` ([10. Repositories & queries](10-repositories-and-queries.md) § `projection`) only when it is an **unkeyed query-time** projection — a whole-table singleton or a `group by` list. A keyed or folded projection has no frontend client, so reading one raises `loom.ui-projection-read-unsupported#not-ui-consumable`; hosting a projection-reading ui on a frontend that generates no projection client raises `#frontend-has-no-client`.
 
 ## Live events — `on <Context>.<Event>`
 
-A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`.
+A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`. An event with a `sensitive(…)` field cannot be listened to (`loom.ui-listener-tagged-field`): a push is no audited read, so leave the field out of the event and `refetch` the row.
+
+`on <Name>.updated(k)` listens to a folded projection or a workflow with state instead: it runs when a row has finished folding, or an instance has moved, with `k` bound to its key ([channels.md](../channels.md) → "Completion notices"). The target finishes a key: a folded projection or a workflow with state (`loom.ui-listener-not-read-model`).
 
 ```ddd
 context Orders {
@@ -478,7 +497,6 @@ context Orders {
   channel Lifecycle { carries: OrderConfirmed  delivery: broadcast  retention: ephemeral }
 }
 ui WebApp {
-  api Sales: SalesApi
   on Orders.OrderConfirmed(e) { toast(`Order {e.order} confirmed`) }
 }
 ```
@@ -537,6 +555,7 @@ ui WebApp {
 | `loom.link-arg-type` | an argument does not fit the parameter's declared type |
 | `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
 | `loom.link-no-route` | the page has no `route:` |
+| `loom.link-path-string` | a `to:` written as a path of the app (`"/orders"`) in a ui on the reference pair; an in-page `#anchor` or an absolute URL is allowed |
 | `loom.link-position` | a page link written anywhere but a link target |
 
 A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.
@@ -588,6 +607,10 @@ function AppShellLayout() {
   </div>
 </nav>
 ```
+
+A ui built by `scaffold(…)` or `pages(of: …)` gets its frame from the macro: a menu of its pages, and a banner with the brand, the tenant and locale switches and sign-out ([Scaffold macros](../scaffold-macros.md#the-scaffolded-frame)). A `frame:` you write replaces it whole.
+
+A `NavLink` is the current one on its page and on the pages below its route, except where another link of the same `Nav` lies below it: beside `/workflows/ship`, a link to `/workflows` is current on `/workflows` alone. A `NavSection` whose links are all gated renders its heading only while one of those gates passes.
 
 ### Hand-written frames
 
@@ -700,8 +723,8 @@ between them. It reads two routes of the api, each named as
 
 | Argument | Route | Gives |
 |---|---|---|
-| `mine:` | the caller's own memberships, each row `{ org, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your orgs" |
-| `others:` | a paged registry search with a query parameter (the tenancy block writes `SearchOrgs`; `has routes` mounts it at `GET /orgs/search`) | "Support access" |
+| `mine:` | the caller's own memberships, each row `{ tenant, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your tenants" |
+| `others:` | a paged registry search with a query parameter (the tenancy block writes `SearchOrgs`; `has routes` mounts it at `GET /tenants/search`) | "Support access" |
 
 ```ddd
 api PeopleApi has routes(of: Core)
@@ -720,7 +743,7 @@ ui Web {
 ```ts
 // react: src/lib/tenant.ts — added to every request of the tab's api client
 return {
-  "x-org-context": current.tenant,
+  "x-tenant-context": current.tenant,
   ...(current.reason ? { "x-access-reason": current.reason } : {}),
 };
 ```
@@ -734,14 +757,16 @@ and nothing to support sees nothing. A tenant is named by the registry's
 `display`, else `name`.
 
 The deployable behind the ui needs `tenant: user.<claim>` or `tenant: header`;
-a `path` source is refused (`loom.ui-org-switch-path-tenant`). A switcher whose
-argument names the wrong route is `loom.ui-org-switch-source`, and two that
-disagree are `loom.ui-org-switch-conflict`.
+a `path` source is refused (`loom.ui-tenant-switch-path-tenant`). A switcher whose
+argument names the wrong route is `loom.ui-tenant-switch-source`, and two that
+disagree are `loom.ui-tenant-switch-conflict`.
+
+The live-event stream (`/realtime/events`) carries no choice from the switcher. On node the server closes a stream after 15 minutes; the browser reconnects, which checks the token and the tenant membership again.
 
 **Links.** A link sends no header, so a link to a link-only route (one that
 answers a raw body or a redirect) carries the tab's tenant as the `tenant`
 query parameter, and the node backend reads it on those routes in place of
-`x-org-context`. Membership still decides entry; a tenant entered without one
+`x-tenant-context`. Membership still decides entry; a tenant entered without one
 needs a reason, which a link cannot send, so the request answers 400. Every
 other route ignores the parameter. A route may not bind its own `tenant` query
 parameter (`loom.route-tenant-param-reserved`), and a frozen backend refuses the
@@ -757,49 +782,48 @@ Anchor { "Export", href: SalesApi.exportOrders(since: d) }
 
 ## `has scaffold(...)`
 
-`ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
+`ui Web has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis a ui calls. `pages(of:)` takes apis and gives every aggregate they route an `area` with List, New and Detail pages; `home` adds the landing page at `/`; both write the ui's `frame:`. The bodies are **walker-stdlib bodies identical to hand-written ones**, so `unfold` ejects real `.ddd`. An unknown or mistyped argument is a `loom.macro-arg-*` error.
+
+```ddd
+ui Web has pages(of: [SalesApi]), home { framework: react }
+```
 
 | Page | Body |
 |---|---|
-| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New") · `QueryView { of: api.<Agg>.all }` → `Table`, one `Column` per non-collection scalar field. |
-| `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { of: <Agg> } }` — one input per writable field, client-side validation. |
-| `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: api.<Agg>.byId(id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
+| List | Breadcrumbs · Toolbar (heading + "New") · `QueryView { of: SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …) }` → `Table`, one `Column` per non-collection scalar field. |
+| New | Breadcrumbs · heading · `Card { CreateForm { SalesApi.createOrder } }` — one input per writable field, client-side validation. |
+| Detail | Breadcrumbs · heading · `QueryView { of: SalesApi.getOrderById(id: id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
 
-So `scaffold(aggregates: [Order])` alone produces `OrderList`, `OrderNew`, `OrderDetail` — the same output as writing each `page` by hand. The List page (React, Mantine pack):
+`has scaffold(subdomains:, contexts:, aggregates:, workflows:, api:)` picks the same pages by domain declaration instead of by api; on React with the shadcn pack it must name the api it reads through (`loom.scaffold-api-required`), and it fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`, so `unfold` drills in one level at a time. The List page (React, shadcn), with no `language` block declaring a plural:
 
 ```tsx
-// src/pages/orders/list.tsx (excerpt) — synthesised by the scaffold macro
+// src/pages/order/list.tsx (excerpt) — synthesised by the scaffold macro
 export default function OrderList() {
   const navigate = useNavigate();
-  const orderAll = useAllOrders();
+  // sortKey / sortDir / pageNum state …
+  const order = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
-    <Stack data-testid="orders-list">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">Home</Anchor>
-        <Text>Orders</Text>
-      </Breadcrumbs>
-      <Group justify="space-between">
-        <Title order={2}>Orders</Title>
-        <Button onClick={() => navigate("/orders/new")} data-testid="orders-list-create">New order</Button>
-      </Group>
+    <div className="flex flex-col gap-4" data-testid="order-list">
+      {/* Breadcrumbs */}
+      <div className="flex flex-row items-center justify-between gap-4" role="toolbar" aria-label={t("chrome.toolbarActions", "Actions")}>
+        <h2 className="text-2xl font-semibold tracking-tight">{t("Ordering.Order.name.other", "Order")}</h2>
+        <Button onClick={() => navigate("/order/new")} data-testid="order-list-create">{t("Web.page.List.button.i38a1x", "New order")}</Button>
+      </div>
       {/* QueryView arms: Skeleton / Alert / Empty / Table … */}
-      { orderAll.data && orderAll.data.length > 0 && (
-        <Table striped highlightOnHover stickyHeader>
-          <Table.Thead><Table.Tr>
-            <Table.Th>ID</Table.Th><Table.Th>Customer Id</Table.Th><Table.Th>Status</Table.Th>
-          </Table.Tr></Table.Thead>
-          <Table.Tbody>
-            { orderAll.data.map((row) => (
-              <Table.Tr key={row.id} data-testid={"orders-row-" + row.id}>
-                <Table.Td><RouterLink to={`/orders/${row.id}`}><IdValue id={row.id} /></RouterLink></Table.Td>
-                <Table.Td><Text>{row.customerId}</Text></Table.Td>
-                <Table.Td><Text>{row.status}</Text></Table.Td>
-              </Table.Tr>
+      { order.data && order.data.items.length > 0 && (
+        <Table>
+          {/* sortable header, one column per field */}
+          <TableBody>
+            { order.data.items.map((row) => (
+              <TableRow key={ row.id } data-testid={ ("order-row-" + row.id) }>
+                <TableCell><RouterLink to={`/order/${ row.id }`}><IdValue id={ row.id } /></RouterLink></TableCell>
+                <TableCell><p className="text-sm leading-relaxed">{row.code}</p></TableCell>
+              </TableRow>
             )) }
-          </Table.Tbody>
+          </TableBody>
         </Table>
       ) }
-    </Stack>
+    </div>
   );
 }
 ```
@@ -817,11 +841,11 @@ template: `
       <h2>Orders</h2>
       <button mat-button (click)='router.navigateByUrl("/orders/new")' data-testid="orders-list-create">New order</button>
     </div>
-    @if ((orderAll.data() ?? []).length > 0) {
+    @if ((orders.data() ?? []).length > 0) {
       <table class="app-table app-table-striped">
         <thead><tr><th>ID</th><th>Customer Id</th><th>Status</th></tr></thead>
         <tbody>
-          @for (row of (orderAll.data() ?? []); track row.id) {
+          @for (row of (orders.data() ?? []); track row.id) {
             <tr [attr.data-testid]='("orders-row-" + row.id)'>
               <td><a [routerLink]='"/orders/" + row.id'>{{ shortId(row.id) }}</a></td>
               <td>{{ row.customerId }}</td><td>{{ row.status }}</td>
@@ -833,6 +857,8 @@ template: `
   </div>`,
 ```
 ::: end
+
+A scaffolded `WorkflowForm` shows a payload-typed `create` parameter as a nested field group (`dest.street`, `dest.city`).
 
 Pairing the ui-side `scaffold` with a context-side `dashboard` grows the `Home` page a row of `Stat` tiles bound to that context's singleton dashboard projection (a row count plus a sum per numeric/money field, aggregated in SQL) — both halves derive the projection name from one place, so a tile can't bind a projection the other didn't emit.
 

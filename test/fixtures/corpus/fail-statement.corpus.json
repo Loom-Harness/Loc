@@ -1,21 +1,13 @@
 {
   "title": "`fail <Error>` stops a handler or workflow body and rolls it back",
   "doc": "workflow",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "apiCaller": {
-    "unattributed": ["api.move.run (no such aggregate)"]
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 1,
-      "why": "`let r = send …`: the typing pass has no rule for a send expression",
-      "issue": "#6742"
-    },
-    "nobody-knows": {
-      "n": 1,
-      "why": "the reference to the name bound by `let r = send …`, which the pass leaves unknown",
-      "issue": "#6742"
-    }
-  }
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }

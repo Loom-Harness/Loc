@@ -268,120 +268,13 @@
     },
     {
       "seq": 17,
-      "method": "GET",
-      "path": "/api/employees/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Ada",
-              "before": null,
-              "field": "name"
-            },
-            {
-              "after": 2,
-              "before": null,
-              "field": "grade"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "promote",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 5,
-              "before": 2,
-              "field": "grade"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "addReview",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "update",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": "agent"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "Ada L",
-              "before": "Ada",
-              "field": "name"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 18,
       "method": "DELETE",
       "path": "/api/employees/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 18,
       "method": "GET",
       "path": "/api/employees/{id}",
       "status": 404,
@@ -398,7 +291,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 19,
       "method": "GET",
       "path": "/api/employees",
       "status": 200,
@@ -411,7 +304,30 @@
       }
     },
     {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 21,
+      "method": "GET",
+      "path": "/api/employees/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/employees",
       "status": 405,
@@ -425,7 +341,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -439,7 +355,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "POST",
       "path": "/api/employees",
       "status": 400,
@@ -453,7 +369,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -464,7 +380,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 422,
@@ -485,28 +401,12 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/employees",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 27,
-      "method": "GET",
-      "path": "/api/employees/{id}",
-      "status": 200,
-      "body": {
-        "badge": null,
-        "grade": 1,
-        "id": "<volatile:key>",
-        "name": "Ladder",
-        "nationalId": null,
-        "reviews": [],
-        "rowVersion": 1,
-        "salary": null
       }
     },
     {
@@ -528,25 +428,17 @@
     {
       "seq": 29,
       "method": "GET",
-      "path": "/api/employees",
+      "path": "/api/employees/{id}",
       "status": 200,
       "body": {
-        "items": [
-          {
-            "badge": null,
-            "grade": 1,
-            "id": "<volatile:key>",
-            "name": "Ladder",
-            "nationalId": null,
-            "reviews": [],
-            "rowVersion": 1,
-            "salary": null
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
+        "badge": null,
+        "grade": 1,
+        "id": "<volatile:key>",
+        "name": "Ladder",
+        "nationalId": null,
+        "reviews": [],
+        "rowVersion": 1,
+        "salary": null
       }
     },
     {
@@ -558,6 +450,16 @@
         "items": [
           {
             "badge": null,
+            "grade": 2,
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "nationalId": null,
+            "reviews": [],
+            "rowVersion": 1,
+            "salary": null
+          },
+          {
+            "badge": null,
             "grade": 1,
             "id": "<volatile:key>",
             "name": "Ladder",
@@ -569,22 +471,42 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
       "seq": 31,
-      "method": "POST",
-      "path": "/api/employees/{id}/update",
-      "status": 403,
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 200,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/employees/{id}/update",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "items": [
+          {
+            "badge": null,
+            "grade": 2,
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "nationalId": null,
+            "reviews": [],
+            "rowVersion": 1,
+            "salary": null
+          },
+          {
+            "badge": null,
+            "grade": 1,
+            "id": "<volatile:key>",
+            "name": "Ladder",
+            "nationalId": null,
+            "reviews": [],
+            "rowVersion": 1,
+            "salary": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
       }
     },
     {
@@ -605,8 +527,15 @@
       "seq": 33,
       "method": "POST",
       "path": "/api/employees/{id}/update",
-      "status": 204,
-      "body": ""
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 34,
@@ -617,17 +546,10 @@
     },
     {
       "seq": 35,
-      "method": "GET",
-      "path": "/api/employees/by_national_id?nid=NID-L",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/employees/by_national_id",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 36,
@@ -646,12 +568,12 @@
     {
       "seq": 37,
       "method": "GET",
-      "path": "/api/ranking?grade=1",
+      "path": "/api/employees/by_national_id?nid=NID-L",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/ranking",
+        "instance": "/api/employees/by_national_id",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -666,6 +588,48 @@
         "code": "problem.forbidden",
         "detail": "Forbidden",
         "instance": "/api/ranking",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/ranking?grade=1",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ranking",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/employees/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/employees/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/history",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"

@@ -141,7 +141,7 @@ describe("node/Hono folded-projection body — every statement kind is emitted o
 
   it("a collection `-=` drops the matching element", async () => {
     const body = await foldBody(sys('skus -= "x"', "skus: string[]"));
-    expect(body).toContain('state.skus = (state.skus ?? []).filter((__e) => __e !== "x");');
+    expect(body).toContain('state.skus = (state.skus ?? []).filter((item) => item !== "x");');
   });
 
   it("a resource verb in a fold is an ERROR, not a silent drop", async () => {

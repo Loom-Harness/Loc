@@ -7,7 +7,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { detectDataAccess } from "../data-access.js";
+import { detectDataAccess, noteAccessErrorType } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -17,7 +17,6 @@ import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   boolNamed,
   lambdaArg,
@@ -28,16 +27,16 @@ import {
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
+  emitArgument,
   emitExpr,
   emitStmt,
   enterScope,
   extendLambdaParams,
+  handlerLocal,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
-  recordStoreUse,
   STANDARD_AGG_OPS,
-  storeActionLocalUseSite,
   styleAttr,
   testidAttr,
   tryRenderNavigateCall,
@@ -114,7 +113,6 @@ export function emitButton(
   ctx: WalkContext,
   depth: number,
 ): string {
-  void depth;
   // `onClick:` lambda named arg wires the button to
   // a multi-statement event handler.  Takes priority over `to:` if
   // both are written.
@@ -145,22 +143,10 @@ export function emitButton(
   const navigateTo = navArgValue(call, "to", ctx);
   if (onClickHandler !== undefined) {
     // Bound by the target.
-  } else if (onClickAction?.storeName) {
-    // A bare STORE action as the handler (`onClick: Cart.clear`) — record the
-    // store use (so the shell binds the store-action local) and reference that
-    // local, exactly as a store-action call from a body does.  Without this the
-    // handler was silently dropped on every frontend (the ref matched neither
-    // `actionRefArg`'s page-action path nor `to:`/lambda).
-    recordStoreUse(ctx, onClickAction.storeName, onClickAction.actionName);
-    const local = storeActionLocalUseSite(ctx, onClickAction.storeName, onClickAction.actionName);
-    onClickHandler = ctx.target.renderEventHandler
-      ? ctx.target.renderEventHandler([`${local}();`], undefined)
-      : local;
   } else if (onClickAction) {
-    ctx.usedActions?.add(onClickAction.actionName);
-    const handler = actionHandlerName(onClickAction.actionName, ctx.target);
+    const handler = handlerLocal(onClickAction, ctx);
     // `onClick: ship(row.id)` hands the action the arguments the control stands beside.
-    const supplied = onClickAction.callArgs?.map((a) => emitExpr(a, ctx)).join(", ");
+    const supplied = onClickAction.callArgs?.map((a) => emitArgument(a, ctx)).join(", ");
     onClickHandler = ctx.target.renderEventHandler
       ? ctx.target.renderEventHandler([`${handler}(${supplied ?? ""});`], undefined)
       : supplied !== undefined
@@ -212,7 +198,7 @@ export function emitButton(
   if (!resolvedIconSvg && icon) {
     resolvedIconSvg = lookupBuiltinIcon(icon);
   }
-  return renderPrimitive(ctx, "primitive-button", {
+  const button = renderPrimitive(ctx, "primitive-button", {
     label: localizedText(call, ctx, "button", '"Button"'),
     toAttr: navigateTo ? navAttrFragment(navigateTo, ctx, "to") : "",
     hasText: positionalArgs(call).length > 0,
@@ -239,6 +225,20 @@ export function emitButton(
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });
+  const gate = createLinkGate(call, ctx);
+  return gate === null ? button : ctx.target.renderConditionalChild(gate, button, "null", depth);
+}
+
+/** The client gate of a list page's "New <agg>" link: a caller the create's
+ *  `requires` refuses is not offered the form.  The link is known by the testid
+ *  the scaffold gives it, so an unfolded page keeps the behaviour. */
+function createLinkGate(call: ExprIR & { kind: "call" }, ctx: WalkContext): string | null {
+  const testid = stringNamed(call, "testid");
+  if (!testid) return null;
+  const agg = [...ctx.aggregatesByName.values()].find(
+    (a) => testid === `${routeSegmentFor(a.name)}-list-create`,
+  );
+  return agg ? opRequiresClientGate({ clientGates: agg.createGates }, ctx) : null;
 }
 
 /** `Action(<instance>.<operation>, then?: <effect>)` — a button bound
@@ -640,7 +640,7 @@ export function emitQueryView(
     return giveUpNotice(ctx.target, "loom.page-primitive-target-gap", text);
   }
   // Render the query expression; this triggers `detectDataAccess`
-  // so the page-shell registers the matching `useAll<X>()` (or
+  // so the page-shell registers the matching `use<X>List()` (or
   // similar) hook decl + import, and we get the local var name
   // back via emitExpr's hook-detection path.
   const queryExpr = emitExpr(ofArg, ctx);
@@ -651,6 +651,9 @@ export function emitQueryView(
 
   const loading = namedArgValue(call, "loading");
   const error = namedArgValue(call, "error");
+  // What a refused read (403) shows in place of `error:`.  Only the live
+  // targets render it (`arm:forbidden@QueryView`).
+  const forbidden = namedArgValue(call, "forbidden");
   const empty = namedArgValue(call, "empty");
   const data = namedArgValue(call, "data");
   // `single: true` flips QueryView to single-record
@@ -701,6 +704,14 @@ export function emitQueryView(
   const nothing = ctx.target.emptyChild ?? "null";
   const loadingJsx = asBranchExpr(walkBranch(loading, ctx, depth, nothing), ctx);
   const errorJsx = asBranchExpr(walkBranch(error, ctx, depth, nothing), ctx);
+  // `forbidden: null` shows nothing: the read's failure is only kept out of
+  // the `error:` arm.
+  const showsForbidden =
+    forbidden !== undefined && !(forbidden.kind === "literal" && forbidden.lit === "null");
+  const forbiddenJsx = showsForbidden
+    ? asBranchExpr(walkBranch(forbidden, ctx, depth, nothing), ctx)
+    : undefined;
+  if (forbidden) noteAccessErrorType(ctx, addImport);
   const emptyJsx = asBranchExpr(walkBranch(empty, ctx, depth, nothing), ctx);
 
   // `data:` branch supports the lambda-binding form `rows => …`.
@@ -836,6 +847,8 @@ export function emitQueryView(
     queryExpr: bound?.readExpr ?? queryExpr,
     loadingJsx,
     errorJsx,
+    hasForbidden: forbidden !== undefined,
+    forbiddenJsx,
     emptyJsx,
     dataJsx,
     single: bound?.single ?? single,
@@ -956,14 +969,30 @@ function componentAttr(
     // against the caller's scope, not the component's.  Any walker
     // flags raised inside (usesNavigate, usesRouterLink, …) propagate
     // through `ctx` directly since we walk against the same context.
-    const jsx = walk(expr, ctx, depth + 1);
+    const jsx = asBranchExpr(walk(expr, ctx, depth + 1), ctx);
     return `${name}={${jsx}}`;
   }
   // Dynamic non-slot value — the target owns the cross-framework
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target.renderAttrBinding(name, emitExpr(expr, ctx)).trimStart();
+  return ctx.target
+    .renderAttrBinding(name, emitArgument(asPropValue(expr, paramType), ctx))
+    .trimStart();
+}
+
+/** A numeric literal given to a `money` prop is an amount, as it is in a
+ *  `money` field: `Price { due: 5 }`. */
+function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
+  const declared = type?.kind === "optional" ? type.inner : type;
+  if (declared?.kind !== "primitive" || declared.name !== "money") return expr;
+  if (expr.kind === "literal" && (expr.lit === "int" || expr.lit === "decimal"))
+    return { ...expr, lit: "money" };
+  if (expr.kind !== "unary" || expr.op !== "-" || expr.operand.kind !== "literal") return expr;
+  const { lit, value } = expr.operand;
+  return lit === "int" || lit === "decimal"
+    ? { ...expr.operand, lit: "money", value: `-${value}` }
+    : expr;
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

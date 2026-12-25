@@ -123,7 +123,7 @@ describe("`published` as a name", () => {
 system S {
   context Blog {
     enum Status { draft, published }
-    aggregate Post has crud { status: Status  published: bool }
+    aggregate Post is optimisticallyConcurrent, has crud { status: Status  published: bool }
   }
 }`),
     ).toEqual([]);

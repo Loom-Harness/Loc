@@ -18,12 +18,13 @@ import {
 import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
 import { adaptersFor, availableAdapterNames } from "../../src/platform/resolve-adapters.js";
 import { parseValid } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const SRC = `
 system Sys {
   subdomain Sales {
-    context Orders {
-      aggregate Order {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent {
         name: string
       }
       criterion OrdersByName(name: string) of Order = this.name == name
@@ -48,7 +49,7 @@ const drizzlePersistenceAdapter = drizzlePersistenceAdapterFor(BACKEND_PINS);
 
 async function buildCtx(): Promise<EmitCtx> {
   const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
-  const sys = loom.systems[0]!;
+  const sys = theSystem(loom);
   const deployable = sys.deployables.find((d) => d.platform === "node")!;
   const all: EnrichedBoundedContextIR[] = sys.subdomains.flatMap((s) => s.contexts);
   const contexts = all.filter((c) => deployable.contextNames.includes(c.name));

@@ -1,3 +1,0 @@
-{
-  "test/language/validation/validation.test.ts#d5749e2c04 :: ir-differs": {"n": 1, "why": "re-keyed (#7712): the document now declares its plurals"}
-}

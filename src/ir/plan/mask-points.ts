@@ -20,14 +20,21 @@
 //     source and each joined aggregate;
 //   - `projectionRows` — a folded projection's own rows;
 //   - `workflowInstance` — a workflow's instance rows;
-//   - `eventFrame` — an event relayed on the live-events stream;
-//   - a dead letter's `payload` — an event's stored wire, redacted per event
-//     by `eventPayloadMasks`.
+//   - `eventStream` — an event-sourced row's stored events, read as a page;
+//   - `deadLetter` — a parked delivery's `payload`, the event's stored wire,
+//     redacted per event by `eventPayloadMasks`;
+//   - `eventFrame` — an event relayed on the live-events stream.
 //
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
 
-import { carriesFieldMask, conjoinPredicates, maskedReadPredicates } from "../enrich/mask-taint.js";
+import {
+  carriesFieldMask,
+  fieldRedactedInInspect,
+  functionMask,
+  maskedReadPredicates,
+  secretToAll,
+} from "../enrich/mask-members.js";
 import type {
   AggregateIR,
   EntityPartIR,
@@ -35,11 +42,21 @@ import type {
   ExprIR,
   FieldIR,
   PayloadIR,
-  WireField,
+  TypeIR,
+  ValueObjectIR,
 } from "../types/loom-ir.js";
+import { fieldMask, type MaskedWireField, maskedWireFields } from "../util/mask-of.js";
 import { responseWireFor } from "../util/response-wire.js";
+import { ruleParamRefs } from "../util/rule-params.js";
+import { forApiRead, isNeverRead } from "../util/wire-access.js";
 
-export type MaskPoint =
+export type MaskPoint = MaskPlace & {
+  /** The query-time projection the rows are read through: what its `select`
+   *  takes is all that leaves of them. */
+  readonly through?: { readonly context: string; readonly projection: string };
+};
+
+type MaskPlace =
   | {
       readonly kind: "response" | "history" | "projectionSource" | "projectionJoin";
       readonly context: string;
@@ -47,7 +64,12 @@ export type MaskPoint =
     }
   | { readonly kind: "projectionRows"; readonly context: string; readonly projection: string }
   | { readonly kind: "workflowInstance"; readonly context: string; readonly workflow: string }
-  | { readonly kind: "eventFrame"; readonly context: string; readonly event: string };
+  | { readonly kind: "eventStream"; readonly context: string; readonly aggregate: string }
+  | {
+      readonly kind: "eventFrame" | "deadLetter";
+      readonly context: string;
+      readonly event: string;
+    };
 
 export type MaskPointKind = MaskPoint["kind"];
 
@@ -66,32 +88,30 @@ export function aggregateWireMasked(agg: {
   return carriesFieldMask(agg);
 }
 
-/** A member of an aggregate a read of its ROW redacts, with the predicate the
- *  caller must satisfy to see it. */
+/** A member of an aggregate a read of its ROW redacts. */
 export interface ReadMask {
   name: string;
-  maskUnless: ExprIR;
+  /** The predicate the caller must satisfy to see the member. */
+  seenWhen: ExprIR;
   /** The member is a `function`, read by calling it. */
   call?: true;
 }
 
 /** What a read of `agg`'s row redacts, for a reader that takes members off the
  *  row itself (a projection's join) rather than off the response record: every
- *  masked field and every `derived` computed from one, in the record or not.  A
- *  `function` is opaque, so on a masked aggregate each one is seen only by a
- *  caller every mask admits.  Empty for a mask-free aggregate. */
+ *  masked field, and every `derived` and `function` computed from one, in the
+ *  record or not.  Empty for a mask-free aggregate. */
 export function readMasks(agg: AggregateIR): ReadMask[] {
   if (!aggregateWireMasked(agg)) return [];
-  const members = [...maskedReadPredicates(agg)].map(([name, maskUnless]) => ({
+  const members = [...maskedReadPredicates(agg)].map(([name, seenWhen]) => ({
     name,
-    maskUnless,
+    seenWhen,
   }));
-  const all = conjoinPredicates(members.map((m) => m.maskUnless));
-  if (!all) return members;
-  return [
-    ...members,
-    ...agg.functions.map((f) => ({ name: f.name, maskUnless: all, call: true as const })),
-  ];
+  const functions = agg.functions.flatMap((f) => {
+    const seenWhen = functionMask(agg, f);
+    return seenWhen ? [{ name: f.name, seenWhen, call: true as const }] : [];
+  });
+  return [...members, ...functions];
 }
 
 /** The root fields of an aggregate's response record a `response` point
@@ -100,16 +120,84 @@ export function readMasks(agg: AggregateIR): ReadMask[] {
 export function responseMaskedFields(
   agg: Parameters<typeof responseWireFor>[1],
   payloads: readonly PayloadIR[],
-): WireField[] {
-  return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
+): MaskedWireField[] {
+  return maskedWireFields(responseWireFor(payloads, agg));
 }
 
 /** The fields of a folded projection's rows a `projectionRows` point redacts:
- *  each `mask unless` field the projection declares. */
+ *  each `mask unless` field the projection declares.  One no read discloses is
+ *  not in the row at all. */
 export function projectionRowMasks(p: {
   stateFields: readonly FieldIR[];
 }): { readonly name: string; readonly pred: ExprIR }[] {
-  return p.stateFields.flatMap((f) => (f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : []));
+  return forApiRead(p.stateFields).flatMap((f) => {
+    const pred = fieldMask(f);
+    return pred ? [{ name: f.name, pred }] : [];
+  });
+}
+
+/** The members of `ent` whose value no log line may show: a field `inspect`
+ *  redacts, and one that holds a value object or a part with such a field. */
+export function unprintedMembers(
+  ent: Pick<AggregateIR, "fields" | "contains">,
+  valueObjects: readonly ValueObjectIR[],
+  parts: readonly EntityPartIR[],
+): ReadonlySet<string> {
+  const holders = new Map<
+    string,
+    Pick<AggregateIR, "fields"> & Partial<Pick<AggregateIR, "contains">>
+  >([...valueObjects, ...parts].map((h) => [h.name, h] as const));
+  const named = (t: TypeIR): string | undefined =>
+    t.kind === "optional"
+      ? named(t.inner)
+      : t.kind === "array"
+        ? named(t.element)
+        : t.kind === "valueobject" || t.kind === "entity"
+          ? t.name
+          : undefined;
+  const hides = (f: FieldIR, seen: ReadonlySet<string>): boolean =>
+    fieldRedactedInInspect(f) || inside(named(f.type), seen);
+  const inside = (name: string | undefined, seen: ReadonlySet<string>): boolean => {
+    const holder = name === undefined || seen.has(name) ? undefined : holders.get(name);
+    if (!holder) return false;
+    const next = new Set([...seen, name!]);
+    return (
+      holder.fields.some((f) => hides(f, next)) ||
+      (holder.contains ?? []).some((c) => inside(c.partName, next))
+    );
+  };
+  const none = new Set<string>();
+  return new Set([
+    ...ent.fields.filter((f) => hides(f, none)).map((f) => f.name),
+    ...ent.contains.filter((c) => inside(c.partName, none)).map((c) => c.name),
+  ]);
+}
+
+/** One value a refused rule echoes in the `params` of its answer. */
+export interface EchoedParam {
+  name: string;
+  ref: ExprIR & { kind: "ref" };
+  /** The predicate the caller must satisfy for the value to be there. */
+  seenWhen?: ExprIR;
+}
+
+/** What `rule` echoes when it refuses, `owner` being the entity whose members
+ *  it reads.  A parameter is what the caller sent, not a row's value, so no
+ *  mask applies to one; a masked value passed as one is refused
+ *  (`loom.mask-flow#echoed`).  A member that is a `secret`, or computed from
+ *  one, is answered to nobody and left out. */
+export function echoedParams(
+  rule: Parameters<typeof ruleParamRefs>[0],
+  owner?: Parameters<typeof maskedReadPredicates>[0],
+): EchoedParam[] {
+  const masks = owner ? maskedReadPredicates(owner) : undefined;
+  const secrets = owner ? maskedReadPredicates(owner, secretToAll) : undefined;
+  return ruleParamRefs(rule).flatMap(({ name, ref }) => {
+    const ofRow = ref.refKind !== "param";
+    if (ofRow && secrets?.has(name)) return [];
+    const seenWhen = ofRow ? masks?.get(name) : undefined;
+    return [{ name, ref, ...(seenWhen ? { seenWhen } : {}) }];
+  });
 }
 
 /** One event's `mask unless` fields, as a payload carrying it is redacted. */
@@ -124,17 +212,32 @@ export interface EventPayloadMask {
  *  be on any other wire.  Events with no masked field are absent. */
 export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPayloadMask[] {
   return ctx.events.flatMap((e) => {
-    const fields = e.fields.flatMap((f) =>
-      f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
-    );
+    const fields = e.fields.flatMap((f) => {
+      const pred = fieldMask(f);
+      return pred ? [{ name: f.name, pred }] : [];
+    });
+    return fields.length > 0 ? [{ event: e.name, fields }] : [];
+  });
+}
+
+/** The fields of every event `ctx` declares that no read discloses
+ *  (`internal`, `secret`), for the same reads: they leave them out.  Events
+ *  with none are absent. */
+export function eventHiddenFields(ctx: {
+  events: readonly EventIR[];
+}): { readonly event: string; readonly fields: readonly string[] }[] {
+  return ctx.events.flatMap((e) => {
+    const fields = e.fields.filter(isNeverRead).map((f) => f.name);
     return fields.length > 0 ? [{ event: e.name, fields }] : [];
   });
 }
 
 /** The fields of each carried event a browser push omits: a `mask unless`
- *  field or a `sensitive(...)` one.  A push has no caller to evaluate a mask
+ *  field, or one no read discloses.  A push has no caller to evaluate a mask
  *  for, so the frame leaves the field out and the ui refetches through the
- *  authorized read.  Events with no such field are absent. */
+ *  authorized read.  A `sensitive(...)` field of a pushed event declares one of
+ *  the two (`loom.sensitive-served-unmasked`).  Events with no such field are
+ *  absent. */
 export function realtimeFrameOmittedFields(
   ctx: { events: readonly EventIR[] },
   carried: ReadonlySet<string>,
@@ -143,7 +246,7 @@ export function realtimeFrameOmittedFields(
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || (f.sensitivity?.length ?? 0) > 0)
+      .filter((f) => fieldMask(f) !== undefined || isNeverRead(f))
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }

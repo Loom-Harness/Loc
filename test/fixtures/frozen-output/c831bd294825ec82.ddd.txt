@@ -1,14 +1,13 @@
 
 system MoneyUi {
   subdomain S { context Ops has handlers {
-    aggregate Product { name: string  price: money }
+    aggregate Product is optimisticallyConcurrent { name: string  price: money }
     } }
   api OpsApi has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui App {
     framework: flutter
-    api Ops: OpsApi
     page Home {
       route: "/"
       state { budget: money = 12.5 }
@@ -17,7 +16,7 @@ system MoneyUi {
     }
   }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {

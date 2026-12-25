@@ -11,7 +11,7 @@ system Ledgers {
   user { id: string  role: string }
   subdomain Books {
     context Accounts has handlers {
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         title: string
         amount: money mask unless currentUser.role == auditor
         flagged: bool mask unless currentUser.role == auditor
@@ -24,9 +24,9 @@ system Ledgers {
   api LedgerApi has routes(of: Books)
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
-  ui App has scaffold(subdomains: [Books], api: [LedgerApi]) { api Books: LedgerApi }
+  ui App has scaffold(subdomains: [Books], api: [LedgerApi]) { }
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: LedgerApi, port: 3000, auth: required }
-  deployable app { platform: flutter, targets: api, ui: App { Books: api }, port: 3006 }
+  deployable app { platform: flutter, targets: api, ui: App { LedgerApi: api }, port: 3006 }
 }
 
 language Domain {

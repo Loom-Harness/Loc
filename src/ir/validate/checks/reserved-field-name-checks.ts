@@ -13,7 +13,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { BoundedContextIR, FieldIR, SystemIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR, FieldIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 const DUNDER = /^__\w+__$/;
@@ -32,7 +32,7 @@ function fieldHolders(ctx: BoundedContextIR): [string, string, FieldIR[]][] {
   return out;
 }
 
-export function validateReservedFieldNames(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateReservedFieldNames(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const m of sys.subdomains) {
     for (const ctx of m.contexts) {
       // One diagnostic per (record, field): an event is also reachable as a

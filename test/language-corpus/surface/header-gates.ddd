@@ -1,18 +1,19 @@
 // Header gates (#7657): a gate is written in the declaration header; a body
-// `requires` is legal only after a binding in a handler or workflow body.
+// `requires` is legal only after a binding in a handler or workflow body.  A
+// `rateLimited` clause follows the gates.
 system HeaderGates {
   user { id: string  role: string }
   roles { agent }
   subdomain Desk {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         open: bool = true
         operation close() requires currentUser.role == agent when open {
           open := false
         }
       }
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         ticket: Ticket id
         text: string
         create(ticket: Ticket id, text: string) requires exists Ticket as t where t.id == ticket && t.open {
@@ -21,7 +22,9 @@ system HeaderGates {
         }
       }
       command Reopen { ticket: Ticket id }
-      commandHandler ReopenTicket(cmd: Reopen) requires currentUser.role == agent {
+      commandHandler ReopenTicket(cmd: Reopen)
+          requires currentUser.role == agent
+          rateLimited(5, per: hours(1), by: currentUser.id) {
         let t = Ticket.get(cmd.ticket)
         requires !t.open
         t.update(t.title, true)

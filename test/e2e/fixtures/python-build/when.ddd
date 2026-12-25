@@ -7,7 +7,7 @@
 system WhenSys {
   subdomain Orders {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         total: int
 

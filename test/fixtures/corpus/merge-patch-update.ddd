@@ -28,7 +28,7 @@ system MergePatchUpdate {
         start: int
         end: int
       }
-      aggregate Memo has crud {
+      aggregate Memo is optimisticallyConcurrent, has crud {
         title: string
         note: string?
         pages: int
@@ -55,63 +55,63 @@ system MergePatchUpdate {
   }
 
   test e2e "an update body is a merge patch: absent keeps, null clears, a value sets" against d {
-    let m = api.memos.create({ title: "Draft", note: "keep me", pages: 3, minPages: 1, due: "2026-03-04", priority: "High", tags: ["a", "b"], span: { start: 1, end: 2 } })
+    let m = DeskApi.createMemo(title: "Draft", note: "keep me", pages: 3, minPages: 1, due: "2026-03-04", priority: High, tags: ["a", "b"], span: { start: 1, end: 2 })
 
     // A one-key patch: every other field keeps its stored value — the optional
     // `note` is NOT cleared, the required ones are not refused as missing.
-    api.memos.update(m, { title: "Renamed" })
-    let renamed = api.memos.getById(m)
+    DeskApi.updateMemo(id: m.id, title: "Renamed")
+    let renamed = DeskApi.getMemoById(id: m.id)
     expect(renamed.title).toBe("Renamed")
     expect(renamed.note).toBe("keep me")
     expect(renamed.pages).toBe(3)
     expect(renamed.minPages).toBe(1)
     expect(renamed.due).toBe("2026-03-04")
-    expect(renamed.priority).toBe("High")
+    expect(renamed.priority).toBe(High)
     expect(renamed.tags.length).toBe(2)
     expect(renamed.span.end).toBe(2)
 
     // `null` on an optional field clears it; the rest still stands.
-    api.memos.update(m, { note: null, span: null })
-    let cleared = api.memos.getById(m)
+    DeskApi.updateMemo(id: m.id, note: null, span: null)
+    let cleared = DeskApi.getMemoById(id: m.id)
     expect(cleared.note).toBeNull()
     expect(cleared.span).toBeNull()
     expect(cleared.title).toBe("Renamed")
     expect(cleared.due).toBe("2026-03-04")
 
     // A value sets it, other fields still untouched.
-    api.memos.update(m, { note: "back", tags: ["c"] })
-    let set = api.memos.getById(m)
+    DeskApi.updateMemo(id: m.id, note: "back", tags: ["c"])
+    let set = DeskApi.getMemoById(id: m.id)
     expect(set.note).toBe("back")
     expect(set.tags.length).toBe(1)
     expect(set.pages).toBe(3)
 
     // An empty patch is a no-op that still answers 204.
-    api.memos.update(m, {})
-    let same = api.memos.getById(m)
+    DeskApi.updateMemo(id: m.id)
+    let same = DeskApi.getMemoById(id: m.id)
     expect(same.title).toBe("Renamed")
     expect(same.note).toBe("back")
 
     // `null` on a required field: a merge patch cannot remove it.
-    expect(api.memos.update(m, { title: null })).toThrow(422)
-    expect(api.memos.update(m, { pages: null })).toThrow(422)
+    expect(DeskApi.updateMemo(id: m.id, title: null)).toThrow(422)
+    expect(DeskApi.updateMemo(id: m.id, pages: null)).toThrow(422)
 
     // A one-member rule over a key the patch carries: refused at the wire.
-    expect(api.memos.update(m, { pages: -1 })).toThrow(422)
+    expect(DeskApi.updateMemo(id: m.id, pages: -1)).toThrow(422)
     // A two-member rule with only one member in the patch: the domain floor
     // judges the MERGED state (stored pages 3 < new minimum 5)…
-    expect(api.memos.update(m, { minPages: 5 })).toThrow(422)
+    expect(DeskApi.updateMemo(id: m.id, minPages: 5)).toThrow(422)
     // …and admits a patch whose merge satisfies it.
-    api.memos.update(m, { minPages: 2 })
-    let raised = api.memos.getById(m)
+    DeskApi.updateMemo(id: m.id, minPages: 2)
+    let raised = DeskApi.getMemoById(id: m.id)
     expect(raised.minPages).toBe(2)
     expect(raised.pages).toBe(3)
     expect(raised.title).toBe("Renamed")
 
-    let listed = api.memos.all()
+    let listed = DeskApi.listMemos()
     expect(listed.total).toBe(1)
     expect(listed.items.first().note).toBe("back")
-    api.memos.destroy(m)
-    expect(api.memos.getById(m)).toThrow(404)
+    DeskApi.destroyMemo(id: m.id)
+    expect(DeskApi.getMemoById(id: m.id)).toThrow(404)
   }
 }
 

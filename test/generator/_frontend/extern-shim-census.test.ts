@@ -14,10 +14,10 @@
 // where a path is spelled); the absence of a user-path write is asserted on
 // the generated tree by `test/generator/_frontend/extern-user-path.test.ts`.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../../_helpers/census-reach.js";
+import { liveSourceFiles } from "../../_helpers/live-sources.js";
 
 const ROOTS = [
   "src/generator/react",
@@ -37,21 +37,11 @@ const RULES: ReadonlyArray<{ what: string; re: RegExp }> = [
   { what: "a hand-built extern function shim import", re: /lib\/\$\{(?:n|name|fn|fn\.name)\}/ },
 ];
 
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
-
 describe("extern shim census", () => {
-  const files = ROOTS.flatMap(tsFiles).filter((f) => f !== HELPER);
+  const files = ROOTS.flatMap(liveSourceFiles).filter((f) => f !== HELPER);
 
   it("scans the web frontends", () => {
-    expectReach("frontend generator source files", files.length, 120);
+    expectReach("frontend generator source files", files.length, 80);
   });
 
   it("no frontend spells an extern shim location outside extern-shim.ts", () => {

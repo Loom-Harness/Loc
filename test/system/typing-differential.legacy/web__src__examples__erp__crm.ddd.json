@@ -1,5 +1,3 @@
 {
-  "web/src/examples/erp/crm.ddd :: nobody-knows": 5,
-  "web/src/examples/erp/crm.ddd :: unknown{no-rule}": 3,
-  "web/src/examples/erp/crm.ddd :: unknown{unresolved-type}": 5
+  "web/src/examples/erp/crm.ddd :: unknown{no-rule}": 3
 }

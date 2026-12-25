@@ -1,0 +1,108 @@
+// A file is read through the row that holds it, wherever the row stores it.
+// Checked by `file-access.mjs`.
+//
+// Reading any of these rows takes the `hr` role, so a file one of them holds is
+// answered to `hr` only; a file no row holds is answered to its uploader in any
+// role.  That difference tells whether the store found the holder.  `Emb` and
+// `Led` are shared data, which no role of a tenant may gate, so there a claim does.
+system FileAccess {
+  roles { hr staff }
+  user { id: string  tenantId: string  role: string  cleared: bool }
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      valueObject Attach { note: string  file: File }
+
+      // One table per part and per list of values.
+      aggregate Rel is tenantOwned, optimisticallyConcurrent has crud {
+        title: string
+        main: File?
+        many: File[]
+        att: Attach?
+        atts: Attach[]
+        contains pages: Page[]
+        operation addPage(scan: File, att: Attach) { pages += Page { label: "p", scan: scan, att: att } }
+        entity Page { label: string  scan: File  att: Attach  contains notes: Note[] }
+        entity Note { body: File }
+      }
+      // The whole aggregate in one JSON column.
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud {
+        title: string
+        body: File?
+        att: Attach?
+        contains pages: DocPage[]
+        operation addPage(scan: File) { pages += DocPage { scan: scan } }
+        entity DocPage { scan: File }
+      }
+      // Root columns, with the parts in a JSON column.  Shared data.
+      aggregate Emb is optimisticallyConcurrent, has crud {
+        title: string
+        body: File?
+        contains pages: EmbPage[]
+        operation addPage(scan: File) { pages += EmbPage { scan: scan } }
+        entity EmbPage { scan: File }
+      }
+      // A stream of events.  Shared data.
+      event Opened { led: Led id, title: string, proof: File }
+      event Swapped { led: Led id, other: File }
+      aggregate Led persistedAs: eventLog {
+        title: string
+        proof: File
+        second: File?
+        create open(title: string, proof: File) { emit Opened { led: id, title: title, proof: proof } }
+        operation swap(other: File) { emit Swapped { led: id, other: other } }
+        apply(e: Opened) { title := e.title  proof := e.proof }
+        apply(e: Swapped) { second := e.other }
+      }
+      // The second row takes a key the first one holds in the same transaction.
+      workflow holdTwice transactional {
+        create(f: File) {
+          send CreateEmb { title: "first", body: f }
+          send CreateEmb { title: "second", body: f }
+        }
+      }
+      projection LedProof keyed by led {
+        led: Led id
+        proof: File?
+        on(e: Opened) { proof := e.proof }
+      }
+      policy {
+        write Org requires currentUser.role == hr
+        read Rel requires currentUser.role == hr
+        read Doc requires currentUser.role == hr
+        read Emb requires currentUser.cleared
+        read Led requires currentUser.cleared
+      }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  storage uploads { type: localDisk }
+  resource state { for: Work, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
+  resource log { for: Work, kind: eventLog, use: pg }
+  resource files { for: Work, kind: objectStore, use: uploads }
+  deployable api {
+    platform: node
+    contexts: [Work]
+    dataSources: [state, log, files]
+    serves: WorkApi
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Rel { plural: Rels }
+  term Doc { plural: Docs }
+  term Emb { plural: Embs }
+  term Led { plural: Leds }
+  term LedProof { plural: LedProofs }
+  term Page { plural: Pages }
+  term Note { plural: Notes }
+  term DocPage { plural: DocPages }
+  term EmbPage { plural: EmbPages }
+  term holdTwice { plural: holdTwices }
+}

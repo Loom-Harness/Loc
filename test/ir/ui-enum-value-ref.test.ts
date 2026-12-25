@@ -17,9 +17,11 @@
 
 import { describe, expect, it } from "vitest";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
-const SOURCE = (pageDecls: string): string => `
+const SOURCE = (pageDecls: string): string =>
+  bindUiApis(`
 system EnumRef {
   subdomain Ops {
     context Ops has handlers {
@@ -32,7 +34,6 @@ system EnumRef {
   }
   api OpsApi has routes(of: Ops)
   ui Web {
-    api ops: OpsApi
     page Board {
       route: "/board"
 ${pageDecls}
@@ -41,9 +42,9 @@ ${pageDecls}
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc { platform: node contexts: [Ops] dataSources: [opsState] serves: OpsApi port: 4000 }
-  deployable web { platform: web design: mantine targets: svc ui: Web { ops: svc } port: 3000 }
+  deployable web { platform: web design: mantine targets: svc ui: Web port: 3000 }
 }
-`;
+`);
 
 /** Every `ref` IR anywhere in an expression tree, in no particular order. */
 function refs(e: unknown, out: Array<Extract<ExprIR, { kind: "ref" }>> = []) {

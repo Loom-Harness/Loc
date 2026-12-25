@@ -33,8 +33,11 @@ rendering.  `dotnet`, `elixir`, `python`, `java`, `feliz` and `flutter`, the
 `vue`, `svelte`, `angular` and `phoenixLiveView` frameworks, and every design
 pack but `shadcn` are **frozen and experimental**: they keep compiling and keep
 their behaviour, take no new rendering and no bug fixes, and refuse a construct
-added after the freeze with `loom.target-frozen-unsupported`.  A
-target's `frozen` fact says which (`src/platform/target-facts.ts`); the rules
+added after the freeze with `loom.target-frozen-unsupported`.  A frozen
+backend answers the list reads of a workflow's instances, a projection's rows
+and a row's history with every row as a plain list, where `node` answers a page;
+the generated test client wraps that list as one page, so a `test e2e` reads the
+same on both.  A target's `frozen` fact says which targets are frozen (`src/platform/target-facts.ts`); the rules
 are in [`agent-runbook.md`](agent-runbook.md#frozen-targets).  `gateway` and
 `mock` render no domain or ui and are live.
 
@@ -182,7 +185,10 @@ available. The one axis is **`persistence:`**:
   a shape: a `tablePrefix:` on the deployable's dataSource binding
   (`loom.dapper-unsupported` / `loom.mikroorm-unsupported`), because their
   SQL names tables unprefixed; a `schema:` is honoured through the
-  connection's `search_path`.
+  connection's `search_path`. For the same reason two contexts of one
+  deployable may not own the same table name there
+  (`loom.persisted-table-collision`): one would read and write the other's
+  rows. The default adapters name the schema and accept it.
 
   Use `persistence: efcore` / `drizzle` on a deployable that needs one of the
   refused placements.

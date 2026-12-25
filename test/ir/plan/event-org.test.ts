@@ -1,45 +1,43 @@
-// The event-org fact (`eventOrg`, `src/ir/util/tenant-stance.ts`) and the
-// shared-data facts over it (`src/ir/plan/event-org.ts`): which events carry an org,
+// The event-tenant fact (`eventOrg`, `src/ir/util/tenant-stance.ts`) and the
+// shared-data facts over it (`src/ir/plan/event-tenant.ts`): which events carry a tenant,
 // which contexts are shared, and which references from shared data reach into
 // tenant data.  The behaviour (a tenant event's fold row lands in the raiser's
-// org) is the `event-org` corpus fixture; this file covers the derived lists.
+// tenant) is the `event-tenant` corpus fixture; this file covers the derived lists.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { orglessTenantRefs, sharedContexts } from "../../../src/ir/plan/event-org.js";
-import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { eventOrg } from "../../../src/ir/util/tenant-stance.js";
 import { renderSystemOpenApi } from "../../../src/system/openapi.js";
 import { parseString } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
   user { id: guid  tenantId: string }
   subdomain D {
     tenancy using Org
-    context Billing with handlers {
-      aggregate Invoice with tenantOwned, crud { number: string }
+    context Billing has handlers {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
       event InvoiceIssued is tenantOwned { invoice: Invoice id }
-      repository Invoices for Invoice { }
     }
-    context Catalog with handlers {
+    context Catalog has handlers {
       valueObject Origin { invoice: Invoice id? }
-      aggregate Plan with crud {
+      aggregate Plan is optimisticallyConcurrent has crud {
         code: string
         lines: Invoice id[]
         origin: Origin?
         operation reprice() { emit PlanRepriced { plan: id } }
       }
       event PlanRepriced { plan: Plan id  cause: Invoice id? }
-      repository Plans for Plan { }
     }
-    context Directory with handlers {
-      aggregate Org with crud { name: string }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api Api with routes(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource b { for: Billing, kind: state, use: pg }
   resource c { for: Catalog, kind: state, use: pg }
@@ -58,21 +56,21 @@ system S {
 async function load(src: string) {
   const { model } = await parseString(src, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
-  const sys = loom.systems[0] as unknown as SystemIR;
+  const sys = theSystem(loom);
   const ctx = (name: string) =>
     sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === name)!;
   return { loom, sys, ctx };
 }
 
-describe("event org", () => {
-  it("a tenant event carries an org; a shared event does not", async () => {
+describe("event tenant", () => {
+  it("a tenant event carries a tenant; a shared event does not", async () => {
     const { sys, ctx } = await load(SRC);
     const ev = (c: string, n: string) => ctx(c).events.find((e) => e.name === n)!;
     expect(eventOrg(sys, ev("Billing", "InvoiceIssued"))).toBe("org");
     expect(eventOrg(sys, ev("Catalog", "PlanRepriced"))).toBe("none");
   });
 
-  it("no event carries an org without tenancy", async () => {
+  it("no event carries a tenant without tenancy", async () => {
     const { sys, ctx } = await load(SRC);
     expect(eventOrg({ tenancy: undefined }, ctx("Billing").events[0]!)).toBe("none");
     expect(eventOrg(sys, ctx("Billing").events[0]!)).toBe("org");
@@ -80,7 +78,7 @@ describe("event org", () => {
 });
 
 describe("shared contexts", () => {
-  it("lists the contexts holding only org-less data, the registry's included", async () => {
+  it("lists the contexts holding only tenant-less data, the registry's included", async () => {
     const { sys } = await load(SRC);
     expect(sharedContexts(sys)).toEqual(["Catalog", "Directory"]);
   });
@@ -94,7 +92,7 @@ describe("shared contexts", () => {
   it("without tenancy there are none, and the contract says nothing", async () => {
     const plain = SRC.replace("tenancy using Org", "")
       .replace("tenant: user.tenantId", "")
-      .replace("with tenantOwned, crud", "with crud")
+      .replace("with tenantOwned, optimisticallyConcurrent, crud", "with crud")
       .replace("aggregate Plan", "aggregate Plan");
     const { sys, loom } = await load(plain);
     expect(sharedContexts(sys)).toEqual([]);
@@ -103,7 +101,7 @@ describe("shared contexts", () => {
   });
 });
 
-describe("org-less references into tenant data", () => {
+describe("tenant-less references into tenant data", () => {
   it("finds ids of tenant data in lists, optionals, value objects and shared events", async () => {
     const { sys, ctx } = await load(SRC);
     expect(orglessTenantRefs(sys, ctx("Catalog"))).toEqual([

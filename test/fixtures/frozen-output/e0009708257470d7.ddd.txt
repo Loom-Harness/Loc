@@ -1,12 +1,12 @@
 
 system S {
   subdomain Work {
-    context Work {
-      aggregate Task has crud {
+    context Work has handlers {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
       }
-      aggregate Order has crud { ref: string }
+      aggregate Order is optimisticallyConcurrent, has crud { ref: string }
     }
   }
   storage pg { type: postgres }

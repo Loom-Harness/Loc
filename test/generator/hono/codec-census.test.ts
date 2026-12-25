@@ -86,6 +86,12 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     reason: "a timer catch-up log line — operability output, not a domain value",
   },
   {
+    file: "src/platform/hono/shared/observability-builder.ts",
+    line: "v instanceof Date ? v.toISOString() : String(v)",
+    reason:
+      "one element of a Postgres array literal on its way to the driver (`MIKRO_DRIVER_VALUES`) — storage-internal, never a wire form",
+  },
+  {
     file: "src/generator/typescript/render-expr.ts",
     line: 'if (from === "datetime") return `${v}.toISOString()`;',
     reason:

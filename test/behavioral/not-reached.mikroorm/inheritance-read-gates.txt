@@ -1,0 +1,2 @@
+d DELETE /api/cars/{id} (no row)
+d GET /api/cars/{id} (no row)

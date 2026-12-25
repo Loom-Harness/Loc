@@ -11,6 +11,7 @@
 // server ignored it.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
@@ -21,12 +22,13 @@ const WEB_PORT = 4106;
 function model(backend: string, frontend?: { framework: string; design?: string }): string {
   // Feliz is its own deployable platform; every other framework renders on `web`.
   const felizHost = frontend?.framework === "feliz";
-  // Only the reference pair names the api its scaffold reads through.
+  // Every scaffolded ui needs its aggregate's routes served; only the reference
+  // pair also names the api its scaffold reads through.
   const referencePair = frontend?.framework === "react" && frontend.design === "shadcn";
-  return `
+  return bindUiApis(`
   system Clinic {
     subdomain Care {
-      context Scheduling${referencePair ? " has handlers" : ""} {
+      context Scheduling has handlers {
         aggregate Doctor has crud {
           name: string
         }
@@ -36,11 +38,12 @@ function model(backend: string, frontend?: { framework: string; design?: string 
     resource state { for: Scheduling, kind: state, use: primary }
     ${
       frontend
-        ? `${referencePair ? "api CareApi has routes(of: Care)\n    " : ""}ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: [CareApi]" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
+        ? `api CareApi has routes(of: Care)
+    ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: [CareApi]" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
         : ""
     }
     deployable api {
-      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}, serves: ${referencePair ? "CareApi" : "none"}
+      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}, serves: ${frontend ? "CareApi" : "none"}
     }
     ${
       frontend
@@ -52,7 +55,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         : ""
     }
   }
-`;
+`);
 }
 
 /** The `PORT ?? <n>` / `PORT || "<n>"` default a native run falls back to. */

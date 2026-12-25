@@ -7,7 +7,7 @@
 
 subdomain Shop {
     context Shop has handlers {
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         status: UsedStatus
         tag: UsedTag
       }

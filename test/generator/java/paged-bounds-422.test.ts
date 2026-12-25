@@ -57,7 +57,7 @@ const src = `
 system PB {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api A has routes(of: D)

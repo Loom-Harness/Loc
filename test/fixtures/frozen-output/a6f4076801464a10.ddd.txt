@@ -7,7 +7,7 @@ system Probe {
         Total: int
         label: string
       }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         Guid: string
         Total: int
         name: string

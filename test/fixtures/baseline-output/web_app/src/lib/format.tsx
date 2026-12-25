@@ -168,9 +168,9 @@ export function MenuButton({
   );
 }
 
-/** Render a money value's own digits, faithfully (generated — M-T1.25).
+/** Render a money value's own digits, faithfully (generated).
  *
- *  Loom money rides the wire as a fixed-scale decimal STRING ("12.3456") and
+ *  Money rides the wire as a fixed-scale decimal STRING ("12.3456") and
  *  is a decimal.js instance in form state; both stringify to the same digits.
  *  The default rendering is VERBATIM and locale-neutral — no Number()
  *  coercion, no locale grouping, no currency symbol, no re-scaling — so what
@@ -217,19 +217,19 @@ export function localizeDecimalString(
   currency?: string,
   locale?: string,
 ): string | undefined {
-  const m = /^([+-]?)(\d+)(?:\.(\d*))?$/.exec(raw.trim());
-  if (!m) {
+  const match = /^([+-]?)(\d+)(?:\.(\d*))?$/.exec(raw.trim());
+  if (!match) {
     return undefined;
   }
-  const frac = m[3] ?? "";
-  const canonical = (m[1] === "-" ? "-" : "") + m[2] + (frac ? "." + frac : "");
+  const fraction = match[3] ?? "";
+  const canonical = (match[1] === "-" ? "-" : "") + match[2] + (fraction ? "." + fraction : "");
   try {
-    const nf = new Intl.NumberFormat(locale, {
+    const formatter = new Intl.NumberFormat(locale, {
       ...(currency ? { style: "currency" as const, currency } : {}),
-      minimumFractionDigits: frac.length,
-      maximumFractionDigits: frac.length,
+      minimumFractionDigits: fraction.length,
+      maximumFractionDigits: fraction.length,
     });
-    return nf.format(canonical as unknown as number);
+    return formatter.format(canonical as unknown as number);
   } catch {
     return undefined;
   }
@@ -240,29 +240,29 @@ export function localizeDecimalString(
  *  Operates on the digits themselves — pad with zeros when widening, and when
  *  narrowing round HALF-EVEN by incrementing the retained digit string: up
  *  past the half, and on an exact half only when the retained last digit is
- *  odd.  This is the mode every Loom backend rounds money with, and it keeps
+ *  odd.  This is the mode the API rounds money with, and it keeps
  *  all 19 significant digits of NUMERIC(19,4) intact (a float hop would not).  A value that is not a plain decimal literal, or a
  *  negative `digits`, is returned untouched.
  */
 export function scaleDecimalString(raw: string, digits: number): string {
-  const m = /^([+-]?)(\d+)(?:\.(\d*))?$/.exec(raw.trim());
-  const n = Math.trunc(digits);
-  if (!m || !Number.isFinite(n) || n < 0) {
+  const match = /^([+-]?)(\d+)(?:\.(\d*))?$/.exec(raw.trim());
+  const scale = Math.trunc(digits);
+  if (!match || !Number.isFinite(scale) || scale < 0) {
     return raw;
   }
-  const sign = m[1] === "-" ? "-" : "";
-  const frac = m[3] ?? "";
-  let intPart = m[2];
-  let kept = frac.slice(0, n);
-  if (frac.length <= n) {
-    kept = frac + "0".repeat(n - frac.length);
-  } else if (roundsUp(frac.slice(n), intPart + kept)) {
+  const sign = match[1] === "-" ? "-" : "";
+  const fraction = match[3] ?? "";
+  let intPart = match[2];
+  let kept = fraction.slice(0, scale);
+  if (fraction.length <= scale) {
+    kept = fraction + "0".repeat(scale - fraction.length);
+  } else if (roundsUp(fraction.slice(scale), intPart + kept)) {
     const bumped = bumpDigits(intPart + kept);
-    intPart = bumped.slice(0, bumped.length - n);
-    kept = bumped.slice(bumped.length - n);
+    intPart = bumped.slice(0, bumped.length - scale);
+    kept = bumped.slice(bumped.length - scale);
   }
   intPart = intPart.replace(/^0+(?=\d)/, "");
-  return sign + intPart + (n > 0 ? "." + kept : "");
+  return sign + intPart + (scale > 0 ? "." + kept : "");
 }
 
 /** Half-even: whether the dropped digits `rest` round the retained digit
@@ -281,19 +281,19 @@ function roundsUp(rest: string, kept: string): boolean {
 
 /** Add one to a string of decimal digits, carrying left and growing a new
  *  leading digit when the whole string was nines ("999" -> "1000"). */
-function bumpDigits(s: string): string {
-  const out = s.split("");
-  let i = out.length - 1;
-  for (; i >= 0; i--) {
-    if (out[i] === "9") {
-      out[i] = "0";
+function bumpDigits(digits: string): string {
+  const bumped = digits.split("");
+  let index = bumped.length - 1;
+  for (; index >= 0; index--) {
+    if (bumped[index] === "9") {
+      bumped[index] = "0";
       continue;
     }
-    out[i] = String(Number(out[i]) + 1);
+    bumped[index] = String(Number(bumped[index]) + 1);
     break;
   }
-  if (i < 0) {
-    out.unshift("1");
+  if (index < 0) {
+    bumped.unshift("1");
   }
-  return out.join("");
+  return bumped.join("");
 }

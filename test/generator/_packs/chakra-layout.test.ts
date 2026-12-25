@@ -41,7 +41,7 @@ const SRC = (design: string) => `
 system ChakraLayout {
   subdomain Sales {
     context Cat has handlers {
-      aggregate Item { name: string }
+      aggregate Item is optimisticallyConcurrent { name: string }
     }
   }
   ui WebApp {

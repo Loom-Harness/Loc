@@ -33,7 +33,7 @@ system HeexShowcase {
 
       error OrderMissing { code: string }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
 
         operation rename(n: string) {
@@ -48,7 +48,7 @@ system HeexShowcase {
         derived display: string = name
       }
 
-      aggregate Order audited, has crud {
+      aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
         code: string
         stage: Stage immutable
         total: money
@@ -81,7 +81,7 @@ system HeexShowcase {
 
       workflow PlaceOrder {
         create(code: string) {
-          send CreateCustomerCommand { name: code }
+          send CreateCustomer { name: code }
         }
       }
     }
@@ -97,8 +97,6 @@ system HeexShowcase {
   resource shopBlobs { for: Shop, kind: objectStore, use: blobs }
 
   ui Web has scaffold(subdomains: [Shop]) {
-    api S: ShopApi
-
     store Basket {
       state {
         lines: string[]
@@ -126,8 +124,9 @@ system HeexShowcase {
         CreateForm { of: Customer },
         FileUpload { "Receipt", bind: receipt },
         QueryView {
-          of: S.Customer.all,
-          data: rows => Table { rows: rows, Column { "Name", o => Text { o.name } } }
+          of: ShopApi.Customer.all,
+          paged: true,
+          data: rows => Table { rows: rows.items, Column { "Name", o => Text { o.name } } }
         },
         Slot { }
       }
@@ -174,7 +173,7 @@ system HeexShowcase {
         result: string = ""
       }
       action reserveNow() {
-        match await S.Customer.reserve() {
+        match await ShopApi.Customer.reserve() {
           Customer c => { result := c.name }
           else    => { result := "unavailable" }
         }
@@ -248,9 +247,9 @@ system HeexShowcase {
             Icon { name: "arrow-right" }
           }
         },
-        Chart { kind: "bar", of: S.OrdersByStage, x: r => r.stage, y: r => r.n },
+        Chart { kind: "bar", of: ShopApi.OrdersByStage, x: r => r.stage, y: r => r.n },
         QueryView {
-          of: S.Order.all,
+          of: ShopApi.Order.all,
           loading: Skeleton { count: 3 },
           error: Alert { "Could not load orders" },
           empty: Empty { "No orders." },
@@ -280,7 +279,7 @@ system HeexShowcase {
     contexts: [Shop]
     dataSources: [shopState, shopBlobs]
     serves: ShopApi
-    ui: Web { S: shopApp }
+    ui: Web { ShopApi: shopApp }
     port: 4000
   }
 }

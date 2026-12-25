@@ -1,0 +1,98 @@
+// The read scope of an event stream: `ignoring tenantOwned` drops the tenant
+// floor and keeps the rules (`row-rules-ignoring`, on an event-sourced
+// aggregate), beside a `filter` and a `deny`.  The log has no column for the
+// state they read, so each is decided on the folded aggregate.
+//
+// The deployable platform is substituted per leg.
+system RowRulesStream {
+  roles { buyer  admin  clerk }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Journal has handlers, multitenancy {
+      event Posted { entry: Entry id  text: string }
+      event Amended { entry: Entry id  text: string }
+      aggregate Entry persistedAs: eventLog {
+        text: string
+        filter this.text != "withdrawn"
+        create(text: string) { emit Posted { entry: id, text: text } }
+        operation amend(text: string) { emit Amended { entry: id, text: text } }
+        apply(e: Posted) { text := e.text }
+        apply(e: Amended) { text := e.text }
+      }
+      criterion AnyEntry of Entry = this.text != ""
+      queryHandler EntriesAnywhere(): Entry[] {
+        let xs = Entry.all(AnyEntry()) ignoring tenantOwned
+        return xs
+      }
+      policy {
+        allow local on Entry when currentUser.role == admin
+        allow local on Entry as e when currentUser.role == clerk where e.text != "globex"
+      }
+    }
+    context Vault has handlers, multitenancy {
+      event Sealed { secret: Secret id  text: string }
+      aggregate Secret persistedAs: eventLog {
+        text: string
+        create(text: string) { emit Sealed { secret: id, text: text } }
+        apply(e: Sealed) { text := e.text }
+      }
+      policy { deny on Secret }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/entries/anywhere" -> Journal.EntriesAnywhere
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource journalLog { for: Journal, kind: eventLog, use: primary }
+  resource vaultLog { for: Vault, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Journal, Vault]
+    dataSources: [directoryState, journalLog, vaultLog]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a caller no rule admits reads no stream, in their tenant or beyond it" against d {
+    as { id: "ann", tenantId: "acme", role: "admin" }
+    let a = ShopApi.createEntry(text: "acme")
+    as { id: "bob", tenantId: "globex", role: "buyer" }
+    ShopApi.createEntry(text: "globex")
+    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.entriesAnywhere().length).toBe(0)
+    expect(ShopApi.getEntryById(id: a.id)).toThrow(404)
+    as { id: "ann", tenantId: "acme", role: "admin" }
+    expect(ShopApi.listEntries().length).toBe(1)
+    expect(ShopApi.entriesAnywhere().length).toBe(2)
+    as { id: "cleo", tenantId: "globex", role: "clerk" }
+    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.entriesAnywhere().length).toBe(1)
+  }
+
+  test e2e "a `filter` and a `deny` hide a stream from its own tenant too" against d {
+    as { id: "ada", tenantId: "initech", role: "admin" }
+    let e = ShopApi.createEntry(text: "listed")
+    expect(ShopApi.getEntryById(id: e.id).text).toBe("listed")
+    ShopApi.amendEntry(id: e.id, text: "withdrawn")
+    expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
+    expect(ShopApi.amendEntry(id: e.id, text: "back")).toThrow(404)
+    expect(ShopApi.listEntries().length).toBe(0)
+    let s = ShopApi.createSecret(text: "sealed")
+    expect(ShopApi.listSecrets().length).toBe(0)
+    expect(ShopApi.getSecretById(id: s.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Entry { plural: Entries }
+  term Secret { plural: Secrets }
+}

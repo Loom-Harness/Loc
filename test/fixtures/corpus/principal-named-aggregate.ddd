@@ -13,7 +13,7 @@ system PrincipalNamedAggregate {
   subdomain Accounts {
     context Accounts has handlers {
       stamp onCreate { stampedRole := currentUser.role + ":" + email }
-      aggregate User has crud {
+      aggregate User is optimisticallyConcurrent, has crud {
         email: string
         role: string immutable
         note: string mask unless currentUser.role == admin

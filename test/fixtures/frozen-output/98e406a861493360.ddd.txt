@@ -3,9 +3,9 @@ system PyServices {
     context Sales has handlers {
       error CouponExpired { code: string }
 
-      aggregate Customer { tier: string }
+      aggregate Customer is optimisticallyConcurrent { tier: string }
 
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         subtotal: money
         operation reprice() {
           subtotal := Pricing.quote(this)

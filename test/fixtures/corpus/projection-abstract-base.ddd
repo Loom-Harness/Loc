@@ -4,22 +4,22 @@
 // restrictions apply.  `Flat` is soft-deletable and its sibling `Shop` is not,
 // so a deleted Flat must leave every projection (list AND count) while the Shop
 // rows stay; both are `tenantOwned`, and the cross-tenant ladder in the sidecar
-// re-reads every projection as another tenant, which must see none of them.
+// re-reads the projections as another tenant, which must see none of them.
 system ProjectionAbstractBase {
   user { id: guid  tenantId: string }
 
   subdomain Estate {
     tenancy using Organization
-    context Estate has handlers {
-      aggregate Owner is tenantOwned has crud { name: string }
+    context Estate has handlers, multitenancy {
+      aggregate Owner is optimisticallyConcurrent has crud { name: string }
 
       // ── TPH: one shared `units` table ────────────────────────────────────
-      abstract aggregate Unit is tenantOwned {
+      abstract aggregate Unit is optimisticallyConcurrent {
         code: string
         rent: int
         owner: Owner id?
       }
-      aggregate Flat extends Unit is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Flat extends Unit is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         beds: int
         create(code: string, rent: int, owner: Owner id?, beds: int) {
           code := code
@@ -28,19 +28,19 @@ system ProjectionAbstractBase {
           beds := beds
         }
       }
-      aggregate Shop extends Unit is tenantOwned has crud { useClass: string }
-      aggregate Lease is tenantOwned has crud { unit: Unit id  note: string }
+      aggregate Shop extends Unit is optimisticallyConcurrent has crud { useClass: string }
+      aggregate Lease is optimisticallyConcurrent has crud { unit: Unit id  note: string }
 
       // ── TPC: one table per concrete ──────────────────────────────────────
-      abstract aggregate Crew is tenantOwned { name: string }
-      aggregate Driver extends Crew is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      abstract aggregate Crew is optimisticallyConcurrent { name: string }
+      aggregate Driver extends Crew is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew is tenantOwned has crud { desk: int }
+      aggregate Dispatcher extends Crew is optimisticallyConcurrent has crud { desk: int }
 
       projection AllUnits {
         unit: Unit id
@@ -49,7 +49,8 @@ system ProjectionAbstractBase {
         from Unit as u
         select unit = u.id, code = u.code, rent = u.rent
       }
-      // `ignoring` reaches each concrete's read: the deleted Flat returns.
+      // `ignoring *` reaches each concrete's read: the deleted Flat returns, and so
+      // does every other tenant's row, since `*` drops the tenant floor too.
       projection UnitsEver {
         code: string
         from Unit as u ignoring *
@@ -97,7 +98,7 @@ system ProjectionAbstractBase {
     }
 
     context Accounts has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
     }
   }
 
@@ -116,40 +117,40 @@ system ProjectionAbstractBase {
   }
 
   test e2e "a projection over an abstract base applies each concrete's read scope" against d {
-    let ann = api.owners.create({ name: "Ann" })
-    let flat = api.flats.create({ code: "F-1", rent: 900, owner: ann.id, beds: 2 })
-    let shop = api.shops.create({ code: "S-1", rent: 1500, owner: ann.id, useClass: "E" })
-    let lease = api.leases.create({ unit: flat.id, note: "ground floor" })
+    let ann = EstateApi.createOwner(name: "Ann")
+    let flat = EstateApi.createFlat(code: "F-1", rent: 900, owner: ann.id, beds: 2)
+    let shop = EstateApi.createShop(code: "S-1", rent: 1500, owner: ann.id, useClass: "E")
+    let lease = EstateApi.createLease(unit: flat.id, note: "ground floor")
 
-    expect(api.allUnits.list().count()).toBe(2)
-    expect(api.unitTotals.list().units).toBe(2)
-    expect(api.unitTotals.list().total).toBe(2400)
-    expect(api.unitsByCode.list().count()).toBe(2)
-    expect(api.dearUnits.list(1000).count()).toBe(1)
-    expect(api.dearUnits.list(1000).first().owner).toBe("Ann")
-    expect(api.shortUnits.list().count()).toBe(2)
-    expect(api.leaseUnits.list().first().code).toBe("F-1")
+    expect(EstateApi.listAllUnits().items.count()).toBe(2)
+    expect(EstateApi.getUnitTotals().units).toBe(2)
+    expect(EstateApi.getUnitTotals().total).toBe(2400)
+    expect(EstateApi.listUnitsByCode().items.count()).toBe(2)
+    expect(EstateApi.listDearUnits(min: 1000).items.count()).toBe(1)
+    expect(EstateApi.listDearUnits(min: 1000).items.first().owner).toBe("Ann")
+    expect(EstateApi.listShortUnits().items.count()).toBe(2)
+    expect(EstateApi.listLeaseUnits().items.first().code).toBe("F-1")
 
     // Soft delete: the Flat leaves every read of the base; the Shop stays.
-    api.flats.softDelete(flat)
-    expect(api.allUnits.list().count()).toBe(1)
-    expect(api.allUnits.list().first().code).toBe("S-1")
-    expect(api.unitsEver.list().count()).toBe(2)
-    expect(api.unitTotals.list().units).toBe(1)
-    expect(api.unitTotals.list().total).toBe(1500)
-    expect(api.unitsByCode.list().count()).toBe(1)
-    expect(api.dearUnits.list(0).count()).toBe(1)
-    expect(api.shortUnits.list().count()).toBe(1)
-    expect(api.leaseUnits.list().count()).toBe(1)
-    expect(api.leaseUnits.list().first().code).toBe(null)
+    EstateApi.softDeleteFlat(id: flat.id)
+    expect(EstateApi.listAllUnits().items.count()).toBe(1)
+    expect(EstateApi.listAllUnits().items.first().code).toBe("S-1")
+    expect(EstateApi.listUnitsEver().items.count()).toBe(2)
+    expect(EstateApi.getUnitTotals().units).toBe(1)
+    expect(EstateApi.getUnitTotals().total).toBe(1500)
+    expect(EstateApi.listUnitsByCode().items.count()).toBe(1)
+    expect(EstateApi.listDearUnits(min: 0).items.count()).toBe(1)
+    expect(EstateApi.listShortUnits().items.count()).toBe(1)
+    expect(EstateApi.listLeaseUnits().items.count()).toBe(1)
+    expect(EstateApi.listLeaseUnits().items.first().code).toBe(null)
 
     // The `ownTable` base merges its concretes' own reads.
-    let ada = api.drivers.create({ name: "Ada", licence: "L-1" })
-    api.dispatchers.create({ name: "Bob", desk: 3 })
-    expect(api.allCrew.list().count()).toBe(2)
-    api.drivers.softDelete(ada)
-    expect(api.allCrew.list().count()).toBe(1)
-    expect(api.allCrew.list().first().member).toBe("Bob")
+    let ada = EstateApi.createDriver(name: "Ada", licence: "L-1")
+    EstateApi.createDispatcher(name: "Bob", desk: 3)
+    expect(EstateApi.listAllCrew().items.count()).toBe(2)
+    EstateApi.softDeleteDriver(id: ada.id)
+    expect(EstateApi.listAllCrew().items.count()).toBe(1)
+    expect(EstateApi.listAllCrew().items.first().member).toBe("Bob")
   }
 }
 

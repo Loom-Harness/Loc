@@ -18,7 +18,7 @@ system StoreShowcase {
 
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
       }
     }
@@ -27,8 +27,6 @@ system StoreShowcase {
   api SalesApi has routes(of: Sales)
 
   ui WebApp {
-    api Sales: SalesApi
-
     // Shared client-side state container.  In-memory (no persist:/sync:).
     store Cart {
       state {
@@ -134,7 +132,7 @@ system StoreShowcase {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp
     port: 3001
   }
 }

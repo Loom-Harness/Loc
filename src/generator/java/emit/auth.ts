@@ -1,6 +1,6 @@
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
 import type { AuthIR, AuthValueIR, FieldIR, SystemIR, TypeIR } from "../../../ir/types/loom-ir.js";
-import type { OrgContextPlan } from "../../../ir/util/org-context.js";
+import type { TenantContextPlan } from "../../../ir/util/current-tenant.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import {
   guidClaimAccessorName,
@@ -10,7 +10,7 @@ import { wireCode } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 import { emissionSink } from "../../../util/emission-sink.js";
-import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
   RETURN_TO_COOKIE,
@@ -116,7 +116,7 @@ function renderDevStubFiles(
       ``,
       `import jakarta.servlet.http.HttpServletRequest;`,
       ``,
-      `import ${configPkg(basePkg)}.CatalogLog;`,
+      `import ${configPkg(basePkg)}.StructuredLog;`,
       ``,
       `/** Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a built-in`,
       ` *  user; without it, refuses every request (401).`,
@@ -139,9 +139,9 @@ function renderDevStubFiles(
       `    /** One startup line says whether the dev-stub login is on. */`,
       `    public DevStubUserVerifier() {`,
       `        if (ENABLED) {`,
-      `            CatalogLog.event(${javaLogEvent("authDevStubRegistered")});`,
+      `            StructuredLog.event(${javaLogEvent("authDevStubRegistered")});`,
       `        } else {`,
-      `            CatalogLog.event(${javaLogEvent("authDevStubDisabled")}, "reason", ${JSON.stringify(DEV_AUTH_DISABLED_LOG)});`,
+      `            StructuredLog.event(${javaLogEvent("authDevStubDisabled")}, "reason", ${JSON.stringify(DEV_AUTH_DISABLED_LOG)});`,
       `        }`,
       `    }`,
       ``,
@@ -234,7 +234,7 @@ export function renderAuthFiles(
   /** Fullstack mode: only guard routes under this prefix ("/api"), so
    *  the SPA bundle + client-side routes stay public. */
   guardPrefix?: string,
-  plan: OrgContextPlan = { gate: false },
+  plan: TenantContextPlan = { gate: false },
   /** The registry this deployable hosts: the switch gate's admission reads it. */
   registry?: { name: string; repoPkg: string },
 ): Map<string, string> {
@@ -261,33 +261,33 @@ export function renderAuthFiles(
   // `<basePkg>.domain.enums`, not this package.
   if (claimEnumNames(fields).length > 0) imports.add(`${basePkg}.**`);
   const components = fields.map((f) => `${renderJavaType(f.type)} ${f.name}`).join(", ");
-  // The operating-scope switch gate (`organizationContext`) — only where
-  // something reads the operating scope, under tenancy.  The home org is the
+  // The operating-scope switch gate (`currentTenant`) — only where
+  // something reads the operating scope, under tenancy.  The home tenant is the
   // tenancy claim's value; the gate admits only a switch to it, so the
-  // operating org (`currentUser.operatingOrg`, the one member the gate adds)
-  // is always the home org — for the system principal a reactor runs as, that
+  // operating tenant (`currentUser.operatingTenant`, the one member the gate adds)
+  // is always the home tenant — for the system principal a reactor runs as, that
   // is its event tenant, since the tenancy claim is copied from the origin.
   const tenancyClaim = sys.tenancy?.claimField;
   const tenancyField = tenancyClaim ? fields.find((f) => f.name === tenancyClaim) : undefined;
-  const orgContext = !!tenancyField && plan.gate;
-  // The operating org is a record component set ONCE, by UserFilter's
-  // fail-closed `x-org-context` gate, via `inOrg(…)`.  Every other
+  const tenantContext = !!tenancyField && plan.gate;
+  // The operating tenant is a record component set ONCE, by UserFilter's
+  // fail-closed `x-tenant-context` gate, via `inTenant(…)`.  Every other
   // construction — a verifier's claims-only `new User(…)`, the system
-  // principal — operates in the home org.
-  const operatingComponents = orgContext ? ", String operatingOrg" : "";
-  const operatingDefaults = (homeOrg: string): string[] => (orgContext ? [homeOrg] : []);
-  const operatingOrgAccessor =
-    tenancyField && orgContext
+  // principal — operates in the home tenant.
+  const operatingComponents = tenantContext ? ", String operatingTenant" : "";
+  const operatingDefaults = (homeOrg: string): string[] => (tenantContext ? [homeOrg] : []);
+  const operatingTenantAccessor =
+    tenancyField && tenantContext
       ? [
           ``,
-          `    /** This principal operating in \`org\` (\`organizationContext.org\`) —`,
-          `     *  UserFilter's fail-closed \`${ORG_CONTEXT_HEADER}\` gate is the one caller. */`,
-          `    public User inOrg(String org) {`,
+          `    /** This principal operating in \`tenant\` (\`currentTenant\`) —`,
+          `     *  UserFilter's fail-closed \`${CURRENT_TENANT_HEADER}\` gate is the one caller. */`,
+          `    public User inTenant(String tenant) {`,
           `        return new User(${[
             ...fields.map((f) => `${f.name}()`),
             "isSystem()",
             "causedBy()",
-            "org",
+            "tenant",
           ].join(", ")});`,
           `    }`,
         ]
@@ -334,7 +334,7 @@ export function renderAuthFiles(
       ` *  \`currentUser\` references resolve against this. */`,
       `public record User(${components}${fields.length > 0 ? ", " : ""}boolean isSystem, String causedBy${operatingComponents}) {`,
       ...systemPrincipalMembers(fields, tenancyClaim, actorIdField?.name, operatingDefaults),
-      ...operatingOrgAccessor,
+      ...operatingTenantAccessor,
       ...guidClaimAccessor,
       `}`,
       ``,
@@ -447,7 +447,7 @@ export function renderAuthFiles(
       ``,
       `import java.io.IOException;`,
       ``,
-      orgContext ? `import ${configPkg(basePkg)}.CatalogLog;` : null,
+      tenantContext ? `import ${configPkg(basePkg)}.StructuredLog;` : null,
       `import ${configPkg(basePkg)}.RequestContext;`,
       ``,
       `import org.springframework.stereotype.Component;`,
@@ -489,14 +489,14 @@ export function renderAuthFiles(
       ``,
       `    private final UserVerifier verifier;`,
       `    private final CurrentUserAccessor accessor;`,
-      ...(orgContext && registry ? [`    private final OrgRegistry orgRegistry;`] : []),
+      ...(tenantContext && registry ? [`    private final TenantAccess tenantAccess;`] : []),
       ``,
-      orgContext && registry
-        ? `    public UserFilter(UserVerifier verifier, CurrentUserAccessor accessor, OrgRegistry orgRegistry) {`
+      tenantContext && registry
+        ? `    public UserFilter(UserVerifier verifier, CurrentUserAccessor accessor, TenantAccess tenantAccess) {`
         : `    public UserFilter(UserVerifier verifier, CurrentUserAccessor accessor) {`,
       `        this.verifier = verifier;`,
       `        this.accessor = accessor;`,
-      ...(orgContext && registry ? [`        this.orgRegistry = orgRegistry;`] : []),
+      ...(tenantContext && registry ? [`        this.tenantAccess = tenantAccess;`] : []),
       `    }`,
       ``,
       `    @Override`,
@@ -561,31 +561,31 @@ export function renderAuthFiles(
         : []),
       `        try {`,
       // The operating-scope switch gate — inside the try so the finally drops
-      // the principal on the refusal path too.  A request whose `x-org-context`
-      // names any org other than the caller's home org (the tenancy claim), or
-      // any org at all when the caller has no home org, is a 403 before the
-      // chain runs — no handler, no write.  Absent / empty ⇒ the home org.
-      // A requested org other than the home org is admitted, on the
+      // the principal on the refusal path too.  A request whose `x-tenant-context`
+      // names any tenant other than the caller's home tenant (the tenancy claim), or
+      // any tenant at all when the caller has no home tenant, is a 403 before the
+      // chain runs — no handler, no write.  Absent / empty ⇒ the home tenant.
+      // A requested tenant other than the home tenant is admitted, on the
       // deployable that hosts the registry, when the caller (the HOME
       // principal, already on the accessor) can read that registry row
-      // through the registry's read scope.  Elsewhere only the home org is.
-      ...(tenancyField && orgContext
+      // through the registry's read scope.  Elsewhere only the home tenant is.
+      ...(tenancyField && tenantContext
         ? [
-            `            String requestedOrgContext = request.getHeader("${ORG_CONTEXT_HEADER}");`,
+            `            String requestedTenantContext = request.getHeader("${CURRENT_TENANT_HEADER}");`,
             `            String homeOrg = ${homeOrgExpr(tenancyField, "user.")};`,
-            `            String operatingOrg = homeOrg;`,
-            `            if (requestedOrgContext != null && !requestedOrgContext.isEmpty() && !requestedOrgContext.equals(homeOrg)) {`,
+            `            String operatingTenant = homeOrg;`,
+            `            if (requestedTenantContext != null && !requestedTenantContext.isEmpty() && !requestedTenantContext.equals(homeOrg)) {`,
             registry
-              ? `                if (homeOrg.isEmpty() || !orgRegistry.canRead(requestedOrgContext)) {`
+              ? `                if (homeOrg.isEmpty() || !tenantAccess.canRead(requestedTenantContext)) {`
               : `                {`,
-            `                    CatalogLog.event(${javaLogEvent("orgContextDenied")}, "org_context", requestedOrgContext,`,
+            `                    StructuredLog.event(${javaLogEvent("tenantContextDenied")}, "tenant_context", requestedTenantContext,`,
             `                        "reason", homeOrg.isEmpty() ? "no_principal_scope" : "outside_scope", "status", 403);`,
-            `                    orgContextForbidden(request, response);`,
+            `                    tenantContextForbidden(request, response);`,
             `                    return;`,
             `                }`,
-            ...(registry ? [`                operatingOrg = requestedOrgContext;`] : []),
+            ...(registry ? [`                operatingTenant = requestedTenantContext;`] : []),
             `            }`,
-            `            accessor.set(user.inOrg(operatingOrg));`,
+            `            accessor.set(user.inTenant(operatingTenant));`,
           ]
         : []),
       `            chain.doFilter(request, response);`,
@@ -650,18 +650,18 @@ export function renderAuthFiles(
             `                + "\\",\\"instance\\":\\"" + request.getRequestURI() + "\\",\\"code\\":\\"${wireCode("malformed-body")}\\"}");`,
             `    }`,
           ]),
-      ...(orgContext
+      ...(tenantContext
         ? [
             ``,
             // RFC 7807 403 for a refused switch, written straight onto the
             // servlet response (this filter runs before any @ControllerAdvice).
-            `    private static void orgContextForbidden(HttpServletRequest request, HttpServletResponse response)`,
+            `    private static void tenantContextForbidden(HttpServletRequest request, HttpServletResponse response)`,
             `            throws java.io.IOException {`,
             `        response.setStatus(403);`,
             `        response.setCharacterEncoding("UTF-8");`,
             `        response.setContentType("application/problem+json");`,
             `        response.getWriter().write(`,
-            `            "{\\"type\\":\\"about:blank\\",\\"title\\":\\"Forbidden\\",\\"status\\":403,\\"detail\\":\\"the requested organization context is outside the caller's organization scope\\",\\"instance\\":\\""`,
+            `            "{\\"type\\":\\"about:blank\\",\\"title\\":\\"Forbidden\\",\\"status\\":403,\\"detail\\":\\"the requested tenant context is outside the caller's tenant scope\\",\\"instance\\":\\""`,
             `                + request.getRequestURI() + "\\",\\"code\\":\\"${wireCode("forbidden")}\\"}");`,
             `    }`,
           ]
@@ -671,10 +671,10 @@ export function renderAuthFiles(
     ),
   );
 
-  if (orgContext && registry) {
+  if (tenantContext && registry) {
     const idType = javaIdRef(registry.name);
     out.set(
-      "OrgRegistry.java",
+      "TenantAccess.java",
       lines(
         `package ${pkg};`,
         ``,
@@ -688,23 +688,23 @@ export function renderAuthFiles(
         ` *  loads the requested row through the registry's read scope under the`,
         ` *  ambient (home) principal.  A value that is not a uuid names no row. */`,
         `@Component`,
-        `public class OrgRegistry {`,
+        `public class TenantAccess {`,
         `    private final ${registry.name}Repository repository;`,
         `    private final JdbcTemplate jdbc;`,
         ``,
-        `    public OrgRegistry(${registry.name}Repository repository, JdbcTemplate jdbc) {`,
+        `    public TenantAccess(${registry.name}Repository repository, JdbcTemplate jdbc) {`,
         `        this.repository = repository;`,
         `        this.jdbc = jdbc;`,
         `    }`,
         ``,
-        `    public boolean canRead(String org) {`,
-        `        UUID id = parse(org);`,
+        `    public boolean canRead(String tenant) {`,
+        `        UUID id = parse(tenant);`,
         `        return id != null && repository.findById(new ${idType}(id)).isPresent();`,
         `    }`,
         ``,
-        `    private static UUID parse(String org) {`,
+        `    private static UUID parse(String tenant) {`,
         `        try {`,
-        `            return org == null ? null : UUID.fromString(org);`,
+        `            return tenant == null ? null : UUID.fromString(tenant);`,
         `        } catch (IllegalArgumentException e) {`,
         `            return null;`,
         `        }`,
@@ -821,7 +821,7 @@ function javaClaimRead(f: FieldIR, auth: AuthIR): JavaClaimRead {
       pre: [
         `${boxed} ${local} = ${read};`,
         `if (${local} == null) {`,
-        `    CatalogLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${reason});`,
+        `    StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${reason});`,
         `    return null;`,
         `}`,
       ],
@@ -1007,7 +1007,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `import jakarta.servlet.http.Cookie;`,
     `import jakarta.servlet.http.HttpServletRequest;`,
     ``,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     ``,
     `/** Generated OIDC verifier.  Validates the bearer token's`,
     ` *  signature against the issuer's JWKS (discovered + cached via Nimbus),`,
@@ -1034,7 +1034,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
           `        // The model declares an audience: one that resolves EMPTY fails`,
           `        // closed (every token rejected), it never turns the aud check off.`,
           `        if (AUDIENCE == null || AUDIENCE.isEmpty()) {`,
-          `            CatalogLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${JSON.stringify(audienceUnsetReason(auth))});`,
+          `            StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${JSON.stringify(audienceUnsetReason(auth))});`,
           `            return null;`,
           `        }`,
         ]
@@ -1051,7 +1051,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `            // token / discovery error) rejects with 401, never 500 — and`,
     `            // says why at debug, so a misconfigured issuer / audience is`,
     `            // diagnosable from the log stream.`,
-    `            CatalogLog.event(${javaLogEvent("authTokenRejected")}, "reason", String.valueOf(e.getMessage()));`,
+    `            StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", String.valueOf(e.getMessage()));`,
     `            return null;`,
     `        }`,
     `    }`,
@@ -1272,7 +1272,7 @@ import org.springframework.http.ResponseEntity;`,
     // (#2548) — spelled out rather than left to Jackson's record introspection,
     // so this backend's `/auth/me` body is decided here and agrees with the
     // other four by construction (they project explicitly too).  The derived
-    // `operatingOrg()` member is per-request scoping state, not part of the
+    // `operatingTenant()` member is per-request scoping state, not part of the
     // declared principal, so it stays off the wire.
     `        var body = new java.util.LinkedHashMap<String, Object>();`,
     ...userFields.map((f) => `        body.put("${f.name}", ${meClaimValue(f)});`),
@@ -1555,8 +1555,8 @@ function systemPrincipalMembers(
   fields: FieldIR[],
   tenantClaim: string | undefined,
   idField: string | undefined,
-  /** The trailing operating-org components' values for a principal whose home
-   *  org is `homeOrg` (none when the switch gate is not emitted). */
+  /** The trailing operating-tenant components' values for a principal whose home
+   *  tenant is `homeOrg` (none when the switch gate is not emitted). */
   operatingDefaults: (homeOrg: string) => string[] = () => [],
 ): string[] {
   const names = fields.map((f) => f.name);
@@ -1579,10 +1579,10 @@ function systemPrincipalMembers(
       ? `user.${f.name}() == null ? null : String.valueOf(${v})`
       : `user.${f.name}() == null ? null : String.valueOf(${v})`;
   };
-  // The event's tenant is the OPERATING org of the raising request.
+  // The event's tenant is the OPERATING tenant of the raising request.
   const tenantOf =
     operatingDefaults('""').length > 0
-      ? "nullIfEmpty(user.operatingOrg())"
+      ? "nullIfEmpty(user.operatingTenant())"
       : tenantField
         ? `nullIfEmpty(${asString(tenantField)})`
         : "null";
@@ -1704,7 +1704,7 @@ function renderJavaEventOrigin(pkg: string): string {
   );
 }
 
-/** The tenancy claim `f` as the home-org string ("" when absent) — read off
+/** The tenancy claim `f` as the home-tenant string ("" when absent) — read off
  *  `recv` (`""` inside the `User` record, `"user."` in UserFilter).  A strong
  *  id is its wrapped value (the record's own toString is `XId[value=…]`). */
 function homeOrgExpr(f: FieldIR, recv: string): string {

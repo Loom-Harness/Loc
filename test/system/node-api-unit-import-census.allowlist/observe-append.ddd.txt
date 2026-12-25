@@ -1,0 +1,5 @@
+observe-append.ddd d/shop-api/ledger.routes.ts repository orders/ledger.repository
+observe-append.ddd d/shop-api/order.routes.ts repository orders/order.repository
+observe-append.ddd d/shop-api/routes.ts host-schema host/schema
+observe-append.ddd d/shop-api/routes.ts repository orders/ledger.repository
+observe-append.ddd d/shop-api/routes.ts repository orders/order.repository

@@ -12,11 +12,11 @@
 // principal side is whatever `tenant: user.<claim>` bound, so the plan
 // carries the claim and each backend cases it for its own principal type.
 //
-// Which events go to a room is the event-org fact (`eventOrg`, `tenant-stance.ts`):
-// an event that carries an org is delivered to the emitter's tenant room — or
+// Which events go to a room is the event-tenant fact (`eventOrg`, `tenant-stance.ts`):
+// an event that carries a tenant is delivered to the emitter's tenant room — or
 // degraded to the id-only refetch ticket when the tenant key is not derivable —
-// and an org-less (`crossTenant`) event is broadcast.  A context none of whose
-// carried events has an org keeps broadcast-to-all.
+// and a tenant-less (`crossTenant`) event is broadcast.  A context none of whose
+// carried events has a tenant keeps broadcast-to-all.
 
 import { factsFor } from "../../platform/metadata.js";
 import type { BoundedContextIR, EventIR, SystemIR } from "../types/loom-ir.js";
@@ -35,11 +35,11 @@ function idRefFields(ev: EventIR): { field: string; target: string }[] {
 
 export interface RealtimeRoomPlan {
   /** The context scopes realtime delivery by tenant — true iff some event
-   *  that reaches the broadcast wire carries an org.  False ⇒ broadcast to
+   *  that reaches the broadcast wire carries a tenant.  False ⇒ broadcast to
    *  all. */
   readonly tenantScoped: boolean;
   /** Broadcast-carried event types delivered only to the emitter's tenant room
-   *  — the carried events that carry an org. */
+   *  — the carried events that carry a tenant. */
   readonly tenantEventTypes: ReadonlySet<string>;
   /** Per-tenant-event id-reference field names, kept when a tenant-scoped
    *  event is dispatched with no ambient request and degrades to a ticket.

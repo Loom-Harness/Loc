@@ -22,7 +22,7 @@ describe("validator: containment cycles", () => {
   it("flags a two-part mutual cycle and names the loop", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A {
+        aggregate A is optimisticallyConcurrent {
           n: string
           contains xs: X[]
           derived display: string = n
@@ -43,7 +43,7 @@ describe("validator: containment cycles", () => {
   it("flags a part that contains itself", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A {
+        aggregate A is optimisticallyConcurrent {
           n: string
           contains xs: X[]
           derived display: string = n
@@ -60,7 +60,7 @@ describe("validator: containment cycles", () => {
   it("flags a three-part cycle and names the whole path", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A {
+        aggregate A is optimisticallyConcurrent {
           n: string
           contains xs: X[]
           derived display: string = n
@@ -82,7 +82,7 @@ describe("validator: containment cycles", () => {
     // crashes the same emitter — it has to be an edge in the same graph.
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A {
+        aggregate A is optimisticallyConcurrent {
           n: string
           contains xs: X[]
           derived display: string = n
@@ -101,7 +101,7 @@ describe("validator: containment cycles", () => {
   it("accepts a deep acyclic containment tree with ZERO diagnostics", async () => {
     const { errors, warnings } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           contains lines: Line[]
           derived display: string = code
@@ -117,7 +117,7 @@ describe("validator: containment cycles", () => {
   it("accepts a DIAMOND — two parts containing the same leaf is not a cycle", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate A {
+        aggregate A is optimisticallyConcurrent {
           n: string
           contains ls: L[]
           contains rs: R[]

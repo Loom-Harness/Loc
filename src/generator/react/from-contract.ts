@@ -1,16 +1,19 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
+import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
+import { namedTypes } from "../../ir/util/named-types.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, lowerFirst, snake } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
@@ -71,6 +74,7 @@ import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
 import { ROUTER_PACKAGE } from "../_packs/stack-runtime.js";
+import { spellLocals } from "../_symbols/ts-locals.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
@@ -104,6 +108,7 @@ import {
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
@@ -211,6 +216,8 @@ export function generateReactFromContract(
   // pass (e.g. "mantine@v9") and is always declared.
   const design = requireDesign(host);
   const pack = loadPack(resolvePackDir(design, host.designBaseDir));
+  const packFamily = parseBuiltinDesignRef(design)?.family;
+  const livePack = !(packFamily && PACK_FAMILY_FACTS[packFamily]?.frozen);
 
   // Page metamodel routing.  Every deployable rendering a React ui declares a
   // `ui:` binding (validator rule `loom.web-deployable-missing-ui`
@@ -283,13 +290,16 @@ export function generateReactFromContract(
   // translatable by its authored strings, so a string-less app never grows a
   // runtime it doesn't need and its output stays byte-identical.
   pack.setChromeI18n(i18nEnabled);
-  const packChrome = packChromeCatalog(pack.manifest);
+  const packChrome = packChromeCatalog(pack.manifest, { ownFrame: replacesShell(ui) });
   const formScope = {
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
+    pickerLabels: livePack ? ("all" as const) : undefined,
     sessionView: authUi,
+    signInNotice: authUi,
     crashPanel: pack.manifest.crashPanel === true,
+    liveProblems: true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -336,7 +346,11 @@ export function generateReactFromContract(
   }
   const pages = emitPagesForUi(ui, emitCtx);
   for (const [path, content] of pages) out.set(path, content);
-  const pageObjects = emitPageObjectsForUi(ui, emitCtx, { walkerTarget: tsxTarget });
+  const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
+    walkerTarget: tsxTarget,
+    spellPath: kebabFile,
+    rowLink: "href",
+  });
   for (const [path, content] of pageObjects) out.set(path, content);
 
   // Store modules (named-actions-and-stores.md §3, Stage 5) — one Zustand
@@ -344,8 +358,14 @@ export function generateReactFromContract(
   // shells import these (`../stores/cart`) and bind the hook per used member.
   for (const store of ui.stores) {
     out.set(
-      `src/stores/${snake(store.name)}.ts`,
-      renderZustandStoreModule(store, systemNamespace(host.system)),
+      `src/stores/${kebabFile(snake(store.name))}.ts`,
+      renderZustandStoreModule(
+        store,
+        systemNamespace(host.system),
+        livePack
+          ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
+          : undefined,
+      ),
     );
   }
 
@@ -369,18 +389,26 @@ export function generateReactFromContract(
   // deployable actually serves one, so a projection-free app stays
   // byte-identical.
   const clientProjs = clientProjections(contract, contextNames);
-  if (clientProjs.length > 0) {
+  const routeReads = routeReadsOf(ui);
+  const returned = new Set(routeReads.flatMap((r) => namedTypes(r.returnType)));
+  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
+    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+  );
+  if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
-      buildProjectionsApiModule(clientProjs, {
-        enums: contract.wire.enums,
-        valueObjects: contract.wire.valueObjects,
-        usesMoney: contractUsesMoney(contract, contextNames),
-      }),
+      buildProjectionsApiModule(
+        clientProjs,
+        {
+          enums: contract.wire.enums,
+          valueObjects: contract.wire.valueObjects,
+          usesMoney: contractUsesMoney(contract, contextNames),
+        },
+        { rowsOnly },
+      ),
     );
   }
 
-  const routeReads = routeReadsOf(ui);
   if (routeReads.length > 0) {
     const exported = new Map<string, string>();
     for (const [path, src] of out) {
@@ -389,7 +417,10 @@ export function generateReactFromContract(
         if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
       }
     }
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported));
+    const listSchemas = new Set(
+      clientProjs.filter((p) => p.many).map((p) => `${upperFirst(p.name)}Response`),
+    );
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported, { listSchemas }));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -417,7 +448,7 @@ export function generateReactFromContract(
   );
   if (authUi) {
     out.set("src/auth/session.ts", AUTH_SESSION_TS);
-    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled));
+    out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined));
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend
   // exposes the realtime wire (any `delivery: broadcast` channel; Hono is
@@ -425,6 +456,7 @@ export function generateReactFromContract(
   // EventSource subscription helper.  Pack-agnostic shared shell file —
   // user code (and the future `on <channel>.<Event>` handlers) consume it.
   const realtimeTypes = host.realtime.eventTypes;
+  const listens = (ui.notifications?.length ?? 0) + (ui.readModelListeners?.length ?? 0) > 0;
   if (realtimeTypes.length > 0) {
     out.set(
       "src/api/realtime.ts",
@@ -432,15 +464,23 @@ export function generateReactFromContract(
       // SAME `auth: ui` / `auth: required` gate the api client's
       // `credentials: "include"` rides, so the SSE stream authenticates exactly
       // like an ordinary API call instead of 401-ing on an authenticated deployable.
-      renderRealtimeClient(realtimeTypes, "API_BASE_URL", host.realtime.credential),
+      renderRealtimeClient(
+        realtimeTypes,
+        "API_BASE_URL",
+        host.realtime.credential,
+        livePack && listens,
+      ),
     );
   }
   // Live-event handlers (`on <channel>.<Event>(e) { toast(…) }`) —
   // rendered as one renderless component App mounts at its root.
   // Gated on the wire actually existing for this deployable.
-  const hasRealtimeHandlers = realtimeTypes.length > 0 && (ui.notifications?.length ?? 0) > 0;
+  const hasRealtimeHandlers = realtimeTypes.length > 0 && listens;
   if (hasRealtimeHandlers) {
-    out.set("src/components/RealtimeHandlers.tsx", buildRealtimeHandlers(ui, pack));
+    out.set(
+      "src/components/RealtimeHandlers.tsx",
+      buildRealtimeHandlers(ui, pack, livePack, routeReads.length > 0),
+    );
   }
   // The `toast(<msg>)` page effect (docs/page-metamodel.md §15) — an `action`
   // body or an `Action { …, then: … }` slot.  The walker renders it as a bare
@@ -500,7 +540,10 @@ export function generateReactFromContract(
   // A web font the theme names is bundled: its Fontsource package is a
   // dependency and the entry loads its stylesheets.
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
-  out.set("src/main.tsx", withFontImports(renderMain(pack, routerBasename, authUi), themeFonts));
+  out.set(
+    "src/main.tsx",
+    withFontImports(renderMain(pack, routerBasename, authUi, routeReads.length > 0), themeFonts),
+  );
   // Explicit pages with non-conventional names need
   // to register their import + route in App.tsx so React Router
   // can mount them.  Pages that override a scaffolded shape at the
@@ -532,6 +575,7 @@ export function generateReactFromContract(
       name: f.name.replace(/Layout$/, ""),
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
+      storeDecls: f.storeDecls,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
       frameJsx: f.jsx,
       subframesJsx: subframeRoutesJsx(
@@ -549,6 +593,7 @@ export function generateReactFromContract(
       jsx: s.jsx,
       usesNavigate: s.usesNavigate,
       usesCurrentUser: s.usesCurrentUser,
+      storeDecls: s.storeDecls,
     })),
     routes: extraRouteSplit.subframed.flatMap((g) => g.routes),
     shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
@@ -659,6 +704,7 @@ export function generateReactFromContract(
         notFoundJsx: uiFrame.notFoundJsx,
         usesNavigate: uiFrame.usesNavigate,
         usesCurrentUser: uiFrame.usesCurrentUser,
+        storeDecls: uiFrame.storeDecls,
       },
       subframeShell,
       orgSwitch !== undefined,
@@ -788,9 +834,9 @@ export function generateReactFromContract(
   emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
   emitShellGlobs(pack, out);
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
-  emitJsValueEqualsHelpers(out);
+  emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
   // Path-prefix transform — applied once at the end so the per-page
   // emitters, pack shellFiles, shellGlobs, e2e harness, and every
@@ -799,6 +845,9 @@ export function generateReactFromContract(
   // `"ClientApp/"` to land the project under the .NET project's
   // ClientApp/ directory.
   const pathPrefix = options.pathPrefix ?? "";
+  // The locals the emitters reserve are spelled as words (`_symbols/ts-locals.ts`).
+  for (const [path, content] of [...out])
+    if (/\.tsx?$/.test(path)) out.replace(path, spellLocals(content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/react/from-contract");
   for (const [path, content] of out) {

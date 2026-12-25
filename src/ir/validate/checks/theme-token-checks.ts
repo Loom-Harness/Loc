@@ -24,19 +24,19 @@ import {
   THEME_FONT_TOKENS,
 } from "../../../util/theme-fonts.js";
 import { THEME_TOKENS_HONOURED, themeTokensRefused } from "../../../util/theme-tokens.js";
-import type { EnrichedSystemIR } from "../../types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The design a deployable renders its ui with, or `undefined` when it renders
  *  none or names a custom pack. */
-function designOf(d: EnrichedSystemIR["deployables"][number]): string | undefined {
+function designOf(d: EnrichedDeclaredSystemIR["deployables"][number]): string | undefined {
   const own = factsFor(d.platform)?.selfRenderedUiFormat;
   if (own) return d.uiName ? own : undefined;
   if (d.design === undefined) return undefined;
   return parseBuiltinDesignRef(d.design)?.family;
 }
 
-export function validateThemeTokens(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): void {
+export function validateThemeTokens(sys: EnrichedDeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const theme = sys.theme;
   if (!theme) return;
   const declared = Object.entries(theme)

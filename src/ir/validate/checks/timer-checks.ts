@@ -5,7 +5,7 @@
 // model safe: the for-event must be a dedicated infrastructure tick (not a
 // domain event some aggregate also emits), the owning deployable must bind a
 // relational `state` resource (the single-fire advisory lock needs Postgres),
-// the for-event carries no org (a timer fires in none),
+// the for-event carries no tenant (a timer fires in none),
 // exactly one cadence field is set and is well-formed, and something actually
 // reacts to the tick.
 // -------------------------------------------------------------------------
@@ -13,7 +13,12 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { reactedEventNames, timerOwner, timerTickEndpoints } from "../../enrich/hosting-facts.js";
-import type { BoundedContextIR, SystemIR, TimerSourceIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeclaredSystemIR,
+  SystemIR,
+  TimerSourceIR,
+} from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
@@ -77,15 +82,15 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
           source: sys.name,
         });
       }
-      // ── loom.timer-event-org ──────────────────────────────────────────────
-      // A timer fires with no org, so its tick carries none: an event that
-      // carries an org would be raised with no org to carry.  A reaction
-      // enters each org with `with organizationContext.org = … { … }`.
+      // ── loom.timer-event-tenant ──────────────────────────────────────────────
+      // A timer fires with no tenant, so its tick carries none: an event that
+      // carries a tenant would be raised with no tenant to carry.  A reaction
+      // enters each tenant with `with currentTenant = … { … }`.
       if (eventOrg(sys, eventDecl) === "org") {
         diags.push({
           severity: "error",
-          code: "loom.timer-event-org",
-          message: diagMessage("loom.timer-event-org", { name: ts.name, event: ts.event }),
+          code: "loom.timer-event-tenant",
+          message: diagMessage("loom.timer-event-tenant", { name: ts.name, event: ts.event }),
           source: sys.name,
         });
       }
@@ -172,7 +177,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
   }
 }
 
-function pushUnbound(ts: TimerSourceIR, sys: SystemIR, diags: LoomDiagnostic[]): void {
+function pushUnbound(ts: TimerSourceIR, sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   diags.push({
     severity: "warning",
     code: "loom.timer-source-unbound",

@@ -118,7 +118,6 @@ describe("SystemBuilderV2Pane — operation header inspector", () => {
     "c4system-v2-op-when",
     "c4system-v2-op-private",
     "c4system-v2-op-extern",
-    "c4system-v2-op-audited",
   ];
 
   it.each(TEST_IDS)("exposes %s", (id) => {

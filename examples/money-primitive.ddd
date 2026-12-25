@@ -33,7 +33,7 @@
 subdomain Billing {
 context Billing has handlers {
 
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     subtotal: money
     taxRate: decimal check taxRateCannotBeNegative: taxRate >= 0
     surcharge: decimal check surchargeCannotBeNegative: surcharge >= 0

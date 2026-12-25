@@ -8,7 +8,7 @@ system LeakRowRules {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy {
         write Org requires currentUser.role == hr
         allow local on Note
@@ -16,12 +16,12 @@ system LeakRowRules {
         allow local on Draft as d where d.stage != "secret"
         deny write on Seal
       }
-      aggregate Note is tenantOwned, auditable has crud { body: string }
-      aggregate Draft is tenantOwned has crud {
+      aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud { body: string }
+      aggregate Draft is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         stage: string
       }
-      aggregate Seal is tenantOwned has crud { title: string }
+      aggregate Seal is tenantOwned, optimisticallyConcurrent has crud { title: string }
     }
   }
   api WorkApi has routes(of: Core)

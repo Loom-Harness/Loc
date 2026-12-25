@@ -5,16 +5,14 @@
 // Dapper has no global query filter and no discriminator mapping, so each
 // statement over an aggregate's rows must apply the `kind` scope and the
 // capability / tenancy / deny predicates by hand.  The guarantee that no
-// statement forgets one, or spells one differently, has two halves:
+// statement forgets one, or spells one differently, is this census.  The source
+// half is the frozen-emitter lock.
 //
-//   1. SOURCE census — no Dapper repository emitter reads the raw filter arrays
-//      the fact is derived from, calls `discriminatorValue`, or spells the `kind`
-//      equality: `emit/dapper-scope.ts` is the one module that does.
-//   2. EMISSION census — over fixtures that exercise TPH, capability, tenancy,
-//      deny and `ignoring` reads (and a runtime-bypass retrieval), no generated
-//      repository statement carries a scope predicate or a `kind` literal: with
-//      the `<Agg>Scope` class cut off the end of the file, none of the SQL it
-//      holds appears anywhere in the repository.
+// EMISSION census: over fixtures that exercise TPH, capability, tenancy, deny
+// and `ignoring` reads (and a runtime-bypass retrieval), no generated repository
+// statement carries a scope predicate or a `kind` literal: with the `<Agg>Scope`
+// class cut off the end of the file, none of the SQL it holds appears anywhere in
+// the repository.
 //
 // Out of this census (tracked, not silently waived): the Dapper query-time
 // PROJECTIONS (`query-projection-emit.ts`) still compose their own aggregation
@@ -29,50 +27,6 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const ROOT = path.resolve(__dirname, "../../..");
-
-/** Every Dapper repository emitter: the relational / document / event-sourced
- *  repositories, the polymorphic base reader and the workflow infrastructure.
- *  (`dapper-migrations.ts` owns DDL, where `kind` is a column definition.) */
-const DAPPER_SOURCES = [
-  "src/generator/dotnet/emit/dapper.ts",
-  "src/generator/dotnet/emit/dapper-base-reader.ts",
-  "src/generator/dotnet/emit/dapper-workflow.ts",
-  "src/generator/dotnet/emit/dapper-session.ts",
-];
-
-/** Source with comments blanked, so prose that NAMES a forbidden symbol does not trip the census. */
-function code(rel: string): string {
-  return fs
-    .readFileSync(path.join(ROOT, rel), "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
-}
-
-const FORBIDDEN: { what: string; re: RegExp }[] = [
-  { what: "a raw read of the filter arrays", re: /\.contextFilter(s|Origins|Refs)\b/ },
-  { what: "a hand-derived TPH discriminator", re: /\bdiscriminatorValue\s*\(/ },
-  { what: "a spelling of the `kind` equality", re: /\bkind = ['"`$]/ },
-  { what: "a spelling of the `kind` equality", re: /\.kind = ['"`$]/ },
-];
-
-describe("dapper read-scope census — source", () => {
-  it("covers the repository and base-reader emitters", () => {
-    expect(DAPPER_SOURCES.every((f) => fs.existsSync(path.join(ROOT, f)))).toBe(true);
-    expect(DAPPER_SOURCES).toContain("src/generator/dotnet/emit/dapper.ts");
-  });
-
-  it.each(DAPPER_SOURCES)("%s re-derives no read restriction", (rel) => {
-    const src = code(rel);
-    const hits = FORBIDDEN.flatMap(({ what, re }) =>
-      src
-        .split("\n")
-        .map((l, i) => ({ l, i }))
-        .filter(({ l }) => re.test(l))
-        .map(({ l, i }) => `${rel}:${i + 1} ${what}: ${l.trim()}`),
-    );
-    expect(hits).toEqual([]);
-  });
-});
 
 const FEATURES = [
   "tph",
@@ -152,7 +106,7 @@ describe("dapper read-scope census — emitted repositories", () => {
     expect(repo, "the TPH base reader is emitted").toBeDefined();
     expect(repo).toContain('["Crane"] = reader.GetRowParser<BaseRow>(typeof(CraneRow))');
     expect(repo).toContain('["Forklift"] = reader.GetRowParser<BaseRow>(typeof(ForkliftRow))');
-    expect(repo).toContain("ORDER BY id LIMIT @__take OFFSET @__offset");
+    expect(repo).toContain("ORDER BY id LIMIT @take OFFSET @skip");
     expect(repo).toContain("SELECT COUNT(*) FROM equipments");
     // The base read spells no scope predicate: it splices the base's polymorphic scope.
     expect(repo).toContain("EquipmentScope.Polymorphic");

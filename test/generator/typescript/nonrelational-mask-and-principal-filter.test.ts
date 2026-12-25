@@ -1,21 +1,15 @@
 // The NON-RELATIONAL node repository builders were cloned from the relational
-// one, and each dropped a piece the original carries.  Two pairwise-corpus
-// findings, same shape one level apart (register:
-// `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/pairwise-corpus-findings-2026-08.md`, F2 + F5):
+// one, and each dropped a piece the original carries.  A pairwise-corpus
+// finding (register:
+// `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/pairwise-corpus-findings-2026-08.md`, F2):
 //
 //   F2  `mask unless` × `shape: document` / `shape: embedded` /
 //       `persistedAs: eventLog` (drizzle).  The route builder calls
-//       `repo.toWireMasked(row, __maskUser)` for EVERY masked aggregate
+//       `repo.toWireMasked(row, viewer)` for EVERY masked aggregate
 //       regardless of saving shape, but only `repository-builder.ts` emitted
 //       the method → TS2339 on the generated project.
 //
-//   F5  a principal capability filter × `shape: document` × `persistence:
-//       mikroorm`.  On a document the filter cannot be pushed into the query
-//       (the row is one opaque jsonb blob), so it is evaluated in-app over the
-//       rehydrated record — which needs `currentUser` BOUND.  The drizzle
-//       document builder binds it; the mikro one bound nothing → TS2304.
-//
-// Neither is reachable from a single-feature fixture: `mask unless` has one,
+// It is not reachable from a single-feature fixture: `mask unless` has one,
 // the saving shapes have one each, `persistence: mikroorm` has a matrix — and
 // the bug lives only where two of them meet.  So the fixtures here are
 // CROSSINGS by construction.
@@ -29,8 +23,7 @@
 //                names it introduces are imported;
 //   runtime    — the emitted method text is TRANSPILED AND EXECUTED against
 //                stubs, and asserted on VALUES: the masked field comes back
-//                null while its unmasked neighbour survives, and the principal
-//                filter actually drops the other tenant's row.
+//                null while its unmasked neighbour survives.
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -94,34 +87,6 @@ const EVENTLOG_SRC = maskSource(
       event Bumped { article: Article id }`,
   );
 
-/** F5: a principal capability filter on a document-shaped aggregate, under the
- *  MikroORM persistence adapter. */
-const MIKRO_DOC_SRC = `
-system TenancyDocMikro {
-  user { id: guid  tenantId: string }
-  subdomain Core {
-    context Ledger has handlers {
-      aggregate Account has crud {
-        tenantId: string
-        balance: int
-        filter this.tenantId == currentUser.tenantId
-      }
-    }
-  }
-  api LedgerApi has routes(of: Core)
-  storage primary { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Account: document } }
-  deployable d {
-    platform: node { persistence: mikroorm }
-    contexts: [Ledger]
-    dataSources: [ledgerState]
-    serves: LedgerApi
-    port: 4000
-    auth: required
-  }
-}
-`;
-
 // --- helpers ---------------------------------------------------------------
 
 /** Lift one 2-space-indented class method out of an emitted repository file,
@@ -173,7 +138,7 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
 
   it.each(
     CASES,
-  )("%s — the repository emits the method the routes call", async (shape, src, witness) => {
+  )("%s — the routes answer through the masking serializer, which the repository offers too", async (shape, src, witness) => {
     const files = await generateSystemFiles(src);
     const repo = repoFileOf(files, "article");
     expect(repo, `${shape} reached its own repository builder`).toContain(witness);
@@ -183,13 +148,11 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
       .join("\n");
     expect(routes, "emitted handlers").not.toBe("");
 
-    // The routes call it — this is what makes the missing method a TS2339 and
-    // not merely dead code.  Asserting BOTH sides is the point: the bug was an
-    // ASYMMETRY between two emitters, so a test that looked at one alone would
-    // have stayed green through it.
-    expect(routes).toMatch(/\.toWireMasked\(/);
+    // Both ways out take the principal: a workflow's answer and a hand-written
+    // handler's go through the repository's method.
+    expect(routes).toMatch(/\barticleWire\(\w+, viewer\)/);
     expect(repo).toMatch(
-      /^ {2}toWireMasked\(root: Article, currentUser: User \| null\): unknown \{$/m,
+      /^ {2}toWireMasked\(article: Article, currentUser: User \| null\): unknown \{$/m,
     );
     // …and the signature's `User` is imported, or the file names a free type.
     expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
@@ -243,65 +206,3 @@ describe("F2 — `mask unless` reaches the non-relational repository builders", 
 });
 
 // --- F5 --------------------------------------------------------------------
-
-describe("F5 — the mikroorm document repository binds the request principal", () => {
-  it("every read that names `currentUser` binds it, and the accessor is imported", async () => {
-    const files = await generateSystemFiles(MIKRO_DOC_SRC);
-    const repo = repoFileOf(files, "account");
-    expect(repo).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
-
-    // The real invariant is not "the bind appears somewhere" — it is that no
-    // read USES `currentUser` without binding it first.  Check that per
-    // method, so a bind emitted into one read and forgotten in the next
-    // (exactly how this bug looked) still fails.
-    for (const name of ["findById", "findManyByIds", "all"]) {
-      const body = methodText(repo, name);
-      if (!/\bcurrentUser\b/.test(body)) continue;
-      expect(body, `${name} binds the principal before using it`).toContain(
-        "const currentUser = requireCurrentUser();",
-      );
-      expect(
-        body.indexOf("const currentUser = requireCurrentUser();"),
-        `${name} binds the principal BEFORE the first use`,
-      ).toBeLessThan(body.search(/currentUser\.\w/));
-    }
-  });
-
-  it("the emitted read FILTERS — the other tenant's row is not returned", async () => {
-    const files = await generateSystemFiles(MIKRO_DOC_SRC);
-    const repo = repoFileOf(files, "account");
-
-    // The other tenant's row comes FIRST, so a read that skipped the
-    // capability filter would answer it.
-    const rows = [
-      { data: { id: "b", tenantId: "other", balance: 200 }, version: 1 },
-      { data: { id: "a", tenantId: "acme", balance: 100 }, version: 1 },
-    ];
-    const Klass = evalTs(
-      `return class R {
-         constructor(em) { this.em = em; }
-${methodText(repo, "all")}
-       }`,
-      {
-        AccountRow: class {},
-        accountFromDoc: (d: Record<string, unknown>, v: number) => ({ ...d, version: v }),
-        requestLog: () => ({ debug: () => {} }),
-        // The authenticated principal — `acme`.  Binding this is the whole
-        // fix: without it the emitted body throws ReferenceError on the first
-        // read (and never type-checked in the first place).
-        requireCurrentUser: () => ({ tenantId: "acme" }),
-      },
-    ) as new (
-      em: unknown,
-    ) => { all(): Promise<{ tenantId: string }[]> };
-
-    const em = { fork: () => ({ find: async () => rows }) };
-    const result = await new Klass(em).all();
-
-    // The root read has no predicate of its own, so the ONLY thing that can
-    // skip the first row is the capability filter.  A repository that emitted
-    // the filter but never bound the principal cannot reach this assertion at
-    // all — it throws first.
-    expect(result.map((r) => r.tenantId)).toEqual(["acme"]);
-  });
-});

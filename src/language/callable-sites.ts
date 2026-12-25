@@ -5,10 +5,10 @@
 // Fifteen grammar rules in `ddd.langium` mean "a named body of statements runs
 // here", and each one used to pick its OWN arbitrary subset of the modifier /
 // clause surface.  The grammar recorded the arbitrariness in its own comments
-// (`DomainServiceOperation`: *"Does NOT carry `private` / `extern` / `audited`
-// / `when` — those are aggregate-operation-only"*, with no reason given,
+// (`DomainServiceOperation`: *"Does NOT carry `private` / `extern` / `when`
+// — those are aggregate-operation-only"*, with no reason given,
 // because there wasn't one — it is where the rule was forked).  The cost landed
-// on the author: `audited` on a domain-service operation was a bare parse
+// on the author: `extern` on a domain-service operation was a bare parse
 // error, with nothing to say why.
 //
 // Phase 1 of the mission moves the difference out of the grammar and into this
@@ -34,10 +34,10 @@
 // ---------------------------------------------------------------------------
 
 /** The modifier keywords the callable fragments accept. */
-export type CallableModifier = "private" | "extern" | "audited";
+export type CallableModifier = "private" | "extern";
 
 /** The header clauses the callable fragments accept. */
-export type CallableClause = "requires" | "when";
+export type CallableClause = "requires" | "when" | "rateLimited";
 
 /** Everything a site can exclude — the union the validator iterates. */
 export type CallableFeature = CallableModifier | CallableClause;
@@ -47,9 +47,9 @@ export type CallableFeature = CallableModifier | CallableClause;
 export const CALLABLE_FEATURE_PROPERTY: Readonly<Record<CallableFeature, string>> = {
   private: "private",
   extern: "extern",
-  audited: "audited",
   requires: "gates",
   when: "when",
+  rateLimited: "limits",
 };
 
 /** The reason a site excludes what it excludes.  One slug per SITE KIND, not
@@ -90,25 +90,25 @@ export const CALLABLE_SITES = {
   Operation: {
     keyword: "operation",
     label: "an aggregate operation",
-    modifiers: ["private", "extern", "audited"],
-    clauses: ["requires", "when"],
+    modifiers: ["private", "extern"],
+    clauses: ["requires", "when", "rateLimited"],
     why: "lifecycle",
   },
-  // `create` / `destroy` carry `audited` (the lifecycle audit row) and the
-  // header gate (the caller-side 403, hoisted like an operation's), but no
+  // `create` / `destroy` carry the header gate (the caller-side 403, hoisted
+  // like an operation's), but no
   // `when`: that is a canCommand gate over a LOADED instance — which a factory
   // does not have.
   Create: {
     keyword: "create",
     label: "a create",
-    modifiers: ["audited"],
+    modifiers: [],
     clauses: ["requires"],
     why: "lifecycle",
   },
   Destroy: {
     keyword: "destroy",
     label: "a destroy",
-    modifiers: ["audited"],
+    modifiers: [],
     clauses: ["requires"],
     why: "lifecycle",
   },
@@ -133,6 +133,8 @@ export const CALLABLE_SITES = {
     clauses: [],
     why: "function",
   },
+  // `rateLimited` counts a caller's requests, so it stands on an aggregate
+  // operation and on the declarations below that a request enters by.
   // A handler is dispatched by the API layer, not routed per instance: it
   // carries `extern` (the user-implemented form, `commandHandler H(…): R
   // requires g extern;`) and its header gate, and no `when` (no loaded
@@ -141,14 +143,14 @@ export const CALLABLE_SITES = {
     keyword: "commandHandler",
     label: "a command handler",
     modifiers: ["extern"],
-    clauses: ["requires"],
+    clauses: ["requires", "rateLimited"],
     why: "handler",
   },
   QueryHandler: {
     keyword: "queryHandler",
     label: "a query handler",
     modifiers: ["extern"],
-    clauses: ["requires"],
+    clauses: ["requires", "rateLimited"],
     why: "handler",
   },
   // The design's worked example.  A domain service is a stateless,
@@ -170,7 +172,7 @@ export const CALLABLE_SITES = {
     keyword: "create",
     label: "a workflow create",
     modifiers: [],
-    clauses: ["requires"],
+    clauses: ["requires", "rateLimited"],
     why: "workflow",
   },
   OnDecl: {
@@ -203,7 +205,7 @@ export function callableSiteOf(type: string): CallableSite | undefined {
 export const CALLABLE_FEATURES: readonly CallableFeature[] = [
   "private",
   "extern",
-  "audited",
   "requires",
   "when",
+  "rateLimited",
 ];

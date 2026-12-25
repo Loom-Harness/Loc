@@ -26,7 +26,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers, pagedHandler(of: OrdersByFlag) {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         flagged: bool
         operation mark(wanted: bool) { flagged := wanted }

@@ -23,7 +23,7 @@ system Acme {
   subdomain Sales {
     tenancy using Organization
     permissions { found }
-    context Orders {
+    context Orders has handlers {
       aggregate Order is tenantOwned has crud {
         status: string
         operation place() {
@@ -38,13 +38,14 @@ system Acme {
         retention: work
       }
     }
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.permissions.contains(found) }
     }
   }
   subdomain Fulfilment {
     context Shipping {
+      response ShipmentResponse { orderRef: string  status: string }
       aggregate Shipment is tenantOwned has crud {
         orderRef: string
         status: string
@@ -114,7 +115,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("platform/auth/middleware.ts: origin snapshot, origin → system principal, and the delivery frame", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
-      expect(mw).toContain('    tenant: user.operatingOrg === "" ? null : user.operatingOrg,');
+      expect(mw).toContain(
+        '    tenant: user.operatingTenant === "" ? null : user.operatingTenant,',
+      );
       expect(mw).toContain(
         "    causedBy: user.isSystem ? (user.causedBy ?? null) : String(user.id),",
       );
@@ -160,7 +163,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("node", false);
-      expect(get(files, "sales_api/host/workflows.ts")).not.toContain("__origin");
+      expect(get(files, "sales_api/host/workflows.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
         "        await dispatcher.dispatch(event);",

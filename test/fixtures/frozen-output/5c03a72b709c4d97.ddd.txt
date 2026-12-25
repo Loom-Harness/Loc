@@ -2,7 +2,7 @@
 system RtFelizShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order { customerId: string  status: string  total: int }
+    aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
 
     published event OrderPlaced { order: Order id, at: datetime }
 
@@ -19,9 +19,8 @@ system RtFelizShop {
   ui WebApp {
     page Orders {
       route: "/"
-      body: QueryView { of: Fulfillment.Order.all, data: rows => Text { "loaded" } }
+      body: QueryView { of: FulfillmentApi.Order.all, data: rows => Text { "loaded" } }
     }
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
   }
   deployable backend {
@@ -35,7 +34,7 @@ system RtFelizShop {
     platform: feliz
     design: corporate
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp { FulfillmentApi: backend }
     port: 3001
   }
 }

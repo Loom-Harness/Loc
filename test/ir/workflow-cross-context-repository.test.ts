@@ -31,8 +31,8 @@ import { parseString } from "../_helpers/parse.js";
 const VARIANT_A = `
 system WorkflowCrossContext {
   subdomain Core {
-    context Inventory {
-      aggregate Part has crud {
+    context Inventory has handlers {
+      aggregate Part is optimisticallyConcurrent, has crud {
         stockLevel: int
         operation decrement(qty: int) {
           precondition stockLevel >= qty
@@ -40,8 +40,8 @@ system WorkflowCrossContext {
         }
       }
     }
-    context Dispatch {
-      aggregate Ticket has crud {
+    context Dispatch has handlers {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         partId: Inventory.Part id
         note: string
       }
@@ -73,11 +73,11 @@ language Domain { term Part { plural: Parts } term Ticket { plural: Tickets } }
 const VARIANT_B = `
 system CrossContextTest {
   subdomain Core {
-    context Directory {
-      aggregate Technician has crud { skills: string[] }
+    context Directory has handlers {
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -94,6 +94,8 @@ system CrossContextTest {
           send AssignWorkOrder { id: workOrderId }
         }
       }
+      response WorkOrderResponse { status: string, rowVersion: int }
+      command CreateWorkOrder { status: string }
     }
   }
   storage primary { type: postgres }
@@ -112,8 +114,8 @@ const SAME_CONTEXT = `
 system SameContextTest {
   subdomain Core {
     context Dispatch {
-      aggregate Technician has crud { skills: string[] }
-      aggregate WorkOrder has crud {
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -130,6 +132,10 @@ system SameContextTest {
           send AssignWorkOrder { id: workOrderId }
         }
       }
+      response TechnicianResponse { skills: string[], rowVersion: int }
+      response WorkOrderResponse { status: string, rowVersion: int }
+      command CreateTechnician { skills: string[] }
+      command CreateWorkOrder { status: string }
     }
   }
   storage primary { type: postgres }
@@ -147,11 +153,11 @@ language Domain { term Technician { plural: Technicians } term WorkOrder { plura
 const IN_NAMED_CREATE = `
 system NamedCreateCrossContext {
   subdomain Core {
-    context Directory {
-      aggregate Technician has crud { skills: string[] }
+    context Directory has handlers {
+      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -171,6 +177,8 @@ system NamedCreateCrossContext {
           precondition tech.skills.count > 0
         }
       }
+      response WorkOrderResponse { status: string, rowVersion: int }
+      command CreateWorkOrder { status: string }
     }
   }
   storage primary { type: postgres }

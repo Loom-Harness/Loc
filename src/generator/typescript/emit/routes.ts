@@ -1,3 +1,4 @@
+import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
@@ -6,6 +7,7 @@ import {
   type MembershipRolePlan,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -15,9 +17,9 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
-import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
+import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
@@ -26,9 +28,9 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH, AUTH_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, AUTH_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -41,6 +43,7 @@ import {
   resetTableDiscoverySql,
   TEST_CLOCK_PATH,
   TEST_FAIL_SEND_PATH,
+  TEST_MEMBER_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -53,6 +56,7 @@ import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
 import {
   authModule,
   barrel,
@@ -63,7 +67,8 @@ import {
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { drizzleScopeFnName } from "../repository-find-predicate.js";
+import { openRepository } from "../open-repository.js";
+import { recordsFoldedRows, recordsRow } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -89,7 +94,7 @@ function testHookGuard(): string[] {
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
   ];
 }
@@ -136,7 +141,7 @@ function renderTestSettleRoute(
             "        pending += counted[0]?.n ?? 0;",
           ]),
           "        if (pending === 0) break;",
-          "        if (performance.now() > deadline) return c.json({ settled: false, parked: [] });",
+          `        if (performance.now() > deadline) return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "settledWire"))}(false, []), 200);`,
           "        await new Promise((resolve) => setTimeout(resolve, 25));",
           "      }",
           ...(severalDatabases
@@ -154,7 +159,7 @@ function renderTestSettleRoute(
           ...(severalDatabases ? ["      }"] : []),
         ]
       : []),
-    "      return c.json({ settled: true, parked: body.forget === true ? [] : parked });",
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "settledWire"))}(true, body.forget === true ? [] : parked), 200);`,
     "    });",
   ];
 }
@@ -167,7 +172,24 @@ function renderTestFailSendRoute(): string[] {
     "      const body = (await c.req.json()) as { records?: string[]; clear?: unknown };",
     `      if (body.clear === true) ${T.clearSendFaults}();`,
     `      ${T.failSends}(body.records ?? []);`,
-    '      return c.json({ status: "ok" });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
+    "    });",
+  ];
+}
+
+/** `as { role: … }`: give a test's principal the membership it names. */
+function renderTestMemberRoute(
+  /** The membership's database, on a deployable with several. */
+  database: string | undefined,
+): string[] {
+  const on = database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
+  const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
+  return [
+    `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
+    ...testHookGuard(),
+    "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
+    `      await ${seat}(${on}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
     "    });",
   ];
 }
@@ -195,7 +217,7 @@ function renderTestClockRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     "      const body = (await c.req.json()) as { ms?: unknown; reset?: unknown };",
     "      if (body.reset === true) {",
@@ -207,13 +229,13 @@ function renderTestClockRoute(
           "        }",
         ]
       : [`        ${T.resetTestClock}();`]),
-    '        return c.json({ status: "reset" });',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("reset"), 200);`,
     "      }",
     '      if (typeof body.ms !== "number" || !Number.isSafeInteger(body.ms) || body.ms < 0) {',
-    `        return c.json({ status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
     "      }",
     `      await ${T.advanceTestClock}(body.ms);`,
-    '      return c.json({ status: "advanced" });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("advanced"), 200);`,
     "    });",
   ];
 }
@@ -269,6 +291,7 @@ function renderTestResetRoute(
   noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
+  testMembers?: { database: string | undefined },
 ): string[] {
   // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
   // body called on the handle itself.
@@ -308,7 +331,7 @@ function renderTestResetRoute(
     `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
     "      const expected = Buffer.from(testResetToken);",
     "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
-    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    `        return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "forbidden", detail: "missing or wrong reset token" }, 403);`,
     "      }",
     // The truncate and the re-seed are DDL-adjacent work the runtime role does
     // not hold privileges for; under drizzle they run as the migrator.
@@ -361,71 +384,38 @@ function renderTestResetRoute(
             "      }",
           ]
         : ["      return targets;", noMigrator ? "      })();" : "      });"]),
-    '      return c.json({ status: "reset", tables: targets.length });',
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "resetWire"))}(targets.length), 200);`,
     "    });",
     ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables, noMigrator) : []),
     ...(testDelivery?.settle
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
     ...(testDelivery?.faults ? renderTestFailSendRoute() : []),
+    ...(testMembers ? renderTestMemberRoute(testMembers.database) : []),
     "  }",
   ];
 }
 
-/** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the request's operating org,
- *  or null; `bind` claims the pending rows invited by the caller's e-mail.
- *  Under drizzle `roleOf` reads through the aggregate's own read scope — the
- *  tenant floor, which is the operating org — like every other read of the
- *  table; `bind` crosses orgs by design (an invite binds wherever it was made),
- *  so under mikroorm it turns the entity's tenant filter off — left on, the
- *  filter narrows the update to the operating org and an invite made in any
- *  other org never binds. */
-function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
-  const { aggregate: agg, bind: b } = plan;
-  const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
-  const cutoff = `new Date(Date.now() - ${ttlMs})`;
-  const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
-  if (usingMikro) {
-    const row = JSON.stringify(`${agg.name}Row`);
-    return [
-      "{",
-      "    async roleOf(userId, org) {",
-      `      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
-      "    },",
-      "    async bind(userId, email, name) {",
-      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false });`,
-      "    },",
-      "  }",
-    ].join("\n");
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+/** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
+ *  body reads through the body's transaction. */
+function renderMembershipRoleLookup(
+  usingMikro: boolean,
+  /** The membership's database, on a deployable with several. */
+  database: string | undefined,
+): string {
+  const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
+  const on =
+    database === undefined
+      ? "(handle ?? db) as typeof db"
+      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
   return [
     "{",
-    // A cause's lookup inside a body reads through the body's transaction.
-    "    async roleOf(userId, _org, handle) {",
-    `      return (await ((handle ?? db) as typeof db).select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
-    "    },",
-    "    async bind(userId, email, name) {",
-    `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
-    "    },",
+    usingMikro
+      ? `    roleOf: (userId, org) => ${store("activeRole")}(db, userId, org),`
+      : `    roleOf: (userId, org, handle) => ${store("activeRole")}(${on}, userId, org),`,
+    `    bind: (userId, email, name) => ${store("openMemberships")}(db, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
-}
-
-/** The partner read `bindPartnerLookup` is given: does the operating org hold
- *  a partner row naming `from`?  Under drizzle it reads through the
- *  aggregate's own read scope, whose tenant floor is the operating org. */
-function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
-  const { aggregate: agg } = plan;
-  if (usingMikro) {
-    const row = JSON.stringify(`${agg.name}Row`);
-    return `async function partnerOf(from: string) {\n    return (await db.fork().findOne(${row}, { ${plan.tenantField}: ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "", ${plan.field}: from })) !== null;\n  }`;
-  }
-  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
-  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
-  return `async function partnerOf(from: string, handle?: unknown) {\n    return (await ((handle ?? db) as typeof db).select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.field}, from), ${scope}())).limit(1)).length > 0;\n  }`;
 }
 
 export function renderHttpIndex(
@@ -433,8 +423,11 @@ export function renderHttpIndex(
   options: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
+    /** The served OpenAPI document's `info.title`. */
+    apiTitle: string;
     /** The deployable keeps state in several databases (`platform/databases.ts`):
-     *  the test reset clears each one. */
+     *  the test reset clears each one, and `createApp` registers the handle it
+     *  wraps. */
     severalDatabases?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
@@ -442,9 +435,15 @@ export function renderHttpIndex(
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
+    /** The model's tests seat members (`as { role: … }`): that hook, under the
+     *  reset's opt-in, on the deployable that hosts the membership. */
+    testMembers?: boolean;
     authRequired?: boolean;
+    /** The browser signs in with a cookie (`auth { oidc }`), so a request that
+     *  carries it is checked for its origin. */
+    cookieSession?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
-     *  request that is an org id names the org and is stripped before routing. */
+     *  request that is a tenant id names the tenant and is stripped before routing. */
     tenantPath?: boolean;
     persistence?: string;
     /** The boot migrator ships with drizzle: `/ready` also compares the
@@ -454,7 +453,7 @@ export function renderHttpIndex(
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
      *  absent → byte-identical to the pre-A2 output. */
     explicitRouters?: readonly ExplicitRouterMount[];
-    /** File upload/download wiring (M-T1.2).  Present iff the deployable hosts
+    /** File upload/download wiring.  Present iff the deployable hosts
      *  a `File`-bearing aggregate AND binds an `objectStore` dataSource;
      *  `resource` is that binding's name, `sourceType` its storage type (the
      *  `resources/<sourceType>.ts` module exposing `<resource>$putBytes` /
@@ -466,6 +465,9 @@ export function renderHttpIndex(
      *  Absent (a single-context emit) → captured when a hosted workflow
      *  subscribes and the context carries a durable channel. */
     outbox?: boolean;
+    /** The deployable announces read-model completion notices
+     *  (\`readModelNotices\`), so the stream is mounted for them too. */
+    notices?: boolean;
     /** A typed in-system call to an `auth: required` callee forwards the
      *  caller's credential, so the request's credential is captured right
      *  after the auth middleware.  Absent → byte-identical output. */
@@ -474,6 +476,11 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
+    /** A request may leave a write that survives its rollback
+     *  (`platform/settled-writes.ts`).  Absent → byte-identical output. */
+    settledWrites?: boolean;
+    /** Bytes a declared `bytes` field may add to a request's body. */
+    bytesAllowance?: number;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
      *  here, before any repository is written through, so every write evicts. */
     byIdCache?: boolean;
@@ -481,21 +488,28 @@ export function renderHttpIndex(
      *  context: `currentUser.role` is read off the caller's active membership
      *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
     membershipRole?: MembershipRolePlan;
-    /** The partner rows a cross-org emit's check reads (`hostedPartnerLink`),
+    /** The database its rows are in, on a deployable with several. */
+    membershipDatabase?: string;
+    /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
+    /** A tenant can be closed: the statement binding the middleware's closed-tenant
+     *  read to this deployable's db.  Present → the default dispatcher drops a
+     *  closed tenant's events.  Absent → byte-identical output. */
+    bindClosedOrgs?: string;
     /** The project ships no migrator module.  Absent → byte-identical. */
     noMigrator?: boolean;
   },
 ): string {
   const authRequired = !!options.authRequired;
   const explicitRouters = options.explicitRouters ?? [];
-  // File upload/download (M-T1.2) — global `POST /files` + `GET /files/:key`
+  // File upload/download (M-T1.2) — global `POST /api/files` + `GET /api/files/:key`
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
   const files = fileUpload && {
     upload: ref(tsNamed(NODE_MODULES.filesStore, "uploadFile")),
+    uploaded: ref(tsNamed(NODE_MODULES.filesWire, "fileWire")),
     download: ref(tsNamed(NODE_MODULES.filesStore, "downloadFile")),
   };
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
@@ -513,25 +527,25 @@ export function renderHttpIndex(
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
+  const hosted = mergedFrom(ctx);
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
   const baseImports = routedBases.flatMap(baseRoutesImports);
-  const baseRoutes = routedBases.map(baseRoutesMount);
+  const baseRoutes = routedBases.map((b) =>
+    baseRoutesMount(
+      b,
+      hosted.some((c) => c.aggregates.includes(b) && recordsRow(b, c)),
+    ),
+  );
   const aggregateRoutes = aggregates.map((a) => {
-    // Aggregates with an audited OR provenanced public operation — or an
-    // audited lifecycle action (`create(...) audited` / `destroy audited`) —
-    // also receive `db` + `events` so the route can run its save + audit
-    // insert + provenance flush in one transaction (matches the
-    // transactional router signature in routes-builder; the lifecycle gate
-    // mirrors `auditCreate` / `auditDestroy` there).
-    const auditedCreateAction =
-      a.persistedAs === "eventLog" ? (a.creates?.[0] ?? null) : (canonicalCreate(a) ?? null);
+    // Aggregates with a provenanced public operation also receive `db` +
+    // `events` so the route can run its save + provenance flush in one
+    // transaction (matches the transactional router signature in
+    // routes-builder).
     const needsTx =
-      a.operations.some((o) => o.visibility === "public" && (o.audited || opHasProvSite(o))) ||
-      !!auditedCreateAction?.audited ||
-      !!canonicalDestroy(a)?.audited ||
+      a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
-    const repoArg = `new ${a.name}Repository(db, events)`;
+    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
     const args = needsTx ? `${repoArg}, db, events` : repoArg;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });
@@ -585,7 +599,7 @@ export function renderHttpIndex(
   // default dispatcher with the realtime tee and mounts GET /realtime/events.
   // Persistence-neutral: `http/realtime.ts` emits on both adapters (it reads no
   // `db`), so the tee + the `/realtime` mount are NOT drizzle-gated.
-  const wireRealtime = realtimeEventTypes(ctx).size > 0;
+  const wireRealtime = realtimeEventTypes(ctx).size > 0 || !!options.notices;
   const realtimeMount = wireRealtime
     ? `  app.route("${API_BASE_PATH}/realtime", ${T.realtimeRoutes}());`
     : null;
@@ -608,12 +622,14 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = layered(inProcessExpr);
+  const defaultEventsExpr = options.bindClosedOrgs
+    ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
+    : layered(inProcessExpr);
   const workflowMount = hasWorkflows
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? ", events" : ""}));`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the
@@ -645,11 +661,12 @@ export function renderHttpIndex(
     : null;
   const membershipMount =
     authRequired && options.membershipRole
-      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
+      ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(usingMikro, options.membershipDatabase)}));`
       : null;
+  const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
   const partnerMount =
     authRequired && options.partnerLink
-      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${renderPartnerLookup(options.partnerLink, usingMikro)});`
+      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${usingMikro ? `(from) => ${isPartner}(db, from)` : `(from, handle) => ${isPartner}((handle ?? db) as typeof db, from)`});`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -665,6 +682,9 @@ export function renderHttpIndex(
     !!options.noMigrator,
     options.testClock,
     options.testDelivery,
+    authRequired && options.testMembers && options.membershipRole
+      ? { database: options.membershipDatabase }
+      : undefined,
   );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
@@ -674,7 +694,7 @@ export function renderHttpIndex(
   const authRoutesMount = authRequired
     ? `  app.route("${AUTH_BASE_PATH}", ${T.authRoutes}());`
     : null;
-  // File routes (M-T1.2): multipart upload mints a uuid key, stores the raw
+  // File routes: multipart upload mints a uuid key, stores the raw
   // bytes via the objectStore adapter, and returns the FileRef the wire
   // schemas expect; download streams the object back with its stored
   // contentType.  A deleted File-bearing row leaves its object (no lifecycle
@@ -683,7 +703,7 @@ export function renderHttpIndex(
     ? [
         `  // File upload — multipart POST, stores raw bytes in the '${fileUpload.resource}' object store,`,
         `  // returns a FileRef { url, key, contentType, size } to persist on a File field.`,
-        `  app.post("/files", async (c) => {`,
+        `  app.post("${FILES_PATH}", async (c) => {`,
         `    const body = await c.req.parseBody();`,
         `    const file = body["file"];`,
         `    if (!(file instanceof File)) {`,
@@ -693,30 +713,24 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(db, bytes, contentType)), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
-        `  app.get("/files/:key", async (c) => {`,
+        `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
         `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
         // hand-building a body.  This route is mounted on the ROOT app, which
-        // carries the domain ladder below (M-T6.28), so the throw is rendered as
+        // carries the domain ladder below, so the throw is rendered as
         // the same RFC 7807 envelope every other absent read answers with —
         // including the `httpStatus NotFound -> <Code>` override, which a
         // hand-built body would not honour.
         `    if (!obj) ${tsNotFoundThrow("File", "key")}`,
-        `    // Copy into a standalone ArrayBuffer — Hono's c.body() rejects a`,
-        `    // Uint8Array whose backing buffer is only ArrayBufferLike.`,
-        `    const ab = obj.body.buffer.slice(`,
-        `      obj.body.byteOffset,`,
-        `      obj.body.byteOffset + obj.body.byteLength,`,
-        `    ) as ArrayBuffer;`,
-        `    return c.body(ab, 200, { "content-type": obj.contentType });`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answerBytes"))}(c, obj);`,
         `  });`,
       ].join("\n")
     : null;
-  // ── the root DOMAIN ladder (M-T6.28) ──────────────────────────────────
+  // ── the root DOMAIN ladder ──────────────────────────────────
   // The FLOOR every mounted sub-app inherits when it declares no `onError` of
   // its own.  Same rungs, same statuses and same fault counters as the
   // per-aggregate router's ladder (`routes-builder.ts`), resolved through the
@@ -748,6 +762,7 @@ export function renderHttpIndex(
   ]);
   if (rootHasUniqueKeys) rootProblemStatuses.add(rootUniquenessStatus);
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
+  if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
@@ -762,8 +777,8 @@ export function renderHttpIndex(
     // The request middleware mounts on THIS app (`app.use("*", …)`), so a fault
     // from a mounted sub-app has a request id to correlate on — same read, same
     // cast bridge as the sub-routers use.
-    `    const trace_id = c.get("requestId") ?? "";`,
-    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const traceId = c.get("requestId") ?? "";`,
+    `    const problem = (status: ${rootProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,
     `    if (err instanceof ${T.ForbiddenError}) {`,
     `      ${renderHonoBaseLogCall("forbidden", `message: err.message, status: ${rootForbiddenStatus}`)}`,
     '      recordDomainFault("forbidden");',
@@ -806,11 +821,19 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    // The file routes call the object store from this app.
+    ...(fileUpload
+      ? [
+          `    if (err instanceof ${T.UpstreamFailed}) {`,
+          `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+          "    }",
+        ]
+      : []),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on
     // the log line; the wire gets the same "internal" every other 500 sends.
-    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
+    `      return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
     "    }",
   ];
   return (
@@ -823,11 +846,11 @@ export function renderHttpIndex(
       'import { secureHeaders } from "hono/secure-headers";',
       'import { TrieRouter } from "hono/router/trie-router";',
       'import type { ContentfulStatusCode } from "hono/utils/http-status";',
-      `import { emptyBodyAsEmptyObject, frameworkProblemBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
+      `import { emptyBodyAsEmptyObject, frameworkProblemFields, limitBody, problemParams } from "${NODE_MODULES.problemDetails}";`,
       tsImportSlot("drizzle-orm"),
       `import { requestIdMiddleware } from "${obsModule("request-id")}";`,
       // `recordDomainFault` joins `registry` here for the root DOMAIN ladder
-      // (M-T6.28): a fault answered by the floor must count exactly as the same
+      //: a fault answered by the floor must count exactly as the same
       // fault answered by a sub-router, or the fault counters under-report by
       // whichever router forgot its ladder.
       `import { recordDomainFault, registry } from "${obsModule("metrics")}";`,
@@ -841,7 +864,9 @@ export function renderHttpIndex(
       tsImportSlot(NODE_MODULES.projections),
       tsImportSlot(NODE_MODULES.queryProjections),
       ...explicitRouterImports,
-      ...(fileUpload ? [tsImportSlot(NODE_MODULES.filesStore)] : []),
+      ...(fileUpload
+        ? [tsImportSlot(NODE_MODULES.filesStore), tsImportSlot(NODE_MODULES.filesWire)]
+        : []),
       tsImportSlot("@mikro-orm/postgresql"),
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot(barrel("schema")),
@@ -867,6 +892,24 @@ export function renderHttpIndex(
       // can still pass an explicit dispatcher (e.g. a broker publisher).
       `  events: ${TT.DomainEventDispatcher} = ${defaultEventsExpr},`,
       `): ${T.OpenAPIHono} {`,
+      ...(options.idempotencyKeys
+        ? [
+            // The routes follow the request's transaction through both; the key
+            // middleware takes the connection itself.
+            `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
+            "  const connection = db;",
+            // The wrapped handle becomes the primary database's connection for every
+            // context: one that asks for it by name (`databaseHandle`) inside a keyed
+            // request gets the request's transaction.  The bare connection would be a
+            // second one to a database the request holds one of already, and once the
+            // pool is taken by such requests each waits for the others.
+            "  db = request.db(db);",
+            ...(options.severalDatabases
+              ? [`  ${T.registerDatabase}(${T.DATABASES}[0].name, db);`]
+              : []),
+            "  events = request.events(events);",
+          ]
+        : []),
       ...(options.byIdCache
         ? [`  ${ref(tsNamed(NODE_MODULES.byIdCache, "installByIdCacheEviction"))}();`]
         : []),
@@ -877,6 +920,13 @@ export function renderHttpIndex(
       "  // inbound X-Request-Id header so callers can thread their",
       "  // own id through.",
       '  app.use("*", requestIdMiddleware);',
+      ...(options.settledWrites
+        ? [
+            "  // Ahead of everything that opens a transaction: writes that survive a",
+            "  // rollback run here, once the request's own have settled.",
+            `  app.use("*", ${ref(tsNamed(NODE_MODULES.settledWrites, "settledWrites"))}(db));`,
+          ]
+        : []),
       ...renderHonoSecureHeaders(),
       "  // CORS: the compose stack sets CORS_ORIGIN to the frontend origin(s) —",
       "  // a comma-separated allowlist.  When set, only those origins are",
@@ -904,14 +954,29 @@ export function renderHttpIndex(
       "      credentials: true,",
       "    }),",
       "  );",
-      "  // An empty request body reads as `{}` on every route (RS-39) — so a",
+      `  // No request body over ${RUNTIME_ENV.maxBodyBytes} is read${fileUpload ? `, nor an upload over ${RUNTIME_ENV.maxUploadBytes}` : ""}.`,
+      `  const maxBody = Number(process.env.${RUNTIME_ENV.maxBodyBytes} ?? ${DEFAULT_BODY_LIMIT})${options.bytesAllowance ? ` + ${options.bytesAllowance}` : ""};`,
+      ...(fileUpload
+        ? [
+            `  const maxUpload = Number(process.env.${RUNTIME_ENV.maxUploadBytes} ?? ${DEFAULT_UPLOAD_LIMIT});`,
+            '  app.use("*", limitBody((path) => (path === "/files" || path === "/api/files" ? maxUpload : maxBody)));',
+          ]
+        : ['  app.use("*", limitBody(() => maxBody));']),
+      ...(authRequired && options.cookieSession
+        ? [
+            "  // A page of another origin may not use the caller's session cookie.",
+            `  app.use("*", ${T.cookieOriginGuard}());`,
+          ]
+        : []),
+      "  // An empty request body reads as `{}` on every route — so a",
       "  // parameterless command answers a body-less POST the way it answers `{}`.",
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
       membershipMount,
       partnerMount,
+      options.bindClosedOrgs ?? null,
       options.idempotencyKeys
-        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
+        ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
         : null,
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
@@ -922,7 +987,7 @@ export function renderHttpIndex(
       "  // when diagnosing why a load balancer considers the pod down.",
       '  app.get("/health", (c) => {',
       `    ${renderHonoLogCall("healthOk", `checks: ["liveness"]`)}`,
-      '    return c.json({ status: "ok" });',
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
       "  });",
       "  // Readiness probe — pings the DB.  K8s readinessProbe uses this to",
       '  // decide "should I send traffic to this pod?".  On failure, emits',
@@ -948,22 +1013,22 @@ export function renderHttpIndex(
             options.severalDatabases
               ? `        const dbs = ${T.DATABASES}.map(({ name }) => ${T.databaseHandle}(name));`
               : "        const dbs = [db];",
-            `        const gaps = await ${T.schemaGaps}(dbs, ${T.schema});`,
+            `        const gaps = await ${T.schemaGaps}(dbs);`,
             "        if (gaps.length > 0) {",
             `          ${renderHonoLogCall("dbError", 'error: `database does not match the model: ${gaps.join("; ")}. Record the change with \\`ddd migrate add\\` and redeploy.`')}`,
-            '          return c.json({ status: "not_ready", error: "database does not match the model; see the server log" }, 503);',
+            `          return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: "database does not match the model; see the server log" }, 503);`,
             "        }",
             "        schemaMatches = true;",
             "      }",
           ]
         : []),
       `      ${renderHonoLogCall("healthOk", `checks: ["readiness", "db"]`)}`,
-      '      return c.json({ status: "ready" });',
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ready"), 200);`,
       "    } catch (err) {",
       "      const message = err instanceof Error ? err.message : String(err);",
       `      ${renderHonoLogCall("dbError", "error: message")}`,
       `      ${renderHonoLogCall("healthDegraded", `checks: ["db"]`)}`,
-      '      return c.json({ status: "not_ready", error: message }, 503);',
+      `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProbeRefusal"))}(c, { status: "not_ready", error: message }, 503);`,
       "    }",
       "  });",
       // The operations surfaces answer only the scrape token: a Prometheus
@@ -989,7 +1054,7 @@ export function renderHttpIndex(
       "  // scrapes it on the deployable's port.",
       '  app.get("/metrics", async (c) => {',
       "    const body = await registry.metrics();",
-      '    return c.text(body, 200, { "Content-Type": registry.contentType });',
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answerText"))}(c, body, registry.contentType);`,
       "  });",
       // What is running, behind the scrape token: `build` is the hash of the
       // generated project the image was built from (the Dockerfile writes it
@@ -1045,7 +1110,7 @@ export function renderHttpIndex(
       '      if (kind === "contexts" && name) schema.contexts[name] = tag;',
       "      else schema.deployable = tag;",
       "    }",
-      `    return c.json({ build, schema, toolchain: ${JSON.stringify(TOOLCHAIN_VERSION)} });`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "versionWire"))}(build, schema, ${JSON.stringify(TOOLCHAIN_VERSION)}), 200);`,
       "  });",
       ...testResetRoute,
       ...staticSubpathGuard(contextStaticSubpathRoutes([ctx])),
@@ -1075,7 +1140,7 @@ export function renderHttpIndex(
       // so these answer (a) requests no sub-router claimed and (b) faults raised
       // inside a sub-app that declared NO handler.
       //
-      // (b) is why the root ladder below is not framework-only (M-T6.28).  Not
+      // (b) is why the root ladder below is not framework-only.  Not
       // every mounted router declares a ladder: `http/projections.ts` is built
       // on a bare `new OpenAPIHono()` and `http/realtime.ts` likewise, so a
       // DOMAIN fault raised there — the folded-projection show's own
@@ -1091,10 +1156,7 @@ export function renderHttpIndex(
       "    extraHeaders: Record<string, string> = {},",
       "  ) => {",
       `    ${renderHonoBaseLogCall("clientError", "error: detail, status")}`,
-      "    return c.body(frameworkProblemBody(status, detail, c.req.path), status, {",
-      '      "content-type": "application/problem+json",',
-      "      ...extraHeaders,",
-      "    });",
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, status, frameworkProblemFields(status, detail), extraHeaders);`,
       "  };",
       // `app.notFound` fires for BOTH a path that does not exist and a path
       // that exists under a different verb — hono keys its router on
@@ -1138,6 +1200,7 @@ export function renderHttpIndex(
       `    return frameworkProblem(c, ${wireStatus("no-route")}, ${tsSentence("no-route", "${c.req.method} ${c.req.path}")});`,
       "  });",
       "  app.onError((err, c) => {",
+      ...databaseUnavailableArmLines(),
       ...rootDomainLadder,
       // HTTPException is what Hono itself throws for the faults it detects
       // (unreadable body, an aborted request); anything else reaching here is
@@ -1159,16 +1222,16 @@ export function renderHttpIndex(
             // The middleware authenticates every operation the document
             // lists, so the served document states it (auth/openapi-security.ts).
             '  app.get("/openapi.json", (c) =>',
-            `    c.json(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
+            `    ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "openApiWire"))}(${T.withOpenApiSecurity}(app.getOpenAPI31Document({`,
             '      openapi: "3.1.0",',
-            '      info: { title: "Generated API", version: "1.0.0" },',
-            "    }))),",
+            `      info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
+            "    }))), 200),",
             "  );",
           ]
         : [
             '  app.doc31("/openapi.json", {',
             '    openapi: "3.1.0",',
-            '    info: { title: "Generated API", version: "1.0.0" },',
+            `    info: { title: ${JSON.stringify(options.apiTitle)}, version: "1.0.0" },`,
             "  });",
           ]),
       ...(options.tenantPath ? renderTenantPathRewrite() : []),
@@ -1178,21 +1241,21 @@ export function renderHttpIndex(
   );
 }
 
-/** `tenant: path` — an org id leading the path names the org: it is stripped
+/** `tenant: path` — a tenant id leading the path names the tenant: it is stripped
  *  before routing and carried to the auth middleware in an internal header
- *  (never trusted from the client).  A path with no leading org id is an org-less
+ *  (never trusted from the client).  A path with no leading tenant id is a tenant-less
  *  route and routes unchanged. */
 function renderTenantPathRewrite(): string[] {
   return [
-    "  // `tenant: path`: `/<org id>/…` names the org; the rest is the route.",
+    "  // `tenant: path`: `/<org id>/…` names the tenant; the rest is the route.",
     "  const routeFetch = app.fetch;",
     "  app.fetch = ((req: Request, ...rest: unknown[]) => {",
     "    const url = new URL(req.url);",
     "    const headers = new Headers(req.headers);",
-    '    headers.delete("x-org-from-path");',
+    '    headers.delete("x-tenant-from-path");',
     "    const m = /^\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\\/.*)?$/i.exec(url.pathname);",
     "    if (m) {",
-    '      headers.set("x-org-from-path", m[1]);',
+    '      headers.set("x-tenant-from-path", m[1]);',
     '      url.pathname = m[2] ?? "/";',
     "    }",
     "    return (routeFetch as (r: Request, ...a: unknown[]) => unknown)(new Request(url, new Request(req, { headers })), ...rest);",
@@ -1268,11 +1331,7 @@ function staticSubpathGuard(statics: Record<string, string[]>): string[] {
     "      ? staticSubpathMethods[c.req.path]",
     "      : undefined;",
     "    if (allow && !allow.includes(c.req.method)) {",
-    "      return c.body(",
-    `        frameworkProblemBody(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`, c.req.path),`,
-    `        ${wireStatus("method-not-allowed")},`,
-    '        { "content-type": "application/problem+json", allow: allow.join(", ") },',
-    "      );",
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, ${wireStatus("method-not-allowed")}, frameworkProblemFields(${wireStatus("method-not-allowed")}, \`method \${c.req.method} is not supported for \${c.req.path}\`), { allow: allow.join(", ") });`,
     "    }",
     "    await next();",
     "  });",

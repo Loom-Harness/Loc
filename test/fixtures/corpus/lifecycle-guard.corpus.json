@@ -19,6 +19,16 @@
     },
     "gated": [
       {
+        "label": "a row's history, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/crates/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
         "label": "guarded create (principal-only, no row yet)",
         "method": "POST",
         "path": "/api/shipments",
@@ -78,28 +88,41 @@
       "dotnet": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "dapper": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "java": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "python": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
       },
       "elixir": {
         "issue": "#7067",
         "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+        "reason": "a frozen backend's history entries carry the declared claims as the actor, not the fixed principalCopy"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   }
 }

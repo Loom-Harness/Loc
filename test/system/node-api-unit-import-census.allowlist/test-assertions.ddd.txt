@@ -1,0 +1,5 @@
+test-assertions.ddd d/selling-api/customer.routes.ts repository selling/customer.repository
+test-assertions.ddd d/selling-api/order.routes.ts repository selling/order.repository
+test-assertions.ddd d/selling-api/routes.ts host-schema host/schema
+test-assertions.ddd d/selling-api/routes.ts repository selling/customer.repository
+test-assertions.ddd d/selling-api/routes.ts repository selling/order.repository

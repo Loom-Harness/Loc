@@ -59,10 +59,10 @@ async function file(platform: Platform, suffix: string): Promise<string> {
 describe("a routed `T?` entity return answers its miss as the find-absence 404", () => {
   it("node: refuses null before projecting it", async () => {
     const routes = await file("node", "/a/routes.ts");
-    expect(routes).toContain("const __found = x;");
-    expect(routes).toContain('if (__found == null) throw new AggregateNotFoundError("not_found");');
-    expect(routes).toContain("orders.toWire(__found)");
-    expect(routes).not.toContain("orders.toWire(x)");
+    expect(routes).toContain("const found = x;");
+    expect(routes).toContain('if (found == null) throw new AggregateNotFoundError("not_found");');
+    expect(routes).toContain("orderWire(found)");
+    expect(routes).not.toContain("orderWire(x)");
   });
 
   it("java: the action throws AggregateNotFoundException and imports it", async () => {
@@ -79,7 +79,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
 system S {
   subdomain Sales {
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order has crud { code: string  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
@@ -91,6 +91,6 @@ system S {
 `),
     );
     const routes = dotnetFile(files, "/a/routes.ts")!;
-    expect(routes).not.toContain("__found");
+    expect(routes).not.toMatch(/const found\b/);
   });
 });

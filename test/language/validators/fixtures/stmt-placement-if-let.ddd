@@ -12,7 +12,7 @@
 system IfLetPlacement {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         operation touch() {
           if let c = code { code := c }

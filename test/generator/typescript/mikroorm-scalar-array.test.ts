@@ -39,7 +39,7 @@ system M {
   subdomain S {
     context C has handlers {
       enum Kind { A, B }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         prices: money[]
         rates: decimal[]
         counts: int[]
@@ -95,8 +95,8 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
   it("hydrates money[]/decimal[] elements and leaves int[]/string[]/enum[] bare — same as drizzle", async () => {
     const files = await generateSystemFiles(SOURCE);
     const repo = nodeFile(files, "d/db/repositories/cart-repository.ts")!;
-    expect(repo).toContain("prices: (row.prices ?? []).map((__v) => new Decimal(__v))");
-    expect(repo).toContain("rates: (row.rates ?? []).map((__v) => Number(__v))");
+    expect(repo).toContain("prices: (row.prices ?? []).map((value) => new Decimal(value))");
+    expect(repo).toContain("rates: (row.rates ?? []).map((value) => Number(value))");
     expect(repo).toContain("counts: row.counts");
     expect(repo).toContain("labels: row.labels");
     expect(repo).toContain("kinds: row.kinds");
@@ -105,10 +105,10 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
     // WRITE: the symmetric stringification for money/decimal, bare otherwise —
     // the shared `projectFieldEntries` arm, unchanged from drizzle.
     expect(repo).toContain(
-      "prices: aggregate.prices.map((__v) => __v.toFixed(4, Decimal.ROUND_HALF_EVEN))",
+      "prices: cart.prices.map((value) => value.toFixed(4, Decimal.ROUND_HALF_EVEN))",
     );
-    expect(repo).toContain("rates: aggregate.rates.map((__v) => String(__v))");
-    expect(repo).toContain("counts: aggregate.counts,");
+    expect(repo).toContain("rates: cart.rates.map((value) => String(value))");
+    expect(repo).toContain("counts: cart.counts,");
   });
 
   it("no longer refuses a scalar-array root field on mikroorm", async () => {

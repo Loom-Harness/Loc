@@ -10,13 +10,13 @@ system VoCrossContext {
         line1: string
         geo: Geo
       }
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
         home: Addr
       }
     }
     context Billing has handlers {
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         reference: string
         shipTo: Directory.Addr
       }

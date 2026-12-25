@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -32,10 +33,11 @@ const frameworkClause = (frontend: string): string =>
 
 /** A scaffolded aggregate with a `provenanced` `total`, served by a node
  *  backend and hosted on `frontend`. */
-const provScaffoldSystem = (frontend: string): string => `
+const provScaffoldSystem = (frontend: string): string =>
+  bindUiApis(`
   system ProvDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order has crud {
           reference: string
           quantity: int
@@ -54,14 +56,15 @@ const provScaffoldSystem = (frontend: string): string => `
     ui Web has scaffold(subdomains: [Ordering]) { ${frameworkClause(frontend)} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
+    api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
 function allFiles(files: Map<string, string>): string {
@@ -95,7 +98,7 @@ describe("ProvenanceInfo — React renders a `<details>` disclosure over the lin
     expect(out).toContain(
       "total: z.object({ value: z.number().int(), lineage: provLineageSchema.nullish() }),",
     );
-    expect(web).not.toContain("total_provenance");
+    expect(web).not.toMatch(/total(_p|P)rovenance/);
   });
 
   it("renders the disclosure on the scaffolded detail page", async () => {
@@ -123,7 +126,7 @@ describe("ProvenanceInfo — Angular renders an `@if (…; as prov)` disclosure"
     // carrier is spelled inline on the field.
     expect(out).toContain("export interface ProvLineage {");
     expect(out).toContain("total: { value: number; lineage: ProvLineage | null };");
-    expect(web).not.toContain("total_provenance");
+    expect(web).not.toMatch(/total(_p|P)rovenance/);
   });
 });
 
@@ -149,7 +152,8 @@ describe("ProvenanceInfo — Angular renders an `@if (…; as prov)` disclosure"
 
 /** A HAND-WRITTEN detail page reading the provenanced `total` twice: once bare,
  *  once through the explicit `.value` hop.  Both must render the figure. */
-const bareReadSystem = (frontend: string): string => `
+const bareReadSystem = (frontend: string): string =>
+  bindUiApis(`
   system BareRead {
     api SalesApi has routes(of: Sales)
     subdomain Sales {
@@ -163,11 +167,10 @@ const bareReadSystem = (frontend: string): string => `
     storage primary { type: postgres }
     ui Web {
       ${frameworkClause(frontend)}
-      api A: SalesApi
       page OrderDetail(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: A.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           data: o => Stack { Text { o.total }, Text { string(o.total.value) } }
         }
       }
@@ -177,11 +180,11 @@ const bareReadSystem = (frontend: string): string => `
       platform: node, contexts: [Orders], dataSources: [ordersState],
       serves: SalesApi, port: 3000
     }
-    deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web { A: api }, port: 3001 }
+    deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 /** The HEEx twin — Phoenix LiveView is fullstack, so the ui is hosted ON the
  *  elixir backend rather than on a separate frontend deployable. */
@@ -190,7 +193,7 @@ const bareReadHeex = `
     api SalesApi has routes(of: Sales)
     subdomain Sales {
       context Orders has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           name: string
           total: int provenanced
         }
@@ -198,11 +201,10 @@ const bareReadHeex = `
     }
     storage primary { type: postgres }
     ui Web {
-      api A: SalesApi
       page OrderDetail(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: A.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           data: o => Stack { Text { o.total }, Text { string(o.total.value) } }
         }
       }
@@ -210,7 +212,7 @@ const bareReadHeex = `
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable app {
       platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState],
-      serves: SalesApi, ui: Web { A: app }, port: 4000
+      serves: SalesApi, ui: Web { SalesApi: app }, port: 4000
     }
   }
 
@@ -228,33 +230,33 @@ const BARE_READ_EXPECTATIONS: readonly {
 }[] = [
   {
     frontend: "react",
-    bare: "<Text>{orderById.data.total.value}</Text>",
-    explicit: "<Text>{String(orderById.data.total.value)}</Text>",
+    bare: "<Text>{order.data.total.value}</Text>",
+    explicit: "<Text>{String(order.data.total.value)}</Text>",
   },
   {
     frontend: "vue",
-    bare: "{{ orderById.data.total.value }}",
-    explicit: "{{ String(orderById.data.total.value) }}",
+    bare: "{{ order.data.total.value }}",
+    explicit: "{{ String(order.data.total.value) }}",
   },
   {
     frontend: "svelte",
-    bare: ">{orderById.data.total.value}<",
-    explicit: ">{String(orderById.data.total.value)}<",
+    bare: ">{order.data.total.value}<",
+    explicit: ">{String(order.data.total.value)}<",
   },
   {
     frontend: "angular",
-    bare: "{{ orderById.data()!.total.value }}",
-    explicit: "{{ String(orderById.data()!.total.value) }}",
+    bare: "{{ order.data()!.total.value }}",
+    explicit: "{{ String(order.data()!.total.value) }}",
   },
   {
     frontend: "feliz",
-    bare: "Html.text (string (orderById.total.value))",
-    explicit: "Html.text ((string orderById.total.value))",
+    bare: "Html.text (string (order.total.value))",
+    explicit: "Html.text ((string order.total.value))",
   },
   {
     frontend: "flutter",
-    bare: "Text('${orderById.total.value}')",
-    explicit: "Text(orderById.total.value.toString())",
+    bare: "Text('${order.total.value}')",
+    explicit: "Text(order.total.value.toString())",
   },
 ];
 

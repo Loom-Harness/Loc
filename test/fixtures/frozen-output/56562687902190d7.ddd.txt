@@ -9,7 +9,7 @@
 system ExplicitDispatcherSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -23,7 +23,7 @@ system ExplicitDispatcherSys {
       // the receipt by the time the order is destroyed, and a reference would
       // make that delete's status depend on relay timing.  No api surface:
       // only the reactor writes it.
-      aggregate Receipt {
+      aggregate Receipt is optimisticallyConcurrent {
         orderRef: string
       }
 
@@ -69,17 +69,6 @@ system ExplicitDispatcherSys {
     dataSources: [ordersState]
     serves: SalesApi
     port: 4000
-  }
-
-  test e2e "a fold runs on the dispatcher boot builds" against d {
-    let o = api.orders.create({ customerId: "c-1", status: "Draft" })
-    api.orders.place(o)
-    expect(api.orderBoard.byKey(o.id).note).toBe("placed")
-    expect(api.orders.getById(o).status).toBe("Placed")
-    expect(api.orders.all().items.length).toBe(1)
-    api.orders.update(o, { customerId: "c-2", status: "Placed" })
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
   }
 }
 language Domain {

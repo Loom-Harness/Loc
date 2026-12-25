@@ -16,7 +16,7 @@ const WITH_TIMERS = `
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string }
+      aggregate Sweep is optimisticallyConcurrent { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
@@ -40,7 +40,7 @@ system Reaping {
 
 const NO_TIMERS = `
 system Plain {
-  subdomain Ops { context Orders has handlers { aggregate Order { status: string } } }
+  subdomain Ops { context Orders has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A has routes(of: Ops)
@@ -72,22 +72,20 @@ describe("timerSource → Hono durable scheduler", () => {
       'await boss.schedule(queue, "*/5 * * * *", {}, { retryLimit: 3, retryBackoff: true })',
     );
     expect(scheduler).toContain("await boss.work(queue");
-    // Coalesce-once catch-up over the self-owned watermark table.
-    expect(scheduler).toContain('CREATE TABLE IF NOT EXISTS "d".__timer_runs');
+    // Coalesce-once catch-up over the self-owned watermark, which the store keeps.
     expect(scheduler).toContain('event: "timer_catchup"');
     expect(scheduler).toContain("await boss.send(queue, {}, { singletonKey: prev.toISOString() })");
-    // First boot must not retro-fire — baseline insert on a missing watermark.
-    expect(scheduler).toContain("ON CONFLICT (timer) DO NOTHING");
-    // node-postgres returns timestamptz as a string — coercion guard.
-    expect(scheduler).toContain("new Date(raw)");
+    // First boot must not retro-fire — a missing watermark only sets a baseline.
+    expect(scheduler).toContain("if (!last) {\n        await rows.baseline(queue);");
 
     // every: → in-process poll at half the period + the period claim.  Wiring
     // only; one fire per period is proved by the booted two-replica leg
     // (`test/e2e/timer-single-fire-e2e.test.ts`).
     expect(scheduler).toContain("setInterval(() => void tick(), 7500)");
-    expect(scheduler).toContain('INSERT INTO \\"d\\".__timer AS t');
-    // Absence: the advisory lock it replaced only stopped CONCURRENT fires.
-    expect(scheduler).not.toContain("pg_try_advisory_xact_lock");
+    // Absence: the advisory lock the claim replaced only stopped CONCURRENT fires,
+    // and the scheduler itself writes no statement.
+    expect(get("d/platform/timers.store.ts")).not.toContain("pg_try_advisory_xact_lock");
+    expect(scheduler).not.toMatch(/INSERT INTO|SELECT |\.execute\(/);
 
     // The tick struct: mint an id per tick, stamp the fire time.
     expect(scheduler).toContain("Ids.newSweepId()");
@@ -151,19 +149,19 @@ describe("timerSource → Hono durable scheduler", () => {
   it("publishes a broker-bound tick through the channel tee", async () => {
     const src = `
 system T {
-  subdomain Up { context Clock {
-    aggregate Run has crud { label: string }
+  subdomain Up { context Clock has handlers {
+    aggregate Run is optimisticallyConcurrent, has crud { label: string }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick  retention: ephemeral } } }
   subdomain Down { context Billing {
-    aggregate Cut has crud { at: datetime }
+    aggregate Cut is optimisticallyConcurrent, has crud { at: datetime }
     command CreateCut { at: datetime }
     commandHandler CreateCut(cmd: CreateCut): Cut id {
       let o = Cut.create(at: cmd.at)
       return o.id
     }
 
-    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } } }
+    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } response CutResponse { at: datetime, rowVersion: int } } }
   storage pg { type: postgres }
   storage bus { type: redis }
   resource clockState { for: Clock, kind: state, use: pg }

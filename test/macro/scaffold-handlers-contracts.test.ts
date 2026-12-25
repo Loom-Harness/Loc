@@ -39,7 +39,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           status: string
           slug: string immutable
@@ -138,25 +138,25 @@ describe("handlers — contract records (M-T5.10 PR1)", () => {
 
   it("splices command records for create / operation / destroy targets", async () => {
     const payloads = await contextPayloads();
-    const create = byName(payloads, "CreateOrderCommand");
+    const create = byName(payloads, "CreateOrder");
     expect(create?.kind).toBe("command");
     // Create-input fields (writableCreateFields = forCreateInput matrix): editable
     // (code/status) + immutable (slug, settable on create) + secret (apiKey,
     // client-supplied).  Dropped: managed (at), token (ver), internal (note).
     expect(fieldNames(create!)).toEqual(["code", "status", "slug", "apiKey"]);
 
-    const cancel = byName(payloads, "CancelOrderCommand");
+    const cancel = byName(payloads, "CancelOrder");
     expect(cancel?.kind).toBe("command");
     expect(fieldNames(cancel!)).toEqual(["id"]); // the order `cancel()` addresses
 
-    const destroy = byName(payloads, "DestroyOrderCommand");
+    const destroy = byName(payloads, "DestroyOrder");
     expect(destroy?.kind).toBe("command");
     expect(fieldNames(destroy!)).toEqual(["id"]); // the route's `{id}` binds it
   });
 
   it("splices the query record for the get-by-id target", async () => {
     const payloads = await contextPayloads();
-    const getById = byName(payloads, "GetOrderByIdQuery");
+    const getById = byName(payloads, "GetOrderById");
     expect(getById?.kind).toBe("query");
     expect(fieldNames(getById!)).toEqual(["id"]); // the route's `{id}` binds it
   });
@@ -169,8 +169,8 @@ describe("handlers — contract records (M-T5.10 PR1)", () => {
     const printed = printStructural(ctx);
     expect(printed).toContain("response OrderResponse {");
     expect(printed).toContain("response LineResponse {");
-    expect(printed).toContain("command CreateOrderCommand {");
-    expect(printed).toContain("query GetOrderByIdQuery {");
+    expect(printed).toContain("command CreateOrder {");
+    expect(printed).toContain("query GetOrderById {");
     expect(printed).toContain("lines: LineResponse[]");
     // A single field is re-quoted / re-emitted as source (spot check).
     expect(printed).toContain("lines: LineResponse[]");
@@ -209,15 +209,15 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
     system Shop {
       subdomain Sales {
         context Ordering has handlers {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             status: string
             operation cancel() { status := "cancelled" }
           }
         }
       }
       api SalesApi has routes(of: Sales) {
-        route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
-        route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+        route GET  "/orders/{id}"        send Ordering.GetOrderById
+        route POST "/orders/{id}/cancel" send Ordering.CancelOrder
         route GET  "/orders"             -> Ordering.ListOrders
       }
       storage pg { type: postgres }
@@ -231,7 +231,7 @@ language Domain { term Order { plural: Orders } }
     system Shop {
       subdomain Sales {
         context Ordering {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             status: string
             operation cancel() { status := "cancelled" }
           }
@@ -239,15 +239,15 @@ language Domain { term Order { plural: Orders } }
           // hand-written record mirrors what handlers auto-splices (and
           // what the .NET read projection supplies as d.Version).
           response OrderResponse { status: string  rowVersion: int }
-          query GetOrderByIdQuery { id: Order id }
-          command CancelOrderCommand { id: Order id }
-          queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-            let o = Order.get(query.id)
-            return o
+          query GetOrderById { id: Order id }
+          command CancelOrder { id: Order id }
+          queryHandler GetOrderById(query: GetOrderById): OrderResponse {
+            let order = Order.get(query.id)
+            return order
           }
-          commandHandler CancelOrder(cmd: CancelOrderCommand) {
-            let o = Order.get(cmd.id)
-            o.cancel()
+          commandHandler CancelOrder(cmd: CancelOrder) {
+            let order = Order.get(cmd.id)
+            order.cancel()
           }
           queryHandler ListOrders(): Order paged {
             let r = Order.all()
@@ -256,8 +256,8 @@ language Domain { term Order { plural: Orders } }
         }
       }
       api SalesApi {
-        route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
-        route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+        route GET  "/orders/{id}"        send Ordering.GetOrderById
+        route POST "/orders/{id}/cancel" send Ordering.CancelOrder
         route GET  "/orders"             -> Ordering.ListOrders
       }
       storage pg { type: postgres }
@@ -271,8 +271,8 @@ language Domain { term Order { plural: Orders } }
   it("emits byte-identical .NET for the scaffolded vs hand-written record-param form", async () => {
     // BOTH halves go through the CHECKED helper (phases ①/④/⑦), so the
     // comparison is between two models the product accepts.  The hand-written
-    // half spells `commandHandler CancelOrder(cmd: CancelOrderCommand)` and
-    // `queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse`.
+    // half spells `commandHandler CancelOrder(cmd: CancelOrder)` and
+    // `queryHandler GetOrderById(query: GetOrderById): OrderResponse`.
     const macro = await generateSystemFiles(MACRO);
     const explicit = await generateSystemFiles(EXPLICIT);
     const macroKeys = [...macro.keys()].sort();

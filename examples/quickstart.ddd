@@ -6,7 +6,7 @@ system Acme {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -47,7 +47,7 @@ system Acme {
 
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
@@ -64,24 +64,24 @@ system Acme {
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp has pages(of: [SalesApi, CatalogApi]) { }
+  ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
     platform: web
     targets:  api
-    ui:       WebApp
+    ui: WebApp { SalesApi: api, CatalogApi: api }
     design:   shadcn       // or mantine, mui, chakra
     port:     3001
   }
 
   test e2e "create and confirm an order" against api {
-    let prod = api.products.create({ sku: "W-1", price: { amount: money("5.0"), currency: "USD" } })
-    let ord  = api.orders.create({ customerId: "c-1", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: "USD" } })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
+    let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
+    let ord  = SalesApi.createOrder(customerId: "c-1", status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
   }
 }

@@ -25,7 +25,7 @@ const SRC = `system AcmeStamp {
     context Shop has handlers {
       stamp onCreate { createdAt := now() }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -53,7 +53,7 @@ const PRINCIPAL_SRC = `system PrincipalStamp {
   subdomain D {
     context Shop has handlers {
       stamp onCreate { createdBy := currentUser }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         createdBy: guid
       }
@@ -84,7 +84,7 @@ const CLAIM_SRC = `system TenantStamp {
   subdomain D {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string internal
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -114,13 +114,13 @@ const MIXED_SRC = `system MixedStamp {
   subdomain D {
     context Desk has handlers {
       stamp onCreate { ownerRole := currentUser.role }
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         ownerRole: string managed
       }
     }
     context Journal has handlers {
-      aggregate Note is auditable has crud {
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
     }
@@ -183,12 +183,12 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
-      /\.values\(aggregate\._applyInsertStamps\(stampInsertOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
+      /\.values\(order\._applyInsertStamps\(stampInsertOrder\(\{ id: order\.id as string,[\s\S]*?rowVersion: 1 \}, stampedBy\(this\.work\.caller\)\)\)/,
     );
     // Update branch: the version-bumped row (version: expected + 1) is wrapped
     // by stampUpdate, and the write is guarded on the expected version.
     expect(repo).toMatch(
-      /\.set\(aggregate\._applyUpdateStamps\(stampUpdateOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
+      /\.set\(order\._applyUpdateStamps\(stampUpdateOrder\(\{ id: order\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}, stampedBy\(this\.work\.caller\)\)\)/,
     );
     expect(repo).toContain("eq(schema.orders.rowVersion, expected)");
   });
@@ -203,7 +203,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     }
     // The handler is just create → save.
     expect(dispatch).toMatch(
-      /const o = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(o\);/,
+      /const order = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(order\);/,
     );
   });
 

@@ -14,12 +14,12 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/close/{id}",
+      "path": "/api/orders/{id}/close",
       "status": 409,
       "body": {
         "code": "Sales.Unsettled.message",
         "detail": "Unsettled",
-        "instance": "/api/close/{id}",
+        "instance": "/api/orders/{id}/close",
         "params": {
           "code": "A-1"
         },
@@ -43,7 +43,7 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/settle/{id}",
+      "path": "/api/orders/{id}/settle",
       "status": 200,
       "body": {
         "type": "int",
@@ -53,7 +53,7 @@
     {
       "seq": 4,
       "method": "POST",
-      "path": "/api/settle/{id}",
+      "path": "/api/orders/{id}/settle",
       "status": 200,
       "body": {
         "type": "int",
@@ -75,12 +75,12 @@
     {
       "seq": 6,
       "method": "POST",
-      "path": "/api/settle/{id}",
+      "path": "/api/orders/{id}/settle",
       "status": 409,
       "body": {
         "code": "Sales.Unsettled.message",
         "detail": "Unsettled",
-        "instance": "/api/settle/{id}",
+        "instance": "/api/orders/{id}/settle",
         "params": {
           "code": "A-1"
         },
@@ -104,7 +104,7 @@
     {
       "seq": 8,
       "method": "POST",
-      "path": "/api/close/{id}",
+      "path": "/api/orders/{id}/close",
       "status": 200,
       "body": {
         "code": "closed",

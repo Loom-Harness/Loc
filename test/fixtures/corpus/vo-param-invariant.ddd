@@ -3,7 +3,8 @@
 //
 // Every backend folds the value object's rules into the param's request
 // schema, so a breach is the wire 422 with a pointer to the offending member
-// (`/<param>/<member>`).  The value object carries a single-field rule and a
+// (`/<param>/<member>`), or to the value object (`/<param>`) for a rule that
+// reads several of its members.  The value object carries a single-field rule and a
 // CROSS-FIELD one: elixir's value-object constructor judged only single-field
 // rules, and a workflow param was cast but never judged, so a reversed range
 // ran the body and persisted.  Both rules are NAMED, so the refusal carries
@@ -17,7 +18,7 @@ system VoParamInvariant {
         invariant lowNonNegative: low >= 0
         invariant ordered: high >= low
       }
-      aggregate Lot has crud {
+      aggregate Lot is optimisticallyConcurrent, has crud {
         label: string
         span: Span
 
@@ -27,7 +28,7 @@ system VoParamInvariant {
       }
       workflow openLot {
         create(label: string, s: Span): Lot id {
-          let l: Lot id = send CreateLotCommand { label: label, span: s }
+          let l: Lot id = send CreateLot { label: label, span: s }
           return l
         }
       }
@@ -45,33 +46,33 @@ system VoParamInvariant {
   }
 
   test e2e "a value-object param that breaks an invariant is refused before the body runs" against d {
-    let l = api.openLot.run({ label: "a", s: { low: 1, high: 3 } })
-    expect(api.lots.getById(l).span.high).toBe(3)
+    let l = ShopApi.startOpenLot(label: "a", s: { low: 1, high: 3 })
+    expect(ShopApi.getLotById(id: l).span.high).toBe(3)
 
     // Workflow param: the cross-field rule, then the single-field one.
-    expect(api.openLot.run({ label: "b", s: { low: 5, high: 2 } })).toThrow(422)
-    expect(api.openLot.run({ label: "c", s: { low: -1, high: 2 } })).toThrow(422)
-    expect(api.lots.all().total).toBe(1)
+    expect(ShopApi.startOpenLot(label: "b", s: { low: 5, high: 2 })).toThrow(422)
+    expect(ShopApi.startOpenLot(label: "c", s: { low: -1, high: 2 })).toThrow(422)
+    expect(ShopApi.listLots().total).toBe(1)
 
     // Operation param: the same two rules; the refused write keeps the row.
-    api.lots.respan(l, { s: { low: 2, high: 9 } })
-    expect(api.lots.getById(l).span.high).toBe(9)
-    expect(api.lots.respan(l, { s: { low: 7, high: 4 } })).toThrow(422)
-    expect(api.lots.respan(l, { s: { low: -3, high: 4 } })).toThrow(422)
-    let kept = api.lots.getById(l)
+    ShopApi.respanLot(id: l, s: { low: 2, high: 9 })
+    expect(ShopApi.getLotById(id: l).span.high).toBe(9)
+    expect(ShopApi.respanLot(id: l, s: { low: 7, high: 4 })).toThrow(422)
+    expect(ShopApi.respanLot(id: l, s: { low: -3, high: 4 })).toThrow(422)
+    let kept = ShopApi.getLotById(id: l)
     expect(kept.span.low).toBe(2)
     expect(kept.span.high).toBe(9)
 
     // The aggregate's own create and update carry the same value object.
-    let m = api.lots.create({ label: "m", span: { low: 0, high: 1 } })
-    expect(api.lots.create({ label: "x", span: { low: 3, high: 1 } })).toThrow(422)
-    api.lots.update(m, { label: "m2", span: { low: 0, high: 2 } })
-    expect(api.lots.update(m, { label: "m2", span: { low: 4, high: 2 } })).toThrow(422)
-    expect(api.lots.getById(m).span.high).toBe(2)
-    api.lots.destroy(m)
+    let m = ShopApi.createLot(label: "m", span: { low: 0, high: 1 })
+    expect(ShopApi.createLot(label: "x", span: { low: 3, high: 1 })).toThrow(422)
+    ShopApi.updateLot(id: m.id, label: "m2", span: { low: 0, high: 2 })
+    expect(ShopApi.updateLot(id: m.id, label: "m2", span: { low: 4, high: 2 })).toThrow(422)
+    expect(ShopApi.getLotById(id: m.id).span.high).toBe(2)
+    ShopApi.destroyLot(id: m.id)
 
-    api.lots.destroy(l)
-    expect(api.lots.getById(l)).toThrow(404)
+    ShopApi.destroyLot(id: l)
+    expect(ShopApi.getLotById(id: l)).toThrow(404)
   }
 }
 

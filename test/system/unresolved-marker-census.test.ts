@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
@@ -53,7 +54,7 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
  *  agreement. */
 const MARKER = "unresolved:";
 
-/** A dashboard-bearing system with NO `api X: Y` binding on the ui — the
+/** A dashboard-bearing system whose ui names no api — the
  *  condition that used to leave every projection read unbound.  `variant`
  *  picks which documented route to the dashboard row is exercised:
  *
@@ -69,7 +70,7 @@ function dashboardSystem(
   variant: "scaffolded" | "handwritten",
   design: string | null,
 ): string {
-  const withClause = variant === "scaffolded" ? " has dashboard" : "";
+  const withClause = variant === "scaffolded" ? " has handlers, dashboard" : " has handlers";
   // The static-bundle frameworks render on `web`; every other host keeps its
   // own platform and needs no `framework:` clause.
   const own = !["react", "vue", "svelte", "angular"].includes(frontend);
@@ -83,7 +84,7 @@ function dashboardSystem(
         select rowCount = count(), costSum = sum(j.cost)
       }`
       : "";
-  return `
+  return bindUiApis(`
 system DashGap {
   subdomain S {
     context C${withClause} {
@@ -97,11 +98,12 @@ system DashGap {
   ui Web has scaffold(subdomains: [S]) { ${own ? "" : `framework: ${frontend}`} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: SApi }
   deployable web {
     platform: ${platformSource(own ? frontend : "web")} targets: api ui: Web port: 3001${design ? ` design: ${design}` : designClauseFor(own ? frontend : "web")}
   }
-}`;
+}`);
 }
 
 /** The Phoenix leg: LiveView is served by the BACKEND deployable (`ui:` on the

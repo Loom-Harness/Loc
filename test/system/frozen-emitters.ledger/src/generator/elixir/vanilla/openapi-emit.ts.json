@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
+  "reviewUntil": "2027-01-24",
+  "hash": "19d239ab02823c707a592efe7a81d67f7a13f880eb5da2f86f00abeca9bdfd7b"
+}

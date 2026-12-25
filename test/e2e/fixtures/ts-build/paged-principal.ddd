@@ -1,0 +1,68 @@
+// A paged read over the request principal returns the caller's own rows.
+//
+// The paged repository method of a predicate that reads `currentUser` takes
+// the principal as its last parameter, so the routed handler must bind it and
+// pass it — in each of the three spellings the predicate can arrive in: a
+// criterion (`pagedHandler(of: MyInbox)`), a retrieval
+// (`pagedHandler(of: MyOpen)`), and a handler that passes a claim as a
+// criterion argument (`ByAssignee(currentUser.id)`).
+//
+// Node only: compiled by `generated-build.test.ts` (the passed argument is
+// visible to `tsc` alone, since the repository reads the principal from the
+// request context) and booted by the behavioural tier (the bound claim).
+system PagedPrincipal {
+  user { id: string  role: string }
+  subdomain Hr {
+    context Leave has handlers, pagedHandler(of: MyInbox), pagedHandler(of: MyOpen) {
+      aggregate Request is optimisticallyConcurrent, has crud {
+        assignee: string
+        title: string
+        open: bool
+      }
+      criterion MyInbox of Request = this.assignee == currentUser.id
+      criterion ByAssignee(who: string) of Request = this.assignee == who
+      retrieval MyOpen() of Request {
+        where this.assignee == currentUser.id && this.open == true
+      }
+      queryHandler AssignedToCaller(): Request paged {
+        let r = Request.all(ByAssignee(currentUser.id))
+        return r
+      }
+    }
+  }
+  api LeaveApi has routes(of: Hr), pagedRoute(of: MyInbox), pagedRoute(of: MyOpen) {
+    route GET "/assigned_to_caller" -> Leave.AssignedToCaller
+  }
+  storage primary { type: postgres }
+  resource leaveState { for: Leave, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Leave]
+    dataSources: [leaveState]
+    serves: LeaveApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a paged read over the principal answers each caller their own rows" against d {
+    as { id: "ann", role: "clerk" }
+    let a = LeaveApi.createRequest(assignee: "ann", title: "Leave", open: true)
+    let b = LeaveApi.createRequest(assignee: "ann", title: "Sick", open: false)
+    let c = LeaveApi.createRequest(assignee: "bob", title: "Unpaid", open: true)
+
+    expect(LeaveApi.listRequestByMyInbox().total).toBe(2)
+    expect(LeaveApi.listRequestByMyOpen().total).toBe(1)
+    expect(LeaveApi.listRequestByMyOpen().items.first().title).toBe("Leave")
+    expect(LeaveApi.assignedToCaller().total).toBe(2)
+
+    as { id: "bob", role: "clerk" }
+    expect(LeaveApi.listRequestByMyInbox().total).toBe(1)
+    expect(LeaveApi.listRequestByMyInbox().items.first().title).toBe("Unpaid")
+    expect(LeaveApi.listRequestByMyOpen().total).toBe(1)
+    expect(LeaveApi.assignedToCaller().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Request { plural: Requests }
+}

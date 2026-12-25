@@ -12,7 +12,7 @@ system MultiFileStore {
 
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsTooLong: sku.length <= 64
         price: Price
         currency: CurrencyCode

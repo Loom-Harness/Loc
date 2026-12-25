@@ -16,110 +16,66 @@ export const segments = [
   "markup",
   "bindable",
   "a11y",
-  "layout",
-  "menu",
   "button",
-  "sub",
-  "link",
-  "frame",
 ] as const;
 
 export const messages = {
+  "loom.ui-call-api-shaped": (p: { spelling: unknown; form: unknown }) =>
+    `\`${p.spelling}\` calls an aggregate, a workflow or a projection by name, which this ui's ` +
+    `target does not render.  A page calls an api: write \`${p.form}\`, with \`SalesApi\` the api ` +
+    `that routes it.`,
+  "loom.ui-listener-tagged-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' listens to '${p.event}', whose field '${p.field}' is \`sensitive(…)\`. A push to a browser is no audited read, so it may not carry the value. Drop the field from the event, and let the page read it (\`refetch(<Aggregate>)\`).`,
   "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source not every signed-in user may read (a row rule, or a read gate on an event no tenant owns), so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
+  "loom.ui-slot-type": (p: {
+    primitive: unknown;
+    slot: unknown;
+    kind: unknown;
+    actual: unknown;
+    branch?: unknown;
+  }) =>
+    `\`${p.primitive}\` reads a ${p.kind} from \`${p.slot}:\`, got '${p.actual}'.${misfitBranch(p.branch)}`,
+  "loom.ui-slot-type#text": (p: { primitive: unknown; actual: unknown; branch?: unknown }) =>
+    `\`${p.primitive}\` shows text, and '${p.actual}' has none.${misfitBranch(p.branch)} Name a field of it, or list its rows with \`For\` or \`Table\`.`,
+  "loom.component-missing-arg": (p: { label: unknown; missing: unknown }) =>
+    `${p.label} is used without ${p.missing}, which it requires. Pass it, or give the parameter a default.`,
+  "loom.ui-target-unknown": (p: {
+    primitive: unknown;
+    slot: unknown;
+    kind: unknown;
+    name: unknown;
+    suggestion?: unknown;
+  }) =>
+    `\`${p.primitive} { ${p.slot}: ${p.name} }\` names no declared ${p.kind}, so the page would show nothing in its place.${didYouMean(p.suggestion)}`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
+  "loom.ui-listener-not-read-model": (p: { name: unknown }) =>
+    `'on ${p.name}.updated' listens for what finishes under a key, and '${p.name}' finishes none: it is a projection that folds no event, or a workflow with no state. Listen to the event that changes its source and \`refetch\` there.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
-  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-source#no-tenancy": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
     "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
-  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+  "loom.ui-tenant-switch-source#operand": (p: Record<"ui" | "operand" | "expected", unknown>) =>
     `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
     "as `<Api>.<handler>` with no parentheses.",
-  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+  "loom.ui-tenant-switch-conflict": (p: { ui: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
     "`OrgSwitch` the same `mine:` and `others:`.",
-  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+  "loom.ui-tenant-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
     `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
     "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
     '`tenant: header "<name>"`.',
-  "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
-    `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
-    `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,
-  "loom.link-position": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` is a page link, and a page link goes only where a link target does: ` +
-    `the \`to:\` of an \`Anchor\` or \`Button\`, the page of a \`NavLink\`, or the first argument of \`navigate(…)\`.`,
-  "loom.link-no-route": (p: { link: unknown }) =>
-    `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
-    `Give the page a \`route:\`.`,
-  "loom.link-params-undeclared": (p: {
-    link: unknown;
-    page: unknown;
-    route: unknown;
-    placeholders: unknown;
-  }) =>
-    `\`${p.link}(…)\` links to page '${p.page}', whose route '${p.route}' has the placeholders ` +
-    `${p.placeholders} but which declares no parameters, so the link cannot be checked.  ` +
-    `Declare them on the page — \`page ${p.page}(id: Customer id) { … }\` — and pass them in the link.`,
-  "loom.link-args": (p: { link: unknown; expected: unknown; count: unknown }) =>
-    `\`${p.link}(…)\` must pass the page's ${p.count} declared parameter(s), in order and ` +
-    `unnamed: (${p.expected}).`,
-  "loom.link-arg-type": (p: {
-    branch?: unknown;
-    link: unknown;
-    param: unknown;
-    actual: unknown;
-    declared: unknown;
-  }) =>
-    `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
-  "loom.link-navlink-target": () =>
-    "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
-  "loom.link-navlink-params": (p: { page: unknown }) =>
-    `\`NavLink\` links to page '${p.page}', which takes parameters, and a menu link has no value to pass.  ` +
-    "Link to a page without parameters, or use an `Anchor` where the value is at hand.",
-  "loom.link-navlink-label": (p: { page: unknown }) =>
-    `\`NavLink\` to page '${p.page}' has no label: the page's title is not constant text.  ` +
-    'Give the link a `label: "…"`, or the page a constant `title:`.',
-  "loom.frame-duplicate": (p: { scope: unknown; clause?: unknown }) =>
-    p.clause === "subframe"
-      ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
-      : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
-  "loom.frame-local-state": (p: { component: unknown; region: unknown }) =>
-    `The frame's \`${p.region}\` region renders component '${p.component}', which holds local \`state\`. ` +
-    "A frame stays mounted across navigation, so that state would outlive every page; keep it in a `store`.",
-  "loom.frame-value": () =>
-    'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
-  "loom.frame-misplaced": (p: { primitive?: unknown }) =>
-    p.primitive === "Subframe"
-      ? "`Subframe` is the value of a `subframe:` clause on an area, and appears nowhere else: " +
-        "the sub-frame outlives navigation inside its area, so a page or component cannot render one."
-      : "`Frame` is the value of a `frame:` clause on a ui or an area, and appears nowhere else: " +
-        "the frame outlives navigation, so a page or component cannot render one.",
-  "loom.frame-subframe-ui": (p: { ui: unknown }) =>
-    `ui '${p.ui}' declares a \`subframe:\`, which belongs to an area: the ui's own wrapper is its \`frame:\`.`,
-  "loom.frame-subframe-value": () =>
-    "A `subframe:` is `Subframe { side: …, top: …, loading: … }`; there is no `subframe: none`, " +
-    "since an area's `frame:` already replaces everything inherited.",
-  "loom.frame-subframe-with-frame": (p: { area: unknown }) =>
-    `area '${p.area}' declares both \`frame:\` and \`subframe:\`.  An area has one shell clause: ` +
-    "a `frame:` replaces the inherited frame, a `subframe:` adds to it.",
-  "loom.frame-subframe-region": (p: { region: unknown }) =>
-    `\`Subframe\` has no \`${p.region}:\` region: an area adds no route prefix, so no unknown address belongs to it, ` +
-    "and the crash panel around the routed page is always generated.  Its regions are `side`, `top` and `loading`.",
-  "loom.frame-banner-field": (p: { field: unknown }) =>
-    p.field === ""
-      ? "`banner:` is `{ start: …, center: …, end: … }`, each region optional."
-      : `\`banner:\` has no region '${p.field}'; its regions are \`start\`, \`center\` and \`end\`.`,
-  "loom.frame-not-found-area": (p: { area: unknown }) =>
-    `The frame of area '${p.area}' declares \`notFound:\`, but an area adds no route prefix, so no unknown address ` +
-    "belongs to it.  Put `notFound:` on the ui's frame.",
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
+  "loom.ui-event-single-replica#notice": (p: { ui: unknown; name: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' listens for updates of '${p.name}', and deployable '${p.deployable}' lists no redis broadcast \`channelSource\`, so a completion notice reaches only the browsers connected to the replica that did the work.  With more than one replica, bind a \`delivery: broadcast\` channel to a redis storage with a \`channelSource\` and list it in the deployable's \`channels:\`.`,
+  // ----------------------------------------------------------------------
   // src/language/validators/a11y.ts
   "loom.a11y-missing-alt": (p: { type: unknown }) =>
     `'${p.type}' renders an image but has no text alternative. Add 'alt: "…"' describing it, or 'decorative: true' if it conveys nothing (renders alt=""). Alt text is human content Loom can't derive — a missing alt fails WCAG 1.1.1.`,
-  "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "trash" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
+  "loom.a11y-icon-only-no-name": `Icon-only 'Button' has no accessible name — a screen reader announces the meaningless default "Button". Add visible text ('Button { "Delete", icon: "x" }') or an accessible name ('label: "Delete"', emitted as aria-label). A control without a name fails WCAG 4.1.2.`,
   // M-T5.42, V8 — the button emitter renders NO glyph on a registry miss.
   "loom.button-icon-unknown": (p: { name: unknown; known: unknown }) =>
     `'Button { icon: "${p.name}" }' names no builtin icon, so the button renders with no glyph at all. The builtin names are: ${p.known}. Pick one of those, or pass your own SVG with 'iconSvg: "<svg …/>"'.`,
@@ -136,6 +92,16 @@ export const messages = {
     `'${p.type}' binds to page state via 'bind:', not 'value:'. Did you mean 'bind: …'? With 'value:' the input renders uncontrolled and the state never wires up.`,
 
   // src/language/validators/deployable.ts
+  "loom.ui-several-frameworks": (p: {
+    uiName: unknown;
+    host: unknown;
+    fw: unknown;
+    other: unknown;
+    otherFw: unknown;
+  }) =>
+    `ui '${p.uiName}' is mounted by '${p.host}' as ${p.fw} and by '${p.other}' as ${p.otherFw}. ` +
+    `A ui renders in one framework: declare a second ui for '${p.other}'. ` +
+    `A component declared outside both is shared.`,
   "loom.ui-framework-unhostable": (p: {
     name: unknown;
     platform: unknown;
@@ -150,43 +116,38 @@ export const messages = {
   // (it omitted angular, feliz and python for as long as they had existed).
   "loom.ui-binding-unmountable-platform": (p: { platform: unknown; menu: unknown }) =>
     `'ui:'/'hosts:' binding is only valid on platforms that mount a UI (${p.menu}); got '${p.platform}'.`,
-  // One condition, two call sites: the ui declares NO api params at all, and
-  // the ui declares some but not this one.  Both are "you bound a parameter
-  // that does not exist", so they share a code.
-  "loom.ui-binding-unknown-param": (p: { name: unknown; param: unknown; uiName: unknown }) =>
-    `Deployable '${p.name}' binds parameter '${p.param}' on ui '${p.uiName}' but the ui declares no 'api ${p.param}: <Api>' parameter.`,
-  "loom.ui-binding-duplicate": (p: { name: unknown; param: unknown }) =>
-    `Deployable '${p.name}' binds ui parameter '${p.param}' more than once.`,
+  "loom.ui-binding-duplicate": (p: { name: unknown; api: unknown }) =>
+    `Deployable '${p.name}' binds api '${p.api}' more than once.`,
   "loom.ui-binding-unknown-source": (p: {
     name: unknown;
     uiName: unknown;
-    param: unknown;
+    api: unknown;
     sourceName: unknown;
   }) =>
-    `Deployable '${p.name}' references undeclared source deployable '${p.sourceName}' in 'ui: ${p.uiName} { ${p.param}: ${p.sourceName} }'.`,
+    `Deployable '${p.name}' references undeclared source deployable '${p.sourceName}' in 'ui: ${p.uiName} { ${p.api}: ${p.sourceName} }'.`,
+  "loom.ui-binding-missing": (p: {
+    name: unknown;
+    uiName: unknown;
+    apis: unknown;
+    clause: unknown;
+  }) =>
+    `ui '${p.uiName}' calls api ${p.apis}, which deployable '${p.name}' does not bind. Write \`${p.clause}\` on '${p.name}'.`,
+  "loom.ui-binding-unused": (p: { name: unknown; api: unknown; uiName: unknown }) =>
+    `Deployable '${p.name}' binds api '${p.api}', which ui '${p.uiName}' never names. Remove the binding.`,
+  "loom.ui-binding-source-not-target": (p: {
+    name: unknown;
+    uiName: unknown;
+    api: unknown;
+    sourceName: unknown;
+    backend: unknown;
+  }) =>
+    `Deployable '${p.name}' binds '${p.api}' to '${p.sourceName}', but its ui '${p.uiName}' is generated against '${p.backend}'. Bind every api to '${p.backend}', and serve it there.`,
   "loom.ui-binding-source-not-serving": (p: {
     sourceName: unknown;
-    requiredApi: unknown;
-    param: unknown;
+    api: unknown;
     uiName: unknown;
   }) =>
-    `Deployable '${p.sourceName}' does not 'serves: ${p.requiredApi}' — required to fill ui parameter '${p.param}: ${p.requiredApi}' on '${p.uiName}'.`,
-  // Two slugs, one code: the whole compose block is absent, or it is present
-  // and one parameter is unbound.  Same rule ("every `api X: <Api>` param needs
-  // a binding"), different remedy text.
-  "loom.ui-binding-missing#no-compose": (p: {
-    name: unknown;
-    uiName: unknown;
-    paramList: unknown;
-  }) =>
-    `Deployable '${p.name}' deploys ui '${p.uiName}' which declares api parameters; supply bindings via 'ui: ${p.uiName} { ${p.paramList} }'.`,
-  "loom.ui-binding-missing#param": (p: {
-    name: unknown;
-    param: unknown;
-    apiName: unknown;
-    uiName: unknown;
-  }) =>
-    `Deployable '${p.name}' is missing a binding for ui parameter '${p.param}: ${p.apiName}' on ui '${p.uiName}'.`,
+    `Deployable '${p.sourceName}' does not 'serves: ${p.api}', which 'ui: ${p.uiName} { ${p.api}: ${p.sourceName} }' needs.`,
 
   // src/language/validators/statements.ts
   "loom.component-prop-type": (p: {
@@ -198,16 +159,11 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
-  // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.slot-out-of-position": (p: { where: unknown }) =>
     `'slot' is only valid on a component's parameter list; found on ${p.where}.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/types.ts
-  // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.slot-member-access": (p: { member: unknown }) =>
     `'${p.member}' is not accessible on a slot value — slots are opaque JSX and have no addressable members.  Use a primitive- or aggregate-typed param if the body needs to read fields off this value.`,
@@ -215,13 +171,6 @@ export const messages = {
   // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
   "loom.ui-page-duplicate": (p: { name: unknown; scope: unknown }) =>
     `Duplicate page '${p.name}' in ${p.scope}. Pages within a scope (the ui top level or one area) must have unique names; an explicit override-by-name displaces a single scaffolded page, not another explicit one.`,
-  "loom.ui-api-param-duplicate": (p: { name: unknown; param: unknown }) =>
-    `ui '${p.name}' declares api parameter '${p.param}' more than once.`,
-  "loom.ui-api-unknown": (p: { name: unknown; apiName: unknown }) =>
-    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} has routes(of: <Subdomain>)'.`,
-  // The ui's api and channel parameters share ONE namespace, so this fires for
-  // a channel param colliding with either kind — hence "parameter", not
-  // "channel parameter".
   "loom.ui-function-duplicate": (p: { name: unknown; fnName: unknown }) =>
     `ui '${p.name}' declares function '${p.fnName}' more than once.`,
   "loom.ui-api-aggregate-unknown": (p: {
@@ -229,6 +178,13 @@ export const messages = {
     apiName: unknown;
     moduleName: unknown;
   }) => `Aggregate '${p.aggName}' not found in api '${p.apiName}' (subdomain '${p.moduleName}').`,
+  "loom.ui-api-operation-unknown#no-lifecycle": (p: {
+    op: unknown;
+    aggName: unknown;
+    member: unknown;
+    allowed: unknown;
+  }) =>
+    `'${p.aggName}' has no '${p.op}': its api serves none. Declare it — a \`${p.member}\` member, or \`aggregate ${p.aggName} has crud { … }\`. Available: ${p.allowed}.`,
   "loom.ui-api-operation-unknown": (p: { op: unknown; aggName: unknown; allowed: unknown }) =>
     `Operation '${p.op}' is not declared on aggregate '${p.aggName}'. Available: ${p.allowed}.`,
   "loom.component-unknown-arg": (p: {
@@ -256,9 +212,7 @@ export const messages = {
   "loom.ui-handler-statement-unknown": (p: { where: unknown }) =>
     `Unsupported statement in ${p.where}.  A handler body supports 'toast(<message expression>)' (one argument) and 'refetch(<Aggregate>[, …])'.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/store-checks.ts
-  // ----------------------------------------------------------------------
   // Three more backend-body statement forms in a ui body, gated on exactly the
   // reasoning above.  Measured before the gate: each crashed the JS walker with
   // a bare `throw` (raw stack trace, no code) and emitted a silent
@@ -280,11 +234,12 @@ export const messages = {
     `backend operation own the \`precondition\` / \`requires\` / \`return\` — or host this ` +
     `ui on Phoenix LiveView, whose handler renderer is the one that has arms for all three.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
-  // ----------------------------------------------------------------------
+  "loom.ui-effect-in-body": (p: { name: unknown }) =>
+    `\`${p.name}(…)\` stands where the page is rendered, which happens any number of times.  ` +
+    `Put it in an \`action\` and name the action where it runs (\`onClick: open\`).`,
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;
@@ -348,25 +303,12 @@ export const messages = {
     detail: unknown;
     fw: unknown;
   }) =>
-    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME ` +
-    `client-evaluable subset — \`currentUser\` and its claim chain, enum members, ` +
-    `string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, ` +
-    `boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else ` +
-    `(\`expression kind '${p.kind}' is not supported in a UI gate\`): ` +
-    `src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), ` +
-    `src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). ` +
-    `So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a ` +
-    `raw stack trace. Rewrite the gate over the claims themselves ` +
-    `(\`requires currentUser.role == admin\`), put the computation on the backend gate ` +
-    `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
-    `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
+    `${p.where} ${p.detail}. Every closed-table gate renderer implements the SAME client-evaluable subset — \`currentUser\` and its claim chain, enum members, string/bool/int/long/decimal literals, \`.contains(…)\` membership, comparisons, boolean operators, \`!\`, parentheses and a ternary — and THROWS on anything else (\`expression kind '${p.kind}' is not supported in a UI gate\`): src/generator/_frontend/gate-expr.ts (React/Vue/Svelte/Angular), src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a raw stack trace. Rewrite the gate over the claims themselves (\`requires currentUser.role == admin\`), or put the computation on the backend gate (\`operation … requires\`, which is the enforcing half anyway).`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
-  // ----------------------------------------------------------------------
   "loom.component-children-unsupported": (p: {
     what: unknown;
     component: unknown;
@@ -393,21 +335,6 @@ export const messages = {
     `(frontend '${p.fw}' generates no projection read). Projection reads ` +
     `ship on ${p.frameworks}; host this ui on one of those, or read the source ` +
     `aggregate directly.`,
-  "loom.ui-multi-backend-unsupported": (p: {
-    dName: unknown;
-    uiName: unknown;
-    pairs: unknown;
-    targetName: unknown;
-    count: unknown;
-  }) =>
-    `Frontend deployable '${p.dName}' binds ui '${p.uiName}' to ${p.count} different backends ` +
-    `(${p.pairs}), which is not supported yet. A frontend is generated against the ONE backend ` +
-    `named in 'targets:' ('${p.targetName}'): only that backend's aggregates reach the page ` +
-    `emitter, and the emitted client reads a single API_BASE_URL. A page reading any other ` +
-    `handle therefore imports an api module that is never written (the generated frontend fails ` +
-    `to typecheck), and every request it does make goes to '${p.targetName}', which does not ` +
-    `serve that contract. Point every handle at one backend, or split the ui — one frontend ` +
-    `deployable per backend — until per-handle clients land.`,
   "loom.ui-aggregate-unserved": (p: {
     uiName: unknown;
     dName: unknown;
@@ -427,6 +354,25 @@ export const messages = {
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
     `reading several backends is not supported yet.`,
+  "loom.ui-aggregate-unserved#picker": (p: Record<string, unknown>) =>
+    `ui '${p.uiName}' renders ${p.forms}, whose picker lists ${p.aggregate} with 'GET ${p.path}', ` +
+    `but '${p.targetName}' serves no such route for frontend deployable '${p.dName}': the ` +
+    `request answers 404. Route the list read in an api '${p.targetName}' serves, or serve one ` +
+    `that 'has routes(of: ${p.subdomain})'.`,
+  "loom.ui-aggregate-unserved#no-route": (p: {
+    uiName: unknown;
+    dName: unknown;
+    targetName: unknown;
+    subdomain: unknown;
+    aggregates: unknown;
+    api: unknown;
+    declared: boolean;
+  }) =>
+    `ui '${p.uiName}' reads ${p.aggregates} from subdomain '${p.subdomain}', but frontend ` +
+    `deployable '${p.dName}' targets '${p.targetName}', which serves no api covering it: no ` +
+    `route is mounted and every such request answers 404. ` +
+    (p.declared ? "" : `Declare 'api ${p.api} has routes(of: ${p.subdomain})'. `) +
+    `List '${p.api}' in the 'serves:' of '${p.targetName}'.`,
   "loom.ui-aggregate-unserved#self-hosted": (p: {
     uiName: unknown;
     dName: unknown;
@@ -483,15 +429,12 @@ export const messages = {
   }) =>
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but no aggregate '${p.target}' is declared in the system.`,
   "loom.ui-id-ref-unmounted": (p: { deployableName: unknown; source: unknown; target: unknown }) =>
-    `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' is not mounted on this deployable's modules.  ` +
-    `Mount the module containing '${p.target}' on the deployable's targeted backend, or remove the reference.`,
+    `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' is in no context this deployable reads.  Host its context on the deployable's targeted backend ('contexts:'), or remove the reference.`,
   "loom.ui-id-ref-no-display": (p: { deployableName: unknown; source: unknown; target: unknown }) =>
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' has no 'derived display' clause.  ` +
     `Add 'derived display: string = <field>' to '${p.target}' so the form's <Select> picker can label options.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-render-slot-checks.ts
-  // ----------------------------------------------------------------------
   "loom.markup-primitive-in-collection-lambda": (p: {
     op: unknown;
     primitive: unknown;
@@ -508,9 +451,7 @@ export const messages = {
     `(\`Text { rows.map(r => r.name).join(", ") }\`) — it is only the markup case that has ` +
     `nowhere to go.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-checks.ts
-  // ----------------------------------------------------------------------
   "loom.ui-projection-read-unsupported#not-ui-consumable": (p: {
     where: unknown;
     member: unknown;
@@ -523,7 +464,6 @@ export const messages = {
     `its materialized table; neither has a frontend client yet, so this would emit an ` +
     `unresolved receiver.`,
 
-  // --------------------------------------------------------------------
   // The BODY-WALKER GIVE-UP codes (M-T9.55).
   //
   // These four name the conditions under which the frontend body walker
@@ -537,10 +477,9 @@ export const messages = {
   // phase puts it in front of them.  When `generate system` grows a
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
-  // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
-    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on an audited ` +
+    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on a change-audited ` +
     `aggregate, or a paged read a \`queryHandler\` runs.  ${p.known}  Left to codegen this ` +
     `does not fail loudly — it fails DIFFERENTLY on each frontend: the JSX and Feliz/Flutter ` +
     `clients import a hook that was never emitted (a build error), while Phoenix LiveView ` +
@@ -564,10 +503,10 @@ export const messages = {
     `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
     `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
     `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
-  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
-    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
-    `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
+  "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
+    `projection by name, which this ui's target does not render.  A page there reads an api: ` +
+    `write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;
@@ -589,10 +528,4 @@ export const messages = {
     `compile error on React and Feliz, and nothing at all on Vue / Svelte / Angular / ` +
     `Flutter.  Move the shared markup into a \`component … { body: … Slot { } }\` and ` +
     `have the page call it with the content as extra positional arguments.`,
-  "loom.sub-primitive-misplaced": (p: { where: unknown; name: unknown; parents: unknown }) =>
-    `\`${p.name}\` is a sub-element of ${p.parents} and has no renderer of its ` +
-    `own — its parent consumes it inline.  Spelled anywhere else it degrades to a comment on ` +
-    `every frontend (\`{/* ${p.name}: not supported … */}\` on React/Vue/Svelte/Angular/Feliz/` +
-    `Flutter, \`<%!-- ${p.name}: … --%>\` on Phoenix LiveView), so the element and everything ` +
-    `nested inside it silently disappear from the page.  Make it a direct child of ${p.parents}.`,
 } satisfies Record<string, MessageEntry>;

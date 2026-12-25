@@ -16,14 +16,17 @@ if (!{{{json secureTransportOff}}}.includes((env.{{secureTransportEnv}} ?? "").t
   securityHeaders[{{{json hstsName}}}] = {{{json hstsValue}}};
 }
 
+// The preview server is this app's static host, reached under whatever name
+// the Ingress or proxy in front of it carries, so it answers for any host.
+// The dev server keeps Vite's own host check.
 export default defineConfig({
 {{#if base}}  base: {{json base}},
 {{/if}}  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   server: { port, host: true{{#if apiProxyTarget}}, proxy: { "/api": env.VITE_API_PROXY_TARGET ?? {{json apiProxyTarget}} }{{/if}} },
-  preview: { port, host: true, headers: securityHeaders{{#if apiProxyTarget}}, proxy: { "/api": env.VITE_API_PROXY_TARGET ?? {{json apiProxyTarget}} }{{/if}} },
+  preview: { port, host: true, allowedHosts: true, headers: securityHeaders{{#if apiProxyTarget}}, proxy: { "/api": env.VITE_API_PROXY_TARGET ?? {{json apiProxyTarget}} }{{/if}} },
 });

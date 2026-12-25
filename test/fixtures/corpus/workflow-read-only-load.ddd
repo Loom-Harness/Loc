@@ -1,0 +1,76 @@
+// `Badge.get(id)` under `deny write on Badge`: a body that only reads the badge
+// loads it as `GET /badges/{id}` does, so a caller who may see a badge can start
+// a workflow that copies its name; a body that changes it answers 404.
+system WorkflowReadOnlyLoad {
+  subdomain Office {
+    context Desks has handlers {
+      aggregate Badge has crud {
+        name: string
+        operation rename(to: string) { name := to }
+      }
+      aggregate Seat has crud { name: string }
+
+      workflow CopyName {
+        create(badge: Badge id) {
+          let b = Badge.get(badge)
+          send CreateSeat { name: b.name }
+        }
+      }
+      workflow Relabel {
+        create(badge: Badge id, to: string) {
+          let b = Badge.get(badge)
+          precondition b.name != to
+          send CreateSeat { name: to }
+          send RenameBadge { id: badge, to: to }
+        }
+      }
+      commandHandler ReadName(badge: Badge id): string {
+        let b = Badge.get(badge)
+        return b.name
+      }
+
+      policy { deny write on Badge }
+    }
+  }
+  api DesksApi has routes(of: Office) {
+    route POST "/names/read" -> Desks.ReadName
+  }
+  storage primary { type: postgres }
+  resource desksState { for: Desks, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desks]
+    dataSources: [desksState]
+    serves: DesksApi
+    port: 4000
+  }
+
+  test e2e "a body that only reads a row needs no write access to it" against d {
+    let b = DesksApi.createBadge(name: "Dana")
+    expect(DesksApi.getBadgeById(id: b.id).name).toBe("Dana")
+    DesksApi.startCopyName(badge: b.id)
+    expect(DesksApi.listSeats().items.first().name).toBe("Dana")
+    expect(DesksApi.readName(badge: b.id)).toBe("Dana")
+
+    // The sent command's own load refuses the change, and the seat goes with it.
+    expect(DesksApi.startRelabel(badge: b.id, to: "Kim")).toThrow(404)
+    expect(DesksApi.renameBadge(id: b.id, to: "Kim")).toThrow(404)
+    expect(DesksApi.listSeats().total).toBe(1)
+    expect(DesksApi.getBadgeById(id: b.id).name).toBe("Dana")
+    expect(DesksApi.updateBadge(id: b.id, name: "Kim")).toThrow(404)
+    expect(DesksApi.destroyBadge(id: b.id)).toThrow(404)
+    expect(DesksApi.listBadges().total).toBe(1)
+
+    // A seat carries no such policy.
+    let s = DesksApi.createSeat(name: "Bo")
+    DesksApi.updateSeat(id: s.id, name: "Cy")
+    expect(DesksApi.getSeatById(id: s.id).name).toBe("Cy")
+    DesksApi.destroySeat(id: s.id)
+    expect(DesksApi.listSeats().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Badge { plural: Badges }
+  term Seat { plural: Seats }
+}

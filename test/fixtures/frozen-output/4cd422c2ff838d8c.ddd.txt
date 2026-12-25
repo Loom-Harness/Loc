@@ -6,7 +6,7 @@
 system CreateHandlerAnswersCreated {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { }
       }
@@ -31,16 +31,6 @@ system CreateHandlerAnswersCreated {
     dataSources: [salesState]
     serves: ShopApi
     port: 4000
-  }
-
-  test e2e "a creating handler answers 201 with the new id" against d {
-    let scaffolded = api.sales.createOrder({ code: "S-1" })
-    expect(api.orders.getById(scaffolded).code).toBe("S-1")
-
-    let written = api.sales.registerHandler({ code: "W-1" })
-    expect(api.orders.getById(written).code).toBe("W-1")
-
-    expect(api.orders.all().items.length).toBe(2)
   }
 }
 language Domain {

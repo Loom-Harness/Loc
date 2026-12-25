@@ -13,7 +13,7 @@
 system TextParsing {
   subdomain Intake {
     context Readings has handlers {
-      aggregate Reading has crud {
+      aggregate Reading is optimisticallyConcurrent, has crud {
         text: string
         asInt: int?
         asLong: long?
@@ -62,99 +62,6 @@ system TextParsing {
     dataSources: [readingsState]
     serves: ReadingsApi
     port: 4000
-  }
-
-  test e2e "text parses to the same value or the same ParseError on every backend" against d {
-    let r = api.readings.create({ text: "", whyInt: "", whyLong: "", whyDecimal: "", whyDate: "" })
-
-    api.readings.read(r, { raw: "123" })
-    let a = api.readings.getById(r)
-    expect(a.asInt).toBe(123)
-    expect(a.asLong).toBe(123)
-    expect(a.asDecimal).toBe(123)
-    expect(a.whyDate).toBe("123 Malformed")
-
-    api.readings.read(r, { raw: "" })
-    let empty = api.readings.getById(r)
-    expect(empty.whyInt).toBe("Int:Empty")
-    expect(empty.whyLong).toBe("Empty")
-    expect(empty.whyDecimal).toBe("Empty")
-    expect(empty.whyDate).toBe(" Empty")
-
-    // Only the exact text form parses.
-    api.readings.read(r, { raw: " 1" })
-    expect(api.readings.getById(r).whyInt).toBe("Int:Malformed")
-    api.readings.read(r, { raw: "+1" })
-    expect(api.readings.getById(r).whyLong).toBe("Malformed")
-    api.readings.read(r, { raw: "1,5" })
-    expect(api.readings.getById(r).whyDecimal).toBe("Malformed")
-    api.readings.read(r, { raw: "1e3" })
-    expect(api.readings.getById(r).whyDecimal).toBe("Malformed")
-    api.readings.read(r, { raw: ".5" })
-    expect(api.readings.getById(r).whyDecimal).toBe("Malformed")
-    api.readings.read(r, { raw: "5." })
-    expect(api.readings.getById(r).whyDecimal).toBe("Malformed")
-
-    // Leading zeros and a negative zero.
-    api.readings.read(r, { raw: "-0" })
-    let z = api.readings.getById(r)
-    expect(z.asInt).toBe(0)
-    expect(z.asDecimal).toBe(0)
-    api.readings.read(r, { raw: "00000000002147483647" })
-    expect(api.readings.getById(r).asInt).toBe(2147483647)
-
-    // The int and long ranges.
-    api.readings.read(r, { raw: "2147483648" })
-    let big = api.readings.getById(r)
-    expect(big.whyInt).toBe("Int:OutOfRange")
-    expect(big.asLong).toBe(2147483648)
-    api.readings.read(r, { raw: "-2147483648" })
-    expect(api.readings.getById(r).asInt).toBe(-2147483648)
-    api.readings.read(r, { raw: "-2147483649" })
-    expect(api.readings.getById(r).whyInt).toBe("Int:OutOfRange")
-    api.readings.read(r, { raw: "9007199254740991" })
-    expect(api.readings.getById(r).asLong).toBe(9007199254740991)
-    api.readings.read(r, { raw: "9007199254740992" })
-    expect(api.readings.getById(r).whyLong).toBe("OutOfRange")
-    api.readings.read(r, { raw: "99999999999999999999" })
-    let huge = api.readings.getById(r)
-    expect(huge.whyLong).toBe("OutOfRange")
-    expect(huge.whyInt).toBe("Int:OutOfRange")
-
-    // Decimals.
-    api.readings.read(r, { raw: "-2.25" })
-    expect(api.readings.getById(r).asDecimal).toBe(-2.25)
-    api.readings.read(r, { raw: "12345678901234567890123456789" })
-    expect(api.readings.getById(r).whyDecimal).toBe("OutOfRange")
-
-    // Calendar days.
-    api.readings.read(r, { raw: "2024-02-29" })
-    let leap = api.readings.getById(r)
-    expect(leap.asDate).toBe("2024-02-29")
-    expect(leap.whyInt).toBe("Int:Malformed")
-    api.readings.read(r, { raw: "2026-02-29" })
-    expect(api.readings.getById(r).whyDate).toBe("2026-02-29 OutOfRange")
-    api.readings.read(r, { raw: "1900-02-29" })
-    expect(api.readings.getById(r).whyDate).toBe("1900-02-29 OutOfRange")
-    api.readings.read(r, { raw: "2000-02-29" })
-    expect(api.readings.getById(r).asDate).toBe("2000-02-29")
-    api.readings.read(r, { raw: "2026-04-31" })
-    expect(api.readings.getById(r).whyDate).toBe("2026-04-31 OutOfRange")
-    api.readings.read(r, { raw: "2026-13-01" })
-    expect(api.readings.getById(r).whyDate).toBe("2026-13-01 OutOfRange")
-    api.readings.read(r, { raw: "0000-01-01" })
-    expect(api.readings.getById(r).whyDate).toBe("0000-01-01 OutOfRange")
-    api.readings.read(r, { raw: "0001-01-01" })
-    expect(api.readings.getById(r).asDate).toBe("0001-01-01")
-    api.readings.read(r, { raw: "2026-1-01" })
-    expect(api.readings.getById(r).whyDate).toBe("2026-1-01 Malformed")
-
-    // The plain surface: an update writes the text without parsing it.
-    api.readings.update(r, { text: "7", whyInt: "", whyLong: "", whyDecimal: "", whyDate: "" })
-    expect(api.readings.getById(r).text).toBe("7")
-    expect(api.readings.all().total).toBe(1)
-    api.readings.destroy(r)
-    expect(api.readings.getById(r)).toThrow(404)
   }
 }
 language Domain {

@@ -2,13 +2,12 @@
 system S {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    aggregate Item { name: string }
+    aggregate Item is optimisticallyConcurrent { name: string }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     component TierBadge(score: int) {
       derived tier: string = score > 90 ? "gold" : "silver"
       derived shout: string = tier.toUpper()
@@ -23,7 +22,7 @@ system S {
     page Home { route: "/" body: Stack { TierBadge(score: 95), Tally(step: 2) } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }
 
 language Domain {

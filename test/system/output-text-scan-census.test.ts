@@ -16,6 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const SCANNED = ["src/generator", "src/system"];
@@ -27,58 +28,23 @@ const STRING_SCAN =
 const REGEX_SCAN = /\/\\b[A-Za-z_.]+\\\(\/g?/g;
 
 const ALLOWANCE: Record<string, number> = {
-  "src/generator/angular/walker/data-grid-child.ts": 1,
-  "src/generator/angular/walker/page-shell.ts": 2,
-  "src/generator/dotnet/emit/channels.ts": 1,
-  "src/generator/elixir/shell/runtime.ts": 1,
-  "src/generator/elixir/vanilla/api-emit.ts": 1,
-  "src/generator/elixir/vanilla/base-reader.ts": 1,
-  "src/generator/elixir/vanilla/context-emit.ts": 2,
-  "src/generator/elixir/vanilla/controller-serialize.ts": 1,
-  "src/generator/elixir/vanilla/eventsourced-emit.ts": 2,
-  "src/generator/elixir/vanilla/query-projections-emit.ts": 1,
-  "src/generator/flutter/from-contract.ts": 10,
-  "src/generator/flutter/i18n.ts": 1,
-  "src/generator/flutter/realtime.ts": 1,
-  "src/generator/java/emit/dispatch.ts": 2,
-  "src/generator/python/api-client.ts": 1,
-  "src/generator/python/dispatch-builder.ts": 2,
-  "src/generator/python/emit/tests.ts": 1,
-  "src/generator/python/render-expr.ts": 1,
   "src/generator/react/walker/page-shell.ts": 1,
-  "src/generator/svelte/walker/data-grid-child.ts": 1,
-  "src/generator/typescript/emit/integration-tests.ts": 2,
   "src/generator/typescript/emit/mikroorm-document.ts": 1,
   "src/generator/typescript/emit/mikroorm-embedded.ts": 1,
   "src/generator/typescript/emit/mikroorm-entities.ts": 1,
   "src/generator/typescript/emit/mikroorm-event-sourced.ts": 1,
   "src/generator/typescript/emit/mikroorm-relational.ts": 1,
-  "src/generator/typescript/emit/tests.ts": 2,
-  "src/generator/typescript/read-scopes-builder.ts": 1,
-  "src/generator/typescript/repository-builder.ts": 1,
-  "src/generator/typescript/repository-document-builder.ts": 1,
-  "src/generator/typescript/repository-embedded-builder.ts": 1,
-  "src/generator/typescript/repository-eventsourced-builder.ts": 1,
-  "src/generator/vue/walker/data-grid-child.ts": 2,
 };
 
 function scan(): Map<string, number> {
   const counts = new Map<string, number>();
-  let files = 0;
-  const walk = (dir: string): void => {
-    for (const ent of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${ent.name}`;
-      if (ent.isDirectory()) walk(rel);
-      else if (ent.name.endsWith(".ts")) {
-        files++;
-        const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
-        const n = (src.match(STRING_SCAN) ?? []).length + (src.match(REGEX_SCAN) ?? []).length;
-        if (n > 0) counts.set(rel, n);
-      }
-    }
-  };
-  for (const d of SCANNED) walk(d);
-  expectReach("generator/system source files", files, 700);
+  const files = SCANNED.flatMap(liveSourceFiles);
+  for (const rel of files) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const n = (src.match(STRING_SCAN) ?? []).length + (src.match(REGEX_SCAN) ?? []).length;
+    if (n > 0) counts.set(rel, n);
+  }
+  expectReach("live generator/system source files", files.length, 350);
   return counts;
 }
 

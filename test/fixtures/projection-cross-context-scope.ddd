@@ -22,7 +22,7 @@ system ProjectionCrossContextScope {
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers {
-      aggregate Order is tenantOwned, softDeletable has crud {
+      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud {
         code: string
         total: int
       }
@@ -53,8 +53,8 @@ system ProjectionCrossContextScope {
     }
 
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
-      // Who may found a tenant: the registry's create is the root-org create.
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Organization requires currentUser.role == admin }
     }
   }

@@ -24,7 +24,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         status: OrderStatus
@@ -47,13 +47,12 @@ system Shop {
 
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: svelte
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
         QueryView {
-          of: Sales.SalesTotals,
+          of: SalesApi.SalesTotals,
           empty: Text { "No data" },
           data: t => Group {
             Stat { "Orders", t.orders },
@@ -65,7 +64,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;
 
@@ -123,7 +122,7 @@ describe("svelte projection client", () => {
     expect(m).toContain("export function useSalesTotals() {");
     expect(m).toContain('queryKey: ["projections", "sales_totals"],');
     expect(m).toContain("await api.get(`/projections/sales_totals`)");
-    expect(m).toContain("return SalesTotalsResponse.parse(r);");
+    expect(m).toContain("return SalesTotalsResponse.parse(response);");
   });
 
   it("is NOT emitted for a projection-free app", async () => {
@@ -131,18 +130,17 @@ describe("svelte projection client", () => {
     // projection — the module is emitted on demand, not unconditionally.
     const plain = `system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { code: string  derived display: string = code }
+    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
   } }
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: svelte
-    api Sales: SalesApi
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }`;
     expect((await files(plain)).has("src/lib/api/projections.ts")).toBe(false);
   });

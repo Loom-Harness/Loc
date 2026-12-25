@@ -1,7 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
-import { numericEncode } from "../../../generator/_numeric/target.js";
-import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   PROVENANCED_REQUEST_ERROR,
@@ -9,71 +7,39 @@ import {
 } from "../../../generator/_payload/provenanced-wire.js";
 import {
   discriminatedUnionZod,
-  findUnionSpec,
-  type OpUnionResponses,
   opUnionResponses,
   type UnionMemberField,
-  type UnionMoneyKey,
   unionMemberObjects,
   unionMembers,
-  unionMoneyArms,
-  wireSurfaceTypes,
 } from "../../../generator/_payload/union-wire.js";
-import {
-  camelId,
-  DOMAIN_NAMES,
-  opCreate,
-  opDestroy,
-  opFind,
-  opGetById,
-  opOperation,
-  SCHEMA_NAMES,
-} from "../../../generator/_symbols/plan.js";
+import { camelId, opFind, SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
 import {
   FILE_REF_ZOD,
   isNullishZod,
   nullishZod,
-  tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
+import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
 import {
-  auditSnapshotMembers,
-  auditTenancyMembers,
-  historyMapperName,
-  historyNeedsPrincipal,
-  historyReaderArgs,
-  historyReaderName,
-  historySelectStatement,
-  renderHistoryEntryMapper,
-} from "../../../generator/typescript/emit/audit-history.js";
-import {
-  renderCacheHit,
-  renderCacheStore,
-} from "../../../generator/typescript/emit/by-id-cache.js";
-import { domainServiceNamesInExprs } from "../../../generator/typescript/emit/domain-service.js";
-import {
-  HISTORY_ROWS_OF,
-  type HistoryKind,
-  historyRowOf,
-  historyTableOf,
-} from "../../../generator/typescript/emit/history-tables.js";
-import {
-  aggregateModule,
   authModule,
   barrel,
   NODE_MODULES,
   obsModule,
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { repositorySymbol } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
-import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
-  tsErrorVariantExt,
-  tsNotFoundThrow,
-} from "../../../generator/typescript/wire-policy-ts.js";
+  answerHeld,
+  recordedAnswer,
+  recordsRow,
+} from "../../../generator/typescript/read-record.js";
+import {
+  domainTypeRef,
+  renderModuleExpr,
+} from "../../../generator/typescript/render-module-expr.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   chainSingleFieldNative,
   openapiLimitMeta,
@@ -82,146 +48,75 @@ import {
   refineClauseFor,
   takeSingleFieldChain,
 } from "../../../generator/zod-refine.js";
-import {
-  aggregateCanConflict,
-  destroyVersionCheck,
-  operationVersionCheck,
-  readsIfMatch,
-  type VersionCheck,
-  versionCheckField,
-} from "../../../ir/enrich/version-check.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
-import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
+import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
-  addressedReadGate,
-  canOpLadder,
-  createLadder,
-  destroyLadder,
-  findLadder,
-  ladderGates,
-  ladderPredicates,
-  operationLadder,
-  probeUndecided,
-} from "../../../ir/plan/gate-ladder.js";
-import {
-  type HistoryActorHosts,
-  historyActorTenant,
-  resolvesHistoryActors,
-} from "../../../ir/plan/history-actor.js";
-import {
-  hasSavePreconditions,
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
-import {
-  serverDefaultedFields,
-  serverDefaultsReadPrincipal,
-} from "../../../ir/plan/server-default.js";
-import { getByIdSendsETag } from "../../../ir/plan/version-rung.js";
+import { serverDefaultedFields } from "../../../ir/plan/server-default.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_DIRECTIONS,
   PAGED_MAX_PAGE,
   PAGED_MAX_PAGE_SIZE,
   pagedReturn,
 } from "../../../ir/stdlib/generics.js";
 import { unionInstanceName, variantTag } from "../../../ir/stdlib/unions.js";
 import type {
-  AggregateIR,
   BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EnrichedEntityPartIR,
-  EnumIR,
   ExprIR,
   FindIR,
   InvariantIR,
   OperationIR,
-  ParamIR,
-  PayloadIR,
   RepositoryIR,
   TypeIR,
-  ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  exprUsesCurrentUser,
-  findGateUsesCurrentUser,
-  findUsesCurrentUser,
-} from "../../../ir/types/loom-ir.js";
+import { findGateUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import {
   peelCollection,
   peelNullable,
   type WirePrimitive,
   wireTypeInfo,
 } from "../../../ir/types/wire-types.js";
-import {
-  type ApiOperationIR,
-  apiStatusContext,
-  deriveAggregateOperations,
-  derivedRouteTag,
-  findValidatesRequest,
-  relativeOpPath,
-  servedOperations,
-} from "../../../ir/util/api-surface.js";
-import { historySource } from "../../../ir/util/audit-history.js";
+import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
-import {
-  canonicalCreate,
-  canonicalDestroy,
-  emitsRestCreate,
-} from "../../../ir/util/canonical-lifecycle.js";
-import { commandBodyOptional } from "../../../ir/util/command-body.js";
+import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
-import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
-import {
-  callerGates,
-  createBodyUsesCurrentUser,
-  lifecycleGatesReadRow,
-  lifecycleGatesUseCurrentUser,
-  maskWritePresenceParam,
-  operationBodyUsesCurrentUser,
-  operationGates,
-  operationGatesUseCurrentUser,
-  type RequiresStmtIR,
-} from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
-  collectReachableTypes,
   enumPool,
   findValueObjectInScope,
-  orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
-import {
-  errorVariantResponse,
-  FIND_ABSENT_DETAIL,
-  fieldFixedMessage,
-  noneVariantResponse,
-  reasonPhrase,
-} from "../../../ir/util/wire-policy.js";
-import { walkExpr } from "../../../ir/validate/checks/shared.js";
+import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
-import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
-import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
-import { referencedDeleteTest } from "./referenced-delete.js";
-import { wireSchemaRef } from "./wire-schema-decls.js";
+import {
+  enumSchemaDecls,
+  PROVENANCE_LINEAGE_DECL,
+  provenanceLineageRef,
+  valueObjectSchemaDecls,
+  wireSchemaRef,
+} from "./wire-schema-decls.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -236,34 +131,6 @@ import { wireSchemaRef } from "./wire-schema-decls.js";
 // nesting, same casing.  The cross-check e2e test diffs the two specs to
 // catch drift.
 // ---------------------------------------------------------------------------
-
-/** Marker line standing in for the `./problem-details` import until the router
- *  body is assembled — the named list depends on what the body references (see
- *  the patch at the bottom of `renderAggregateRoutes`). */
-const N = DOMAIN_NAMES.ts;
-
-const PROBLEM_IMPORT_PLACEHOLDER = "/* __LOOM_PROBLEM_IMPORT__ */";
-
-/** Marker line standing in for the `decimal.js` default import until the router
- *  body is assembled.
- *
- *  The header used to assert an invariant instead of checking one — "the route
- *  file itself never names `Decimal` directly, so a `moneySchema` import is
- *  sufficient" — and a `money` field with a LITERAL DEFAULT breaks it.  The
- *  default is rendered into the create-request zod schema through
- *  `wireDefaultLiteral` → `renderTsExpr`, which spells a money literal as a
- *  decimal.js construction:
- *
- *      weight: moneySchema.default(new Decimal("0.00")),   // TS2304
- *
- *  `money` is the flagship primitive and `= <literal>` the most ordinary
- *  modifier there is, so every such field in a model is one compile error (14
- *  in the 39-aggregate model this was found in).  Like the two placeholders
- *  either side of it, the line is decided from the ASSEMBLED BODY rather than
- *  from a predicate about what the body ought to contain — the only form of the
- *  claim that a new render site cannot falsify. */
-const DECIMAL_IMPORT_PLACEHOLDER = "/* __LOOM_DECIMAL_IMPORT__ */";
-const MONEY_SCHEMA_IMPORT_PLACEHOLDER = "/* __LOOM_MONEY_SCHEMA_IMPORT__ */";
 
 /** Transaction wrapper for the audit / provenance history flush.  drizzle:
  *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
@@ -285,77 +152,10 @@ export function txWrapperCall(usingMikro: boolean): string {
 
 // ── Entity history — `GET /<agg>/{id}/history` (docs/audit.md) ──────────────
 
-/** The per-entity history read.  Three things make it safe, in order:
- *
- *  1. **The gate.** `historyFind.requires` is the aggregate's own list-read
- *     gate, copied at enrichment — so history is never easier to reach than
- *     the entity read it replays.  Fails → 403, before any query runs.
- *
- *  2. **Entity reachability.** `audit_records` is a cross-context machinery
- *     table: it carries `target_type`/`target_id` and NO tenant column, so
- *     there is nothing on it for a capability query-filter to scope.  Scoping
- *     is therefore done on the ENTITY: the handler resolves the row through
- *     `repo.findById`, which already carries every capability predicate
- *     (`tenantOwned`'s tenant floor included) and honours the find's
- *     `ignoring` stance.  A row the caller cannot read yields 404 here — the
- *     same answer the entity read gives, so history discloses nothing about
- *     rows in another tenant, not even their existence.
- *
- *  3. **The mask.** The row → entry mapper drops each `mask unless` field's
- *     change entry for a caller who fails the predicate.
- *
- *  All three are needed: the gate alone leaks across tenants, reachability
- *  alone leaks masked fields to legitimate readers, and the mask alone leaves
- *  the endpoint open. */
-/** The module-scope reader every history read calls — the derived route and a
- *  `queryHandler`'s `let h = Repo.history(id)` alike, so the trail has one
- *  implementation per aggregate.  It answers `null` when the row is absent or
- *  outside the caller's scope: the entity read resolves it, carrying every
- *  capability predicate (`tenantOwned`'s floor included) and the read's
- *  `ignoring` stance.  The read gate is the caller's, ahead of this call. */
-function emitHistoryReader(
-  ctx: Pick<BoundedContextIR, "name" | "payloads">,
-  agg: EnrichedAggregateIR,
-  usingMikro: boolean,
-  dbType: string,
-  resolvesActors = false,
-  /** The context's database, on a deployable with several: the reader takes
-   *  its handle through `onDatabase` at entry. */
-  database?: string,
-): string[] {
-  const masked = historyNeedsPrincipal(ctx.payloads, agg);
-  const principal = masked
-    ? `, currentUser: import("${authModule("user-types")}").User | null`
-    : "";
-  const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
-  const tenant = historyActorTenant(agg);
-  return [
-    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
-    `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
-    `  if (!__target) return null;`,
-    ...historySelectStatement(ctx.name, agg, usingMikro, {
-      schema: ref(tsNamespace(barrel("schema"), "schema")),
-      and: ref(tsNamed("drizzle-orm", "and")),
-      eq: ref(tsNamed("drizzle-orm", "eq")),
-    }).map((l) => `  ${l}`),
-    // The actors are resolved when the trail is read, against the tenant that
-    // owns the viewed row: the name is never in the audit row.
-    ...(resolvesActors && tenant
-      ? [
-          `  return ${T.resolveHistoryActors}(db, ${mapped}, ${
-            tenant.kind === "self"
-              ? "String(__target.id)"
-              : `String(__target.${tenant.field} ?? "")`
-          });`,
-        ]
-      : [`  return ${mapped};`]),
-    `}`,
-  ];
-}
-
+/** The derived history route.  Its gate, `historyFind.requires`, runs ahead of
+ *  the read; the row's own scope and the serializer are the reader's
+ *  (`emit/history-query.ts`). */
 function emitHistoryRoute(
-  payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
   find: FindIR,
   /** The context's `httpStatus` overrides.  This route's declared set is
@@ -364,11 +164,13 @@ function emitHistoryRoute(
    *  `forbidden` / `not-found` rungs here: the runtime answer comes from the
    *  router's shared arms, which resolve the same map. */
   statuses: Record<string, number> | undefined,
+  /** The aggregate's reads are recorded. */
+  recorded: boolean,
 ): string[] {
   const out: string[] = [];
   const findGate = ladderPredicates(findLadder(find))[0];
   const aggSlug = routeSegmentFor(agg.name);
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/{id}/history",`);
@@ -377,7 +179,7 @@ function emitHistoryRoute(
   out.push(`    request: { params: z.object({ id: ${T.UuidString} }) },`);
   out.push(`    responses: {`);
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: z.array(AuditEntryResponse) } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: z.array(${T.AuditEntryResponse}) } } },`,
   );
   for (const status of historyRouteStatuses(find, { structuralErrorStatuses: statuses })) {
     out.push(
@@ -398,64 +200,22 @@ function emitHistoryRoute(
     // the declared-find spelling `Forbidden: find <name>` — the same sentence
     // every backend answers for this refusal.
     out.push(
-      `    if (!(${renderTsExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
+      `    if (!(${renderModuleExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
     );
   }
-  // Fail-closed principal for the mask pass: unauthenticated → null → every
-  // masked field's change entry is dropped.  Bound only when there is a mask;
-  // otherwise the mapper takes no principal (and the project need not carry an
-  // `auth/user-types` module at all).
-  if (historyNeedsPrincipal(payloads, agg)) {
-    out.push(
-      `    const __histUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-    );
-  }
-  // (2) and (3) above — the shared reader resolves the row through the entity
-  // read (the audit table has no tenant column to filter on) and maps the
-  // trail through the mask.
-  out.push(
-    `    const __entries = await ${historyReaderName(agg)}(${historyReaderArgs(payloads, agg, "db", "repo", "id", "__histUser")});`,
-  );
+  // The reader resolves the row through the entity
+  // read and serializes the trail.
+  out.push(`    const __entries = await ${historyReaderRef(agg)}(db, id);`);
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return c.json(__entries, 200);`);
+  const entries = recorded
+    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "request")
+    : "__entries";
+  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${entries}, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
-}
-
-/** The `__maskUser` binding line(s) for a masked-aggregate response route. */
-function maskUserBind(agg: AggregateIR, pad: string): string[] {
-  return aggregateWireMasked(agg)
-    ? [
-        `${pad}const __maskUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
-      ]
-    : [];
-}
-
-/** The response serializer call for one entity var — masked or plain. */
-function wireResp(agg: AggregateIR, repoVar: string, varExpr: string): string {
-  return aggregateWireMasked(agg)
-    ? `${repoVar}.toWireMasked(${varExpr}, __maskUser)`
-    : `${repoVar}.toWire(${varExpr})`;
-}
-
-/** History-row insert opener, into the table of `context`'s aggregate.
- *  drizzle: `tx.insert(schema.auditRecordsOf.<Ctx>.<Agg>).values({`; mikroorm:
- *  `tx.insert(auditRecordRowOf.<Ctx>.<Agg>, {` (the EntityManager insert takes
- *  the entity class + a plain data object).  The row-value entries + `});`
- *  close are identical between backends. */
-function historyInsertCall(
-  usingMikro: boolean,
-  kind: HistoryKind,
-  context: string,
-  aggregate: string,
-): string {
-  if (!usingMikro) {
-    return `tx.insert(${historyTableOf(kind, context, aggregate, "schema")}).values({`;
-  }
-  return `tx.insert(${historyRowOf(kind, context, aggregate)}, {`;
 }
 
 /** A derived operation's router-relative path in Hono's spelling — the
@@ -465,263 +225,74 @@ export function honoPath(entry: ApiOperationIR): string {
   return rel === "" ? "/" : rel;
 }
 
-/** The declared non-2xx `responses:` lines of a derived operation —
- *  `entry.errorStatuses` is already httpStatus-resolved, sorted, deduped
- *  (base matrix + when/versioned conflicts + union error arms + the gated
- *  403s), so the route renders it verbatim.  THE UNIFICATION SEAM: the
- *  numbers come from `deriveAggregateOperations`; only the line idiom
- *  (description text via `reasonPhrase`, ProblemDetails content) is
- *  Hono's. */
-export function problemResponseLines(
-  entry: ApiOperationIR,
-  pad: string,
-  /** An operation-return union's split (M-FT.24): a status one of its error
-   *  arms answers declares `ProblemDetails` OR that arm's problem body. */
-  split?: OpUnionResponses | null,
-): string[] {
-  return entry.errorStatuses.map((s) => {
-    const arms = split?.errorStatuses.find((e) => e.status === s)?.arms ?? [];
-    const schema = arms.length
-      ? `z.union([${T.ProblemDetails}, ${arms.map((a) => a.problemName).join(", ")}])`
-      : T.ProblemDetails;
-    return `${pad}${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${schema} } } },`;
-  });
-}
-
 export function buildRoutesFile(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
-  emitAudit = false,
   emitProvenance = false,
-  emitTrace = false,
   // `persistence: mikroorm` — the audited / provenanced history flush runs on
   // the MikroORM EntityManager (`db.transactional` + `em.insert(<Row>, …)`)
   // instead of drizzle's `db.transaction` + `tx.insert(schema.<table>)`.  The
   // drizzle default keeps `usingMikro = false`, so its output is byte-identical.
   usingMikro = false,
-  // The aggregate's cached by-id read (`src/ir/plan/cache.ts`), when a
-  // `kind: cache` resource on this deployable caches it.
-  cache?: CachedByIdRead,
-  // What this deployable resolves a history actor against
-  // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
-  historyActors?: HistoryActorHosts,
   /** The context's database, on a deployable keeping state in several
    *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
   database?: string,
 ): string {
-  // An audited public command action instruments its route handler with an
-  // `audit_records` insert; the schema table is only emitted when some
-  // action is audited, so the imports are gated on the same presence to keep
-  // "auditing off pays nothing".
-  const auditOps = emitAudit
-    ? agg.operations.filter((o) => o.audited && o.visibility === "public")
-    : [];
-  // Audited LIFECYCLE actions (`create(...) audited` / `destroy audited`).
-  // The canonical create/destroy drive the POST `/` and DELETE `/{id}`
-  // routes; an ES aggregate's create action is `agg.creates?.[0]`.  A named
-  // create has no route, so only the route-driving action's flag matters.
-  const auditedCreateAction =
-    agg.persistedAs === "eventLog" ? (agg.creates?.[0] ?? null) : (canonicalCreate(agg) ?? null);
-  const auditCreate = emitAudit && !!auditedCreateAction?.audited;
-  const auditDestroy = emitAudit && !!canonicalDestroy(agg)?.audited;
-  const fileHasAudit = auditOps.length > 0 || auditCreate || auditDestroy;
   // A provenanced write needs the same save+flush transaction: the
   // operation's `provenance_records` history rows must commit atomically
   // with the state change.  Detected by presence of a write-site (mirrors
-  // emitProvenance), so an op that's neither audited nor provenanced keeps
+  // emitProvenance), so an op that isn't provenanced keeps
   // the plain non-transactional handler.
   const provOps = emitProvenance
     ? agg.operations.filter((o) => o.visibility === "public" && opHasProvSite(o))
     : [];
-  const fileHasProv = provOps.length > 0;
-  // The co-located lineage surface (response DTO field + the shared
-  // `ProvenanceLineage` schema) follows the field's existence, not whether
-  // it is ever written — so a never-written provenanced field still emits
-  // a (perpetually null) column and DTO key.
-  // Only a root field can be provenanced (`loom.provenanced-part-field`).
-  const fileHasProvField = emitProvenance && agg.fields.some((f) => f.provenanced);
-  // Either feature pulls in the transactional handler + its db/events/
-  // schema/randomUUID imports.
-  const needsTx = fileHasAudit || fileHasProv;
+  // A router that may write history takes the database and the dispatcher.
+  const needsTx = provOps.length > 0;
   const existsReads = existsReadAggregates(agg);
-  // Entity history (docs/audit.md) — the read side of the trail those inserts
-  // write.  Driven by the enrichment-derived `historyFind` rather than by
-  // re-deriving "is this audited" here, so the read surface can never disagree
-  // with the gate/`ignoring` stance enrichment resolved.  `emitAudit` gates it
-  // too: a deployable with auditing off writes no rows, and a route serving an
-  // always-empty timeline reads as authoritative while saying nothing.
-  // A change-audited aggregate's trail is the built-in store's, written by its
-  // observers whatever `emitAudit` says.
-  const historyFind =
-    emitAudit || historySource(agg) === "audit-entries" ? repo?.historyFind : undefined;
+  // Entity history (docs/audit.md): a change-audited aggregate's trail is the
+  // built-in store's, written by its observers.  Driven by the
+  // enrichment-derived `historyFind`, so the read surface can never disagree
+  // with the gate/`ignoring` stance enrichment resolved.
+  const historyFind = repo?.historyFind;
   // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
   // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
   // reading the principal from the ambient request context.
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
-  // Deferred: `decimal.js` joins the header only when the assembled body
-  // actually names `Decimal` — which a money field's literal DEFAULT makes it
-  // do (`.default(new Decimal("0.00"))`).  Patched from the body at the bottom
-  // of this function, like the `./problem-details` and value-object imports.
-  // Emitted first so the header keeps Biome's import order (a package
-  // specifier sorts ahead of the relative `../lib/schemas` below it).
-  lines.push(DECIMAL_IMPORT_PLACEHOLDER);
-  // `moneySchema` is read off the assembled body too: a money value reaches a
-  // route's schemas through any type the surface names (a payload or union
-  // arm's value object), not only through the aggregate's own fields.
-  lines.push(MONEY_SCHEMA_IMPORT_PLACEHOLDER);
-  lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
-  // Deferred: `requireJsonContentType` joins the named imports only when this
-  // router actually emits a body-carrying route (an aggregate with neither a
-  // canonical create nor a public operation emits none, and an unused import
-  // trips Biome's `noUnusedImports` on the emitted project).  Patched from the
-  // assembled body at the bottom of this function, like the VO import.
-  lines.push(PROBLEM_IMPORT_PLACEHOLDER);
-  lines.push(`import { HTTPException } from "hono/http-exception";`);
-  // Domain metrics (M-T7.1): per-operation + per-fault counters, recorded at
-  // the same seams as the operation_invoked / fault log lines below.
-  lines.push(`import { recordDomainFault, recordDomainOperation } from "${obsModule("metrics")}";`);
-  lines.push(`import { ${agg.name} } from "${aggregateModule(agg.name)}";`);
+  // Every name below that another module declares is written as a reference; the
+  // finalizer writes each slot's import from the references that survive.
   lines.push(
-    // Audited / provenanced routes instantiate the repo inside a
-    // transaction (`new ${agg.name}Repository(tx, events)`), so the class
-    // must be a value import there; otherwise it's only a parameter type.
-    needsTx || existsReads.includes(agg.name)
-      ? `import { ${agg.name}Repository } from "${repositoryModule(agg.name)}";`
-      : `import type { ${agg.name}Repository } from "${repositoryModule(agg.name)}";`,
+    tsImportSlot("decimal.js"),
+    tsImportSlot(NODE_MODULES.libSchemas),
+    `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
+    tsImportSlot(NODE_MODULES.problemDetails),
+    tsImportSlot("hono/http-exception"),
+    tsImportSlot(obsModule("metrics")),
+    tsImportSlot(repositoryModule(agg.name)),
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(NODE_MODULES.errors),
+    tsImportSlot(barrel("services")),
+    tsImportSlot(barrel("schema")),
+    tsImportSlot(barrel("entities")),
+    tsImportSlot(barrel("events")),
+    tsImportSlot("drizzle-orm/node-postgres"),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(NODE_MODULES.entityHistory),
+    tsImportSlot(barrel("value-objects")),
+    "",
   );
-  lines.push(tsImportSlot(barrel("ids")));
-  // `ConcurrencyError` only when this aggregate is `versioned` OR event-sourced — a
-  // non-versioned aggregate's route file stays byte-identical.  `NotImplementedError`
-  // rides the same rule on `extern` operations: only their scaffold-once stub
-  // raises it, and only this file's 501 arm catches it.
-  const hasExternOp = raisesNotImplemented([agg]);
-  const errorNames = [
-    "DomainError",
-    "AggregateNotFoundError",
-    "DisallowedError",
-    "ForbiddenError",
-    "ExternHandlerError",
-    ...(aggregateCanConflict(agg) ? ["ConcurrencyError"] : []),
-    // The ladder answers a save precondition of an appended row too.
-    ...([
-      agg,
-      ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
-    ].some(hasSavePreconditions)
-      ? ["SavePreconditionError"]
-      : []),
-    ...(hasExternOp ? ["NotImplementedError"] : []),
-  ];
-  lines.push(`import { ${errorNames.join(", ")} } from "${NODE_MODULES.errors}";`);
-  // Domain-service namespaces the module's GATE expressions call.  A
-  // `requires` gate is HOISTED out of the operation body to the caller
-  // (`src/ir/util/op-gates.ts`), so it renders `Rules.fee(...)` INTO this file
-  // while every other collector here only ever looked at operation bodies —
-  // ledger row `F2-CB-C7`, a TS2304 in a project that generated clean.  The
-  // gate set comes from `callerGates` rather than a local re-enumeration, so a
-  // sixth gate site cannot reintroduce the hole; the `when` state gates and the
-  // find read-gates render into the same file and join it.
-  const gateExprs = [
-    ...callerGates(agg).map((g) => g.expr),
-    ...agg.operations.map((o) => o.when),
-    ...(repo?.finds ?? []).map((f) => f.requires),
-  ];
-  const gateServices = domainServiceNamesInExprs(gateExprs);
-  if (gateServices.length > 0) {
-    lines.push(`import { ${gateServices.join(", ")} } from "${barrel("services")}";`);
-  }
-  // Every gate that renders into this file (`when` state gates, their
-  // can-query companions, hoisted `requires` gates, find read-gates) may spell
-  // an enum value like `OrderStatus.Shipped`; import those enums from
-  // value-objects so the predicate type-checks (else TS2304).
-  const whenEnums = new Set<string>();
-  for (const gate of gateExprs) {
-    walkExpr(gate, (e) => {
-      if (e.kind === "ref" && e.refKind === "enum-value" && e.enumName) {
-        whenEnums.add(e.enumName);
-      }
-    });
-  }
-  if (whenEnums.size > 0) {
-    lines.push(`import { ${[...whenEnums].sort().join(", ")} } from "${barrel("value-objects")}";`);
-  }
-  // Extern operations (extern (b)) are now aggregate-owned hooks: the
-  // route calls `aggregate.<op>(...)` like any other operation, so there is no
-  // handler-registry import.
-  if (needsTx) {
-    // Audited / provenanced operations write extra rows per successful
-    // invocation, inside the same transaction as the aggregate save.
-    // Needs the schema tables (runtime value), a UUID, and the db/events
-    // types for the transactional repo (mirrors the workflow routes' imports).
-    lines.push(`import { randomUUID } from "node:crypto";`);
-    if (fileHasAudit) lines.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
-    if (usingMikro) {
-      // MikroORM edition: `db` is the EntityManager and the history rows are
-      // its Row entities (`em.insert(<Row>, …)`), so pull the entity classes +
-      // the EntityManager type in place of the drizzle schema module.
-      const histRows = [
-        ...(fileHasAudit ? [HISTORY_ROWS_OF.audit] : []),
-        ...(fileHasProv || fileHasProvField ? [HISTORY_ROWS_OF.provenance] : []),
-      ];
-      lines.push(`import { ${histRows.join(", ")} } from "${barrel("entities")}";`);
-      lines.push(`import { requestContext } from "${obsModule("als")}";`);
-      lines.push(
-        `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
-      );
-    } else {
-      lines.push(`import * as schema from "${barrel("schema")}";`);
-      lines.push(`import { requestContext } from "${obsModule("als")}";`);
-      lines.push(
-        `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`,
-      );
-      lines.push(`import type { NodePgDatabase } from "drizzle-orm/node-postgres";`);
-      // The history read filters `audit_records` by (target_type, target_id) —
-      // the pair the write side indexes.  Only the read needs these operators;
-      // the inserts above take a plain values object.
-      if (historyFind) lines.push(`import { and, eq } from "drizzle-orm";`);
-    }
-  }
-  if (historyFind) {
-    lines.push(
-      `import { type AuditEntry, type AuditFieldChange, type AuditHistoryRow, AuditEntryResponse, auditSnapshotValue, auditValueChanged } from "${NODE_MODULES.entityHistory}";`,
-    );
-  }
 
   // Schemas — value objects, enums, then per-DTO request / response
   // shapes.  Named via `.openapi("Foo")` so they appear in the spec's
   // `components.schemas` section (referenced rather than inlined).
-  const usedVOs = collectUsedValueObjects(agg, repo, ctx);
-  const usedEnums = collectUsedEnums(agg, repo, ctx);
-  // Value objects are constructed inside route handlers
-  // (`new Money(...)` from the validated body), so the runtime classes
-  // must be in scope.  Enums travel as strings on the wire — no
-  // import needed.
-  // Defer the value-objects import line: emit a placeholder so the actual
-  // names + per-symbol `type` qualifiers can be derived from the assembled
-  // body below (a VO needs a runtime value only when the body constructs
-  // it with `new <Vo>(`; otherwise inline `type` keeps the import green).
-  const VO_IMPORT_PLACEHOLDER = "/* __LOOM_VO_IMPORT__ */";
-  if (usedVOs.length > 0) lines.push(VO_IMPORT_PLACEHOLDER);
-  lines.push("");
-
-  for (const e of usedEnums) {
-    const values = e.values.map((v) => `"${v}"`).join(", ");
-    lines.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
-  }
-  for (const vo of usedVOs) {
-    lines.push(
-      ...emitWireSchema(
-        `const ${vo.name}Schema`,
-        `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
-        vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
-        "exact",
-      ),
-    );
-  }
-  lines.push("");
+  // An enum or value-object schema is declared here because a schema below
+  // names it (`wireSchemaRef`).
+  lines.push(
+    tsDeclSlot(enumSchemaDecls(enumPool(ctx))),
+    tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),
+    "",
+  );
 
   // Request schemas — Create, per-public-operation, per-find query.
   // The create schema + route are gated on `hasCreate`: an aggregate
@@ -744,28 +315,6 @@ export function buildRoutesFile(
   // rather than per call site.  Hoisted above the create block because the
   // canonical create request is one of the owners (F-026).
   const reqNameFor = requestComponentNamer(ctx);
-  // THE UNIFICATION SEAM (api-surface.ts): which routes exist, at which path,
-  // declaring which error statuses — from the shared derivation the other four
-  // backends already render.  Hono unified LAST on purpose: it is the
-  // reference implementation `test/ir/api-surface.test.ts` pinned the
-  // derivation against, and that gate stayed non-tautological until four
-  // independent implementations had agreed.  Kept local: schemas, handler
-  // bodies, history (`apiSurfaceCoverage.notLifted`).
-  // `servedOperations`: a slot an explicit `route` claims is served by that
-  // route's handler alone (D-EXPLICIT-ROUTE-WINS), so it is not registered here.
-  const derivedOps = servedOperations(deriveAggregateOperations(agg, repo, apiStatusContext(ctx)));
-  const derivedCreate = derivedOps.find((o) => o.kind === "create");
-  const derivedGetById = derivedOps.find((o) => o.kind === "getById");
-  const derivedDestroy = derivedOps.find((o) => o.kind === "destroy");
-  const derivedFindByIR = new Map(
-    derivedOps.filter((o) => o.kind === "find").map((o) => [o.find, o]),
-  );
-  const derivedOpByIR = new Map(
-    derivedOps.filter((o) => o.kind === "operation").map((o) => [o.operation, o]),
-  );
-  const derivedProbeByIR = new Map(
-    derivedOps.filter((o) => o.kind === "gateProbe").map((o) => [o.operation, o]),
-  );
   // Unified create-input shape: `{ name, type, optional, default }`.  ES
   // takes the create action's params (no defaults); state takes the
   // create-input field set (server-controlled fields excluded).
@@ -835,7 +384,7 @@ export function buildRoutesFile(
               plainBool && d !== undefined && !serverSourced
                 ? "z.boolean()"
                 : zodFor(f.type, "create-body"),
-            default: d && !serverSourced ? wireDefaultLiteral(f.type, d) : undefined,
+            default: d && !serverSourced ? wireDefaultLiteral(d) : undefined,
             optional: serverSourced || undefined,
           };
         }),
@@ -934,21 +483,15 @@ export function buildRoutesFile(
           `  page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE}),`,
           `  pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE}),`,
           `  sort: z.enum([${[...sortableFields(agg), ""].map((f) => JSON.stringify(f)).join(", ")}]).default("id"),`,
-          `  dir: z.string().default("asc"),`,
+          `  dir: ${SORT_DIR_ZOD},`,
         );
       }
       lines.push(`}).openapi("${upperFirst(find.name)}Query");`);
     }
   }
 
-  // Co-located provenance lineage schema, referenced (nullable) by every
-  // provenanced field's `<field>_provenance` key.  A concrete object
-  // schema rather than `z.unknown()` — the latter collapses zod-openapi's
-  // response `_data` type to `never`.
-  if (fileHasProvField) {
-    lines.push(PROVENANCE_LINEAGE_DECL);
-    lines.push("");
-  }
+  // The lineage schema a provenanced field's response schema names.
+  lines.push(tsDeclSlot([PROVENANCE_LINEAGE_DECL], [""]));
 
   // Response DTOs — parts first (inner), value-object response variants
   // (already declared above as <Vo>Schema; re-used), then the aggregate
@@ -1049,45 +592,13 @@ export function buildRoutesFile(
   // The router.  Audited / provenanced aggregates also receive `db` +
   // `events` so the operation can run its save + audit insert + provenance
   // flush in one transaction.
-  // The per-aggregate history mapper — module scope, beside the schemas, so the
-  // route handler stays a few lines.  It is where `mask unless` composes into
-  // the trail (see `renderHistoryEntryMapper`).
-  if (historyFind) {
-    lines.push(renderHistoryEntryMapper(ctx.payloads, agg));
-    lines.push("");
-  }
-
-  // An in-app `exists` gate (no transaction of its own) reads the router's
-  // `db` + `events` too; its types are imported from the references here.
-  const dbType = needsTx
-    ? usingMikro
-      ? TT.EntityManager
-      : `${TT.NodePgDatabase}<typeof schema>`
-    : usingMikro
-      ? TT.EntityManager
-      : `${refType(tsNamed("drizzle-orm/node-postgres", "NodePgDatabase"))}<typeof ${refType(tsNamespace(barrel("schema"), "schema"))}>`;
-  const eventsType = needsTx
-    ? `${TT.DomainEventDispatcher}`
-    : refType(tsNamed(barrel("events"), "DomainEventDispatcher"));
-  if (historyFind) {
-    lines.push(
-      ...emitHistoryReader(
-        ctx,
-        agg,
-        usingMikro,
-        dbType,
-        resolvesHistoryActors(historyActors, ctx, agg),
-        database,
-      ),
-      "",
-    );
-  }
+  const dbType = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
   // A change-audited aggregate's history read queries the built-in store, so
   // its router takes `db` as well (`routes.ts` mounts it with the same rule).
   const routerParams =
     needsTx || existsReads.length > 0 || isChangeAudited(agg)
-      ? `repo: ${agg.name}Repository, db: ${dbType}, events: ${eventsType}`
-      : `repo: ${agg.name}Repository`;
+      ? `repo: ${refType(repositorySymbol(agg.name))}, db: ${dbType}, events: ${TT.DomainEventDispatcher}`
+      : `repo: ${refType(repositorySymbol(agg.name))}`;
   const takesDb = routerParams.includes(", db: ");
   lines.push(
     `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}): ${T.OpenAPIHono} {`,
@@ -1097,463 +608,21 @@ export function buildRoutesFile(
   // `newApp()` from `./problem-details` constructs OpenAPIHono with the
   // shared validation `defaultHook` pre-wired — Zod parse failures emit
   // 422 ProblemDetails with `errors[]` for the frontend ACL.
-  lines.push(`  const app = newApp();`);
+  lines.push(`  const app = ${T.newApp}();`);
   lines.push("");
-
-  // Create — gated on `hasCreate` (no canonical create ⇒ no POST route).
-  if (emitCreate && derivedCreate) {
-    lines.push(`  app.openapi(`);
-    lines.push(`    createRoute({`);
-    lines.push(`      method: "${derivedCreate.method}",`);
-    lines.push(`      path: "${honoPath(derivedCreate)}",`);
-    lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
-    lines.push(`      operationId: "${camelId(derivedCreate.idTokens)}",`);
-    lines.push(...commandMiddlewareLines(ctx, { kind: "create", owner: {} }, "      "));
-    lines.push(`      request: {`);
-    lines.push(
-      // RS-39 — a create with no input fields has an optional body.
-      `        body: { content: { "application/json": { schema: ${reqNameFor({ kind: "create", aggregate: agg.name })} } }${commandBodyOptional(createInputFields(agg)) ? ", required: false" : ""} },`,
-    );
-    lines.push(`      },`);
-    lines.push(`      responses: {`);
-    lines.push(`        201: {`);
-    lines.push(`          description: "Created",`);
-    lines.push(`          content: { "application/json": { schema: Create${agg.name}Response } },`);
-    lines.push(`        },`);
-    // create → the derived set (400 DomainError + 422 validation, plus a
-    // guarded 403 when the lifecycle gate lands).  The §3.2 `errors[]`
-    // extension rides the shared defaultHook.
-    lines.push(...problemResponseLines(derivedCreate, "        "));
-    lines.push(`      },`);
-    lines.push(`    }),`);
-    lines.push(`    async (c) => {`);
-    // Media-type gate FIRST — hono skips (rather than fails) the zod body
-    // validator on a foreign Content-Type, so without this `body` is
-    // `undefined` and the wrapping below 500s (schemathesis F1).
-    lines.push(`      requireJsonContentType(c);`);
-    lines.push(`      const body = c.req.valid("json");`);
-    // A server-sourced default (`now()` / `currentUser.*`) is applied
-    // per-request HERE, not as a frozen wire `.default(...)`: the field is
-    // wire-optional, so the factory arg coalesces the client's value with the
-    // freshly-evaluated default (`body.X ?? new Date()`, `?? currentUser.*`).
-    // This makes the default authoritative server-side (a raw client that omits
-    // it still gets the real value) and fixes the boot-time-frozen `now()`.
-    // A `currentUser.*` default needs the ambient principal bound (a bare
-    // `now()` does not); so does the canonical create's `requires` gate and its
-    // body, and ONE binding serves all of them.
-    const createUsesUser = createBodyUsesCurrentUser(agg);
-    if (
-      serverDefaultsReadPrincipal(requiredFields) ||
-      lifecycleGatesUseCurrentUser(canonicalCreate(agg)) ||
-      createUsesUser
-    ) {
-      lines.push(currentUserBindLine("      "));
-    }
-    // The gate runs BEFORE the factory — a create guard has no `this` to read,
-    // and denying after construction would already have run the invariants and
-    // (on an audited create) staged a row.
-    lines.push(
-      ...lifecycleGateLines(canonicalCreate(agg), "      ", undefined, (name) => {
-        const f = requiredFields.find((q) => q.name === name);
-        return f ? wireToDomainExpr(`body.${f.name}`, f.type, ctx) : undefined;
-      }),
-    );
-    // Wrap each wire-shape field into the typed factory argument (brand
-    // ids, instantiate value objects).  Avoids `as never` and lets
-    // strict tsc catch shape drift between Zod and the domain class.
-    const createArgs = requiredFields
-      .map((f) => {
-        const wire = wireToDomainExpr(`body.${f.name}`, f.type, ctx);
-        const d = serverDefaulted.get(f.name);
-        return `${f.name}: ${d ? serverDefaultCoalesce(`body.${f.name}`, wire, d) : wire}`;
-      })
-      .join(", ");
-    lines.push(
-      `      const created = ${agg.name}.create({ ${createArgs} }${createUsesUser ? ", currentUser" : ""});`,
-    );
-    // Lifecycle stamps (createdAt/createdBy/…) are NOT set here: stamping
-    // happens persist-time in the drizzle save() (db/audit-stamp.ts), which
-    // reads the principal from the ambient request context, so the handler is
-    // just create → save.
-    if (auditCreate) {
-      // Audited create — persist + write the lifecycle audit row in ONE
-      // transaction (mirrors the operation audit path).  Asymmetry: create
-      // has no `before` (JSON null on the not-NULL column), `after` is the
-      // freshly-created wire snapshot, keyed by the generated id.  Actor =
-      // the principal's declared shape (`auditActor`, null when no auth).
-      lines.push(`      const actor = auditActor();`);
-      lines.push(`      const reqCtx = requestContext();`);
-      lines.push(`      const __deferred = deferredDispatcher(events);`);
-      lines.push(`      await ${txWrapperCall(usingMikro)}`);
-      lines.push(`        const repoTx = new ${agg.name}Repository(tx, __deferred);`);
-      lines.push(`        await repoTx.save(created);`);
-      lines.push(`        await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
-      lines.push(`          auditId: randomUUID(),`);
-      lines.push(`          operationId: "${camelId(opCreate(agg.name))}",`);
-      lines.push(`          action: "create",`);
-      lines.push(`          targetType: "${agg.name}",`);
-      lines.push(`          targetId: created.id as string,`);
-      lines.push(`          actor,`);
-      for (const m of auditSnapshotMembers(
-        agg,
-        "null",
-        "repoTx.toWire(created)",
-        `${T.auditSnapshots}`,
-      ))
-        lines.push(`          ${m}`);
-      for (const m of auditTenancyMembers(agg, "created", `${T.auditOperatingOrg}()`))
-        lines.push(`          ${m}`);
-      lines.push(`          at: new Date(),`);
-      lines.push(`          status: "ok",`);
-      lines.push(`          correlationId: reqCtx?.correlationId ?? null,`);
-      lines.push(`          scopeId: reqCtx?.scopeId ?? null,`);
-      lines.push(`          parentId: reqCtx?.parentId ?? null,`);
-      lines.push(`        });`);
-      lines.push(
-        `        ${renderHonoLogCall("auditRecorded", `action: "create", target: "${agg.name}", actor`)}`,
-      );
-      lines.push(`      });`);
-      lines.push(`      await __deferred.flush();`);
-    } else {
-      lines.push(`      await repo.save(created);`);
-    }
-    lines.push(
-      `      ${renderHonoLogCall("aggregateCreated", `aggregate: "${agg.name}", id: created.id as string`)}`,
-    );
-    lines.push(`      recordDomainOperation("${agg.name}", "create");`);
-    if (emitTrace) {
-      // wire_out — outbound payload shape (keys only).  Bound to a const
-      // so `c.json` doesn't re-evaluate the payload expression alongside
-      // Object.keys.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/observability.md.
-      lines.push(`      const out = { id: created.id as string };`);
-      lines.push(
-        `      ${renderHonoLogCall("wireOut", "keys: Object.keys(out as Record<string, unknown>)")}`,
-      );
-      lines.push(`      return c.json(out, 201);`);
-    } else {
-      lines.push(`      return c.json({ id: created.id as string }, 201);`);
-    }
-    lines.push(`    },`);
-    lines.push(`  );`);
-    lines.push("");
-  }
 
   // Entity history — `GET /{id}/history` (docs/audit.md).  Two segments, so it
   // cannot be shadowed by the `/{id}` param route below the way a static
   // one-segment find can; registered here anyway to keep the reads together.
-  // The reader above stays: a handler's `Repo.history(id)` calls it whether or
-  // not the derived route is served.
   if (
     historyFind &&
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(ctx.payloads, agg, historyFind, ctx.structuralErrorStatuses).map(
+      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses, recordsRow(agg, ctx)).map(
         (l) => `  ${l}`,
       ),
     );
-    lines.push("");
-  }
-
-  // Get by id.
-  if (derivedGetById) {
-    lines.push(`  app.openapi(`);
-    lines.push(`    createRoute({`);
-    lines.push(`      method: "${derivedGetById.method}",`);
-    lines.push(`      path: "${honoPath(derivedGetById)}",`);
-    lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
-    lines.push(`      operationId: "${camelId(opGetById(agg.name))}",`);
-    lines.push(`      request: { params: z.object({ id: ${T.UuidString} }) },`);
-    lines.push(`      responses: {`);
-    lines.push(
-      `        200: { description: "OK", content: { "application/json": { schema: ${agg.name}Response } } },`,
-    );
-    lines.push(...problemResponseLines(derivedGetById, "        "));
-    lines.push(`      },`);
-    lines.push(`    }),`);
-    lines.push(`    async (c) => {`);
-    lines.push(`      const { id } = c.req.valid("param");`);
-    // The aggregate's read gate (`policy { read T requires <expr> }`) gates
-    // this route.  Evaluated BEFORE the load, so a refused caller gets 403 for
-    // an existing and a missing id alike (no existence oracle); same carrier and
-    // `detail` label as the find's own route (`emitFindRoute`).
-    const byIdFind = derivedGetById.find;
-    const byIdGate = ladderPredicates(findLadder(byIdFind))[0];
-    if (byIdFind && byIdGate) {
-      if (findGateUsesCurrentUser(byIdFind)) {
-        lines.push(
-          `      const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-        );
-      }
-      lines.push(
-        `      if (!(${renderTsExpr(byIdGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${byIdFind.name}`)});`,
-      );
-    }
-    if (cache) {
-      lines.push(...renderCacheHit(cache, "id", `z.infer<typeof ${agg.name}Response>`, "      "));
-    }
-    lines.push(`      const found = await repo.findById(${T.Ids}.${agg.name}Id(id));`);
-    // RS-27 — the 404-BY-ID `detail` is the sentence `"<Agg> <id> not found"` on
-    // every backend, and this route was the one place Hono answered a machine
-    // token instead.  The cause is structural, not cosmetic: the route reads
-    // through `repo.findById` (returns null) and raises its OWN error, bypassing
-    // `repo.getById`, whose throw already carries exactly this message
-    // (`typescript/repository-builder.ts`).  So the message is spelled to match
-    // what the bypassed producer would have said, which is also what
-    // python/java/elixir/.NET emit.  (An OPTIONAL FIND's 404 keeps the
-    // `"not_found"` token — that class agrees across backends already.)
-    lines.push(`      if (!found) ${tsNotFoundThrow(agg.name, "id")}`);
-    lines.push(...maskUserBind(agg, "      "));
-    // The ETag half of optimistic concurrency (`versioned`).  The update route
-    // has always READ `If-Match` — but nothing ever SENT an entity-tag, so the
-    // conditional-write path was undiscoverable: a client had no value to echo,
-    // and `expectedVersion` always fell back to the version the SERVER had just
-    // loaded, which defeats the whole point (the race being guarded against is
-    // one that happens across the user's think time, between this read and that
-    // write).  Publishing it here closes the loop: read → hold the tag → send it
-    // back on `If-Match` → get a real 409 if someone else won the race.
-    //
-    // A response header only, deliberately not declared in the `responses`
-    // block: the OpenAPI documents are compared BACKEND-TO-BACKEND by the
-    // conformance spec-diff, so declaring it on node alone would read as a
-    // contract divergence.  Declaring it belongs with emitting it on the other
-    // four backends, in one change.
-    const sendsETag = getByIdSendsETag(agg);
-    if (sendsETag) {
-      lines.push(
-        `      c.header("etag", versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))}));`,
-      );
-    }
-    if (cache) {
-      lines.push(`      const out = ${wireResp(agg, "repo", "found")};`);
-      if (emitTrace) {
-        lines.push(
-          `      ${renderHonoLogCall("wireOut", "keys: Object.keys(out as Record<string, unknown>)")}`,
-        );
-      }
-      lines.push(
-        ...renderCacheStore(
-          cache,
-          "id",
-          "out",
-          sendsETag
-            ? `versionETag(found.${N.prop(versionCheckField(operationVersionCheck(agg)))})`
-            : "null",
-          "      ",
-        ),
-      );
-      lines.push(`      return c.json(out as z.infer<typeof ${agg.name}Response>, 200);`);
-    } else if (emitTrace) {
-      // toWire isn't trivial — bind once so it's not run twice between
-      // Object.keys and c.json.
-      lines.push(`      const out = ${wireResp(agg, "repo", "found")};`);
-      lines.push(
-        `      ${renderHonoLogCall("wireOut", "keys: Object.keys(out as Record<string, unknown>)")}`,
-      );
-      lines.push(`      return c.json(out as z.infer<typeof ${agg.name}Response>, 200);`);
-    } else {
-      lines.push(
-        `      return c.json(${wireResp(agg, "repo", "found")} as z.infer<typeof ${agg.name}Response>, 200);`,
-      );
-    }
-    lines.push(`    },`);
-    lines.push(`  );`);
-    lines.push("");
-  }
-
-  // Canonical destroy → DELETE /{id} (hard delete).  Gated on the IR
-  // lifecycle: emitted only when the aggregate has an unnamed `destroy`
-  // (declared or via `crud`), so plain aggregates' route files are
-  // unchanged.  crud's destroy is empty-bodied — load (404 guard),
-  // then hard-delete (children/join rows cascade via FK).
-  if (derivedDestroy) {
-    // The still-referenced refusal (`ReferencedInUse`, 409 unless `httpStatus`
-    // remaps it) is the request door's, read from the plan that a command
-    // handler's delete answers from too.
-    const referenced = referencedDeleteAnswer(ctx);
-    const referencedInUseStatus = referenced.status;
-    lines.push(`  app.openapi(`);
-    lines.push(`    createRoute({`);
-    lines.push(`      method: "${derivedDestroy.method}",`);
-    lines.push(`      path: "${honoPath(derivedDestroy)}",`);
-    lines.push(`      tags: ["${derivedRouteTag(agg)}"],`);
-    lines.push(`      operationId: "${camelId(opDestroy(agg.name))}",`);
-    lines.push(...commandMiddlewareLines(ctx, { kind: "destroy", owner: {} }, "      "));
-    lines.push(`      request: { params: z.object({ id: ${T.UuidString} }) },`);
-    lines.push(`      responses: {`);
-    lines.push(`        204: { description: "No Content" },`);
-    lines.push(...problemResponseLines(derivedDestroy, "        "));
-    lines.push(`      },`);
-    lines.push(`    }),`);
-    lines.push(`    async (c) => {`);
-    lines.push(`      const { id } = c.req.valid("param");`);
-    // A read-first backend opens the ladder with the row's read gate.
-    const destroyReadGate = addressedReadGate(ctx, agg.name);
-    const destroyLadderChecks = destroyLadder(canonicalDestroy(agg), {
-      readsIfMatch: false,
-      readGate: destroyReadGate,
-    });
-    const destroyGates = [
-      ...ladderGates(destroyLadderChecks, "read"),
-      ...ladderGates(destroyLadderChecks, "requires"),
-      ...ladderGates(destroyLadderChecks, "row-requires"),
-    ];
-    // A `versioned` row's DELETE reads `If-Match` like a named operation
-    // (`destroyVersionCheck`): a stale tag is refused before the delete.
-    const destroyIfMatch = readsIfMatch(destroyVersionCheck(agg));
-    if (destroyGates.length > 0) {
-      // GUARDED destroy — the gates in ladder order around the load, then the
-      // delete.  The deny precedes both the delete and — on an audited
-      // destroy — the audit row it would otherwise have staged.
-      // The load is BOUND here even on the audited path, which re-loads inside
-      // its transaction: the gate must not run inside the audit tx, or a denial
-      // rolls back work it should never have started.
-      // A principal-only gate reads no field of the row, so the load is not
-      // BOUND there — it still runs (it is the 404 probe), it just has no
-      // receiver to name.
-      const readsRow = lifecycleGatesReadRow(canonicalDestroy(agg));
-      if (
-        lifecycleGatesUseCurrentUser(canonicalDestroy(agg)) ||
-        (destroyReadGate !== undefined && exprUsesCurrentUser(destroyReadGate.expr))
-      ) {
-        lines.push(currentUserBindLine("      "));
-      }
-      // The gate ladder (`ir/plan/gate-ladder.ts` → `destroyLadder`): a gate
-      // that reads no row refuses before the load, so a missing id answers
-      // the refused caller's 403; one that reads the row runs after it.
-      for (const step of destroyLadder(canonicalDestroy(agg), {
-        readsIfMatch: destroyIfMatch,
-        readGate: destroyReadGate,
-      })) {
-        if (step.step === "read")
-          lines.push(...lifecycleGateLine(step.gate, "      ", undefined, undefined, true));
-        else if (step.step === "requires") lines.push(...lifecycleGateLine(step.gate, "      "));
-        else if (step.step === "load")
-          lines.push(
-            readsRow || destroyIfMatch || deletesByRowVersion(agg)
-              ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
-              : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
-          );
-        else if (step.step === "row-requires")
-          lines.push(...lifecycleGateLine(step.gate, "      ", "__loaded"));
-        else if (step.step === "version")
-          lines.push(...destroyIfMatchLines(agg, "__loaded", "      "));
-      }
-    } else if (!auditDestroy) {
-      // Non-audited: the not-found probe stays OUTSIDE the FK-violation
-      // try, byte-identical to the pre-audit baseline.  getById throws
-      // AggregateNotFoundError (→ 404) when absent.
-      lines.push(
-        destroyIfMatch || deletesByRowVersion(agg)
-          ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
-          : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
-      );
-      if (destroyIfMatch) lines.push(...destroyIfMatchLines(agg, "__loaded", "      "));
-    }
-    lines.push(`      try {`);
-    if (auditDestroy) {
-      // Audited destroy — snapshot the loaded wire shape, write the
-      // lifecycle audit row, THEN hard-delete, all in ONE transaction so
-      // the row + deletion commit or roll back together (a failed delete
-      // must not leave a spurious destroy record).  Asymmetry: `before` is
-      // the last wire snapshot, `after` is JSON null (hard delete).  Actor
-      // = the principal's declared shape (`auditActor`, null when no auth).
-      lines.push(`        const actor = auditActor();`);
-      lines.push(`        const reqCtx = requestContext();`);
-      lines.push(`        const __deferred = deferredDispatcher(events);`);
-      lines.push(`        await ${txWrapperCall(usingMikro)}`);
-      lines.push(`          const repoTx = new ${agg.name}Repository(tx, __deferred);`);
-      // getById throws AggregateNotFoundError (→ 404) when absent.
-      lines.push(`          const loaded = await repoTx.getById(${T.Ids}.${agg.name}Id(id));`);
-      if (destroyIfMatch && destroyGates.length === 0)
-        lines.push(...destroyIfMatchLines(agg, "loaded", "          "));
-      lines.push(`          const before = repoTx.toWire(loaded);`);
-      lines.push(`          await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
-      lines.push(`            auditId: randomUUID(),`);
-      lines.push(`            operationId: "${camelId(opDestroy(agg.name))}",`);
-      lines.push(`            action: "destroy",`);
-      lines.push(`            targetType: "${agg.name}",`);
-      lines.push(`            targetId: id,`);
-      lines.push(`            actor,`);
-      for (const m of auditSnapshotMembers(agg, "before", "null", `${T.auditSnapshots}`))
-        lines.push(`            ${m}`);
-      for (const m of auditTenancyMembers(agg, "loaded", `${T.auditOperatingOrg}()`))
-        lines.push(`            ${m}`);
-      lines.push(`            at: new Date(),`);
-      lines.push(`            status: "ok",`);
-      lines.push(`            correlationId: reqCtx?.correlationId ?? null,`);
-      lines.push(`            scopeId: reqCtx?.scopeId ?? null,`);
-      lines.push(`            parentId: reqCtx?.parentId ?? null,`);
-      lines.push(`          });`);
-      lines.push(
-        `          ${renderHonoLogCall("auditRecorded", `action: "destroy", target: "${agg.name}", actor`)}`,
-      );
-      lines.push(
-        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "loaded")});`,
-      );
-      lines.push(`        });`);
-      lines.push(`        await __deferred.flush();`);
-    } else {
-      lines.push(
-        `        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "__loaded")});`,
-      );
-    }
-    lines.push(`      } catch (err) {`);
-    // The row is still referenced.  Map to the refusal locally so the shared
-    // onError (and every other route's behaviour) stays untouched.
-    //
-    // The SQLSTATE is `restrict_violation` (23001), NOT `foreign_key_violation`
-    // (23503): the FK this trips is emitted `ON DELETE RESTRICT`, and a RESTRICT
-    // check raises its own code.  Keying on 23503 alone is why this arm never
-    // fired and the declared 409 leaked as a 500 — measured on a booted app
-    // against a real Postgres, which the node behavioral leg cannot see because
-    // its PGlite DDL synthesises no foreign keys at all.  23503 stays in the set
-    // for a NO ACTION FK; on the delete path nothing else can raise it.
-    lines.push(`        if (${referencedDeleteTest("err")}) {`);
-    lines.push(
-      `          return c.body(JSON.stringify({ type: "about:blank", title: ${JSON.stringify(referenced.title)}, status: ${referencedInUseStatus}, detail: ${JSON.stringify(referenced.detail(agg.name))}, instance: c.req.path, code: ${JSON.stringify(referenced.code)}, ...problemParams(${JSON.stringify(referenced.code)}, c.req.path) }), ${referencedInUseStatus}, { "content-type": "application/problem+json" });`,
-    );
-    lines.push(`        }`);
-    lines.push(`        throw err;`);
-    lines.push(`      }`);
-    lines.push(`      return c.body(null, 204);`);
-    lines.push(`    },`);
-    lines.push(`  );`);
-    lines.push("");
-  }
-
-  // Operations — the derived entries (public, non-canonical, in declaration
-  // order), each carrying its path + resolved status set.
-  // Keyed on the operation OR its probe: an explicit route can claim one of the
-  // pair and leave the other to this router.
-  for (const op of new Set([...derivedOpByIR.keys(), ...derivedProbeByIR.keys()])) {
-    const entry = derivedOpByIR.get(op);
-    if (entry)
-      lines.push(
-        ...emitOperationRoute(
-          agg,
-          op!,
-          ctx,
-          entry,
-          reqNameFor({ kind: "operation", aggregate: agg.name, operation: op!.name }),
-          auditOps.includes(op!),
-          provOps.includes(op!),
-          emitTrace,
-          usingMikro,
-        ).map((l) => `  ${l}`),
-      );
-    const probe = derivedProbeByIR.get(op);
-    if (probe) {
-      if (entry) lines.push("");
-      lines.push(...emitCanOpRoute(agg, op!, probe, derivedGetById?.find).map((l) => `  ${l}`));
-    }
-    lines.push("");
-  }
-
-  // The auto-included `all` find (`GET /`, root path — no conflict with
-  // `/{id}`).
-  for (const [findIR, entry] of derivedFindByIR) {
-    lines.push(...emitFindRoute(agg, findIR!, ctx, entry, emitTrace).map((l) => `  ${l}`));
     lines.push("");
   }
 
@@ -1569,82 +638,13 @@ export function buildRoutesFile(
         ...observerAppendTargets(agg).flatMap((t) => ctx.aggregates.filter((a) => a.name === t)),
       ],
       contexts: [ctx],
-      externBody: hasExternOp,
+      externBody: raisesNotImplemented([agg]),
     }),
   );
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);
-  // Patch the deferred `./problem-details` import (see the placeholder push
-  // above) — `requireJsonContentType` only when a body-carrying handler calls
-  // it.  Names stay in the pre-existing ASCII order Biome's import sorter
-  // expects (`ProblemDetails` < `frameworkProblemBody` < `newApp` <
-  // `requireJsonContentType`).
-  const assembledSoFar = lines.join("\n");
-  // Keyed on the symbol reference, never the spelled word: a router that
-  // answers no problem body imports nothing a model type of that name would clash with.
-  const problemNamed = [
-    ...(refsTsSymbol(assembledSoFar, "ProblemDetails") ? ["ProblemDetails"] : []),
-    "frameworkProblemBody",
-    "newApp",
-    "problemParams",
-  ];
-  // The shared guid wire schema, only when a route actually declares one:
-  // keyed on its import symbol, never the spelled word, so a model type named
-  // `UuidString` does not mint the library import beside its own.  ASCII
-  // order puts it between the two `P`/`f` names above.
-  if (refsTsSymbol(assembledSoFar, "UuidString")) problemNamed.splice(1, 0, "UuidString");
-  if (/\bparseIfMatch\(/.test(assembledSoFar)) problemNamed.push("parseIfMatch");
-  if (/\brequireJsonContentType\(/.test(assembledSoFar))
-    problemNamed.push("requireJsonContentType");
-  if (/\bversionETag\(/.test(assembledSoFar)) problemNamed.push("versionETag");
-  if (/\bdomainFloorProblem\(/.test(assembledSoFar)) problemNamed.push("domainFloorProblem");
-  // Patch the deferred `decimal.js` import.  Read off the assembled text with
-  // string literals blanked, and keyed on the class's import symbol (any
-  // position) rather than the spelled word, so neither a message naming the
-  // word nor a model type `Decimal` mints the library import.
-  const assembledScan = blankTsLiterals(assembledSoFar).replace(DECIMAL_IMPORT_PLACEHOLDER, "");
-  // Replaced WITH its trailing newline so the unused case removes the line
-  // outright rather than leaving a blank one in the header.
-  const decimalImport = refsTsSymbol(assembledScan, "Decimal")
-    ? `import Decimal from "decimal.js";\n`
-    : "";
-  const moneySchemaImport = /(?<![\w$.])moneySchema\b/.test(assembledScan)
-    ? `import { moneySchema } from "${NODE_MODULES.libSchemas}";\n`
-    : "";
-  const assembled = lines
-    .join("\n")
-    .replace(`${MONEY_SCHEMA_IMPORT_PLACEHOLDER}\n`, moneySchemaImport)
-    .replace(
-      PROBLEM_IMPORT_PLACEHOLDER,
-      `import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`,
-    )
-    .replace(`${DECIMAL_IMPORT_PLACEHOLDER}\n`, decimalImport);
-  // Patch the deferred VO import: keep only names the body actually
-  // references; tag each as `type` unless the body constructs it via
-  // `new <Vo>(`.
-  if (usedVOs.length > 0) {
-    const usedNames = usedVOs.map((v) => v.name);
-    // Strip string-literal contents before scanning so `.openapi("Quantity")`
-    // doesn't count as a reference to the `Quantity` symbol.
-    const rawAfterImport = assembled.slice(assembled.indexOf(VO_IMPORT_PLACEHOLDER));
-    const bodyAfterImport = blankTsLiterals(rawAfterImport);
-    const referenced = usedNames.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyAfterImport));
-    const isValue = (n: string): boolean => new RegExp(`new\\s+${n}\\(`).test(bodyAfterImport);
-    const anyValue = referenced.some(isValue);
-    // When every referenced VO is type-only, emit the whole-import form
-    // `import type { … }` (Biome's useImportType prefers it over inline
-    // `type` qualifiers when all named imports are type-only).
-    let replacement = "";
-    if (referenced.length > 0 && !anyValue) {
-      replacement = `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
-    } else if (referenced.length > 0) {
-      const symbols = referenced.map((n) => (isValue(n) ? n : `type ${n}`));
-      replacement = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
-    }
-    return pruneUnusedRouterDecls(assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n");
-  }
-  return pruneUnusedRouterDecls(assembled + "\n");
+  return pruneUnusedRouterDecls(`${lines.join("\n")}\n`);
 }
 
 /** A router whose routes the api's scaffolded handlers serve keeps only what it
@@ -1656,827 +656,6 @@ function pruneUnusedRouterDecls(src: string): string {
   if (!sig) return pruned;
   const rest = blankTsLiterals(pruned.replace("(repo: ", "(_: "));
   return /(?<![\w$.])repo\b/.test(rest) ? pruned : pruned.replace(/(Routes\()repo: /, "$1_repo: ");
-}
-
-/** The value an operation handler passes for parameter `p`: the wire value,
- *  or, on a merge-patch update (RS-47), the stored value when the body omits
- *  the key.  The stored value is read through the field's getter, whose
- *  spelling escapes a name the class reserves (`constructor` → `constructor_`). */
-function opArgExpr(op: OperationIR, p: ParamIR, ctx: BoundedContextIR): string {
-  const value = wireToDomainExpr(`body.${p.name}`, p.type, ctx);
-  return isMergePatchUpdate(op)
-    ? `(body.${p.name} === undefined ? aggregate.${escapeTargetFieldMember("ts", p.name)} : ${value})`
-    : value;
-}
-
-/** The hoisted authorization gate — the leading run of `requires` statements,
- *  evaluated by the HANDLER rather than the aggregate (`src/ir/util/op-gates.ts`),
- *  at the rungs of the gate ladder (`ir/plan/gate-ladder.ts`): the row-free
- *  gates before the load, the row-reading ones after it and BEFORE the `when`
- *  state gate, so an unauthorized caller never learns whether the operation
- *  would have been allowed in the row's current state.  403 precedes 409. */
-function requiresGateLines(
-  op: OperationIR,
-  pad: string,
-  ctx: BoundedContextIR,
-  argExpr?: (name: string) => string | undefined,
-  which: "row-free" | "row-reading" = "row-reading",
-): string[] {
-  // The gate ladder (`ir/plan/gate-ladder.ts`): a gate that reads no row runs
-  // before the load, one that reads the row after it.
-  return ladderGates(
-    operationLadder(op, { readsIfMatch: false }),
-    which === "row-reading" ? "row-requires" : "requires",
-  ).map((g) => {
-    const pred = renderTsExpr(g.expr, {
-      thisName: "aggregate",
-      // Operation params are NOT locals here — the handler holds them at the
-      // wire-read expression the call is about to pass (`body.<name>`), so an
-      // arg-aware gate (`requires amount <= limit`) must read the same thing.
-      // A merge-patch update's parameter gate runs after the load and reads
-      // the merged value (RS-47): the stored one when the body omits the key.
-      paramExpr:
-        argExpr ??
-        ((name) => {
-          const p = op.params.find((q) => q.name === name);
-          return p ? opArgExpr(op, p, ctx) : undefined;
-        }),
-    });
-    // A merge-patch update's mask write gate runs only when the body carries
-    // the masked key (an absent key keeps the stored value).
-    const present = maskWritePresenceParam(op, g);
-    const cond = present ? `body.${present} !== undefined && !(${pred})` : `!(${pred})`;
-    return `${pad}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(
-      `Forbidden: ${g.source}`,
-    )});`;
-  });
-}
-
-/** The lines an addressed write runs around its by-id load, in the plan's
- *  order (`ir/plan/gate-ladder.ts`).  `beforeLoad` runs ahead of the load,
- *  `afterLoad` right after it.
- *
- *  On a read-first backend with a read gate the ladder is: the row's read gate
- *  (`Forbidden: find byId`, as `GET /{id}` refuses), the load, every write
- *  gate, the `If-Match` binding, then `when`.  Otherwise the row-independent
- *  gates run before the load, then the `If-Match` binding, the row-reading
- *  gates and `when`. */
-function addressedWriteLines(args: {
-  agg: AggregateIR;
-  op: OperationIR;
-  ctx: BoundedContextIR;
-  check: VersionCheck;
-  padBefore: string;
-  padAfter: string;
-}): { beforeLoad: string[]; afterLoad: string[] } {
-  const { agg, op, ctx, check, padBefore, padAfter } = args;
-  const readGate = addressedReadGate(ctx, agg.name);
-  const when = whenGateLine(agg, op, padAfter);
-  if (!readGate) {
-    return {
-      beforeLoad: requiresGateLines(op, padBefore, ctx, undefined, "row-free"),
-      afterLoad: [
-        ...expectedVersionLines(check, padAfter),
-        ...requiresGateLines(op, padAfter, ctx),
-        ...when,
-      ],
-    };
-  }
-  return {
-    beforeLoad: lifecycleGateLine(readGate, padBefore, undefined, undefined, true),
-    afterLoad: [
-      ...requiresGateLines(op, padAfter, ctx, undefined, "row-free"),
-      ...requiresGateLines(op, padAfter, ctx),
-      ...expectedVersionLines(check, padAfter),
-      ...when,
-    ],
-  };
-}
-
-/** True when the by-id read gate an addressed write passes first reads
- *  `currentUser`, so the route must bind the principal. */
-function readGateUsesCurrentUser(agg: AggregateIR, ctx: BoundedContextIR): boolean {
-  const gate = addressedReadGate(ctx, agg.name);
-  return gate !== undefined && exprUsesCurrentUser(gate.expr);
-}
-
-/** The canonical `create` / `destroy` authorization gate, in the ROUTE.
- *
- *  Same shape as `requiresGateLines` above — the same `requires` statements,
- *  the same `ForbiddenError` (→ 403 via this file's `onError`, the gate's
- *  source logged and the constant `Forbidden` answered) — because it IS the
- *  same gate; only the receiver differs:
- *
- *    create  — no receiver.  The gate runs BEFORE the factory (there is no
- *              instance yet), so it reads the principal only, which
- *              `loom.lifecycle-guard-unreadable` enforces.
- *    destroy — `__loaded` for a gate that reads the row, which runs after
- *              the by-id load; a gate that reads no row runs before it
- *              (`destroyLadder`), matching the operation routes. */
-function lifecycleGateLines(
-  action: OperationIR | null | undefined,
-  pad: string,
-  thisName?: string,
-  paramExpr?: (name: string) => string | undefined,
-): string[] {
-  return ladderGates(createLadder(action), "requires").flatMap((g) =>
-    lifecycleGateLine(g, pad, thisName, paramExpr),
-  );
-}
-
-/** One lifecycle gate's refusal line. */
-function lifecycleGateLine(
-  g: RequiresStmtIR,
-  pad: string,
-  thisName?: string,
-  paramExpr?: (name: string) => string | undefined,
-  /** A read gate that opens a write is widened to `boolean`: a claim compared to
-   *  literals would otherwise narrow, past the throw, the claim a later gate
-   *  compares to other literals (TS2367). */
-  widen = false,
-): string[] {
-  // A create gate's parameters are the create-input fields the body
-  // carries (`loom.lifecycle-guard-unreadable` admits no other).
-  const rendered = renderTsExpr(g.expr, {
-    thisName: thisName ?? "this",
-    ...(paramExpr ? { paramExpr } : {}),
-  });
-  const pred = widen && g.expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
-  return [
-    `${pad}if (!(${pred})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
-  ];
-}
-
-/** The `currentUser` binding line the route uses for a lifecycle gate — the
- *  same untyped-key bridge the `currentUser.*` create default uses.  Bound at most ONCE per handler: a second
- *  `const currentUser` is a redeclaration (TS2451) on an aggregate that has
- *  both a principal default and a principal gate. */
-function currentUserBindLine(pad: string): string {
-  return `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
-}
-
-/** The `when` canCommand gate (criterion.md use site 2): evaluate the
- *  predicate against the loaded aggregate; false → DisallowedError,
- *  which the shared onError maps to a 409 ProblemDetails.  Throwing
- *  (rather than an inline `return c.json`) keeps one shape across the
- *  plain, returning, and transactional (audit/prov) paths. */
-function whenGateLine(agg: AggregateIR, op: OperationIR, pad: string): string[] {
-  if (!op.when) return [];
-  const pred = renderTsExpr(op.when, { thisName: "aggregate" });
-  return [
-    `${pad}if (!(${pred})) throw new ${T.DisallowedError}(${JSON.stringify(
-      disallowedDetail(op.name, agg.name),
-    )});`,
-  ];
-}
-
-/** The auto-exposed, side-effect-free `GET /{id}/can_<op>` companion of a
- *  `when`-gated operation — returns `{ allowed }` so a UI can enable or
- *  disable the action without invoking it (the canCommand pattern).
- *
- *  It runs the operation's gate ladder (`ir/plan/gate-ladder.ts`) without a
- *  body: the by-id read's gate refuses (403) and a row outside the read scope
- *  is 404, exactly as `GET /{id}` answers, so the probe tells a caller nothing
- *  the read would not; the operation's own `requires` and `when` fold into
- *  `allowed`. */
-function emitCanOpRoute(
-  agg: AggregateIR,
-  op: OperationIR,
-  entry: ApiOperationIR,
-  readFind: FindIR | undefined,
-): string[] {
-  if (!op.when) return [];
-  const _aggSlug = routeSegmentFor(agg.name);
-  const pred = renderTsExpr(op.when, { thisName: "aggregate" });
-  const gates = operationGates(op);
-  const gateTest = (g: (typeof gates)[number]): string =>
-    renderTsExpr(g.expr, { thisName: "aggregate" });
-  // The probe's ladder (`canOpLadder`): an undecidable gate (one that reads an
-  // operation parameter) answers `false` after the load, so a missing row is
-  // still 404.
-  const readGate = ladderPredicates(findLadder(readFind))[0];
-  const ladder = canOpLadder(op);
-  const undecided = probeUndecided(ladder);
-  const rowFree = ladderGates(ladder, "requires");
-  const rowReading = ladderGates(ladder, "row-requires");
-  const needsUser =
-    (readFind && readGate !== undefined && findGateUsesCurrentUser(readFind)) ||
-    gates.some((g) => exprUsesCurrentUser(g.expr));
-  const out: string[] = [];
-  out.push(`app.openapi(`);
-  out.push(`  createRoute({`);
-  out.push(`    method: "${entry.method}",`);
-  out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
-  out.push(`    operationId: "${camelId(entry.idTokens)}",`);
-  out.push(`    request: {`);
-  out.push(`      params: z.object({ id: ${T.UuidString} }),`);
-  out.push(`    },`);
-  out.push(`    responses: {`);
-  out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: z.object({ allowed: z.boolean() }) } } },`,
-  );
-  out.push(...problemResponseLines(entry, "      "));
-  out.push(`    },`);
-  out.push(`  }),`);
-  out.push(`  async (c) => {`);
-  out.push(`    const { id } = c.req.valid("param");`);
-  if (needsUser) out.push(currentUserBindLine("    "));
-  if (readFind && readGate) {
-    out.push(
-      `    if (!(${renderTsExpr(readGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${readFind.name}`)});`,
-    );
-  }
-  for (const g of rowFree) {
-    out.push(`    if (!(${gateTest(g)})) return c.json({ allowed: false }, 200);`);
-  }
-  const load = `await repo.getById(${T.Ids}.${agg.name}Id(id));`;
-  if (undecided && rowReading.length === 0) {
-    out.push(`    ${load}`);
-    out.push(`    return c.json({ allowed: false }, 200);`);
-  } else {
-    out.push(`    const aggregate = ${load}`);
-    for (const g of rowReading) {
-      out.push(`    if (!(${gateTest(g)})) return c.json({ allowed: false }, 200);`);
-    }
-    out.push(`    return c.json({ allowed: ${undecided ? "false" : pred} }, 200);`);
-  }
-  out.push(`  },`);
-  out.push(`);`);
-  return out;
-}
-
-/** The route's expected-version binding, from the write path's contract.
- *
- *  An `if-match` path reads the client's entity-tag and falls back to the
- *  version just loaded, so a client that sends none still gets the write-time
- *  guard.  The tag is parsed by the shared `parseIfMatch`, not `Number(…)`: an
- *  entity-tag is QUOTED (`If-Match: "3"`), and `Number('"3"')` is NaN — a
- *  guarded UPDATE on NaN matches no row and answers a spurious 409.  A `handle`
- *  or `none` path binds nothing: the repository's save checks the handle's own
- *  version, or nothing. */
-function expectedVersionLines(check: VersionCheck, pad: string, loadedVar = "aggregate"): string[] {
-  if (!readsIfMatch(check)) return [];
-  return [
-    `${pad}const ifMatch = c.req.header("if-match");`,
-    `${pad}const expectedVersion = parseIfMatch(ifMatch, ${loadedVar}.${N.prop(versionCheckField(check))});`,
-  ];
-}
-
-/** The precondition of a `versioned` row's canonical DELETE: the client's
- *  `If-Match` tag (the loaded version when absent) must equal the version of the
- *  row just loaded as `loadedVar`, else the same `ConcurrencyError` a stale save
- *  raises (409). */
-function destroyIfMatchLines(agg: AggregateIR, loadedVar: string, pad: string): string[] {
-  const check = destroyVersionCheck(agg);
-  // A save-time precondition guards the DELETE itself, so the echo travels to
-  // the repository and no in-memory comparison runs here.
-  if (check.checksVersion !== "none" && check.guard === "save-precondition") {
-    return expectedVersionLines(check, pad, loadedVar);
-  }
-  return [
-    ...expectedVersionLines(check, pad, loadedVar),
-    `${pad}if (expectedVersion !== ${loadedVar}.${ROW_VERSION_FIELD}) throw new ${T.ConcurrencyError}("${agg.name}", id);`,
-  ];
-}
-
-/** The `, expectedVersion` argument of `repo.delete` when a save-time
- *  precondition compares the client's `If-Match` echo against the stored row. */
-function deleteExpectedArg(agg: AggregateIR): string {
-  const check = destroyVersionCheck(agg);
-  return check.checksVersion !== "none" && check.guard === "save-precondition"
-    ? ", expectedVersion"
-    : "";
-}
-
-/** The same argument for a row-versioned aggregate: the version the route
- *  loaded, which its gates and `If-Match` comparison judged. */
-function deleteVersionArg(agg: AggregateIR, loadedVar: string): string {
-  return deletesByRowVersion(agg) ? `, ${loadedVar}.${ROW_VERSION_FIELD}` : deleteExpectedArg(agg);
-}
-
-/** The route's save of the loaded `aggregate`, passing the expected version
- *  `expectedVersionLines` bound when the contract reads `If-Match`. */
-function checkedSaveLine(check: VersionCheck, repoVar: string, pad: string): string {
-  return readsIfMatch(check)
-    ? `${pad}await ${repoVar}.save(aggregate, expectedVersion);`
-    : `${pad}await ${repoVar}.save(aggregate);`;
-}
-
-/** The AUDITED / PROVENANCED write path of an operation route, emitted once and
- *  shared by the void-204 handler and the returning (`X or NotFound`) one.
- *
- *  Load, mutate, save, then write the audit row and/or flush the provenance
- *  history in ONE transaction (built on `db`, mirroring the workflow routes) so
- *  the state change and its derived records commit or roll back atomically —
- *  D-WRITE-TX's "state + audit + provenance in one tx; dispatch after commit".
- *
- *  `capture: true` makes the transaction RETURN the operation's tagged result
- *  (`db.transaction` / `em.transactional` both resolve to their callback's
- *  value), binding it to `result` outside the transaction so the caller can
- *  translate an error variant to ProblemDetails AFTER the commit.  That is the
- *  whole of what `loom.audited-returning-operation-unsupported` used to refuse:
- *  the route shape was the void one, so the declared result was discarded.
- *  Without it the block is byte-identical to what the void handler emitted
- *  before this extraction. */
-function auditProvTxLines(args: {
-  agg: AggregateIR;
-  op: OperationIR;
-  ctx: BoundedContextIR;
-  audit: boolean;
-  prov: boolean;
-  usingMikro: boolean;
-  /** The operation's concurrency contract (`operationVersionCheck`). */
-  check: VersionCheck;
-  mutation: (pad: string) => string[];
-  capture?: boolean;
-  /** The op's `error` variant tags: a captured result carrying one leaves the
-   *  transaction before the save, so nothing is written and no event queued. */
-  errorTags?: readonly string[];
-}): string[] {
-  const { agg, op, ctx, audit, prov, usingMikro, check, mutation } = args;
-  const answer = hostReturnProjection(agg, op, "__result", "repoTx", "aggregate");
-  const out: string[] = [];
-  if (audit) {
-    // Actor = the principal's declared shape (`auditActor`, null when no
-    // auth) — never the principal object itself, which can carry more.
-    out.push(`    const actor = auditActor();`);
-  }
-  // The request correlation id + frame scope id stamped onto every audit /
-  // provenance row, tying each to the request (and its causality position)
-  // that produced it.  Read from the ambient RequestContext opened by the
-  // request-id middleware.
-  // The row-independent gates refuse before the transaction opens (the gate
-  // ladder's step 2); the row-reading ones run after the load inside it.
-  const gateLines = addressedWriteLines({
-    agg,
-    op,
-    ctx,
-    check,
-    padBefore: "    ",
-    padAfter: "      ",
-  });
-  out.push(...gateLines.beforeLoad);
-  out.push(`    const reqCtx = requestContext();`);
-  out.push(`    const __deferred = deferredDispatcher(events);`);
-  out.push(`    ${args.capture ? "const result = await" : "await"} ${txWrapperCall(usingMikro)}`);
-  out.push(`      const repoTx = new ${agg.name}Repository(tx, __deferred);`);
-  out.push(`      const aggregate = await repoTx.getById(${T.Ids}.${agg.name}Id(id));`);
-  out.push(...gateLines.afterLoad);
-  if (audit) out.push(`      const before = repoTx.toWire(aggregate);`);
-  out.push(...mutation("      "));
-  if (args.capture && args.errorTags && args.errorTags.length > 0) {
-    const test = args.errorTags.map((t) => `__result.type === ${JSON.stringify(t)}`).join(" || ");
-    out.push(`      if (${test}) return __result;`);
-  }
-  out.push(checkedSaveLine(check, "repoTx", "      "));
-  if (audit) {
-    out.push(`      const after = repoTx.toWire(aggregate);`);
-    out.push(`      await ${historyInsertCall(usingMikro, "audit", ctx.name, agg.name)}`);
-    out.push(`        auditId: randomUUID(),`);
-    out.push(`        operationId: "${camelId(opOperation(agg.name, op.name))}",`);
-    out.push(`        action: "${op.name}",`);
-    out.push(`        targetType: "${agg.name}",`);
-    out.push(`        targetId: id,`);
-    out.push(`        actor,`);
-    for (const m of auditSnapshotMembers(agg, "before", "after", `${T.auditSnapshots}`))
-      out.push(`        ${m}`);
-    for (const m of auditTenancyMembers(agg, "aggregate", `${T.auditOperatingOrg}()`))
-      out.push(`        ${m}`);
-    out.push(`        at: new Date(),`);
-    out.push(`        status: "ok",`);
-    out.push(`        correlationId: reqCtx?.correlationId ?? null,`);
-    out.push(`        scopeId: reqCtx?.scopeId ?? null,`);
-    out.push(`        parentId: reqCtx?.parentId ?? null,`);
-    out.push(`      });`);
-    out.push(
-      `      ${renderHonoLogCall("auditRecorded", `action: "${op.name}", target: "${agg.name}", actor`)}`,
-    );
-  }
-  if (prov) {
-    // One history row per provenanced write captured during the mutation;
-    // traceId + at are stamped here so the domain layer stays pure.
-    out.push(`      const __prov = aggregate.drainProv();`);
-    out.push(`      for (const t of __prov) {`);
-    out.push(`        await ${historyInsertCall(usingMikro, "provenance", ctx.name, agg.name)}`);
-    out.push(`          traceId: randomUUID(),`);
-    out.push(`          snapshotId: t.snapshotId,`);
-    out.push(`          targetType: t.target.type,`);
-    out.push(`          field: t.target.field,`);
-    out.push(`          inputs: t.inputs,`);
-    out.push(`          computedValue: t.computedValue,`);
-    out.push(`          at: new Date(),`);
-    out.push(`          correlationId: reqCtx?.correlationId ?? null,`);
-    out.push(`          scopeId: reqCtx?.scopeId ?? null,`);
-    out.push(`          actorId: reqCtx?.actorId ?? null,`);
-    out.push(`          parentId: reqCtx?.parentId ?? null,`);
-    out.push(`        });`);
-    out.push(`      }`);
-    out.push(`      if (__prov.length > 0) {`);
-    out.push(
-      `        ${renderHonoLogCall("provenanceRecorded", `aggregate: "${agg.name}", count: __prov.length`)}`,
-    );
-    out.push(`      }`);
-  }
-  if (args.capture) out.push(`      return ${answer};`);
-  out.push(`    });`);
-  out.push(`    await __deferred.flush();`);
-  return out;
-}
-
-/** The 200 body of an operation whose result is (or has an arm that is) its
- *  own aggregate.  The domain method hands back `this` (tagged for a union
- *  arm), whose private fields are not the wire; the route answers the
- *  aggregate's projection through the repository's `toWire`, as every CRUD
- *  read does.  Any other result is answered as returned. */
-function hostReturnProjection(
-  agg: AggregateIR,
-  op: OperationIR,
-  result: string,
-  repo: string,
-  aggregate: string,
-): string {
-  const rt = op.returnType;
-  const isHost = (t: TypeIR) => t.kind === "entity" && t.name === agg.name;
-  // Read back after the save: the saved row carries the version the save
-  // advanced to, which the in-memory aggregate does not.
-  // The answer is a response body, so a masked aggregate goes out redacted
-  // (`__maskUser`, bound by `maskUserBind` ahead of it).
-  const saved = wireResp(agg, repo, `await ${repo}.getById(${aggregate}.id)`);
-  if (rt && isHost(rt)) return saved;
-  if (rt?.kind === "union" && rt.variants.some(isHost)) {
-    const tag = JSON.stringify(agg.name);
-    return `(${result}.type === ${tag} ? { type: ${tag} as const, ...(${saved} as Record<string, unknown>) } : ${result})`;
-  }
-  return result;
-}
-
-function emitOperationRoute(
-  agg: AggregateIR,
-  op: OperationIR,
-  ctx: BoundedContextIR,
-  entry: ApiOperationIR,
-  /** The published request-component name — resolved over the WHOLE context by
-   *  `buildRoutesFile`, because a collision is a per-document property (F-026). */
-  reqName: string,
-  audit: boolean,
-  prov: boolean,
-  emitTrace: boolean,
-  usingMikro = false,
-): string[] {
-  // Lifecycle stamps are applied persist-time in the drizzle save(); the
-  // operation route does not stamp.
-  const _aggSlug = routeSegmentFor(agg.name);
-  // Exception-less operation (`operation foo(): X or NotFound`): the route
-  // captures the tagged-union result and translates an `error`-variant to an
-  // RFC-7807 ProblemDetails status, a success to HTTP 200 (exception-less.md).
-  //
-  // `audited` / `provenanced` returning ops take the SAME route, with the
-  // transactional audit/provenance block wrapped around the call and the result
-  // carried out of the transaction (M-T6.32 — retired
-  // `loom.audited-returning-operation-unsupported`, which existed because they
-  // used to fall through to the void-204 handler and lose the declared result).
-  // `extern` returning ops remain a separate (declared) seam — the body lives
-  // outside the toolchain.
-  if (op.returnType && !op.extern) {
-    return emitReturningOperationRoute(
-      agg,
-      op,
-      ctx,
-      entry,
-      reqName,
-      emitTrace,
-      audit,
-      prov,
-      usingMikro,
-    );
-  }
-  // Which version the save is checked against is the operation's
-  // `operationVersionCheck` contract — never decided here.
-  const check = operationVersionCheck(agg, op);
-  const out: string[] = [];
-  out.push(`app.openapi(`);
-  out.push(`  createRoute({`);
-  out.push(`    method: "${entry.method}",`);
-  out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
-  out.push(`    operationId: "${camelId(opOperation(agg.name, op.name))}",`);
-  out.push(
-    ...commandMiddlewareLines(ctx, { kind: "operation", owner: { operation: op.name } }, "    "),
-  );
-  out.push(`    request: {`);
-  out.push(`      params: z.object({ id: ${T.UuidString} }),`);
-  // An operation that takes a parameter reads a JSON body (optional while every
-  // parameter is); one that takes none reads no body and answers any request,
-  // whatever its content type.
-  if (op.params.length > 0) {
-    out.push(
-      `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
-    );
-  }
-  out.push(`    },`);
-  out.push(`    responses: {`);
-  out.push(`      204: { description: "No content" },`);
-  // The derived non-2xx set: 400 (domain) + 404 + 422 (validation, §3.2
-  // `errors[]` via the shared defaultHook) + a guarded 403 + the
-  // httpStatus-resolved when/versioned conflicts — sorted numerically.
-  out.push(...problemResponseLines(entry, "      "));
-  out.push(`    },`);
-  out.push(`  }),`);
-  out.push(`  async (c) => {`);
-  out.push(`    const { id } = c.req.valid("param");`);
-  // See the create route: a foreign Content-Type SKIPS the zod body validator,
-  // so the refusal has to be explicit (schemathesis F1).
-  if (op.params.length > 0) {
-    out.push(`    requireJsonContentType(c);`);
-    out.push(`    const body = c.req.valid("json");`);
-  }
-  if (emitTrace && op.params.length > 0) {
-    // wire_in (trace) — the validated body's structural shape (keys only;
-    // values aren't logged here to avoid leaking PII in dev streams).
-    // Object.keys is safe because Zod always parses to a plain object.
-    out.push(
-      `    ${renderHonoLogCall("wireIn", "keys: Object.keys(body as Record<string, unknown>)")}`,
-    );
-  }
-  // Business-narrative line — what the system was asked to do, before
-  // any mutation runs.  Pairs with the audit row / provenance flush
-  // emitted later when the op is audited / provenanced.
-  out.push(
-    `    ${renderHonoLogCall("operationInvoked", `aggregate: "${agg.name}", op: "${op.name}", id`)}`,
-  );
-  out.push(`    recordDomainOperation("${agg.name}", "${op.name}");`);
-  // When the operation body references `currentUser`, the aggregate
-  // method's signature picks up a trailing `currentUser: User`
-  // parameter (see operationBodyUsesCurrentUser).  The route reads the
-  // user from the request scope where the auth middleware stashed it
-  // earlier in the pipeline; without `auth: required` on the
-  // deployable, the validator already prevents currentUser from
-  // appearing in operation bodies, so this branch is dead.
-  //
-  // The hoisted authorization gate needs the same binding even when the
-  // remaining body doesn't — the gate is evaluated HERE now, not inside the
-  // method — so the principal is bound for either reason and passed on only
-  // when the method still declares the parameter.
-  const usesUser = operationBodyUsesCurrentUser(op);
-  // The operation body reads the typed `currentUser` only when it references
-  // it directly; lifecycle stamps do not thread the principal through the
-  // handler (they are stamped persist-time in the drizzle save()).
-  if (usesUser || operationGatesUseCurrentUser(op) || readGateUsesCurrentUser(agg, ctx)) {
-    out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
-  }
-  // A merge-patch update (RS-47) passes the stored value for every key the
-  // body leaves out, so the operation runs on the merged state.
-  const baseCallArgs = op.params.map((p) => opArgExpr(op, p, ctx));
-  const callArgs = (usesUser ? [...baseCallArgs, "currentUser"] : baseCallArgs).join(", ");
-
-  // The mutation block — extern dispatch or the direct method call —
-  // operates on `aggregate` and is independent of which repo loaded it,
-  // so it's shared verbatim between the plain and transactional paths.
-  // Extern operations (extern (b)) re-home to an aggregate-owned hook,
-  // so the operation method itself runs preconditions → hook → invariants —
-  // the route calls it exactly like a non-extern op.
-  const mutation = (pad: string): string[] => [
-    `${pad}aggregate.${escapeTargetMember("ts", lowerFirst(op.name))}(${callArgs});`,
-  ];
-
-  if (!audit && !prov) {
-    const gateLines = addressedWriteLines({
-      agg,
-      op,
-      ctx,
-      check,
-      padBefore: "    ",
-      padAfter: "    ",
-    });
-    out.push(...gateLines.beforeLoad);
-    out.push(`    const aggregate = await repo.getById(${T.Ids}.${agg.name}Id(id));`);
-    out.push(...gateLines.afterLoad);
-    out.push(...mutation("    "));
-    out.push(checkedSaveLine(check, "repo", "    "));
-  } else {
-    out.push(
-      ...auditProvTxLines({
-        agg,
-        op,
-        ctx,
-        audit,
-        prov,
-        usingMikro,
-        check,
-        mutation,
-      }),
-    );
-  }
-  out.push(`    return c.body(null, 204);`);
-  out.push(`  },`);
-  out.push(`);`);
-  return out;
-}
-
-/** True when a union variant is an `error` payload — the route maps it to an
- *  RFC-7807 ProblemDetails status instead of serializing it as a success body
- *  (exception-less.md). */
-function isErrorVariant(v: TypeIR): boolean {
-  return v.kind === "entity" && v.declKind === "error";
-}
-
-/** The exception-less operation route (`operation foo(): X or NotFound`).  Calls
- *  the aggregate method (which now returns its tagged `or`-union), saves, then
- *  translates: an `error`-variant result → an RFC-7807 ProblemDetails (404 in
- *  the spike), a success variant → HTTP 200 with the tagged body. */
-function emitReturningOperationRoute(
-  agg: AggregateIR,
-  op: OperationIR,
-  ctx: BoundedContextIR,
-  entry: ApiOperationIR,
-  /** See `emitOperationRoute` — resolved over the whole context (F-026). */
-  reqName: string,
-  emitTrace: boolean,
-  audit = false,
-  prov = false,
-  usingMikro = false,
-): string[] {
-  // Lifecycle stamps are applied persist-time in the drizzle save(); the
-  // operation route does not stamp.
-  const _aggSlug = routeSegmentFor(agg.name);
-  const variants = op.returnType?.kind === "union" ? op.returnType.variants : [];
-  const errorVariants = variants.filter((vv) => isErrorVariant(vv));
-  const u = op.returnType ? unionForFind(op.returnType, ctx) : null;
-  // An inline union's OpenAPI split (M-FT.24): the 200 declares the success
-  // arms only; each error arm's status declares that arm's problem body.
-  const split = op.returnType?.kind === "union" ? opUnionResponses(variants, ctx) : null;
-  // Success 200 body schema: a union return declares its success arms; a
-  // SCALAR return (BUG-003) declares that scalar's own field-wire schema (via
-  // the shared `zodForResponse`, so money/enum/VO scalars stay wire-consistent
-  // with a field of the same type); void ops don't reach here.
-  const successSchema = u
-    ? (split?.successName ?? u.name)
-    : op.returnType
-      ? zodForResponse(op.returnType, false)
-      : `${agg.name}Response`;
-  // The HTTP status an error variant maps to: the api's `httpStatus` override
-  // for this context (exception-less.md A1) if present, else the stdlib default.
-  const statusFor = (tag: string): number =>
-    errorVariantResponse(tag, ctx.errorStatusOverrides).status;
-  const out: string[] = [];
-  out.push(`app.openapi(`);
-  out.push(`  createRoute({`);
-  out.push(`    method: "${entry.method}",`);
-  out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
-  out.push(`    operationId: "${camelId(opOperation(agg.name, op.name))}",`);
-  out.push(
-    ...commandMiddlewareLines(ctx, { kind: "operation", owner: { operation: op.name } }, "    "),
-  );
-  out.push(`    request: {`);
-  out.push(`      params: z.object({ id: ${T.UuidString} }),`);
-  // An operation that takes a parameter reads a JSON body (optional while every
-  // parameter is); one that takes none reads no body and answers any request,
-  // whatever its content type.
-  if (op.params.length > 0) {
-    out.push(
-      `      body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
-    );
-  }
-  out.push(`    },`);
-  out.push(`    responses: {`);
-  // 200 declares the tagged success arms; the error arms are intercepted
-  // below and answer their own status, which declares their problem body.
-  out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${successSchema} } } },`,
-  );
-  out.push(...problemResponseLines(entry, "      ", split));
-  out.push(`    },`);
-  out.push(`  }),`);
-  out.push(`  async (c) => {`);
-  // An operation that answers its own aggregate redacts it for this caller.
-  if (hostReturnProjection(agg, op, "result", "repo", "aggregate") !== "result")
-    out.push(...maskUserBind(agg, "    "));
-  out.push(`    const { id } = c.req.valid("param");`);
-  // See the create route: a foreign Content-Type SKIPS the zod body validator,
-  // so the refusal has to be explicit (schemathesis F1).
-  if (op.params.length > 0) {
-    out.push(`    requireJsonContentType(c);`);
-    out.push(`    const body = c.req.valid("json");`);
-  }
-  if (emitTrace && op.params.length > 0) {
-    out.push(
-      `    ${renderHonoLogCall("wireIn", "keys: Object.keys(body as Record<string, unknown>)")}`,
-    );
-  }
-  out.push(
-    `    ${renderHonoLogCall("operationInvoked", `aggregate: "${agg.name}", op: "${op.name}", id`)}`,
-  );
-  out.push(`    recordDomainOperation("${agg.name}", "${op.name}");`);
-  const usesUser = operationBodyUsesCurrentUser(op);
-  if (usesUser || operationGatesUseCurrentUser(op) || readGateUsesCurrentUser(agg, ctx)) {
-    out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
-  }
-  const baseCallArgs = op.params.map((p) => wireToDomainExpr(`body.${p.name}`, p.type, ctx));
-  const callArgs = (usesUser ? [...baseCallArgs, "currentUser"] : baseCallArgs).join(", ");
-  if (audit || prov) {
-    // The audited / provenanced shape: the same transactional block the void
-    // handler emits, with the tagged result carried out of the transaction so
-    // the ProblemDetails translation below runs on the committed value.
-    out.push(
-      ...auditProvTxLines({
-        agg,
-        op,
-        ctx,
-        audit,
-        prov,
-        usingMikro,
-        check: operationVersionCheck(agg, op),
-        mutation: (pad) => [
-          `${pad}const __result = aggregate.${escapeTargetMember("ts", lowerFirst(op.name))}(${callArgs});`,
-        ],
-        capture: true,
-        errorTags: errorVariants.map(variantTag),
-      }),
-    );
-  } else {
-    const check = operationVersionCheck(agg, op);
-    const gateLines = addressedWriteLines({
-      agg,
-      op,
-      ctx,
-      check,
-      padBefore: "    ",
-      padAfter: "    ",
-    });
-    out.push(...gateLines.beforeLoad);
-    out.push(`    const aggregate = await repo.getById(${T.Ids}.${agg.name}Id(id));`);
-    out.push(...gateLines.afterLoad);
-    // Lifecycle stamps are applied persist-time in the drizzle save()
-    // — the handler does not stamp.
-    out.push(
-      `    const result = aggregate.${escapeTargetMember("ts", lowerFirst(op.name))}(${callArgs});`,
-    );
-  }
-  // Translate each error variant to a ProblemDetails before the success path.
-  // Status / title / type come from the stdlib defaults (exception-less.md A1);
-  // the error payload's own fields ride along as RFC-7807 §3.2 extension members
-  // (e.g. NotFound's `resource`), with the spec fields overridden.  An error
-  // leaves no trace (D-FAILURE-MODEL): it answers BEFORE the save, so the
-  // loaded aggregate and its pending events are dropped.
-  for (const v of errorVariants) {
-    const tag = variantTag(v);
-    const status = statusFor(tag);
-    out.push(`    if (result.type === ${JSON.stringify(tag)}) {`);
-    out.push(
-      `      return c.json({ ...result, type: ${JSON.stringify(errorVariantResponse(tag).type)}, title: ${JSON.stringify(errorVariantResponse(tag).title)}, status: ${status}, detail: ${JSON.stringify(errorVariantResponse(tag).detail)}, instance: c.req.path, ${tsErrorVariantExt(ctx, tag, (f) => `result.${f}`)} }, ${status}, { "content-type": "application/problem+json" });`,
-    );
-    out.push(`    }`);
-  }
-  // A scalar money RETURN carries the FIXED money wire scale (RS-12), same as a
-  // money field: decimal.js `.toJSON()` would normalize trailing zeros, so
-  // format to 4 dp for parity with the java/.NET/python scalar-return path.
-  // A scalar datetime RETURN carries the canonical instant (RS-4/RS-38): a
-  // JS `Date` serializes through `toISOString()`, which pads a whole second
-  // to `.000`, the one spelling no other backend ships.
-  const scalarReturnName =
-    !u && op.returnType?.kind === "primitive" ? op.returnType.name : undefined;
-  const scalarMoneyReturn = scalarReturnName === "money";
-  const scalarInstantReturn = scalarReturnName === "datetime";
-  if (!(audit || prov)) out.push(checkedSaveLine(operationVersionCheck(agg, op), "repo", "    "));
-  // An operation answering its own aggregate (`return this`) answers the
-  // aggregate's wire projection; the audited path projected it inside the
-  // transaction already.
-  const successResult = scalarMoneyReturn
-    ? `result === null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", "result")}`
-    : scalarInstantReturn
-      ? `result === null ? null : ${tsInstantWire("result")}`
-      : audit || prov
-        ? "result"
-        : hostReturnProjection(agg, op, "result", "repo", "aggregate");
-  // A `money` field of a payload success variant rides as the fixed-scale
-  // string (RS-12) — the tagged dict holds the decimal.js value — and a
-  // `datetime` field as the canonical instant (RS-4/RS-38) — the dict holds a
-  // JS `Date`, whose `toJSON` pads a whole second to `.000`.
-  for (const arm of u ? unionMoneyArms(u.variants, ctx) : []) {
-    const keys = arm.keys.filter(tsNeedsEncode);
-    if (keys.length === 0) continue;
-    const enc = keys.map((k) => tsMoneyEntry(k, "result"));
-    out.push(`    if (result.type === ${JSON.stringify(arm.tag)}) {`);
-    out.push(`      return c.json({ ...result, ${enc.join(", ")} }, 200);`);
-    out.push(`    }`);
-  }
-  // The projected aggregate is typed `unknown` by `toWire`; it IS the declared
-  // 200 body.
-  const answersHost = hostReturnProjection(agg, op, "result", "repo", "aggregate") !== "result";
-  out.push(
-    answersHost
-      ? `    return c.json(${successResult} as unknown as z.infer<typeof ${successSchema}>, 200);`
-      : `    return c.json(${successResult}, 200);`,
-  );
-  out.push(`  },`);
-  out.push(`);`);
-  return out;
 }
 
 /** A find whose return type is a discriminated union — inline `A or B` or a
@@ -2491,178 +670,6 @@ function unionForFind(
     if (p?.variants) return { name: p.name, variants: p.variants };
   }
   return null;
-}
-
-function emitFindRoute(
-  agg: AggregateIR,
-  find: FindIR,
-  ctx: BoundedContextIR,
-  entry: ApiOperationIR,
-  emitTrace: boolean,
-): string[] {
-  const _aggSlug = routeSegmentFor(agg.name);
-  const findGate = ladderPredicates(findLadder(find))[0];
-  const paged = pagedReturn(find.returnType);
-  const isList = find.returnType.kind === "array";
-  // A union find's 200 body is the SUCCESS variant directly (the aggregate),
-  // not a tagged `oneOf` component — the error/absent variant is a separate
-  // status response (below), never part of the 200 schema (exception-less.md
-  // §4: "success bodies carry the variant data directly with HTTP 200").  So
-  // a single-success union find shares the plain `<Agg>Response` 200 shape
-  // with `<Agg>?` / `<Agg> option`.
-  const responseSchema = paged
-    ? paged.name
-    : isList
-      ? SCHEMA_NAMES.listResponse(agg.name)
-      : `${agg.name}Response`;
-  // A paged find always carries a query (page/pageSize), even with no
-  // declared params.  THE SAME predicate the derivation declares 422 with
-  // (`findValidatesRequest`), not a local copy: this `if` is what installs the
-  // validator that ANSWERS the 422, so the two must move together or the route
-  // goes back to answering a status its contract never mentions.
-  const hasQuery = findValidatesRequest(find);
-  const out: string[] = [];
-  out.push(`app.openapi(`);
-  out.push(`  createRoute({`);
-  out.push(`    method: "${entry.method}",`);
-  out.push(`    path: "${honoPath(entry)}",`);
-  out.push(`    tags: ["${derivedRouteTag(agg)}"],`);
-  out.push(`    operationId: "${camelId(opFind(agg.name, find.name))}",`);
-  if (hasQuery) {
-    out.push(`    request: { query: ${upperFirst(find.name)}Query },`);
-  }
-  out.push(`    responses: {`);
-  out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${responseSchema} } } },`,
-  );
-  // Union finds (`Agg or NotFound` / `Agg option`) translate absence to a
-  // ProblemDetails at the absent variant's status — same edge translation as
-  // the exception-less operation routes (exception-less.md).
-  const unionSpec = findUnionSpec(find.returnType, agg.name, ctx);
-  const unionAbsentStatus = unionSpec
-    ? unionSpec.absent.kind === "none"
-      ? noneVariantResponse().status
-      : errorVariantResponse(unionSpec.absent.tag, ctx.errorStatusOverrides).status
-    : undefined;
-  // The derived declared set — the gated 403 and the absence status (the
-  // union-absent's httpStatus-resolved one included), sorted.  The unionSpec
-  // above still drives the RUNTIME translation below; the declaration and the
-  // runtime read the same resolved values, so they cannot drift.
-  out.push(...problemResponseLines(entry, "      "));
-  out.push(`    },`);
-  out.push(`  }),`);
-  out.push(`  async (c) => {`);
-  if (hasQuery) {
-    out.push(`    const params = c.req.valid("query");`);
-  }
-  // When the find's where clause references currentUser,
-  // the repository method gains a trailing `currentUser: User`
-  // parameter.  Read it from the request scope where the auth
-  // middleware stashed it earlier in the pipeline.  A `requires`
-  // gate that reads currentUser needs the same principal in scope.
-  const usesUser = findUsesCurrentUser(find);
-  const needsUser = usesUser || findGateUsesCurrentUser(find);
-  if (needsUser) {
-    out.push(
-      `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
-  }
-  // Authorization gate (default-deny): a 403 when the `requires` predicate
-  // (evaluated against the in-scope currentUser) fails, BEFORE the query runs.
-  // ForbiddenError is mapped to a 403 ProblemDetails by the file's onError
-  // filter — the read-side analogue of an operation `requires` gate.  The 403
-  // `detail` carries the source label (`Forbidden: find <name>`) exactly as the
-  // operation gates and the other four backends do; dropping it makes node's
-  // read gates the lone bare-`Forbidden` outlier across all five backends.
-  if (findGate) {
-    out.push(
-      `    if (!(${renderTsExpr(findGate)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${find.name}`)});`,
-    );
-  }
-  const baseArgs = find.params.map((p) => wireToDomainExpr(`params.${p.name}`, p.type, ctx));
-  if (paged) {
-    // Auto-injected pagination controls follow the domain args; the repo
-    // method returns `{ items: <domain>[], page, pageSize, total, totalPages }`
-    // and the route maps the page items through `toWire`.
-    const pagedArgs = [...baseArgs, "params.page", "params.pageSize", "params.sort", "params.dir"];
-    const argList = (usesUser ? [...pagedArgs, "currentUser"] : pagedArgs).join(", ");
-    out.push(`    const result = await repo.${find.name}(${argList});`);
-    out.push(...maskUserBind(agg, "    "));
-    out.push(
-      `    return c.json({ ...result, items: result.items.map((r) => ${wireResp(agg, "repo", "r")}) } as z.infer<typeof ${paged.name}>, 200);`,
-    );
-    out.push(`  },`);
-    out.push(`);`);
-    return out;
-  }
-  const argList = (usesUser ? [...baseArgs, "currentUser"] : baseArgs).join(", ");
-  out.push(`    const result = await repo.${find.name}(${argList});`);
-  out.push(...maskUserBind(agg, "    "));
-  if (unionSpec) {
-    // Absence → the absent variant's edge translation: `none` rides the same
-    // AggregateNotFoundError → 404 path optional finds use; an `error` payload
-    // becomes an RFC-7807 ProblemDetails at its mapped status (title/type from
-    // the stdlib defaults), carrying `resource: "<Agg>"` when declared.
-    if (unionSpec.absent.kind === "none") {
-      out.push(
-        `    if (result == null) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
-      );
-    } else {
-      const tag = unionSpec.absent.tag;
-      const st = unionAbsentStatus ?? errorVariantResponse(tag).status;
-      const resourceExt = unionSpec.absent.hasResource
-        ? `resource: ${JSON.stringify(agg.name)}, `
-        : "";
-      out.push(`    if (result == null) {`);
-      out.push(
-        `      return c.json({ ${resourceExt}type: ${JSON.stringify(errorVariantResponse(tag).type)}, title: ${JSON.stringify(errorVariantResponse(tag).title)}, status: ${st}, detail: ${JSON.stringify(errorVariantResponse(tag).detail)}, instance: c.req.path, ${tsErrorVariantExt(ctx, tag, () => JSON.stringify(agg.name))} }, ${st}, { "content-type": "application/problem+json" });`,
-      );
-      out.push(`    }`);
-    }
-    // Found → the success variant directly (untagged).  A single-success
-    // union find carries no discriminator: the 200 body is `<Agg>Response`,
-    // identical to `<Agg>?` / `<Agg> option` (exception-less.md §4).
-    out.push(
-      `    return c.json(${wireResp(agg, "repo", "result")} as z.infer<typeof ${agg.name}Response>, 200);`,
-    );
-  } else if (isList) {
-    // Array responses skip wire_out — `Object.keys` over an array
-    // returns positional indices, which aren't a useful shape signal.
-    // (The catalog's `wire_out` is a key-set marker, not a length one.)
-    out.push(
-      `    return c.json(result.map((r) => ${wireResp(agg, "repo", "r")}) as z.infer<typeof ${agg.name}Response>[], 200);`,
-    );
-  } else if (find.returnType.kind === "optional") {
-    out.push(
-      `    if (result == null) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
-    );
-    if (emitTrace) {
-      out.push(`    const wire = ${wireResp(agg, "repo", "result")};`);
-      out.push(
-        `    ${renderHonoLogCall("wireOut", "keys: Object.keys(wire as Record<string, unknown>)")}`,
-      );
-      out.push(`    return c.json(wire as z.infer<typeof ${agg.name}Response>, 200);`);
-    } else {
-      out.push(
-        `    return c.json(${wireResp(agg, "repo", "result")} as z.infer<typeof ${agg.name}Response>, 200);`,
-      );
-    }
-  } else {
-    if (emitTrace) {
-      out.push(`    const wire = ${wireResp(agg, "repo", "result")};`);
-      out.push(
-        `    ${renderHonoLogCall("wireOut", "keys: Object.keys(wire as Record<string, unknown>)")}`,
-      );
-      out.push(`    return c.json(wire as z.infer<typeof ${agg.name}Response>, 200);`);
-    } else {
-      out.push(
-        `    return c.json(${wireResp(agg, "repo", "result")} as z.infer<typeof ${agg.name}Response>, 200);`,
-      );
-    }
-  }
-  out.push(`  },`);
-  out.push(`);`);
-  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -2689,7 +696,7 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      const masked = wireMaskable(wf) && !isNullishZod(z) ? nullishZod(z) : z;
       lines.push(`  ${wf.name}: ${masked},`);
     }
   }
@@ -2819,11 +826,11 @@ export const QUERY_BOOL = `z.preprocess((v) => (v === "true" || v === "1" ? true
  *  strings too, but each already has a parse or pattern a NUL cannot pass. */
 const NO_NUL = '.refine((s: string) => !s.includes("\\u0000"))';
 
-/** The base a plain `string` field starts from — the marker for "this field is
- *  a bare string and wants the NUL guard".  `guid`/`datetime`/`money` cross as
- *  strings too but each carries a parse or pattern a NUL cannot pass, so they
- *  are deliberately not matched here. */
-const PLAIN_STRING_BASE = "z.string()";
+/** A plain `string` in a request, wherever it sits: a field, an optional, a
+ *  list element, a union arm.  `emitWireSchema` recognises it as a field's base
+ *  and moves the guard behind the field's own checks.  `guid`/`datetime`/`money`
+ *  cross as strings too but each carries a parse or pattern a NUL cannot pass. */
+const REQUEST_STRING = `z.string()${NO_NUL}`;
 
 /** The bound carries the cross-backend range sentence (RS-42) rather than
  *  zod's own text, which is both framework-worded and zod-major-specific
@@ -2857,37 +864,56 @@ const queryMismatch = (kind: QueryParamMismatchKind): string =>
  *  query mismatch sentence. */
 const QUERY_DATE = `z.string().date(${queryMismatch("date")})`;
 
+/** A required `json` value.  `z.unknown()` alone accepts `undefined`, so a
+ *  request that omits the field would pass, and the served document would call
+ *  it optional.  An optional one adds `.nullish()` back. */
+const REQUIRED_JSON = "z.unknown().nonoptional()";
+
+/** A number read off a query or path value.  `Number("")` is `0`, so an empty
+ *  value is turned into one that does not parse and refused as the mismatch it
+ *  is.  Query schemas take no chained refinements; bodies, which do, never
+ *  coerce. */
+const blankIsNoNumber = (parse: string): string =>
+  `z.preprocess((v) => (v === "" ? Number.NaN : v), ${parse})`;
+
 const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
-  int: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
-  long: `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
-  decimal: `z.coerce.number(${queryMismatch("decimal")})`,
+  int: blankIsNoNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
+  ),
+  long: blankIsNoNumber(
+    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
+  ),
+  decimal: blankIsNoNumber(`z.coerce.number(${queryMismatch("decimal")})`),
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
   // the same NUL guard — without it a `%00` reached the driver as a 500.
-  string: `z.string()${NO_NUL}`,
+  string: REQUEST_STRING,
   bool: QUERY_BOOL,
   datetime: `z.coerce.date(${queryMismatch("datetime")})`,
   date: QUERY_DATE,
   // A `guid` lands in a `uuid` column: a value that is none is a 422 here, not
   // a driver error.
   guid: T.UuidString,
-  json: "z.unknown()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
 };
+
+/** The `dir` parameter of a paged read. */
+export const SORT_DIR_ZOD = `z.enum([${PAGED_DIRECTIONS.map((d) => JSON.stringify(d)).join(", ")}]).default("asc")`;
 
 export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
   long: `z.number().int()${LONG_SAFE}`,
   decimal: "z.number()",
   money: T.moneySchema,
-  string: "z.string()",
+  string: REQUEST_STRING,
   bool: "z.boolean()",
   datetime: BODY_DATETIME,
   date: BODY_DATE,
   guid: T.UuidString,
-  json: "z.unknown()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
@@ -2903,10 +929,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: "z.string()",
-  // `z.unknown()` alone accepts `undefined`, so zod-openapi publishes the
-  // field as optional; a required `json` field is required on the wire, as
-  // the reference contract says.  An optional one adds `.nullish()` back.
-  json: "z.unknown().nonoptional()",
+  json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
@@ -2941,14 +964,10 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
   }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
-    // A NULLABLE collection keeps "omitted → null", so the create-body
-    // collection default below must not fire inside it: `legs: Leg[]?` has to
-    // stay able to distinguish "not supplied" from "supplied empty".  Only the
-    // collection default is suppressed — the nullable-bool path is unchanged.
-    const inner = peelNullable(t);
-    const innerContext =
-      context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return nullishZod(zodFor(inner, innerContext));
+    // A NULLABLE type keeps "omitted → null" (D-ABSENCE-MODEL), so neither
+    // create-body default below fires inside it: `legs: Leg[]?` and
+    // `flag: bool?` stay able to say "not supplied".
+    return nullishZod(zodFor(peelNullable(t), context === "create-body" ? "body" : context));
   }
   if (info.isCollection) {
     const arr = `z.array(${zodFor(peelCollection(t), context)})`;
@@ -3044,8 +1063,12 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
 /** Response-side zod for a `TypeIR`.  Decimals are exposed as strings on
  *  the wire (JSON loses precision); datetimes as ISO strings; ids as
  *  plain strings.  Every other shape mirrors the request side. */
-export function zodForResponse(t: TypeIR, optional: boolean): string {
-  const z = zodForResponseInner(t);
+export function zodForResponse(
+  t: TypeIR,
+  optional: boolean,
+  entitySchema: EntitySchemaName = ownEntitySchema,
+): string {
+  const z = zodForResponseInner(t, entitySchema);
   // `zodForResponseInner` already appends `.nullish()` for a nullable type;
   // only add it for an `optional` field whose type isn't already nullable,
   // so an optional `T?` field doesn't emit `.nullish().nullish()`.
@@ -3053,10 +1076,19 @@ export function zodForResponse(t: TypeIR, optional: boolean): string {
   return optional && !alreadyNullable ? nullishZod(z) : z;
 }
 
-export function zodForResponseInner(t: TypeIR): string {
+/** How a module names the `<Entity>Response` schema of an aggregate or part. */
+export type EntitySchemaName = (entity: string) => string;
+
+/** In the routes file that declares it. */
+const ownEntitySchema: EntitySchemaName = (entity) => `${entity}Response`;
+
+export function zodForResponseInner(
+  t: TypeIR,
+  entitySchema: EntitySchemaName = ownEntitySchema,
+): string {
   const info = wireTypeInfo(t, "response");
-  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t)));
-  if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
+  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t), entitySchema));
+  if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t), entitySchema)})`;
   switch (info.refKind) {
     case "primitive":
       return RESPONSE_PRIMITIVE[info.primitive!];
@@ -3066,108 +1098,39 @@ export function zodForResponseInner(t: TypeIR): string {
     case "valueObject":
       return wireSchemaRef(info.base);
     case "entity":
-      return `${info.base}Response`;
+      return entitySchema(info.base);
     case "provenanced":
       // `{ value, lineage }` — the value's own response zod plus the shared
       // nullable `ProvenanceLineage` object, keyed off the carrier's member
       // list so this route schema and every other target name the same two keys.
       return `z.object({ ${provenancedEntries(
-        zodForResponseInner(info.carried!),
-        "ProvenanceLineage.nullable()",
+        zodForResponseInner(info.carried!, entitySchema),
+        // Lazy: `.nullable()` on the registered schema itself would make the
+        // shared component nullable (`nullishZod`).
+        `z.lazy(() => ${provenanceLineageRef()}).nullable()`,
       )
         .map(([k, v]) => `${k}: ${v}`)
         .join(", ")} })`;
   }
 }
 
-/** Render a create-input field's default in WIRE form for its zod schema.
- *  An enum field's request schema is `z.enum([<wire strings>])`, so its
- *  `.default(...)` must be the wire STRING — not the runtime enum const
- *  `Enum.Value` that `renderTsExpr` emits for an enum-value expression.
- *  The route file imports the value-object runtime classes but NOT the
- *  enum consts (enums travel as strings on the wire), so a const
- *  reference is undefined at bundle time ("SalesOrderStatus is not
- *  defined").  Emitting the value name as a string literal is both
- *  in-scope and wire-correct.  Every non-enum default renders as its
- *  ordinary TS expression. */
-export function wireDefaultLiteral(type: TypeIR, d: ExprIR): string {
-  const inner = peelNullable(peelCollection(type));
-  if (inner.kind === "enum" && d.kind === "ref" && d.refKind === "enum-value") {
-    return JSON.stringify(d.name);
-  }
-  // A VALUE-OBJECT default: `.default(...)` feeds a zod schema whose output is
-  // the WIRE object, so the literal must be that object — not the domain class
-  // `renderTsExpr` would produce.  This one COMPILES either way, because TS is
-  // structural and the emitted class happens to carry matching public fields,
-  // which is exactly why it went unnoticed while python (`mypy --strict`) and
-  // .NET (CS0246) could not build the same source at all.  A value object whose
-  // class shape diverges from its wire shape — a private field, a getter, a
-  // renamed property — would break here silently.
+/** A create-input field's default in WIRE form, for its zod schema: the schema
+ *  parses the wire, so an enum value is its name (`z.enum([...])` lists the
+ *  names) and a value object is the plain object of its fields, at any depth —
+ *  never the runtime enum or class.  Every other default is its ordinary TS
+ *  expression. */
+export function wireDefaultLiteral(d: ExprIR): string {
+  if (d.kind === "ref" && d.refKind === "enum-value") return JSON.stringify(d.name);
   if (d.kind === "call" && d.callKind === "value-object-ctor") {
     const entries = d.args
       .map((a, i) => {
         const slot = d.argNames?.[i];
-        return slot ? `${slot}: ${renderTsExpr(a)}` : renderTsExpr(a);
+        return slot ? `${slot}: ${wireDefaultLiteral(a)}` : wireDefaultLiteral(a);
       })
       .join(", ");
     return `{ ${entries} }`;
   }
-  return renderTsExpr(d);
-}
-
-export function collectUsedValueObjects(
-  agg: AggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: BoundedContextIR,
-): ValueObjectIR[] {
-  const pool = valueObjectPool(ctx);
-  const { valueObjects } = collectReachableTypes(aggSchemaSeeds(agg, repo, ctx), pool);
-  // Dependency order, not pool order: each VO becomes a `const <Vo>Schema` in
-  // one module, and the pool lists context-local VOs before the root-level
-  // (shared-kernel) ones folded in at enrichment.  A local VO that wraps a
-  // root VO must come after it, or its initialiser reads the root schema in
-  // its temporal dead zone (TS2448/TS2454) and the module throws on load.
-  return orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name)));
-}
-
-export function collectUsedEnums(
-  agg: AggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: BoundedContextIR,
-): EnumIR[] {
-  const { enums } = collectReachableTypes(aggSchemaSeeds(agg, repo, ctx), valueObjectPool(ctx));
-  // `enumPool`, not `ctx.enums`: an enum declared in a SIBLING context is a
-  // legal field type, and this list is what MINTS the route file's
-  // `const <E>Schema = z.enum([...])`.  Filtering `ctx.enums` dropped the
-  // declaration while the request/response schemas below still referenced the
-  // name — `ReferenceError: <E>Schema is not defined` at module load, so the
-  // api process exited on boot.
-  return enumPool(ctx).filter((e) => enums.has(e.name));
-}
-
-/** Every type named on the aggregate's HTTP surface — its own fields,
- *  derived, public-operation + find params, and contained parts.  The
- *  schema collectors take the transitive closure of these through value
- *  objects' own fields (see `collectReachableTypes`). */
-function* aggSchemaSeeds(
-  agg: AggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: BoundedContextIR,
-): Generator<TypeIR> {
-  for (const f of agg.fields) yield f.type;
-  for (const d of agg.derived) yield d.type;
-  // An event-sourced create's body is its own parameters, not the state fields.
-  for (const c of agg.creates ?? []) for (const p of c.params) yield p.type;
-  for (const op of agg.operations) {
-    for (const p of op.params) yield p.type;
-    // A value object named only inside an `or`-union return's variant.
-    yield* wireSurfaceTypes(op.returnType, ctx);
-  }
-  for (const f of repo?.finds ?? []) for (const p of f.params) yield p.type;
-  for (const part of agg.parts) {
-    for (const f of part.fields) yield f.type;
-    for (const d of part.derived) yield d.type;
-  }
+  return renderModuleExpr(d);
 }
 
 // ---------------------------------------------------------------------------
@@ -3231,8 +1194,8 @@ export function emitWireSchema(
   const out: string[] = [];
   out.push(`${declPrefix} = z.object({`);
   for (const f of fields) {
-    let schema = f.base;
-    const isPlainString = f.base === PLAIN_STRING_BASE;
+    const isPlainString = f.base === REQUEST_STRING;
+    let schema = isPlainString ? "z.string()" : f.base;
     const patterns = chainByField.get(f.name);
     if (patterns) {
       // A DECLARED numeric bound is authoritative and lies inside int32, so the
@@ -3302,10 +1265,10 @@ export function preconditionsAsInvariants(op: OperationIR): InvariantIR[] {
 
 /** A request field filled from its server-sourced default when the body omits
  *  it: the body's value when sent, else the default evaluated for this request.
- *  `renderTsExpr` yields the DOMAIN-typed value (`new Date()`, not the wire ISO
+ *  `renderModuleExpr` yields the DOMAIN-typed value (`new Date()`, not the wire ISO
  *  string), matching the factory's and the command record's expected type. */
 export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprIR): string {
-  return `${wireSrc} !== undefined ? ${wire} : ${renderTsExpr(dflt)}`;
+  return `${wireSrc} !== undefined ? ${wire} : ${renderModuleExpr(dflt)}`;
 }
 
 export function wireToDomainExpr(
@@ -3351,11 +1314,11 @@ export function wireToDomainExpr(
       // ctx.valueObjects to find the field list; bare-name fallback
       // covers the (rare) case where ctx isn't threaded.
       const vo = ctx ? findValueObjectInScope(ctx, info.base) : undefined;
-      if (!vo) return `new ${info.base}(${expr})`;
+      if (!vo) return `new ${domainTypeRef(info.base)}(${expr})`;
       const args = vo.fields
         .map((f) => wireToDomainExpr(`${expr}.${f.name}`, f.type, ctx))
         .join(", ");
-      return `new ${info.base}(${args})`;
+      return `new ${domainTypeRef(info.base)}(${args})`;
     }
     case "entity": {
       // A declared record PAYLOAD — the workflow explicit-command param
@@ -3403,30 +1366,4 @@ function unionWireToDomain(expr: string, variants: TypeIR[], ctx: BoundedContext
   const last = arms.pop()!;
   const chain = arms.map((a) => `u.type === ${a.tag} ? ${a.object} : `).join("");
   return `((u: any) => ${chain}${last.object})(${expr})`;
-}
-
-/** The shared lineage schema a provenanced field's `<field>_provenance` key
- *  references, declared in every routes module whose schemas name it. */
-export const PROVENANCE_LINEAGE_DECL = `const ProvenanceLineage = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("ProvenanceLineage");`;
-
-/** One `key: <encoded>` entry of a union variant's wire re-encode: a money
- *  leaf through the money codec, an instant leaf through the canonical instant
- *  spelling, a value object rebuilt as its own fields with those positions
- *  encoded in turn. */
-export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
-  const access = `${recv}.${k.key}`;
-  const wire =
-    k.kind === "vo"
-      ? `{ ...${access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
-      : k.kind === "instant"
-        ? tsInstantWire(access)
-        : numericEncode(TS_NUMERIC, "money", "dto-map", access);
-  return `${k.key}: ${k.optional ? `${access} == null ? null : ${wire}` : wire}`;
-}
-
-/** True when `k` is, or holds, a money or instant position — a value whose
- *  JS serialization is not its wire spelling. */
-export function tsNeedsEncode(k: UnionMoneyKey): boolean {
-  if (k.kind === "money" || k.kind === "instant") return true;
-  return k.fields.some((f) => f.money !== undefined && tsNeedsEncode(f.money));
 }

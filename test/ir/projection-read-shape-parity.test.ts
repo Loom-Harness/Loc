@@ -21,17 +21,12 @@ import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ProjectionIR } from "../../src/ir/types/loom-ir.js";
-import { isQueryTimeProjection, isSingletonProjection } from "../../src/ir/types/projection.js";
-import { wholeTableAggregates } from "../../src/ir/util/projection-aggregate.js";
 import {
   isFrontendReadableProjection,
   projectionReadShape,
 } from "../../src/ir/util/projection-read.js";
 import type { Projection } from "../../src/language/generated/ast.js";
-import {
-  astProjectionReadShape,
-  astProjectionWireShape,
-} from "../../src/language/typing/projection-shape.js";
+import { astProjectionReadShape } from "../../src/language/typing/projection-shape.js";
 import { parseString } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -108,10 +103,7 @@ const FLAVORS: { file: string; text: string }[] = [
       }`).replace("     ", "     \n      event Filed { claimId: Claim id, amount: money }"),
   },
   {
-    // PER-ROW: no aggregate, no `group by`.  The frontend read shape and the
-    // backend route disagree on it (`projectionReadShape` says one row,
-    // `wholeTableAggregates` serves the array), so each mirror is pinned to
-    // its own side.
+    // PER-ROW: no aggregate, no `group by` — rows, not one object.
     file: "<inline:per-row>",
     text: model(`      projection Refs {
         ref: string
@@ -215,14 +207,16 @@ describe("projection read shape — the AST mirror agrees with the IR predicates
     // agreement assertion pass by having nothing to compare.
     expect(compared, "the corpus must still declare projections to compare").toBeGreaterThan(5);
     expect(disagreements).toEqual([]);
-  });
+  }, 120_000); // parses the whole corpus, so its time grows with it
 
-  it("the backend route's shape answers identically for every projection", async () => {
-    const { compared, disagreements } = await compare(astProjectionWireShape, (p) => {
-      if (!isQueryTimeProjection(p) || !isSingletonProjection(p)) return undefined;
-      return wholeTableAggregates(p) ? "one" : "many";
-    });
-    expect(compared, "the corpus must still declare projections to compare").toBeGreaterThan(5);
-    expect(disagreements).toEqual([]);
+  it("answers rows for a per-row select, one object for a whole-table aggregation", async () => {
+    const shapeOf = async (flavor: string) => {
+      const { text } = FLAVORS.find((f) => f.file === flavor)!;
+      const { model } = await parseString(text, { validate: false });
+      const ctx = lowerModel(model).systems[0]!.subdomains[0]!.contexts[0]!;
+      return projectionReadShape(ctx.projections![0]!);
+    };
+    expect(await shapeOf("<inline:per-row>")).toBe("many");
+    expect(await shapeOf("<inline:singleton-aggregation>")).toBe("one");
   });
 });

@@ -52,7 +52,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //                     (`isConstructible`), so there is no site to leave unset.
 //
 // The capability prelude is the false-positive hazard this check is shaped
-// around: `auditable` (createdAt/updatedAt/createdBy/updatedBy), `tenantOwned`
+// around: `timestamped` / `attributed` (createdAt/updatedAt/createdBy/updatedBy), `tenantOwned`
 // (tenantId), `versioned` (version) and `softDeletable` (deletedAt) all
 // put `managed` fields on an aggregate — and all of them either STAMP the field
 // or declare it optional, which is exactly what the two exemptions below read.

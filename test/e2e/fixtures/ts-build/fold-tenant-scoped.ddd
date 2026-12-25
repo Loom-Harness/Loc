@@ -23,7 +23,7 @@ system FoldTenancy {
       event Deposited is tenantOwned { ledger: Ledger id, acct: Acct id, amount: int }
       event Booked { plan: Plan id, seats: int }
 
-      aggregate Acct is tenantOwned has crud {
+      aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
         owner: string
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
@@ -37,7 +37,7 @@ system FoldTenancy {
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         title: string
         operation book(seats: int) { emit Booked { plan: id, seats: seats } }
       }
@@ -45,7 +45,7 @@ system FoldTenancy {
 
       workflow topUp {
         create(l: Ledger id, a: Acct id, amount: int) {
-          send DepositLedgerCommand { id: l, acct: a, amount: amount }
+          send DepositLedger { id: l, acct: a, amount: amount }
         }
       }
 
@@ -63,10 +63,10 @@ system FoldTenancy {
       }
     }
     context Registry has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
   }

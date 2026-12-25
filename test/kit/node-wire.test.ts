@@ -1,3 +1,4 @@
+// Holds D-TYPED-EXITS (docs/decisions/D-TYPED-EXITS.md).
 // The node kit's answer door (`kit/node/platform/wire`).  What must NOT compile
 // is stated with `@ts-expect-error`: `npm run test:typecheck` (project
 // `kit/node/tsconfig.json`) fails when one of those lines starts to compile.
@@ -6,8 +7,11 @@ import { type Context, Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
   answer,
+  answerBytes,
   answerEmpty,
   answerProblem,
+  noValue,
+  release,
   type Snapshot,
   snapshot,
   type Wire,
@@ -88,6 +92,63 @@ describe("node kit: answer", () => {
       answer(c, [ada], 200),
       // @ts-expect-error raw or absent
       answer(c, ada as Employee | null, 200),
+    ];
+    expect(rejected).toBeTypeOf("function");
+  });
+});
+
+describe("node kit: answerBytes", () => {
+  const bytes = new Uint8Array([9, 0, 255, 128, 9]).subarray(1, 4);
+  const stored = (contentType: string) =>
+    reply((c) => answerBytes(c, release({ body: bytes, contentType })));
+
+  it("sends the bytes of a view, not of the buffer behind it, and lets nothing keep them", async () => {
+    const res = await stored("image/png");
+    expect(res.status).toBe(200);
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0, 255, 128]);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  it.each([
+    ["image/png", "inline"],
+    ["IMAGE/JPEG", "inline"],
+    ["text/plain;charset=utf-8", "inline"],
+    ["application/pdf", "inline"],
+    ["video/mp4", "inline"],
+    ["text/html", "attachment"],
+    ["Text/HTML; charset=utf-8", "attachment"],
+    ["image/svg+xml", "attachment"],
+    ["Image/SVG+xml", "attachment"],
+    ["application/xhtml+xml", "attachment"],
+    ["text/xml", "attachment"],
+    ["text/plainish", "attachment"],
+    ["application/octet-stream", "attachment"],
+  ])("%s is answered %s", async (contentType, disposition) => {
+    const res = await stored(contentType);
+    expect(res.headers.get("content-type")).toBe(contentType);
+    expect(res.headers.get("content-disposition")).toBe(disposition);
+  });
+
+  it.each([
+    "",
+    "png",
+    "image/png\u20ac",
+    "image/png, text/html",
+    "text/html\r\nx: y",
+  ])("a recorded type that is none is answered as bytes: %j", async (contentType) => {
+    const res = await stored(contentType);
+    expect(res.headers.get("content-type")).toBe("application/octet-stream");
+    expect(res.headers.get("content-disposition")).toBe("attachment");
+  });
+
+  it("does not compile for an object the files store did not release", () => {
+    const rejected = (c: Context) => [
+      // @ts-expect-error an object read from the store, and no more
+      answerBytes(c, { body: bytes, contentType: "text/plain" }),
+      // @ts-expect-error a released object with other bytes spread over it
+      answerBytes(c, { ...release({ body: bytes, contentType: "text/plain" }), body: bytes }),
     ];
     expect(rejected).toBeTypeOf("function");
   });
@@ -192,5 +253,12 @@ describe("node kit: answerProblem", () => {
       answerProblem(c, 422, { ...head, fields: { at: new Date() } }),
     ];
     expect(rejected).toBeTypeOf("function");
+  });
+});
+
+describe("noValue()", () => {
+  it("refuses to serialize, naming the member", () => {
+    const row: { at: string | null } = { at: null };
+    expect(() => wire({ at: row.at == null ? noValue("at") : row.at })).toThrow(/'at'.*required/);
   });
 });

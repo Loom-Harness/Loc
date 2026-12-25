@@ -7,7 +7,7 @@
 system SagaDurableCrossContext {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         operation record() {
           emit ProductLogged { product: id, at: now() }
@@ -32,7 +32,7 @@ system SagaDurableCrossContext {
   subdomain Admin {
     context AdminFeed has handlers {
       // Gives AdminFeed a data-source binding; its saga table is the subject.
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
       workflow Feed {
         productId: Catalog.Product id
         seen: int
@@ -59,22 +59,6 @@ system SagaDurableCrossContext {
   // relay drains it asynchronously, so the proof the saga table matches its
   // migration is the behavioral harness's schema-agreement probe (every
   // ORM-mapped column selects against the migrated schema), not a read here.
-  test e2e "a command on the producing context emits across the durable channel" against d {
-    let p = api.products.create({ sku: "s1" })
-    api.products.record(p)
-    api.relog.run({ p: p.id })
-    let got = api.products.getById(p)
-    expect(got.sku).toBe("s1")
-    api.products.update(p, { sku: "s2" })
-    let listed = api.products.all({ sort: "sku", dir: "asc" })
-    expect(listed.total).toBe(1)
-    api.products.destroy(p)
-    let n = api.notes.create({ text: "t" })
-    expect(api.notes.getById(n).text).toBe("t")
-    api.notes.update(n, { text: "u" })
-    expect(api.notes.all({ sort: "text", dir: "asc" }).total).toBe(1)
-    api.notes.destroy(n)
-  }
 }
 language Domain {
   term Product { plural: Products }

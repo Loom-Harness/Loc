@@ -6,7 +6,7 @@
 // back.  An aggregate with no `create` emits a read-only API, which breaks the
 // loop at step one, and nothing said so (F-005).
 //
-// `docs/tenancy.md` promises exactly this bootstrap — "POST /organizations
+// `docs/tenancy.md` promises exactly this bootstrap — "POST /tenants
 // works for any authenticated principal … closing the signup loop" — while its
 // own inline example omitted the `has crud` that makes the route exist.
 // The fixture that same doc cites as the end-to-end pin (`tenancy-owned.ddd`)

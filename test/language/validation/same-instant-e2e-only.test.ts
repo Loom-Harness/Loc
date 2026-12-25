@@ -12,7 +12,7 @@ const UNIT_MISUSE = `
   system S {
     subdomain D {
       context C {
-        aggregate Entry {
+        aggregate Entry is optimisticallyConcurrent {
           at: datetime
           test "misuse in a unit test" {
             let e = Entry.create(at: "2024-01-01T00:00:00Z")
@@ -27,18 +27,18 @@ const UNIT_MISUSE = `
 const E2E_OK = `
   system S {
     subdomain D {
-      context C {
-        aggregate Entry has crud {
+      context C has handlers {
+        aggregate Entry is optimisticallyConcurrent, has crud {
           at: datetime
         }
       }
     }
-    deployable api { platform: node, contexts: [C], port: 3000, serves: none
-}
+    api CApi has routes(of: D)
+    deployable api { platform: node, contexts: [C], port: 3000, serves: CApi }
 
     test e2e "instant round-trips" against api {
-      let e = api.entries.create({ at: "2024-01-01T00:00:00Z" })
-      let read = api.entries.getById(e)
+      let e = CApi.createEntry(at: "2024-01-01T00:00:00Z")
+      let read = CApi.getEntryById(id: e.id)
       expect(read.at).toBeSameInstant("2024-01-01T00:00:00Z")
     }
   }

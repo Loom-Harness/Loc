@@ -1,0 +1,14 @@
+system P {
+  subdomain D { context Orders has handlers {
+    valueObject Tag { label: string }
+    event Bumped is tenantOwned { by: int  note: string }
+    aggregate Order has crud {
+      name: string
+      total: int
+      tags: string[]
+      tag: Tag
+      derived label: string = name
+      private operation p(n: int) rateLimited(1, per: hours(1), by: currentUser.id) { total := total + n }
+    }
+  } }
+}

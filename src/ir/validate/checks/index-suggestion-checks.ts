@@ -36,7 +36,8 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../types/loom-ir.js";
-import { indexColumnObstacle } from "../../util/index-column.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
+import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -71,7 +72,7 @@ function coveredColumns(
   // `unique (...)` leading columns (§4) + manual `resource index:` leading
   // columns targeting this aggregate (§3.2).
   for (const uk of agg.uniqueKeys ?? []) {
-    if (uk.columns[0]) covered.add(snake(uk.columns[0]));
+    if (loweredUniqueKey(uk).columns[0]) covered.add(snake(loweredUniqueKey(uk).columns[0]));
   }
   const ds = resolveDataSourceForAggregate(agg, ctx, sys);
   for (const mi of ds?.manualIndexes ?? []) {
@@ -143,7 +144,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
           if (isBooleanField(f.type)) continue;
           if (covered.has(snake(f.name))) continue;
           // Never suggest an `index:` entry the validator would refuse.
-          if (indexColumnObstacle(agg, agg.name, f, voNames)) continue;
+          if (manualIndexObstacle(agg, agg.name, f, voNames, ctx.aggregates)) continue;
           diags.push({
             severity: "warning",
             code: "loom.index-suggestion",

@@ -39,7 +39,7 @@ function systemFor(platform: string, port: number): string {
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Order audited has crud {
+      aggregate Order is changeAudited has crud {
         customerId: string
         status: string
       }
@@ -83,10 +83,15 @@ const EXPECTED: Record<
     exts: ["dispatch.ts"],
     needles: [
       // the scaffolded getById query handler's dispatch
-      "if (!o) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
-      // the history read — the same sentence
-      "if (!h) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
+      "if (!order) throw new AggregateNotFoundError(`Order ${query.id} not found`);",
     ],
+  },
+  // The scaffolded history read answers a page, so its body is the route's.
+  nodeHistory: {
+    platform: "node",
+    port: 3009,
+    exts: ["/routes.ts"],
+    needles: ["if (!result) throw new AggregateNotFoundError(`Order ${query.id} not found`);"],
   },
   // The shared producer the two node routes were bypassing — asserted on its
   // own file so "the route matches the repository" is two facts, not one.
@@ -178,8 +183,8 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // projection read, and `recordDomainFault("not_found")` all use it — so this
     // pins the two BY-ID sites specifically rather than banning the string.
     expect(src).not.toContain('if (!found) throw new AggregateNotFoundError("not_found");');
-    expect(src).not.toContain('if (!o) throw new AggregateNotFoundError("not_found");');
-    expect(src).not.toContain('if (!h) throw new AggregateNotFoundError("not_found");');
+    expect(src).not.toContain('if (!order) throw new AggregateNotFoundError("not_found");');
+    expect(src).not.toContain('if (!result) throw new AggregateNotFoundError("not_found");');
   });
 
   it("dotnet's getById no longer bypasses the ProblemDetails filter", async () => {
@@ -205,7 +210,7 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     // The filter that renders it — `nf.Message` is what carries the sentence,
     // and `Problem(...)` is what supplies `about:blank` + `instance`.
     expect(sourceFor(files, ".cs")).toContain(
-      'context.Result = Problem(context, 404, "Not Found", nf.Message, trace_id, "problem.not-found", TypeParams(context));',
+      'context.Result = Problem(context, 404, "Not Found", notFound.Message, traceId, "problem.not-found", TypeParams(context));',
     );
   });
 
@@ -224,7 +229,7 @@ describe("RS-27 — a 404-by-id detail is the same sentence on all five backends
     expect(controller).not.toContain("ResponseEntity.notFound().build()");
     // The advice that renders it — `e.getMessage()` is what carries the sentence.
     expect(sourceFor(files, ".java")).toContain(
-      'return respond(typed(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404);',
+      'return respond(withAggregateType(problem(404, "Not Found", e.getMessage(), "problem.not-found", request), request), 404);',
     );
   });
 

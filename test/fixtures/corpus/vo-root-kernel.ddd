@@ -64,7 +64,7 @@ system VoRootKernel {
         destination: UnLocode
       }
 
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         reference: string
         // root VO -> context-local VO -> aggregate (the ordering-sensitive path)
         route: Outer
@@ -89,23 +89,23 @@ system VoRootKernel {
   }
 
   test e2e "a shared-kernel value object round-trips through both nesting directions" against d {
-    let sh = api.shipments.create({ reference: "SH-1", route: { origin: { value: "DEHAM" }, destination: { value: "USNYC" } }, tag: { value: "NLRTM" } })
-    let read = api.shipments.getById(sh)
+    let sh = FreightApi.createShipment(reference: "SH-1", route: { origin: { value: "DEHAM" }, destination: { value: "USNYC" } }, tag: { value: "NLRTM" })
+    let read = FreightApi.getShipmentById(id: sh.id)
     expect(read.route.origin.value).toBe("DEHAM")
     expect(read.route.destination.value).toBe("USNYC")
     expect(read.tag.value).toBe("NLRTM")
 
-    api.shipments.update(sh, { reference: "SH-2", route: { origin: { value: "FRLEH" }, destination: { value: "CNSHA" } }, tag: { value: "BEANR" } })
-    let updated = api.shipments.getById(sh)
+    FreightApi.updateShipment(id: sh.id, reference: "SH-2", route: { origin: { value: "FRLEH" }, destination: { value: "CNSHA" } }, tag: { value: "BEANR" })
+    let updated = FreightApi.getShipmentById(id: sh.id)
     expect(updated.route.origin.value).toBe("FRLEH")
     expect(updated.tag.value).toBe("BEANR")
 
     // The root VO's invariant holds wherever it is nested.
-    expect(api.shipments.create({ reference: "SH-3", route: { origin: { value: "DEHAM" }, destination: { value: "USNYC" } }, tag: { value: "NL" } })).toThrow(422)
-    expect(api.shipments.create({ reference: "SH-4", route: { origin: { value: "DE" }, destination: { value: "USNYC" } }, tag: { value: "NLRTM" } })).toThrow(422)
-    expect(api.shipments.all().items.length).toBe(1)
-    api.shipments.destroy(sh)
-    expect(api.shipments.getById(sh)).toThrow(404)
+    expect(FreightApi.createShipment(reference: "SH-3", route: { origin: { value: "DEHAM" }, destination: { value: "USNYC" } }, tag: { value: "NL" })).toThrow(422)
+    expect(FreightApi.createShipment(reference: "SH-4", route: { origin: { value: "DE" }, destination: { value: "USNYC" } }, tag: { value: "NLRTM" })).toThrow(422)
+    expect(FreightApi.listShipments().items.length).toBe(1)
+    FreightApi.destroyShipment(id: sh.id)
+    expect(FreightApi.getShipmentById(id: sh.id)).toThrow(404)
   }
 }
 

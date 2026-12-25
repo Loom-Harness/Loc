@@ -24,7 +24,8 @@
 // (`domain-floor.ts`), so each backend's 422 serializer resolves it on either
 // rung.  The catalog therefore holds every named rule either rung can surface:
 //
-//   * every named aggregate `invariant` / field `check`;
+//   * every named `invariant` / field `check` of an aggregate or one of its
+//     parts;
 //   * every named operation `precondition`;
 //   * every named value-object `invariant`;
 //   * every named workflow / command- / query-handler `precondition`.
@@ -83,6 +84,8 @@ function take(invariants: readonly InvariantIR[], into: Map<string, Entry>): voi
 
 function takeAggregate(agg: AggregateIR, into: Map<string, Entry>): void {
   take(agg.invariants, into);
+  // A part's rule trips while the aggregate is built or saved, with its code.
+  for (const part of agg.parts) take(part.invariants, into);
   for (const op of agg.operations) take(preconditionsAsInvariants(op), into);
 }
 

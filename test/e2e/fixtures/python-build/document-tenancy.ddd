@@ -20,7 +20,7 @@ system DocTenancy {
 
   subdomain Cms {
     context Cms has handlers {
-      aggregate Article {
+      aggregate Article is optimisticallyConcurrent {
         tenantId: string
         title: string
         viewCount: int

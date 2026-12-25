@@ -2,10 +2,10 @@
 system Crm {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer has crud { name: string  creditLimit: money }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  creditLimit: money }
       workflow OnboardCustomer {
         name: string
-        create(name: string, creditLimit: money) { send CreateCustomerCommand { name: name, creditLimit: creditLimit } }
+        create(name: string, creditLimit: money) { send CreateCustomer { name: name, creditLimit: creditLimit } }
       }
     }
   }

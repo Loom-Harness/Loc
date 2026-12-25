@@ -47,6 +47,35 @@ interface Ratchet {
   /** Max entries allowed.  Lower it when you drain; raising it is a reviewed
    *  decision.  Every entry in the list must cite an open tracker. */
   max: number;
+  /** Entries above `max`, each by name, until a date.  Only the named entry is
+   *  let through, so no other can take its place. */
+  deferred?: readonly Deferral[];
+}
+
+interface Deferral {
+  /** The entry's key in the list. */
+  entry: string;
+  /** The issue whose fix removes the entry; the entry's own text cites it. */
+  blockedBy: string;
+  /** `YYYY-MM-DD`, the last day it holds. */
+  reviewUntil: string;
+}
+
+/** A deferral may not be parked further out than this. */
+const MAX_DEFERRAL_DAYS = 30;
+
+/** Why `d` lets nothing through in `src`, or undefined while it holds. */
+function deferralProblem(d: Deferral, src: string, today: Date): string | undefined {
+  const due = Date.parse(`${d.reviewUntil}T23:59:59Z`);
+  if (Number.isNaN(due)) return `reviewUntil "${d.reviewUntil}" is not a date`;
+  if (due < today.getTime()) return `expired on ${d.reviewUntil}; is ${d.blockedBy} fixed?`;
+  if ((due - today.getTime()) / 86_400_000 > MAX_DEFERRAL_DAYS) {
+    return `reviewUntil ${d.reviewUntil} is past the ${MAX_DEFERRAL_DAYS}-day cap`;
+  }
+  const at = src.indexOf(`"${d.entry}":`);
+  if (at < 0) return "the list has no such entry; delete the deferral";
+  const text = src.slice(at, src.indexOf("\n  }", at)).split(/",\n/)[0]!;
+  return text.includes(d.blockedBy) ? undefined : `the entry does not cite ${d.blockedBy}`;
 }
 
 const REGISTERED: Ratchet[] = [
@@ -228,10 +257,7 @@ const REGISTERED: Ratchet[] = [
     file: "test/behavioral/run-mikroorm.mjs",
     name: "MIKRO_SKIP",
     kind: "record",
-    // One entry: `principal-copy` (#7119) — a reactor dispatched after an
-    // audited operation reuses the operation's committed transaction on this
-    // adapter.  The entry goes, and this pin returns to 0, with that fix.
-    max: 1,
+    max: 0,
   },
   // The behavioural tier's OWN per-(platform, case) skip register — the sibling
   // of MIKRO_SKIP above, and unregistered for exactly as long.  It suppresses a
@@ -403,10 +429,11 @@ describe("allowlist ratchet — suppression lists don't grow (M-T9.8)", () => {
     name,
     kind,
     max,
+    deferred = [],
   }) => {
     const abs = path.join(repoRoot, file);
     const src = fs.readFileSync(abs, "utf8");
-    const n = countEntries(src, name, kind);
+    const n = countEntries(src, name, kind) - deferred.length;
     expect(
       n,
       `${name} (${file}) has ${n} entries, over the pinned max ${max}. ` +
@@ -416,10 +443,34 @@ describe("allowlist ratchet — suppression lists don't grow (M-T9.8)", () => {
     ).toBeLessThanOrEqual(max);
   });
 
+  it("each deferred entry is in its list, cites its issue, and has not expired", () => {
+    const today = new Date();
+    const problems = REGISTERED.flatMap(({ file, name, deferred = [] }) => {
+      const src = fs.readFileSync(path.join(repoRoot, file), "utf8");
+      return deferred.flatMap((d) => {
+        const problem = deferralProblem(d, src, today);
+        return problem ? [`${name} "${d.entry}": ${problem}`] : [];
+      });
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("a deferral lets only its own entry through, and only until its date", () => {
+    const src = `const SKIP = {\n  "a": "#1: broken",\n  "b": "#2: broken",\n  };`;
+    const on = new Date("2026-01-10T12:00:00Z");
+    const held = { entry: "a", blockedBy: "#1", reviewUntil: "2026-01-10" };
+    expect(deferralProblem(held, src, on)).toBeUndefined();
+    expect(deferralProblem({ ...held, reviewUntil: "2026-01-09" }, src, on)).toContain("expired");
+    expect(deferralProblem({ ...held, reviewUntil: "2026-03-01" }, src, on)).toContain("cap");
+    expect(deferralProblem({ ...held, entry: "c" }, src, on)).toContain("no such entry");
+    expect(deferralProblem({ ...held, blockedBy: "#2" }, src, on)).toContain("does not cite");
+  });
+
   it("baselines have no stale slack (drain lowers the max in the same PR)", () => {
     const slack: string[] = [];
-    for (const { file, name, kind, max } of REGISTERED) {
-      const n = countEntries(fs.readFileSync(path.join(repoRoot, file), "utf8"), name, kind);
+    for (const { file, name, kind, max, deferred = [] } of REGISTERED) {
+      const src = fs.readFileSync(path.join(repoRoot, file), "utf8");
+      const n = countEntries(src, name, kind) - deferred.length;
       if (n < max) slack.push(`${name} (${file}): max ${max} but only ${n} entries — lower it`);
     }
     expect(slack, slack.join("\n")).toEqual([]);

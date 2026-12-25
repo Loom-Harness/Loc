@@ -1,0 +1,83 @@
+// What a hand-written route answers follows its declarations: `httpStatus
+// <Command> -> 201` moves the success arm of a `T or E` result to 201, and a
+// `command` / `query` field with a default may be left off the wire, where the
+// route fills it — on the query string, in the body and beside the paging
+// controls alike.  A sent value wins over the default, `null` included.
+system RouteDeclaredAnswers {
+  subdomain Shop {
+    context Sales has handlers {
+      enum Tone { Calm, Loud }
+      valueObject Price { amount: money  code: string }
+      error Taken { why: string }
+      response Published { title: string  rank: int  tone: Tone }
+      response Quote { total: int  tones: Tone[]  prices: Price[]  open: bool  note: string? }
+
+      aggregate Article is optimisticallyConcurrent {
+        title: string
+        rank: int
+        create(title: string, rank: int) { title := title  rank := rank }
+      }
+      criterion AtLeast(least: int) of Article = rank >= least
+
+      command Publish { title: string, rank: int = 3, tone: Tone = Calm }
+      commandHandler Publisher(cmd: Publish): Published or Taken {
+        return Published { title: cmd.title, rank: cmd.rank, tone: cmd.tone }
+      }
+
+      query QuoteFor { offset: int = 0, limit: int = 20, tone: Tone = Loud, least: money = money("1.50"), open: bool = true, note: string? = "none" }
+      queryHandler Quoting(q: QuoteFor): Quote {
+        return Quote { total: q.offset + q.limit, tones: [q.tone], prices: [Price { amount: q.least, code: "EUR" }], open: q.open, note: q.note }
+      }
+
+      query Ranked { least: int = 3 }
+      queryHandler RankedArticles(q: Ranked): Article paged {
+        let r = Article.all(AtLeast(q.least))
+        return r
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    httpStatus Publish -> 201
+    httpStatus Taken -> 409
+    route POST "/publish" send Sales.Publish
+    route GET "/quote" send Sales.QuoteFor
+    route GET "/ranked" send Sales.Ranked
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a union result answers its declared 201 and an omitted field takes its default" against d {
+    let made = ShopApi.publisher(title: "a")
+    expect(made.type).toBe("Published")
+    expect(made.rank).toBe(3)
+    expect(made.tone).toBe(Calm)
+    expect(ShopApi.publisher(title: "b", rank: 9, tone: Loud).rank).toBe(9)
+
+    let quoted = ShopApi.quoting(offset: 5)
+    expect(quoted.total).toBe(25)
+    expect(quoted.tones.length).toBe(1)
+    expect(quoted.prices.length).toBe(1)
+    expect(quoted.open).toBe(true)
+    expect(quoted.note).toBe("none")
+    expect(ShopApi.quoting(limit: 1, open: false).open).toBe(false)
+
+    let low = ShopApi.createArticle(title: "low", rank: 1)
+    let high = ShopApi.createArticle(title: "high", rank: 5)
+    expect(ShopApi.getArticleById(id: low.id).rank).toBe(1)
+    expect(ShopApi.getArticleById(id: high.id).rank).toBe(5)
+    expect(ShopApi.rankedArticles().items.length).toBe(1)
+    expect(ShopApi.rankedArticles(least: 1).items.length).toBe(2)
+    expect(ShopApi.listArticles().items.length).toBe(2)
+  }
+}
+
+language Domain {
+  term Article { plural: Articles }
+}

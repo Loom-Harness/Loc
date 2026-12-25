@@ -1,3 +1,0 @@
-{
-  "test/e2e/shared-storage-e2e.test.ts#c9c23ec20c :: unknown{no-rule}": {"n": 2, "why": "the fixture's two domain `seed { … }` rows (one per module), carried over from the shared-storage fixture rewritten to one host per context: the pass has no rule for a seed row", "issue": "#6425"}
-}

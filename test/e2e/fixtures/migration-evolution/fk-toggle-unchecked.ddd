@@ -4,13 +4,15 @@
 system FkToggle {
   subdomain Shop {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Depot is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         item: string
         product: Catalog.Product id unchecked
+        depot: Depot id unchecked
       }
     }
     context Catalog has handlers {
-      aggregate Product has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api ShopApi has routes(of: Shop)
@@ -27,6 +29,7 @@ system FkToggle {
 }
 
 language Domain {
+  term Depot { plural: Depots }
   term Order { plural: Orders }
   term Product { plural: Products }
 }

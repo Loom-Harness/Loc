@@ -17,10 +17,11 @@
 // bug the topology is there to fix, so the two sites share one derivation.
 // ---------------------------------------------------------------------------
 
-import type { BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, DeclaredSystemIR, DeployableIR } from "../types/loom-ir.js";
+import { walkStmtsDeep, workflowEmits } from "./walk.js";
 
 /** Contexts by name across every subdomain — the lookup both callers need. */
-export function contextsByName(sys: SystemIR): Map<string, BoundedContextIR> {
+export function contextsByName(sys: DeclaredSystemIR): Map<string, BoundedContextIR> {
   const out = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) out.set(c.name, c);
   return out;
@@ -47,4 +48,30 @@ export function consumedEventNames(
       for (const on of proj.handlers) consumed.add(on.event);
   }
   return consumed;
+}
+
+/** The event names a deployable's hosted contexts raise: every `emit` of an
+ *  aggregate's create, operation or destroy, of a workflow body and of a
+ *  command handler. */
+export function raisedEventNames(
+  dep: Pick<DeployableIR, "contextNames">,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+): Set<string> {
+  const raised = new Set<string>();
+  for (const ctxName of dep.contextNames) {
+    const ctx = ctxByName.get(ctxName);
+    if (!ctx) continue;
+    for (const agg of ctx.aggregates)
+      for (const op of [...agg.creates, ...agg.operations, ...agg.destroys])
+        for (const root of op.statements)
+          walkStmtsDeep(root, (s) => {
+            if (s.kind === "emit") raised.add(s.eventName);
+          });
+    const bodies = [
+      ...(ctx.workflows ?? []).flatMap((wf) => [...wf.creates, ...(wf.subscriptions ?? [])]),
+      ...(ctx.commandHandlers ?? []),
+    ];
+    for (const b of bodies) for (const e of workflowEmits(b.statements)) raised.add(e.eventName);
+  }
+  return raised;
 }

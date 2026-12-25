@@ -14,9 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //
 // The shared `<App>.Audit` sink (Record schema + the `Json` Ecto type + the
 // transactional `record/2` insert) and a high-versioned migration (one above
-// the provenance migration) ride along.  The Ash foundation has no audit
-// runtime — only `foundation: vanilla` un-gates it (the validator rejects
-// audited actions on Ash; see test/ir/capabilities/audited-operation-support).
+// the provenance migration) ride along.
 // ---------------------------------------------------------------------------
 
 const SOURCE = `
@@ -25,18 +23,18 @@ system Auditing {
     context Orders has handlers {
       error NotFound { resource: string }
 
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
-        operation settle(): Order or NotFound audited {
+        operation settle(): Order or NotFound {
           status := "settled"
         }
-        create(status: string) audited {
+        create(status: string) {
           status := status
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }
@@ -60,7 +58,7 @@ const PLAIN = `
 system Plain {
   subdomain Core {
     context Stock has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         count: int
         operation bump() { count := count + 1 }
       }
@@ -87,12 +85,12 @@ const DOC = `
 system DocAudit {
   subdomain Sales {
     context Carts has handlers {
-      aggregate Cart {
+      aggregate Cart is changeAudited, optimisticallyConcurrent {
         reference: string
-        create(reference: string) audited {
+        create(reference: string) {
           reference := reference
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }
@@ -120,10 +118,10 @@ system MaskedAudit {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         status: string
         secretNote: string mask unless currentUser.role == admin
-        operation cancel() audited { status := "cancelled" }
+        operation cancel() { status := "cancelled" }
       }
     }
   }
@@ -149,11 +147,11 @@ const WIRE = `
 system WireAudit {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         commitSha: string
         buildState: string
-        operation cancel() audited { buildState := "cancelled" }
-        create(commitSha: string, buildState: string) audited { commitSha := commitSha }
+        operation cancel() { buildState := "cancelled" }
+        create(commitSha: string, buildState: string) { commitSha := commitSha }
       }
     }
   }
@@ -228,7 +226,7 @@ describe("vanilla audit runtime (audit-and-logging.md)", () => {
     // `before` snapshot is taken from the original record before the body runs,
     // and projects through the SHARED wire dispatcher (`Audit.Wire.wire/1`) —
     // the same `wireShape` body the create/destroy capture records.
-    expect(ctx).toContain("audit_before = Api.Audit.Wire.wire(record)");
+    expect(ctx).toContain("audit_before = Api.Audit.Wire.wire(order)");
     expect(ctx).not.toContain("Map.from_struct()");
     // Forced transaction tail (no provenance here — audit alone forces it).
     expect(ctx).toContain("Api.Repo.transaction(fn ->");
@@ -250,7 +248,7 @@ describe("vanilla audit runtime (audit-and-logging.md)", () => {
     const settle = ctx.slice(settleIdx);
     // `before` snapshot taken before the body rebinds any field — same shared
     // wire dispatcher as the non-returning path.
-    expect(settle).toContain("audit_before = Api.Audit.Wire.wire(record)");
+    expect(settle).toContain("audit_before = Api.Audit.Wire.wire(order)");
     // The persist runs inside a forced transaction (audit alone forces it).
     expect(settle).toContain("Api.Repo.transaction(fn ->");
     expect(settle).toContain("case Api.Orders.OrderRepository.persist_change(changeset) do");
@@ -329,12 +327,12 @@ describe("vanilla audit runtime (audit-and-logging.md)", () => {
     expect(ctrl).toContain("case Orders.create_order(params) do");
     expect(ctrl).toContain('operation_id: "createOrder"');
     expect(ctrl).toContain('action: "create"');
-    expect(ctrl).toContain("target_id: record.id");
+    expect(ctrl).toContain("target_id: order.id");
     expect(ctrl).toContain("before: nil");
     // `after` uses the controller's own `serialize/1` (in scope here) so a
     // document-shaped aggregate records the flattened wire shape, not the nested
     // `%{id:, data: …}` struct dump — wire-parity with the other backends.
-    expect(ctrl).toContain("after: serialize(record)");
+    expect(ctrl).toContain("after: serialize(order)");
   });
 
   it("audits the DESTROY with before=wire(loaded) / after:nil BEFORE the delete", async () => {
@@ -345,11 +343,11 @@ describe("vanilla audit runtime (audit-and-logging.md)", () => {
     expect(ctrl).toContain("target_id: id");
     // `before` uses the controller's own `serialize/1` (doc-aware) so the wire
     // shape recorded matches the other backends + this controller's own bodies.
-    expect(ctrl).toContain("before: serialize(record)");
+    expect(ctrl).toContain("before: serialize(order)");
     expect(ctrl).toContain("after: nil");
     // The audit row is recorded inside the transaction, BEFORE the delete call.
     const auditIdx = ctrl.indexOf('operation_id: "destroyOrder"');
-    const deleteIdx = ctrl.indexOf("case Orders.delete_order(record) do");
+    const deleteIdx = ctrl.indexOf("case Orders.delete_order(order) do");
     expect(auditIdx).toBeGreaterThan(-1);
     expect(deleteIdx).toBeGreaterThan(-1);
     expect(auditIdx).toBeLessThan(deleteIdx);
@@ -359,18 +357,18 @@ describe("vanilla audit runtime (audit-and-logging.md)", () => {
     const ctrl = file(await generateSystemFiles(DOC), "/cart_controller.ex");
     // The doc agg's serialize/1 is the flattened wire shape — the wireShape
     // projection (§14) rooted at the embed (Route A slice 4): each stored field
-    // keyed by its declared camelCase name off `record = row.data`.
+    // keyed by its declared camelCase name off `cart = row.data`.
     expect(ctrl).toContain("defp serialize(row) do");
-    expect(ctrl).toContain("record = row.data");
-    expect(ctrl).toContain('"reference" => record.reference');
+    expect(ctrl).toContain("cart = row.data");
+    expect(ctrl).toContain('"reference" => cart.reference');
     // create audit `after` + destroy audit `before` route through serialize/1, so
     // they carry the flattened wire shape — NOT the nested `%{id:, data: …}` dump.
-    expect(ctrl).toContain("after: serialize(record)");
-    expect(ctrl).toContain("before: serialize(record)");
+    expect(ctrl).toContain("after: serialize(cart)");
+    expect(ctrl).toContain("before: serialize(cart)");
     // And specifically NOT the struct-drop projection (which on a doc agg would
     // capture the nested `{id, data}` row instead of the flattened document).
     expect(ctrl).not.toContain(
-      "after: (record |> Map.from_struct() |> Map.drop([:__meta__, :__struct__]))",
+      "after: (cart |> Map.from_struct() |> Map.drop([:__meta__, :__struct__]))",
     );
   });
 
@@ -402,10 +400,10 @@ describe("vanilla audit snapshot shape — Audit.Wire", () => {
     expect(audit).toContain("defmodule Api.Audit.Wire do");
     expect(audit).toContain("def wire(record), do: serialize(record)");
     expect(audit).toContain(
-      "defp serialize(%Api.Orders.Order{} = record), do: serialize_orders_order(record)",
+      "defp serialize(%Api.Orders.Order{} = order), do: serialize_orders_order(order)",
     );
     // camelCase wire keys, verbatim from `wireShape` — NOT the Ecto columns.
-    expect(audit).toContain('"commitSha" => record.commit_sha');
+    expect(audit).toContain('"commitSha" => order.commit_sha');
     // Ecto's `timestamps()` columns are in no backend's wire shape, and the
     // struct dump leaked both into every operation audit row.
     expect(audit).not.toContain("inserted_at");
@@ -437,15 +435,15 @@ describe("vanilla audit snapshot shape — Audit.Wire", () => {
     // `serialize_<sfx>` is not emitted at all — nothing would call it, and an
     // unreferenced private fn fails `mix compile --warnings-as-errors`.
     expect(audit).toContain(
-      "defp serialize(%Api.Orders.Order{} = record), do: serialize_unmasked_orders_order(record)",
+      "defp serialize(%Api.Orders.Order{} = order), do: serialize_unmasked_orders_order(order)",
     );
-    expect(audit).toContain("defp serialize_unmasked_orders_order(record) do");
-    expect(audit).not.toContain("defp serialize_orders_order(record) do");
+    expect(audit).toContain("defp serialize_unmasked_orders_order(order) do");
+    expect(audit).not.toContain("defp serialize_orders_order(order) do");
     // The snapshot projector never reads the principal (the sink's `actor/0`
     // does, for the row's actor — RS-45 — which is not a snapshot).
     const wire = audit.slice(audit.indexOf("defmodule Api.Audit.Wire"));
     expect(wire).not.toContain("Process.get(:current_principal)");
-    expect(audit).toContain('"secretNote" => record.secret_note');
+    expect(audit).toContain('"secretNote" => order.secret_note');
   });
 });
 

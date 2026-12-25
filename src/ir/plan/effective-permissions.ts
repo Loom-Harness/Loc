@@ -5,16 +5,16 @@
 //
 // | Frame                                                   | Permissions                          |
 // | ------------------------------------------------------- | ------------------------------------ |
-// | request or `with currentTenant = x`, member of the org  | the membership role's grants         |
+// | request or `with currentTenant = x`, member of the tenant  | the membership role's grants         |
 // | request admitted without a membership (registry rung)   | the token's permissions              |
 // | `with currentTenant = x`, not a member of `x`           | the token's permissions              |
 // | tenant-less route (registry create, own-memberships …)  | the token's permissions              |
 // | system without a membership aggregate (tier 1)          | token permissions + token role's grants |
 // | system principal (listener, timer)                      | unchanged: only `isSystem` gates admit |
 //
-// A member's role grants REPLACE the token's permissions inside that org: an
+// A member's role grants REPLACE the token's permissions inside that tenant: an
 // ordinary user's token carries none, and a platform operator's token
-// permissions do not follow them into an org where they hold a membership.
+// permissions do not follow them into a tenant where they hold a membership.
 // A role outside the catalogue grants nothing.
 //
 // This module decides the rule; each backend renders it where it builds the
@@ -22,6 +22,7 @@
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { ExprIR, SystemIR } from "../types/loom-ir.js";
+import { loweredSystem } from "../types/lowered.js";
 import { membershipRole } from "./membership-role.js";
 
 /** The principal field the token's permissions arrive in. */
@@ -36,7 +37,7 @@ export interface EffectivePermissionsPlan {
   /**
    * `membership`: the role is the active membership row's, and a member's
    * permissions are that role's grants (the token's apply to a caller with no
-   * membership in the operating org).
+   * membership in the operating tenant).
    * `token-role`: no membership aggregate; the token's permissions plus the
    * grants of the token's `role` claim.
    */
@@ -48,7 +49,7 @@ export interface EffectivePermissionsPlan {
  *  field on the principal, or (without membership) no `role` field to read the
  *  grants of. */
 export function effectivePermissions(sys: SystemIR): EffectivePermissionsPlan | undefined {
-  const roles = sys.roles ?? [];
+  const roles = loweredSystem(sys).roles ?? [];
   const field = sys.user?.fields.find(
     (f) =>
       f.name === PRINCIPAL_PERMISSIONS &&

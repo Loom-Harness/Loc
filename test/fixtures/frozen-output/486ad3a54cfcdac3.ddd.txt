@@ -2,10 +2,10 @@
   system Fleet {
     subdomain D {
       context Yard has handlers {
-        abstract aggregate Vehicle {
+        abstract aggregate Vehicle is optimisticallyConcurrent {
           name: string
         }
-        aggregate Car extends Vehicle {
+        aggregate Car extends Vehicle is optimisticallyConcurrent {
           doors: int
           operation refit(d: int) { doors := d }
         }

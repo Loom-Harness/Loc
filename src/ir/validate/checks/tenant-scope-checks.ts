@@ -3,7 +3,7 @@
 // `src/ir/plan/tenant-scope.ts`).
 //
 //   loom.tenantless-tenant-work     a tenant-less body does tenant work outside
-//                                   a `with organizationContext.org = … { … }` block: creates a
+//                                   a `with currentTenant = … { … }` block: creates a
 //                                   tenant-owned row (`#create`), raises a tenant
 //                                   event (`#emit`), sends a command that may do
 //                                   either (`#send`), or — in a
@@ -15,7 +15,7 @@
 //                                   platform places: its timer, a `crossTenant`
 //                                   aggregate, a reaction to a `crossTenant`
 //                                   event
-//   loom.cross-tenant-event-ui      a ui listens to an org-less event that is not
+//   loom.cross-tenant-event-ui      a ui listens to a tenant-less event that is not
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -24,14 +24,11 @@ import {
   sendIsTenantFree,
   type TenantlessBody,
   tenantlessBodies,
+  workflowBodyReads,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
-import {
-  classifyTenantStance,
-  eventOrg,
-  hasTenantOwned,
-  TENANT_OWNED_CAPABILITY,
-} from "../../util/tenant-stance.js";
+import { fieldMask } from "../../util/mask-of.js";
+import { classifyTenantStance, eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -57,7 +54,7 @@ function eachStmt(
   for (const s of stmts) {
     visit(s, scoped);
     walkWorkflowStmtChildren(s, {
-      workflowStmt: (child) => eachStmt([child], visit, scoped || s.kind === "with-org"),
+      workflowStmt: (child) => eachStmt([child], visit, scoped || s.kind === "with-tenant"),
     });
   }
 }
@@ -83,7 +80,7 @@ function checkTenantlessBody(
     return agg !== undefined && hasTenantOwned(agg);
   };
   eachStmt(body.statements, (s, scoped) => {
-    if (s.kind === "with-org") return;
+    if (s.kind === "with-tenant") return;
     if (scoped) return;
     switch (s.kind) {
       case "factory-let":
@@ -116,17 +113,9 @@ function checkTenantlessBody(
           }),
         );
         return;
+      // Reads are judged below, from the body's read list.
       case "repo-let":
       case "repo-run":
-        if (body.reason === "cross-tenant-event" && tenantOwned(s.aggName) && !readIgnoresTenant(s))
-          work(
-            diagMessage("loom.tenantless-tenant-work#read", {
-              reactor: body.label,
-              event: body.event,
-              what: s.aggName,
-            }),
-          );
-        return;
       case "precondition":
       case "requires":
       case "expr-let":
@@ -153,12 +142,17 @@ function checkTenantlessBody(
       }
     }
   });
-}
-
-/** Does a read opt out of the tenant filter? */
-function readIgnoresTenant(s: Extract<WorkflowStmtIR, { kind: "repo-let" | "repo-run" }>): boolean {
-  const stance = s.kind === "repo-run" ? s : (s.key ?? s.bypassRead);
-  return !!stance?.bypassAll || (stance?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
+  if (body.reason !== "cross-tenant-event") return;
+  for (const read of workflowBodyReads(body.statements, ctx)) {
+    if (read.scoped || read.ignoresTenant || !tenantOwned(read.aggName)) continue;
+    work(
+      diagMessage("loom.tenantless-tenant-work#read", {
+        reactor: body.label,
+        event: body.event,
+        what: read.aggName,
+      }),
+    );
+  }
 }
 
 /** A `crossTenant` event is raised only in platform places: its timer (which
@@ -214,9 +208,9 @@ function checkCrossTenantRaises(
   }
 }
 
-/** A ui may listen to an org-less event: its channel is `delivery:
+/** A ui may listen to a tenant-less event: its channel is `delivery:
  *  broadcast`, so one message reaches every signed-in browser.  The event is
- *  then seen by every org, so it carries no masked field: no caller-specific
+ *  then seen by every tenant, so it carries no masked field: no caller-specific
  *  redaction applies to a broadcast. */
 function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (sys.tenancy === undefined) return;
@@ -234,7 +228,7 @@ function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
       const ev = orgless.get(n.eventType);
       if (!ev || seen.has(ev.name)) continue;
       seen.add(ev.name);
-      const masked = ev.fields.find((f) => f.maskUnless !== undefined);
+      const masked = ev.fields.find((f) => fieldMask(f) !== undefined);
       if (!masked) continue;
       diags.push({
         severity: "error",

@@ -17,6 +17,7 @@ import {
   type AnswerFlow,
   type BodyScope,
   operationAnswer,
+  revealsToNobody,
   workflowAnswer,
 } from "../enrich/mask-flow.js";
 import type { BoundedContextIR } from "../types/loom-ir.js";
@@ -30,6 +31,8 @@ export interface MaskedAnswer {
   /** `<Entity>.<member>` of the masked field it was computed from. */
   via: string;
   exit: keyof AnswerFlow;
+  /** The field is a `secret`: no caller may read it, whatever it requires. */
+  secret: boolean;
 }
 
 /** Why a body of each kind answers no caller itself, or `answers` when it
@@ -38,7 +41,7 @@ const READ_BY_OTHERS = "its value reaches a caller through the body that reads i
 const ROW_OR_NOTHING = "answers the row's response, which redacts, or nothing";
 const NO_CALLER = "runs with no caller to answer";
 const GATE = "decides whether a call is refused, not what it answers";
-const READ_PREDICATE = "a read it shapes inherits the mask as a gate (`mask-taint.ts`)";
+const READ_PREDICATE = "a read it shapes inherits the mask as a gate (`mask-gates.ts`)";
 const BROWSER = "the browser holds only responses already redacted";
 const PRINCIPAL_ONLY = "reads only the caller's own claims";
 const WITH_STATEMENTS = "read with the statements of the same entry point";
@@ -55,6 +58,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   destroy: { not: ROW_OR_NOTHING },
   applier: { not: NO_CALLER },
   observer: { not: NO_CALLER },
+  "read-observer": { not: "records what an answer serves; answers nothing itself" },
   "workflow-reactor": { not: NO_CALLER },
   "projection-fold": { not: NO_CALLER },
   seed: { not: NO_CALLER },
@@ -73,9 +77,11 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   "operation-gate": { not: GATE },
   "save-precondition": { not: GATE },
   "observer-guard": { not: GATE },
+  "read-observer-guard": { not: "decides whether a served row is recorded, not what is answered" },
   "find-gate": { not: GATE },
   "projection-gate": { not: GATE },
   "workflow-read-gate": { not: GATE },
+  "rate-limit-key": { not: GATE },
   "policy-gate": { not: GATE },
   "policy-condition": { not: GATE },
   "policy-row": { not: GATE },
@@ -97,6 +103,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   action: { not: BROWSER },
   frame: { not: BROWSER },
   notification: { not: BROWSER },
+  "read-model-notice": { not: BROWSER },
 };
 
 const EXCEPT = Object.fromEntries(
@@ -129,14 +136,60 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
 /** Every masked value a routed body of `ctx` answers in clear, once per body,
  *  exit and field. */
 export function maskedAnswers(ctx: BoundedContextIR): MaskedAnswer[] {
-  const scope = maskScope(ctx);
+  return labelledAnswers(ctx, maskScope(ctx));
+}
+
+/** Every value `scope` labels that a routed body of `ctx` answers as a value of
+ *  its own, apart from the row it stands in.  A row the body answers whole is
+ *  its serializer's and is not listed. */
+export function labelledAnswers(ctx: BoundedContextIR, scope: BodyScope): MaskedAnswer[] {
   const out: MaskedAnswer[] = [];
   eachContextBody(ctx, EXCEPT, (b) => {
     const answer = answerOf(b, scope);
     if (!answer) return;
     for (const exit of ["result", "echoed"] as const) {
-      for (const via of answer.flow[exit].keys()) out.push({ unit: answer.unit, via, exit });
+      for (const [via, pred] of answer.flow[exit]) {
+        out.push({ unit: answer.unit, via, exit, secret: revealsToNobody(pred) });
+      }
     }
   });
   return out;
+}
+
+/** One served `derived` computed from a `secret`. */
+export interface SecretDerived {
+  owner: string;
+  derived: string;
+  /** `<Entity>.<member>` of the secret. */
+  via: string;
+}
+
+/** Every `derived` of `ctx` a read serves that was computed from a `secret`.
+ *  A masked one is redacted with its mask; nobody would ever see this one, so
+ *  it is a mistake or a leak.  An aggregate and a part serve what their
+ *  response record names, a value object every one it declares. */
+export function servedSecretDerived(ctx: BoundedContextIR): SecretDerived[] {
+  const scope = maskScope(ctx);
+  const entities = ctx.aggregates.flatMap((a) => [a, ...a.parts]);
+  const served = [
+    ...entities.map((e) => ({
+      name: e.name,
+      derived: e.derived.filter((d) =>
+        ctx.payloads.some(
+          (p) =>
+            p.kind === "response" &&
+            p.name === `${e.name}Response` &&
+            p.fields.some((f) => f.name === d.name),
+        ),
+      ),
+    })),
+    ...ctx.valueObjects,
+  ];
+  return served.flatMap((owner) =>
+    owner.derived.flatMap((d) =>
+      [...scope.memberLabel(owner.name, d.name)]
+        .filter(([, pred]) => revealsToNobody(pred))
+        .map(([via]) => ({ owner: owner.name, derived: d.name, via })),
+    ),
+  );
 }

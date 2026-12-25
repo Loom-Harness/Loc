@@ -3,7 +3,8 @@
 // `param: T = <expr>` parses at every callable site (one shared `Parameter`
 // rule), but four lowerers pass `defaults: false` to `lowerCallableParams`: a
 // `domainService` operation, a `commandHandler`, a
-// `queryHandler` and a `function`.  The default used to vanish between the
+// `queryHandler` and a `function`; a projection's parameter is optional only
+// as `T?`.  The default used to vanish between the
 // parser and the emitters with `0 error(s)`, so every generated signature still
 // required the argument the author thought was optional.  Refused now; the
 // sites that DO lower a default (aggregate operation / create / destroy, a
@@ -40,6 +41,10 @@ describe("loom.param-default-unsupported", () => {
     ],
     ["a commandHandler", `commandHandler touch(n: int = 3): int { return n }`],
     ["a queryHandler", `queryHandler peek(n: int = 3): int { return n }`],
+    [
+      "a query-time projection",
+      `projection Named(n: string = "x") { name: string  from Thing as t where t.name == n  select name = t.name }`,
+    ],
   ])("refuses a default on %s", async (_label, body) => {
     expect(await codesFor(body)).toEqual([CODE]);
   });

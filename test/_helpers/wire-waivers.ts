@@ -55,6 +55,26 @@ import type { WireWaiver } from "./wire-record.js";
 // fixed sentence).  M-T6.91 rules the canonical sentence and deletes this.
 // `elixir` joined with M-T6.92, which turned its 500 into the same 409.
 export const WIRE_WAIVERS: readonly WireWaiver[] = [
+  {
+    backends: ["dotnet", "dapper", "java", "python", "elixir"],
+    cases: ["workflow-expected-failure"],
+    path: "$[*].action",
+    kinds: ["value"],
+    reason:
+      "#7821 — a row a workflow wrote is recorded under the workflow's command on the reference and under the operation's name on a frozen backend",
+  },
+  // MikroORM's outbox holds one row per event, not one per listener, so a parked
+  // row names no destination.  Everything else of the dead letter agrees.
+  ...(["$.parked[*].destination", "$.items[*].destination"] as const).map(
+    (path): WireWaiver => ({
+      backends: ["mikroorm"],
+      cases: ["hidden-dead-letter"],
+      path,
+      kinds: ["type-mismatch"],
+      reason:
+        "#6867 — the MikroORM outbox keeps one row per event, so a parked row has no destination",
+    }),
+  ),
   // java's workflow route answers a send's still-referenced delete with the
   // generic subject ("This resource …"): the integrity advice that catches it
   // knows no aggregate.  Status, `title`, `type` and `code` agree; node names
@@ -111,27 +131,6 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
       kinds: ["value", "key-set"],
       reason:
         "#4215 — a nested value object's invariant is not checked by the .NET request validator; the domain 422 names the rule's code on the body",
-    }),
-  ),
-  // node/drizzle orders every read with no declared order by `id` (the
-  // read-scope order).  The other legs still answer Postgres's physical order,
-  // which moves a row an `update` rewrote to the end, so the two reads below
-  // that list a row after updating it come back in a different order.  Each
-  // entry goes when that backend's reads take the `id` order.
-  ...(
-    [
-      ["projection-join", "GET /api/projections/order_with_customer"],
-      ["datetime-wire", "GET /api/projections/slot_board"],
-    ] as const
-  ).map(
-    ([c, request]): WireWaiver => ({
-      backends: ["dotnet", "dapper", "java", "python", "elixir", "mikroorm"],
-      cases: [c],
-      request,
-      path: "$",
-      kinds: ["ordering"],
-      reason:
-        "#3438 — only node/drizzle orders an unordered read by `id` yet; the other legs answer physical (heap) order",
     }),
   ),
 ];

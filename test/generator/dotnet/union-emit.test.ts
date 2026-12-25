@@ -23,7 +23,7 @@ const ABSENCE_SRC = `
   system S {
     subdomain Sales {
       context Orders has handlers, getHandler(of: ByCode) {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
         criterion ByCode(code: string) of Order = this.code == code
       }
     }

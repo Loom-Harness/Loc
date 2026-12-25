@@ -285,7 +285,7 @@ describe("a `${…}` placeholder in a quoted string", () => {
   const model = (expr: string): string => `
 system S {
   subdomain M { context C {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       qty: int
       note: string
       derived label: string = ${expr}

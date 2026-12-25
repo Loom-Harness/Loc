@@ -12,7 +12,12 @@
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import type { Aggregate, BoundedContext, Projection } from "../../../language/generated/ast.js";
-import { isBoundedContext, isProjection, isProperty } from "../../../language/generated/ast.js";
+import {
+  isBoundedContext,
+  isEntityPart,
+  isProjection,
+  isProperty,
+} from "../../../language/generated/ast.js";
 import { declaredProperties } from "../../api/factories.js";
 
 /** Whether this aggregate can carry a dashboard at all — the precondition for
@@ -39,9 +44,21 @@ import { declaredProperties } from "../../api/factories.js";
  *    is worse than one tile short, so the document case is skipped in the macro
  *    rather than gated after it.  A row count over a document aggregate is
  *    still perfectly writable BY HAND on every backend — this
- *    only decides what the scaffold claims unasked. */
+ *    only decides what the scaffold claims unasked.
+ *
+ *  An aggregate whose contained part has a `mask unless` field is excluded too:
+ *  `loom.field-mask-projection-source` refuses it as a projection source
+ *  whatever the projection reads.  (A mask on the aggregate's own field only
+ *  drops the tiles that read that field.) */
 export function hasDashboardTable(agg: Aggregate): boolean {
-  return !agg.isAbstract && agg.persistedAs !== "eventLog" && fieldsAreColumns(agg);
+  return (
+    !agg.isAbstract &&
+    agg.persistedAs !== "eventLog" &&
+    fieldsAreColumns(agg) &&
+    !agg.members.some(
+      (m) => isEntityPart(m) && m.members.some((f) => isProperty(f) && f.maskUnless !== undefined),
+    )
+  );
 }
 
 /** Whether the aggregate's DECLARED FIELDS are columns.  A `shape: document`
@@ -78,14 +95,15 @@ export const SERIES_COUNT = "rowCount";
  *  property stands in, so an aggregate modelling its own timestamp
  *  (`placedAt`, `occurredAt`) still charts.
  *
- *  ORDERING CAVEAT: a `createdAt` contributed by the `auditable` CAPABILITY is
+ *  ORDERING CAVEAT: a `createdAt` contributed by the `timestamped` / `attributed` CAPABILITY is
  *  only visible once that capability has expanded, and macro expansion is
- *  source order — so an `aggregate X is auditable` may reach this function
+ *  source order — so an `aggregate X is timestamped` may reach this function
  *  before its stamp exists and fall back to a declared datetime.  The series is
  *  still correct (it groups on a real column); only WHICH column can vary.  A
  *  declared `createdAt` is deterministic.
  *
- *  Optional columns are excluded for
+ *  A `mask unless` column is excluded: a projection row is served unredacted,
+ *  so grouping on one would disclose it.  Optional columns are excluded for
  *  the same reason `summableFields` excludes them: NULL rows would vanish from
  *  the series while still counting in the `rowCount` tile beside it. */
 export function seriesDateField(agg: Aggregate): string | null {
@@ -93,7 +111,7 @@ export function seriesDateField(agg: Aggregate): string | null {
   const datetimes: string[] = [];
   for (const m of declaredProperties(agg)) {
     const t = m.type;
-    if (!t || t.array || t.optional) continue;
+    if (!t || t.array || t.optional || m.maskUnless) continue;
     const base = t.base;
     if (base?.$type !== "PrimitiveType" || base.name !== "datetime") continue;
     if (m.name === "createdAt") return m.name;
@@ -177,7 +195,9 @@ export function summableFields(agg: Aggregate): Array<{ name: string; primitive:
     // NULLs, so a nullable column's tile would silently describe a subset of
     // the rows the `rowCount` beside it reports — two numbers on one card that
     // quietly disagree about which rows they cover.
-    if (!t || t.array || t.optional) continue;
+    //
+    // A `mask unless` column's sum would serve the hidden values unredacted.
+    if (!t || t.array || t.optional || m.maskUnless) continue;
     const base = t.base;
     if (base?.$type !== "PrimitiveType") continue;
     if (!SUMMABLE.has(base.name)) continue;

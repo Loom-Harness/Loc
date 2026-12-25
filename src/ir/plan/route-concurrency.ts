@@ -36,6 +36,7 @@ import type {
 } from "../types/loom-ir.js";
 import { bodyEffects } from "../util/effects.js";
 import { routePathTokens } from "../util/route-path.js";
+import { getByIdSendsETag } from "./version-rung.js";
 
 export interface RouteConcurrency {
   readonly aggregate: AggregateIR;
@@ -81,7 +82,12 @@ export function handlerConcurrency(
     if (isQuery) {
       const check = operationVersionCheck(aggregate);
       const answersRow = handler.returnValue?.kind === "ref" && handler.returnValue.name === s.name;
-      if (!answersRow || check.checksVersion !== "if-match" || check.guard !== "row-version") {
+      if (
+        !answersRow ||
+        !getByIdSendsETag(aggregate) ||
+        !("guard" in check) ||
+        check.guard !== "row-version"
+      ) {
         continue;
       }
       return {

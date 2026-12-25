@@ -5,8 +5,8 @@
 // `on(...) by s.order` continuation (route-to-existing).  A ShipmentRequested
 // whose order has no started instance drops + logs `event_unrouted`.
 context Fulfillment has handlers {
-  aggregate Order { customerId: string  status: string  total: int }
-  aggregate Shipment {
+  aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
+  aggregate Shipment is optimisticallyConcurrent {
     orderRef: Order id
     status: string
     operation markTracked() { status := "Tracked" }
@@ -38,7 +38,7 @@ context Fulfillment has handlers {
 
     // Continuation: routes to the started instance by order; marks the shipment.
     on(s: ShipmentRequested) by s.order {
-      send MarkTrackedShipmentCommand { id: s.shipment }
+      send MarkTrackedShipment { id: s.shipment }
     }
   }
 }

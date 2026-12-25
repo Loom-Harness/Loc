@@ -1,0 +1,103 @@
+// `patch(…)` in `operation update` (RS-47) on the two ways a route reaches it:
+// the scaffolded handler and a hand-written one that passes its command whole.
+// A `requires` on the update holds on both, an absent key keeps the stored
+// value, `null` clears — and an `update` that only assigns is a plain command.
+system OperationPatch {
+  subdomain Work {
+    context Tracking has handlers {
+      // The `update` `has crud` writes, unfolded, with a gate added to it.
+      aggregate Card is optimisticallyConcurrent {
+        title: string
+        note: string?
+        create(title: string, note: string?) { title := title  note := note }
+        operation update(title: string, note: string?) requires title != "locked" {
+          patch(title, note)
+        }
+      }
+      command ReviseCard { card: Card id, title: string?, note: string? }
+      commandHandler ReviseCard(cmd: ReviseCard) {
+        let c = Card.get(cmd.card)
+        c.update(cmd)
+      }
+
+      // `n.patch(cmd)` writes what the command carries without going through
+      // `update`, so the gate above does not apply to it.
+      command AmendCard { card: Card id, title: string?, note: string? }
+      commandHandler AmendCard(cmd: AmendCard) {
+        let c = Card.get(cmd.card)
+        c.patch(cmd)
+      }
+
+      // An `update` that only assigns: every required parameter is required.
+      aggregate Plain is optimisticallyConcurrent {
+        a: string
+        b: string
+        create(a: string, b: string) { a := a  b := b }
+        operation update(a: string, b: string) { a := a  b := b }
+      }
+    }
+  }
+  api TrackingApi has routes(of: Work) {
+    route POST "/revise/{card}" send Tracking.ReviseCard
+    route POST "/amend/{card}" send Tracking.AmendCard
+  }
+  storage primary { type: postgres }
+  resource trackingState { for: Tracking, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Tracking]
+    dataSources: [trackingState]
+    serves: TrackingApi
+    port: 4000
+  }
+
+  test e2e "a requires on the unfolded update refuses its route" against d {
+    let c = TrackingApi.createCard(title: "one", note: "n")
+    TrackingApi.updateCard(id: c.id, note: "n2")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("one")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("n2")
+    TrackingApi.updateCard(id: c.id, note: null)
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
+    // The gate reads the merged title, so naming "locked" refuses.
+    expect(TrackingApi.updateCard(id: c.id, title: "locked")).toThrow(403)
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("one")
+    expect(TrackingApi.listCards().total).toBe(1)
+  }
+
+  test e2e "a hand-written handler that passes its command whole patches too" against d {
+    let c = TrackingApi.createCard(title: "two", note: "keep")
+    TrackingApi.reviseCard(card: c.id, title: "renamed")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("renamed")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("keep")
+    TrackingApi.reviseCard(card: c.id, note: null)
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
+    // The command types `title` as `string?` to say it may be left out; `null`
+    // is still refused, the parameter being required.
+    expect(TrackingApi.reviseCard(card: c.id, title: null)).toThrow(422)
+    expect(TrackingApi.reviseCard(card: c.id, title: "locked")).toThrow(403)
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("renamed")
+  }
+
+  test e2e "a row patch writes what the command carries and nothing else" against d {
+    let c = TrackingApi.createCard(title: "three", note: "keep")
+    TrackingApi.amendCard(card: c.id, title: "locked")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("locked")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("keep")
+    TrackingApi.amendCard(card: c.id, note: null)
+    expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("locked")
+    expect(TrackingApi.amendCard(card: c.id, title: null)).toThrow(422)
+  }
+
+  test e2e "a plain assigning update clears no required field" against d {
+    let p = TrackingApi.createPlain(a: "a", b: "b")
+    expect(TrackingApi.updatePlain(id: p.id, a: "x", b: null)).toThrow(422)
+    expect(TrackingApi.getPlainById(id: p.id).a).toBe("a")
+    expect(TrackingApi.listPlains().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Card { plural: Cards }
+  term Plain { plural: Plains }
+}

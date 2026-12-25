@@ -23,12 +23,13 @@ import {
   isLetStmt,
   isListLit,
   isMemberSuffix,
+  isNameRef,
   isPostfixChain,
   isStringLit,
   isTestAdvance,
   isTestBlock,
-  isTestOrgContext,
   isTestPrincipal,
+  isTestTenantContext,
   isValueObject,
   type LetStmt,
   type Model,
@@ -36,11 +37,12 @@ import {
   type TestAdvance,
   type TestBlock,
   type TestFailSend,
-  type TestOrgContext,
   type TestPrincipal,
+  type TestTenantContext,
   type ValueObject,
 } from "../../language/generated/ast.js";
 import { classifyRepoArg, queryNamesOf } from "../../language/repo-query-arg.js";
+import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { bypassReadMethodName } from "../../util/repository-contract.js";
 import { parseDurationMs } from "../../util/timer.js";
 import type {
@@ -112,8 +114,8 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
   for (const s of block.body) {
     if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, inner), cstText(s.expr), originFor(s)));
-    } else if (isTestOrgContext(s)) {
-      statements.push(lowerTestOrgContext(s));
+    } else if (isTestTenantContext(s)) {
+      statements.push(lowerTestTenantContext(s));
     } else if (isTestAdvance(s)) {
       statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
@@ -135,7 +137,7 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
 }
 
 /** Lower an `as { … }` clause to its claim map.  A value that is not a string
- *  literal or a list of string literals is `loom.test-principal-value` at AST
+ *  literal, a list of string literals or a role's bare name is `loom.test-principal-value` at AST
  *  validation, so it is dropped here rather than guessed at. */
 export function lowerTestPrincipal(node: TestPrincipal | undefined): TestPrincipalIR | undefined {
   if (!node) return undefined;
@@ -147,7 +149,7 @@ export function lowerTestPrincipal(node: TestPrincipal | undefined): TestPrincip
     else if (isBoolLit(v)) value = v.value === "true";
     else if (isListLit(v) && v.elements.every(isStringLit)) {
       value = v.elements.map((e) => (isStringLit(e) ? e.value : ""));
-    }
+    } else if (c.name === PRINCIPAL_ROLE && isNameRef(v)) value = v.name;
     if (value === undefined) continue;
     claims.push({ name: c.name, value, origin: originFor(c) });
   }
@@ -222,11 +224,11 @@ export function lowerTestAdvance(s: TestAdvance): Extract<TestStmtIR, { kind: "a
   return { kind: "advance", ms: parseDurationMs(s.amount), text: s.amount };
 }
 
-/** An `in { org: <name>, reason: "…" }` line. */
-export function lowerTestOrgContext(
-  s: TestOrgContext,
+/** An `in { tenant: <name>, reason: "…" }` line. */
+export function lowerTestTenantContext(
+  s: TestTenantContext,
 ): Extract<TestStmtIR, { kind: "org-context" }> {
-  const org = s.entries.find((e) => e.key === "org")?.orgName;
+  const org = s.entries.find((e) => e.key === "tenant")?.orgName;
   const reason = s.entries.find((e) => e.key === "reason")?.text;
   return {
     kind: "org-context",

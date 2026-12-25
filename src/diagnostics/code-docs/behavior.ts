@@ -22,6 +22,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#a-loop-over-a-read-that-the-gate-does-not-cover",
   "loom.when-private-operation":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
+  "loom.operation-patch": "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.operation-self-call": "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.bare-statement-invalid": "06-behavior-and-statements.md#assignment-----",
   "loom.can-receiver": "05-expressions.md#can--the-permission-query",
@@ -45,11 +46,19 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.when-references-op-param":
     "06-behavior-and-statements.md#when-also-auto-exposes-get-idcan_op",
   "loom.for-placement": "06-behavior-and-statements.md#for--if-let--workflow-bodies-only",
+  "loom.if-not-bool": "06-behavior-and-statements.md#if--the-boolean-branch",
   "loom.if-let-placement": "06-behavior-and-statements.md#for--if-let--workflow-bodies-only",
   "loom.unmapped-error-status":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
+  "loom.statement-receiver": "06-behavior-and-statements.md#call-statements",
+  "loom.ignoring-create-missing-field":
+    "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-create-tenant": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-create-no-stamp": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-create-event-log": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
+  "loom.ignoring-send": "../capabilities.md#ignoring-on-a-create--keep-imported-values",
   "loom.handler-unrecognised-statement": "13-workflows.md#body-vocabulary",
   "loom.handler-starts-workflow":
     "06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler",

@@ -16,7 +16,7 @@ const SRC = `
 system RetrievalShop {
   subdomain Sales {
     context Crm has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         active: bool
         region: string
         name: string
@@ -43,7 +43,7 @@ system RetrievalShop {
         create(rgn: string) {
           let matched = Customer.all(ByRegion(rgn))
           for c in matched {
-            send DeactivateCustomerCommand { id: c.id }
+            send DeactivateCustomer { id: c.id }
           }
           emit RegionDeactivated { region: rgn, at: now() }
         }
@@ -53,7 +53,7 @@ system RetrievalShop {
         create(rgn: string) {
           let top = Customer.all(ByRegion(rgn), page: { offset: 1, limit: 5 })
           for c in top {
-            send DeactivateCustomerCommand { id: c.id }
+            send DeactivateCustomer { id: c.id }
           }
         }
       }
@@ -87,7 +87,7 @@ describe("java generator — retrieval repository surface", () => {
     );
     const impl = javaFile(files_, `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
     expect(impl).toContain(
-      'var result = jpa.findAll(CustomerCriteria.InRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), Sort.unsorted());',
+      'var result = jpa.findAll(CustomerCriteria.inRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), Sort.unsorted());',
     );
     expect(impl).toContain("import com.loom.crmapi.crm.domain.CustomerCriteria;");
   });
@@ -97,7 +97,7 @@ describe("java generator — paged Repo.run (offset/limit overloads)", () => {
   it("reified paged run rides findAll(spec, OffsetLimitPageRequest).getContent()", async () => {
     const impl = javaFile(await files(), `${ROOT}/features/customers/CustomerRepositoryImpl.java`)!;
     expect(impl).toContain(
-      'var result = jpa.findAll(CustomerCriteria.InRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), new OffsetLimitPageRequest(offset, limit, Sort.unsorted())).getContent();',
+      'var result = jpa.findAll(CustomerCriteria.inRegion(rgn).and((root, query, cb) -> { query.orderBy(java.util.List.of(cb.asc(((org.hibernate.query.criteria.HibernateCriteriaBuilder) cb).collate(root.get("name").as(String.class), "ucs_basic")), cb.asc(root.get("id")))); return null; }), new OffsetLimitPageRequest(offset, limit, Sort.unsorted())).getContent();',
     );
     expect(impl).toContain("import com.loom.crmapi.platform.persistence.OffsetLimitPageRequest;");
   });
@@ -108,11 +108,11 @@ describe("java generator — workflow Repo.run + for loop", () => {
     const wf = javaFile(await files(), `${ROOT}/application/workflows/CrmWorkflows.java`)!;
     // M-T4.3 item 6: collected, then published once the saves ran — inside the
     // service's @Transactional, so the AFTER_COMMIT reactors see it post-commit.
-    expect(wf).toContain("__events.add(new RegionDeactivated(rgn, Instant.now()));");
+    expect(wf).toContain("events.add(new RegionDeactivated(rgn, Instant.now()));");
     expect(wf).toContain(
-      '                CatalogLog.event("event_dispatched", "info", "event_type", __ev.getClass().getSimpleName());\n                eventPublisher.publishEvent(__ev);',
+      '                StructuredLog.event("event_dispatched", "info", "event_type", event.getClass().getSimpleName());\n                eventPublisher.publishEvent(event);',
     );
-    expect(wf).toContain("import com.loom.crmapi.platform.config.CatalogLog;");
+    expect(wf).toContain("import com.loom.crmapi.platform.config.StructuredLog;");
     expect(wf).toContain("import com.loom.crmapi.crm.domain.RegionDeactivated;");
   });
 });

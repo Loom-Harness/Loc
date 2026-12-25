@@ -17,7 +17,7 @@ system ProjectionSys {
     context Orders has handlers {
       enum BoardStatus { Placed Shipped }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -73,13 +73,13 @@ system ProjectionSys {
   // (row allocated on the first event, mutated on the second) on every backend
   // the behavioural tier boots, not just that the emitters compile.
   test e2e "fold the order lifecycle into the OrderBoard read model" against d {
-    let ord = api.orders.create({ customerId: "c-1", status: "Draft" })
-    api.orders.place(ord)
-    let placed = api.orderBoard.byKey(ord)
-    expect(placed.status).toBe("Placed")
-    api.orders.ship(ord)
-    let shipped = api.orderBoard.byKey(ord)
-    expect(shipped.status).toBe("Shipped")
+    let ord = OrdersApi.createOrder(customerId: "c-1", status: "Draft")
+    OrdersApi.placeOrder(id: ord.id)
+    let placed = OrdersApi.getOrderBoard(key: ord.id)
+    expect(placed.status).toBe(Placed)
+    OrdersApi.shipOrder(id: ord.id)
+    let shipped = OrdersApi.getOrderBoard(key: ord.id)
+    expect(shipped.status).toBe(Shipped)
 
     // The canonical `update` writes the AGGREGATE's own `status` column and
     // emits NOTHING — so the read model must NOT move.  That is the fold's
@@ -87,23 +87,23 @@ system ProjectionSys {
     // rows.  A backend that folded on save instead of on emit would rewrite
     // `OrderBoard` here (and, since "Draft" is not a `BoardStatus`, most likely
     // 500 on the enum).
-    api.orders.update(ord, { customerId: "c-2", status: "Draft" })
-    let updated = api.orders.getById(ord)
+    OrdersApi.updateOrder(id: ord.id, customerId: "c-2", status: "Draft")
+    let updated = OrdersApi.getOrderById(id: ord.id)
     expect(updated.customerId).toBe("c-2")
     expect(updated.status).toBe("Draft")
-    let board = api.orderBoard.byKey(ord)
-    expect(board.status).toBe("Shipped")
+    let board = OrdersApi.getOrderBoard(key: ord.id)
+    expect(board.status).toBe(Shipped)
     // The LIST read beside the by-key one (PROMOTED from the per-backend
     // `*-projection.test.ts` string copies, M-T9.42, which pinned both routes
     // under /api/projections as emitted text): one folded row, the same state.
-    let boards = api.orderBoard.list()
-    expect(boards.count()).toBe(1)
-    expect(boards.first().status).toBe("Shipped")
+    let boards = OrdersApi.listOrderBoard()
+    expect(boards.items.count()).toBe(1)
+    expect(boards.items.first().status).toBe(Shipped)
 
     // The aggregate's own LIST route, beside the projection read.  Two
     // collections over the same lifecycle — one derived, one folded — and the
     // contrast is the point: `orders` is the row, `order_board` is the fold.
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
@@ -112,12 +112,12 @@ system ProjectionSys {
     // delete — the same "the projection tracks events, not rows" contract the
     // update above states, now from the destructive side.  A backend that
     // cascaded the fold row (or folded on delete) loses it here.
-    api.orders.destroy(ord)
-    expect(api.orders.getById(ord)).toThrow(404)
-    let empty = api.orders.all()
+    OrdersApi.destroyOrder(id: ord.id)
+    expect(OrdersApi.getOrderById(id: ord.id)).toThrow(404)
+    let empty = OrdersApi.listOrders()
     expect(empty.items.length).toBe(0)
-    let boardAfter = api.orderBoard.byKey(ord)
-    expect(boardAfter.status).toBe("Shipped")
+    let boardAfter = OrdersApi.getOrderBoard(key: ord.id)
+    expect(boardAfter.status).toBe(Shipped)
   }
 }
 

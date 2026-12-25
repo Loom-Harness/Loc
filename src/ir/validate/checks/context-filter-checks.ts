@@ -7,9 +7,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
+import { factsFor } from "../../../platform/metadata.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   SystemIR,
   WorkflowStmtIR,
@@ -53,7 +55,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // containments (the overwhelmingly common case) are fully supported via
 // unidirectional @OneToMany.
 
-export function validateContextFilterSupport(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
 
@@ -112,7 +114,7 @@ export function validateContextFilterSupport(sys: SystemIR, diags: LoomDiagnosti
 //   loom.filter-bypass-unknown-capability — `ignoring X` where the target
 //       aggregate does NOT implement capability X (X ∉ agg.capabilities).
 //   loom.filter-bypass-no-filter — X is implemented but contributes NO filter
-//       (X ∉ agg.contextFilterOrigins), e.g. `ignoring auditable` (stamps-only).
+//       (X ∉ agg.contextFilterOrigins), e.g. `ignoring timestamped` (stamps-only).
 //       `ignoring *` is a harmless no-op when the aggregate has zero capability
 //       filters (only an EXPLICIT named cap errors) — bypassing "all of nothing"
 //       is intent-neutral, whereas naming a specific cap that contributes no
@@ -337,6 +339,23 @@ function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): 
   return dropped;
 }
 
+/** The frozen backends that host context `name`. */
+function frozenHosts(sys: SystemIR, name: string): string[] {
+  return sys.deployables
+    .filter((d) => d.contextNames.includes(name) && factsFor(d.platform)?.frozen === true)
+    .map((d) => d.name);
+}
+
+/** What still narrows a read whose `ignoring` drops the tenant floor. */
+function whatStays(agg: AggregateIR | undefined, frozen: readonly string[]): string {
+  if (!agg?.rowScopeSplit?.read)
+    return "A 'deny' and the aggregate's own 'filter's still apply, and nothing else narrows it.";
+  const rules = `The 'allow … on ${agg.name}' rules, a 'deny' and the aggregate's own 'filter's still apply`;
+  return frozen.length === 0
+    ? `${rules}.`
+    : `${rules}, except on ${frozen.map((d) => `'${d}'`).join(", ")}: its frozen backend drops the 'allow' rules too.`;
+}
+
 /** Warn on every read whose `ignoring` clause drops a tenancy filter —
  *  model-level, so it is independent of both the hosting deployable and the
  *  `auth { enforcement: }` mode (see the header above).  Walking contexts
@@ -344,7 +363,6 @@ function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): 
  *  where the support gate above deliberately reports per hosting deployable. */
 export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (!sys.tenancy) return;
-  const claim = sys.tenancy.claimField;
   const contexts = sys.subdomains.flatMap((m) => m.contexts);
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
@@ -361,7 +379,7 @@ export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic
             aggName: read.aggName,
             dropped: dropped.join(" and "),
             clause: read.bypassAll ? "*" : TENANT_OWNED_CAPABILITY,
-            claim,
+            stays: whatStays(agg, frozenHosts(sys, aggCtxName)),
           }),
           source: `${sys.name}/${ctx.name}`,
           origin: ctx.origin,

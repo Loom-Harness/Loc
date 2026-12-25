@@ -23,11 +23,14 @@ import {
 import { type Entry, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
-  EnrichedSystemIR,
+  EnrichedDeclaredSystemIR,
   SystemIR,
 } from "../ir/types/loom-ir.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { emissionSink } from "../util/emission-sink.js";
+import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { contextForEmission, systemForEmission } from "./deployable-view.js";
 import { renderSystemOpenApi } from "./openapi.js";
@@ -97,7 +100,14 @@ function deployableBriefs(
 /** The briefs of every backend deployable of `sys` that has a reference
  *  document (`documents`, keyed by service slug; rendered here when absent). */
 export function systemBriefs(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
+  documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
+): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
+  return inLanguageOf(sys, () => systemBriefsIn(sys, documents));
+}
+
+function systemBriefsIn(
+  sys: EnrichedDeclaredSystemIR,
   documents: ReadonlyMap<string, string> = renderSystemOpenApi(sys),
 ): { deployable: DeployableIR; slug: string; briefs: Brief[] }[] {
   const out: { deployable: DeployableIR; slug: string; briefs: Brief[] }[] = [];
@@ -106,12 +116,13 @@ export function systemBriefs(
     const text = documents.get(slug);
     if (text === undefined) continue;
     const want = new Set(d.contextNames);
-    const contexts = sys.subdomains
+    const view = deployableView(sys, d);
+    const contexts = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
-      .map((c) => contextForEmission(c, d, sys.apis));
+      .map((c) => contextForEmission(c, d, view.apis));
     const briefs = deployableBriefs(
-      systemForEmission(sys, d),
+      systemForEmission(view, d),
       d,
       contexts,
       JSON.parse(text) as OpenApiDoc,
@@ -123,7 +134,14 @@ export function systemBriefs(
 
 /** {@link systemBriefs} as output paths, with an index per deployable. */
 export function renderSystemBriefs(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
+  documents: ReadonlyMap<string, string>,
+): Map<string, string> {
+  return inLanguageOf(sys, () => renderSystemBriefsIn(sys, documents));
+}
+
+function renderSystemBriefsIn(
+  sys: EnrichedDeclaredSystemIR,
   documents: ReadonlyMap<string, string>,
 ): Map<string, string> {
   const out = emissionSink("system/briefs");
@@ -151,7 +169,7 @@ function unitName(e: Entry): string {
   }
 }
 
-function renderIndex(sys: SystemIR, d: DeployableIR, briefs: readonly Brief[]): string {
+function renderIndex(sys: DeclaredSystemIR, d: DeployableIR, briefs: readonly Brief[]): string {
   return [
     `# Briefs — ${sys.name} / ${d.name}`,
     "",
@@ -246,9 +264,9 @@ function whoMayCall(sys: SystemIR, e: Entry, r: EntryRules): string[] {
       );
     }
   }
-  if (r.orgContext) {
+  if (r.tenantContext) {
     out.push(
-      "- The request may carry `x-org-context: <org id>` to operate in another org the caller can read in the registry; any other value is refused 403.",
+      "- The request may carry `x-tenant-context: <org id>` to operate in another tenant the caller can read in the registry; any other value is refused 403.",
     );
   }
   for (const g of r.gates.filter((x) => !x.folds)) out.push(`- ${gateLine(g)}`);
@@ -423,7 +441,8 @@ function statusMeanings(e: Entry, r: EntryRules): Map<number, string> {
     out.set(status, prev ? `${prev}; ${text} (\`${c}\`)` : `${text} (\`${c}\`)`);
   };
   if (e.principal === "caller") add("unauthenticated", "not signed in");
-  if (r.gates.some((g) => !g.folds) || r.orgContext) add("forbidden", "a gate refused the caller");
+  if (r.gates.some((g) => !g.folds) || r.tenantContext)
+    add("forbidden", "a gate refused the caller");
   if (e.ladder.some((x) => x.step === "load"))
     add("not-found", "no such row in the caller's scope");
   if (r.concurrency.ifMatch) {

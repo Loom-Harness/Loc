@@ -1,25 +1,30 @@
-import { AstUtils, type CstNode, type LangiumDocuments, type MaybePromise } from "langium";
+import {
+  type AstNode,
+  AstUtils,
+  type CstNode,
+  type LangiumDocuments,
+  type MaybePromise,
+} from "langium";
 import { DefaultDefinitionProvider, type LangiumServices } from "langium/lsp";
 import { type DefinitionParams, LocationLink } from "vscode-languageserver";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import {
   isCapability,
-  isImplementsDecl,
   isMacroCall,
   isMemberSuffix,
   isPostfixChain,
   type Model,
 } from "../generated/ast.js";
 import { envForNode, stepIntoNode, suffixType, typeOf } from "../type-system.js";
+import { plainDeclarationAt, USE_SITE_TYPES } from "./name-refs.js";
 
-/** The capability name a CST token names — the `is <name>` header item or a
- *  capability application a macro emitted — or undefined.  Capability refs
+/** The capability name a CST token names — the `is <name>` header item — or
+ *  undefined.  Capability refs
  *  resolve by name through the expander inventory, not a Langium cross-reference,
  *  so go-to-definition needs this explicit bridge. */
 function capabilityNameAt(cst: CstNode): string | undefined {
   const ast = cst.astNode;
   if (ast && isMacroCall(ast) && cst.text === ast.name) return ast.name;
-  if (ast && isImplementsDecl(ast) && ast.cap && cst.text === ast.cap) return ast.cap;
   return undefined;
 }
 
@@ -57,11 +62,24 @@ export class DddDefinitionProvider extends DefaultDefinitionProvider {
     const cap = this.capabilityNav(sourceCstNode);
     if (cap.handled) return cap.link ? [cap.link] : undefined;
 
-    // 2. If the default can resolve via cross-reference, prefer that.
-    const fromDefault = super.collectLocationLinks(sourceCstNode, params);
+    // 2. A plain-name use (`Order.create(…)`, a macro argument).  The default
+    //    treats the token as the declaration of its own name and links it to
+    //    itself, so it is not asked about one.
+    const declaration = plainDeclarationAt(sourceCstNode);
+    if (declaration) {
+      const link = this.linkTo(declaration, sourceCstNode);
+      return link ? [link] : undefined;
+    }
+
+    // 3. If the default can resolve via cross-reference, prefer that.
+    const declared = this.references.findDeclarations(sourceCstNode)[0];
+    const fromDefault =
+      declared && USE_SITE_TYPES.has(declared.$type)
+        ? undefined
+        : super.collectLocationLinks(sourceCstNode, params);
     if (fromDefault) return fromDefault;
 
-    // 3. Member-access fallback — tokens whose AST parent is a `MemberAccess`.
+    // 4. Member-access fallback — tokens whose AST parent is a `MemberAccess`.
     const link = this.memberAccessLink(sourceCstNode);
     return link ? [link] : undefined;
   }
@@ -93,7 +111,7 @@ export class DddDefinitionProvider extends DefaultDefinitionProvider {
         };
       }
     }
-    // A built-in capability (auditable / softDeletable / …) — a real capability
+    // A built-in capability (timestamped / softDeletable / …) — a real capability
     // reference, but programmatic, so there is nowhere to navigate.
     if (builtinCapabilities().has(name)) return { handled: true };
     return { handled: false };
@@ -118,8 +136,10 @@ export class DddDefinitionProvider extends DefaultDefinitionProvider {
       receiverType = suffixType(chain.suffixes[i]!);
     }
     const targetNode = stepIntoNode(receiverType, ast.member);
-    if (!targetNode) return undefined;
+    return targetNode ? this.linkTo(targetNode, sourceCstNode) : undefined;
+  }
 
+  private linkTo(targetNode: AstNode, sourceCstNode: CstNode): LocationLink | undefined {
     const targetCst = targetNode.$cstNode;
     if (!targetCst) return undefined;
 

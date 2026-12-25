@@ -33,5 +33,17 @@
       "route:GET /api/workflows/fulfilment/instances": "autoFindAll",
       "route:GET /api/workflows/fulfilment/instances/{id}": "getById"
     }
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#7118",
+        "expect": "fail",
+        "tests": {
+          "a failing send parks the reaction": "expected 0 to be greater than 0"
+        },
+        "reason": "a listener is not durable by default on `persistence: mikroorm`, so a failed send leaves no delivery row to park"
+      }
+    }
   }
 }

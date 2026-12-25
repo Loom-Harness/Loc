@@ -1,8 +1,8 @@
-// `loom.tenancy-orgless-gate` (`src/ir/validate/checks/orgless-gate-checks.ts`):
-// a gate on shared data may not read the caller's role in an
-// org or the operating org; permissions are fine, and the registry is exempt.
-// The runtime half (a permission gate on shared data admits any org's holder)
-// is the `orgless-gate` corpus fixture.
+// `loom.tenancy-tenantless-gate` (`src/ir/validate/checks/tenant-less-gate-checks.ts`):
+// a gate on shared data may not read the caller's role in a
+// tenant or the operating tenant; permissions are fine, and the registry is exempt.
+// The runtime half (a permission gate on shared data admits any tenant's holder)
+// is the `tenant-less-gate` corpus fixture.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -37,11 +37,11 @@ system S {
 async function fired(src: string): Promise<string[]> {
   const { model } = await parseString(src, { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
-    .filter((d) => d.code === "loom.tenancy-orgless-gate")
+    .filter((d) => d.code === "loom.tenancy-tenantless-gate")
     .map((d) => d.message);
 }
 
-describe("loom.tenancy-orgless-gate", () => {
+describe("loom.tenancy-tenantless-gate", () => {
   it("admits a permission gate on shared data, and the registry's role gate", async () => {
     expect(
       await fired(
@@ -68,16 +68,16 @@ describe("loom.tenancy-orgless-gate", () => {
     expect(msgs).toHaveLength(1);
   });
 
-  it("refuses the operating org", async () => {
+  it("refuses the operating tenant", async () => {
     const msgs = await fired(
-      sys('operation retire() requires organizationContext.org != null { code := "x" }', ""),
+      sys('operation retire() requires currentTenant != null { code := "x" }', ""),
     );
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("'organizationContext.org'");
+    expect(msgs[0]).toContain("'currentTenant'");
   });
 });
 
-describe("loom.tenancy-orgless-gate — workflow instances", () => {
+describe("loom.tenancy-tenantless-gate — workflow instances", () => {
   const wf = (event: string) =>
     sys("operation reprice() { emit PlanRepriced { plan: id } }", "").replace(
       "      policy {",
@@ -102,7 +102,7 @@ describe("loom.tenancy-orgless-gate — workflow instances", () => {
   });
 });
 
-describe("loom.tenancy-orgless-gate — dead letters", () => {
+describe("loom.tenancy-tenantless-gate — dead letters", () => {
   const SRC = fs
     .readFileSync(path.resolve(__dirname, "../behavioral/dead-letters.ddd"), "utf8")
     .replace(
@@ -126,13 +126,13 @@ describe("loom.tenancy-orgless-gate — dead letters", () => {
     expect(msgs[0]).toContain("gates the dead letters");
   });
 
-  it("admits it when every parked delivery has an org", async () => {
+  it("admits it when every parked delivery has a tenant", async () => {
     expect(await fired(SRC)).toEqual([]);
   });
 });
 
-// A registry create founds an org: no org exists yet to operate in, and where a
-// membership aggregate makes the role the caller's role in an org, none exists
+// A registry create founds a tenant: no tenant exists yet to operate in, and where a
+// membership aggregate makes the role the caller's role in a tenant, none exists
 // to hold a role in.  A `write <Registry>` rule gates the create too.
 const registry = (membership: string, createGate: string) => `
 system S {
@@ -157,11 +157,11 @@ system S {
 const MEMBERSHIP = `policy Readers(): bool = currentUser.email != null
       aggregate Member is tenantOwned { }`;
 
-describe("loom.tenancy-orgless-gate — the registry create", () => {
-  it("refuses the role where membership makes it a role in an org", async () => {
+describe("loom.tenancy-tenantless-gate — the registry create", () => {
+  it("refuses the role where membership makes it a role in a tenant", async () => {
     const msgs = await fired(registry(MEMBERSHIP, 'currentUser.role == "admin"'));
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("'Org.create' founds a new org");
+    expect(msgs[0]).toContain("'Org.create' founds a new tenant");
     expect(msgs[0]).toContain("'currentUser.role'");
   });
 
@@ -175,9 +175,9 @@ describe("loom.tenancy-orgless-gate — the registry create", () => {
     ).toEqual([]);
   });
 
-  it("refuses the operating org, with or without membership", async () => {
-    const msgs = await fired(registry("", "organizationContext.org != null"));
+  it("refuses the operating tenant, with or without membership", async () => {
+    const msgs = await fired(registry("", "currentTenant != null"));
     expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("'organizationContext.org'");
+    expect(msgs[0]).toContain("'currentTenant'");
   });
 });

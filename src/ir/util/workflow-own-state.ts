@@ -77,7 +77,12 @@ export function facadeCreate(wf: WorkflowIR): CreateIR | undefined {
  * `loom.workflow-create-correlation-unsupplied`.
  */
 export function commandCreateCorrelationParam(wf: WorkflowIR): ParamIR | undefined {
-  if (wf.eventSourced) return undefined;
+  return wf.eventSourced ? undefined : commandCreateKeyParam(wf);
+}
+
+/** The create param that names the instance a command start addresses, for a
+ *  state row and an event-sourced stream alike. */
+export function commandCreateKeyParam(wf: WorkflowIR): ParamIR | undefined {
   const corr = wf.correlationField;
   if (!corr) return undefined;
   if (!emitsCommandRoute(wf)) return undefined;

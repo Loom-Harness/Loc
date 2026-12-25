@@ -12,7 +12,7 @@ system OpGuard {
   subdomain Sales {
     permissions { manageOrders }
     context Selling has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customer: string
         status: string = "open"
         invariant customer.length > 0

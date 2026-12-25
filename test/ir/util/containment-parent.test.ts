@@ -10,7 +10,7 @@ const SRC = `
 system S {
   subdomain D {
     context C {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains shipment: Shipment        // root-level single
         contains lines: Line[]             // root-level collection

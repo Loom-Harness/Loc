@@ -45,37 +45,37 @@ describe("expected-failure entry result — node", () => {
     const wf = await fileEnding("node", "host/workflows.ts");
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
-    expect(pay).toContain('if (workflowResult.type === "PaymentDeclined") throw __rollback;');
+    expect(pay).toMatch(/type: "PaymentDeclined" \};\n\s+throw rollback;/);
     expect(pay).toContain(
-      'if (!(workflowResult.type === "PaymentDeclined")) await __deferred.flush();',
+      'if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();',
     );
-    const answer = pay.indexOf("status: 409");
+    const answer = pay.indexOf("return answerProblem(c, 409,");
     const dispatch = pay.indexOf("for (const ev of workflowEvents)");
     expect(answer).toBeGreaterThan(0);
     expect(dispatch).toBeGreaterThan(answer);
-    expect(pay).toContain('workflowResult = { type: "Receipt", ...');
+    expect(pay).toMatch(/workflowResult = \{ \.\.\..*, type: "Receipt" \};/);
   });
 
   it("answers the correlated workflow's instance state for `return this`", async () => {
     const wf = await fileEnding("node", "host/workflows.ts");
-    const hold = section(wf, 'path: "/hold"', "app.openapi(");
-    expect(hold).toMatch(/type: "Hold", \.\.\.\(/);
+    const hold = section(wf, 'path: "/hold"', "serve(app,");
+    expect(hold).toContain('return answer(c, wireArm("Hold", holdInstanceWire(');
   });
 
-  it("a commandHandler answers the aggregate arm through toWire", async () => {
+  it("a commandHandler answers the aggregate arm through its serializer", async () => {
     const routes = await fileEnding("node", "/bank-api/routes.ts");
-    expect(routes).toContain('handlerResult = { type: "Account", ...(accounts.toWire(');
-    expect(routes).toContain("throw __rollback;");
+    expect(routes).toContain('return wireArm("Account", accountWire(');
+    expect(routes).toContain("throw rollback;");
   });
 });
 
 describe("expected-failure entry result — Python", () => {
   it("answers the error at 409 (the 4xx rolls the request back) before dispatching", async () => {
-    const r = await fileEnding("python", "app/http/workflows_routes.py");
+    const r = await fileEnding("python", "app/http/workflow_routes.py");
     const pay = section(r, "async def pay_workflow(", "async def ");
     const answer = pay.indexOf("status_code=409");
     expect(answer).toBeGreaterThan(0);
-    expect(pay.indexOf("await dispatcher.dispatch(ev)")).toBeGreaterThan(answer);
+    expect(pay.indexOf("await dispatcher.dispatch(event)")).toBeGreaterThan(answer);
   });
 });
 
@@ -84,10 +84,13 @@ describe("expected-failure entry result — node on MikroORM", () => {
   // `transactional`; drizzle's `transaction` does not exist on it.
   it("runs a routed handler's command in the EntityManager's transaction", async () => {
     const all = await generateSystemFiles(
-      readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8").replace(
-        "__PLATFORM__",
-        platformSource("node { persistence: mikroorm }"),
-      ),
+      // MikroORM renders no observer, so the fixture runs here without its
+      // change trail.
+      readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8")
+        .replace("is changeAudited, ", "is ")
+        // The fixture's own tests read the trail, so they stay behind.
+        .replace(/\n {2}test e2e[\s\S]*\n}\s*$/, "\n}\n")
+        .replace("__PLATFORM__", platformSource("node { persistence: mikroorm }")),
     );
     const key = [...all.keys()].find(
       (k) => /\/[\w-]+\/routes\.ts$/.test(k) && all.get(k)!.includes("handlerResult"),

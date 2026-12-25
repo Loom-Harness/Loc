@@ -8,7 +8,7 @@
 
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { sameExpr } from "./policy-read-gates.js";
+import { sameExpr, serviceReadAggregates } from "./policy-read-gates.js";
 
 export function applyBaseReadGates<C extends BoundedContextIR>(ctx: C): C {
   const gatesOf = (base: string): WorkflowStmtIR[] => {
@@ -29,13 +29,19 @@ export function applyBaseReadGates<C extends BoundedContextIR>(ctx: C): C {
     return out;
   };
   const abstract = new Set(ctx.aggregates.filter((a) => a.isAbstract).map((a) => a.name));
-  const gated = <H extends { statements: WorkflowStmtIR[] }>(h: H): H => {
+  const gated = <H extends { statements: WorkflowStmtIR[]; returnValue?: ExprIR }>(h: H): H => {
     const read = new Set<string>();
     for (const top of h.statements)
       walkWorkflowStmtsDeep(top, (s) => {
         if ((s.kind === "repo-let" || s.kind === "repo-run") && abstract.has(s.aggName))
           read.add(s.aggName);
       });
+    for (const name of serviceReadAggregates(
+      h.statements,
+      [h.returnValue],
+      ctx.domainServices ?? [],
+    ))
+      if (abstract.has(name)) read.add(name);
     const gates = [...read]
       .flatMap(gatesOf)
       .filter(

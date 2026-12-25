@@ -1,4 +1,0 @@
-{
-  "test/ir/unresolved-type-backstop.test.ts#3a2e7d8802 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/ir/unresolved-type-backstop.test.ts#3a2e7d8802 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

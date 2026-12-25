@@ -6,12 +6,12 @@
 //
 //   - Base   — the restrictions every reader applies whoever asks: capability
 //              filters (`softDeletable`) and author `filter`s.
-//   - Floor  — the tenant boundary: `tenantOwned`'s operating-org floor, or the
+//   - Floor  — the tenant boundary: `tenantOwned`'s operating-tenant floor, or the
 //              registry's own-row self-scope.
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`
 //              the floor's rows the caller created, `crossTenant` every
-//              org's registry row (the registry rung `allow on <Registry>
+//              tenant's registry row (the registry rung `allow on <Registry>
 //              when …`: its arm stands without the floor), and
 //              a level rule's `where` narrows its arm to the rows the predicate
 //              admits.  With no level rule but rungs the reach is `local`; once
@@ -64,13 +64,30 @@ import { walkExprDeep } from "./walk.js";
  *  then spells `allow local on X` for everyone else. */
 const RUNG_KEEPS_LOCAL_FALLBACK = true;
 
-/** The creator column `own` compares — `auditable`'s `createdBy`. */
+/** The creator column `own` compares — `attributed`'s `createdBy`. */
 export const OWN_CREATOR_FIELD = "createdBy";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };
 const USER_SHAPE: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
 const TRUE: ExprIR = { kind: "literal", lit: "bool", value: "true" };
 const FALSE: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+/** `currentUser.isSystem == true`: a principal term, so every query renderer
+ *  decides it once per request. */
+const SYSTEM_PRINCIPAL: ExprIR = {
+  kind: "binary",
+  op: "==",
+  left: {
+    kind: "member",
+    receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: USER_SHAPE },
+    member: PRINCIPAL_IS_SYSTEM,
+    receiverType: USER_SHAPE,
+    memberType: BOOL,
+  },
+  right: TRUE,
+  leftType: BOOL,
+  rightType: BOOL,
+  resultType: BOOL,
+};
 
 export type RowAccess = "read" | "write";
 
@@ -100,7 +117,8 @@ export interface RowScope {
   access: RowAccess;
   /** Base, in `contextFilters` order (root-most ancestor first). */
   base: readonly ExprIR[];
-  /** The tenant boundary, or undefined for an aggregate outside tenancy. */
+  /** The tenant boundary.  An aggregate outside tenancy has none: its floor is
+   *  every row (`true`) where a level rule names it, and undefined otherwise. */
   floor?: ExprIR;
   /** Where the floor came from: `tenantOwned`, or the registry self-scope. */
   floorOrigin?: string;
@@ -147,13 +165,25 @@ export function rowScope(
   idType: TypeIR,
 ): RowScope {
   const slot = tenancySlot(agg);
-  const readFloor = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const shapes = policyShapes(agg);
+  const untenanted =
+    slot === undefined &&
+    shapes &&
+    [...policy.policyReadLevels, ...policy.policyWriteLevels].some((l) => l.aggregate === agg.name);
+  const readFloor =
+    slot !== undefined
+      ? (agg.tenancyFloor ?? agg.contextFilters[slot])
+      : untenanted
+        ? TRUE
+        : undefined;
   const floor =
     readFloor !== undefined && access === "write"
       ? withoutRegistryMemberRead(readFloor)
       : readFloor;
-  const base = agg.contextFilters.filter((f, i) => i !== slot && !isDenyFilter(f));
-  const shaped = floor !== undefined && policyShapes(agg);
+  const base = agg.contextFilters.filter(
+    (f, i) => i !== slot && i !== agg.reachSlot && !isDenyFilter(f),
+  );
+  const shaped = floor !== undefined && shapes;
   const levels = shaped
     ? (access === "read" ? policy.policyReadLevels : policy.policyWriteLevels).filter(
         (l) => l.aggregate === agg.name,
@@ -265,6 +295,23 @@ export function rowScopeParts(
   };
 }
 
+/** `scope` as a live backend applies it: its floor and its reach, each a
+ *  conjunct, with the system principal in the reach (its reach is everything;
+ *  its tenant lives only in the floor).  Undefined when no level rule narrows
+ *  the reach: the composite then is the floor and the rows the law admits
+ *  outside it, which `ignoring tenantOwned` drops whole. */
+export function splitRowScope(scope: RowScope): { floor: ExprIR; reach: ExprIR } | undefined {
+  const parts = rowScopeParts(scope);
+  if (parts?.reach === undefined) return undefined;
+  return { floor: parts.floor, reach: anyOf([SYSTEM_PRINCIPAL, parts.reach]) };
+}
+
+/** Both halves of a split scope as one predicate: a write's guard, which no
+ *  `ignoring` touches. */
+export function joinRowScope(split: { floor: ExprIR; reach: ExprIR }): ExprIR {
+  return allOf([split.floor, split.reach]);
+}
+
 /** The caller's reach on its own (no floor), or undefined when some arm
  *  admits every row the floor holds. */
 function reachTerm(arms: readonly ReachArm[], ownCreator: ExprIR | undefined): ExprIR | undefined {
@@ -310,6 +357,44 @@ export function authzTruth(e: ExprIR, polarity: AuthzPolarity): ExprIR {
   return polarity === "admit" ? truth(e, true) : notExpr(truth(e, false));
 }
 
+/** Which claims a system's callers can lack, and what tells that one is there. */
+export interface ClaimReading {
+  mayLack(claim: string): boolean;
+  /** Holds exactly where the caller has the claim. */
+  present(claim: ExprIR): ExprIR;
+}
+
+/** The claims each local bound in scope was computed from. */
+export type ClaimLocals = ReadonlyMap<string, readonly ClaimRead[]>;
+
+/** `authzTruth(e, "admit")` for a caller of a system whose claims read as
+ *  `reading` says: `e` rewritten so that it holds only where it is definitely
+ *  true.  A test no absent claim can make true (`desk == "north"`) stays as
+ *  written, and `e` itself is returned when every test in it is one. */
+export function admitsOnlyOnTrue(
+  e: ExprIR,
+  reading: ClaimReading,
+  locals: ClaimLocals = new Map(),
+): ExprIR {
+  const guards = { count: 0 };
+  const out = known(e, true, { reading, locals, held: new Set(), guards });
+  return guards.count === 0 ? e : out;
+}
+
+/** The claims a caller can lack that `e` reads, itself or through a local. */
+export function absentableClaims(
+  e: ExprIR,
+  reading: ClaimReading,
+  locals: ClaimLocals,
+): readonly ClaimRead[] {
+  const out = new Map<string, ClaimRead>();
+  walkExprDeep(e, (n) => {
+    const read = isClaim(n) ? [n] : n.kind === "ref" ? (locals.get(n.name) ?? []) : [];
+    for (const c of read) if (reading.mayLack(c.member)) out.set(c.member, c);
+  });
+  return [...out.values()];
+}
+
 /** True when a gate admits the system principal: every claim it reads is
  *  absent and `currentUser.isSystem` is true, so the gate holds only where it
  *  admits through `isSystem` (the system principal fails closed). */
@@ -351,6 +436,91 @@ export function gateForAnyPrincipal(gate: ExprIR): ExprIR {
   return { kind: "ternary", cond: isSystem, then: sys, otherwise: request };
 }
 
+interface Known {
+  readonly reading: ClaimReading;
+  readonly locals: ClaimLocals;
+  /** Claims a conjunct beside this term already shows to be there. */
+  readonly held: ReadonlySet<string>;
+  readonly guards: { count: number };
+}
+
+/** `truth` for `admitsOnlyOnTrue`: definitely true (`want`) or definitely
+ *  false (`!want`), through every form a condition can take. */
+function known(e: ExprIR, want: boolean, k: Known): ExprIR {
+  const { reading, locals } = k;
+  if (absentableClaims(e, reading, locals).length === 0) return want ? e : negate(e);
+  if (e.kind === "paren") return known(e.inner, want, k);
+  if (e.kind === "unary" && e.op === "!") return known(e.operand, !want, k);
+  if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
+    if ((e.op === "&&") !== want) return anyOf([known(e.left, want, k), known(e.right, want, k)]);
+    const beside = (other: ExprIR): Known => ({
+      ...k,
+      held: new Set([...k.held, ...shownPresent(want ? other : negate(other))]),
+    });
+    return allOf([known(e.left, want, beside(e.right)), known(e.right, want, beside(e.left))]);
+  }
+  if (e.kind === "ternary") {
+    const arm = (cond: boolean, value: ExprIR): ExprIR =>
+      allOf([known(e.cond, cond, k), known(value, want, k)]);
+    return anyOf([arm(true, e.then), arm(false, e.otherwise)]);
+  }
+  if (e.kind === "match" && e.subject === undefined && e.otherwise !== undefined) {
+    // The first arm whose condition holds answers: the earlier ones are false.
+    const before: ExprIR[] = [];
+    const arms = e.arms.map((a) => {
+      const term = allOf([...before, known(a.cond, true, k), known(a.value, want, k)]);
+      before.push(known(a.cond, false, k));
+      return term;
+    });
+    return anyOf([...arms, allOf([...before, known(e.otherwise, want, k)])]);
+  }
+  if (e.kind === "exists") {
+    // A row exists when one is definitely a match, and none does when no row
+    // could be one.
+    const where = want ? known(e.where, true, k) : notExpr(known(e.where, false, k));
+    const quantified: ExprIR = { ...e, where };
+    return want ? quantified : notExpr(quantified);
+  }
+  const atom = want ? e : negate(e);
+  if (asksAboutAbsence(atom) || failsWhenAbsent(atom, k)) return atom;
+  const missing = absentableClaims(e, reading, locals).filter((c) => !k.held.has(c.member));
+  if (missing.length === 0) return atom;
+  k.guards.count++;
+  return allOf([...missing.map((c) => reading.present(c)), atom]);
+}
+
+/** `<claim> == <value that is never null>`: false for a caller without it. */
+function failsWhenAbsent(e: ExprIR, k: Known): boolean {
+  if (e.kind !== "binary" || e.op !== "==") return false;
+  const isLackable = (x: ExprIR): boolean =>
+    x.kind === "paren" ? isLackable(x.inner) : isClaim(x) && k.reading.mayLack(x.member);
+  const never = (x: ExprIR, t: TypeIR | undefined): boolean =>
+    x.kind === "paren"
+      ? never(x.inner, t)
+      : x.kind === "literal"
+        ? x.lit !== "null"
+        : t !== undefined &&
+          t.kind !== "optional" &&
+          absentableClaims(x, k.reading, k.locals).length === 0;
+  return (
+    (isLackable(e.left) && never(e.right, e.rightType)) ||
+    (isLackable(e.right) && never(e.left, e.leftType))
+  );
+}
+
+/** The claims that are there wherever `e` is true, read off its conjuncts. */
+function shownPresent(e: ExprIR): string[] {
+  if (e.kind === "paren") return shownPresent(e.inner);
+  if (e.kind !== "binary") return [];
+  if (e.op === "&&") return [...shownPresent(e.left), ...shownPresent(e.right)];
+  const sides = [e.left, e.right];
+  const claim = sides.find(isClaim);
+  const other = sides.find((s) => s !== claim);
+  if (claim === undefined || other?.kind !== "literal") return [];
+  const isNull = other.lit === "null";
+  return (e.op === "!=" && isNull) || (e.op === "==" && !isNull) ? [claim.member] : [];
+}
+
 /** Definitely-true (`want`) or definitely-false (`!want`) as a two-valued
  *  predicate. */
 function truth(e: ExprIR, want: boolean): ExprIR {
@@ -367,8 +537,11 @@ function truth(e: ExprIR, want: boolean): ExprIR {
   return allOf([...claims.map((c) => present(c)), atom]);
 }
 
-/** Is `n` a claim read — `currentUser.<claim>`, built-ins excluded? */
-function isClaim(n: ExprIR): n is Extract<ExprIR, { kind: "member" }> {
+/** A claim read — `currentUser.<claim>`. */
+export type ClaimRead = Extract<ExprIR, { kind: "member" }>;
+
+/** Is `n` a claim read, built-ins excluded? */
+function isClaim(n: ExprIR): n is ClaimRead {
   return (
     n.kind === "member" &&
     n.receiver.kind === "ref" &&
@@ -399,7 +572,7 @@ function asksAboutAbsence(e: ExprIR): boolean {
   );
 }
 
-function present(claim: ExprIR): ExprIR {
+export function present(claim: ExprIR): ExprIR {
   return {
     kind: "binary",
     op: "!=",
@@ -518,7 +691,7 @@ function allOf(terms: readonly ExprIR[]): ExprIR {
   return terms.length === 1 ? terms[0]! : join("&&", terms);
 }
 
-function anyOf(terms: readonly ExprIR[]): ExprIR {
+export function anyOf(terms: readonly ExprIR[]): ExprIR {
   return terms.length === 1 ? terms[0]! : join("||", terms);
 }
 

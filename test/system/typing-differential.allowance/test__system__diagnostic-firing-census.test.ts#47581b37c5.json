@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#47581b37c5 :: ir-differs": {"n": 1, "why": "the `null` of the founding create's `owner == null ||` test the registry macro writes: the pass types it never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+}

@@ -17,6 +17,7 @@ import {
 import { readPorts } from "../../../src/ir/plan/read-port.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { parseValid } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
@@ -24,14 +25,14 @@ system S {
   user { id: guid  tenantId: string  role: string }
   subdomain Sales {
     context Customers has handlers {
-      aggregate Customer is tenantOwned has crud {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         email: string mask unless currentUser.role == ops
       }
       policy { read Customer requires currentUser.role == manager }
     }
     context Orders has handlers {
-      aggregate Order has crud { customer: Customers.Customer id  total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
       projection OrdersWithName {
         total: int
         name: string
@@ -41,7 +42,7 @@ system S {
       }
     }
     context Archive has handlers {
-      aggregate Box has crud { label: string }
+      aggregate Box is optimisticallyConcurrent, has crud { label: string }
     }
   }
   subdomain Ops {
@@ -53,8 +54,8 @@ system S {
         select name = c.name
       }
     }
-    context Accounts {
-      aggregate Organization has crud { name: string }
+    context Accounts has handlers {
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.role == admin }
     }
   }
@@ -87,7 +88,7 @@ system S {
 
 async function load(): Promise<{ sys: SystemIR; contexts: BoundedContextIR[] }> {
   const model = enrichLoomModel(lowerModel(await parseValid(SRC)));
-  const sys = model.systems[0]!;
+  const sys = theSystem(model);
   return { sys, contexts: sys.subdomains.flatMap((s) => s.contexts) };
 }
 

@@ -22,14 +22,14 @@ const SRC = `
 `;
 
 describe("typescript generator — retrieval", () => {
-  it("emits a runActiveInRegion method with where + sort + paging", async () => {
+  it("emits a findActiveInRegion method with where + sort + paging", async () => {
     const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
       "sales/customer.repository.ts",
     )!;
 
     // Method signature: retrieval params + optional page arg, returns array.
     expect(repo).toMatch(
-      /async runActiveInRegion\(region: string, page\?: \{ offset\?: number; limit\?: number \}\): Promise<Customer\[\]>/,
+      /async findActiveInRegion\(region: string, page\?: \{ offset\?: number; limit\?: number \}\): Promise<StoredCustomer\[\]>/,
     );
     // where → the composed criteria, same Drizzle shape as a find filter.
     expect(repo).toMatch(
@@ -75,9 +75,9 @@ describe("typescript generator — retrieval", () => {
         "node",
       )
     ).get("sales/customer.repository.ts")!;
-    expect(repo).toMatch(/async runAllActive\(page\?: /);
+    expect(repo).toMatch(/async findAllActive\(page\?: /);
     expect(repo).toMatch(
-      /runAllActive[^\n]*\n[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
+      /findAllActive[^\n]*\n(?:[^\n]*\n){2}[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
     );
   });
 });
@@ -92,8 +92,8 @@ describe("typescript generator — retrieval", () => {
 const LOADS_SRC = `
   system Sys {
     subdomain D {
-      context Sales {
-        aggregate Order {
+      context Sales has handlers {
+        aggregate Order is optimisticallyConcurrent {
           status: string
           contains lines: Line[]
           contains notes: Note[]
@@ -117,7 +117,7 @@ const LOADS_SRC = `
   }
 `;
 
-/** Body of one `async run<Name>(…)` method, bounded by the next class
+/** Body of one `async find<Name>(…)` method, bounded by the next class
  *  member (`async `, the `toWire` helper, or the class close). */
 function runBody(repo: string, name: string): string {
   const start = repo.indexOf(`async ${name}(`);
@@ -161,12 +161,12 @@ describe("typescript generator — retrieval loadPlan (whole/explicit parity)", 
     ).get("api/sales/order.repository.ts")!;
     // `Slim` declares `loads: [this.lines]` but still loads `notes` too —
     // owned containments are always materialised (no narrowing).
-    const slim = runBody(repo, "runSlim");
+    const slim = runBody(repo, "findSlim");
     expect(slim).toContain("schema.lines");
     expect(slim).toContain("schema.notes");
     // …and the body is structurally identical to the default-whole one.
-    expect(runBody(repo, "runSlim").replaceAll("runSlim", "RUN")).toBe(
-      runBody(repo, "runRecent").replaceAll("runRecent", "RUN"),
+    expect(runBody(repo, "findSlim").replaceAll("findSlim", "RUN")).toBe(
+      runBody(repo, "findRecent").replaceAll("findRecent", "RUN"),
     );
   });
 });

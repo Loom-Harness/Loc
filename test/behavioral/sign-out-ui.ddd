@@ -16,7 +16,7 @@ system SignOutUi {
   }
   subdomain Sales {
     context Customers has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
@@ -31,7 +31,10 @@ system SignOutUi {
       action leave() { signOut() }
       body: Button { "Sign out", onClick: leave }
     }
-    page Home { route: "/" title: "Home" body: Text { "signed-in-home" } }
+    page Home { route: "/" title: "Home" body: Stack {
+      Text { "signed-in-home" },
+      QueryView { of: SalesApi.listCustomers(), data: rows => For { rows, c => Text { c.name } } }
+    } }
   }
   deployable api {
     platform: node
@@ -45,7 +48,7 @@ system SignOutUi {
     platform: web
     design: shadcn
     targets: api
-    ui: Shop
+    ui: Shop { SalesApi: api }
     port: 3001
     auth: ui
   }

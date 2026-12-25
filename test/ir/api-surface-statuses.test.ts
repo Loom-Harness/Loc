@@ -30,12 +30,12 @@ import {
   type ApiOperationIR,
   absenceUnionAbsent,
   apiSurfaceCoverage,
-  deriveContextOperations,
   findValidatesRequest,
   isAllFind,
   relativeOpPath,
   successStatus,
 } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
@@ -74,7 +74,7 @@ describe("api-surface — resolved error statuses", () => {
       withPlurals(
         SYS(
           `
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -109,7 +109,7 @@ describe("api-surface — resolved error statuses", () => {
         SYS(
           `
       error OutOfStock { sku: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation reserve(): Order or OutOfStock {
@@ -129,7 +129,7 @@ describe("api-surface — resolved error statuses", () => {
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -152,7 +152,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     `),
       ),
     );
@@ -168,7 +168,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     `),
       ),
     );
@@ -192,7 +192,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string) { code := code }
@@ -211,7 +211,7 @@ describe("api-surface — the operation set is the served set", () => {
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string) { code := code }
@@ -233,8 +233,8 @@ describe("api-surface — the operation set is the served set", () => {
 system P {
   subdomain D {
     context Orders has handlers {
-      abstract aggregate Party { name: string }
-      aggregate Person extends Party { email: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Person extends Party is optimisticallyConcurrent { email: string }
     }
   }
   storage pg { type: postgres }
@@ -253,7 +253,7 @@ system P {
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -274,7 +274,7 @@ describe("api-surface — render helpers for the unification slices", () => {
     const model = await buildLoomModel(
       withPlurals(
         SYS(`
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }

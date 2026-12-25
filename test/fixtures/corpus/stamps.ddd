@@ -1,16 +1,16 @@
-// Lifecycle stamps (capabilities.md): audit timestamps via a typed `auditable`
+// Lifecycle stamps (capabilities.md): audit timestamps via a typed `timestamped`
 // capability — fields + onCreate/onUpdate `stamp` blocks the aggregate
 // `implements`.  (Typed-capabilities Phase 6 removed the stringly `implements
 // "auditable"` group; a capability now co-locates the stamps it contributes.)
 system Stamped {
-  capability auditable {
-    createdAt: datetime, updatedAt: datetime
+  capability timestamped {
+    createdAt: datetime  updatedAt: datetime
     stamp onCreate { createdAt := now()  updatedAt := now() }
     stamp onUpdate { updatedAt := now() }
   }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, optimisticallyConcurrent has crud {
         code: string
         // Written by an `onUpdate`-only stamp: the factory seeds it, an insert
         // never runs the stamp, each update bumps it by one.
@@ -30,9 +30,9 @@ system Stamped {
     port: 4000
   }
 
-  test e2e "auditable order round-trips" against d {
-    let o = api.orders.create({ code: "S1" })
-    let read = api.orders.getById(o)
+  test e2e "timestamped order round-trips" against d {
+    let o = A.createOrder(code: "S1")
+    let read = A.getOrderById(id: o.id)
     expect(read.code).toBe("S1")
     expect(read.edits).toBe(0)
 
@@ -43,8 +43,8 @@ system Stamped {
     // value is normalized as a timestamp), so a backend that never runs the
     // onUpdate block, or drops the column from the update projection, diverges
     // here.
-    api.orders.update(o, { code: "S2" })
-    let updated = api.orders.getById(o)
+    A.updateOrder(id: o.id, code: "S2")
+    let updated = A.getOrderById(id: o.id)
     expect(updated.code).toBe("S2")
     expect(updated.edits).toBe(1)
 
@@ -53,13 +53,13 @@ system Stamped {
     // wire through the enrichment's `wireShape` — and the bulk projection is a
     // separate emission from the by-id one on every backend.  A stamp column
     // dropped only from the list DTO shows here and nowhere else.
-    let listed = api.orders.all()
+    let listed = A.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    let empty = api.orders.all()
+    A.destroyOrder(id: o.id)
+    expect(A.getOrderById(id: o.id)).toThrow(404)
+    let empty = A.listOrders()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }

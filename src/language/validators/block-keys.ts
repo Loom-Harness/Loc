@@ -51,9 +51,6 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
       tablePrefix: "tablePrefix",
       keyPrefix: "keyPrefix",
       ttl: "ttl",
-      legacyEvery: "every",
-      legacyRetain: "retain",
-      legacyTtl: "ttl",
       isolationLevel: "isolationLevel",
       readonly: "readonly",
       shape: "shape",
@@ -72,7 +69,7 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
   TimerSource: {
     label: "timerSource",
     required: { event: "for" },
-    single: { event: "for", cron: "cron", every: "every", timezone: "in", overlap: "overlap" },
+    single: { event: "for", cron: "cron", every: "every" },
   },
   Solution: { label: "solution", required: {}, single: { title: "title" } },
   TestCase: { label: "testCase", required: {}, single: { title: "title" } },
@@ -92,6 +89,23 @@ function present(node: AstNode, prop: string): boolean {
 
 /** Blocks whose members the separator rule applies to. */
 const COMMA_BLOCKS: ReadonlySet<string> = new Set([
+  "Aggregate",
+  "EntityPart",
+  "ValueObject",
+  "EnumDecl",
+  "EventDecl",
+  "PayloadDecl",
+  "Capability",
+  "Adapter",
+  "UserBlock",
+  "RolesBlock",
+  "PermissionsBlock",
+  "SensitivityBlock",
+  "AuthBlock",
+  "OidcConfig",
+  "I18nBlock",
+  "TenancyDecl",
+  "MatchExpr",
   "ThemeBlock",
   "Page",
   "StateBlock",
@@ -113,6 +127,10 @@ const COMMA_BLOCKS: ReadonlySet<string> = new Set([
   "TimerSource",
   "Deployable",
 ]);
+
+/** The keyword a block opens with (`enum` for `published enum Status { … }`). */
+const blockWord = (text: string): string =>
+  /^(?:(?:published|abstract)\s+)?(\w+)/.exec(text)?.[1] ?? "";
 
 /** A projection's members end where its query clauses begin; their commas are list commas. */
 const QUERY_CLAUSES: ReadonlySet<string> = new Set(["from", "where", "group", "select"]);
@@ -194,10 +212,14 @@ export function checkBlockKeys(model: Model, accept: ValidationAcceptor): void {
         node.$type === "Projection" ? QUERY_CLAUSES : NO_STOP,
       );
       if (flags.includes(true) && flags.includes(false)) {
-        accept("warning", diagMessage("loom.block-comma-mixed", { block: node.$type }), {
-          node,
-          code: "loom.block-comma-mixed",
-        });
+        accept(
+          "warning",
+          diagMessage("loom.block-comma-mixed", { block: blockWord(node.$cstNode.text) }),
+          {
+            node,
+            code: "loom.block-comma-mixed",
+          },
+        );
       }
     }
   }

@@ -20,8 +20,8 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders {
-      aggregate Order { customerId: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { customerId: string }
       published event OrderPlaced { orderId: Order id }
       channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
       workflow placeOrder {
@@ -31,8 +31,8 @@ system Acme {
         }
       }
     }
-    context Shipping {
-      aggregate Shipment { orderRef: string }
+    context Shipping has handlers {
+      aggregate Shipment is optimisticallyConcurrent { orderRef: string }
       command CreateShipment { orderRef: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderRef: cmd.orderRef)
@@ -122,7 +122,7 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     expect(boot, "the consumer must start at boot").toContain(
       "const stopChannelConsumers = await startChannelConsumers(",
     );
-    const bootAt = index.indexOf("await bootApp(db)");
+    const bootAt = index.indexOf("await underBootLock(() => bootApp(db");
     const serveAt = index.indexOf("const server = serve(");
     expect(bootAt, "index.ts must await the boot sequence").toBeGreaterThan(-1);
     expect(serveAt).toBeGreaterThan(bootAt);
@@ -154,8 +154,8 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
     const bare = `
 system Bare {
   subdomain S {
-    context C {
-      aggregate Item has crud { name: string }
+    context C has handlers {
+      aggregate Item is optimisticallyConcurrent, has crud { name: string }
     }
   }
   storage primary { type: postgres }

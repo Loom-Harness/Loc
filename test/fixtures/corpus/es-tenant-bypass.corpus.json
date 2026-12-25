@@ -1,7 +1,12 @@
 {
   "title": "A retrieval over a tenant-scoped event-sourced aggregate honours `ignoring tenantOwned`, and the same read without it keeps the caller's own streams",
   "doc": "tenancy",
-  "backends": ["node", "java", "python", "vanilla"],
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "note": "not .NET: it refuses the scoped criterion read over an event stream (#7859)",
   "behavioural": {
     "xfail": {
@@ -32,6 +37,20 @@
           "a bypassing retrieval reads every tenant's streams": "expected 1 to be 2"
         },
         "reason": "a frozen backend's retrieval over a tenant event stream ignores `ignoring` (over-scoped)"
+      },
+      "mikroorm": {
+        "issue": "#4686",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": "the MikroORM event store scopes no stream by tenant; `persistence: mikroorm` refuses a `tenantOwned` event-sourced aggregate at generate time"
+      },
+      "java": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "a bypassing retrieval reads every tenant's streams": "/api/orders/\\S+/events → 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference), so the test stops at its last step; the tenant reads before it pass"
       }
     }
   },

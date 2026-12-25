@@ -47,7 +47,7 @@ system PS {
         street: string
         city: string
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         billing: Address?
       }
@@ -74,7 +74,7 @@ system PD {
         rent: money
         geo: Geo
       }
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
         home: Addr
         office: Addr?
@@ -94,28 +94,24 @@ describe("Hono optional value-object field", () => {
     expect(repo).toBeDefined();
 
     // Read: the null-probe is the first FLATTENED leaf column, and the outer
-    // (wrong) `root.billing == null` guard is gone.  Every OTHER leaf carries
+    // (wrong) `orderRow.billing == null` guard is gone.  Every OTHER leaf carries
     // the non-null assertion the probe cannot narrow for it — without it the
     // constructor call is a TS2345 per subfield, on every read path.
     expect(repo).toContain(
-      "billing: (root.billing_street == null && root.billing_city == null ? null : new Address(root.billing_street!, root.billing_city!))",
+      "billing: (orderRow.billingStreet == null && orderRow.billingCity == null ? null : new Address(orderRow.billingStreet!, orderRow.billingCity!))",
     );
-    // The buggy nested double-guard (outer probe on the nonexistent `root.billing`
+    // The buggy nested double-guard (outer probe on the nonexistent `orderRow.billing`
     // column) must be gone.  `toWire`, which operates on the DOMAIN object, still
-    // legitimately references `root.billing`, so scope the negative to the pattern.
-    expect(repo).not.toContain("root.billing == null ? null : (root.billing_street");
+    // legitimately references `orderRow.billing`, so scope the negative to the pattern.
+    expect(repo).not.toContain("orderRow.billing == null ? null : (orderRow.billingStreet");
     // The un-narrowed form the audit measured.
-    expect(repo).not.toContain("new Address(root.billing_street, root.billing_city)");
+    expect(repo).not.toContain("new Address(orderRow.billingStreet, orderRow.billingCity)");
 
     // Save: the parent VO deref is guarded, so a null `billing` persists as null
     // columns instead of throwing on `.street`.
-    expect(repo).toContain(
-      "billing_street: (aggregate.billing == null ? null : aggregate.billing!.street)",
-    );
-    expect(repo).toContain(
-      "billing_city: (aggregate.billing == null ? null : aggregate.billing!.city)",
-    );
-    expect(repo).not.toContain("billing_street: aggregate.billing.street");
+    expect(repo).toContain("billingStreet: (order.billing == null ? null : order.billing!.street)");
+    expect(repo).toContain("billingCity: (order.billing == null ? null : order.billing!.city)");
+    expect(repo).not.toContain("billingStreet: order.billing.street");
   });
 
   it("narrows EVERY leaf of the group, and only the ones the guard covers", async () => {
@@ -127,23 +123,25 @@ describe("Hono optional value-object field", () => {
     // The optional VO: the probe names every REQUIRED leaf, each REQUIRED
     // leaf is asserted non-null, and the nested VO's leaves are asserted too —
     // the assertion has to survive the recursion AND land inside the numeric
-    // conversion (`Number(root.office_geo_lat!)`), not outside it.
+    // conversion (`Number(personRow.officeGeoLat!)`), not outside it.
     expect(src).toContain(
-      "root.office_line1 == null && root.office_rent == null && root.office_geo_lat == null && root.office_geo_lng == null ? null : new Addr(root.office_line1!",
+      "personRow.officeLine1 == null && personRow.officeRent == null && personRow.officeGeoLat == null && personRow.officeGeoLng == null ? null : new Addr(personRow.officeLine1!",
     );
-    expect(src).toContain("root.office_rent!");
-    expect(src).toContain("new Geo(Number(root.office_geo_lat!), Number(root.office_geo_lng!))");
+    expect(src).toContain("personRow.officeRent!");
+    expect(src).toContain(
+      "new Geo(Number(personRow.officeGeoLat!), Number(personRow.officeGeoLng!))",
+    );
 
     // …but the subfield that is OPTIONAL IN THE VO keeps its own null: it can
     // legitimately be null with the VO present, so asserting it would be a lie.
-    expect(src).toContain("(root.office_line2 == null ? null : root.office_line2)");
-    expect(src).not.toContain("root.office_line2!");
+    expect(src).toContain("(personRow.officeLine2 == null ? null : personRow.officeLine2)");
+    expect(src).not.toContain("personRow.officeLine2!");
 
     // The REQUIRED sibling is untouched — its columns are NOT NULL, so nothing
     // to narrow.  This is the guard against "fix it by asserting everything".
-    expect(src).toContain("new Addr(root.home_line1, ");
-    expect(src).not.toContain("root.home_line1!");
-    expect(src).not.toContain("root.home_city!");
+    expect(src).toContain("new Addr(personRow.homeLine1, ");
+    expect(src).not.toContain("personRow.homeLine1!");
+    expect(src).not.toContain("personRow.homeCity!");
   });
 
   it("guards the save path ONCE per group rather than per hop", async () => {
@@ -156,22 +154,20 @@ describe("Hono optional value-object field", () => {
     // root.  The `money` subfield is the one that must be DEREFERENCED
     // (`.toString()` for the numeric column) — the shape the per-hop ternary
     // could not produce without tripping TS2531.
+    expect(src).toContain("officeLine1: (person.office == null ? null : person.office!.line1)");
     expect(src).toContain(
-      "office_line1: (aggregate.office == null ? null : aggregate.office!.line1)",
+      "officeRent: (person.office == null ? null : person.office!.rent.toFixed(4, Decimal.ROUND_HALF_EVEN))",
     );
     expect(src).toContain(
-      "office_rent: (aggregate.office == null ? null : aggregate.office!.rent.toFixed(4, Decimal.ROUND_HALF_EVEN))",
-    );
-    expect(src).toContain(
-      "office_geo_lat: (aggregate.office == null ? null : String(aggregate.office!.geo.lat))",
+      "officeGeoLat: (person.office == null ? null : String(person.office!.geo.lat))",
     );
 
     // The per-hop form: a ternary threaded down as the next receiver and then
     // dereferenced.  This is the exact TS2531 the audit measured.
-    expect(src).not.toContain("(aggregate.office == null ? null : aggregate.office.geo).lat");
-    expect(src).not.toContain("(aggregate.office == null ? null : aggregate.office.rent).toString");
+    expect(src).not.toContain("(person.office == null ? null : person.office.geo).lat");
+    expect(src).not.toContain("(person.office == null ? null : person.office.rent).toString");
 
     // The required sibling still projects unguarded — nothing to guard.
-    expect(src).toContain("home_rent: aggregate.home.rent.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(src).toContain("homeRent: person.home.rent.toFixed(4, Decimal.ROUND_HALF_EVEN)");
   });
 });

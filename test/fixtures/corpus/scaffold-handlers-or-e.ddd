@@ -1,7 +1,7 @@
 // `handlers` over operations whose result is an expected failure
 // (`T or E`).  The generated commandHandler returns the operation's result —
 //
-//   commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled {
+//   commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled {
 //     let o = OrderRepo.get(cmd.id)
 //     let r = o.settle()
 //     match r { int v => { return v }  Unsettled v => { fail v } }
@@ -14,7 +14,7 @@ system ScaffoldHandlersOrE {
   subdomain Shop {
     context Sales has handlers {
       error Unsettled { code: string }
-      aggregate Order has crud(updateOnly: true) {
+      aggregate Order is optimisticallyConcurrent, has crud(updateOnly: true) {
         code: string
         paid: int
         create(code: string, paid: int) {
@@ -40,8 +40,8 @@ system ScaffoldHandlersOrE {
   }
   api ShopApi has routes(of: Shop) {
     httpStatus Unsettled -> 409
-    route POST "/settle/{id}" send Sales.SettleOrderCommand
-    route POST "/close/{id}" send Sales.CloseOrderCommand
+    route POST "/orders/{id}/settle" send Sales.SettleOrder
+    route POST "/orders/{id}/close" send Sales.CloseOrder
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
@@ -54,40 +54,40 @@ system ScaffoldHandlersOrE {
   }
 
   test e2e "a scaffolded handler answers its operation's expected failure" against d {
-    let o = api.orders.create({ code: "A-1", paid: 0 })
+    let o = ShopApi.createOrder(code: "A-1", paid: 0)
 
     // The aggregate's own error arm: 409, nothing written.
-    expect(api.sales.closeOrder({ id: o.id })).toThrow(409)
-    expect(api.orders.getById(o).code).toBe("A-1")
+    expect(ShopApi.closeOrder(id: o.id)).toThrow(409)
+    expect(ShopApi.getOrderById(id: o.id).code).toBe("A-1")
 
     // A scalar success arm answers its tagged value and persists.
-    let settled = api.sales.settleOrder({ id: o.id })
+    let settled = ShopApi.settleOrder(id: o.id)
     expect(settled.type).toBe("int")
     expect(settled.value).toBe(1)
-    expect(api.sales.settleOrder({ id: o.id }).value).toBe(2)
-    expect(api.orders.getById(o).paid).toBe(2)
+    expect(ShopApi.settleOrder(id: o.id).value).toBe(2)
+    expect(ShopApi.getOrderById(id: o.id).paid).toBe(2)
 
     // The scalar's error arm: 409, and the operation's own change rolls back.
-    expect(api.sales.settleOrder({ id: o.id })).toThrow(409)
-    expect(api.orders.getById(o).paid).toBe(2)
+    expect(ShopApi.settleOrder(id: o.id)).toThrow(409)
+    expect(ShopApi.getOrderById(id: o.id).paid).toBe(2)
 
     // The aggregate's own success arm answers its wire projection.
-    let closed = api.sales.closeOrder({ id: o.id })
+    let closed = ShopApi.closeOrder(id: o.id)
     expect(closed.type).toBe("Order")
     expect(closed.code).toBe("closed")
     expect(closed.paid).toBe(2)
-    expect(api.orders.getById(o).code).toBe("closed")
+    expect(ShopApi.getOrderById(id: o.id).code).toBe("closed")
 
     // The operations' own routes answer the same failure at the same status.
-    let other = api.orders.create({ code: "B-2", paid: 0 })
-    expect(api.orders.close(other, {})).toThrow(409)
-    expect(api.orders.settle(other, {}).value).toBe(1)
-    expect(api.orders.close(other, {}).code).toBe("closed")
+    let other = ShopApi.createOrder(code: "B-2", paid: 0)
+    expect(ShopApi.closeOrder(id: other.id)).toThrow(409)
+    expect(ShopApi.settleOrder(id: other.id).value).toBe(1)
+    expect(ShopApi.closeOrder(id: other.id).code).toBe("closed")
 
     // The remaining generated routes.
-    api.orders.update(other, { code: "B-3" })
-    expect(api.orders.getById(other).code).toBe("B-3")
-    expect(api.orders.all().items.length).toBe(2)
+    ShopApi.updateOrder(id: other.id, code: "B-3")
+    expect(ShopApi.getOrderById(id: other.id).code).toBe("B-3")
+    expect(ShopApi.listOrders().items.length).toBe(2)
   }
 }
 

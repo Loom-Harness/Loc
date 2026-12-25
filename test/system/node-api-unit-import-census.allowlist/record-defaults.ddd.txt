@@ -1,0 +1,3 @@
+record-defaults.ddd d/shop-api/parcel.routes.ts repository sales/parcel.repository
+record-defaults.ddd d/shop-api/routes.ts host-schema host/schema
+record-defaults.ddd d/shop-api/routes.ts repository sales/parcel.repository

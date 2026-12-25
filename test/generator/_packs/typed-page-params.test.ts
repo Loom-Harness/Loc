@@ -51,8 +51,8 @@ describe("typed page parameters in walker-rendered pages", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer { name: string }
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {

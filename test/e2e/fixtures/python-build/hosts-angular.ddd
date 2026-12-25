@@ -9,7 +9,7 @@
 system PyHostsAngular {
   subdomain D {
     context Shop has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
       }

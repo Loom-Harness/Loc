@@ -12,10 +12,10 @@ const SOURCE = `system Vault {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
 
-      aggregate Doc is tenantOwned has crud {
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         body: File
         scan: File? mask unless currentUser.role == hr
@@ -40,35 +40,39 @@ const SOURCE = `system Vault {
 
 interface User {
   id: string;
-  operatingOrg: string;
+  operatingTenant: string;
   role: string;
   isSystem?: boolean;
   causedBy?: string;
 }
 interface Ref {
   key: string;
+  contentType?: string;
+  size?: number;
 }
 interface Doc {
   id: string;
   body: Ref;
   scan: Ref | null;
+  _events?: { type: string; proof?: Ref; note?: Ref }[];
 }
 
-const ann: User = { id: "ann", operatingOrg: "acme", role: "hr" };
-const bo: User = { id: "bo", operatingOrg: "acme", role: "staff" };
-const gus: User = { id: "gus", operatingOrg: "globex", role: "hr" };
+const ann: User = { id: "ann", operatingTenant: "acme", role: "hr" };
+const bo: User = { id: "bo", operatingTenant: "acme", role: "staff" };
+const gus: User = { id: "gus", operatingTenant: "globex", role: "hr" };
 
 let current: User | null = ann;
 const objects = new Map<string, string>();
 const rows = new Map<string, Doc>();
-/** The orgs a row is readable by — its own, plus any it was shared with. */
+/** The tenants a row is readable by — its own, plus any it was shared with. */
 const readers = new Map<string, string[]>();
 
-/** Stands in for the candidate query: the ids of rows whose text holds the key. */
+/** Stands in for the candidate query (`file-access.mjs` runs the real one): the
+ *  ids of rows holding the key. */
 const db = {
-  execute: async (pattern: string) => ({
+  execute: async (key: string) => ({
     rows: [...rows.values()]
-      .filter((r) => JSON.stringify(r).includes(pattern.slice(1, -1)))
+      .filter((r) => r.body.key === key || r.scan?.key === key)
       .map((r) => ({ id: r.id })),
   }),
 };
@@ -77,11 +81,20 @@ class DocRepository {
   readonly events = {};
   async findById(id: string): Promise<Doc | null> {
     const orgs = readers.get(id) ?? [];
-    return orgs.includes(current?.operatingOrg ?? "") ? (rows.get(id) ?? null) : null;
+    return orgs.includes(current?.operatingTenant ?? "") ? (rows.get(id) ?? null) : null;
   }
+  /** The first line is the one every generated `save` starts with. */
   async save(doc: Doc): Promise<void> {
+    await store.admitFiles(
+      [["body"], ["scan"]],
+      doc,
+      () => this.findById(doc.id),
+      this.db,
+      this.events,
+      { Noted: [["proof"]] },
+    );
     rows.set(doc.id, doc);
-    if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingOrg ?? ""]);
+    if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingTenant ?? ""]);
   }
   toWire(doc: Doc): Doc {
     return { ...doc };
@@ -92,8 +105,16 @@ class DocRepository {
 }
 
 interface Store {
-  uploadFile(bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
+  uploadFile(db: unknown, bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
   downloadFile(db: unknown, events: unknown, key: string): Promise<unknown>;
+  admitFiles(
+    paths: string[][],
+    row: unknown,
+    stored: () => Promise<unknown>,
+    db: unknown,
+    events: unknown,
+    sent: Record<string, string[][]>,
+  ): Promise<void>;
 }
 
 let store: Store;
@@ -111,11 +132,21 @@ async function load(): Promise<Store> {
     "node:crypto": await import("node:crypto"),
     "../platform/resources/localDisk": {
       files$putBytes: async (key: string) => void objects.set(key, "bytes"),
-      files$getBytes: async (key: string) => objects.get(key) ?? null,
+      files$getBytes: async (key: string) =>
+        objects.has(key) ? { body: objects.get(key), contentType: "text/plain", size: 5 } : null,
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
+    "../platform/ambient-work": { ambientWork: () => ({}) },
+    "../platform/store": { sqlOf: (handle: unknown) => handle },
+    "../platform/wire": { release: (object: unknown) => object },
+    // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.
+    "../platform/uploads.store": {
+      recordUpload: async () => undefined,
+      uploadExpired: async () => false,
+    },
     "../platform/obs/als": { requestContext },
+    "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },
     "../platform/auth/middleware": { requireCurrentUser: () => current },
     "./ids": { DocId: (id: string) => id },
@@ -135,7 +166,7 @@ const download = (as: User, key: string) => {
 };
 const upload = async (as: User): Promise<string> => {
   current = as;
-  return (await store.uploadFile(new Uint8Array([1]), "text/plain")).key;
+  return (await store.uploadFile(db, new Uint8Array([1]), "text/plain")).key;
 };
 const save = (as: User, id: string, body: string, scan: string | null = null) => {
   current = as;
@@ -154,7 +185,7 @@ describe("node file store", () => {
 
   it("answers an upload no row holds to its uploader alone", async () => {
     const key = await upload(ann);
-    expect(await download(ann, key)).toBe("bytes");
+    expect(await download(ann, key)).toMatchObject({ body: "bytes" });
     expect(await download(bo, key)).toBeNull();
     expect(await download(gus, key)).toBeNull();
   });
@@ -170,11 +201,11 @@ describe("node file store", () => {
   it("reads a held file through the row, whoever uploaded it", async () => {
     const key = await upload(ann);
     await save(ann, "d1", key);
-    expect(await download(bo, key)).toBe("bytes");
+    expect(await download(bo, key)).toMatchObject({ body: "bytes" });
     expect(await download(gus, key)).toBeNull();
-    // A row shared with another org: the key's tenant digest is not consulted.
+    // A row shared with another tenant: the key's tenant digest is not consulted.
     readers.set("d1", ["acme", "globex"]);
-    expect(await download(gus, key)).toBe("bytes");
+    expect(await download(gus, key)).toMatchObject({ body: "bytes" });
   });
 
   it("answers no file the caller's rows hide, the uploader included", async () => {
@@ -187,7 +218,7 @@ describe("node file store", () => {
   it("follows the field mask", async () => {
     const [body, scan] = [await upload(ann), await upload(ann)];
     await save(ann, "d1", body, scan);
-    expect(await download(ann, scan)).toBe("bytes");
+    expect(await download(ann, scan)).toMatchObject({ body: "bytes" });
     expect(await download(bo, scan)).toBeNull();
   });
 
@@ -227,21 +258,50 @@ describe("node file store", () => {
     await save(bo, "d1", body, scan);
   });
 
+  it("checks a file only an event carries as it checks one a field holds", async () => {
+    const [body, mine, theirs] = [await upload(ann), await upload(ann), await upload(gus)];
+    const emit = (as: User, key: string, type = "Noted") => {
+      current = as;
+      const proof: Ref = { key, contentType: "image/png", size: 1 };
+      return repo
+        .save({ id: "d1", body: { key: body }, scan: null, _events: [{ type, proof }] })
+        .then(() => proof);
+    };
+    await save(ann, "d1", body);
+    expect(await emit(ann, mine)).toMatchObject({ key: mine, contentType: "text/plain", size: 5 });
+    await expect(emit(ann, theirs)).rejects.toThrow("one you may read");
+    await expect(emit(bo, mine)).rejects.toThrow("one you may read");
+    await expect(emit(ann, "no-such-key")).rejects.toThrow("one you may read");
+  });
+
+  it("lets an operation send on a file its row holds, or held until this save", async () => {
+    const [body, scan, next] = [await upload(ann), await upload(ann), await upload(bo)];
+    await save(ann, "d1", body, scan);
+    // bo is refused the masked scan, but the operation names it, not bo.
+    current = bo;
+    const events = [
+      { type: "Noted", proof: { key: scan } },
+      { type: "Noted", proof: { key: next } },
+    ];
+    await repo.save({ id: "d1", body: { key: next }, scan: null, _events: events });
+    expect(rows.get("d1")?.body.key).toBe(next);
+  });
+
   it("keeps a key written before keys named their minter readable and unattachable", async () => {
     const legacy = "0b0c1d2e-0000-4000-8000-000000000001";
     objects.set(legacy, "bytes");
     rows.set("old", { id: "old", body: { key: legacy }, scan: null });
     readers.set("old", ["acme"]);
-    expect(await download(bo, legacy)).toBe("bytes");
+    expect(await download(bo, legacy)).toMatchObject({ body: "bytes" });
     await save(bo, "old", legacy);
     await expect(save(bo, "new", legacy)).rejects.toThrow("one you may read");
   });
 
   it("lets a reactor attach what its event's originator uploaded, in that tenant", async () => {
     const key = await upload(ann);
-    const system = (operatingOrg: string, causedBy: string): User => ({
+    const system = (operatingTenant: string, causedBy: string): User => ({
       id: "system",
-      operatingOrg,
+      operatingTenant,
       role: "",
       isSystem: true,
       causedBy,
@@ -268,7 +328,7 @@ describe("node file store, where a holder is gated or elsewhere", () => {
   it("gates a file as the row's own read does under default-deny", async () => {
     const source = SOURCE.replace(
       "policy { write Org requires currentUser.role == hr }",
-      "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr }",
+      "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr\n read Org requires false\n read Doc requires false }",
     ).replace(
       "  subdomain Core {",
       '  auth {\n    enforcement: denyByDefault\n    oidc { issuer: env("I")  clientId: env("C") }\n  }\n  subdomain Core {',
@@ -289,6 +349,6 @@ describe("node file store, where a holder is gated or elsewhere", () => {
       )
       .replace("contexts: [Work]", "contexts: [Work, Notes]")
       .replace("dataSources: [state, files]", "dataSources: [state, files, notes]");
-    expect(await store(two)).toMatch(/databaseHandle\("d_pg2"\)\.execute\(/);
+    expect(await store(two)).toMatch(/sqlOf<\w+>\(databaseHandle\("d_pg2"\)\)\.execute\(/);
   });
 });

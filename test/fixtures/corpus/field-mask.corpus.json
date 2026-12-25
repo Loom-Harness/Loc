@@ -4,10 +4,13 @@
   "backends": "ALL",
   "note": "the CROSSING is the point: an audited op renders the masked projection twice into one method body, which is where a fixed principal-variable name collides (.NET CS0128)",
   "authzGate": {
-    "//": "The audit-history read projects the same masked shape (`historyFind` copies the list read's gate at enrichment), so it inherits the mask.",
+    "//": "The history shows its values under the gate of `read AuditEntry`, not under the mask.",
     "find GET /api/employees": "maskIsNotAStatus",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
-    "history GET /api/employees/{id}/history": "maskIsNotAStatus"
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   },
   "authzLadder": {
     "//": [
@@ -81,6 +84,16 @@
           "unauthorized": 403,
           "authorized": 403
         }
+      },
+      {
+        "label": "a row's history, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/employees/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
       }
     ],
     "arms": {
@@ -92,30 +105,12 @@
   },
   "behavioural": {
     "xfail": {
-      "dotnet": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
-      },
-      "dapper": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
-      },
-      "java": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
-      },
-      "python": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
-      },
-      "elixir": {
-        "issue": "#7067",
-        "expect": "wire",
-        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem and causedBy are absent"
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
   }

@@ -52,6 +52,7 @@ const generateSystemFiles = (src: string, ...rest: unknown[]) =>
     ...rest,
   );
 
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 // --- the fixture -------------------------------------------------------------
@@ -98,10 +99,10 @@ const PROBE_BODY = `Stack {
         Italic { "SlotItalic" },
         InlineCode { "SlotCode" },
         Empty { "SlotEmpty" },
-        Anchor { "SlotAnchor", to: "/x" },
+        Anchor { "SlotAnchor", to: "#x" },
         KeyValueRow { "SlotKeyValue", "SlotKeyValueValue" },
         Badge { "SlotBadge" },
-        Button { "SlotButton", label: "SlotButtonAria", to: "/x" },
+        Button { "SlotButton", label: "SlotButtonAria", to: "#x" },
         Stat { "SlotStatLabel", "SlotStatValue" },
         Card { "SlotCardTitle", Text { "SlotCardBody" } },
         Alert { "SlotAlert", title: "SlotAlertTitle" },
@@ -120,8 +121,10 @@ const PROBE_BODY = `Stack {
         FileUpload { "SlotFileUploadLabel", bind: doc },
         Tabs { Tab { "SlotTabLabel", Text { "SlotTabPanel" } } },
         QueryView {
-          of: Shop.Product.all,
-          data: rows => Table { rows: rows, Column { "SlotColumnHeader", o => Text { o.name } } }
+          of: ShopApi.Product.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+            Column { "SlotColumnHeader", o => Text { o.name }, sortable: true, field: "name" } }
         },
         Table { rows: picked, filter: tableQuery, Column { "SlotColumnHeader", n => Text { n } } },
         Loader()__GRID____DROPDOWN____NAV__
@@ -132,7 +135,7 @@ const PROBE_BODY = `Stack {
  *  Flutter and HEEx). */
 const GRID_PROBE = `,
         QueryView {
-          of: Shop.Product.all,
+          of: ShopApi.Product.all,
           data: rows => DataGrid {
             Column { "SlotGridColumn", o => o.name, sortable: true, filterable: true },
             rows: rows,
@@ -196,7 +199,6 @@ function uiBlock(t: FrontendTarget): string {
   return `
   ui WebApp has scaffold(aggregates: [Product, Review], api: [ShopApi]) {
     ${t.framework ? `framework: ${t.framework}` : ""}
-    api Shop: ShopApi
     page Probe {
       route: "/probe"
       state {
@@ -210,6 +212,9 @@ function uiBlock(t: FrontendTarget): string {
         doc: File
         picked: string[] = []
         tableQuery: string = ""
+        pageNum: int = 1
+        sortKey: string = ""
+        sortDir: string = "asc"
       }
       body: ${probeBody(t)}
     }
@@ -235,7 +240,7 @@ function uiBlock(t: FrontendTarget): string {
       route: "/products/:id/admin"
       body: Stack {
         Heading { "SlotAdminHeading" },
-        QueryView { of: Shop.Product.byId(id), single: true, data: p => Action { p.retire } },
+        QueryView { of: ShopApi.Product.byId(id), single: true, data: p => Action { p.retire } },
         Modal {
           trigger: Button { "SlotModalTrigger", testid: "products-op-retire" },
           title: "SlotModalTriggerTitle",
@@ -280,7 +285,7 @@ function frontendSystem(t: FrontendTarget): string {
     t.platform === "elixir"
       ? `deployable phoenixApp {
       platform: elixir, contexts: [Cat], dataSources: [s, f], serves: ShopApi,
-      design: "${t.pack}", ui: WebApp { Shop: phoenixApp }, port: 4000
+      design: "${t.pack}", ui: WebApp { ShopApi: phoenixApp }, port: 4000
     }`
       : `deployable api { platform: node contexts: [Cat] dataSources: [s, f] serves: ShopApi port: 3000${
           SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? " auth: required" : ""
@@ -289,16 +294,16 @@ function frontendSystem(t: FrontendTarget): string {
       platform: ${t.platform}
       ${t.pack ? `design: "${t.pack}"` : designClauseFor(t.platform)}
       targets: api
-      ui: WebApp { Shop: api }
+      ui: WebApp { ShopApi: api }
       port: 3005
       ${SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? "auth: ui" : ""}
     }`;
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
     ? "\n  user { id: string  role: string }"
     : "";
-  return `system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t)}
+  return bindUiApis(`system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t)}
     ${deployables}
-  }`;
+  }`);
 }
 
 // --- targets -----------------------------------------------------------------
@@ -831,7 +836,8 @@ const FORBIDDEN_CELLS: readonly FrontendTarget[] = [
 
 /** A minimal `auth: ui` frontend with a `requires`-gated page.  `heading` is
  *  the authored text that turns the UI's i18n runtime on (empty ⇒ off). */
-const gatedSystem = (t: FrontendTarget, heading: string): string => `
+const gatedSystem = (t: FrontendTarget, heading: string): string =>
+  bindUiApis(`
 system Helpdesk {
   roles { agent }
   user { id: string  role: string }
@@ -848,11 +854,10 @@ system Helpdesk {
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
-    api Support: SupportApi
     page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider() } }
   }
-  deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: WebApp { Support: api } port: 3001 auth: ui }
-}`;
+  deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: WebApp port: 3001 auth: ui }
+}`);
 
 describe("i18n round trip — the page-level `requires` forbidden view", () => {
   for (const t of FORBIDDEN_CELLS) {
@@ -892,7 +897,8 @@ const JS_FRONTENDS = FRONTENDS.filter((t) =>
   ["react", "vue", "svelte", "angular"].includes(t.framework ?? ""),
 );
 
-const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
+const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string =>
+  bindUiApis(`
   system Clinic {
     subdomain S { context C has handlers {
       aggregate Appt {
@@ -908,24 +914,23 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
     resource st { for: C, kind: state, use: db }
     ui W {
       framework: ${t.framework}
-      api S: A
       page Console {
         route: "/console"
         title: "SlotConsoleTitle"
         body: Stack {
-          QueryView { of: S.Appt.all, data: rows => Table { rows: rows,
+          QueryView { of: A.Appt.all, paged: true, data: rows => Table { rows: rows.items,
             Column { "Done", o => Action { o.complete } } } }
         }
       }
       page New { route: "/new" body: CreateForm { of: Appt } }
       page Detail(id: Appt id) {
         route: "/detail/:id"
-        body: QueryView { of: S.Appt.byId(id), single: true, data: a => Stack { Action { a.complete } } }
+        body: QueryView { of: A.Appt.byId(id), single: true, data: a => Stack { Action { a.complete } } }
       }
     }
     deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-    deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: W { S: api } port: 3001 }
-  }`;
+    deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: W port: 3001 }
+  }`);
 
 describe("i18n chrome slots — nav label from a page title, Action label (JS frontends)", () => {
   for (const t of JS_FRONTENDS) {
@@ -988,7 +993,8 @@ const RULES = {
   statePre: "notRetired",
 } as const;
 
-const backendSystem = (platform: string): string => `
+const backendSystem = (platform: string): string =>
+  bindUiApis(`
   system S {
     subdomain Sales {
       context Cat has handlers {
@@ -1012,7 +1018,7 @@ const backendSystem = (platform: string): string => `
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
-  }`;
+  }`);
 
 describe("i18n round trip — backend rule-key codes", () => {
   const expected = Object.values(RULES)
@@ -1065,10 +1071,11 @@ const SELF_HOSTED: ReadonlySet<string> = new Set(["feliz", "flutter"]);
 /** A scaffolded aggregate with a `provenanced` field — its detail page renders
  *  `ProvenanceInfo` — plus one untitled hand-written page, so the nav has two
  *  top-level pages. */
-const provSystem = (framework: string): string => `
+const provSystem = (framework: string): string =>
+  bindUiApis(`
   system ProvDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order has crud {
           reference: string
           total: int provenanced
@@ -1082,9 +1089,10 @@ const provSystem = (framework: string): string => `
     }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none }
+    api OrderingApi has routes(of: Ordering)
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi }
     deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
-  }`;
+  }`);
 
 const PROV_KEYS = {
   "chrome.provenanceHowComputed": ["How this value was computed", "Wie der Wert berechnet wurde"],

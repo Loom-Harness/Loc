@@ -1,7 +1,7 @@
 // The built-in access-record library (one of the built-in libraries,
 // `builtin-libraries.ts`).  The tenancy registry's context sees it where the
 // registry rung (`allow on <Registry> when …`) lets a caller read, and so
-// switch into, an org other than its home org.  Built from
+// switch into, a tenant other than its home tenant.  Built from
 // `ACCESS_RECORD_AGGREGATE` (`src/util/builtin-aggregates.ts`):
 //
 //   aggregate AccessRecord is tenantOwned {
@@ -11,32 +11,22 @@
 //   repository AccessRecords for AccessRecord
 //   response AccessRecordResponse { …the same fields… }
 //
-// The operating org is the row's tenant.  The switch gate writes the rows; Loom
+// The operating tenant is the row's tenant.  The switch gate writes the rows; Loom
 // code never does (`loom.builtin-readonly`), and the author writes only the
 // read gate (`policy { read AccessRecord requires … }`).
 
-import { AstUtils } from "langium";
-import {
-  type BoundedContext,
-  isAggregate,
-  isPolicyDecl,
-  isSubdomain,
-  isSystem,
-} from "./generated/ast.js";
+import { projectSystemMembers } from "./composed-roots.js";
+import { type BoundedContext, isAggregate, isPolicyDecl } from "./generated/ast.js";
+import { tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 
-/** The tenancy registry's name, as the `tenancy using` block spells it. */
+/** The registry of the tenancy `ctx` belongs to, as its `tenancy using` block
+ *  spells it. */
 function registryName(ctx: BoundedContext): string | undefined {
-  const sys = AstUtils.getContainerOfType(ctx, isSystem);
-  for (const m of sys?.members ?? []) {
-    if (!isSubdomain(m)) continue;
-    const name = m.tenancies[0]?.registry?.$refText;
-    if (name) return name;
-  }
-  return undefined;
+  return tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx)))?.registry || undefined;
 }
 
 /** Does `ctx` hold the tenancy registry and its read rung, so a caller may
- *  switch into a foreign org and the switch is recorded here? */
+ *  switch into a foreign tenant and the switch is recorded here? */
 export function recordsAccess(ctx: BoundedContext): boolean {
   const registry = registryName(ctx);
   if (!registry) return false;

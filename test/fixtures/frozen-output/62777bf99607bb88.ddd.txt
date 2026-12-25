@@ -2,7 +2,7 @@
   system Shop {
     subdomain Sales {
       context Catalog has handlers {
-        aggregate Product has crud {
+        aggregate Product is optimisticallyConcurrent, has crud {
           sku: string
           name: string
           quantity: int
@@ -15,7 +15,6 @@
     api CatalogApi has routes(of: Sales)
     ui WebApp {
       framework: angular
-      api Sales: CatalogApi
       page ProductNew {
         route: "/"
         body: CreateForm { of: Product, testid: "products-new" }
@@ -37,7 +36,7 @@
     deployable web {
       platform: web
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp
       port: 3004
       design: "angularMaterial"
     }

@@ -1,0 +1,51 @@
+// The browser backplane over kafka (browser-backplane.mjs): kafka hands a record
+// to one replica of a consumer group, so each replica reads the broadcast a
+// second time, in a group of its own, for its browsers, while the fold stays on
+// the deployable's shared group.
+system BrowserBackplaneKafka {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order {
+        customerId: string
+        status: string = "Draft"
+        create(customerId: string) { }
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id }
+        }
+      }
+      event OrderPlaced { order: Order id }
+      projection OrderBoard keyed by order {
+        order: Order id
+        broadcast: int
+        on(e: OrderPlaced) { broadcast := broadcast + 1 }
+      }
+      queryHandler orderRows(): OrderBoard paged {
+        let rows = OrderBoard.all()
+        return rows
+      }
+      channel Live { carries: OrderPlaced  delivery: broadcast  retention: log }
+    }
+  }
+  api OrdersApi has routes(of: Sales) {
+    route GET "/order-board" -> Orders.orderRows
+  }
+  storage pg { type: postgres }
+  storage bus { type: kafka }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  channelSource liveBus { for: Live, use: bus }
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [liveBus]
+    serves: OrdersApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+}

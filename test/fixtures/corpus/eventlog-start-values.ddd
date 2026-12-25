@@ -1,0 +1,90 @@
+// The state of an event-sourced aggregate before any event assigns it.  Each
+// field starts at its declared default, else `null` for `T?`, else its type's
+// zero, so a read answers and a `when` gate decides right after the create,
+// though the only event so far assigns the title alone.
+//
+// `+=` and `-=` on a number are arithmetic in an applier, inside a branch too.
+// An operation named `inspect` keeps its name: the class then has no debug
+// getter of its own.
+system Tallies {
+  subdomain Core {
+    context Counting has handlers {
+      event Opened { tally: Tally id, title: string }
+      event Added { tally: Tally id, amount: money, late: bool }
+      event Taken { tally: Tally id, amount: money }
+      event Closed { tally: Tally id }
+      event Looked { tally: Tally id, by: string }
+      aggregate Tally persistedAs: eventLog {
+        title: string
+        total: money
+        entries: int
+        weight: decimal
+        late: int
+        open: bool = true
+        settled: bool
+        state: string = "new"
+        lastSeenBy: string?
+        note: string?
+        create open(title: string) { emit Opened { tally: id, title: title } }
+        operation add(amount: money, late: bool) when note == null && open { emit Added { tally: id, amount: amount, late: late } }
+        operation take(amount: money) { emit Taken { tally: id, amount: amount } }
+        operation shut() when open { emit Closed { tally: id } }
+        operation inspect(by: string) { emit Looked { tally: id, by: by } }
+        apply(e: Opened) { title := e.title }
+        apply(e: Added) {
+          total += e.amount
+          entries += 1
+          if e.late { late += 1 }
+        }
+        apply(e: Taken) { total -= e.amount  entries += 1 }
+        apply(e: Closed) { open := false  state := "closed" }
+        apply(e: Looked) { lastSeenBy := e.by }
+      }
+    }
+  }
+  api TallyApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource tallyLog { for: Counting, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Counting]
+    dataSources: [tallyLog]
+    serves: TallyApi
+    port: 4000
+  }
+
+  test e2e "every field has a value before an event assigns it" against d {
+    let t = TallyApi.openTally(title: "June")
+    let fresh = TallyApi.getTallyById(id: t.id)
+    expect(fresh.title).toBe("June")
+    expect(fresh.total).toBe(money("0.0000"))
+    expect(fresh.entries).toBe(0)
+    expect(fresh.weight).toBe(0)
+    expect(fresh.open).toBe(true)
+    expect(fresh.settled).toBe(false)
+    expect(fresh.state).toBe("new")
+    expect(fresh.lastSeenBy).toBe(null)
+    expect(fresh.note).toBe(null)
+    expect(TallyApi.listTallies().length).toBe(1)
+  }
+
+  test e2e "arithmetic in an applier folds onto the start value" against d {
+    let t = TallyApi.openTally(title: "July")
+    TallyApi.addTally(id: t.id, amount: money("2.50"), late: false)
+    TallyApi.addTally(id: t.id, amount: money("4.00"), late: true)
+    TallyApi.takeTally(id: t.id, amount: money("1.25"))
+    let read = TallyApi.getTallyById(id: t.id)
+    expect(read.total).toBe(money("5.2500"))
+    expect(read.entries).toBe(3)
+    expect(read.late).toBe(1)
+    TallyApi.inspectTally(id: t.id, by: "Ada")
+    expect(TallyApi.getTallyById(id: t.id).lastSeenBy).toBe("Ada")
+    TallyApi.shutTally(id: t.id)
+    expect(TallyApi.getTallyById(id: t.id).state).toBe("closed")
+    expect(TallyApi.addTally(id: t.id, amount: money("1.00"), late: false)).toThrow(409)
+  }
+}
+
+language Domain {
+  term Tally { plural: Tallies }
+}

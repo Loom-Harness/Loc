@@ -9,11 +9,11 @@ system DapperPartsRefs {
 
   subdomain Sales {
     context Orders has handlers {
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags:     Tag id[]
         contains lineItems: LineItem[]

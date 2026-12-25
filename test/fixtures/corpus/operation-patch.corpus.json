@@ -1,0 +1,46 @@
+{
+  "title": "patch(\u2026) in operation update: the scaffolded and a hand-written handler keep an absent field, clear on null and run the update's gate; a plain assigning update clears no required field",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse a hand-written `update(cmd)` with `loom.target-frozen-unsupported`",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7320",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: `update(cmd)` from a hand-written command renders on node only"
+      },
+      "dapper": {
+        "issue": "#7320",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: `update(cmd)` from a hand-written command renders on node only"
+      },
+      "java": {
+        "issue": "#7320",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: `update(cmd)` from a hand-written command renders on node only"
+      },
+      "python": {
+        "issue": "#7320",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: `update(cmd)` from a hand-written command renders on node only"
+      },
+      "elixir": {
+        "issue": "#7320",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: `update(cmd)` from a hand-written command renders on node only"
+      }
+    }
+  },
+  "authzGate": {
+    "//": "`requires title != \"locked\"` reads the merged title, not the caller; the fixture's `test e2e` drives its 403 and its 204.",
+    "operation POST /api/cards/{id}/update": "rowDataGate"
+  }
+}

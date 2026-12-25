@@ -17,7 +17,6 @@ import {
   isAggregate,
   isCommandHandler,
   isDomainServiceOperation,
-  isEmitStmt,
   isEntityPart,
   isFunctionDecl,
   isIfLetStmt,
@@ -35,23 +34,13 @@ import {
   type Statement,
   type TypeRef,
 } from "../generated/ast.js";
-import {
-  allowedHandlerReturns,
-  armLocalLetReads,
-  inMatchArm,
-  terminalMatchReturns,
-} from "../handler-return.js";
+import { allowedHandlerReturns, inMatchArm, terminalReturns } from "../handler-return.js";
 import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
-import type { Ty } from "../typing/ty.js";
+import { Ty } from "../typing/ty.js";
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
-import {
-  checkConstructionArgTypes,
-  checkEmit,
-  checkExprCallArgs,
-  checkWorkflowBodyCallStmts,
-} from "./statements.js";
+import { checkWorkflowBodyCallStmts } from "./statements.js";
 import { declaresExpectedFailure, isSupportedEntryResult } from "./structural.js";
 
 type Callable = Operation | DomainServiceOperation | CommandHandler | QueryHandler;
@@ -125,10 +114,10 @@ function checkReturns(
 ): void {
   const declared = resolveTypeRef(returnType);
   if (declared.kind === "unknown") return;
-  // A `paged` handler's body has one supported shape, `let r = Repo.all(…);
-  // return r`, and `loom.paged-query-handler-shape` owns it: the run's rows
-  // are the page's items, which a plain assignability check cannot say.
-  if (declared.kind === "generic" && declared.ctor === "paged") return;
+  // A `paged` handler returns the read whose rows are the page's items, so the
+  // rows are checked against the item type.
+  const rows =
+    declared.kind === "generic" && declared.ctor === "paged" ? Ty.array(declared.arg) : undefined;
   const label = callableLabel(c);
   for (const n of AstUtils.streamAllContents(c)) {
     // A `fail` is checked against the declared errors (`fail-statement.ts`).
@@ -136,7 +125,10 @@ function checkReturns(
     const bad = misfit(
       n.value,
       envForNode(n.value),
-      (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+      (t, e) =>
+        isAssignable(t, declared) ||
+        (rows !== undefined && isAssignable(t, rows)) ||
+        canPromoteLiteralTo(e, declared),
     );
     if (bad) {
       accept(
@@ -170,37 +162,10 @@ function checkHandlerReturnPlacement(
   accept: ValidationAcceptor,
 ): void {
   const allowed = allowedHandlerReturns(h.body);
-  // An expected-failure result (`T or E`) may also answer from the last
-  // statement of every arm of a terminal `match` (`terminalMatchReturns`).
+  // A body may also answer from every branch of its last `if let` or `match`.
   const declared = h.returnType ? resolveTypeRef(h.returnType) : undefined;
-  const armForm =
-    declared && declaresExpectedFailure(declared) ? terminalMatchReturns(h.body) : undefined;
-  if (armForm) {
-    if (declared && declared.kind !== "unknown" && !isSupportedEntryResult(declared, undefined)) {
-      accept(
-        "error",
-        diagMessage("loom.workflow-return-type-unsupported#handler", {
-          label: callableLabel(h),
-          declared: typeToString(declared),
-        }),
-        { node: h, property: "returnType", code: "loom.workflow-return-type-unsupported" },
-      );
-    }
-    for (const ret of armForm.returns) {
-      allowed.add(ret);
-      const arm = armForm.match.varArms.find((a) => a.body.includes(ret));
-      for (const name of armLocalLetReads(ret, arm ? arm.body : armForm.match.elseBody)) {
-        accept(
-          "error",
-          diagMessage("loom.handler-return-not-last#arm-local-let", {
-            label: callableLabel(h),
-            name,
-          }),
-          { node: ret, property: "value", code: "loom.handler-return-not-last" },
-        );
-      }
-    }
-  } else if (
+  for (const ret of terminalReturns(h.body)?.returns ?? []) allowed.add(ret);
+  if (
     declared &&
     declaresExpectedFailure(declared) &&
     !isSupportedEntryResult(declared, undefined)
@@ -240,13 +205,7 @@ function checkHandlerReturnPlacement(
 /** The expression checks an aggregate operation gets from its statement walk,
  *  for the bodies that walk never visits. */
 function checkBodyExpressions(c: Callable, accept: ValidationAcceptor): void {
-  const env = envForNode(c);
-  checkConstructionArgTypes(c, env, accept);
-  checkExprCallArgs(c, env, accept);
   checkWorkflowBodyCallStmts(c, accept);
-  for (const n of AstUtils.streamAst(c)) {
-    if (isEmitStmt(n)) checkEmit(n, envForNode(n), accept);
-  }
 }
 
 export function checkCallableBodies(model: Model, accept: ValidationAcceptor): void {

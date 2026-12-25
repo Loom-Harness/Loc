@@ -1,0 +1,41 @@
+d: concurrency on GET /api/members/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: concurrency on GET /api/orders/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: concurrency on GET /api/orgs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: concurrency on POST /api/orders/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: leak-scan on GET /api/me/memberships :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: leak-scan on GET /api/projections/my_org :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: leak-scan on GET /api/projections/my_org :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: mask on GET /api/members :: no member of any role satisfies currentUser.isSystem || currentUser.permissions.contains("shop.ordersArchive") and false
+d: mask on GET /api/members/{id} :: no member of any role satisfies currentUser.isSystem || currentUser.permissions.contains("shop.ordersArchive") and false
+d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
+d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on GET /api/workflows/member_erase_everywhere/instances/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on POST /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/members/{id}/change_role :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/members/{id}/erase :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/orders/{id}/archive :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: requires on POST /api/orders/{id}/rename :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on DELETE /api/orders/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on GET /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on GET /api/members/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on GET /api/orders :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on GET /api/orders/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on GET /api/orgs :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on GET /api/orgs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/members/{id}/change_role :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/members/{id}/erase :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
+d: tenancy-floor on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/orders :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/orders/{id}/archive :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/orders/{id}/rename :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
+d: tenancy-floor on POST /api/orders/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member

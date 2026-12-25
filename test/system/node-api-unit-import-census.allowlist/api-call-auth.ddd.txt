@@ -1,0 +1,6 @@
+api-call-auth.ddd orders_svc/orders-api/order.routes.ts repository orders/order.repository
+api-call-auth.ddd orders_svc/orders-api/routes.ts host-schema host/schema
+api-call-auth.ddd orders_svc/orders-api/routes.ts repository orders/order.repository
+api-call-auth.ddd shipping_svc/shipping-api/routes.ts host-schema host/schema
+api-call-auth.ddd shipping_svc/shipping-api/routes.ts repository shipping/shipment.repository
+api-call-auth.ddd shipping_svc/shipping-api/shipment.routes.ts repository shipping/shipment.repository

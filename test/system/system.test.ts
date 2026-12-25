@@ -30,9 +30,9 @@ const acmeOnNode = (): Promise<Map<string, string>> =>
  *  belongs to exactly one deployable), plus a web frontend with no database. */
 const SPLIT = `
 system Split {
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { sku: string } } }
-  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
-  subdomain Pricing { context Prices has handlers { aggregate PriceList has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { sku: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string } } }
+  subdomain Pricing { context Prices has handlers { aggregate PriceList is optimisticallyConcurrent, has crud { name: string } } }
   api CatalogApi has routes(of: Catalog)
   api SalesApi has routes(of: Sales)
   api PricingApi has routes(of: Pricing)
@@ -40,11 +40,11 @@ system Split {
   resource productsState { for: Products, kind: state, use: primarySql }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
   deployable api        { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable catalogApi { platform: dotnet contexts: [Prices] dataSources: [pricesState] serves: PricingApi port: 8081 }
   deployable catalogWeb { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
-  deployable webApp     { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+  deployable webApp     { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
 }
 `;
 
@@ -315,17 +315,15 @@ describe("system / module / deployable", () => {
     expect(e2e).toMatch(/api: process\.env\.E2E_API_BASE/);
     const onNode = (await acmeOnNode()).get("e2e/Acme.e2e.test.ts")!;
     expect(onNode).toMatch(/catalog_web: process\.env\.E2E_CATALOG_WEB_BASE/);
-    // POST /products with a JSON body for `api.products.create({...})`.
-    expect(e2e).toMatch(/__post\(`\$\{base\}\/api\/products`, \(\{ sku: "WIDGET-1"/);
-    // GET /api/products/{id} for `api.products.getById(p)` (auto-`.id`).
-    expect(e2e).toMatch(/__get\(`\$\{base\}\/api\/products\/\$\{p\.id\}`\)/);
+    // POST /products with a JSON body for `CatalogApi.createProduct(...)`.
+    expect(e2e).toMatch(/post\(`\$\{base\}\/api\/products`, \{ sku: "WIDGET-1"/);
+    // GET /api/products/{id} for `CatalogApi.getProductById(id: p.id)`.
+    expect(e2e).toMatch(/get\(`\$\{base\}\/api\/products\/\$\{p\.id\}`\)/);
     // POST /api/orders/{id}/add_line for the operation call with body.
-    expect(e2e).toMatch(/__post\(`\$\{base\}\/api\/orders\/\$\{ord\.id\}\/add_line`,/);
+    expect(e2e).toMatch(/post\(`\$\{base\}\/api\/orders\/\$\{ord\.id\}\/add_line`,/);
     // GET /api/orders/by_customer/{customerId} — the routed queryHandler, its
     // param substituted into the path token.
-    expect(e2e).toMatch(
-      /__route\("GET", `\$\{base\}\/api\/orders\/by_customer\/\$\{encodeURIComponent/,
-    );
+    expect(e2e).toMatch(/get\(`\$\{base\}\/api\/orders\/by_customer\/\$\{/);
   });
 
   it("lowers `test e2e ... against <react>` to a Playwright spec via page objects", async () => {

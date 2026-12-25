@@ -16,7 +16,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order { status: string  operation cancel() { status := "cancelled" } }
+        aggregate Order is optimisticallyConcurrent { status: string  operation cancel() { status := "cancelled" } }
         event Posted { ledger: Ledger id  amount: int }
         aggregate Ledger persistedAs: eventLog {
           total: int
@@ -40,10 +40,10 @@ describe("handlers — the List<Aggs> paged handler", () => {
       .filter((q) => q.name.startsWith("List"));
     expect(lists.map((q) => q.name)).toEqual(["ListOrders", "ListLedgers"]);
     expect(printStructural(lists[0]!)).toContain("Order paged");
-    expect(printStructural(lists[0]!)).toContain("let r = Orders.all()");
+    expect(printStructural(lists[0]!)).toContain("let result = Orders.all()");
     expect(printStructural(lists[1]!)).toContain("LedgerResponse[]");
     expect(printStructural(lists[1]!)).not.toContain("paged");
-    expect(printStructural(lists[1]!)).toContain("let r = Ledgers.all()");
+    expect(printStructural(lists[1]!)).toContain("let result = Ledgers.all()");
   });
 
   it("is routed by routes at GET /<aggs>, paged or not", async () => {

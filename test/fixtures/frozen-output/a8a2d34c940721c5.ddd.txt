@@ -3,7 +3,7 @@
         subdomain M {
           context C has handlers {
             valueObject Cost { amount: decimal currency: string }
-            aggregate Wallet {
+            aggregate Wallet is optimisticallyConcurrent {
               balance: Cost
               derived display: string = "wallet"
               operation topUp(amount: Cost) { balance := amount }

@@ -13,9 +13,9 @@
 // declaration kind into system / subdomain / context / aggregate / ui / api
 // members, as statements in an operation or test body, as a page body.
 //
-// CURRENT: does it avoid every removed form?  A removed spelling still parses
-// (so its error can name the replacement), which makes the syntax question
-// blind to it.  The fence is validated in the first host that parses it, and
+// CURRENT: does it avoid every removed form?  A removed name (a retired
+// capability, a dropped resource kind) still parses, which makes the syntax
+// question blind to it.  The fence is validated in the first host that parses it, and
 // any removed-form diagnostic (`REMOVED_FORM`) fails it; so does a read
 // through a plural repository name (`Orders.get(id)`), since an aggregate is
 // read by its own name (`Order.get(id)`) — in a fragment the aggregate is
@@ -53,7 +53,7 @@ const ADOPTER_DOCS: readonly RegExp[] = [
 ];
 
 /** The number of fences that carry an opt-out marker.  Exact, both ways. */
-const OPT_OUT_CEILING = 4;
+const OPT_OUT_CEILING = 3;
 
 /** The codes that name a removed or later-version form. */
 const REMOVED_FORM = /^loom\.(removed-[a-z-]+|api-from-removed|workflow-steps-later-version)$/;

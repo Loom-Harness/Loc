@@ -7,6 +7,7 @@
 // substituted) reaches each backend's operation body.
 
 import { describe, expect, it } from "vitest";
+import { calledText } from "../_helpers/called-files.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -45,7 +46,7 @@ const system = (platform: string) => `
 
 async function allText(platform: string): Promise<string> {
   const files = await generateSystemFiles(system(platform));
-  return [...files.values()].join("\n\n");
+  return calledText(files);
 }
 
 describe("named policy functions — per-backend requires enforcement", () => {
@@ -65,7 +66,7 @@ describe("named policy functions — per-backend requires enforcement", () => {
       system Plain {
         subdomain S {
           context C has handlers {
-            aggregate Item { name: string }
+            aggregate Item is optimisticallyConcurrent { name: string }
           }
         }
         storage s { type: postgres }

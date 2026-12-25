@@ -3,8 +3,8 @@ system Club {
   subdomain Core {
     context Membership has handlers {
       error Full { reason: string }
-      aggregate Tag { label: string }
-      aggregate Team {
+      aggregate Tag is optimisticallyConcurrent { label: string }
+      aggregate Team is optimisticallyConcurrent {
         name: string
         members: Tag id[]
         operation enroll(t: Tag id): Team or Full {

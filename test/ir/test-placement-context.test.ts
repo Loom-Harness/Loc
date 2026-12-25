@@ -23,16 +23,16 @@ async function orderingCtx(src: string): Promise<BoundedContextIR> {
 
 const nested = `
   system S { subdomain M { context Ordering {
-    aggregate Order { code: string }
-    aggregate Inventory { sku: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
+    aggregate Inventory is optimisticallyConcurrent { sku: string }
     test "cross-aggregate" { let o = Order.create(code: "x")  expect(1).toBe(1) }
   } } }
 `;
 
 const hoisted = `
   system S { subdomain M { context Ordering {
-    aggregate Order { code: string }
-    aggregate Inventory { sku: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
+    aggregate Inventory is optimisticallyConcurrent { sku: string }
   } } }
   test "cross-aggregate" for Ordering { let o = Order.create(code: "x")  expect(1).toBe(1) }
 `;
@@ -52,8 +52,8 @@ describe("IR: context integration test lands on BoundedContextIR.tests", () => {
   it("a context with no integration test has an empty tests list", async () => {
     const ctx = await orderingCtx(`
       system S { subdomain M { context Ordering {
-        aggregate Order { code: string }
-        aggregate Inventory { sku: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
+        aggregate Inventory is optimisticallyConcurrent { sku: string }
       } } }
     `);
     expect(ctx.tests).toEqual([]);

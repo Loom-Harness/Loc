@@ -8,7 +8,7 @@ system MaskHandlerResults {
   user { id: string  role: string }
   subdomain People {
     context Staff has handlers {
-      aggregate Employee {
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         salary: int mask unless currentUser.role == hr
         create(name: string, salary: int) { name := name  salary := salary }
@@ -54,24 +54,24 @@ system MaskHandlerResults {
 
   test e2e "a caller without the role never reads the masked value from any result" against d {
     as { id: "h", role: "hr" }
-    let e = api.employees.create({ name: "Ada", salary: 92000 })
-    expect(api.staff.xOne("Ada").salary).toBe(92000)
-    expect(api.staff.xEither("Ada").salary).toBe(92000)
+    let e = PeopleApi.createEmployee(name: "Ada", salary: 92000)
+    expect(PeopleApi.xOne(n: "Ada").salary).toBe(92000)
+    expect(PeopleApi.xEither(n: "Ada").salary).toBe(92000)
 
     as { id: "s", role: "staff" }
-    expect(api.staff.xOne("Ada").salary).toBeNull()
-    expect(api.staff.xList("Ada").first().salary).toBeNull()
-    expect(api.staff.xFirst("Ada").salary).toBeNull()
-    expect(api.staff.xPaged("Ada").items.first().salary).toBeNull()
-    expect(api.staff.xEither("Ada").salary).toBeNull()
-    expect(api.staff.xEither("Ada").name).toBe("Ada")
-    expect(api.staff.xTake("Ada").salary).toBeNull()
-    expect(api.staff.either(e).salary).toBeNull()
-    expect(api.employees.touch(e).salary).toBeNull()
-    expect(api.employees.confirm(e).salary).toBeNull()
-    expect(api.lookup.run({ id: e.id }).salary).toBeNull()
-    expect(api.employees.getById(e).salary).toBeNull()
-    expect(api.employees.all().items.first().salary).toBeNull()
+    expect(PeopleApi.xOne(n: "Ada").salary).toBeNull()
+    expect(PeopleApi.xList(n: "Ada").first().salary).toBeNull()
+    expect(PeopleApi.xFirst(n: "Ada").salary).toBeNull()
+    expect(PeopleApi.xPaged(n: "Ada").items.first().salary).toBeNull()
+    expect(PeopleApi.xEither(n: "Ada").salary).toBeNull()
+    expect(PeopleApi.xEither(n: "Ada").name).toBe("Ada")
+    expect(PeopleApi.xTake(n: "Ada").salary).toBeNull()
+    expect(PeopleApi.either(id: e.id).salary).toBeNull()
+    expect(PeopleApi.touchEmployee(id: e.id).salary).toBeNull()
+    expect(PeopleApi.confirmEmployee(id: e.id).salary).toBeNull()
+    expect(PeopleApi.startLookup(id: e.id).salary).toBeNull()
+    expect(PeopleApi.getEmployeeById(id: e.id).salary).toBeNull()
+    expect(PeopleApi.listEmployees().items.first().salary).toBeNull()
   }
 }
 

@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -38,7 +39,7 @@ async function astErrors(source: string, code: string): Promise<string[]> {
 const PRELUDE = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
       workflow ship {
         create(code: string) { precondition code.length > 0 }
       }
@@ -51,7 +52,7 @@ const PRELUDE = `
 
 const TAIL = `
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 `;
 
 // ---------------------------------------------------------------------------
@@ -59,11 +60,10 @@ const TAIL = `
 // ---------------------------------------------------------------------------
 
 describe("loom.ui-duplicate-area", () => {
-  const DUPLICATE = `
+  const DUPLICATE = bindUiApis(`
     system Dup {
       ${PRELUDE}
       ui WebApp {
-        api Sales: SalesApi
         area Ops {
           page Dashboard { route: "/ops/a" body: Stack { Heading { "A", level: 1 }, testid: "a" } }
         }
@@ -73,7 +73,7 @@ describe("loom.ui-duplicate-area", () => {
       }
       ${TAIL}
     }
-  `;
+  `);
 
   it("rejects two same-named area blocks in one scope", async () => {
     const errs = await astErrors(DUPLICATE, "loom.ui-duplicate-area");
@@ -85,11 +85,10 @@ describe("loom.ui-duplicate-area", () => {
     // `area Ops { area Ops { … } }` is DIFFERENT scopes — the paths differ
     // (`ops` vs `ops/ops`), so no page can collide.  The check is per scope.
     const errs = await astErrors(
-      `
+      bindUiApis(`
       system Ok {
         ${PRELUDE}
         ui WebApp {
-          api Sales: SalesApi
           area Ops {
             page Dashboard { route: "/ops/a" body: Stack { Heading { "A", level: 1 }, testid: "a" } }
             area Ops {
@@ -102,7 +101,7 @@ describe("loom.ui-duplicate-area", () => {
         }
         ${TAIL}
       }
-    `,
+    `),
       "loom.ui-duplicate-area",
     );
     expect(errs).toEqual([]);
@@ -120,11 +119,10 @@ describe("loom.ui-page-path-collision", () => {
     // classify DIFFERENTLY (one custom, one workflow-form), so only the path
     // check sees this one.
     const errs = await irErrors(
-      `
+      bindUiApis(`
       system Clash {
         ${PRELUDE}
         ui WebApp has scaffold(workflows: [ship], api: [SalesApi]) {
-          api Sales: SalesApi
           area Workflows {
             page Ship {
               route: "/workflows/ship-custom"
@@ -134,7 +132,7 @@ describe("loom.ui-page-path-collision", () => {
         }
         ${TAIL}
       }
-    `,
+    `),
       "loom.ui-page-path-collision",
     );
     expect(errs.length).toBe(1);
@@ -145,11 +143,10 @@ describe("loom.ui-page-path-collision", () => {
 
   it("stays silent on distinct areas holding same-named pages", async () => {
     const errs = await irErrors(
-      `
+      bindUiApis(`
       system Fine {
         ${PRELUDE}
         ui WebApp {
-          api Sales: SalesApi
           area Ops {
             page Dashboard { route: "/ops/d" body: Stack { Heading { "A", level: 1 }, testid: "a" } }
           }
@@ -159,7 +156,7 @@ describe("loom.ui-page-path-collision", () => {
         }
         ${TAIL}
       }
-    `,
+    `),
       "loom.ui-page-path-collision",
     );
     expect(errs).toEqual([]);
@@ -177,11 +174,10 @@ describe("loom.ui-page-slot-collision", () => {
     // Order's list page.  Only one can be routed; before this gate the other
     // was emitted as an unreachable file with no diagnostic.
     const errs = await irErrors(
-      `
+      bindUiApis(`
       system Slot {
         ${PRELUDE}
         ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-          api Sales: SalesApi
           area Sales {
             area Orders {
               page List {
@@ -193,7 +189,7 @@ describe("loom.ui-page-slot-collision", () => {
         }
         ${TAIL}
       }
-    `,
+    `),
       "loom.ui-page-slot-collision",
     );
     expect(errs.length).toBe(1);
@@ -206,11 +202,10 @@ describe("loom.ui-page-slot-collision", () => {
     // synthesised `area Orders` into the author's and drops its `page List`, so
     // exactly one page fills the slot.
     const errs = await irErrors(
-      `
+      bindUiApis(`
       system Ok {
         ${PRELUDE}
         ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-          api Sales: SalesApi
           area Orders {
             page List {
               route: "/orders"
@@ -220,7 +215,7 @@ describe("loom.ui-page-slot-collision", () => {
         }
         ${TAIL}
       }
-    `,
+    `),
       "loom.ui-page-slot-collision",
     );
     expect(errs).toEqual([]);
@@ -232,16 +227,16 @@ describe("loom.ui-page-slot-collision", () => {
       system Multi {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Product has crud { name: string  price: money }
-            aggregate Customer has crud { name: string  email: string }
+            aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
+            aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
           }
         }
         api ShopApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui App has scaffold(aggregates: [Product, Customer], api: [ShopApi]) { api Shop: ShopApi }
+        ui App has scaffold(aggregates: [Product, Customer], api: [ShopApi]) { }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: App { ShopApi: api }, port: 3001 }
       }
     `,
       "loom.ui-page-slot-collision",

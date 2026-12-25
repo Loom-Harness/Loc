@@ -47,7 +47,7 @@ export interface ProjectionFillPlan<C extends BoundedContextIR> {
     /** Projection field → the value over the source row's `this-prop`s. */
     columns: { field: string; value: ExprIR }[];
     filter?: ExprIR;
-    /** A tenant-scoped fold's rows carry their source row's org: the columns
+    /** A tenant-scoped fold's rows carry their source row's tenant: the columns
      *  both tables name alike (`fold-tenancy.ts`). */
     tenantColumns: readonly string[];
   };

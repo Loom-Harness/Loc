@@ -7,7 +7,7 @@
 // declares a `user { }` block (see dotnet-stamping.test.ts, which asserts
 // exactly that and passes).
 //
-// `aggregate X is auditable` is the same stamp, injected by a prelude
+// `aggregate X is timestamped, attributed` is the same stamp, injected by a prelude
 // capability, in a system that declares NO user block.  That spelling used to
 // take a different path: `resolveNameRef` returned `refKind: "unknown"` when
 // `env.user` was absent, `exprUsesCurrentUser()` tests for `"current-user"`,
@@ -27,13 +27,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
 
-/** `is auditable` — the capability contributes `createdBy := currentUser`.
+/** `is timestamped, attributed` — the capability contributes `createdBy := currentUser`.
  *  No `user { }` block and no `auth:` clause anywhere. */
 const noAuth = (platform: string): string => `
 system X {
   subdomain S {
-    context C {
-      aggregate Foo is auditable has crud {
+    context C has handlers {
+      aggregate Foo is timestamped, attributed has crud {
         name: string
         derived display: string = name
       }
@@ -52,7 +52,9 @@ const withAuth = (platform: string): string =>
     .replace("port: 4000", "auth: required, port: 4000");
 
 describe("F-046 — a capability-injected principal stamp reaches the gate", () => {
-  it.each(BACKENDS)("%s refuses `is auditable` when the deployable has no auth", async (p) => {
+  it.each(
+    BACKENDS,
+  )("%s refuses `is timestamped, attributed` when the deployable has no auth", async (p) => {
     const diags = validateLoomModel(await buildLoomModel(noAuth(p)));
     const hits = diags.filter((d) => d.code === "loom.stamp-principal-without-auth");
     expect(
@@ -99,8 +101,8 @@ describe("F-046 — a capability-injected principal stamp reaches the gate", () 
     const shadowed = `
 system X {
   subdomain S {
-    context C {
-      aggregate Foo has crud {
+    context C has handlers {
+      aggregate Foo is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
         operation rename(currentUser: string) { name := currentUser }

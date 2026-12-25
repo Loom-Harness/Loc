@@ -1,8 +1,8 @@
 // The serializers of what a reader hands out besides an aggregate: a workflow's
 // instance row, an audit trail's entry, a stored event.  Run: each rendered
 // module is compiled under strict `tsc` beside the files the generator emits,
-// then imported and called.  Nothing emits the modules, so no corpus fixture
-// reaches them.
+// then imported and called.  Only the stored event's module is emitted
+// (`event-stream` in the corpus); no fixture reaches the other two.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { finalizeTsModule } from "../../../src/generator/_imports/ts.js";
 import { renderHistoryWire } from "../../../src/generator/typescript/emit/audit-history.js";
@@ -40,10 +40,10 @@ system Readers {
       enum Phase { Open Closed }
       valueObject Geo { lat: decimal  label: string? }
       valueObject Address { street: string  since: datetime  geo: Geo?  fee: money }
-      aggregate Order {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         code: string
         salary: money mask unless currentUser.role == hr
-        create(code: string, salary: money) audited { code := code  salary := salary }
+        create(code: string, salary: money) { code := code  salary := salary }
         operation place() { emit Placed { orderRef: id } }
       }
       event Placed { orderRef: Order id }
@@ -104,7 +104,7 @@ beforeAll(async () => {
   const emit = (file: string, text: string) => project.write(file, finalize(text, file));
   emit("host/track.wire.ts", renderInstanceWire(workflow("Track"), ctx)!);
   emit("host/ledger.wire.ts", renderInstanceWire(workflow("Ledger"), ctx)!);
-  emit("sales/order.history.wire.ts", renderHistoryWire(ctx.payloads, aggregate("Order")));
+  emit("sales/order.history.wire.ts", renderHistoryWire(ctx, aggregate("Order")));
   emit(
     "sales/account.events.wire.ts",
     renderEventStreamWire(
@@ -138,11 +138,11 @@ type Instance = {
 export const shapes: [(r: never) => Instance, (r: never) => Instance] = [trackInstanceWire, ledgerInstanceWire];
 export const track = (c: Context, r: Args<typeof trackInstanceWire>[0]) => answer(c, trackInstanceWire(r), 200);
 export const ledgers = (c: Context, r: Args<typeof ledgerInstanceWire>[0][]) => answer(c, wireList(r.map(ledgerInstanceWire)), 200);
-export const history = (c: Context, r: Args<typeof orderHistoryWire>[0], u: Args<typeof orderHistoryWire>[1]) => answer(c, wireList([r].map((x) => orderHistoryWire(x, u))), 200);
+export const history = (c: Context, r: Args<typeof orderHistoryWire>[0]) => answer(c, wireList([r].map(orderHistoryWire)), 200);
 export const events = (c: Context, items: Args<typeof accountEventWire>[0][], at: Date, u: Args<typeof accountEventWire>[3]) =>
   answer(c, wirePage({ items, page: 1, total: items.length }, (e) => accountEventWire(e, at, 1, u)), 200);
 export const rejected = (c: Context, r: Args<typeof trackInstanceWire>[0], h: Args<typeof orderHistoryWire>[0]) => [
-  // @ts-expect-error a stored row
+  // @ts-expect-error an instance as the store answers it
   answer(c, r, 200),
   // @ts-expect-error a trail's row
   answer(c, h, 200),
@@ -176,59 +176,12 @@ const WIRE = {
   note: null,
   peers: ["o2"],
 };
-/** As the drivers read it: numerics as text, a value object as its columns. */
-const ROW = {
-  orderRef: "o1",
-  total: "12.5000",
-  paid: null,
-  rate: "1.25",
-  tip: null,
-  phase: "Open",
-  at,
-  seenAt: null,
-  to_street: "Main",
-  to_since: at,
-  to_geo_lat: "2.5",
-  to_geo_label: null,
-  to_fee: "1.0000",
-  via_street: null,
-  via_since: null,
-  via_geo_lat: null,
-  via_geo_label: null,
-  via_fee: null,
-  count: 2,
-  open: true,
-  note: null,
-  peers: ["o2"],
-};
-
 describe("reader serializers", () => {
   it("compile under strict tsc, and only their results pass the door", () => {
     expect(project.tsc("probe.ts")).toBe("");
   });
 
-  it("a stored instance answers its declared shape and no column beside it", async () => {
-    expect(await sent("track", { ...ROW, rowVersion: 7 })).toEqual(WIRE);
-    const via = {
-      via_street: "Side",
-      via_since: at,
-      via_geo_lat: null,
-      via_geo_label: null,
-      via_fee: "0.0000",
-    };
-    expect(
-      await sent("track", { ...ROW, ...via, paid: "0.0000", tip: "0", seenAt: at, note: "" }),
-    ).toEqual({
-      ...WIRE,
-      paid: "0.0000",
-      tip: 0,
-      seenAt: AT,
-      note: "",
-      via: { street: "Side", since: AT, geo: null, fee: "0.0000" },
-    });
-  });
-
-  it("a folded instance answers the same shape from its domain values", async () => {
+  it("an instance answers its declared shape and no state beside it", async () => {
     const { Address, Geo, Phase } = await project.load("sales/value-objects.ts");
     const { Decimal } = await import("decimal.js");
     const state = {
@@ -242,10 +195,21 @@ describe("reader serializers", () => {
       open: true,
       peers: ["o2"],
     };
+    expect(await sent("track", { ...state, rowVersion: 7 })).toEqual(WIRE);
     expect(await sent("ledgers", [state])).toEqual([WIRE]);
+    const via = new Address("Side", at, null, new Decimal(0));
+    const set = { ...state, via, paid: new Decimal(0), tip: 0, seenAt: at, note: "" };
+    expect(await sent("track", set)).toEqual({
+      ...WIRE,
+      paid: "0.0000",
+      tip: 0,
+      seenAt: AT,
+      note: "",
+      via: { street: "Side", since: AT, geo: null, fee: "0.0000" },
+    });
   });
 
-  it("a trail's entry drops a masked change for a caller who may not see it", async () => {
+  it("a trail's entry shows a masked field's change as recorded", async () => {
     const row = {
       auditId: "a1",
       at,
@@ -258,12 +222,11 @@ describe("reader serializers", () => {
     };
     const entry = { ...row, at: AT, before: undefined, after: undefined };
     const code = { field: "code", before: null, after: "c" };
-    const answered = async (user: unknown) => sent("history", row, user);
-    const hidden = [{ ...JSON.parse(JSON.stringify(entry)), changes: [code] }];
-    expect(await answered(null)).toEqual(hidden);
-    expect(await answered({ id: "u", role: "clerk" })).toEqual(hidden);
-    expect(await answered({ id: "u", role: "hr" })).toEqual([
-      { ...hidden[0], changes: [code, { field: "salary", before: null, after: "9.0000" }] },
+    expect(await sent("history", row)).toEqual([
+      {
+        ...JSON.parse(JSON.stringify(entry)),
+        changes: [code, { field: "salary", before: null, after: "9.0000" }],
+      },
     ]);
   });
 

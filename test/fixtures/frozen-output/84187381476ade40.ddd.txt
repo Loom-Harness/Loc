@@ -1,7 +1,7 @@
 
   system S {
-    subdomain M { context Sales {
-      aggregate Thing { name: string }
+    subdomain M { context Sales has handlers {
+      aggregate Thing is optimisticallyConcurrent { name: string }
     } }
     ui WebApp {
 
@@ -17,19 +17,22 @@
       }
       page ThingList {
         route: "/things"
+        state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
         body: Stack {
           Panel(heading: "outer"),
-          QueryView { of: Thing.all, data: rows => Table {
-            Column { "Name", r => Text { r.name } },
+          QueryView { of: Thing.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+            Column { "Name", r => Text { r.name }, sortable: true, field: "name" },
             Column { "Panel", r => Panel(heading: "in-cell") },
-            rows: rows
+            rows: rows.items,
+            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
           } }
         }
       }
     }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000  serves: none }
+    api MApi has routes(of: M)
+    deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000  serves: MApi }
     deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
   }
 

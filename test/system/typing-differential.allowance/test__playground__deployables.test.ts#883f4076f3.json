@@ -1,0 +1,3 @@
+{
+  "test/playground/deployables.test.ts#883f4076f3 :: ir-differs": {"n": 4, "why": "re-keyed: the fixture gained `has handlers` and `routes(of:)` so its frontend has routes to call; a scaffold-synthesised member chain and the spliced records lower differently from the pass"}
+}

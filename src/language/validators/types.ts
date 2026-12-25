@@ -16,7 +16,7 @@ import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../ut
 import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
@@ -64,13 +64,15 @@ import {
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
-  isTenancyBlock,
   isTernaryExpr,
   isTestE2E,
   isUi,
+  isUnaryExpr,
   isValueObject,
+  type UnaryExpr,
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
+import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 import {
   absentPrimitiveMember,
   absentRecordMember,
@@ -99,7 +101,6 @@ import {
 } from "./_shared.js";
 import { type Misfit, misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
-import { checkConstructionArgTypes, checkExprCallArgs } from "./statements.js";
 
 // ---------------------------------------------------------------------------
 // Binary operand-compatibility check.
@@ -157,9 +158,30 @@ function inFrontendDecl(node: AstNode): boolean {
 
 export function checkBinaryOperands(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    if (isUnaryExpr(node)) checkUnaryOperand(node, accept);
     if (!isBinaryChain(node)) continue;
     checkSingleBinaryOperands(node, accept);
   }
+}
+
+/** `!x` takes a `bool`, `-x` a number, a `money` or a `Money`. */
+function checkUnaryOperand(node: UnaryExpr, accept: ValidationAcceptor): void {
+  const numeric = ["int", "long", "decimal", "money", "duration"];
+  const bad = misfit(node.operand, envForNode(node), (t) =>
+    node.op === "!"
+      ? t.kind === "primitive" && t.name === "bool"
+      : (t.kind === "primitive" && numeric.includes(t.name)) || moneyOperand(t) === "money",
+  );
+  if (!bad) return;
+  accept(
+    "error",
+    diagMessage("loom.operator-operand-mismatch#unary", {
+      op: node.op,
+      actual: typeToString(bad.type),
+      expected: node.op === "!" ? "a 'bool'" : "a number",
+    }),
+    { node, property: "operand", code: "loom.operator-operand-mismatch" },
+  );
 }
 
 /** Reject member access on a `slot`-typed receiver — slots are
@@ -255,11 +277,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
   for (const node of modelContents(model)) {
     if (!isPostfixChain(node)) continue;
     const chain = node as PostfixChain;
-    // `organizationContext.<m>` — the operating-scope accessor's surface is
-    // owned by `loom.org-context-surface` (validators/tenancy.ts), which
-    // admits `.org` only; it types against the principal record, so
+    // `currentTenant.<m>` — the operating-scope accessor's surface is
+    // owned by `loom.tenant-context-surface` (validators/tenancy.ts), which
+    // admits no member; it types against the principal record, so
     // without this an unknown member would ALSO read as an undeclared claim.
-    if (isNameRef(chain.head) && chain.head.name === ORG_CONTEXT_ACCESSOR) continue;
+    if (isNameRef(chain.head) && chain.head.name === CURRENT_TENANT_ACCESSOR) continue;
     // A `test e2e` body reads RESPONSE fields through the generated client;
     // `loom.e2e-unknown-response-field` (IR) owns those, and its message names
     // the call and what the body can carry.
@@ -326,7 +348,11 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           ms.member === PRINCIPAL_COPY_MEMBER && !!AstUtils.getContainerOfType(ms, isObserveDecl);
         const claims =
           ms.$cstNode && !observerCopy
-            ? absentUserClaim(recvType, ms.member, typingFor(chain).index.hasTenantMembership())
+            ? absentUserClaim(
+                recvType,
+                ms.member,
+                typingFor(chain).index.hasTenantMembership(chain),
+              )
             : undefined;
         if (claims) {
           const declared =
@@ -959,42 +985,33 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
  *  more than one name.  A suffix-less chain is admitted too: the grammar
  *  leaves a no-suffix head as a plain `NameRef`, but callers that build one
  *  by hand may not. */
-/** `organizationContext.org` — the operating org's id, typed as the tenancy
+/** `currentTenant` — the operating tenant's id, typed as the tenancy
  *  claim (`string`) so it compares with the `tenantOwned` floor's `tenantId`.
  *  It also names a registry row, so `==` / `!=` against a `<Registry> id`
- *  (a share's grantee org) is admitted: every query renderer compares that
+ *  (a share's grantee tenant) is admitted: every query renderer compares that
  *  pair as text, so a claim that is not an id matches nothing. */
-function isOrgContextOrg(e: Expression | undefined): boolean {
-  if (!e || !isPostfixChain(e) || e.suffixes.length !== 1) return false;
-  const head = e.head;
-  const suffix = e.suffixes[0]!;
-  return (
-    isNameRef(head) &&
-    head.name === ORG_CONTEXT_ACCESSOR &&
-    isMemberSuffix(suffix) &&
-    !suffix.call &&
-    suffix.member === ORG_CONTEXT_ORG
-  );
+export function isCurrentTenantRead(e: Expression | undefined): boolean {
+  if (!e) return false;
+  if (isPostfixChain(e))
+    return e.suffixes.length === 0 && isNameRef(e.head) && e.head.name === CURRENT_TENANT_ACCESSOR;
+  return isNameRef(e) && e.name === CURRENT_TENANT_ACCESSOR;
 }
 
-/** `<row>.tenantId` — a tenant-owned row's org, the tenancy claim's text.  Like
- *  `organizationContext.org` it names a registry row, so `==` / `!=` against a
+/** `<row>.tenantId` — a tenant-owned row's tenant, the tenancy claim's text.  Like
+ *  `currentTenant` it names a registry row, so `==` / `!=` against a
  *  `<Registry> id` (a link row's `other`) is admitted and compared as text. */
-function isRowTenantId(e: Expression | undefined): boolean {
+export function isRowTenantId(e: Expression | undefined): boolean {
   if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
   const last = e.suffixes[e.suffixes.length - 1]!;
   return isMemberSuffix(last) && !last.call && last.member === "tenantId";
 }
 
 /** Is `t` (optionally) the `id` of the `tenancy using <Registry>` aggregate? */
-function isRegistryIdTy(t: Ty, from: AstNode): boolean {
+export function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind !== "id") return false;
-  const root = AstUtils.findRootNode(from);
-  for (const node of modelContents(root)) {
-    if (isTenancyBlock(node)) return node.registry?.$refText === inner.name;
-  }
-  return false;
+  const root = AstUtils.findRootNode(from) as Model;
+  return tenancyAt(from, tenancyDecls(root.members))?.registry === inner.name;
 }
 
 function bareOperandName(e: Expression | undefined): string | undefined {
@@ -1035,6 +1052,19 @@ function shadowingDeclKind(node: AstNode, name: string): string {
   return "declaration";
 }
 
+/** The node type of the left operand of a chain's first step ("" for a later one,
+ *  whose left is the chain so far). */
+const leftmost = (chain: BinaryChain, step: number): string => (step === 0 ? chain.head.$type : "");
+
+/** Do two values of `t` have an order?  A list, a record, a value object other
+ *  than the built-in `Money`, an id, a `bool` and a `json` do not. */
+function hasOrder(t: Ty): boolean {
+  const one = t.kind === "optional" ? t.inner : t;
+  if (moneyOperand(one) === "money") return true;
+  if (one.kind === "primitive") return !["bool", "json", "File"].includes(one.name);
+  return !["array", "record", "valueobject", "id"].includes(one.kind);
+}
+
 /** Validate each fold-step of a binary chain (`a + b + c` → `(a+b)+c`).
  *  Diagnostics attach with `property: "rest"` and the rhs index so
  *  the editor underlines the offending right-hand operand. */
@@ -1063,7 +1093,22 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
       // `lhs == null ? rhs : lhs` (lowered in `lowerCoalesceChain`), so there
       // is no operand rule to enforce beyond the join the type-system already
       // computes.  Strip the optional off the left as the operator does, so a
-      // later fold-step (`a ?? b ?? c`) sees the bare type.
+      // later fold-step (`a ?? b ?? c`) sees the bare type.  Two operands with
+      // no common type have no join, and a literal on the left is never absent.
+      if (lt.kind !== "optional" && /^(Int|Dec|String|Bool|Money)Lit$/.test(leftmost(chain, i)))
+        accept("error", diagMessage("loom.operator-operand-mismatch#never-absent"), {
+          ...info,
+          code: "loom.operator-operand-mismatch",
+        });
+      else if (!comparable(lt, rt))
+        accept(
+          "error",
+          diagMessage("loom.operator-operand-mismatch#coalesce", {
+            left: typeToString(lt),
+            right: typeToString(rt),
+          }),
+          { ...info, code: "loom.operator-operand-mismatch" },
+        );
       leftExprForPromotion = undefined;
       continue;
     }
@@ -1087,9 +1132,28 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
       const orgBridge =
         (op === "==" || op === "!=") &&
-        (((isOrgContextOrg(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
-          ((isOrgContextOrg(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
+        (((isCurrentTenantRead(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
+          ((isCurrentTenantRead(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
             isRegistryIdTy(rt, chain)));
+      const isNull = (t: Ty) => t.kind === "optional" && t.inner.kind === "never";
+      if (op !== "==" && op !== "!=" && (isNull(lt) || isNull(rt))) {
+        accept("error", diagMessage("loom.compare-type-mismatch#null-order", { op }), {
+          ...info,
+          code: "loom.compare-type-mismatch",
+        });
+        leftExprForPromotion = undefined;
+        continue;
+      }
+      const unordered = [lt, rt].find((t) => !hasOrder(t));
+      if (op !== "==" && op !== "!=" && unordered) {
+        accept(
+          "error",
+          diagMessage("loom.compare-type-mismatch#no-order", { op, type: typeToString(unordered) }),
+          { ...info, code: "loom.compare-type-mismatch" },
+        );
+        leftExprForPromotion = undefined;
+        continue;
+      }
       if (!orgBridge && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads
         // as an enum comparison, but a same-named criterion / policy function
@@ -1362,12 +1426,6 @@ export function checkPropertyMask(p: Property, env: Env, accept: ValidationAccep
  * literal defaulting a `money` / `decimal` field) is allowed. */
 export function checkPropertyDefault(p: Property, env: Env, accept: ValidationAcceptor): void {
   if (!p.default) return;
-  // A record construction / free function call in the default
-  // (`price: Coin = Coin { … }`, `n: int = compute(2)`) gets its entry values /
-  // args type-checked here — the non-body-site companion to the statement-walk
-  // coverage (M-T6.18).
-  checkConstructionArgTypes(p.default, env, accept);
-  checkExprCallArgs(p.default, env, accept);
   const declared = resolveTypeRef(p.type);
   const bad =
     declared.kind !== "unknown" &&
@@ -1393,8 +1451,6 @@ export function checkPropertyDefault(p: Property, env: Env, accept: ValidationAc
  *  (`reschedule(to: datetime = this.eta)`) resolves. */
 export function checkParameterDefault(p: Parameter, env: Env, accept: ValidationAcceptor): void {
   if (!p.default) return;
-  checkConstructionArgTypes(p.default, env, accept);
-  checkExprCallArgs(p.default, env, accept);
   const declared = resolveTypeRef(p.type);
   const bad =
     declared.kind !== "unknown" &&
@@ -1494,7 +1550,6 @@ const UNADDRESSABLE_FROM_RULE: ReadonlyMap<string, string> = new Map([
   ["System", "system"],
   ["Solution", "solution"],
   ["Requirement", "requirement"],
-  ["Layout", "layout"],
   ["Migration", "migration"],
 ]);
 
@@ -1601,13 +1656,9 @@ export function checkRuleExprPurity(
 }
 
 export function checkInvariant(inv: Invariant, env: Env, accept: ValidationAcceptor): void {
-  checkConstructionArgTypes(inv.expr, env, accept);
-  checkExprCallArgs(inv.expr, env, accept);
   checkRuleNaming(inv, accept);
   checkRuleExprPurity(inv.expr, env, "invariant", accept);
   if (inv.guard) {
-    checkConstructionArgTypes(inv.guard, env, accept);
-    checkExprCallArgs(inv.guard, env, accept);
     checkRuleExprPurity(inv.guard, env, "invariant guard ('when ...')", accept);
   }
   const bad = notBool(inv.expr, env);
@@ -1652,8 +1703,6 @@ export function checkDerived(d: DerivedProp, env: Env, accept: ValidationAccepto
   // check and dropped every sibling diagnostic with it.  Mirrors the
   // `if (!p.default) return;` guard on the property/parameter-default siblings.
   if (!d.expr) return;
-  checkConstructionArgTypes(d.expr, env, accept);
-  checkExprCallArgs(d.expr, env, accept);
   checkRuleExprPurity(d.expr, env, `derived '${d.name}'`, accept);
   const declared = resolveTypeRef(d.type);
   const bad =
@@ -1685,8 +1734,6 @@ export function checkFunction(
   // Expression form (`= Expression`) — the single, inlinable body.  Admit
   // literal promotion (`function fee(): money = 0`) as defaults / `:=` do (C1).
   if (fn.body) {
-    checkConstructionArgTypes(fn.body, env, accept);
-    checkExprCallArgs(fn.body, env, accept);
     const bad =
       declared.kind !== "unknown" &&
       misfit(fn.body, env, (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared));
@@ -1712,7 +1759,7 @@ export function checkFunction(
   // statements (`assign`/`+=`/`emit`/op-calls) are caught by the IR-layer
   // purity gate (`loom.function-block-impure`); here we only need the
   // expression/return typing so an ill-typed pure body is rejected early.
-  if (!checkFunctionBlock(fn.block, fn, declared, env, accept, true)) {
+  if (!checkFunctionBlock(fn.block, fn, declared, env, accept)) {
     accept(
       "error",
       diagMessage("loom.function-block-no-return", {
@@ -1746,30 +1793,17 @@ export function checkFunction(
  *  "Definitely yields" is path-sensitive on purpose: a bare `if c { return x }`
  *  leaves the false path with no value at all, so it still fails the gate — an
  *  `if`/`else` (or an `else if` chain that ends in `else`) passes only when
- *  every branch does.
- *
- *  `top` guards the two argument checks: both stream the WHOLE subtree
- *  (`AstUtils.streamAst`), so running them again on a nested statement would
- *  report every construction/call inside an `if` twice. */
+ *  every branch does. */
 function checkFunctionBlock(
   stmts: readonly Statement[],
   fn: FunctionDecl,
   declared: Ty,
   env: Env,
   accept: ValidationAcceptor,
-  top: boolean,
 ): boolean {
   let blockEnv: Env = env;
   let sawReturn = false;
   for (const stmt of stmts) {
-    // Type-check any construction / free function call in this statement under
-    // the current block env (a `let`'s own value can't reference the binding it
-    // introduces, and the env is extended only after — matching the
-    // statement-walk discipline).
-    if (top) {
-      checkConstructionArgTypes(stmt, blockEnv, accept);
-      checkExprCallArgs(stmt, blockEnv, accept);
-    }
     if (isIfStmt(stmt)) {
       if (checkIfStmt(stmt, fn, declared, blockEnv, accept)) sawReturn = true;
       continue;
@@ -1855,7 +1889,7 @@ function checkIfStmt(
   env: Env,
   accept: ValidationAcceptor,
 ): boolean {
-  const thenReturns = checkFunctionBlock(stmt.thenBody, fn, declared, env, accept, false);
+  const thenReturns = checkFunctionBlock(stmt.thenBody, fn, declared, env, accept);
   if (stmt.elseIf) {
     // `else if` chains through a nested IfStmt, which carries its own else.
     return checkIfStmt(stmt.elseIf, fn, declared, env, accept) && thenReturns;
@@ -1864,7 +1898,7 @@ function checkIfStmt(
   // `else` at all, so an empty else is treated as absent — which is correct
   // either way: neither yields a value on the false path.
   const elseReturns =
-    stmt.elseBody.length > 0 && checkFunctionBlock(stmt.elseBody, fn, declared, env, accept, false);
+    stmt.elseBody.length > 0 && checkFunctionBlock(stmt.elseBody, fn, declared, env, accept);
   return thenReturns && elseReturns;
 }
 

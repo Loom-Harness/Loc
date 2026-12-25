@@ -64,7 +64,7 @@ const ALL_TOTHROW_FORMS = `
 system Probe {
   subdomain Ops {
     context Work has handlers {
-      aggregate W has crud {
+      aggregate W is optimisticallyConcurrent, has crud {
         code: string
         open: bool = true
         invariant code != ""
@@ -108,8 +108,8 @@ system Probe {
   }
 
   test e2e "status rung" against d {
-    expect(api.ws.create({ code: "" })).toThrow(422)
-    expect(api.ws.getById("00000000-0000-0000-0000-0000000000ff")).toThrow(404)
+    expect(WorkApi.createW(code: "")).toThrow(422)
+    expect(WorkApi.getWById(id: "00000000-0000-0000-0000-0000000000ff")).toThrow(404)
   }
 }
 `;

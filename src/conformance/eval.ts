@@ -267,7 +267,7 @@ export interface Want {
   readonly expr: ExprIR;
   readonly want: boolean;
   /** `token`: the gate runs on a tenant-less route, where `currentUser` is the
-   *  token's own claims even for a member of an org. */
+   *  token's own claims even for a member of a tenant. */
   readonly frame?: "token";
 }
 

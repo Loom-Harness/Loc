@@ -20,11 +20,11 @@ const model = (registryHeader: string, tagHeader = "") => `
     subdomain Core {
       tenancy using Org
       context Dir {
-        aggregate Org${registryHeader} { name: string }
-        aggregate Tag${tagHeader} { label: string }
+        aggregate Org${registryHeader} is optimisticallyConcurrent { name: string }
+        aggregate Tag${tagHeader} is optimisticallyConcurrent { label: string }
       }
       context Sales has multitenancy {
-        aggregate Note { text: string }
+        aggregate Note is optimisticallyConcurrent { text: string }
       }
     }
   }
@@ -70,7 +70,7 @@ describe("the tenancy block writes `is tenantRegistry` on its registry", () => {
     const parsed = await parseValid(model(""));
     const org = AstUtils.streamAllContents(parsed).find((n) => isAggregate(n) && n.name === "Org");
     const printed = printStructural(org!);
-    expect(printed).toMatch(/^aggregate Org \{/);
+    expect(printed).toMatch(/^aggregate Org is optimisticallyConcurrent\b[^{]*\{/);
     expect(printed).not.toContain("tenantRegistry");
     const reparsed = model("").replace("aggregate Org { name: string }", printed);
     expect(await capsOf(reparsed)).toEqual({ Org: ["tenantRegistry"], Tag: [], Note: [] });

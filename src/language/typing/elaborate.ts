@@ -14,7 +14,7 @@
 
 import { type AstNode, AstUtils } from "langium";
 import type { DataSourceKind, PrimitiveName } from "../../ir/types/loom-ir.js";
-import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
@@ -32,11 +32,13 @@ import {
 import {
   COMMAND_MEMBERS,
   COMMAND_NAME,
+  observesReads,
   PRINCIPAL_COPY_MEMBER,
+  SERVED_MEMBERS,
+  SERVED_NAME,
 } from "../../util/observe-ambient.js";
 import {
   camelId,
-  listCallName,
   opCreate,
   opDestroy,
   opGetById,
@@ -45,10 +47,9 @@ import {
 } from "../../util/openapi-ids.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
 import {
-  ORG_CONTEXT_ACCESSOR,
-  ORG_CONTEXT_ORG,
+  CURRENT_TENANT_ACCESSOR,
   PRINCIPAL_IS_SYSTEM,
-  PRINCIPAL_OPERATING_ORG,
+  PRINCIPAL_OPERATING_TENANT,
   PRINCIPAL_ROLE,
 } from "../../util/principal.js";
 import { PROVENANCE_LINEAGE_FIELD } from "../../util/provenance-carrier.js";
@@ -70,6 +71,7 @@ import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
 import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -98,7 +100,6 @@ import type {
   Statement,
   TypeAtom,
   TypeRef,
-  Ui,
   UiFunction,
   UseProp,
   ValueObject,
@@ -112,7 +113,6 @@ import {
   isApi,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isAwaitExpr,
   isBinaryChain,
   isBoolLit,
@@ -190,25 +190,23 @@ import {
   isUi,
   isUiFunction,
   isUiNotification,
+  isUiReadModelUpdate,
   isUnaryExpr,
   isValueObject,
   isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
   type PayloadDecl,
+  type SendRhs,
 } from "../generated/ast.js";
+import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
+import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
-import {
-  AUDIT_ENTRY,
-  AUDIT_FIELD_CHANGE,
-  CALL_OPTIONS,
-  LIST_QUERY,
-  provenanceLineage,
-} from "./e2e-wire.js";
+import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
-import { astProjectionReadShape, astProjectionWireShape } from "./projection-shape.js";
+import { astProjectionReadShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
@@ -251,6 +249,8 @@ export type BindingKind =
   | "persisted"
   /** `command` in an `observe` body: the invocation the write runs in. */
   | "command"
+  /** `served` in a read observer's body: the row an answer serves. */
+  | "served"
   | "event-param"
   | "state"
   | "derived"
@@ -318,10 +318,18 @@ const COMMAND_TY: Ty = Ty.record({
   ) as Record<string, Ty>,
 });
 
+/** `served` in a read observer's body (`src/util/observe-ambient.ts`). */
+const SERVED_TY: Ty = Ty.record({
+  of: "fields",
+  name: "Served",
+  fields: Object.fromEntries(
+    Object.entries(SERVED_MEMBERS).map(([k, t]) => [k, Ty.prim(t)]),
+  ) as Record<string, Ty>,
+});
+
 /** The two generated `test e2e` clients: the HTTP client and the Playwright
  *  page objects. */
-type E2eClient = "api" | "ui";
-const isE2eClient = (name: string): name is E2eClient => name === "api" || name === "ui";
+const isE2eClient = (name: string): boolean => name === "ui";
 
 /** The handle `ui.workflows.<wf>(…)` reserves for the workflow forms. */
 const UI_WORKFLOWS_HANDLE = "workflows";
@@ -395,7 +403,7 @@ export class Elaborator {
       (node.$type === "FilterDecl" ||
         node.$type === "StampDecl" ||
         node.$type === "SavePrecondition" ||
-        node.$type === "ObserveDecl") &&
+        (isObserveDecl(node) && !observesReads(node.events))) &&
       isBoundedContext(node.$container) &&
       !scope.frame.owner
     ) {
@@ -416,16 +424,13 @@ export class Elaborator {
       this.lvalueChains.set(lv, steps);
       if (!lv.call) this.types.set(lv, steps[steps.length - 1]!);
       else {
-        // `api.<handle>.<verb>(…)` as a statement: its body arguments fill
-        // the request they are sent as.
+        // `SalesApi.shipOrder(…)` / `ui.<handle>.<verb>(…)` as a statement:
+        // its arguments fill the request, or the form, they are sent as.
+        const args = lv.args;
         if (inner.frame.e2e && isE2eClient(lv.head) && lv.tail.length === 2)
-          this.typeE2eArgs(
-            lv.head,
-            String(lv.tail[0]),
-            String(lv.tail[1]),
-            lv.args.map((a) => a.value),
-            inner,
-          );
+          this.typeE2eUiArgs(String(lv.tail[0]), String(lv.tail[1]), args, inner);
+        const api = lv.tail.length === 1 ? this.e2eApiNamed(lv.head, inner) : undefined;
+        if (api) this.typeE2eApiArgs(api, String(lv.tail[0]), args, inner);
         // `Api.Agg.create.mutate({ … })` in a ui body sends the create's request.
         if (
           inner.frame.ui &&
@@ -433,7 +438,7 @@ export class Elaborator {
           lv.tail[1] === "create" &&
           lv.tail[2] === "mutate"
         ) {
-          const agg = this.apiParamNamed(lv.head, lv)
+          const agg = this.uiApiNamed(lv.head, lv)
             ? this.index.find("aggregate", String(lv.tail[0]), lv)
             : undefined;
           const create = agg && restCreate(agg);
@@ -494,11 +499,6 @@ export class Elaborator {
       } else {
         this.synth(node.value, inner);
       }
-      this.visitBlock(node.body, inner.child());
-      return;
-    }
-    if (isAsTenantStmt(node)) {
-      this.synth(node.row, inner);
       this.visitBlock(node.body, inner.child());
       return;
     }
@@ -598,13 +598,13 @@ export class Elaborator {
       if (isLetStmt(n)) {
         // A declared type is the binding's type; the value is checked against
         // it by the validator (`loom.let-type-mismatch`).
-        // A `let` bound to a `send` has no expression here: its type is the
-        // sent record's handler result, resolved in lowering.
+        // A `let` bound to a `send` has no expression: its type is the sent
+        // record's handler result (`sendAnswer`).
+        const answer = n.send && this.sendResultTy(n.send, block);
+        if (n.send && answer) this.types.set(n.send, answer);
         const t = n.type
           ? this.resolveType(n.type, block)
-          : n.expr
-            ? (this.types.get(n.expr) ?? Ty.unknown("no-rule"))
-            : Ty.unknown("no-rule");
+          : ((n.expr ? this.types.get(n.expr) : answer) ?? Ty.unknown("no-rule"));
         block.bind(n.name, t, n, "let");
       }
     }
@@ -648,6 +648,14 @@ export class Elaborator {
     // has no owner on its first visit; each per-host re-visit binds it.
     // An `observe` body reads the row before the write as `persisted` too.
     // It also reads `command`, the invocation the write runs in.
+    // A read observer has no host row: `served` is the row an answer serves,
+    // and neither `this`, a bare field nor `persisted` names anything.
+    if (isObserveDecl(node) && observesReads(node.events)) {
+      const s = scope.child({ owner: undefined });
+      s.bind(SERVED_NAME, SERVED_TY, node, "served");
+      s.bind(COMMAND_NAME, COMMAND_TY, node, "command");
+      return s;
+    }
     if (isSavePrecondition(node) || isObserveDecl(node)) {
       const owner = scope.frame.owner;
       if (!owner || !isAggregate(owner)) return scope;
@@ -709,6 +717,12 @@ export class Elaborator {
       const s = scope.child();
       const ev = node.event?.ref;
       if (ev) s.bind(node.bind, Ty.record({ of: "event", ref: ev }), node, "event-param");
+      return s;
+    }
+    // `on <Projection>.updated(k)`: the binding is the row's key, as text.
+    if (isUiReadModelUpdate(node)) {
+      const s = scope.child();
+      s.bind(node.bind, Ty.prim("string"), node, "param");
       return s;
     }
     if (isPage(node) || isComponent(node) || isStore(node)) {
@@ -782,6 +796,20 @@ export class Elaborator {
 
   // ---- types ------------------------------------------------------------
 
+  /** The type of a sent record's answer, resolved in the record's context. */
+  private sendResultTy(send: SendRhs, scope: Scope): Ty {
+    const ctx = send.target.context?.ref ?? scope.frame.ctx;
+    const answer = ctx ? sendAnswer(ctx, send.target.record) : undefined;
+    if (!ctx || !answer) return Ty.unknown("no-rule");
+    const inCtx = scope.child({ ctx });
+    if (answer.kind === "declared") return this.resolveType(answer.type, inCtx);
+    const ids = answer.workflow.members
+      .filter(isProperty)
+      .map((p) => this.resolveType(p.type, inCtx))
+      .filter((t) => t.kind === "id");
+    return ids.length === 1 ? ids[0]! : Ty.unknown("no-rule");
+  }
+
   resolveType(t: TypeRef | undefined, scope: Scope | undefined): Ty {
     if (!t) return Ty.unknown("unresolved-type");
     const head = this.resolveAtom(t, scope);
@@ -846,12 +874,25 @@ export class Elaborator {
       if (isAggregate(decl)) return Ty.record({ of: "aggregate", ref: decl });
       if (isEntityPart(decl)) return Ty.record({ of: "part", ref: decl });
       if (isEventDecl(decl)) return Ty.record({ of: "event", ref: decl });
-      if (isPayloadDecl(decl)) return Ty.record({ of: "payload", ref: decl });
+      if (isPayloadDecl(decl)) return this.payloadRecord(decl);
       if (isWorkflow(decl)) return Ty.record({ of: "workflow", ref: decl });
       if (isProjection(decl)) return Ty.record({ of: "projection", ref: decl });
       return Ty.unknown("unresolved-type");
     }
     return Ty.unknown("unresolved-type");
+  }
+
+  /** A payload-family record type.  Its field types are read lazily: two
+   *  records may name each other. */
+  private payloadRecord(decl: PayloadDecl): Ty {
+    return Ty.record({
+      of: "payload",
+      ref: decl,
+      fields: () =>
+        Object.fromEntries(
+          decl.fields.map((f) => [f.name, this.resolveType(f.type, undefined)] as const),
+        ),
+    });
   }
 
   private propertyType(p: Property, scope: Scope | undefined): Ty {
@@ -936,7 +977,7 @@ export class Elaborator {
       // `o` is an aggregate with that operation, and the arguments fit its
       // parameters, is `checkCanExpr`'s (validators/can-expr.ts).
       this.synth(e.receiver, scope);
-      for (const a of e.args) this.synth(a, scope);
+      for (const a of e.args) this.synth(a.value, scope);
       return Ty.prim("bool");
     }
     if (isExistsExpr(e)) {
@@ -1008,16 +1049,16 @@ export class Elaborator {
       return this.thisType(scope) ?? Ty.unknown("unresolved-name");
     const local = scope.lookup(name);
     if (local) return local.ty;
-    // Ambient resource handles serving this context — after the lexical
-    // binders (ruling D7: a param or `let` named like a resource shadows it,
-    // as lowering resolves it), ahead of the enclosing record's fields.
-    const res = this.index.resourcesFor(f.ctx).find((r) => r.name === name);
-    if (res) return Ty.record({ of: "resource", ref: res });
     // A `test e2e` client root is typed with its `<handle>.<verb>(…)` call
     // (`e2eApiCall` / `e2eUiCall`); bare, it is no value.
-    if (f.e2e && isE2eClient(name)) return Ty.unknown("no-rule");
+    if (f.e2e && (isE2eClient(name) || this.e2eApiNamed(name, scope))) return Ty.unknown("no-rule");
     const member = f.owner ? this.ownerMember(f.owner, name, scope) : undefined;
     if (member) return member;
+    // An ambient resource handle serving this context: an outer name, so a
+    // lexical binding and a member of the enclosing record both shadow it, as
+    // lowering resolves it (`ambientResourceKind`).
+    const res = this.index.resourcesFor(f.ctx).find((r) => r.name === name);
+    if (res) return Ty.record({ of: "resource", ref: res });
     // A store named as a value (`Cart.lines` heads resolve here).
     if (f.ui) {
       const store = this.storeNamed(name, node);
@@ -1029,7 +1070,7 @@ export class Elaborator {
       return Ty.prim("bool");
     }
     if (f.selectAggregates && name === "count") return Ty.prim("int");
-    if ((f.ctx || f.ui) && !f.e2e) {
+    if (f.ctx || f.ui || f.e2e) {
       const enums = this.index.enumsDeclaringValue(name, node);
       const e = enums[0];
       if (e)
@@ -1040,8 +1081,8 @@ export class Elaborator {
           ...(enums.length > 1 ? { candidates: enums } : {}),
         };
     }
-    if (name === "currentUser" || name === ORG_CONTEXT_ACCESSOR)
-      return Ty.record({ of: "principal", ref: user });
+    if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
+    if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
     // A bare role / permission of the catalogues is its wire string.
     if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
       return Ty.prim("string");
@@ -1074,9 +1115,8 @@ export class Elaborator {
     ] as const;
     if (kinds.some((k) => this.index.find(k, name, node))) return true;
     return (
-      this.apiParamNamed(name, node) ||
       this.uiApiNamed(name, node) !== undefined ||
-      this.componentNamed(name, node) ||
+      this.componentDecl(name, node) !== undefined ||
       this.pageNamed(name, node) ||
       this.storeNamed(name, node) !== undefined
     );
@@ -1115,7 +1155,8 @@ export class Elaborator {
           const part = m.partType?.ref;
           if (!part) return Ty.unknown("unresolved-type");
           const t = Ty.record({ of: "part", ref: part });
-          return m.collection ? Ty.array(t) : t;
+          if (m.collection) return Ty.array(t);
+          return m.optional ? Ty.opt(t) : t;
         }
         if (isDerivedProp(m)) return this.resolveType(m.type, scope);
       }
@@ -1142,25 +1183,16 @@ export class Elaborator {
     return undefined;
   }
 
+  /** The component a page body's `name(…)` calls: the enclosing ui's own,
+   *  else a file-level one (ambient across the whole workspace). */
   private componentDecl(name: string, node: AstNode): Component | undefined {
     for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c) || c.$type === "Model") {
-        return (c as Ui | Model).members.find(
-          (m): m is Component => isComponent(m) && m.name === name,
-        );
+      if (isUi(c)) {
+        const own = c.members.find((m): m is Component => isComponent(m) && m.name === name);
+        if (own) return own;
       }
     }
-    return undefined;
-  }
-
-  private componentNamed(name: string, node: AstNode): boolean {
-    for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c)) return c.members.some((m) => isComponent(m) && m.name === name);
-      if (c.$type === "Model") {
-        return (c as Model).members.some((m) => isComponent(m) && m.name === name);
-      }
-    }
-    return false;
+    return this.index.find("component", name, node);
   }
 
   private storeNamed(name: string, node: AstNode): import("../generated/ast.js").Store | undefined {
@@ -1277,7 +1309,7 @@ export class Elaborator {
     const ev = this.index.find("event", name, e);
     if (ev) return Ty.record({ of: "event", ref: ev });
     const pl = this.index.find("payload", name, e);
-    if (pl) return Ty.record({ of: "payload", ref: pl });
+    if (pl) return this.payloadRecord(pl);
     // A walker primitive or a user component builds a ui element.
     if (isWalkerPrimitive(name) || scope.frame.ui) return { kind: "slot" };
     return Ty.unknown("unresolved-name");
@@ -1371,11 +1403,7 @@ export class Elaborator {
     const synthesised = this.synth(of, scope);
     // `<Api>.<operationId>(…)`: the operation's own response, a paged list
     // read as its rows with the page metadata kept.
-    if (
-      isPostfixChain(of) &&
-      isNameRef(of.head) &&
-      this.uiApiNamed(of.head.name, of) !== undefined
-    ) {
+    if (isPostfixChain(of) && this.uiOperation(of, scope) !== undefined) {
       if (synthesised.kind === "generic" && synthesised.ctor === "paged")
         return { kind: "array", element: synthesised.arg, pagedMeta: true };
       return synthesised.kind === "unknown" ? undefined : synthesised;
@@ -1391,14 +1419,27 @@ export class Elaborator {
     return this.index.apis.find((a) => a.name === name);
   }
 
-  private apiParamNamed(name: string, node: AstNode): boolean {
-    for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c))
-        return c.members.some(
-          (m) => m.$type === "UiApiParam" && (m as { name?: string }).name === name,
-        );
-    }
-    return false;
+  /** The response of the operation `<Api>.<operation>` names, called or as a
+   *  form's operand, or undefined when `e` names none.  Asked ahead of
+   *  the read path through the same name (`SalesApi.Order.all`). */
+  private uiOperation(e: PostfixChain, scope: Scope): Ty | undefined {
+    const first = e.suffixes[0];
+    if (!isNameRef(e.head) || !first || !isMemberSuffix(first)) return undefined;
+    const api = this.uiApiNamed(e.head.name, e);
+    return api ? this.apiOperationType(api, String(first.member), scope) : undefined;
+  }
+
+  /** Whether the segment after an api's name is a declaration a page reads
+   *  through it (`SalesApi.Order`, `SalesApi.workflows`) and not an operation. */
+  private namesReadModel(ms: MemberSuffix, node: AstNode): boolean {
+    const member = String(ms.member);
+    if (ms.call) return false;
+    return (
+      member === "workflows" ||
+      (["aggregate", "projection", "workflow"] as const).some(
+        (k) => this.index.find(k, member, node) !== undefined,
+      )
+    );
   }
 
   /** The value a ui-side read `<handle>.<Agg>.<verb>(…)` (or
@@ -1465,68 +1506,77 @@ export class Elaborator {
     return undefined;
   }
 
-  /** A `test e2e` `api.<handle>.<verb>(…)` call: the generated test client's
-   *  CRUD verbs over the aggregate (or projection) the handle names. */
-
-  /** A `test e2e` `api.<handle>.<verb>(…)` call: what the generated client
-   *  hands back, resolved in the client's own precedence (`e2e-render.ts`) —
-   *  a projection read, an aggregate's route, a workflow accessor, then a
-   *  routed handler.  The values are what the backend SENDS (`wireOf`): the
-   *  create `{ id }` envelope (RS-13), records read member by member as JSON,
-   *  an `or`-union result tagged. */
-  private e2eApiCall(handle: string, verb: string, scope: Scope, _node: AstNode): Ty | undefined {
-    const named = this.index.e2eHandle(handle);
-    if (named.projection && (verb === "list" || verb === "byKey")) {
-      const p = named.projection;
-      const row = Ty.record({ of: "projection", ref: p });
-      if (verb === "byKey") return wireOf(row);
-      return wireOf(astProjectionWireShape(p) === "one" ? row : Ty.array(row));
-    }
-    const target = named.aggregate;
-    if (target) {
-      const row = Ty.record({ of: "aggregate", ref: target });
-      if (verb === "create") return Ty.record({ of: "created", ref: target });
-      if (verb === "getById") return wireOf(row);
-      if (verb === "all" || verb === "list") {
-        return wireOf(
-          implicitAllPaged(target) ? { kind: "generic", ctor: "paged", arg: row } : Ty.array(row),
-        );
-      }
-      if (verb === "destroy") return Ty.never;
-      if (verb === AUDIT_HISTORY_FIND) return Ty.array(AUDIT_ENTRY);
-      // A public operation: no declared result answers 204 with no body.
-      const op = publicOperation(target, verb);
-      if (op)
-        return op.returnType ? this.e2eResult(this.resolveType(op.returnType, scope)) : Ty.never;
-      // Not a verb of the aggregate: a routed handler whose CONTEXT slugs the
-      // same way may answer it (the client's last resort).
-      return this.e2eRoutedHandler(handle, verb, scope);
-    }
-    const wf = named.workflow;
-    if (wf) {
-      const row = Ty.record({ of: "workflow", ref: wf });
-      if (verb === "instance") return wireOf(row);
-      if (verb === "instances") return wireOf(Ty.array(row));
-      if (verb === "run") {
-        const result = wf.members.find(
-          (m): m is WorkflowCreateDecl => isWorkflowCreateDecl(m) && m.returnType !== undefined,
-        )?.returnType;
-        // No declared result: the command answers 204 with no body.
-        return result ? this.e2eResult(this.resolveType(result, scope)) : Ty.never;
-      }
-      return undefined;
-    }
-    return this.e2eRoutedHandler(handle, verb, scope);
+  /** The api a `test e2e` body calls by name (`SalesApi.shipOrder(…)`). */
+  private e2eApiNamed(name: string, scope: Scope): Api | undefined {
+    return scope.frame.e2e && !scope.lookup(name)
+      ? this.index.apis.find((a) => a.name === name)
+      : undefined;
   }
 
-  /** `api.<contextSlug>.<handler>(…)`: the routed handler's declared result,
-   *  or nothing (204) when it declares none. */
-  private e2eRoutedHandler(handle: string, verb: string, scope: Scope): Ty | undefined {
-    const handler = this.index.routedHandler(handle, verb);
-    if (!handler) return undefined;
-    return handler.returnType
-      ? this.e2eResult(this.resolveType(handler.returnType, scope))
-      : Ty.never;
+  /** What `<Api>.<operation>(…)` hands a `test e2e` body: the value the backend
+   *  SENDS (`wireOf`).  A handler's `X id` arrives as the `{ id }` envelope, an
+   *  `or`-union tagged, any other result as its JSON; no declared result
+   *  answers 204 with no body. */
+  private e2eApiCall(api: Api, operation: string, scope: Scope): Ty | undefined {
+    const op = this.index.routedOperation(api, operation);
+    if (op) {
+      if (!op.decl.returnType) return Ty.never;
+      const t = this.pageOfWholeList(op.decl, this.resolveType(op.decl.returnType, scope));
+      return t.kind === "id" && !op.own && isAggregate(t.target)
+        ? Ty.record({ of: "created", ref: t.target })
+        : this.e2eResult(this.responseRow(t));
+    }
+    return undefined;
+  }
+
+  /** Where a frozen target serves or shows the context, `has handlers` answers
+   *  an instance, projection or history read as the whole list; the test client
+   *  hands it over as the page a live target answers (`rowsOnly`,
+   *  `ir/plan/e2e-calls.ts`).  An aggregate's own list stays what it is. */
+  private pageOfWholeList(decl: AstNode, t: Ty): Ty {
+    if (t.kind !== "array" || originOf(decl)?.macroName !== "handlers") return t;
+    const row = this.responseRow(t.element);
+    const ofAggregate = row.kind === "record" && row.shape.of === "aggregate";
+    return ofAggregate ? t : { kind: "generic", ctor: "paged", arg: t.element };
+  }
+
+  /** `<Agg>Response` as the aggregate it reads: the record leaves the row's
+   *  `id` out. */
+  private responseRow(t: Ty): Ty {
+    if (t.kind === "union") return { ...t, variants: t.variants.map((v) => this.responseRow(v)) };
+    if (t.kind !== "record" || t.shape.of !== "payload") return t;
+    const { ref } = t.shape;
+    const agg = ref.name.endsWith("Response")
+      ? this.index.find("aggregate", ref.name.slice(0, -"Response".length), ref)
+      : undefined;
+    return agg ? Ty.record({ of: "aggregate", ref: agg }) : t;
+  }
+
+  /** The value `<Api>.<operation>(<name>: …)` sends, when the operation
+   *  declares it: a handler parameter, or a field of its request record. */
+  private e2eApiArgType(api: Api, operation: string, name: string, scope: Scope): Ty | undefined {
+    const op = this.index.routedOperation(api, operation);
+    for (const p of op?.decl.params ?? []) {
+      const t = this.resolveType(p.type, scope);
+      if (t.kind === "record" && t.shape.of === "payload") {
+        const f = t.shape.ref.fields.find((x) => x.name === name);
+        if (f) return wireOf(this.resolveType(f.type, scope));
+      }
+      if (p.name === name) return wireOf(t);
+    }
+    return undefined;
+  }
+
+  private typeE2eApiArgs(
+    api: Api,
+    operation: string,
+    args: readonly { name?: string; value: Expression }[],
+    scope: Scope,
+  ): void {
+    for (const a of args) {
+      const want = a.name ? this.e2eApiArgType(api, operation, a.name, scope) : undefined;
+      if (want) this.synthAgainst(a.value, scope, want);
+    }
   }
 
   /** A `test e2e` `ui.<handle>.<verb>(…)` call: what the Playwright page
@@ -1551,65 +1601,28 @@ export class Elaborator {
     return t.kind === "union" ? Ty.record({ of: "tagged", ref: t }) : wireOf(t);
   }
 
-  /** The value the argument at `index` of `<client>.<handle>.<verb>(…)`
-   *  sends, when the client defines it: a request body (the canonical
-   *  `create`, a public operation after the id, a workflow's `create`), a list
-   *  read's query, a write's options. */
-  private e2eArgType(
-    client: E2eClient,
+  /** Type the record an e2e `ui.<handle>.<verb>(…)` call fills a form with:
+   *  the canonical `create`, a public operation's parameters after the row, a
+   *  workflow's `create`. */
+  private typeE2eUiArgs(
     handle: string,
     verb: string,
-    index: number,
-    scope: Scope,
-  ): Ty | undefined {
-    const req = (d: Create | Operation | WorkflowCreateDecl | undefined) =>
-      d && Ty.record({ of: "request", ref: d });
-    if (client === "ui") {
-      // `ui.workflows.<wf>(…)` fills the workflow's form: its `create`.
-      if (handle === UI_WORKFLOWS_HANDLE) {
-        const wf = this.index.e2eHandle(verb).workflow;
-        return index === 0 ? req(wf?.members.find(isWorkflowCreateDecl)) : undefined;
-      }
-      // The ui client reaches no projection; a workflow only through the
-      // reserved handle above.
-      if (!this.index.e2eHandle(handle).aggregate) return undefined;
-    }
-    const named = this.index.e2eHandle(handle);
-    if (named.projection && (verb === "list" || verb === "byKey")) return undefined;
-    const agg = named.aggregate;
-    if (agg) {
-      if (verb === "create") return index === 0 ? req(restCreate(agg)) : undefined;
-      if (client === "api" && verb === "all") return index === 0 ? LIST_QUERY : undefined;
-      if (client === "api" && verb === "destroy") return index === 1 ? CALL_OPTIONS : undefined;
-      const op = publicOperation(agg, verb);
-      if (op) {
-        if (index === 1) return req(op);
-        return client === "api" && index === 2 ? CALL_OPTIONS : undefined;
-      }
-    } else if (client === "api" && named.workflow && verb === "run") {
-      if (index === 0) return req(named.workflow.members.find(isWorkflowCreateDecl));
-      return index === 1 ? CALL_OPTIONS : undefined;
-    }
-    // A routed handler takes its params positionally, each as its JSON.
-    const handler = client === "api" ? this.index.routedHandler(handle, verb) : undefined;
-    const param = handler?.params[index];
-    return param ? wireOf(this.resolveType(param.type, scope)) : undefined;
-  }
-
-  /** Type the body arguments of an e2e api call against the request each
-   *  fills — before the arguments' own elaboration, which then reads the
-   *  recorded types. */
-  private typeE2eArgs(
-    client: E2eClient,
-    handle: string,
-    verb: string,
-    args: readonly Expression[],
+    args: readonly { name?: string; value: Expression }[],
     scope: Scope,
   ): void {
-    args.forEach((a, i) => {
-      const want = this.e2eArgType(client, handle, verb, i, scope);
-      if (want) this.synthAgainst(a, scope, want);
-    });
+    const agg = this.index.e2eHandle(handle).aggregate;
+    let form: Create | Operation | WorkflowCreateDecl | undefined;
+    let at = 0;
+    if (handle === UI_WORKFLOWS_HANDLE) {
+      form = this.index.e2eHandle(verb).workflow?.members.find(isWorkflowCreateDecl);
+    } else if (agg && verb === "create") {
+      form = restCreate(agg);
+    } else if (agg) {
+      form = publicOperation(agg, verb);
+      at = 1;
+    }
+    const arg = args[at];
+    if (form && arg) this.synthAgainst(arg.value, scope, Ty.record({ of: "request", ref: form }));
   }
 
   /** Elaborate `e` where the client sends a value of `expected`: a record
@@ -1649,6 +1662,10 @@ export class Elaborator {
     }
     if (shape.of !== "wire") return undefined;
     const base = shape.ref;
+    if (base.kind === "record" && base.shape.of === "payload") {
+      const f = base.shape.ref.fields.find((x) => x.name === name);
+      return f && wireOf(this.resolveType(f.type, scope));
+    }
     const owner =
       base.kind === "valueobject"
         ? base.ref
@@ -1695,7 +1712,7 @@ export class Elaborator {
         )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
-        if (opId === listCallName(agg.name)) {
+        if (opId === this.index.listCall(agg.name)) {
           return implicitAllPaged(agg)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);
@@ -1739,6 +1756,25 @@ export class Elaborator {
     }
     const name = `${pageName ?? "Page"}State`;
     this.synthAgainst(state, scope, Ty.record({ of: "fields", name, fields }));
+  }
+
+  /** Does the operation `opId` of an api act on one row, named by its first
+   *  argument (`getOrderById(id)`, `destroyOrder(id)`, `shipOrder(id, …)`)? */
+  apiRowOperation(api: Api, opId: string): boolean {
+    return this.apiContexts(api).some((ctx) =>
+      ctx.members.some(
+        (agg) =>
+          isAggregate(agg) &&
+          !agg.isAbstract &&
+          (opId === camelId(opGetById(agg.name)) ||
+            opId === camelId(opDestroy(agg.name)) ||
+            ownerChain(agg).some((o) =>
+              (o.members as AstNode[]).some(
+                (m) => isOperation(m) && opId === camelId(opOperation(agg.name, m.name)),
+              ),
+            )),
+      ),
+    );
   }
 
   /** The declaration whose params argument `index` of the api operation
@@ -1909,38 +1945,43 @@ export class Elaborator {
       this.synthArgs(ms.args, scope);
       return { t: Ty.prim("bool"), consumed: 1 };
     }
-    // `test e2e`: `api.<handle>.<verb>(…)` calls the target deployable's
-    // generated test client, `ui.<handle>.<verb>(…)` its Playwright page
-    // objects (cutover family 3f).
+    // `test e2e`: `<Api>.<operation>(…)` calls the tested deployable,
+    // `ui.<handle>.<verb>(…)` its Playwright page objects.
     if (scope.frame.e2e && isE2eClient(name)) {
       const call = e.suffixes[1];
       if (!ms.call && call && isMemberSuffix(call) && call.call) {
         const handle = String(ms.member);
         const verb = String(call.member);
-        this.typeE2eArgs(
-          name,
-          handle,
-          verb,
-          call.args.map((a) => a.value),
-          scope,
-        );
+        this.typeE2eUiArgs(handle, verb, call.args, scope);
         this.synthArgs(call.args, scope);
-        const t =
-          name === "api"
-            ? this.e2eApiCall(handle, verb, scope, node)
-            : this.e2eUiCall(handle, verb);
-        return { t: t ?? Ty.unknown("unresolved-member"), consumed: 2 };
+        return {
+          t: this.e2eUiCall(handle, verb) ?? Ty.unknown("unresolved-member"),
+          consumed: 2,
+        };
       }
     }
+    const tested = ms.call ? this.e2eApiNamed(name, scope) : undefined;
+    if (tested) {
+      const op = String(ms.member);
+      this.typeE2eApiArgs(tested, op, ms.args, scope);
+      this.synthArgs(ms.args, scope);
+      return {
+        t: this.e2eApiCall(tested, op, scope) ?? Ty.unknown("unresolved-member"),
+        consumed: 1,
+      };
+    }
     const readHead =
-      this.apiParamNamed(name, node) ||
-      // A ui with no `api` param reads a context's aggregates directly
-      // (`Ctx.Order.all`).
+      // `SalesApi.Order.all`, the aggregate-shaped read a frozen target renders;
+      // `SalesApi.listOrders(…)` and the operand `SalesApi.createOrder` name an
+      // operation of the api, below.
+      (this.uiApiNamed(name, node) !== undefined && this.namesReadModel(ms, node)) ||
+      // It may read a context's aggregates directly too (`Ctx.Order.all`).
       (scope.frame.ui && this.index.contexts.some((c) => c.name === name)) ||
       this.index.find("aggregate", name, node) ||
       this.index.find("projection", name, node) ||
       this.index.find("workflow", name, node);
-    if (scope.frame.ui && readHead) {
+    const operation = scope.frame.ui ? this.uiOperation(e, scope) : undefined;
+    if (scope.frame.ui && readHead && !operation) {
       // The read consumes its path segments, which are not member accesses on
       // a value — up to a query-handle property stacked on it (`.data`,
       // `.isLoading`), which the walker renders on the handle itself.
@@ -1969,43 +2010,40 @@ export class Elaborator {
     // `SalesApi.shipOrder(…)` in a page: an operation of a bound api, answering
     // its response.  An operation the api does not expose stays untyped, and
     // the validator names it.
-    if (scope.frame.ui && ms.call) {
-      const api = this.uiApiNamed(name, node);
-      const op = api ? this.apiOperationType(api, String(ms.member), scope) : undefined;
-      if (op) {
-        this.types.set(node, Ty.unknown("not-a-value"));
-        this.synthArgs(ms.args, scope);
-        // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
-        // the read, as they do on an aggregate-shaped read.
-        const prop = e.suffixes[1];
-        if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
-          const rows =
-            op.kind === "generic" && op.ctor === "paged"
-              ? ({ kind: "array", element: op.arg, pagedMeta: true } as Ty)
-              : op;
-          const name = String(prop.member);
-          const t: Ty =
-            name === "data"
-              ? rows
-              : name.startsWith("is")
-                ? Ty.prim("bool")
-                : name === "error"
-                  ? Ty.opt(Ty.prim("string"))
-                  : Ty.unknown("no-rule");
-          return { t, consumed: 2 };
-        }
-        return { t: op, consumed: 1 };
+    if (operation && ms.call) {
+      this.types.set(node, Ty.unknown("not-a-value"));
+      this.synthArgs(ms.args, scope);
+      // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
+      // the read, as they do on an aggregate-shaped read.
+      const prop = e.suffixes[1];
+      if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
+        const rows =
+          operation.kind === "generic" && operation.ctor === "paged"
+            ? ({ kind: "array", element: operation.arg, pagedMeta: true } as Ty)
+            : operation;
+        const name = String(prop.member);
+        const t: Ty =
+          name === "data"
+            ? rows
+            : name.startsWith("is")
+              ? Ty.prim("bool")
+              : name === "error"
+                ? Ty.opt(Ty.prim("string"))
+                : Ty.unknown("no-rule");
+        return { t, consumed: 2 };
       }
+      return { t: operation, consumed: 1 };
     }
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
       const next = e.suffixes[1];
-      const sys = AstUtils.getContainerOfType(node, isSystem);
       if (
         next &&
         isMemberSuffix(next) &&
         !next.call &&
-        sys?.members.some((m) => m.$type === "Subdomain" && (m as { name?: string }).name === name)
+        projectSystemMembers(node).some(
+          (m) => m.$type === "Subdomain" && (m as { name?: string }).name === name,
+        )
       ) {
         this.types.set(ms, Ty.unknown("not-a-value"));
         return { t: Ty.prim("string"), consumed: 2 };
@@ -2274,7 +2312,7 @@ export class Elaborator {
       return Ty.unknown("unresolved-name");
     }
     // A walker primitive / user component invoked in call form builds a ui element.
-    if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
+    if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentDecl(name, node) !== undefined))
       return { kind: "slot" };
     // The ui effects (`then: toast("…")`, `then: navigate(Home)`) yield nothing.
     if (scope.frame.ui && UI_EFFECTS.has(name)) return Ty.never;
@@ -2434,14 +2472,14 @@ export class Elaborator {
         );
       }
       case "principal": {
-        if (name === PRINCIPAL_OPERATING_ORG || name === ORG_CONTEXT_ORG) return Ty.prim("string");
+        if (name === PRINCIPAL_OPERATING_TENANT) return Ty.prim("string");
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.
         if (name === PRINCIPAL_COPY_MEMBER && AstUtils.getContainerOfType(ms, isObserveDecl))
           return Ty.opt(Ty.prim("json"));
         // The membership role is a string whether or not `user { }` declares it.
-        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership()) return Ty.prim("string");
+        if (name === PRINCIPAL_ROLE && this.index.hasTenantMembership(ms)) return Ty.prim("string");
         const f = shape.ref?.fields.find((x) => x.name === name);
         return f ? this.resolveType(f.type, scope) : Ty.unknown("unresolved-member");
       }
@@ -2564,7 +2602,8 @@ export class Elaborator {
           const part = m.partType?.ref;
           if (!part) return Ty.unknown("unresolved-type");
           const t = Ty.record({ of: "part", ref: part });
-          return m.collection ? Ty.array(t) : t;
+          if (m.collection) return Ty.array(t);
+          return m.optional ? Ty.opt(t) : t;
         }
         if (isDerivedProp(m)) return this.resolveType(m.type, scope);
         if (isFunctionDecl(m)) {
@@ -2689,7 +2728,7 @@ interface LValueNode extends AstNode {
   head: string;
   tail: string[];
   call?: boolean;
-  args: { value: Expression }[];
+  args: { name?: string; value: Expression }[];
 }
 
 /** True inside a `ui` or a `component` — the frontend subtree, where a field
@@ -2876,7 +2915,7 @@ function sameType(a: Ty, b: Ty): boolean {
 /** Binary arithmetic / concatenation — the language layer's closed rules
  *  (money and temporal algebras, numeric widening, `/` widens to decimal,
  *  implicit stringification). Anything else is `ill-typed-operands`. */
-function arithmetic(a: Ty, b: Ty, op: string): Ty {
+export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   if (a.kind === "unknown") return a;
   if (b.kind === "unknown") return b;
   const mop = moneyOp(moneyOperand(a), op, moneyOperand(b));
@@ -2967,15 +3006,18 @@ function stringifiable(t: Ty): boolean {
 //     this.path != null ? this.bump() + this.path : ""
 //
 // with `private operation bump(): string { path := null }` nulls the field
-// between the test and the use.  (A `function` cannot: it is gated pure by
-// `loom.function-block-impure`.)  So `branchBlocksNarrowing` refuses to narrow
-// any branch carrying a call it cannot prove pure — and, in a chain, any
-// operand between the test and the use carrying one.
+// between the test and the use.  Every other bare call is pure: a `function`
+// is gated so by `loom.function-block-impure`, and a value-object constructor,
+// a duration (`minutes(n)`), a criterion and a policy function change nothing.
+// So `branchBlocksNarrowing` refuses to narrow any branch carrying a call it
+// cannot prove pure (`callMayChangeState`) — and, in a chain, any operand
+// between the test and the use carrying one.
 
 function simplePathKey(e: AstNode | undefined): string | undefined {
   if (!e) return undefined;
   if (isParenExpr(e)) return simplePathKey(e.inner);
   if (isThisRef(e)) return "this";
+  if (isIdRef(e)) return "id";
   if (isNameRef(e)) return e.name;
   if (isPostfixChain(e)) {
     const head = simplePathKey(e.head);
@@ -3033,21 +3075,38 @@ function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boole
   return false;
 }
 
-function branchBlocksNarrowing(branch: AstNode): boolean {
-  const opNames = new Set<string>();
-  for (let c: AstNode | undefined = branch; c; c = c.$container) {
-    if (isAggregate(c) || isEntityPart(c))
-      for (const m of c.members) if (isOperation(m)) opNames.add(m.name);
+/** The operations a bare or `this.` call in `at` can reach: those of the
+ *  enclosing aggregate and part, the aggregate's inherited ones included. */
+function reachableOperations(at: AstNode): Set<string> {
+  const names = new Set<string>();
+  for (let c: AstNode | undefined = at; c; c = c.$container) {
+    if (!isAggregate(c) && !isEntityPart(c)) continue;
+    for (const o of ownerChain(c))
+      for (const m of o.members as AstNode[]) if (isOperation(m)) names.add(m.name);
   }
+  return names;
+}
+
+/** Can the call `n` makes change aggregate state?  A bare call does only when
+ *  it names an operation; a member call is trusted only when it is a scalar
+ *  intrinsic or a collection op that no operation shares its name with. */
+function callMayChangeState(n: AstNode, opNames: ReadonlySet<string>): boolean {
+  if (isCallSuffix(n)) {
+    const chain = n.$container;
+    const head = isPostfixChain(chain) && chain.suffixes[0] === n ? chain.head : undefined;
+    return !isNameRef(head) || opNames.has(head.name);
+  }
+  if (!isMemberSuffix(n) || !n.call) return false;
+  if (opNames.has(n.member)) return true;
+  return !isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches";
+}
+
+function branchBlocksNarrowing(branch: AstNode): boolean {
+  const opNames = reachableOperations(branch);
   const stack: AstNode[] = [branch];
   while (stack.length > 0) {
     const n = stack.pop()!;
-    if (isCallSuffix(n)) return true;
-    if (isMemberSuffix(n) && n.call) {
-      if (opNames.has(n.member)) return true;
-      if (!isIntrinsicName(n.member) && !isCollectionOp(n.member) && n.member !== "matches")
-        return true;
-    }
+    if (callMayChangeState(n, opNames)) return true;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3150,6 +3209,7 @@ function isStatePath(key: string, at: AstNode): boolean {
 function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boolean {
   const target = storageKey(key);
   const state = isStatePath(key, at);
+  const opNames = reachableOperations(at);
   const stack: AstNode[] = [...stmts];
   while (stack.length > 0) {
     const n = stack.pop()!;
@@ -3161,8 +3221,7 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
         if (target === written || target.startsWith(`${written}.`)) return false;
       }
     }
-    if (state && (isCallSuffix(n) || (isMemberSuffix(n) && n.call && !isPureMemberCall(n))))
-      return false;
+    if (state && callMayChangeState(n, opNames)) return false;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
@@ -3172,10 +3231,6 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
   return true;
 }
 
-function isPureMemberCall(n: MemberSuffix): boolean {
-  return isIntrinsicName(n.member) || isCollectionOp(n.member) || n.member === "matches";
-}
-
 export type { Model, Statement };
 
 /** Whether an aggregate's implicit `all` answers a page — the AST-side mirror
@@ -3183,7 +3238,7 @@ export type { Model, Statement };
  *  cannot import.  Every shape pages except an event log, a document or
  *  embedded aggregate, and a TPC (`ownTable`) subtype, whose whole read the
  *  polymorphic base reader merges before paging. */
-function implicitAllPaged(agg: Aggregate): boolean {
+export function implicitAllPaged(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&

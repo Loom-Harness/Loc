@@ -45,6 +45,6 @@
         }
       }
     ],
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   }
 }

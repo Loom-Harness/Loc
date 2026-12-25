@@ -1,20 +1,23 @@
 // `ui Web has pages(of: [SalesApi])`: the pages a ui builds from the apis it
 // calls.  Each aggregate the api routes gets List / New / Detail, read through
-// the api's operations; the ui gets one Home.
+// the api's operations, and `home` writes the landing page.
 //
 // What this proves: the React pages equal the ones `scaffold` builds over the
 // api's subdomain (the reads resolve to the same hooks), the expansion prints
 // as api calls and re-parses to the same output, and a frozen ui refuses it.
 
 import { describe, expect, it } from "vitest";
+import { unfoldMacro } from "../../src/api/refactor.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import type { Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
 
-const system = (ui: string, design = "shadcn") => `
+const system = (ui: string, design = "shadcn") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
@@ -34,10 +37,19 @@ system Shop {
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } term Note { plural: Notes } }
-`;
+`);
 
-const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
+const PAGES = "ui Web has pages(of: [SalesApi]), home { framework: react }";
 const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
+
+/** A Vue ui over the same backend, beside the React one. */
+const withFrozenUi = (src: string): string =>
+  src.replace(
+    "  deployable fe",
+    `  ui Old { framework: vue page P { route: "/" body: Text { "x" } } }
+  deployable old { platform: web, design: shadcnVue, targets: svc, ui: Old, port: 3002 }
+  deployable fe`,
+  );
 
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
@@ -63,7 +75,7 @@ describe("pages(of: [Api])", () => {
     );
     expect(printed).toContain("SalesApi.getOrderById(id: id)");
 
-    const unfolded = src.replace(PAGES, printed.replace(" has pages(of: [SalesApi])", ""));
+    const unfolded = src.replace(PAGES, printed.replace(" has pages(of: [SalesApi]), home", ""));
     expect(unfolded).not.toContain("pages(of:");
     const before = pagesOf(await generateSystemFiles(src));
     const after = pagesOf(await generateSystemFiles(unfolded));
@@ -80,12 +92,12 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output: the form names the write, the trigger the probe.
     expect(printed).toContain("OperationForm(SalesApi.shipOrder");
-    expect(printed).toContain("disabled: !can SalesApi.shipOrder(id)");
+    expect(printed).toContain("disabled: !can SalesApi.shipOrder(id: id)");
     expect(printed).not.toContain("disabled: !can SalesApi.updateOrder");
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
     // Wiring: one probe, the trigger's own; the form adds no second one.
     expect(detail.match(/useCanShipOrder\(/g)).toHaveLength(1);
-    expect(detail).toContain("disabled={ (!orderCanShip.data?.allowed) }");
+    expect(detail).toContain("disabled={ (!canShipOrder.data?.allowed) }");
   });
 
   it("writes the result arms of a write that answers T or E", async () => {
@@ -103,7 +115,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output.
     expect(printed).toMatch(
-      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: r => match r \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
+      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: result => match result \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
     );
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
     expect(codes).not.toContain("loom.unhandled-result");
@@ -120,19 +132,47 @@ describe("pages(of: [Api])", () => {
 describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   const audited = system(PAGES)
     .replace("context Ordering has handlers {", "context Ordering has handlers {")
-    .replace("aggregate Order has crud {", "aggregate Order audited has crud {");
+    .replace("aggregate Order has crud {", "aggregate Order is changeAudited, has crud {");
 
   it("reads the history through the api's route to Get<Agg>History", async () => {
     const { model } = await parseString(audited);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output.
-    expect(printed).toContain("SalesApi.getOrderHistory(id: id)");
+    expect(printed).toContain("SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20)");
+    expect(printed).toMatch(/action historyNext\(\) \{\s*historyPage := historyPage \+ 1\s*\}/);
     const detail = pagesOf(await generateSystemFiles(audited)).get(
       "fe/src/pages/orders/detail.tsx",
     );
     expect(detail).toContain('useGetOrderHistory } from "../../api/routes"');
     expect(detail).not.toContain("useHistoryOrder");
+  });
+
+  it("prints the paged section as source that renders the same page", async () => {
+    const { model } = await parseString(audited);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
+    const unfolded = audited.replace(
+      PAGES,
+      printed.replace(" has pages(of: [SalesApi]), home", ""),
+    );
+    expect(unfolded).not.toContain("pages(of:");
+    const before = pagesOf(await generateSystemFiles(audited));
+    const after = pagesOf(await generateSystemFiles(unfolded));
+    for (const [path, text] of before) expect(after.get(path), path).toBe(text);
+  });
+
+  it("unfolds `handlers` to the return type the expansion wrote", async () => {
+    const paged = "GetOrderHistory(query: GetOrderHistory): AuditEntry paged";
+    const list = "GetOrderHistory(query: GetOrderHistory): AuditEntry[]";
+    const unfolded = async (src: string) => {
+      const r = await unfoldMacro(src, "handlers", "Ordering");
+      if (!("edits" in r)) throw new Error(JSON.stringify(r));
+      return r.edits.map((e) => e.newText).join("\n");
+    };
+    expect(await unfolded(audited)).toContain(paged);
+    // A frozen ui over the same backend reads the list, so everyone does.
+    expect(await unfolded(withFrozenUi(audited))).toContain(list);
   });
 
   it("reads the Home KPI row through the api's route to Get<Agg>Totals", async () => {
@@ -159,7 +199,7 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
     const files = await generateSystemFiles(wf);
     const list = files.get("fe/src/pages/workflows/fulfillment/instances.tsx");
     expect(list).toContain('useListFulfillmentInstances } from "../../../api/routes"');
-    const detail = files.get("fe/src/pages/workflows/fulfillment/instance_detail.tsx");
+    const detail = files.get("fe/src/pages/workflows/fulfillment/instance-detail.tsx");
     expect(detail).toContain("useGetFulfillmentInstance");
     expect(files.get("fe/src/api/workflows.ts")).toBeDefined();
   });

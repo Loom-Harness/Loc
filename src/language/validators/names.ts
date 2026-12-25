@@ -39,7 +39,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { ORG_CONTEXT_ACCESSOR } from "../../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
 import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names.js";
 import { DURATION_UNITS } from "../../util/temporal.js";
 import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
@@ -47,28 +47,44 @@ import type { DddServices } from "../ddd-module.js";
 import {
   type BoundedContext,
   isBoundedContext,
+  isCallSuffix,
+  isCapability,
+  isCommandHandler,
+  isContainment,
+  isDerivedProp,
+  isDomainService,
   isEnumDecl,
+  isIdRef,
   isLValue,
+  isMemberSuffix,
   isNameRef,
+  isPayloadDecl,
+  isPostfixChain,
+  isProperty,
+  isQueryHandler,
+  isTestBlock,
+  isThisRef,
+  isWithStmt,
   type LValue,
   type Model,
   type NameRef,
 } from "../generated/ast.js";
 import { stdFunctions } from "../stdlib.js";
+import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
 
 // Magic identifiers resolvable in an expression with no declaration node.
 // `currentUser` is backed by the system `user { … }` block; `permissions`
 // is the module-permissions namespace head (`permissions.<name>`); the A5
 // duration constructors (`days`/`hours`/`minutes`) are free-call
-// builtins; `organizationContext` is the operating-scope peer of
-// `currentUser` (its surface — `.org` only, never on a `ui` — is
-// `loom.org-context-surface`, validators/tenancy.ts).  All admitted unconditionally — a superset is safe (only ever
+// builtins; `currentTenant` is the operating-scope peer of
+// `currentUser` (its surface — `.tenant` only, never on a `ui` — is
+// `loom.tenant-context-surface`, validators/tenancy.ts).  All admitted unconditionally — a superset is safe (only ever
 // masks a report, never invents one; the temporal validator owns the
 // duration arity checks).
 const MAGIC_NAMES: ReadonlySet<string> = new Set([
   "currentUser",
-  ORG_CONTEXT_ACCESSOR,
+  CURRENT_TENANT_ACCESSOR,
   "permissions",
   SNAPSHOT_FN,
   CHANGES_FN,
@@ -91,6 +107,7 @@ const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "WorkflowCreateDecl",
   "OnDecl",
   "Apply",
+  "RateLimit", // a header clause's `by:` key
   "TestBlock",
 ]);
 
@@ -151,6 +168,15 @@ export function buildNameUniverse(
   return names;
 }
 
+/** True iff `node` sits inside an allowlisted zone.  A call statement's head is
+ *  checked in every other body, handler and domain-service bodies included:
+ *  their expression refs have their own IR check, their statement heads none. */
+function inSkippedZone(node: AstNode): boolean {
+  for (let cur = node.$container; cur; cur = cur.$container)
+    if (SKIP_CONTAINERS.has(cur.$type)) return true;
+  return false;
+}
+
 /** True iff `node` sits inside an executable domain expression zone and NOT
  *  inside an allowlisted (`ui` / `test`) zone. */
 function inCheckedZone(node: AstNode): boolean {
@@ -160,6 +186,103 @@ function inCheckedZone(node: AstNode): boolean {
     if (CHECKED_CONTAINERS.has(cur.$type)) checked = true;
   }
   return checked;
+}
+
+/** A handler's names that are declared nowhere are `loom.handler-unknown-name`'s,
+ *  which says why a repository or projection is out of its reach. */
+function inHandler(node: AstNode): boolean {
+  for (let cur = node.$container; cur; cur = cur.$container)
+    if (isCommandHandler(cur) || isQueryHandler(cur)) return true;
+  return false;
+}
+
+/** The function a handler or a domain service calls (`total(1)`): no other check
+ *  of those bodies looks it up, but for the query of a service's `Order.all(Due(1))`
+ *  (`loom.repo-all-arg`). */
+const isBodyCallHead = (node: AstNode): boolean =>
+  isPostfixChain(node.$container) &&
+  node.$containerProperty === "head" &&
+  isCallSuffix(node.$container.suffixes[0]) &&
+  (inHandler(node) ||
+    (AstUtils.getContainerOfType(node, isDomainService) !== undefined && !isQueryArg(node)));
+
+const isQueryArg = (head: AstNode): boolean => {
+  const call = head.$container?.$container?.$container;
+  return isMemberSuffix(call) && call.member === "all";
+};
+
+/** The declarations a bare name may be mistaken to hold a value of. */
+const DECLARATION_WORDS: Readonly<Record<string, string>> = {
+  Aggregate: "an aggregate",
+  DomainService: "a domain service",
+  EnumDecl: "an enum",
+  EventDecl: "an event",
+  PayloadDecl: "a record",
+  Projection: "a projection",
+  Repository: "the rows of an aggregate",
+  ValueObject: "a value object",
+  Workflow: "a workflow",
+};
+
+/** `return Item` — a bare name the typing pass found to be a declaration. */
+function reportDeclarationAsValue(node: NameRef, accept: ValidationAcceptor): boolean {
+  const slot = node.$container;
+  if (isPostfixChain(slot) && slot.suffixes.length > 0) return false;
+  const t = typingFor(node).synthAt(node);
+  if (t?.kind !== "unknown" || t.cause !== "not-a-value" || inSkippedZone(node)) return false;
+  const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
+  const decl = ctx && contextMembers(ctx).find((m) => "name" in m && m.name === node.name);
+  const what = decl && DECLARATION_WORDS[decl.$type];
+  // `expect(…).toThrow(Closed)` names the error it expects.
+  if (!what || (isPayloadDecl(decl) && isTestBody(node))) return false;
+  accept("error", diagMessage("loom.unknown-name#not-a-value", { name: node.name, what }), {
+    node,
+    property: "name",
+    code: "loom.unknown-name",
+  });
+  return true;
+}
+
+/** A `test` holds what it built, also one written inside an aggregate. */
+const isTestBody = (node: AstNode): boolean =>
+  AstUtils.getContainerOfType(node, isTestBlock) !== undefined;
+
+/** `expect(total)` in a `test` inside an aggregate: a bare name that only the
+ *  aggregate's fields answer, though the test runs outside any instance. */
+function reportMemberInTest(node: NameRef, accept: ValidationAcceptor): boolean {
+  if (!isTestBody(node)) return false;
+  const origin = typingFor(node).bindingAt(node, node.name)?.origin;
+  if (!origin || !(isProperty(origin) || isDerivedProp(origin) || isContainment(origin)))
+    return false;
+  accept("error", diagMessage("loom.unknown-name#field-in-test", { name: node.name }), {
+    node,
+    property: "name",
+    code: "loom.unknown-name",
+  });
+  return true;
+}
+
+/** What a context may declare for all its aggregates. */
+const TYPED_PER_HOST: ReadonlySet<string> = new Set([
+  "FilterDecl",
+  "StampDecl",
+  "SavePrecondition",
+  "ObserveDecl",
+]);
+
+/** The typing pass looked `node` up in the scope it stands in and found
+ *  nothing: a parameter of another declaration, a binding out of its block.  A
+ *  `capability`'s body and a context-level member of `TYPED_PER_HOST` have no
+ *  scope of their own: they are typed once per aggregate they land on. */
+function unboundHere(node: AstNode): boolean {
+  for (let cur = node.$container; cur; cur = cur.$container)
+    if (isCapability(cur) || (TYPED_PER_HOST.has(cur.$type) && isBoundedContext(cur.$container)))
+      return false;
+  const typing = typingFor(node);
+  const t = typing.synthAt(node);
+  if (t?.kind !== "unknown" || t.cause !== "unresolved-name") return false;
+  // A `let` whose value did not resolve carries that value's cause.
+  return !isNameRef(node) || typing.bindingAt(node, node.name) === undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,6 +367,33 @@ export function checkUnknownNameRefs(
 
   const universe = buildNameUniverse(model, services);
   for (const node of modelContents(model)) {
+    if (isIdRef(node) && isTestBody(node)) {
+      accept("error", diagMessage("loom.unknown-name#field-in-test", { name: "id" }), {
+        node,
+        code: "loom.unknown-name",
+      });
+      continue;
+    }
+    if (isIdRef(node)) {
+      if (!inSkippedZone(node) && unboundHere(node))
+        accept("error", diagMessage("loom.unknown-name", { hint: "", name: "id" }), {
+          node,
+          code: "loom.unknown-name",
+        });
+      continue;
+    }
+    if (isThisRef(node)) {
+      // A field's default that reads the row is `loom.field-default-…`'s, also
+      // where a macro copied it onto a request record.
+      const inDefault =
+        isProperty(node.$container) || AstUtils.getContainerOfType(node, isPayloadDecl);
+      if (!inDefault && !inSkippedZone(node) && (isTestBody(node) || unboundHere(node)))
+        accept("error", diagMessage("loom.unknown-name#this"), {
+          node,
+          code: "loom.unknown-name",
+        });
+      continue;
+    }
     // The head of a member-call STATEMENT (`nope.foo()`) is a bare name like
     // any other: it is an `LValue`, not a `NameRef`, so it needs its own arm.
     // The assignment form is `loom.unresolved-lvalue-head`'s.
@@ -254,9 +404,25 @@ export function checkUnknownNameRefs(
       !node.thisRef &&
       node.$container?.$type === "AssignOrCallStmt";
     if (!stmtHead && !isNameRef(node)) continue;
+    // `with currentUser = cause` names a principal, which `stmt-placement.ts`
+    // checks (`loom.with-provider`).
+    const holder = node.$container;
+    if (isWithStmt(holder) && holder.provider === "currentUser" && holder.value === node) continue;
+    if (!stmtHead && reportMemberInTest(node as NameRef, accept)) continue;
+    if (!stmtHead && reportDeclarationAsValue(node as NameRef, accept)) continue;
     const name = stmtHead ? (node as LValue).head : (node as NameRef).name;
-    if (universe.has(name)) continue;
-    if (!inCheckedZone(node)) continue;
+    if (universe.has(name)) {
+      // Declared somewhere, though not where this reference stands.
+      if (stmtHead || inSkippedZone(node) || !unboundHere(node)) continue;
+    } else if (
+      stmtHead
+        ? inSkippedZone(node)
+        : !inCheckedZone(node) &&
+          (inSkippedZone(node) ||
+            (!isBodyCallHead(node) && (inHandler(node) || !unboundHere(node))))
+    ) {
+      continue;
+    }
     const hint = suggest(name, node);
     accept("error", diagMessage("loom.unknown-name", { hint, name }), {
       node,

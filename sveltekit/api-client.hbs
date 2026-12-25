@@ -30,15 +30,15 @@ export class ApiError extends Error {
 // failure render as "Conflict" / "Unprocessable Entity".
 function problemMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object") {
-    const pd = body as { detail?: unknown; title?: unknown };
-    if (typeof pd.detail === "string" && pd.detail.length > 0) return pd.detail;
-    if (typeof pd.title === "string" && pd.title.length > 0) return pd.title;
+    const problem = body as { detail?: unknown; title?: unknown };
+    if (typeof problem.detail === "string" && problem.detail.length > 0) return problem.detail;
+    if (typeof problem.title === "string" && problem.title.length > 0) return problem.title;
   }
   return fallback;
 }
 
 // An error response is not guaranteed to be JSON: a gateway 502/504 answers
-// HTML, a proxy 413 answers plain text.  Parsing before the `r.ok` check threw
+// HTML, a proxy 413 answers plain text.  Parsing before the `response.ok` check threw
 // a `SyntaxError` from inside the client, so the status was lost and nothing
 // downstream (`applyServerErrors`, every `instanceof ApiError` branch) could
 // classify the failure.  Parse leniently and let the caller decide.
@@ -56,7 +56,7 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
   const startedAt =
     typeof performance !== "undefined" ? performance.now() : Date.now();
   log.debug(`-> ${method} ${path}`);
-  const r = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
 {{#if hasAuthUi}}
     // Send the session cookie with every request (auth: ui).
@@ -72,18 +72,18 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
       ...(init?.headers ?? {}),
     },
   });
-  const text = await r.text();
+  const text = await response.text();
   const body: unknown = parseBody(text);
-  const ms = Math.round(
+  const durationMs = Math.round(
     (typeof performance !== "undefined" ? performance.now() : Date.now()) -
       startedAt,
   );
-  if (!r.ok) {
-    const message = problemMessage(body, r.statusText);
-    log.warn(`<- ${r.status} ${method} ${path} (${ms}ms): ${message}`);
-    throw new ApiError(r.status, message, body);
+  if (!response.ok) {
+    const message = problemMessage(body, response.statusText);
+    log.warn(`<- ${response.status} ${method} ${path} (${durationMs}ms): ${message}`);
+    throw new ApiError(response.status, message, body);
   }
-  log.debug(`<- ${r.status} ${method} ${path} (${ms}ms)`);
+  log.debug(`<- ${response.status} ${method} ${path} (${durationMs}ms)`);
   return body;
 }
 
@@ -94,7 +94,7 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
   const startedAt =
     typeof performance !== "undefined" ? performance.now() : Date.now();
   log.debug(`-> POST ${path} (multipart)`);
-  const r = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     body: form,
 {{#if i18nEnabled}}
@@ -104,18 +104,18 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
     credentials: "include",
 {{/if}}
   });
-  const text = await r.text();
+  const text = await response.text();
   const body: unknown = parseBody(text);
-  const ms = Math.round(
+  const durationMs = Math.round(
     (typeof performance !== "undefined" ? performance.now() : Date.now()) -
       startedAt,
   );
-  if (!r.ok) {
-    const message = problemMessage(body, r.statusText);
-    log.warn(`<- ${r.status} POST ${path} (${ms}ms): ${message}`);
-    throw new ApiError(r.status, message, body);
+  if (!response.ok) {
+    const message = problemMessage(body, response.statusText);
+    log.warn(`<- ${response.status} POST ${path} (${durationMs}ms): ${message}`);
+    throw new ApiError(response.status, message, body);
   }
-  log.debug(`<- ${r.status} POST ${path} (${ms}ms)`);
+  log.debug(`<- ${response.status} POST ${path} (${durationMs}ms)`);
   return body;
 }
 
@@ -129,10 +129,10 @@ export type FileRef = {
 
 /**
  * Encode ONE path segment.  The shared `_frontend/api-module.ts` emits
- * `${seg(id)}` into every by-id URL, so this must exist on EVERY frontend's
+ * `${pathSegment(id)}` into every by-id URL, so this must exist on EVERY frontend's
  * client, not just the react/vue/angular one in `api/api-client.hbs` —
  * sveltekit ships its own client and would otherwise import a name that is
- * not there (`svelte-check`: has no exported member 'seg').
+ * not there (`svelte-check`: has no exported member 'pathSegment').
  *
  * `undefined` is in the parameter type because it is in the CALL SITES' type:
  * a by-id read hook takes `id: string | undefined` (it is `enabled: !!id`
@@ -140,7 +140,7 @@ export type FileRef = {
  * `String(...)` reproduces the interpolation this replaced exactly,
  * `"undefined"` included.
  */
-export const seg = (value: string | number | undefined): string =>
+export const pathSegment = (value: string | number | undefined): string =>
   encodeURIComponent(String(value));
 
 /**

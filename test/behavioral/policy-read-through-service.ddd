@@ -1,0 +1,101 @@
+// `policy { read X requires … }` decides who may read X through a domain
+// service too.
+//
+// `Account` is readable by an agent only, so its derived routes refuse a
+// clerk.  Each handler below answers from Account rows it reads through a
+// `domainService` — in the returned expression, in a `let`, and as a workflow
+// `create`'s precondition — and each must refuse
+// the clerk alike.  `Note`, readable by every caller, is the control.
+//
+// Node only.
+system PolicyReadThroughService {
+  roles { agent clerk }
+  user { id: string  role: string }
+  subdomain Books {
+    context Ledger has handlers {
+      aggregate Account is optimisticallyConcurrent, has crud {
+        holder: string
+      }
+      aggregate Note is optimisticallyConcurrent, has crud {
+        text: string
+      }
+      policy {
+        read Account requires currentUser.role == agent
+      }
+
+      criterion ByHolder(holder: string) of Account = this.holder == holder
+      criterion ByText(t: string) of Note = this.text == t
+
+      domainService Registry {
+        operation isHolderFree(holder: string): bool {
+          return Account.find(ByHolder(holder)) == null
+        }
+      }
+      domainService NoteRegistry {
+        operation isTextFree(t: string): bool {
+          return Note.find(ByText(t)) == null
+        }
+      }
+
+      // The route parameter is `{id}`: the authorization ladder substitutes it.
+      queryHandler HolderFree(id: string): bool {
+        return Registry.isHolderFree(id)
+      }
+      queryHandler HolderFreeViaLet(id: string): bool {
+        let free = Registry.isHolderFree(id)
+        return free
+      }
+      queryHandler TextFree(t: string): bool {
+        return NoteRegistry.isTextFree(t)
+      }
+
+      workflow openNote {
+        create(holder: string) {
+          precondition Registry.isHolderFree(holder)
+          send CreateNote { text: holder }
+        }
+      }
+    }
+  }
+
+  api LedgerApi has routes(of: Books) {
+    route GET "/holder_free/{id}" -> Ledger.HolderFree
+    route GET "/holder_free_via_let/{id}" -> Ledger.HolderFreeViaLet
+    route GET "/text_free/{t}" -> Ledger.TextFree
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller refused the read is refused through a domain service too" against d {
+    as { id: "ada", role: "agent" }
+    let a = LedgerApi.createAccount(holder: "alice")
+    // The agent reads through every route.
+    expect(LedgerApi.holderFree(id: "alice")).toBe(false)
+    expect(LedgerApi.holderFreeViaLet(id: "alice")).toBe(false)
+
+    as { id: "cleo", role: "clerk" }
+    // The aggregate's own route refuses the clerk …
+    expect(LedgerApi.listAccounts()).toThrow(403)
+    expect(LedgerApi.getAccountById(id: a.id)).toThrow(403)
+    // … and so does every route that reads the rows through a service.
+    expect(LedgerApi.holderFree(id: "alice")).toThrow(403)
+    expect(LedgerApi.holderFreeViaLet(id: "alice")).toThrow(403)
+    expect(LedgerApi.startOpenNote(holder: "bob")).toThrow(403)
+    // The control: a service over an aggregate the clerk may read serves.
+    expect(LedgerApi.textFree(t: "hello")).toBe(true)
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+  term openNote { plural: openNotes }
+}

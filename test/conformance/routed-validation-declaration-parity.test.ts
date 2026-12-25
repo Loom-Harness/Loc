@@ -38,11 +38,11 @@ const SRC = `
 system RoutedDecl {
   subdomain RS {
     context R has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         email: string
         create(email: string) { }
       }
-      aggregate Wallet {
+      aggregate Wallet is optimisticallyConcurrent {
         ownerId: Customer id
         label: string
         create(ownerId: Customer id, label: string) { }

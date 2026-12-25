@@ -88,9 +88,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
       ),
     );
     const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
-    expect(wf).toContain(
-      "const o = (await orders.runFindAllByActiveOrder({ limit: 1 }))[0] ?? null;",
-    );
+    expect(wf).toContain("const o = (await orders.findActiveOrder({ limit: 1 }))[0] ?? null;");
     expect(wf).toContain("if (o !== null) {");
     expect(wf).toContain("} else {");
   });
@@ -100,7 +98,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
       SYS(`if let o = Order.find(InRegion(c.region)) { o.cancel() }`),
     );
     const wf = [...files].find(([k]) => /dispatch\.ts$/.test(k))?.[1] ?? "";
-    expect(wf).toContain("runFindAllByInRegion(c.region, { limit: 1 })");
+    expect(wf).toContain("findInRegion(c.region, { limit: 1 })");
   });
 
   it("dedupes the retrieval with a findAll over the same criterion", async () => {
@@ -136,10 +134,10 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
   // compile is gated by the per-backend LOOM_*_BUILD CI suites.)
   const BODY = `if let o = Order.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`;
   it.each([
-    ["dotnet", "RunFindAllByActiveOrderAsync", "is not null"],
-    ["java", "runFindAllByActiveOrder", "!= null"],
-    ["python", "run_find_all_by_active_order", "is not None"],
-    ["elixir", "run_find_all_by_active_order", " if "],
+    ["dotnet", "FindActiveOrderAsync", "is not null"],
+    ["java", "findActiveOrder", "!= null"],
+    ["python", "find_active_order", "is not None"],
+    ["elixir", "find_active_orders", " if "],
   ])("emits the criterion query + branch on %s", async (platform, method, branch) => {
     const files = await generateSystemFiles(SYSP(BODY, platform));
     const all = [...files.values()].join("\n");

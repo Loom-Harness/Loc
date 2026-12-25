@@ -7,10 +7,10 @@ import type {
   TypeIR,
   UserIR,
 } from "../../ir/types/loom-ir.js";
-import type { OrgContextPlan } from "../../ir/util/org-context.js";
+import type { TenantContextPlan } from "../../ir/util/current-tenant.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
 import { plural, upperFirst } from "../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
   RETURN_TO_COOKIE,
@@ -32,6 +32,7 @@ import {
 import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
+import { reservedLocal } from "./cs-names.js";
 import { CS_NAME } from "./cs-symbols.js";
 import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
@@ -60,22 +61,25 @@ export function emitAuthFiles(
   sys: SystemIR,
   ns: string,
   out: Map<string, string>,
-  plan: OrgContextPlan = { gate: false },
+  plan: TenantContextPlan = { gate: false },
 ): void {
   if (!sys.user) return;
   const tenantClaim = sys.tenancy?.claimField;
-  // The operating-scope switch gate (`organizationContext`) exists only where
-  // the system declares tenancy and something reads the operating org.
-  const orgContext = !!tenantClaim && plan.gate;
-  const registry = orgContext && plan.registry ? { name: plan.registry.name } : undefined;
-  out.set("Auth/User.cs", renderUserRecord(sys.user, ns, tenantClaim, orgContext, registry?.name));
+  // The operating-scope switch gate (`currentTenant`) exists only where
+  // the system declares tenancy and something reads the operating tenant.
+  const tenantContext = !!tenantClaim && plan.gate;
+  const registry = tenantContext && plan.registry ? { name: plan.registry.name } : undefined;
+  out.set(
+    "Auth/User.cs",
+    renderUserRecord(sys.user, ns, tenantClaim, tenantContext, registry?.name),
+  );
   out.set("Auth/EventOrigin.cs", renderEventOrigin(ns));
   out.set("Auth/IUserVerifier.cs", renderVerifierInterface(ns));
   out.set("Auth/ICurrentUserAccessor.cs", renderAccessorInterface(ns));
   out.set("Auth/HttpContextCurrentUserAccessor.cs", renderAccessorImpl(ns));
   out.set(
     "Auth/UserMiddleware.cs",
-    renderMiddleware(ns, !!sys.auth, orgContext ? tenantClaim : undefined, registry),
+    renderMiddleware(ns, !!sys.auth, tenantContext ? tenantClaim : undefined, registry),
   );
   // Exactly one verifier exists.  Without an `auth { oidc }` block it is the
   // dev stub (off unless DEV_AUTH=1); with one it is the generated OIDC
@@ -962,7 +966,7 @@ ${malformedException}`;
       return claimKinds.get(f.name) === "stringList"
         ? // Element-checked: a non-array, or an array holding a non-string,
           // leaves the field at its built-in value rather than half-filling it.
-          `                "${f.name}" => ${nullArm}DevClaimStringList(prop.Value) is { } __${f.name} ? user with { ${upperFirst(f.name)} = __${f.name} } : user,`
+          `                "${f.name}" => ${nullArm}DevClaimStringList(prop.Value) is { } ${reservedLocal(f.name, f.name)} ? user with { ${upperFirst(f.name)} = ${reservedLocal(f.name, f.name)} } : user,`
         : `                "${f.name}" => ${nullArm}prop.Value.ValueKind == JsonValueKind.String ? user with { ${upperFirst(f.name)} = prop.Value.GetString()! } : user,`;
     })
     .join("\n");
@@ -1081,12 +1085,12 @@ function stubCsharpValueForType(t: TypeIR): string {
  *  `SystemPrincipal(origin)` factory an event reactor binds `currentUser` to.
  *  Every claim is EMPTY — never the dev stub's `"admin"` — so a claims gate
  *  cannot pass by accident; the tenancy claim (and, under the switch gate, the
- *  operating org) is the dispatching principal's event tenant, and
+ *  operating tenant) is the dispatching principal's event tenant, and
  *  `CausedBy` is its id (or its own `CausedBy` when it is itself a reactor). */
 function renderSystemPrincipalMembers(
   user: UserIR,
   tenantClaim: string | undefined,
-  orgContext: boolean,
+  tenantContext: boolean,
 ): string {
   const idField = user.fields.find((f) => f.name === "id") ?? user.fields[0];
   const tenantField = tenantClaim ? user.fields.find((f) => f.name === tenantClaim) : undefined;
@@ -1109,9 +1113,9 @@ function renderSystemPrincipalMembers(
       ? `${value}?.ToString()`
       : `${value}.ToString()`;
   };
-  // The event's tenant is the OPERATING org of the raising request.
-  const tenantOf = orgContext
-    ? "NullIfEmpty(user.OperatingOrg)"
+  // The event's tenant is the OPERATING tenant of the raising request.
+  const tenantOf = tenantContext
+    ? "NullIfEmpty(user.OperatingTenant)"
     : tenantField
       ? `NullIfEmpty(${asString(tenantField)})`
       : "null";
@@ -1121,7 +1125,7 @@ function renderSystemPrincipalMembers(
   const inits = [
     "IsSystem = true",
     "CausedBy = origin?.CausedBy",
-    ...(orgContext ? ["OperatingOrg = origin?.Tenant ?? string.Empty"] : []),
+    ...(tenantContext ? ["OperatingTenant = origin?.Tenant ?? string.Empty"] : []),
   ];
   return `
     /// <summary><c>currentUser.isSystem</c> — true only on the system principal
@@ -1240,7 +1244,7 @@ function renderUserRecord(
   user: UserIR,
   ns: string,
   tenantClaim?: string,
-  orgContext = false,
+  tenantContext = false,
   registryName?: string,
 ): string {
   const params = user.fields
@@ -1251,40 +1255,40 @@ function renderUserRecord(
       return `${t} ${upperFirst(f.name)}`;
     })
     .join(", ");
-  // `organizationContext.org` — the request's OPERATING org id.  A member (not
+  // `currentTenant` — the request's OPERATING tenant id.  A member (not
   // a positional param), so every construction site (dev stub / OIDC
-  // verifier) is untouched.  Defaults to the home org (the tenancy claim,
+  // verifier) is untouched.  Defaults to the home tenant (the tenancy claim,
   // stringified null-safely); UserMiddleware's fail-closed switch gate sets it
   // once per request.
-  const operatingOrgProp =
-    orgContext && tenantClaim
+  const operatingTenantProp =
+    tenantContext && tenantClaim
       ? `
 
-    private string? _operatingOrg;
+    private string? _operatingTenant;
 
-    /// <summary>The request's OPERATING org id (<c>organizationContext.org</c>)
-    /// — the home org (the tenancy claim) unless a <c>${ORG_CONTEXT_HEADER}</c>
+    /// <summary>The request's OPERATING tenant id (<c>currentTenant</c>)
+    /// — the home tenant (the tenancy claim) unless a <c>${CURRENT_TENANT_HEADER}</c>
     /// the switch gate admits names it.  Set once by UserMiddleware's
     /// fail-closed switch gate; never read off the token.</summary>
-    public string OperatingOrg
+    public string OperatingTenant
     {
-        get => _operatingOrg ?? $"{${upperFirst(tenantClaim)}}";
-        set => _operatingOrg = value;
+        get => _operatingTenant ?? $"{${upperFirst(tenantClaim)}}";
+        set => _operatingTenant = value;
     }${
       registryName
         ? `
 
-    /// <summary>The operating org as a <c>${registryName}Id</c> — null when the
+    /// <summary>The operating tenant as a <c>${registryName}Id</c> — null when the
     /// tenancy claim is no id, so a comparison against it matches nothing.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public ${registryName}Id? OperatingOrgId =>
-        Guid.TryParse(OperatingOrg, out var __g) ? new ${registryName}Id(__g) : null;`
+    public ${registryName}Id? OperatingTenantId =>
+        Guid.TryParse(OperatingTenant, out var __parsed) ? new ${registryName}Id(__parsed) : null;`
         : ""
     }`
       : "";
-  const systemMembers = renderSystemPrincipalMembers(user, tenantClaim, orgContext);
+  const systemMembers = renderSystemPrincipalMembers(user, tenantClaim, tenantContext);
   const body = `
-{${systemMembers}${operatingOrgProp}
+{${systemMembers}${operatingTenantProp}
 }`;
   return `// Auto-generated.
 using ${ns}.${ROLE_ROOT.Domain}.Common;
@@ -1373,7 +1377,7 @@ function renderMiddleware(
   ns: string,
   oidc: boolean,
   tenantClaim: string | undefined,
-  /** The registry this deployable hosts: a requested org is admitted when the
+  /** The registry this deployable hosts: a requested tenant is admitted when the
    *  caller can read that row through the registry's read scope. */
   registry?: { name: string },
 ): string {
@@ -1422,47 +1426,47 @@ function renderMiddleware(
         "${AUTH_BASE_PATH}/logout",
         "${AUTH_BASE_PATH}/refresh",`
     : "";
-  // The operating-scope switch gate (`organizationContext`), once the
-  // principal is attached and BEFORE `_next`: the home org is the tenancy
-  // claim ("" when absent).  An absent / empty `x-org-context` operates in the
-  // home org; one equal to the home org is admitted; any other value — or any
-  // value at all when the caller has no home org — is a 403, so no handler
+  // The operating-scope switch gate (`currentTenant`), once the
+  // principal is attached and BEFORE `_next`: the home tenant is the tenancy
+  // claim ("" when absent).  An absent / empty `x-tenant-context` operates in the
+  // home tenant; one equal to the home tenant is admitted; any other value — or any
+  // value at all when the caller has no home tenant — is a 403, so no handler
   // runs and nothing is written.
-  const orgContext = tenantClaim !== undefined;
+  const tenantContext = tenantClaim !== undefined;
   const idClass = registry ? `${registry.name}Id` : "";
   const admitted = registry
-    ? `homeOrg.Length == 0 || !await CanReadOrgAsync(orgs, requestedOrgContext, ctx.RequestAborted)`
+    ? `homeOrg.Length == 0 || !await CanReadOrgAsync(orgs, requestedTenantContext, ctx.RequestAborted)`
     : "true";
-  const orgContextGate = orgContext
+  const tenantContextGate = tenantContext
     ? `
-        // Operating-scope switch gate (organizationContext): fail-closed.  The
+        // Operating-scope switch gate (currentTenant): fail-closed.  The
         // home principal is already attached, so the registry read below runs
         // under the caller's own read scope.
         var homeOrg = $"{user.${upperFirst(tenantClaim)}}";
-        var operatingOrg = homeOrg;
-        var requestedOrgContext = ctx.Request.Headers["${ORG_CONTEXT_HEADER}"].ToString();
-        if (requestedOrgContext.Length > 0 && requestedOrgContext != homeOrg)
+        var operatingTenant = homeOrg;
+        var requestedTenantContext = ctx.Request.Headers["${CURRENT_TENANT_HEADER}"].ToString();
+        if (requestedTenantContext.Length > 0 && requestedTenantContext != homeOrg)
         {
             if (${admitted})
             {
                 var orgLog = ctx.RequestServices.GetRequiredService<ILogger<UserMiddleware>>();
                 var reason = homeOrg.Length == 0 ? "no_principal_scope" : "outside_scope";
-                ${renderDotnetLogCall("orgContextDenied", [
-                  { name: "org_context", valueExpr: "requestedOrgContext" },
+                ${renderDotnetLogCall("tenantContextDenied", [
+                  { name: "tenant_context", valueExpr: "requestedTenantContext" },
                   { name: "reason", valueExpr: "reason" },
                   { name: "status", valueExpr: "403" },
                 ]).replace(/^_log\./, "orgLog.")}
-                await OrgContextForbiddenAsync(ctx);
+                await TenantContextForbiddenAsync(ctx);
                 return;
-            }${registry ? "\n            operatingOrg = requestedOrgContext;" : ""}
+            }${registry ? "\n            operatingTenant = requestedTenantContext;" : ""}
         }
-        user.OperatingOrg = operatingOrg;`
+        user.OperatingTenant = operatingTenant;`
     : "";
   const registryHelpers = registry
     ? `
 
     /// <summary>True when the caller (the HOME principal, attached to the
-    /// ambient frame) can read the registry row <paramref name="org"/> through
+    /// ambient frame) can read the registry row <paramref name="tenant"/> through
     /// the registry's read scope — the switch gate's admission rule.  A value
     /// that is not a uuid names no registry row.</summary>
     private static async Task<bool> CanReadOrgAsync(I${registry.name}Repository orgs, string org, CancellationToken ct)
@@ -1471,13 +1475,13 @@ function renderMiddleware(
         return await orgs.GetByIdAsync(new ${idClass}(raw), ct) is not null;
     }`
     : "";
-  const orgContextForbidden = orgContext
+  const tenantContextForbidden = tenantContext
     ? `
 
     /// <summary>RFC 7807 403 for a refused operating-scope switch
-    /// (<c>${ORG_CONTEXT_HEADER}</c>) — written before <c>_next</c>, so no
+    /// (<c>${CURRENT_TENANT_HEADER}</c>) — written before <c>_next</c>, so no
     /// handler runs and nothing is written.</summary>
-    private static async Task OrgContextForbiddenAsync(HttpContext ctx)
+    private static async Task TenantContextForbiddenAsync(HttpContext ctx)
     {
         ctx.Response.StatusCode = 403;
         await ctx.Response.WriteAsJsonAsync(new ${CS_NAME.ProblemDetails}
@@ -1485,13 +1489,13 @@ function renderMiddleware(
             Type = "about:blank",
             Title = "Forbidden",
             Status = 403,
-            Detail = "the requested organization context is outside the caller's organization scope",
+            Detail = "the requested tenant context is outside the caller's tenant scope",
             Instance = ctx.Request.Path,
             ${csCodeInit("forbidden")},
         }, (JsonSerializerOptions?)null, "application/problem+json");
     }`
     : "";
-  const orgContextUsings = orgContext
+  const tenantContextUsings = tenantContext
     ? `
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;${
@@ -1509,7 +1513,7 @@ using ${ns}.${ROLE_ROOT.Domain}.${plural(registry.name)};`
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;${orgContextUsings}
+using Microsoft.AspNetCore.Mvc;${tenantContextUsings}
 using ${ns}.${ROLE_ROOT.Domain}.Common;
 
 namespace ${ns}.Auth;
@@ -1569,7 +1573,7 @@ ${malformedCatch}        catch
         // Attach the verified principal to the ambient frame opened by
         // RequestContextMiddleware — the single source of truth read by
         // ICurrentUserAccessor and every currentUser-aware handler.
-        if (${CS_NAME.RequestContext}.Current is { } rc) rc.CurrentUser = user;${orgContextGate}
+        if (${CS_NAME.RequestContext}.Current is { } rc) rc.CurrentUser = user;${tenantContextGate}
         await _next(ctx);
     }
 
@@ -1593,7 +1597,7 @@ ${malformedCatch}        catch
             ${csCodeInit("unauthenticated")},
         }, (JsonSerializerOptions?)null, "application/problem+json");
     }
-${malformedHelper}${orgContextForbidden}${registryHelpers}
+${malformedHelper}${tenantContextForbidden}${registryHelpers}
 }
 `;
 }

@@ -1,0 +1,7 @@
+outbox.ddd d/fulfillment-api/deadLetter.routes.ts repository fulfillment/deadLetter.repository
+outbox.ddd d/fulfillment-api/order.routes.ts repository fulfillment/order.repository
+outbox.ddd d/fulfillment-api/routes.ts host-schema host/schema
+outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/deadLetter.repository
+outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
+outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/shipment.repository
+outbox.ddd d/fulfillment-api/shipment.routes.ts repository fulfillment/shipment.repository

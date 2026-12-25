@@ -15,7 +15,7 @@ subdomain Catalog {
 context Catalog has handlers {
   enum Tier { Free, Pro }
 
-  aggregate Widget has crud {
+  aggregate Widget is optimisticallyConcurrent, has crud {
     name: string check nameIsRequired: name.trim().length > 0
     size: int
     tier: Tier
@@ -23,7 +23,7 @@ context Catalog has handlers {
     derived display: string = name
   }
 
-  aggregate Gadget has crud {
+  aggregate Gadget is optimisticallyConcurrent, has crud {
     widgetId: Widget id
     label: string check labelIsRequired: label.trim().length > 0
   }

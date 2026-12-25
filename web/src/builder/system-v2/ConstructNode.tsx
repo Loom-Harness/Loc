@@ -1,5 +1,5 @@
 // Custom React Flow node for non-statement constructs (system / module /
-// context / aggregate / operation / value object / event / repository / view /
+// context / aggregate / operation / value object / event / view /
 // workflow / api / storage / ui / deployable). Replaces the default node so we
 // can put a pencil affordance for **inline rename** and an `×` for **delete**
 // right on the node — same parse-guarded paths v1 already uses.

@@ -23,7 +23,7 @@ system SmokeMap {
   subdomain Sales {
     context Orders has handlers {
       event OrderPlaced { order: Order id }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerName: string
         operation confirm() {
           let note = customerName

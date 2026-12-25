@@ -38,7 +38,7 @@ export interface AngularWorkflowFormSpec {
   importFrom: string;
   submitMethod: string;
   controls: AngularFormControlSpec[];
-  /** `useAll<X>()` queries the page-shell hoists for the form's `X id` Select
+  /** `use<X>List()` queries the page-shell hoists for the form's `X id` Select
    *  fields (empty when no field renders as a reference Select). */
   idTargets: AngularIdTargetSpec[];
   /** Dynamic-row (`X[]` of value-object) fields — page-shell adds a `FormArray`
@@ -96,19 +96,15 @@ export function renderAngularWorkflowForm(
   const importFrom = "../../api/workflows";
   const requestType = `${R}Request`;
   const mutationFn = `use${R}Workflow`;
-  // EVERY identifier this form contributes hangs off `R`, not off the raw
-  // workflow name — the imported ones AND the three the page-shell declares as
-  // class members of the component.  `<op><Agg>` and `<wf>` concatenate to the
-  // same spelling (F-023), so an op form on the same page declared
-  // `scheduleWorkOrderForm` too and the class body carried the name twice
-  // (`TS2300`/`TS2393`) even though its imports were already disjoint.
-  // `submitMethod` cannot collide with the op form's `submit<Op><Agg>` under
-  // today's `onRun` prefix, but it is resolved here all the same: the prefixes
-  // are two emitters' private choices, not a rule either one is holding, and a
-  // half-disambiguated base is the state this defect was born in.
-  const mutationVar = `${lowerFirst(R)}Run`;
+  // Every identifier this form contributes hangs off `R`, not off the raw
+  // workflow name: the imported ones and the three the page shell declares as
+  // class members.  `<op><Agg>` and `<wf>` can concatenate to the same spelling
+  // (`schedule` on `WorkOrder` beside a workflow `scheduleWorkOrder`), so the
+  // mutation and the submit method take reserved names `spellComponent`
+  // settles; the counter keeps them apart from a create form's.
+  const mutationVar = `__${lowerFirst(R)}__99`;
   const formVar = `${lowerFirst(R)}Form`;
-  const submitMethod = `onRun${R}`;
+  const submitMethod = `__submit${R}__99`;
 
   addNg(ctx, "@angular/forms", "FormControl", "FormGroup", "ReactiveFormsModule");
   addNg(ctx, importFrom, mutationFn, requestType);

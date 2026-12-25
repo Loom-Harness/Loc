@@ -1,3 +1,4 @@
+// Holds D-TYPED-EXITS (docs/decisions/D-TYPED-EXITS.md).
 // The node output map refuses the kit's `wire` / `snapshot` outside a serializer
 // module, so an emitter cannot mark a domain object as serialized at a route.
 import { describe, expect, it } from "vitest";

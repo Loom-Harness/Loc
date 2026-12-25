@@ -19,7 +19,9 @@
 // must consult the read gate on both `index` and `show`.
 
 import { describe, expect, it } from "vitest";
+import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withLegacyPyPaths } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const GATE = "requires currentUser.role == admin";
@@ -45,8 +47,12 @@ const system = (platform: string, aggMods = "", gate = "") => `system Shop {
 language Domain { term Order { plural: Orders } }
 `;
 
-async function fileEndingWith(src: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+async function fileEndingWith(
+  src: string,
+  suffix: string,
+  generated?: Map<string, string>,
+): Promise<string> {
+  const files = generated ?? (await generateSystemFiles(src));
   for (const [path, content] of files) if (path.endsWith(suffix)) return content;
   throw new Error(`no generated file ending with ${suffix}`);
 }
@@ -58,7 +64,7 @@ const BACKENDS = [
     name: "node",
     file: "orders/dispatch.ts",
     region: (out: string): string =>
-      sliceFrom(out, "export async function dispatchGetOrderByIdQuery(", "\n}\n"),
+      sliceFrom(out, "export async function dispatchGetOrderById(", "\n}\n"),
     guard:
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: find byId");',
     read: "orders.findById(",
@@ -69,7 +75,7 @@ const BACKENDS = [
     region: (out: string): string => out,
     guard:
       'if (!(currentUser.Role == "admin")) throw new ForbiddenException("Forbidden: find byId");',
-    read: "_repo.GetByIdAsync(",
+    read: "_orders.GetByIdAsync(",
   },
   {
     name: "java",
@@ -160,8 +166,10 @@ describe("elixir event-sourced controller honours the list AND by-id gates", () 
 
 // Under `denyByDefault` (owner decision 2026-10-11) an UNGATED
 // by-id read fails CLOSED at runtime: enrichment synthesises a deny gate and
-// every backend refuses `/{id}` with 403 before the load.  The build only
-// warns (`loom.default-deny-by-id-ungated`) for one release.  Two compilers
+// every backend refuses `/{id}` with 403 before the load.  The model is also a
+// build error (`loom.default-deny-by-id-ungated`), so these arms generate
+// without validation: the emitted deny is the second line, and the one a
+// built-in aggregate's ungated read relies on.  Two compilers
 // fold a literal-false condition into a build failure (C# CS0162 under
 // `/warnaserror`, Elixir 1.18's typing violation), so those two spell the
 // deny opaquely — pinned here so a "simplification" back to `false` fails.
@@ -172,6 +180,16 @@ const withAuth = (src: string, enforcement: string): string =>
     "  user { id: string role: string }\n",
     `  user { id: string role: string }\n  ${AUTH_LINE(enforcement)}\n`,
   );
+
+/** The same lookup over a model the validator refuses (an ungated read under
+ *  `denyByDefault`). */
+async function refusedFileEndingWith(src: string, suffix: string): Promise<string> {
+  const files = await generateSystemFilesUnchecked(
+    src,
+    "an ungated read under denyByDefault is a build error; the emitted runtime deny is the subject",
+  );
+  return fileEndingWith(src, suffix, withLegacyPyPaths(files));
+}
 
 const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
   node: 'if (!(false)) throw new ForbiddenError("Forbidden: find byId");',
@@ -185,7 +203,7 @@ const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
 describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () => {
   for (const b of BACKENDS) {
     it(`${b.name}: deny gate BEFORE the by-id load`, async () => {
-      const out = await fileEndingWith(withAuth(system(b.name), "denyByDefault"), b.file);
+      const out = await refusedFileEndingWith(withAuth(system(b.name), "denyByDefault"), b.file);
       const handler = b.region(out);
       const gateAt = handler.indexOf(DENY_GUARD[b.name]);
       expect(gateAt, `deny gate not on the /{id} route on ${b.name}`).toBeGreaterThan(-1);
@@ -200,7 +218,7 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
   }
 
   it("node: the ungated LIST read is denied too, and both routes declare 403", async () => {
-    const out = await fileEndingWith(
+    const out = await refusedFileEndingWith(
       withAuth(system("node"), "denyByDefault"),
       "sales-api/routes.ts",
     );

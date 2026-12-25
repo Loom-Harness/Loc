@@ -32,23 +32,26 @@ export class ApiError extends Error {
 }
 
 // The wire's error contract is RFC 7807 `application/problem+json`:
-// `{ type, title, status, detail, instance, errors[] }` — every Loom backend
-// emits exactly that and NONE emits an `error` key, so the message a user reads
+// `{ type, title, status, detail, instance, errors[] }` — the API
+// emits exactly that and never an `error` key, so the message a user reads
 // is `detail` (the domain sentence: "Order is still referenced and cannot be
 // deleted.") falling back to `title` (the reason phrase) and only then to the
 // bare status text.  Reading a non-existent key instead is what made every
 // failure render as "Conflict" / "Unprocessable Entity".
 function problemMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object") {
-    const pd = body as { detail?: unknown; title?: unknown };
-    if (typeof pd.detail === "string" && pd.detail.length > 0) return pd.detail;
-    if (typeof pd.title === "string" && pd.title.length > 0) return pd.title;
+    const problem = body as { detail?: unknown; title?: unknown };
+    // A find that matched nothing answers the token `not_found`, which is for
+    // programs, not for the reader.
+    if (problem.detail === "not_found") return "No matching record was found.";
+    if (typeof problem.detail === "string" && problem.detail.length > 0) return problem.detail;
+    if (typeof problem.title === "string" && problem.title.length > 0) return problem.title;
   }
   return fallback;
 }
 
 // An error response is not guaranteed to be JSON: a gateway 502/504 answers
-// HTML, a proxy 413 answers plain text.  Parsing before the `r.ok` check threw
+// HTML, a proxy 413 answers plain text.  Parsing before the `response.ok` check threw
 // a `SyntaxError` from inside the client, so the status was lost and nothing
 // downstream (`applyServerErrors`, every `instanceof ApiError` branch) could
 // classify the failure.  Parse leniently and let the caller decide.
@@ -66,7 +69,7 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
   const startedAt =
     typeof performance !== "undefined" ? performance.now() : Date.now();
   log.debug(`-> ${method} ${path}`);
-  const r = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     // Send the session cookie with every request (auth: ui).
     ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),
@@ -79,18 +82,18 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
       ...(init?.headers ?? {}),
     },
   });
-  const text = await r.text();
+  const text = await response.text();
   const body: unknown = parseBody(text);
-  const ms = Math.round(
+  const durationMs = Math.round(
     (typeof performance !== "undefined" ? performance.now() : Date.now()) -
       startedAt,
   );
-  if (!r.ok) {
-    const message = problemMessage(body, r.statusText);
-    log.warn(`<- ${r.status} ${method} ${path} (${ms}ms): ${message}`);
-    throw new ApiError(r.status, message, body);
+  if (!response.ok) {
+    const message = problemMessage(body, response.statusText);
+    log.warn(`<- ${response.status} ${method} ${path} (${durationMs}ms): ${message}`);
+    throw new ApiError(response.status, message, body);
   }
-  log.debug(`<- ${r.status} ${method} ${path} (${ms}ms)`);
+  log.debug(`<- ${response.status} ${method} ${path} (${durationMs}ms)`);
   return body;
 }
 // Silent renewal (auth: ui): a 401 usually means the access-token cookie
@@ -102,11 +105,32 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
 // original error, so the guard falls back to the login handshake.
 let refreshInFlight: Promise<boolean> | null = null;
 
+// Tabs share the cookies, and a refresh token is good for one exchange: a tab
+// waits for another's renewal, then renews with the token that one left.  A
+// browser offers locks on https and localhost only.
+function oneTabAtATime(renew: () => Promise<unknown>): Promise<unknown> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? locks.request("session-refresh", renew) : renew();
+}
+
+const endListeners = new Set<() => void>();
+
+/** Call `listener` when the session is over: a request was refused and the
+ *  session could not be renewed.  Returns the unsubscribe function. */
+export function onSessionEnd(listener: () => void): () => void {
+  endListeners.add(listener);
+  return () => endListeners.delete(listener);
+}
+
 function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
-    refreshInFlight = rawFetch("/auth/refresh", { method: "POST" })
+    refreshInFlight = oneTabAtATime(() => rawFetch("/auth/refresh", { method: "POST" }))
       .then(() => true)
-      .catch(() => false)
+      .catch((err: unknown) => {
+        // A failed connection says nothing about the session.
+        if (err instanceof ApiError && err.status === 401) for (const l of endListeners) l();
+        return false;
+      })
       .finally(() => {
         refreshInFlight = null;
       });
@@ -138,7 +162,7 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
   const startedAt =
     typeof performance !== "undefined" ? performance.now() : Date.now();
   log.debug(`-> POST ${path} (multipart)`);
-  const r = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     body: form,
     headers: {
@@ -147,18 +171,18 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
     },
     ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),
   });
-  const text = await r.text();
+  const text = await response.text();
   const body: unknown = parseBody(text);
-  const ms = Math.round(
+  const durationMs = Math.round(
     (typeof performance !== "undefined" ? performance.now() : Date.now()) -
       startedAt,
   );
-  if (!r.ok) {
-    const message = problemMessage(body, r.statusText);
-    log.warn(`<- ${r.status} POST ${path} (${ms}ms): ${message}`);
-    throw new ApiError(r.status, message, body);
+  if (!response.ok) {
+    const message = problemMessage(body, response.statusText);
+    log.warn(`<- ${response.status} POST ${path} (${durationMs}ms): ${message}`);
+    throw new ApiError(response.status, message, body);
   }
-  log.debug(`<- ${r.status} POST ${path} (${ms}ms)`);
+  log.debug(`<- ${response.status} POST ${path} (${durationMs}ms)`);
   return body;
 }
 
@@ -166,7 +190,7 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
  * One URL PATH SEGMENT, percent-encoded.
  *
  * Every generated call interpolates a caller-supplied value straight into the
- * path -- `/customers/${seg(id)}`, `/orders/${seg(id)}/history` -- and the
+ * path -- `/customers/${pathSegment(id)}`, `/orders/${pathSegment(id)}/history` -- and the
  * value is not always a UUID: an id type can be a `string` the user chose, and
  * a find argument can be arbitrary text.  Unencoded, a `/` in it silently
  * re-routes the request to a different endpoint, a `?` truncates the path into
@@ -188,7 +212,7 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
  * make those call sites safer, it just failed to compile them.  `String(...)`
  * reproduces the old spelling exactly, `"undefined"` included.
  */
-export const seg = (value: string | number | undefined): string =>
+export const pathSegment = (value: string | number | undefined): string =>
   encodeURIComponent(String(value));
 
 // The wire shape a `File` field / FileUpload primitive round-trips (the

@@ -4,10 +4,9 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
-import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
+import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -22,16 +21,24 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  fansOutToReplicas,
+  foldsDedupe,
+  keepsSendResults,
   type MembershipRolePlan,
-  membershipAdmitsSwitch,
+  membershipFeedRoutes,
   membershipRole,
   membershipRoleExemptRoutes,
+  orglessEntryRoutes,
   polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
-  raisesDurableEvents,
   routedPolymorphicRead,
+  workflowsDedupe,
 } from "../../../ir/plan/index.js";
-import { observersRead } from "../../../ir/plan/observers.js";
+import {
+  contextReadsCommand,
+  observerAppendTargets,
+  observersRead,
+} from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
@@ -42,11 +49,12 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
+import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
-import { historySource } from "../../../ir/util/audit-history.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
@@ -58,21 +66,13 @@ import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // zod-refine) in core.
 
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
-import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
-import {
-  accessRecordParams,
-  accessRecordStatements,
-  accessRecordTableSql,
-} from "../../../generator/_persistence/access-record-sql.js";
-import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
-import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import type { SourceMapRecorder } from "../../../generator/_trace/sourcemap.js";
@@ -81,6 +81,7 @@ import {
   buildBaseReaderFile,
   buildBaseRoutesFile,
   buildBaseUnionFile,
+  buildBaseWireFile,
   buildMikroBaseReaderFile,
   buildTpcBaseReaderFile,
 } from "../../../generator/typescript/base-reader-builder.js";
@@ -91,8 +92,8 @@ import {
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
 import {
-  renderAuditActorModule,
   renderAuditHistoryModule,
+  renderHistoryWire,
 } from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
@@ -101,6 +102,8 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryQuery } from "../../../generator/typescript/emit/history-query.js";
+import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
   MIKRO_INDEX_IMPORTS,
@@ -117,7 +120,11 @@ import {
   type PortSourceRead,
   renderReadPort,
 } from "../../../generator/typescript/emit/read-port.js";
-import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
+import {
+  type DatasetOrder,
+  emitMikroSeeds,
+  emitTypescriptSeeds,
+} from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
   renderAggregate,
@@ -129,15 +136,21 @@ import {
   renderTestsFile,
   renderVoTestsFile,
 } from "../../../generator/typescript/emit.js";
+import { buildEventStreamWireFile } from "../../../generator/typescript/event-stream-read.js";
 import {
   buildExternSubclassFile,
   externReexportFile,
 } from "../../../generator/typescript/extern-builder.js";
+import { renderGatesModule } from "../../../generator/typescript/gates-builder.js";
+import {
+  nameRepositoryInstances,
+  nameRouteInstances,
+} from "../../../generator/typescript/instance-names.js";
+import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
   apiModules,
   authModule,
-  barrel,
   contextFiles,
   contextLayoutAdapter,
   contextModules,
@@ -150,13 +163,13 @@ import {
   obsFile,
   obsModule,
   outboxFile,
-  repositoryModule,
   resourceFile,
   resourceModule,
   routesApiOf,
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
   type ReadScopeSpec,
   renderReadScopesFile,
@@ -169,7 +182,6 @@ import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repos
 import { buildEventSourcedRepositoryFile } from "../../../generator/typescript/repository-eventsourced-builder.js";
 import {
   aggregateHasStreamScope,
-  drizzleScopeFnName,
   hostContexts,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
@@ -186,16 +198,41 @@ import {
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
+import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
+import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
+import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
-import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
+import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
+import { chainHistories } from "../../../ir/plan/migration-chains.js";
+import { agedTables, tenantPurge, uncoveredPlaces } from "../../../ir/plan/ops-jobs.js";
+import {
+  hostedMembershipRole,
+  type OrgAdmission,
+  orgAdmission,
+} from "../../../ir/plan/org-admission.js";
+import { recordsOverrides } from "../../../ir/plan/override-record.js";
+import { withPageMethodNames } from "../../../ir/plan/query-method.js";
+import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
+import {
+  announcedReadModels,
+  noticeBackplane,
+  readModelNotices,
+  workflowNotices,
+} from "../../../ir/plan/read-model-notices.js";
+import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
+import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
+import { servesSeatMember } from "../../../ir/plan/test-members.js";
+import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -220,8 +257,8 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
-import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
+import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -229,7 +266,6 @@ import {
   databasesOf,
 } from "../../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
-import { aggregateHasFileField } from "../../../ir/util/file-field.js";
 import {
   foreignValueTypeSeeds,
   foreignValueTypes,
@@ -249,7 +285,7 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../../ir/util/org-context.js";
+import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -262,7 +298,6 @@ import {
   apisServedBy,
   RAW_BODY_TOO_LARGE,
   RAW_BODY_TOO_LARGE_CODE,
-  REDIRECT_NOT_ALLOWED_CODE,
   routeTakesRawBody,
 } from "../../../ir/util/routed-handler.js";
 import { hasValueObjectInvariants } from "../../../ir/util/value-object-invariants.js";
@@ -284,19 +319,26 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
-import { API_BASE_PATH } from "../../../util/api-base.js";
+import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
+import { API_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
+import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural } from "../../../util/naming.js";
+import { lowerFirst } from "../../../util/naming.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
+import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
+import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
-import { emitPortsRuntime } from "./adapters/ports-runtime.js";
+import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
+import { emitWorkFiles } from "./ambient-work.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
+import { bindClosedOrgsLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
+import { renderEffectKeys } from "./effect-key-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
 import {
   buildContextBusFile,
@@ -304,44 +346,77 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
-import { buildFilesStore } from "./files-store-builder.js";
+import { renderFileAddress } from "./file-address.js";
+import { buildFilesStore, buildFilesWire } from "./files-store-builder.js";
+import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
+import { renderClaimDelivery, renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { instanceRecord, servedInstance } from "./instance-answer.js";
+import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
-import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
+import {
+  jobEntries,
+  type OpsJobs,
+  renderJobDatabases,
+  renderPurgeAuditJob,
+  renderPurgeStore,
+  renderPurgeTenantJob,
+} from "./ops-jobs-builder.js";
+import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderPartnersStore } from "./partners-store-builder.js";
+import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import { buildProjectionStoreFile } from "./projection-store-builder.js";
+import { renderCountCall, renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
-import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
+import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
+import {
+  renderSendOnce,
+  renderSendResultPurge,
+  renderSendResultStore,
+} from "./send-result-store-builder.js";
+import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-send-builder.js";
+import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
-/** A value object's invariant refused a value (M-T5.1) — see
+/** The member of the principal naming the tenant it works in: the operating
+ *  tenant where a request may work in another than its token names (a header or
+ *  path source names no other), else the tenancy claim. */
+function tenantMemberOf(sys: SystemIR, d: DeployableIR): string | undefined {
+  const source = tenantSourceOf(sys, d);
+  if (tenantContextPlan(sys, d.contextNames, source).gate) return PRINCIPAL_OPERATING_TENANT;
+  return source?.kind === "claim" ? source.claim : undefined;
+}
+
+/** A value object's invariant refused a value — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
- *  code carriage on (M-T1.11 (c)) the base `DomainError` owns `code`/`pointer`,
+ *  code carriage on the base `DomainError` owns `code`/`pointer`,
  *  so the subclass hands them up instead of declaring its own. */
 function valueObjectInvariantErrorTs(domainFloorCodes: boolean): string {
   return domainFloorCodes
-    ? `/** A value object's invariant refused a value (M-T5.1).  A DomainError, so
+    ? `/** A value object's invariant refused a value.  A DomainError, so
  *  every catch still classifies it; the routers answer it with the domain-floor
  *  status PLUS one RFC 7807 errors[] entry carrying the rule's message and, for
  *  a named rule, its identity-key code. */
 export class ValueObjectInvariantError extends DomainError {
   readonly valueObject: string;
-  constructor(valueObject: string, message: string, code?: string, params?: Record<string, unknown>) {
+  constructor(valueObject: string, message: string, code?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}) {
     super(message, "invariant", code, "", params);
     this.name = "ValueObjectInvariantError";
     this.valueObject = valueObject;
   }
 }
 `
-    : `/** A value object's invariant refused a value (M-T5.1).  A DomainError, so
+    : `/** A value object's invariant refused a value.  A DomainError, so
  *  every catch still classifies it; the routers answer it with the domain-floor
  *  status PLUS one RFC 7807 errors[] entry carrying the rule's message and, for
  *  a named rule, its identity-key code. */
 export class ValueObjectInvariantError extends DomainError {
   readonly valueObject: string;
   readonly code: string | undefined;
-  readonly params: Record<string, unknown> | undefined;
-  constructor(valueObject: string, message: string, code?: string, params?: Record<string, unknown>) {
+  readonly params: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined;
+  constructor(valueObject: string, message: string, code?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}) {
     super(message, "invariant");
     this.name = "ValueObjectInvariantError";
     this.valueObject = valueObject;
@@ -363,7 +438,7 @@ export type DomainErrorKind = "precondition" | "invariant";
 `;
 
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
- *  domain-floor code carriage on (M-T1.11 (c)) a named invariant / field
+ *  domain-floor code carriage on a named invariant / field
  *  check / precondition also throws its wire `<Ctx>.<Owner>.rule.<name>` code and RFC 6901
  *  pointer along with the text. */
 function domainErrorTs(domainFloorCodes: boolean): string {
@@ -373,17 +448,17 @@ function domainErrorTs(domainFloorCodes: boolean): string {
    *  precondition / invariant floor. */
   readonly kind: DomainErrorKind | undefined;
   /** A named rule's \`<Ctx>.<Owner>.rule.<name>\` code — the same one the wire rung carries —
-   *  and the RFC 6901 pointer its domain-floor \`errors[]\` entry names
-   *  (M-T1.11 (c)).  Undefined for an unnamed rule. */
+   *  and the RFC 6901 pointer its domain-floor \`errors[]\` entry names.
+   *  Undefined for an unnamed rule. */
   readonly code: string | undefined;
   readonly pointer: string | undefined;
   /** The values of the identifiers the rule reads — the wire \`params\` a
    *  client fills the rule's message placeholders from. */
-  readonly params: Record<string, unknown> | undefined;
+  readonly params: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined;
   /** The refusal's wire class code: the domain floor, or the
-   *  arithmetic-overflow class a checked integer result raises (RS-48). */
+   *  arithmetic-overflow class a checked integer result raises. */
   readonly problemCode: string;
-  constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: Record<string, unknown>, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
+  constructor(message: string, kind?: DomainErrorKind, code?: string, pointer?: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
     super(message);
     this.name = "DomainError";
     this.kind = kind;
@@ -392,7 +467,7 @@ function domainErrorTs(domainFloorCodes: boolean): string {
     this.params = params;
     this.problemCode = problemCode;
   }
-  /** Integer arithmetic in domain code left its declared range (RS-48). */
+  /** Integer arithmetic in domain code left its declared range. */
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, undefined, undefined, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
   }
@@ -407,7 +482,7 @@ function domainErrorTs(domainFloorCodes: boolean): string {
    *  precondition / invariant floor. */
   readonly kind: DomainErrorKind | undefined;
   /** The refusal's wire class code: the domain floor, or the
-   *  arithmetic-overflow class a checked integer result raises (RS-48). */
+   *  arithmetic-overflow class a checked integer result raises. */
   readonly problemCode: string;
   constructor(message: string, kind?: DomainErrorKind, problemCode: string = ${JSON.stringify(wireCode("domain-floor"))}) {
     super(message);
@@ -415,7 +490,7 @@ function domainErrorTs(domainFloorCodes: boolean): string {
     this.kind = kind;
     this.problemCode = problemCode;
   }
-  /** Integer arithmetic in domain code left its declared range (RS-48). */
+  /** Integer arithmetic in domain code left its declared range. */
   static arithmeticOverflow(): DomainError {
     return new DomainError(${JSON.stringify(wireFixedDetail("arithmetic-overflow"))}, undefined, ${JSON.stringify(wireCode("arithmetic-overflow"))});
   }
@@ -428,9 +503,9 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 }
 
 /** `domainFloorProblem` — the domain-floor `errors[]` answer: a value object's
- *  invariant refused inside a body (M-T5.1) and, with the code carriage on, a
- *  NAMED invariant / check / precondition tripped at the domain floor
- *  (M-T1.11 (c)).  ONE serializer for both — the entry shape is the same. */
+ *  invariant refused inside a body and, with the code carriage on, a
+ *  NAMED invariant / check / precondition tripped at the domain floor.
+ *  ONE serializer for both — the entry shape is the same. */
 function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: boolean): string {
   const guard = domainFloorCodes
     ? valueObjectInvariants
@@ -451,15 +526,11 @@ function domainFloorProblemTs(valueObjectInvariants: boolean, domainFloorCodes: 
  *  Anything else answers undefined and the caller's own arm runs. */
 export function domainFloorProblem(c: Context, err: unknown, status: number, title: string): Response | undefined {
   ${guard}
-  const trace_id = c.get("requestId") ?? "";
+  const traceId = c.get("requestId") ?? "";
   const code = err.code ?? ${JSON.stringify(wireCode("domain-floor"))};
   const params = err.params;
   const entry = { pointer: ${pointer}, message: err.message, code, ...(params ? { params } : {}) };
-  return c.body(
-    JSON.stringify({ type: "about:blank", title, status, detail: err.message, instance: c.req.path, code, ...(params ? { params } : {}), errors: [entry] }),
-    status as ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": trace_id },
-  );
+  return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, status as ${wireStatus("field-invalid")}, { title, detail: err.message, code, params, errors: [entry] }, { "x-request-id": traceId });
 }
 `;
 }
@@ -494,7 +565,7 @@ ${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectIn
  *
  *  \`message\` names the failed gate and goes to the \`forbidden\` log line;
  *  \`detail\` is the 403 body's \`detail\` — the constant \`Forbidden\`: the
- *  predicate is DSL source and stays in the server log. */
+ *  predicate is internal and stays in the server log. */
 export class ForbiddenError extends Error {
   readonly detail: string;
   constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }
@@ -611,8 +682,8 @@ export function problemDetailsTs(
   routeTypes: readonly (readonly [string, string])[] = [],
   /** A served `send` route binds a field to the raw body (`readRawBody`). */
   rawBody = false,
-  /** A served route has a `reply { … }` block (`replyWith`). */
-  reply = false,
+  /** The app limits request bodies (`limitBody`). */
+  limits = rawBody,
 ): string {
   // The codes whose body carries `params.type` (`wireParams`).
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
@@ -636,7 +707,7 @@ ${errorImports.length > 0 ? `import { ${errorImports.join(", ")} } from "${NODE_
  *  Phoenix's \`Ecto.UUID.cast\` all accept exactly these 32 hex digits in this
  *  layout, and so does Postgres's \`uuid\` type — which is the point, since the
  *  reason this is validated at the edge at all is to keep a non-uuid from
- *  reaching the driver as a 500 (schemathesis F2/F3).
+ *  reaching the driver as a 500.
  *
  *  It replaces \`z.string().uuid()\`, which additionally enforced RFC 4122's
  *  VERSION and VARIANT nibbles.  Those nibbles are meaningless to every
@@ -684,17 +755,17 @@ export const ProblemDetails = z.object({
  *  literal \`~\` and \`/\` inside a segment are escaped to \`~0\` / \`~1\`. */
 function pointerOf(path: ReadonlyArray<PropertyKey>): string {
   if (path.length === 0) return "";
-  return "/" + path.map((seg) =>
-    typeof seg === "string"
-      ? seg.replace(/~/g, "~0").replace(/\\//g, "~1")
-      : String(seg),
+  return "/" + path.map((segment) =>
+    typeof segment === "string"
+      ? segment.replace(/~/g, "~0").replace(/\\//g, "~1")
+      : String(segment),
   ).join("/");
 }
 
 /** Is the issue a MISSING required field — its key absent from the request
  *  input, or present as \`null\` where the type refuses null (a merge-patch
- *  update cannot remove a required field, RS-47)?  Either answers the sentence
- *  every backend sends for it (RS-39) instead of zod's type-mismatch sentence
+ *  update cannot remove a required field)?  Either answers the sentence
+ *  every backend sends for it instead of zod's type-mismatch sentence
  *  ("expected string, received undefined"). */
 function isMissing(input: unknown, issue: { path: ReadonlyArray<PropertyKey>; code?: string }): boolean {
   const path = issue.path;
@@ -704,9 +775,9 @@ function isMissing(input: unknown, issue: { path: ReadonlyArray<PropertyKey>; co
   // other four backends, even when the key was left out.
   if (issue.code === "custom") return false;
   let node: unknown = input;
-  for (const seg of path.slice(0, -1)) {
+  for (const segment of path.slice(0, -1)) {
     if (node === null || typeof node !== "object") return false;
-    node = (node as Record<PropertyKey, unknown>)[seg];
+    node = (node as Record<PropertyKey, unknown>)[segment];
   }
   if (node === null || typeof node !== "object") return false;
   const key = path[path.length - 1]!;
@@ -721,11 +792,11 @@ function missingFieldMessage(path: ReadonlyArray<PropertyKey>): string {
 }
 
 
-/** The zod issue \`params\` Loom's own checks attach: the catalog code of the
+/** The zod issue \`params\` the app's own checks attach: the catalog code of the
  *  refusal (\`${TS_RUNTIME.issueCode}\`), the values its message names (\`${TS_RUNTIME.issueValues}\`), or —
  *  for a named rule — the request members it reads (\`${TS_RUNTIME.issueReads}\`), read off
  *  the object the rule judged (the issue's parent when \`${TS_RUNTIME.issuePointed}\`). */
-interface LoomIssueParams {
+interface IssueParams {
   ${TS_RUNTIME.issueCode}?: string;
   ${TS_RUNTIME.issueValues}?: Record<string, unknown>;
   ${TS_RUNTIME.issueReads}?: readonly string[];
@@ -736,7 +807,7 @@ interface ZodIssueLike {
   path: ReadonlyArray<PropertyKey>;
   code?: string;
   message: string;
-  params?: LoomIssueParams;
+  params?: IssueParams;
 }
 
 /** The zod issue codes that mean the JSON value has the wrong type or shape. */
@@ -749,15 +820,15 @@ const QUERY_MISMATCH_MESSAGES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JS
 /** The value at \`path\` in the request input, or undefined. */
 function valueAt(input: unknown, path: ReadonlyArray<PropertyKey>): unknown {
   let node: unknown = input;
-  for (const seg of path) {
+  for (const segment of path) {
     if (node === null || typeof node !== "object") return undefined;
-    node = (node as Record<PropertyKey, unknown>)[seg];
+    node = (node as Record<PropertyKey, unknown>)[segment];
   }
   return node;
 }
 
 /** The \`errors[].code\` of an issue — the catalog key a client localizes it
- *  by: the code a Loom check attached, else the field reason read off what
+ *  by: the code a check attached, else the field reason read off what
  *  zod found.  A declared field limit carries its own (\`field.min\`, …). */
 function issueCode(issue: ZodIssueLike): string {
   if (issue.params?.${TS_RUNTIME.issueCode}) return issue.params.${TS_RUNTIME.issueCode};
@@ -768,17 +839,18 @@ function issueCode(issue: ZodIssueLike): string {
   return ${JSON.stringify(fieldCode("rule"))};
 }
 
-/** The \`errors[].params\` of an issue — the values its message names. */
-function issueParams(input: unknown, issue: ZodIssueLike): Record<string, unknown> | undefined {
-  const p = issue.params;
-  if (p?.${TS_RUNTIME.issueValues}) return p.${TS_RUNTIME.issueValues};
+/** The \`errors[].params\` of an issue — the values its message names.  They are
+ *  read off the parsed request, so they pass \`echoedParams\`. */
+function issueParams(input: unknown, issue: ZodIssueLike): ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} | undefined {
+  const params = issue.params;
+  if (params?.${TS_RUNTIME.issueValues}) return ${ref(tsNamed(NODE_MODULES.problemParamsType, "echoedParams"))}(params.${TS_RUNTIME.issueValues});
   if (issue.message === ${JSON.stringify(fieldFixedMessage("integer-range"))}) return ${JSON.stringify(INTEGER_RANGE_PARAMS)};
-  if (!p?.${TS_RUNTIME.issueReads} || p.${TS_RUNTIME.issueReads}.length === 0) return undefined;
-  const owner = valueAt(input, p.${TS_RUNTIME.issuePointed} ? issue.path.slice(0, -1) : issue.path);
+  if (!params?.${TS_RUNTIME.issueReads} || params.${TS_RUNTIME.issueReads}.length === 0) return undefined;
+  const owner = valueAt(input, params.${TS_RUNTIME.issuePointed} ? issue.path.slice(0, -1) : issue.path);
   if (owner === null || typeof owner !== "object") return undefined;
-  const out: Record<string, unknown> = {};
-  for (const name of p.${TS_RUNTIME.issueReads}) out[name] = (owner as Record<string, unknown>)[name];
-  return out;
+  const named: Record<string, unknown> = {};
+  for (const name of params.${TS_RUNTIME.issueReads}) named[name] = (owner as Record<string, unknown>)[name];
+  return ${ref(tsNamed(NODE_MODULES.problemParamsType, "echoedParams"))}(named);
 }
 
 /** Default Zod-validation hook.  When a route's request validator
@@ -799,7 +871,7 @@ function issueParams(input: unknown, issue: ZodIssueLike): Record<string, unknow
  *  a client localizes it by. */
 export function defaultHook(result: { success: boolean; data?: unknown; error?: { issues: ReadonlyArray<ZodIssueLike> } }, c: Context): Response | undefined {
   if (result.success) return undefined;
-  const trace_id = c.get("requestId") ?? "";
+  const traceId = c.get("requestId") ?? "";
   const errors = (result.error?.issues ?? []).map((issue) => {
     const pointer = pointerOf(issue.path);
     if (isMissing(result.data, issue)) {
@@ -808,18 +880,16 @@ export function defaultHook(result: { success: boolean; data?: unknown; error?: 
     const params = issueParams(result.data, issue);
     return { pointer, message: issue.message, code: issueCode(issue), ...(params ? { params } : {}) };
   });
-  return c.body(
-    JSON.stringify({
-      type: "about:blank",
+  return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(
+    c,
+    ${wireStatus("field-invalid")},
+    {
       title: ${JSON.stringify(wireTitle("field-invalid"))},
-      status: ${wireStatus("field-invalid")},
       detail: ${JSON.stringify(wireFixedDetail("field-invalid"))},
-      instance: c.req.path,
       code: ${JSON.stringify(wireCode("field-invalid"))},
       errors,
-    }),
-    ${wireStatus("field-invalid")},
-    { "content-type": "application/problem+json", "x-request-id": trace_id },
+    },
+    { "x-request-id": traceId },
   );
 }
 
@@ -835,18 +905,13 @@ export function versionETag(version: number): string {
 /** The client's expected version from an \`If-Match\` request header (RFC 9110
  *  §13.1.1), or \`current\` when the header is absent.
  *
- *  This used to be a bare \`Number(ifMatch)\`, which is wrong for the header's
- *  actual grammar in both directions.  An entity-tag is a QUOTED string, so a
- *  spec-correct client sending the ETag it was given — \`If-Match: "3"\` —
- *  produced \`Number('"3"') === NaN\`, the guarded UPDATE matched no row, and
- *  the caller got a spurious 409 for doing exactly the right thing.  And a
- *  malformed value produced NaN just as silently, so garbage was answered with
- *  a conflict instead of a 400.
+ *  An entity-tag is a QUOTED string, so \`Number(ifMatch)\` cannot read one:
+ *  \`If-Match: "3"\` would be NaN, match no row, and answer a client that sent
+ *  back its own ETag with a spurious 409.
  *
  *  Accepted: \`*\` (RFC: "any current representation" — no precondition, so the
  *  just-loaded version stands), a strong tag \`"3"\`, a weak tag \`W/"3"\`, and
- *  a bare \`3\` (what the previous implementation accepted; kept so clients
- *  written against it keep working).  Anything else is a client error. */
+ *  a bare \`3\`.  Anything else is a client error. */
 export function parseIfMatch(header: string | undefined, current: number): number {
   if (header === undefined) return current;
   const raw = header.trim();
@@ -874,18 +939,13 @@ export function newApp(): OpenAPIHono {
  *  carries through \`frameworkProblem\` (a malformed body, a method mismatch)
  *  and the authz ladder's 401/403/409/422.
  *
- *  This used to read node's \`STATUS_CODES\`, on the reasoning that a hand-kept
- *  map would silently mistitle a status it missed — right for a node
- *  deployment, wrong everywhere else this backend runs.  The playground boots
- *  the SAME bundle in a browser worker, where \`node:http\` resolves to an EMPTY
- *  module: \`STATUS_CODES[status]\` then threw inside the one helper whose job is
- *  turning a fault into a problem document, so every 404/422/500 took the worker
- *  down instead of answering.
+ *  Not node's \`STATUS_CODES\`: the same bundle also runs in a browser worker,
+ *  where \`node:http\` resolves to an empty module.
  *
  *  The values are node's verbatim.  A status outside this set falls back to
  *  "Error", as node's own table does for a code it doesn't carry. */
 const REASON_PHRASES: Record<number, string> = {
-${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
+${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonPhrase(st))},`).join("\n")}${limits ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(reasonPhrase(RAW_BODY_TOO_LARGE))},` : ""}
 };
 
 /** RFC 7807 body for a fault the FRAMEWORK raised — one no domain error class
@@ -896,12 +956,12 @@ ${REASON_PHRASE_STATUSES.map((st) => `  ${st}: ${JSON.stringify(frameworkReasonP
  *  fault as a server fault.  Both are a second error contract on a wire that
  *  already committed to \`application/problem+json\`.  Shared by host/app.ts's
  *  root handlers and every router's \`HTTPException\` arm so they can't drift. */
-export function frameworkProblemBody(status: number, detail: string, instance: string): string {
+export function frameworkProblemFields(status: number, detail: string): { title: string; detail: string; code: string } {
   const title = REASON_PHRASES[status] ?? "Error";
   // A 415 reads the same whether hono's own media-type gate or
-  // \`requireJsonContentType\` raised it (RS-39).
+  // \`requireJsonContentType\` raised it.
   const said = status === ${wireStatus("unsupported-media-type")} ? ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} : detail;
-  return JSON.stringify({ type: "about:blank", title, status, detail: said, instance, code: frameworkCode(status, detail) });
+  return { title, detail: said, code: frameworkCode(status, detail) };
 }
 
 /** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
@@ -914,7 +974,7 @@ const TYPED_CODES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typedCodes.jo
 /** A refusal body's \`params\` member: the values given, else — for a refusal
  *  that concerns one aggregate — the identity key of the aggregate the request
  *  path addresses; absent when there is neither. */
-export function problemParams(code: string, path: string, params?: Record<string, unknown>): { params?: Record<string, unknown> } {
+export function problemParams(code: string, path: string, params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))}): { params?: ${refType(tsNamed(NODE_MODULES.problemParamsType, "ProblemParams"))} } {
   if (params) return { params };
   if (!TYPED_CODES.has(code)) return {};
   const segments = path.split("/").filter((s) => s !== "");
@@ -933,7 +993,7 @@ function frameworkCode(status: number, detail: string): string {
 }
 
 const FRAMEWORK_CODES: Record<number, string> = {
-${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${rawBody ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
+${(["no-route", "method-not-allowed", "unsupported-media-type", "unauthenticated", "forbidden", "field-invalid"] as const).map((cls) => `  ${wireStatus(cls)}: ${JSON.stringify(wireCode(cls))},`).join("\n")}${limits ? `\n  ${RAW_BODY_TOO_LARGE}: ${JSON.stringify(RAW_BODY_TOO_LARGE_CODE)},` : ""}
 };
 
 /** Hono's OWN \`json\` media-type predicate (\`hono/validator/validator.ts\`'s
@@ -950,8 +1010,7 @@ const JSON_MEDIA_TYPE = /^application\\/([a-z-.]+\\+)?json(;\\s*[a-zA-Z0-9\\-]+=
  *  Hono's zod validator is CONTENT-TYPE GATED: with an absent or foreign
  *  \`Content-Type\` it silently skips validation instead of failing it, so the
  *  shared 422 \`defaultHook\` never fires and \`c.req.valid("json")\` hands the
- *  handler \`undefined\` — which then dereferences it and 500s (schemathesis
- *  F1).  A skipped validator must therefore be an explicit refusal, not a
+ *  handler \`undefined\` — which then dereferences it and 500s.  A skipped validator must therefore be an explicit refusal, not a
  *  fall-through: every body-carrying handler calls this FIRST.
  *
  *  415 is the declared answer (\`src/ir/util/openapi-errors.ts\` puts it in the
@@ -960,7 +1019,7 @@ const JSON_MEDIA_TYPE = /^application\\/([a-z-.]+\\+)?json(;\\s*[a-zA-Z0-9\\-]+=
  *  contract covers it.  Thrown rather than returned so the router's existing
  *  \`HTTPException\` arm renders it as the same \`application/problem+json\` body
  *  every other framework fault uses. */
-export function requireJsonContentType(c: Context): void {
+export function requireJsonContentType(c: Pick<Context, "req">): void {
   const contentType = c.req.header("Content-Type");
   if (contentType && JSON_MEDIA_TYPE.test(contentType)) return;
   throw new HTTPException(${wireStatus("unsupported-media-type")}, { message: ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} });
@@ -978,7 +1037,7 @@ async function hasNoContent(raw: Request): Promise<boolean> {
 }
 
 /** An EMPTY request body is the empty JSON object — on every body-carrying
- *  route, before any validator runs (RS-39).
+ *  route, before any validator runs.
  *
  *  A command with no parameters has nothing to send, so a client that sends
  *  nothing (\`curl -X POST …/confirm\`, a \`fetch\` with no \`body\`) must be
@@ -1007,72 +1066,42 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
-${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
+${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}`;
 }
 
-/** The answer of a route with a \`reply { … }\` block: the result record laid on
- *  the response by its reply plan (\`routeReplyPlan\`).  A header-bound field
- *  absent from the record sends no header.  The attachment's file name is
- *  quoted with the characters a quoted string cannot carry replaced, and also
- *  sent percent-encoded (RFC 6266). */
-const REPLY_TS = `
-/** A same-origin path, or an absolute URL on the request's origin or a
- *  declared one.  A scheme-relative \`//host\` is another origin. */
-function redirectAllowed(c: Context, target: string, origins: string[]): boolean {
-  if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\")) return true;
-  let url: URL;
-  try {
-    url = new URL(target);
-  } catch {
-    return false;
-  }
-  return url.origin === new URL(c.req.url).origin || origins.includes(url.origin);
-}
-
-export function replyWith(
-  c: Context,
-  value: Record<string, unknown>,
-  status: number,
-  spec: {
-    raw?: { field: string; mediaType: string; bytes: boolean };
-    headers: [field: string, header: string][];
-    attachment?: string;
-    /** A redirect: the origins its Location may name beyond the request's own. */
-    redirect?: { origins: string[] };
-  },
-): Response {
-  const headers: Record<string, string> = {};
-  const rest: Record<string, unknown> = { ...value };
-  for (const [field, header] of spec.headers) {
-    const v = value[field];
-    if (v != null) headers[header] = String(v);
-    delete rest[field];
-  }
-  if (spec.attachment) {
-    const name = String(value[spec.attachment] ?? "");
-    headers["content-disposition"] = \`attachment; filename="\${name.replace(/["\\\\\\r\\n]/g, "_")}"; filename*=UTF-8''\${encodeURIComponent(name)}\`;
-    delete rest[spec.attachment];
-  }
-  if (spec.redirect) {
-    // A Location outside the allowed origins is an open redirect: refused.
-    if (!redirectAllowed(c, headers["location"] ?? "", spec.redirect.origins)) {
-      c.get("log")?.error({ event: "redirect_not_allowed", status: ${wireStatus("internal")} });
-      return c.body(
-        JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("internal"))}, status: ${wireStatus("internal")}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, instance: c.req.path, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} }),
-        ${wireStatus("internal")},
-        { "content-type": "application/problem+json" },
-      );
+/** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
+const LIMIT_BODY_TS = `
+/** Refuses a body over \`maxFor(path)\` bytes with ${RAW_BODY_TOO_LARGE}: by its Content-Length, or by
+ *  counting where it has none, and then no more than the maximum is held.
+ *  It stands before every reader of the body, the ones ahead of sign-in included. */
+export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
+  return async (c, next) => {
+    const raw = c.req.raw;
+    if (raw.body === null) return next();
+    const max = maxFor(c.req.path);
+    const tooLarge = (): HTTPException =>
+      new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The request body is larger than \${max} bytes.\` });
+    const length = raw.headers.get("Content-Length");
+    if (length !== null) {
+      if (Number(length) > max) throw tooLarge();
+      return next();
     }
-    return c.body(null, status as never, headers);
-  }
-  if (spec.raw) {
-    const body = value[spec.raw.field];
-    headers["content-type"] = spec.raw.bytes ? spec.raw.mediaType : \`\${spec.raw.mediaType}; charset=utf-8\`;
-    const bytes =
-      body instanceof Uint8Array ? body : spec.raw.bytes ? Uint8Array.from(Buffer.from(String(body ?? ""), "base64")) : String(body ?? "");
-    return c.body(bytes as never, status as never, headers);
-  }
-  return c.json(rest, status as never, headers);
+    const reader = raw.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel();
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body: Buffer.concat(chunks), signal: raw.signal });
+    return next();
+  };
 }
 `;
 
@@ -1087,7 +1116,7 @@ const emptiedBodies = new WeakSet<Request>();
 
 /** The raw request body, read up to \`max\` bytes; one byte more answers
  *  ${RAW_BODY_TOO_LARGE} without reading the rest. */
-export async function readRawBody(c: Context, max: number): Promise<Uint8Array> {
+export async function readRawBody(c: Pick<Context, "req">, max: number): Promise<Uint8Array> {
   const raw = c.req.raw;
   if (raw.body === null || emptiedBodies.has(raw)) return new Uint8Array(0);
   const tooLarge = (): HTTPException =>
@@ -1151,13 +1180,6 @@ export interface ProvLineage {
   computedValue: unknown;
 }
 `;
-
-/** Does a route this deployable serves have a `reply { … }` block? */
-function servesReply(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
-  return apisServedBy(system.deployable, system.sys.apis).some((api) =>
-    api.routes.some((r) => r.binding.kind === "send" && r.binding.reply.length > 0),
-  );
-}
 
 /** Does a route this deployable serves read bytes off the body (a raw body or
  *  a multipart part)? */
@@ -1235,9 +1257,21 @@ export function generateTypeScriptForContexts(
     subdomains: system.sys.subdomains,
     apis: system.sys.apis,
   });
+  // The storage type each resource is kept in: the client module its helpers
+  // are imported from.
+  const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
+  const resourceSourceTypes = new Map<string, string>();
+  for (const r of system.sys.dataSources) {
+    const st = storeType.get(r.storageName);
+    if (st) resourceSourceTypes.set(r.name, st);
+  }
   const out = new TsOutputMap(
     "hono/shared/emit",
-    nodeModuleResolver(contexts, (c) => routesApiOf(layout, c)),
+    nodeModuleResolver(
+      contexts,
+      (c) => routesApiOf(layout, c),
+      (r) => resourceSourceTypes.get(r),
+    ),
   );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   // A hand-written handler's plan reads the host to decide whether the caller
@@ -1254,17 +1288,9 @@ export function generateTypeScriptForContexts(
   // read off presence at each call site) so a future build-level switch
   // can force emission for other consumers.
   const emitProvenance = contextsHaveProvenancedField(contexts);
-  // Emission is forced by presence: any `audited` command action — an
-  // `operation`, or a lifecycle `create` / `destroy` — turns on the audit
-  // SDK + per-route audit-record inserts.  Threaded as a flag (like
-  // emitProvenance) so a future build-level switch can force emission.
-  // Uses the shared IR predicate so the operation ∪ create ∪ destroy gate
-  // can't drift back to operations-only (the pre-#1503 bug).
-  const emitAudit = contexts.some(contextHasAuditedTarget);
-  // The aggregates whose audit / provenance rows this deployable writes, each
-  // against its context's schema — the tables the schema module declares.
-  const auditTargets = historyTargets(contexts, system.sys, "audit");
-  const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
+  // The aggregates whose provenance rows this deployable writes, each against
+  // its context's schema — the tables the schema module declares.
+  const provenanceTargets = historyTargets(contexts, system.sys);
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
   // Catalog + CustomerMgmt) need the shared domain files to UNION
@@ -1323,14 +1349,15 @@ export function generateTypeScriptForContexts(
     // Re-derive over the merged union so a reactor in one hosted context can
     // route off a channel declared in another — cross-context choreography
     // within a single deployable (in-process dispatch slice), extended by the
-    // wired broker channels for the cross-deployable case (M-T4.4).
+    // wired broker channels for the cross-deployable case.
     eventSubscriptions: mergedSubscriptions,
   };
   // Some consumer here claims in the consumer inbox: the deployable maps the
   // table and its boot runs the inbox purge.
   const inboxPurge = deployableNeedsInbox(contexts, chPlan);
+  const sendResultPurge = !!system && keepsSendResults(system.deployable, system.sys);
 
-  // Foreign id brands (M-T4.4): id targets referenced by broker-consumed
+  // Foreign id brands: id targets referenced by broker-consumed
   // foreign events (and the correlating workflow state fields) whose owning
   // aggregate this deployable doesn't host.
   const hostedIdNames = new Set(
@@ -1359,10 +1386,17 @@ export function generateTypeScriptForContexts(
   });
   for (const { c, file } of servicesOf) out.set(contextFiles(c.name).services, file);
   if (servicesOf.length > 0) {
-    out.set(
-      NODE_FILES.hostServices,
-      `// Auto-generated.\n${servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`).join("\n")}\n`,
+    // The built-in parse service is declared in each context that parses; an
+    // explicit export picks the first copy, where two `export *` would clash.
+    const shared = new Map<string, string[]>();
+    for (const { c } of servicesOf)
+      for (const s of c.domainServices ?? [])
+        shared.set(s.name, [...(shared.get(s.name) ?? []), contextModules(c.name).services]);
+    const picks = [...shared].flatMap(([name, [first, ...rest]]) =>
+      rest.length > 0 ? [`export { ${name} } from "${first}";`] : [],
     );
+    const stars = servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`);
+    out.set(NODE_FILES.hostServices, `// Auto-generated.\n${[...stars, ...picks].join("\n")}\n`);
   }
   // `ConcurrencyError` only when some aggregate in this deployable declares
   // `versioned` OR is event-sourced — mirrors the emitProvenance / emitAudit
@@ -1379,11 +1413,12 @@ export function generateTypeScriptForContexts(
     ...(merged.queryHandlers ?? []),
   ]);
   // `ValueObjectInvariantError` + its `domainFloorProblem` answer ride on a
-  // hosted value object declaring an invariant (M-T5.1) — nothing else raises
+  // hosted value object declaring an invariant — nothing else raises
   // it, so a project without one stays byte-identical.  The domain-floor code
-  // carriage (M-T1.11 (c)) rides on a named aggregate rule the same way.
+  // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
+  out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
     errorsTs(
@@ -1409,10 +1444,11 @@ export function generateTypeScriptForContexts(
       emitDomainFloorCodes,
       aggregateRouteTypes(contexts),
       servesRawBody(system),
-      servesReply(system),
+      true,
     ),
   );
   out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
+  out.set(NODE_FILES.probeWires, kitFile("node", NODE_FILES.probeWires));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
@@ -1473,6 +1509,8 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
+  /** A request or a delivery may leave a write that survives its rollback. */
+  const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
   const owningContextOf = (
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
@@ -1506,13 +1544,14 @@ export function generateTypeScriptForContexts(
       NODE_FILES.hostEntities,
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
         systemTables,
-        audit: auditTargets,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
         // emitter uses (any durable channel in the deployable).
         outbox: durableEvents,
         resolveStreamContext,
+        declaredEventsOf: (name) =>
+          contexts.find((c) => c.aggregates.some((a) => a.name === name))?.events,
         // Timer-scheduler watermark Row — same condition as `scheduler.ts`
         // below (this deployable OWNS a timerSource).
         timerRuns: ownsTimers(system),
@@ -1525,7 +1564,11 @@ export function generateTypeScriptForContexts(
     );
     out.set(
       NODE_FILES.mikroConfig,
-      renderMikroConfig(searchPathSchemas(system.migrations ?? []), databases !== undefined),
+      renderMikroConfig(
+        searchPathSchemas(system.migrations ?? []),
+        databases !== undefined,
+        merged.aggregates.some(keepsRowsInRuntimeTable),
+      ),
     );
   } else {
     // One schema per context (its own tables), the platform's (the
@@ -1568,7 +1611,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          audit: auditTargets,
           provenance: provenanceTargets,
         }),
       ),
@@ -1590,34 +1632,9 @@ export function generateTypeScriptForContexts(
       ]),
     );
   }
-  // resourceName → sourceType, so a body that issues a resource-op can import
-  // its `<resource>$<verb>` helper from the right client module.
-  // Hoisted out of the workflow block: the EXPLICIT-HANDLER leg needs the same
-  // map.  A `commandHandler` / `queryHandler` body is one of the two sites the
-  // IR gate (`loom.resource-op-outside-workflow`) declares LEGAL for a
-  // resource-op, but `buildExplicitRoutesFile` derived no resource import, so
-  // the router emitted a bare `salesFiles$put(...)` → TS2304 in the generated
-  // project.  One map, both call sites, so they cannot drift.
-  const resourceSourceTypes = new Map<string, string>();
-  const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
-  for (const r of system.sys.dataSources) {
-    const st = storeType.get(r.storageName);
-    if (st) resourceSourceTypes.set(r.name, st);
-  }
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
-  const dispatchFiles = contexts.map((ctx) => ({
-    ctx,
-    dispatch: buildContextDispatchFile(
-      ctx,
-      contexts,
-      resourceSourceTypes,
-      usingMikro,
-      hatchHost,
-      databaseOfContext(ctx.name),
-    ),
-  }));
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
   // itself (`sendDelivery` → `own-database`).
@@ -1626,21 +1643,54 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  for (const { ctx, dispatch } of dispatchFiles) {
-    for (const e of dispatch?.entries ?? []) {
-      const payload = ctx.payloads.find((p) => p.name === e.record);
-      sentRecords.set(`${ctx.name}.${e.record}`, {
-        module: dispatchModule(ctx.name),
-        fn: e.fn,
-        usesUser: e.usesUser,
-        fields: payload?.fields ?? [],
-        ...databaseOfRecord(ctx.name),
-        resultTs: (() => {
-          const returnType = handlerFor(ctx, e.record)?.returnType;
-          return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
-        })(),
-      });
-    }
+  const recordEntry = (
+    ctx: EnrichedBoundedContextIR,
+    record: string,
+    fn: string,
+    usesUser: boolean,
+  ): void => {
+    const payload = ctx.payloads.find((p) => p.name === record);
+    const returnType = handlerFor(ctx, record)?.returnType;
+    sentRecords.set(`${ctx.name}.${record}`, {
+      module: dispatchModule(ctx.name),
+      fn,
+      usesUser,
+      fields: payload?.fields ?? [],
+      ...databaseOfRecord(ctx.name),
+      ...(payload?.kind === "query" ? { query: true } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+      ...resultRevival(returnType, contexts),
+    });
+  };
+  // A handler sends queries, so a dispatch entry's body names other entries,
+  // and takes the caller's user when one it sends does.  Query sends form no
+  // cycle (`loom.query-send-cycle`), so the rounds settle.
+  for (const ctx of contexts)
+    for (const b of busEntries(ctx))
+      if (b.handler.form !== "workflow-create")
+        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
+  const buildDispatchFiles = () =>
+    contexts.map((ctx) => ({
+      ctx,
+      dispatch: buildContextDispatchFile(
+        ctx,
+        contexts,
+        usingMikro,
+        hatchHost,
+        databaseOfContext(ctx.name),
+        sentRecords,
+      ),
+    }));
+  let dispatchFiles = buildDispatchFiles();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const { ctx, dispatch } of dispatchFiles)
+      for (const e of dispatch?.entries ?? []) {
+        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
+        recordEntry(ctx, e.record, e.fn, e.usesUser);
+        changed = true;
+      }
+    if (changed) dispatchFiles = buildDispatchFiles();
   }
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.
@@ -1659,9 +1709,13 @@ export function generateTypeScriptForContexts(
       fn: `dispatch${start.record}`,
       usesUser: false,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
-        ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
+        ? {
+            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            ...resultRevival(answer.type, contexts),
+          }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
           : {}),
@@ -1684,6 +1738,7 @@ export function generateTypeScriptForContexts(
   if (usesSendFaults(system.sys)) {
     for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
   }
+  const callerTenant = system.sys && tenantMemberOf(system.sys, system.deployable);
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1695,7 +1750,6 @@ export function generateTypeScriptForContexts(
     const workflowsContent = buildWorkflowsFile(
       merged,
       systemTables,
-      resourceSourceTypes,
       workflowOpFragments,
       resolveStreamContext,
       usingMikro,
@@ -1708,46 +1762,100 @@ export function generateTypeScriptForContexts(
       chPlan.hostedDurable,
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+      new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
+      settles,
+      callerTenant,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // The instances a workflow's own routes answer, where no record says the same.
+    const wires = merged.workflows
+      .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
+      .map((wf) =>
+        renderInstanceWire(
+          wf,
+          merged,
+          workflowStateType(wf),
+          servedInstance(wf, merged, wf.instanceWireShape ?? [], callerTenant),
+        ),
+      );
+    if (wires.length > 0)
+      out.set(
+        NODE_FILES.workflowWires,
+        `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
+      );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
     if (workflowsContent.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
     }
     if (sourcemap && workflowOpFragments) {
+      const spelling = out.spellingOf(NODE_FILES.workflows);
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
           NODE_FILES.workflows,
-          out.get(NODE_FILES.workflows)!,
+          spelling.reserved,
           spellMarkers(frag.fragmentText),
           frag.subRegions,
+          undefined,
+          spelling,
         );
       }
     }
   }
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
+  const workflowStore = buildWorkflowStoreFile(merged, {
+    usingMikro,
+    streamContextOf: resolveStreamContext,
+    databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
+  });
+  if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
   if (merged.projections.some(isMaterializedProjection)) {
-    out.set(
-      NODE_FILES.projections,
-      buildProjectionsFile(
-        merged,
-        systemTables,
+    const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
+    writeStore(
+      NODE_FILES.projectionStore,
+      buildProjectionStoreFile(merged, {
         usingMikro,
-        chPlan.receivesDurable,
-        system.sys,
-        delivery,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
-        chPlan.runsBrokerConsumer,
-        !!system.sys &&
-          orgContextPlan(
-            system.sys,
-            system.deployable.contextNames,
-            tenantSourceOf(system.sys, system.deployable),
-          ).gate,
-      ),
+        tables: systemTables,
+        dedupe: foldsDedupe(merged, chPlan.receivesDurable),
+        databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        noticed,
+      }),
     );
+    const folds = buildProjectionsFile(
+      merged,
+      chPlan.receivesDurable,
+      system.sys,
+      delivery,
+      chPlan.runsBrokerConsumer,
+      !!system.sys &&
+        tenantContextPlan(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        ).gate,
+      noticed,
+    );
+    if (folds) {
+      out.set(NODE_FILES.projections, folds.routes);
+      out.set(NODE_FILES.projectionWires, folds.wires);
+    }
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
-  if (inboxPurge) out.set(NODE_FILES.inboxPurge, buildInboxPurgeFile(usingMikro, systemTables));
+  if (inboxPurge) {
+    if (workflowsDedupe(merged, chPlan.receivesDurable))
+      out.set(NODE_FILES.claimDelivery, renderClaimDelivery());
+    out.set(NODE_FILES.inboxPurge, renderInboxPurge());
+    writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
+  }
+  // What the sends to another database stored: written by `sendOnce`, and purged.
+  if (sendResultPurge) {
+    out.set(NODE_FILES.sendOnce, renderSendOnce());
+    out.set(NODE_FILES.sendResultPurge, renderSendResultPurge());
+    writeStore(NODE_FILES.sendResultStore, renderSendResultStore(systemTables));
+  }
   // Query-time projections (read-path-architecture.md rev.13) — the always-
   // current read model of the query-time projection read.  Emitted to a distinct
   // file (`http/query-projections.ts`, mounted under `/projections`) since the
@@ -1773,16 +1881,15 @@ export function generateTypeScriptForContexts(
           })
         : [];
     };
-    out.set(
-      NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(
-        merged,
-        usingMikro,
-        readsOf,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
-        portSources,
-      ),
+    const built = buildQueryProjectionsFile(
+      merged,
+      usingMikro,
+      readsOf,
+      (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      portSources,
     );
+    if (built) out.set(NODE_FILES.queryProjections, built.readers);
+    if (built?.wires) out.set(NODE_FILES.queryProjectionWires, built.wires);
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
@@ -1802,7 +1909,6 @@ export function generateTypeScriptForContexts(
       api,
       api.routes,
       contexts,
-      resourceSourceTypes,
       usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
@@ -1818,16 +1924,13 @@ export function generateTypeScriptForContexts(
       mountPath: API_BASE_PATH,
     });
   }
-  // File upload/download wiring (M-T1.2): when this deployable hosts a
+  // File upload/download wiring: when this deployable hosts a
   // File-bearing aggregate AND binds an objectStore, `createApp` mounts the
   // global `/files` routes over that store's bytes adapter.  The IR validator
   // (`loom.file-field-needs-object-storage`) guarantees the binding exists, so
   // a missing objectStore here means simply no File field — emit nothing.
   let fileUpload: { resource: string; sourceType: string } | undefined;
-  const hasFileField = contexts.some((ctx) =>
-    ctx.aggregates.some((agg) => aggregateHasFileField(agg)),
-  );
-  if (hasFileField) {
+  if (servesFiles(system.deployable, contexts, system.sys)) {
     const wired = new Set(system.deployable.dataSourceNames);
     const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
     const objStore = system.sys.dataSources.find(
@@ -1836,15 +1939,10 @@ export function generateTypeScriptForContexts(
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
+  const uploadCleanup = fileUpload !== undefined && recordsUploads(system.deployable, system.sys);
   if (fileUpload && system) {
-    const source = tenantSourceOf(system.sys, system.deployable);
-    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
-    const tenantMember = gate
-      ? "operatingOrg"
-      : source?.kind === "claim"
-        ? source.claim
-        : undefined;
-    out.set(
+    const tenantMember = tenantMemberOf(system.sys, system.deployable);
+    writeStore(
       NODE_FILES.filesStore,
       buildFilesStore({
         contexts,
@@ -1855,13 +1953,29 @@ export function generateTypeScriptForContexts(
         authRequired,
         ...(authRequired && tenantMember ? { tenantMember } : {}),
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+        ...(uploadCleanup
+          ? {
+              uploads: {
+                tables: systemTables,
+                ...(databases ? { databases: databases.map((d) => d.name) } : {}),
+                outbox: durableEvents,
+              },
+            }
+          : {}),
       }),
     );
+    out.set(NODE_FILES.filesWire, buildFilesWire());
+    if (uploadCleanup) {
+      writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
+      out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
+    }
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
-    ? contexts.flatMap((ctx) => cachePlanFor(system.sys, ctx, system.deployable).cached)
+    ? contexts.flatMap(
+        (ctx) => cachePlanFor(system.sys, ctx, system.deployable, { split: true }).cached,
+      )
     : [];
   const byIdCacheModule = system
     ? renderByIdCacheModule(system.sys, system.deployable, cachedReads)
@@ -1871,10 +1985,19 @@ export function generateTypeScriptForContexts(
   const routesApi = (ctxName: string): string => routesApiOf(layout, ctxName);
   // A deployable another deployable calls keeps the idempotency-key store.
   const keepsKeys = !!system && keepsIdempotencyStore(system.deployable, system.sys);
+  // A tenant of this deployable's registry can be closed.
+  const closable =
+    authRequired && system
+      ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
+  // The model's tests seat members, and this deployable keeps the memberships.
+  const membershipSeats =
+    authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
       systemTables,
+      apiTitle: system ? `${system.sys.name} ${system.deployable.name}` : "API",
       ...(databases ? { severalDatabases: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
@@ -1889,8 +2012,11 @@ export function generateTypeScriptForContexts(
             },
           }
         : {}),
+      ...(membershipSeats ? { testMembers: true } : {}),
       byIdCache: byIdCacheModule !== null,
+      settledWrites: settles,
       authRequired,
+      cookieSession: !!oidcAuth,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
         ? { tenantPath: true }
         : {}),
@@ -1902,8 +2028,10 @@ export function generateTypeScriptForContexts(
       // The outbox tier (channels.md "Event routing"): durable events are
       // captured on the request path exactly when the relay runs.
       outbox: chPlan.hasOutbox,
+      notices: announcedReadModels(merged, system?.sys).length > 0,
       forwardCallerCredential: !!system && forwardsCallerCredential(system.deployable, system.sys),
       idempotencyKeys: keepsKeys,
+      bytesAllowance: declaredBytesAllowance(contexts),
       // `currentUser.role` reads the caller's membership row; the lookup is
       // bound to this deployable's db, so it is wired only where the
       // membership's context is hosted (elsewhere a role reads as absent).
@@ -1911,12 +2039,18 @@ export function generateTypeScriptForContexts(
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
-      // A cross-org emit's partner check reads the partner rows where they are
+      membershipDatabase: databaseOfContext(membershipRole(system.sys)?.context.name),
+      // A cross-tenant emit's partner check reads the partner rows where they are
       // hosted; elsewhere it has none to read and refuses (fail-closed).
       partnerLink:
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
+      ...(closable && system
+        ? {
+            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+          }
+        : {}),
     }),
   );
   // Realtime SSE wire (channels.md Part I): any `delivery: broadcast`
@@ -1927,8 +2061,16 @@ export function generateTypeScriptForContexts(
   // module reads no `db` at all — `realtimeTee(inner)` decorates a dispatcher and
   // `realtimeRoutes()` takes no handle — so the wire is adapter-independent.
   {
-    const realtimeFile = buildRealtimeFile(merged, system.sys);
-    if (realtimeFile) out.set(NODE_FILES.realtime, realtimeFile);
+    const realtimeFile = buildRealtimeFile(
+      merged,
+      system.sys,
+      !!noticeBackplane(channelBindings, system.deployable.name),
+      channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+    );
+    if (realtimeFile) {
+      out.set(NODE_FILES.realtime, realtimeFile.routes);
+      out.set(NODE_FILES.realtimeWire, realtimeFile.frames);
+    }
   }
 
   // Adapter dispatch context — routes-file emission routes through the
@@ -1962,22 +2104,79 @@ export function generateTypeScriptForContexts(
     sourcemap?.file(finalPath, content, origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
     // the whole-file region just recorded above, anchored by exact-text
-    // search against this SAME final content, so they land at the right
+    // search in the text the emitter wrote for this file, so they land at the right
     // absolute lines regardless of what the layout adapter did to the path.
     if (sourcemap && opFragments) {
+      const spelling = out.spellingOf(finalPath);
       for (const frag of opFragments) {
-        sourcemap.fragment(finalPath, content, spellMarkers(frag.fragmentText), frag.subRegions);
+        sourcemap.fragment(
+          finalPath,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
       }
     }
   };
+  // The `rateLimited` counter, on the deployable that counts.
+  if (system && keepsRateLimits(system.deployable, system.sys)) {
+    out.set(NODE_FILES.rateLimit, renderCountCall());
+    out.set(
+      NODE_FILES.rateLimitStore,
+      renderRateLimitStore(usingMikro ? "mikroorm" : "drizzle", systemTables, databases?.[0]?.name),
+    );
+    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
-    out.set(
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
+    writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
+  // Who may enter a tenant a request names, where callers sign in.
+  const admission =
+    authRequired && system
+      ? orgAdmission(
+          system.sys,
+          system.deployable.contextNames,
+          tenantSourceOf(system.sys, system.deployable),
+        )
+      : undefined;
+  if (system && (closable || admission)) {
+    writeStore(
+      NODE_FILES.orgStore,
+      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
+    );
+  }
+  const membership =
+    authRequired && system
+      ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+      : undefined;
+  if (system && membership) {
+    writeStore(
+      NODE_FILES.membershipStore,
+      renderMembershipsStore({
+        sys: system.sys,
+        plan: membership,
+        usingMikro,
+        admits: admission?.membership !== undefined,
+        seats: membershipSeats,
+      }),
+    );
+  }
+  const partnerLink =
+    authRequired && system
+      ? hostedPartnerLink(system.sys, system.deployable.contextNames)
+      : undefined;
+  if (partnerLink) {
+    writeStore(NODE_FILES.partnerStore, renderPartnersStore(partnerLink, usingMikro));
+  }
+  if (closable && system) {
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
   const place = (
     ctxName: string,
@@ -2012,6 +2211,11 @@ export function generateTypeScriptForContexts(
   // (`foreignReferences`): on the writer's storage by a probe in its own
   // transaction, on another one through the producer's read port.
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
+  // The membership table's repository guards a new pending row
+  // (`invite-guard.ts`).
+  const members = membershipRole(system.sys);
+  const membershipTable = (agg: EnrichedAggregateIR): MembershipRolePlan | undefined =>
+    members?.aggregate.name === agg.name ? members : undefined;
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
@@ -2023,8 +2227,9 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
-  // The operation emits that raise their event in another org: tagged with
-  // that org by the aggregate, checked and dispatched there by its save.
+  // The operation emits that raise their event in another tenant: tagged with
+  // that tenant by the aggregate, checked and dispatched there by its save.
+  const actorHosts = historyActorsOn(system.sys, system.deployable);
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   // The read port of each context another database's context reads.
@@ -2040,10 +2245,25 @@ export function generateTypeScriptForContexts(
       renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
     );
   }
+  // What the gates modules are written in.
+  if (contexts.some((ctx) => ctx.aggregates.some((agg) => !agg.isAbstract))) {
+    for (const file of [NODE_FILES.row, NODE_FILES.gate, NODE_FILES.work, NODE_FILES.store])
+      out.set(file, kitFile("node", file));
+  }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
+    // What the context's read observers write for a served row.
+    const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
+    if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
+    // The serializers of the records the context's handlers answer.
+    const recordWires = contextRecordWires(ctx, callerTenant);
+    if (recordWires)
+      out.set(
+        contextFiles(ctx.name).recordWires,
+        `// Auto-generated.  Do not edit by hand.\n${recordWires}`,
+      );
     for (const agg of ctx.aggregates) {
       // A TPH abstract base owns the shared table (emitted in db/schema.ts)
       // but is never instantiated — no domain module, repository, routes, or
@@ -2118,34 +2338,58 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "aggregate-wire",
         agg.name,
-        buildAggregateWireFile(agg, ctx),
+        buildAggregateWireFile(agg, ctx, answeredParts(ctx)),
+        agg.origin,
+        construct,
+      );
+      if (repo?.historyFind) {
+        const put = (category: "history-wire" | "history-query", text: string): void =>
+          place(ctx.name, category, agg.name, text, agg.origin, construct);
+        put("history-wire", renderHistoryWire(ctx, agg));
+        put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
+      }
+      const eventStreamWire = buildEventStreamWireFile(agg, ctx);
+      if (eventStreamWire)
+        place(ctx.name, "event-stream-wire", agg.name, eventStreamWire, agg.origin, construct);
+      place(
+        ctx.name,
+        "aggregate-gates",
+        agg.name,
+        renderGatesModule(agg, ctx),
         agg.origin,
         construct,
       );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
+      const attach = fileUpload ? attachCheckLines(agg, ctx) : [];
+      const paramNames = new Set(
+        [
+          ...(repo?.finds ?? []),
+          ...ctx.retrievals,
+          ...ctx.criteria,
+          ...agg.operations,
+          ...(agg.creates ?? []),
+        ].flatMap((d) => d.params.map((p) => p.name)),
+      );
       const repoContent = usingMikro
         ? // mikroorm: event-sourced aggregates use the EntityManager event
           // store (appliers, MikroORM edition); `shape: document` folds the
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(
-              agg,
-              repo,
-              ctx,
-              raisesDurableEvents(ctx, chPlan),
-              databaseOfContext(ctx.name),
-            )
+          ? renderMikroEventSourcedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
           : shape === "document"
-            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
             : shape === "embedded"
-              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
               : renderMikroRepository(
                   agg,
                   repo,
                   ctx,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  auditEntryActorTenant(actorHosts, agg)?.field,
+                  attach,
+                  membershipTable(agg),
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2153,13 +2397,27 @@ export function generateTypeScriptForContexts(
               repo,
               ctx,
               emitTrace,
-              raisesDurableEvents(ctx, chPlan),
               databaseOfContext(ctx.name),
+              attach,
             )
           : shape === "document"
-            ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+            ? buildDocumentRepositoryFile(
+                agg,
+                repo,
+                ctx,
+                emitTrace,
+                databaseOfContext(ctx.name),
+                attach,
+              )
             : shape === "embedded"
-              ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+              ? buildEmbeddedRepositoryFile(
+                  agg,
+                  repo,
+                  ctx,
+                  emitTrace,
+                  databaseOfContext(ctx.name),
+                  attach,
+                )
               : buildRepositoryFile(
                   agg,
                   repo,
@@ -2168,12 +2426,15 @@ export function generateTypeScriptForContexts(
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
                   crossOrgOf(agg).size > 0,
+                  attach,
+                  auditEntryActorTenant(actorHosts, agg)?.field,
+                  membershipTable(agg),
                 );
       place(
         ctx.name,
         "drizzle-repository",
         agg.name,
-        repoContent,
+        nameRepositoryInstances(repoContent, agg, paramNames),
         repo?.origin ?? agg.origin,
         construct,
       );
@@ -2202,7 +2463,13 @@ export function generateTypeScriptForContexts(
       const style = emitCtx.styleAdapter ?? layeredStyleAdapter;
       const artifacts = style.emitForAggregate?.(agg, emitCtx) ?? [];
       for (const artifact of artifacts) {
-        placeArtifact(ctx.name, artifact as HonoArtifact, agg.origin, construct);
+        const routes = artifact as HonoArtifact;
+        placeArtifact(
+          ctx.name,
+          { ...routes, content: nameRouteInstances(routes.content, agg, paramNames) },
+          agg.origin,
+          construct,
+        );
       }
       const testsFile = renderTestsFile(agg, ctx, testPrincipalShape(system.sys));
       if (testsFile) {
@@ -2229,6 +2496,9 @@ export function generateTypeScriptForContexts(
     // emits `createInProcessDispatcher` only for a deployable with event
     // subscriptions or durable events, not for every workflow-hosting one.
     const integrationTests = renderContextIntegrationTest(ctx, {
+      database:
+        contextDatabase(system.sys, system.deployable, ctx.name)?.name ??
+        serviceSlug(system.deployable.name),
       inProcessDispatcher: /^export function createInProcessDispatcher\(/m.test(
         out.get(NODE_FILES.workflows) ?? "",
       ),
@@ -2269,8 +2539,16 @@ export function generateTypeScriptForContexts(
         "drizzle-repository",
         base.name,
         usingMikro
-          ? buildMikroBaseReaderFile(base, concretes, ctx, read, masked)
-          : buildBaseReaderFile(base, concretes, ctx, read, masked, databaseOfContext(ctx.name)),
+          ? buildMikroBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name))
+          : buildBaseReaderFile(base, concretes, ctx, read, databaseOfContext(ctx.name)),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2309,14 +2587,15 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(
-          base,
-          concretes,
-          ctx,
-          read,
-          masked,
-          usingMikro ? "mikroorm" : "drizzle",
-        ),
+        buildTpcBaseReaderFile(base, concretes, ctx, usingMikro ? "mikroorm" : "drizzle"),
+        base.origin,
+        baseConstruct,
+      );
+      place(
+        ctx.name,
+        "aggregate-wire",
+        base.name,
+        buildBaseWireFile(base, read, masked, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2333,6 +2612,17 @@ export function generateTypeScriptForContexts(
     }
   }
 
+  // Every repository works through a `work`.
+  const usesWork = merged.aggregates.length > 0;
+  // MikroORM's row filters stand on the tables and ask the manager for the caller.
+  if (usesWork && usingMikro)
+    out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));
+  if (usesWork)
+    emitWorkFiles(out, {
+      signIn: authRequired,
+      crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
+      several: allDatabases.length > 1,
+    });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
     emitAuthFiles(
@@ -2342,12 +2632,30 @@ export function generateTypeScriptForContexts(
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
-      linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+      orglessEntryRoutes(surface, system.sys),
+      [
+        ...linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+        // A stored file is opened as a link too, at the address `fileAddress` gives.
+        ...(servesFiles(system.deployable, contexts, system.sys) ? [`${FILES_PATH}/{key}`] : []),
+      ],
+      membershipFeedRoutes(surface, system.sys),
+      usesWork,
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name);
+  emitObservabilityFiles(
+    out,
+    system.deployable.name,
+    system.deployable.persistence === "mikroorm",
+    channelBindings.length > 0 ||
+      callsOtherSystems(contexts, {
+        resourceKinds: system.sys.dataSources
+          .filter((r) => system.deployable.dataSourceNames.includes(r.name))
+          .map((r) => r.kind),
+        apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
+      }),
+  );
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2363,6 +2671,7 @@ export function generateTypeScriptForContexts(
         renderAuditStampHelper(
           audited,
           JSON.stringify(systemPrincipalIdValue(principalIdType(system.sys))),
+          usesWork,
         ),
       );
     }
@@ -2372,48 +2681,63 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
-  if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
-    out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
-    // Each entry's actor, resolved from the viewed tenant's memberships when
-    // the trail is read (`src/ir/plan/history-actor.ts`).
-    const actorHosts = historyActorsOn(system.sys, system.deployable);
-    if (
-      actorHosts &&
-      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
-    ) {
-      out.set(
-        NODE_FILES.historyActors,
-        renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
-      );
-    }
+  if (contexts.some(servesHistoryModule)) {
+    out.set(
+      NODE_FILES.entityHistory,
+      renderAuditHistoryModule(
+        contexts.some((c) => c.aggregates.some((a) => pagesHistoryOf(c, a.name))),
+      ),
+    );
   }
-  // The command frame and caller copy an observer reads (`command`,
-  // `currentUser.copy`).
+  // Each entry's actor as the viewed tenant may see it, resolved when a trail
+  // (`src/ir/plan/history-actor.ts`) or the audit store
+  // (`src/ir/plan/audit-entry-actors.ts`) is read.
+  const servesEntries = contexts.some((c) =>
+    c.aggregates.some((a) => auditEntryActorTenant(actorHosts, a) !== undefined),
+  );
   if (
+    actorHosts &&
+    (servesEntries ||
+      contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a))))
+  ) {
+    writeStore(
+      NODE_FILES.historyActors,
+      renderHistoryActorsModule(system.sys, actorHosts, usingMikro, servesEntries),
+    );
+  }
+  // The rows behind it: each context's audit and provenance history.
+  for (const c of contexts) {
+    const registry = system.sys.tenancy?.registryName;
+    const text = renderHistoryStore(
+      c,
+      usingMikro,
+      actorHosts,
+      registry !== undefined && recordsOverrides(c)
+        ? { registry, database: databaseOfContext(c.name) }
+        : undefined,
+    );
+    if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
+  }
+  if (settles) out.set(NODE_FILES.settledWrites, kitFile("node", NODE_FILES.settledWrites));
+  const recordsReads = contexts.some(hasReadObservers);
+  if (recordsReads) out.set(NODE_FILES.recordingReads, kitFile("node", NODE_FILES.recordingReads));
+  // The command frame and caller copy an observer or an `override` entry reads
+  // (`command`, `currentUser.copy`).
+  if (
+    contextReadsCommand(merged) ||
     contexts.some((c) =>
-      c.aggregates.some((a) => observersRead(a, "command") || observersRead(a, "principal-copy")),
-    )
+      c.aggregates.some(
+        (a) =>
+          observersRead(a, "command") ||
+          observersRead(a, "principal-copy") ||
+          observerAppendTargets(a).includes(AUDIT_ENTRY_AGGREGATE),
+      ),
+    ) ||
+    recordsReads
   ) {
     out.set(
       obsFile("command"),
-      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
-    );
-  }
-  // The audit row's `actor` projection — one copy for every audit write site
-  // (routes and workflow bodies alike).
-  if (emitAudit) {
-    out.set(
-      NODE_FILES.auditActor,
-      renderAuditActorModule(
-        authRequired && principalCopy(system.sys) !== undefined,
-        new Map(
-          contexts
-            .flatMap((c) => c.aggregates)
-            .filter(aggHasAuditedTarget)
-            .map((a) => [a.name, auditSensitiveFields(a)] as const)
-            .filter(([, fields]) => fields.length > 0),
-        ),
-      ),
+      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined, recordsReads),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
@@ -2430,7 +2754,40 @@ export function generateTypeScriptForContexts(
       systemTables,
       usingMikro ? "mikroorm" : "drizzle",
       system.sys,
+      databases !== undefined,
     );
+  }
+  // The operator jobs: entry points beside the server, over the tables the
+  // chains leave.
+  const jobs: OpsJobs | undefined = (() => {
+    if (!hasMigrations) return undefined;
+    const histories = chainHistories(system.sys, system.migrations ?? []);
+    const all = databasesOf(system.sys, system.deployable);
+    const aged = agedTables(histories);
+    if (!closable && aged.length === 0) return undefined;
+    return {
+      persistence: usingMikro ? "mikroorm" : "drizzle",
+      databases: all,
+      aged,
+      ...(closable
+        ? {
+            tenant: {
+              ...tenantPurge(system.sys, contexts, histories, systemTables),
+              registryDatabase: databaseOfContext(closable.context.name) ?? all[0]!.name,
+              ...(fileUpload ? { files: fileUpload } : {}),
+              notCovered: uncoveredPlaces(system.sys, system.deployable, histories, systemTables, [
+                ...new Set(channelBindings.map((b) => b.channelName)),
+              ]),
+            },
+          }
+        : {}),
+    };
+  })();
+  if (jobs) {
+    writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
+    out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
+    if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));
+    if (jobs.aged.length > 0) out.set(NODE_FILES.purgeAudit, renderPurgeAuditJob());
   }
   // First-boot seed data (database-seeding.md) — emits `db/seed.ts`
   // when the served contexts declare any `seed` block.  Through the domain
@@ -2449,8 +2806,10 @@ export function generateTypeScriptForContexts(
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
-    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext);
-    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
+    const order: DatasetOrder = (datasets) =>
+      seedOrder(datasets, sysContexts, { sys: system.sys, dep: system.deployable });
+    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext, order);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext, order);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
@@ -2493,7 +2852,7 @@ export function generateTypeScriptForContexts(
     Object.assign(resourceDeps, adapter.emitProjectDeps(resourceCtx));
     resourceImports.push(`import "${resourceModule(sourceType)}";`);
   }
-  // Typed in-system api clients (M-T4.8).  Emitted alongside the
+  // Typed in-system api clients.  Emitted alongside the
   // sourceType-keyed adapters above, NOT through them: an api-bound resource
   // has no `storage`, so `storeType.get(r.storageName)` misses by design and
   // the loop above skips it.
@@ -2508,10 +2867,33 @@ export function generateTypeScriptForContexts(
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
   if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+  // What effect keys start with, where the request-key check or a body reads it.
+  if ([...out.values()].some((text) => text.includes('/effect-keys"')))
+    out.set(NODE_FILES.effectKeys, renderEffectKeys());
+  // Every resource client raises the kit's failure.
+  const wiresOutside = bySourceType.size > 0 || apiClient.length > 0;
+  if (portFiles.size > 0 || wiresOutside || contextsCallUpstream(contexts)) {
+    out.set(resourceFile("port-kit"), portKitSource());
+  }
 
   // The send-fault switch, only for a model whose tests fail a send.
   if (system && usesSendFaults(system.sys)) {
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
+  }
+
+  // The request transaction ships as kit source wherever something imports it:
+  // the key middleware, and a route that declares its isolation level.
+  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(requestModule))) {
+    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
+  }
+
+  // The write-only marks ship where a schema has such a member, the reply writer
+  // where a route has a `reply { … }` block, and `serve()` where there is a route.
+  for (const file of [NODE_FILES.writeOnly, NODE_FILES.reply, NODE_FILES.route]) {
+    const module = `/${file.replace(/\.ts$/, "")}"`;
+    if ([...out.values()].some((text) => text.includes(module)))
+      out.set(file, kitFile("node", file));
   }
 
   // The test clock ships as kit source, only for a model whose tests move time.
@@ -2527,21 +2909,16 @@ export function generateTypeScriptForContexts(
   // The same filter the mikro entity opts above read, so the scheduler and the
   // watermark / claim entities cannot disagree.  Persistence-neutral: the
   // watermark and the period claim run on the EntityManager under
-  // `persistence: mikroorm` (`TimerStore` in scheduler-builder.ts).
+  // `persistence: mikroorm` (`renderTimerStore`).
   const ownedTimers: TimerSourceIR[] = ownedTimerSources(system);
   const hasTimers = ownedTimers.length > 0;
   if (hasTimers) {
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(
-        ownedTimers,
-        eventByName,
-        usingMikro,
-        systemTables,
-        usesTestClock(system.sys),
-      ),
+      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
     );
+    writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {
       out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
@@ -2567,6 +2944,7 @@ export function generateTypeScriptForContexts(
         authRequired,
         orglessEventNames(system.sys),
         chPlan?.outboxEvents,
+        chPlan.streamedFromBroker,
       ),
     );
   }
@@ -2590,7 +2968,7 @@ export function generateTypeScriptForContexts(
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
     contexts.some(contextUsesMoney) || apiClient.some((l) => l.includes('from "../lib/schemas"'));
-  // `decimal.js` is also the exact-`decimal` arithmetic runtime (RS-37): a
+  // `decimal.js` is also the exact-`decimal` arithmetic runtime: a
   // money-free project whose domain computes a `decimal` imports it too.  The
   // dependency follows the invariant that matters — an emitted module imports
   // it ⇒ `package.json` declares it — rather than a second IR predicate that
@@ -2598,6 +2976,12 @@ export function generateTypeScriptForContexts(
   // The shared schema module follows its importers the same way: money can reach
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
+  if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
+    const source = tenantSourceOf(system.sys, system.deployable);
+    const switches =
+      authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
+  }
   const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
   const projectImportsDecimalJs =
     projectUsesMoney ||
@@ -2606,6 +2990,7 @@ export function generateTypeScriptForContexts(
   out.set(
     "package.json",
     projectPackageJson(pins, {
+      name: system ? projectPackageName(system.sys.name, system.deployable.name) : "api",
       withMoney: projectImportsDecimalJs,
       withOidc: !!oidcAuth,
       withCronTimers: hasTimers && anyTimerUsesCron(ownedTimers),
@@ -2617,6 +3002,7 @@ export function generateTypeScriptForContexts(
       resourceDeps,
       hasSeeds,
       hasMigrations: out.has(NODE_FILES.migrateCli),
+      jobs: jobEntries(jobs),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       // (Node debug wiring): a `debug` script only when
       // `--sourcemap` is on — see the `addTsExtensionsForNodeDebug` call
@@ -2632,7 +3018,7 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
-  out.set("tsup.config.ts", TSUP_CONFIG);
+  out.set("tsup.config.ts", renderTsupConfig(jobEntries(jobs).map((j) => j.file)));
   // The project's OWN vitest config.  `package.json` ships `"test": "vitest
   // run"` and the project emits colocated `domain/<agg>.test.ts` (plus a
   // `test/<ctx>.integration.test.ts`), but with no config file vitest walks
@@ -2661,9 +3047,14 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
+    sendResultPurge,
+    // The deletion of uploads no row holds.
+    uploadCleanup,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
-    hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
+    hasRealtime: contexts.some(
+      (c) => realtimeEventTypes(c).size > 0 || announcedReadModels(c, system.sys).length > 0,
+    ),
     // OIDC turnkey auth: register the generated verifier instead of the
     // dev stub.
     oidc: !!oidcAuth,
@@ -2675,6 +3066,9 @@ export function generateTypeScriptForContexts(
     // the in-process dispatcher.
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: contexts.some((c) => announcedReadModels(c, system.sys).length > 0)
+      ? noticeBackplane(channelBindings, system.deployable.name)
+      : undefined,
     // A native run (`npm run dev`) listens on the deployable's declared
     // port; the image sets PORT to its container port.
     nativePort: system.deployable.port,
@@ -2690,10 +3084,8 @@ export function generateTypeScriptForContexts(
     projectionTeeEmitted: /^export function projectionTee\(/m.test(
       out.get(NODE_FILES.projections) ?? "",
     ),
-    orgRegistry: authRequired ? hostedOrgRegistry(system.sys, system.deployable) : undefined,
-    accessRecordTable: authRequired
-      ? hostedAccessRecordTable(system.sys, system.deployable)
-      : undefined,
+    orgAdmission: admission,
+    dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
   if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases, usingMikro));
@@ -2787,7 +3179,8 @@ export function generateTypeScriptForContexts(
 }
 
 function findRepoFor(ctx: BoundedContextIR, name: string): RepositoryIR | undefined {
-  return ctx.repositories.find((r) => r.aggregateName === name);
+  const repo = ctx.repositories.find((r) => r.aggregateName === name);
+  return repo && withPageMethodNames(repo);
 }
 
 // The shared TypeScript/Hono emitter is version-agnostic.  Dep pins
@@ -2811,6 +3204,7 @@ export const JOSE_VERSION = "5.10.0";
 function projectPackageJson(
   pins: BackendPins,
   opts: {
+    name: string;
     withMoney: boolean;
     withOidc?: boolean;
     /** scheduling.md, M-T4.1 — a `node-cron` dep, added only when an owned
@@ -2829,8 +3223,10 @@ function projectPackageJson(
     withKafkaChannels?: boolean;
     resourceDeps?: Record<string, string>;
     hasSeeds?: boolean;
-    /** The project ships `db/migrate-cli.ts` (a drizzle migration chain). */
+    /** The project ships `platform/migrate-cli.ts` (a migration chain). */
     hasMigrations?: boolean;
+    /** The operator jobs the project ships (`jobEntries`). */
+    jobs?: readonly { script: string; file: string }[];
     persistence?: "drizzle" | "mikroorm";
     /** (Node debug wiring) — a `debug` script that runs
      *  the project under plain Node (no tsx/tsup loader), chaining Node's
@@ -2867,29 +3263,30 @@ function projectPackageJson(
     ...(mikro ? { ...devDepsNoDrizzle } : { ...pins.devDependencies }),
     // pg-boss (the durable cron-timer store, scheduling.md) ships its
     // own types, so no @types devDep is needed for the timer path.
-    // Types for the amqplib broker dep (M-T4.4) — devDep so the
+    // Types for the amqplib broker dep — devDep so the
     // generated project's `tsc --noEmit` resolves `import amqp from "amqplib"`.
     ...(opts.withRabbitChannels ? { "@types/amqplib": "0.10.8" } : {}),
   };
+  // `db:migrate` runs the generated runner (`platform/migrate-cli.ts`, over the
+  // `migrate` the boot path calls); absent without a migration chain to apply.
+  const migrateScript = opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {};
   const dbScripts = mikro
-    ? {}
+    ? migrateScript
     : {
         // Loom owns the SQL generation end-to-end; `drizzle-kit` stays for
-        // introspection (`generate`, `push`, `studio`).  `db:migrate` runs
-        // the generated runner (`db/migrate-cli.ts` → `db/migrate.ts`, the one
-        // the boot path calls), never `drizzle-kit migrate`: that wraps every
-        // pending file in one transaction and cannot apply a
-        // no-transaction-marked `CREATE INDEX CONCURRENTLY` file.  Emitted
-        // only when the project has a migration chain to apply.
+        // introspection (`generate`, `push`, `studio`).  `db:migrate` is never
+        // `drizzle-kit migrate`: that wraps every pending file in one
+        // transaction and cannot apply a no-transaction-marked `CREATE INDEX
+        // CONCURRENTLY` file.
         "db:generate": "drizzle-kit generate",
-        ...(opts.hasMigrations ? { "db:migrate": `tsx ${NODE_FILES.migrateCli}` } : {}),
+        ...migrateScript,
         "db:push": "drizzle-kit push",
         "db:studio": "drizzle-kit studio",
       };
   return (
     JSON.stringify(
       {
-        name: "ddd-generated-app",
+        name: opts.name,
         version: "0.0.0",
         type: "module",
         private: true,
@@ -2899,6 +3296,7 @@ function projectPackageJson(
           typecheck: "tsc --noEmit",
           test: "vitest run",
           ...dbScripts,
+          ...Object.fromEntries((opts.jobs ?? []).map((j) => [j.script, `tsx ${j.file}`])),
           // First-boot seed runner (database-seeding.md) — emitted only when
           // the model declares a `seed` block, else `db/seed-cli.ts` doesn't
           // exist.  A separate CLI file: the importable db/seed.ts must carry
@@ -2922,13 +3320,13 @@ function projectPackageJson(
           // cron-parser computes the previous boundary for the coalesce-once
           // catch-up.  An `every:`-only deployable needs neither (in-process).
           ...(opts.withCronTimers ? { "pg-boss": "12.38.0", "cron-parser": "5.10.2" } : {}),
-          // Broker transport (M-T4.4) — ioredis (MIT, design §6a)
+          // Broker transport — ioredis (MIT, design §6a)
           // speaks RESP to the compose-provisioned Valkey sidecar.
           ...(opts.withRedisChannels ? { ioredis: "5.11.1" } : {}),
-          // Broker transport (M-T4.4) — amqplib (MIT, design §6a)
+          // Broker transport — amqplib (MIT, design §6a)
           // speaks AMQP 0-9-1 to the compose-provisioned RabbitMQ sidecar.
           ...(opts.withRabbitChannels ? { amqplib: "0.10.9" } : {}),
-          // Broker transport (M-T4.4) — kafkajs (MIT, design §6a)
+          // Broker transport — kafkajs (MIT, design §6a)
           // only when a kafka-bound channelSource is wired.
           ...(opts.withKafkaChannels ? { kafkajs: "2.2.4" } : {}),
           ...(opts.resourceDeps ?? {}),
@@ -2986,7 +3384,7 @@ export const moneySchema = z.string().transform((s: string, ctx: any) => {
   // magnitude question the COLUMN answers.  Without this a 40-digit price is a
   // well-formed decimal string every parser accepts, so it reached
   // ${tsMoneyColumnLabel()} and the DATABASE refused it
-  // — a 500 for a client fault (M-T6.60 divergence 3).  Counted on the digits
+  // — a 500 for a client fault.  Counted on the digits
   // rather than computed, so a value too large to hold is never constructed.
   if (s.replace(/^-/, "").split(".")[0]!.replace(/^0+(?=\\d)/, "").length > ${tsMoneyIntegerDigits()}) {
     ctx.addIssue({
@@ -3082,6 +3480,14 @@ export default defineConfig({
 `;
 }
 
+/** `tsup.config.ts`: one bundle per entry point, the server's first. */
+function renderTsupConfig(jobs: readonly string[]): string {
+  return TSUP_CONFIG.replace(
+    `entry: ["${NODE_FILES.hostIndex}"]`,
+    `entry: ${JSON.stringify([NODE_FILES.hostIndex, ...jobs]).replaceAll(",", ", ")}`,
+  );
+}
+
 export const TSUP_CONFIG = `// Auto-generated.  tsup bundles index.ts → dist/index.js for
 // production.  Externals match runtime deps from package.json so
 // pg's native bindings + drizzle's heavy modules stay outside the
@@ -3157,25 +3563,25 @@ function renderHonoBootMigrate(
     "// The connection-shaped link of the error chain (drizzle wraps the driver",
     "// error as `cause`), rendered for the retry log — undefined when none is.",
     "function bootDbUnreachableReason(err: unknown): string | undefined {",
-    "  for (let e: unknown = err; e instanceof Error; e = e.cause) {",
-    "    const code = (e as { code?: unknown }).code;",
+    "  for (let cause: unknown = err; cause instanceof Error; cause = cause.cause) {",
+    "    const code = (cause as { code?: unknown }).code;",
     '    if (typeof code === "string" && BOOT_DB_RETRYABLE.has(code)) {',
-    "      return `${code}: ${e.message}`;",
+    "      return `${code}: ${cause.message}`;",
     "    }",
-    "    if (/Connection terminated/i.test(e.message)) return e.message;",
+    "    if (/Connection terminated|timeout exceeded when trying to connect/i.test(cause.message)) return cause.message;",
     "  }",
     "  return undefined;",
     "}",
     "// Every link of the error chain, with the Postgres fields the driver",
-    "// carries (`code`, `detail`, `constraint`).  drizzle's own message is just",
-    "// `Failed query: <sql>`; the reason — e.g. `Key (number)=(T-1) is",
+    "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
+    "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
     "// driver error, so the migration_failed line must walk to it.",
     "function bootMigrationError(err: unknown): string {",
     "  const parts: string[] = [];",
-    "  for (let e: unknown = err; e instanceof Error; e = e.cause) {",
-    "    const pg = e as { code?: unknown; detail?: unknown; constraint?: unknown };",
-    "    let part = e.message;",
+    "  for (let cause: unknown = err; cause instanceof Error; cause = cause.cause) {",
+    "    const pg = cause as { code?: unknown; detail?: unknown; constraint?: unknown };",
+    "    let part = cause.message;",
     '    if (typeof pg.code === "string") part += ` [${pg.code}]`;',
     '    if (typeof pg.detail === "string") part += ` detail: ${pg.detail}`;',
     '    if (typeof pg.constraint === "string") part += ` constraint: ${pg.constraint}`;',
@@ -3186,20 +3592,55 @@ function renderHonoBootMigrate(
     renderHonoBaseLogCall("migrationsStarting"),
     `for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`,
     "  try {",
-    ...migrateCalls,
+    "    await underBootLock(async () => {",
+    ...migrateCalls.map((l) => `  ${l}`),
+    "    });",
     `    ${renderHonoBaseLogCall("migrationsComplete")}`,
     "    break;",
     "  } catch (err) {",
     "    const reason = bootDbUnreachableReason(err);",
     "    if (attempt < maxAttempts && reason !== undefined) {",
-    `      const delay_ms = Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs});`,
-    `      ${renderHonoBaseLogCall("dbConnectRetry", "attempt, max_attempts: maxAttempts, delay_ms, error: reason")}`,
-    "      await new Promise((resolve) => setTimeout(resolve, delay_ms));",
+    `      const delayMs = Math.min(${baseDelayMs} * 2 ** (attempt - 1), ${maxDelayMs});`,
+    `      ${renderHonoBaseLogCall("dbConnectRetry", "attempt, max_attempts: maxAttempts, delay_ms: delayMs, error: reason")}`,
+    "      await new Promise((resolve) => setTimeout(resolve, delayMs));",
     "      continue;",
     "    }",
     `    ${renderHonoBaseLogCall("migrationFailed", "error: bootMigrationError(err)")}`,
     "    throw err;",
     "  }",
+    "}",
+    "",
+  );
+}
+
+/** `underBootLock`, the boot entry's one-replica-at-a-time door.  Replicas of a
+ *  deployable start together, and neither the migrator nor the `CREATE … IF NOT
+ *  EXISTS` of the start-up sequence is safe to run twice at once.  The lock is a
+ *  transaction's, so a connection pooler cannot strand it, and it is polled:
+ *  a replica blocked inside a lock call would hold a snapshot, which a
+ *  `CREATE INDEX CONCURRENTLY` in the lock holder's migration waits for. */
+function renderBootLock(usingMikro: boolean): string {
+  const attempt = "select pg_try_advisory_xact_lock(hashtext('boot')) as locked";
+  const wait = "await new Promise((resolve) => setTimeout(resolve, 200));";
+  return lines(
+    "",
+    "// One replica starts at a time: the statements a boot runs to create and",
+    "// fill its tables are not safe to run twice at once.",
+    "function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
+    ...(usingMikro
+      ? [
+          "  const connection = db.getConnection();",
+          "  return connection.transactional(async (trx) => {",
+          `    while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+        ]
+      : [
+          "  return db.transaction(async (tx) => {",
+          `    while (!(await tx.execute(${T.sql}\`${attempt}\`)).rows[0]?.locked) {`,
+        ]),
+    `      ${wait}`,
+    "    }",
+    "    return run();",
+    "  });",
     "}",
     "",
   );
@@ -3217,10 +3658,15 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
+  /** Some body sends to another database (`keepsSendResults`). */
+  readonly sendResultPurge: boolean;
+  readonly uploadCleanup: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
   readonly hasChannels: boolean;
+  /** The replicas pass completion notices over this binding (`noticeBackplane`). */
+  readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
   readonly nativePort: number;
   /** A timer tick carried by a channel this deployable binds to a broker is
@@ -3229,103 +3675,16 @@ interface ProjectEntryConfig {
   readonly inProcessDispatcherEmitted: boolean;
   /** `http/projections.ts` exports `projectionTee`. */
   readonly projectionTeeEmitted: boolean;
-  /** The tenancy registry this deployable hosts, when the operating-scope
-   *  switch gate is emitted: boot binds the gate's registry reads to the db. */
-  readonly orgRegistry?: {
-    /** The registry aggregate's name. */
-    readonly name: string;
-    /** The quoted, schema-qualified registry table. */
-    readonly tableSql: string;
-    /** The caller's active membership in an org (`activeMembershipSql`), when
-     *  a membership admits the switch on this deployable. */
-    readonly memberSql?: string;
-    /** The tenancy has no claim (every deployable names the org by header or
-     *  path) and this deployable checks the caller's membership: the registry's self-scope keys
-     *  on the operating org, the very value the gate decides, so the gate reads
-     *  the row without it and `membershipRoleMiddleware` refuses a non-member.
-     *  Without a membership this stays unset: dropping the self-scope would
-     *  admit every signed-in caller to every org. */
-    readonly claimless?: boolean;
-    /** The registry is stored `shape: document`: its read scope is evaluated in
-     *  its repository, so the gate reads the row through that
-     *  (`registryRepositoryRead`). */
-    readonly document?: boolean;
-    /** MikroORM's spelling of that bypass: the `filters:` option switching the
-     *  registry's tenancy filter off. */
-    readonly mikroFilters?: string;
-  };
-  /** The quoted, schema-qualified access-record table, when the switch gate
-   *  records a switch away from the home org: boot binds the write. */
-  readonly accessRecordTable?: string;
+  /** What admits a tenant other than the caller's own on this deployable, when it
+   *  signs callers in: boot binds the gate's reads to the db. */
+  readonly orgAdmission?: OrgAdmission;
+  /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
+   *  behind `dropClosedOrgs`. */
+  readonly dropsClosedOrgs: boolean;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
    *  each, registered in `platform/databases.ts`. */
   readonly databases?: readonly DatabaseBinding[];
-}
-
-/** The access-record table the switch gate writes — present only where the gate
- *  hosts the registry (the record lives in the registry's context). */
-function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
-    ? accessRecordTableSql(sys)
-    : undefined;
-}
-
-/** The registry the switch gate reads on this deployable — present only when
- *  the gate is emitted and the deployable hosts the registry's context. */
-function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
-  const tableSql = registryTableSql(sys);
-  if (!plan.registry || !tableSql) return undefined;
-  const member = membershipAdmitsSwitch(sys, dep.contextNames);
-  return {
-    name: plan.registry.name,
-    tableSql,
-    ...(plan.registry.savingShape === "document" ? { document: true } : {}),
-    ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    // The registry's self-scope is dropped only where
-    // `membershipRoleMiddleware` runs behind the gate and refuses a
-    // non-member.  With none, the registry's own scope stands, so only a
-    // registry rung admits a named org.
-    ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
-      ? claimlessGate(sys, plan.registry.name)
-      : {}),
-  };
-}
-
-/** The gate's read of a registry whose repository evaluates its read scope, as
- *  the caller: the registry's own rules admit the org.  Without a claim the
- *  self-scope admits none, so only a registry rung does; a membership, the
- *  other admission, reads the registry in SQL and is refused on a document
- *  (`loom.exists-unsupported`). */
-function registryRepositoryRead(name: string, usingMikro: boolean): string {
-  const repository = ref(tsNamed(repositoryModule(name), `${name}Repository`));
-  const handle = usingMikro ? "db" : "(handle ?? db) as typeof db";
-  return `(await new ${repository}(${handle}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${name}Id(org))) !== null`;
-}
-
-/** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
-function claimlessGate(
-  sys: SystemIR,
-  registry: string,
-): { claimless: true; mikroFilters?: string } {
-  const pool = sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates));
-  const agg = pool.find((a) => a.name === registry);
-  const option = agg
-    ? mikroFilterOption(agg as EnrichedAggregateIR, pool as EnrichedAggregateIR[], {
-        bypassCaps: ["tenancy"],
-      })
-    : null;
-  return { claimless: true, ...(option ? { mikroFilters: option } : {}) };
-}
-
-/** The membership aggregate's role lookup, when this deployable hosts its context. */
-function hostedMembershipRole(
-  sys: SystemIR,
-  contextNames: readonly string[],
-): MembershipRolePlan | undefined {
-  const plan = membershipRole(sys);
-  return plan && contextNames.includes(plan.context.name) ? plan : undefined;
 }
 
 /** Indent every non-empty line of `text` by two spaces. */
@@ -3356,11 +3715,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
+    sendResultPurge,
+    uploadCleanup,
     hasRealtime,
     oidc,
     hasTimers,
     hasChannels,
     hasChannelConsumers,
+    noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
@@ -3415,87 +3777,38 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The operating-scope switch gate's registry reads (`organizationContext`).
-  // `canRead` loads the requested row through the registry's read scope —
-  // the ambient frame holds the caller's HOME principal while the gate runs —
-  // so the registry's own read rules decide which orgs a caller may switch
-  // into.  A
-  // value that is not a uuid names no registry row; it never reaches the db.
-  // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
-  // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
-  // key, so two concurrent first switches of a day make one row.
-  const accessRecorderRegistration: string[] = (() => {
-    if (!cfg.accessRecordTable) return [];
-    const st = accessRecordStatements(cfg.accessRecordTable);
-    const drizzleText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "${$1}");
-    const mikroText = (t: string): string => t.replace(/\{(org|actor|reason)\}/g, "?");
-    const mikroArgs = (t: string): string => `[${accessRecordParams(t).join(", ")}]`;
-    const body = usingMikro
-      ? [
-          "    await db.fork().transactional(async (em) => {",
-          "      const conn = em.getConnection();",
-          "      const trx = em.getTransactionContext();",
-          `      await conn.execute(${JSON.stringify(mikroText(st.lock))}, ${mikroArgs(st.lock)}, "run", trx);`,
-          `      const updated = (await conn.execute(${JSON.stringify(mikroText(st.update))}, ${mikroArgs(st.update)}, "all", trx)) as unknown[];`,
-          "      if (updated.length === 0) {",
-          `        await conn.execute(${JSON.stringify(mikroText(st.insert))}, ${mikroArgs(st.insert)}, "run", trx);`,
-          "      }",
-          "    });",
-        ]
-      : [
-          "    await db.transaction(async (tx) => {",
-          `      await tx.execute(${T.sql}\`${drizzleText(st.lock)}\`);`,
-          `      const updated = (await tx.execute(${T.sql}\`${drizzleText(st.update)}\`)) as unknown as { rows: unknown[] };`,
-          "      if (updated.rows.length === 0) {",
-          `        await tx.execute(${T.sql}\`${drizzleText(st.insert)}\`);`,
-          "      }",
-          "    });",
-        ];
-    return [
-      "",
-      "// A switch to an org other than the home org writes the access record.",
-      `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
-      "  async record(actor, org, reason) {",
-      ...body,
-      "  },",
-      "});",
-    ];
-  })();
-  const orgRegistryRegistration = !cfg.orgRegistry
+  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
+  // frame holds the caller's home principal.
+  const admission = cfg.orgAdmission;
+  const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
+  const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
+  const orgRegistryRegistration = !admission
     ? ""
-    : (() => {
-        const reg = cfg.orgRegistry;
-        const table = lowerFirst(plural(reg.name));
-        const canRead = reg.document
-          ? registryRepositoryRead(reg.name, usingMikro)
-          : usingMikro
-            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-            : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
-        return [
-          "",
-          "// The operating-scope switch gate reads the tenancy registry: `canRead`",
-          "// loads the requested row through the registry's own read scope (the",
-          "// ambient frame holds the caller's HOME principal).",
-          `const ORG_ID = /${UUID_PATTERN}/i;`,
-          `${ref(tsNamed(authModule("middleware"), "registerOrgRegistry"))}({`,
-          `  async canRead(org${usingMikro ? "" : ", handle"}) {`,
-          "    if (!ORG_ID.test(org)) return false;",
-          `    return ${canRead};`,
-          "  },",
-          ...(reg.memberSql === undefined
-            ? []
-            : [
-                "  async isMember(user, org) {",
-                usingMikro
-                  ? `    return ((await db.fork().getConnection().execute(${JSON.stringify(reg.memberSql.replace(/\{(user|org)\}/g, "?"))}, [user, org])) as unknown[]).length > 0;`
-                  : `    return ((await db.execute(${T.sql}\`${reg.memberSql.replace(/\{(user|org)\}/g, "${$1}")}\`)) as unknown as { rows: unknown[] }).rows.length > 0;`,
-                "  },",
-              ]),
-          "});",
-          ...accessRecorderRegistration,
-          "",
-        ].join("\n");
-      })();
+    : [
+        "",
+        "// The tenant gate asks the tenancy registry whether the caller can read the",
+        "// requested tenant's row.",
+        `${middleware("registerOrgRegistry")}({`,
+        usingMikro
+          ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
+          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
+        ...(admission.membership
+          ? [
+              `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
+            ]
+          : []),
+        "});",
+        ...(admission.recorded
+          ? [
+              "",
+              "// A switch to a tenant other than the home tenant writes the access record.",
+              `${middleware("registerAccessRecorder")}({`,
+              `  record: (actor, org, reason) => ${orgsStore("openOrgs")}(db, ${T.systemScope}("access record")).recordEntry(actor, org, reason),`,
+              "});",
+            ]
+          : []),
+        "",
+      ].join("\n");
   // Every dispatcher boot builds folds the projections on the way through, as
   // `createApp`'s default chain does: an event reaching the in-process
   // dispatcher by the relay, a broker consumer or the scheduler folds too.
@@ -3556,6 +3869,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     const folded = folding(base, "db", options);
     return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
   };
+  // Every path an event is delivered on drops a closed tenant's events.
+  const guarded = (dispatcher: string, handle?: string): string =>
+    cfg.dropsClosedOrgs
+      ? `${T.dropClosedOrgs}(${dispatcher}${handle === undefined ? "" : `, ${handle}`})`
+      : dispatcher;
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
@@ -3575,10 +3893,10 @@ const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+      }${raisedDecl}${readsInProcessEvents ? `const inProcessEvents = ${guarded(sharedExpr())};\n` : ""}${
         consumerTwin
           ? `// The broker consumer's instance: a failing fold fails the delivery.
-const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+const consumedEvents = ${guarded(sharedExpr(", { propagateFailures: true }"))};
 `
           : ""
       }${
@@ -3590,11 +3908,11 @@ const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
                 ? "The\n// instance above keeps throwing: the relay / consumers / scheduler retry on it."
                 : "The\n// relay's own chain keeps throwing, so the relay retries on it."
             }
-const requestEvents = ${
+const requestEvents = ${guarded(
               hasRealtime
                 ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
-                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
-            };
+                : folding(inProcessOpts("db", "isolateReactorFailures: true")),
+            )};
 `
           : ""
       }${
@@ -3610,7 +3928,13 @@ const inProcessBroker = opts.infra === "in-process" ? ${T.createInProcessTranspo
 const channelTransports = ${T.createChannelTransports}(
   opts.channelTransport ?? (inProcessBroker && (() => inProcessBroker)),
 );
-`
+${
+  backplane
+    ? // Before the port opens: a notice published ahead of the subscription
+      // would not come back to this replica.
+      `await ${ref(tsNamed(NODE_MODULES.realtime, "connectNoticeBackplane"))}(channelTransports.get(${JSON.stringify(backplane.csName)})!, ${JSON.stringify(backplane.subject)});\n`
+    : ""
+}`
           : ""
       }const app = ${
         hasChannels
@@ -3640,8 +3964,10 @@ ${
 // local chain.
 const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
           usingMikro
-            ? `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`
-            : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
+            ? guarded(
+                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
+              )
+            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
         });
 `
       : cfg.databases
@@ -3653,15 +3979,17 @@ const relayStops = ${T.DATABASES}.map(({ name }) =>
     usingMikro
       ? // The mikroorm relay dispatches after its pass commits, on the
         // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${inProcessChain(`${T.databaseHandle}(name)`)})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)})`
+        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
+      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
   },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
         : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+            usingMikro
+              ? "inProcessEvents"
+              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
           });\n`
     : ""
 }${
@@ -3685,6 +4013,8 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
+    sendResultPurge ? "stopSendResultPurge();" : null,
+    uploadCleanup ? "stopUploadCleanup();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -3722,12 +4052,27 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
       /^\n/,
       "",
     );
-  const purge = !inboxPurge
-    ? ""
-    : cfg.databases
-      ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
-      : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
+  // A platform table's purge runs on every database the deployable keeps it in.
+  const purges = lines(
+    ...(
+      [
+        [inboxPurge, "InboxPurge", "inboxPurges", T.startInboxPurge],
+        [sendResultPurge, "SendResultPurge", "sendResultPurges", T.startSendResultPurge],
+      ] as const
+    ).flatMap(([on, name, stops, start]) => {
+      if (!on) return [];
+      if (!cfg.databases) return [`const stop${name} = ${start}(db);`];
+      return [
+        `const ${stops} = ${T.DATABASES}.map(({ name }) => ${start}(${T.databaseHandle}(name)));`,
+        `const stop${name} = (): void => {`,
+        `  for (const stopPurge of ${stops}) stopPurge();`,
+        "};",
+      ];
+    }),
+  );
+  const purge = purges ? `${purges}\n` : "";
+  const cleanup = uploadCleanup ? `const stopUploadCleanup = ${T.startUploadCleanup}(db);\n` : "";
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${cleanup}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";
@@ -3816,7 +4161,7 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
         `if (!process.env.${env}) {`,
         `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
         "}",
-        `const pool${i + 1} = new pg.Pool({ connectionString: process.env.${env} });`,
+        `const pool${i + 1} = ${drizzlePool(env)};`,
         `pool${i + 1}.on("error", (err) => {`,
         "  baseLogger.warn({",
         '    event: "db_disconnected",',
@@ -3851,7 +4196,8 @@ import pg from "pg";
 import { serve } from "@hono/node-server";
 import * as schema from "${NODE_MODULES.hostSchema}";
 import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { baseLogger } from "${obsModule("log")}";
+${migImport}import { watchDatabase } from "${obsModule("database")}";
+import { baseLogger } from "${obsModule("log")}";
 import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`
@@ -3860,13 +4206,13 @@ import { shutdownTracing } from "${obsModule("tracing")}";`;
 ${importHeader}
 ${resourceImportBlock}
 ${connectionBlock}${extraConnections}
-
+${renderBootLock(usingMikro)}
 const port = Number(process.env.PORT ?? ${nativePort});
 baseLogger.info({ event: "server_starting", port, env: process.env.NODE_ENV ?? "development" });
 ${migCall}
 // Start-up sequence (boot.ts): seeds, verifier, dispatchers, channel
 // consumers, outbox relay, timers — resolved before the port opens.
-const { app, stop } = await bootApp(${bootArgs});
+const { app, stop } = await underBootLock(() => bootApp(${bootArgs}));
 const server = serve({ fetch: app.fetch, port });
 baseLogger.info({ event: "server_listening", port });
 
@@ -3910,6 +4256,19 @@ function renderDockerfileTs(copyMigrations: boolean): string {
   );
 }
 
+/** Fails the build at once when the registry's TLS certificate cannot be
+ *  verified, which is what a TLS-intercepting proxy with no CA in `certs/`
+ *  looks like.  npm retries that error like a network fault, so the retry flags
+ *  turn it into a silent wait of many minutes.  Any other outcome (an HTTP
+ *  status, a refused connection, a timeout) passes: npm rides those out.
+ *  `NODE_USE_ENV_PROXY` sends the probe through the proxy npm uses.
+ *  `docker/dockerfile.hbs` carries the same step (`test/system/npm-tls-check.test.ts`). */
+const NPM_TLS_CHECK_BLOCK = `# npm retries a TLS certificate error like a network fault, which looks like a
+# hang.  Check the registry's certificate first, so a build behind a
+# TLS-intercepting proxy fails at once and says what to do.
+RUN NODE_USE_ENV_PROXY=1 node -e "const url = process.argv[1]; setTimeout(() => process.exit(0), 20000); fetch(url).then(() => process.exit(0), (e) => { const code = String(e.cause?.code); if (!/CERT|ISSUER|SIGNATURE/.test(code)) process.exit(0); console.error('npm cannot verify the TLS certificate of ' + url + ' (' + code + '). Behind a TLS-intercepting proxy, copy its CA certificate (*.crt) into certs/ and build again.'); process.exit(1); })" "$(npm config get registry)"
+`;
+
 const DOCKERFILE_TS_TEMPLATE = `# syntax=docker/dockerfile:1
 # Auto-generated.
 
@@ -3922,7 +4281,7 @@ COPY certs/ /usr/local/share/ca-certificates/
 RUN cat /usr/local/share/ca-certificates/*.crt 2>/dev/null >> /etc/ssl/cert.pem || true
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem NPM_CONFIG_CAFILE=/etc/ssl/cert.pem
 COPY package.json ./
-# Use plain "npm install" rather than "npm ci": the generator emits no
+${NPM_TLS_CHECK_BLOCK}# Use plain "npm install" rather than "npm ci": the generator emits no
 # package-lock.json so npm ci exits with EUSAGE.  --no-audit --no-fund
 # keeps the build log clean and skips two registry round-trips.  The fetch-retry flags ride out a transient
 # ECONNRESET from the registry instead of failing the whole image build.
@@ -3973,14 +4332,9 @@ out
 `;
 
 /** Whether `ctx` serves a history read this deployable emits: a repository
- *  with the derived history read, over `audit_records` when auditing is on
- *  or over the built-in `audit_entries` store of a change-audited aggregate.
- *  The same condition the route builder gates each read on. */
-function servesHistoryModule(ctx: EnrichedBoundedContextIR, emitAudit: boolean): boolean {
-  return ctx.repositories.some((r) => {
-    if (r.historyFind === undefined) return false;
-    if (emitAudit) return true;
-    const agg = ctx.aggregates.find((a) => a.name === r.aggregateName);
-    return agg !== undefined && historySource(agg) === "audit-entries";
-  });
+ *  with the derived history read, over the built-in `audit_entries` store of a
+ *  change-audited aggregate.  The same condition the route builder gates each
+ *  read on. */
+function servesHistoryModule(ctx: EnrichedBoundedContextIR): boolean {
+  return ctx.repositories.some((r) => r.historyFind !== undefined);
 }

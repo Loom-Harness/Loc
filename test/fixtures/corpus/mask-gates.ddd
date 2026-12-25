@@ -1,7 +1,7 @@
 // A masked field's gate follows the value, not the place it is written in
 // (docs/auth.md → "Where a masked value flows"): a caller the mask refuses may
 // not change the field through an operation that hands the value on, and may
-// not find it out by asking a service about it.
+// not find it out by asking a service or another aggregate's rows about it.
 // The deployable platform is substituted per leg.
 system MaskGates {
   roles { agent staff }
@@ -9,22 +9,35 @@ system MaskGates {
 
   subdomain People {
     context Staff has handlers {
-      aggregate Emp {
+      aggregate Emp is optimisticallyConcurrent {
         name: string
         pay: int mask unless currentUser.role == agent
+        proposed: int = 0
         create(name: string, pay: int) { name := name  pay := pay }
         private operation settle(to: int) { pay := to }
         operation regrade(to: int) { settle(to) }
         operation reset() { settle(0) }
+        private operation accept() { pay := proposed  proposed := 0 }
+        operation propose(to: int) { proposed := to  accept() }
       }
+      aggregate Desk is optimisticallyConcurrent {
+        room: string
+        holder: Emp id
+        create(room: string, holder: Emp id) { room := room  holder := holder }
+      }
+      criterion Taken(over: int) of Desk = exists Emp as e where e.id == this.holder && e.pay > over
       criterion Paid(over: int) of Emp = this.pay > over
       domainService Payroll {
         operation anyOver(over: int): bool { return Emp.find(Paid(over)) != null }
       }
       queryHandler AnyOver(over: int): bool { return Payroll.anyOver(over) }
+      queryHandler DesksOver(over: int): Desk[] {
+        let desks = Desk.all(Taken(over))
+        return desks
+      }
       workflow Adjust {
         create(emp: Emp id, to: int) {
-          send RegradeEmpCommand { id: emp, to: to }
+          send RegradeEmp { id: emp, to: to }
         }
       }
     }
@@ -32,6 +45,7 @@ system MaskGates {
 
   api PeopleApi has routes(of: People) {
     route GET "/any-over" -> Staff.AnyOver
+    route GET "/desks-over" -> Staff.DesksOver
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }
@@ -46,31 +60,41 @@ system MaskGates {
 
   test e2e "a caller the mask refuses neither changes the field nor learns it" against d {
     as { id: "a", role: "agent" }
-    let e = api.emps.create({ name: "Ada", pay: 100 })
-    api.emps.regrade(e, { to: 200 })
-    expect(api.emps.getById(e).pay).toBe(200)
-    expect(api.staff.anyOver(150)).toBe(true)
+    let e = PeopleApi.createEmp(name: "Ada", pay: 100)
+    PeopleApi.regradeEmp(id: e.id, to: 200)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(200)
+    expect(PeopleApi.anyOver(over: 150)).toBe(true)
+    let desk = PeopleApi.createDesk(room: "A1", holder: e.id)
+    expect(PeopleApi.desksOver(over: 150).first().room).toBe("A1")
 
     as { id: "s", role: "staff" }
-    expect(api.emps.regrade(e, { to: 1 })).toThrow(403)
-    expect(api.adjust.run({ emp: e.id, to: 1 })).toThrow(403)
-    expect(api.staff.anyOver(150)).toThrow(403)
-    expect(api.staff.anyOver(900)).toThrow(403)
-    expect(api.emps.all().items.first().pay).toBeNull()
+    expect(PeopleApi.regradeEmp(id: e.id, to: 1)).toThrow(403)
+    expect(PeopleApi.proposeEmp(id: e.id, to: 1)).toThrow(403)
+    expect(PeopleApi.startAdjust(emp: e.id, to: 1)).toThrow(403)
+    expect(PeopleApi.anyOver(over: 150)).toThrow(403)
+    expect(PeopleApi.anyOver(over: 900)).toThrow(403)
+    expect(PeopleApi.desksOver(over: 150)).toThrow(403)
+    expect(PeopleApi.listDesks().total).toBe(1)
+    expect(PeopleApi.getDeskById(id: desk.id).room).toBe("A1")
+    expect(PeopleApi.listEmps().items.first().pay).toBeNull()
 
     as { id: "a", role: "agent" }
-    expect(api.emps.getById(e).pay).toBe(200)
-    api.adjust.run({ emp: e.id, to: 300 })
-    expect(api.emps.getById(e).pay).toBe(300)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(200)
+    PeopleApi.startAdjust(emp: e.id, to: 300)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(300)
+
+    PeopleApi.proposeEmp(id: e.id, to: 400)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(400)
 
     // A constant is the author's write, not the caller's.
     as { id: "s", role: "staff" }
-    api.emps.reset(e)
+    PeopleApi.resetEmp(id: e.id)
     as { id: "a", role: "agent" }
-    expect(api.emps.getById(e).pay).toBe(0)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(0)
   }
 }
 
 language Domain {
   term Emp { plural: Emps }
+  term Desk { plural: Desks }
 }

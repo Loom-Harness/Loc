@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -15,11 +16,11 @@ import { generateSystemFiles } from "../_helpers/index.js";
 // ---------------------------------------------------------------------------
 
 function sysFor(framework: string, design: string): string {
-  return `
+  return bindUiApis(`
 system MoneyState {
   subdomain Shop {
     context Cart has handlers {
-      aggregate Item { name: string  derived display: string = name }
+      aggregate Item is optimisticallyConcurrent { name: string  derived display: string = name }
     }
   }
   api ShopApi has routes(of: Shop)
@@ -27,11 +28,10 @@ system MoneyState {
   resource cartState { for: Cart, kind: state, use: primary }
   ui Web {
     framework: ${framework}
-    api Cart: ShopApi
     page Home {
       route: "/"
       state { total: money }
-      body: Stack { Heading { "Total" }, Text { total } }
+      body: Stack { Heading { "Total" }, Money { total } }
     }
   }
   deployable api {
@@ -44,12 +44,12 @@ system MoneyState {
   deployable web {
     platform: web
     targets: api
-    ui: Web { Cart: api }
+    ui: Web
     design: ${design}
     port: 3001
   }
 }
-`;
+`);
 }
 
 describe("money page-state pulls in decimal.js (import + dep)", () => {

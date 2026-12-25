@@ -40,17 +40,19 @@ describe("typescript generator — single-result read hydrates in place", () => 
 
     const warehouses = method(files.get("inventory/warehouse.repository.ts")!, "findByCode");
     // The redundant re-fetch is gone.
-    expect(warehouses).not.toContain("await this.findById(rootRows[0]!.id");
+    expect(warehouses).not.toContain("await this.findById(");
     // The row in hand is hydrated directly, and its containment is bulk-loaded
     // off the same rows (mirroring the array branch).
-    expect(warehouses).toContain("const rootIds = rootRows.map((r) => r.id);");
-    expect(warehouses).toMatch(/const result = Warehouse\._rehydrate\(\{[\s\S]*rootRows\[0\]!/);
+    expect(warehouses).toContain("const warehouseIds = warehouseRows.map((row) => row.id);");
+    expect(warehouses).toMatch(
+      /const result = storedRow\(Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
+    );
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 
-    // A child-less aggregate becomes a single query (no rootIds / bulk-load).
+    // A child-less aggregate becomes a single query (no `skuIds` / bulk-load).
     const skus = method(files.get("inventory/sku.repository.ts")!, "findByName");
-    expect(skus).not.toContain("await this.findById(rootRows[0]!.id");
-    expect(skus).toMatch(/const result = Sku\._rehydrate\(\{[\s\S]*rootRows\[0\]!/);
-    expect(skus).not.toContain("const rootIds");
+    expect(skus).not.toContain("await this.findById(");
+    expect(skus).toMatch(/const result = storedRow\(Sku\._rehydrate\(\{[\s\S]*skuRows\[0\]!/);
+    expect(skus).not.toContain("const skuIds");
   });
 });

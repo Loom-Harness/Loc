@@ -99,12 +99,15 @@ export async function runSuite(args: SuiteArgs): Promise<SuiteReport> {
   };
   if (args.resetToken) env[RUNTIME_ENV.testResetToken] = args.resetToken;
   const tail: string[] = [];
+  // The suite covers the whole system; only the blocks run against the judged
+  // server have a server to answer them (`renderE2EFile` names each block's).
+  const against = ` against ${serviceSlug(args.deployable.name)}`;
   const code = await new Promise<number>((resolve) => {
-    const child = spawn("npx", ["vitest", "run", "--reporter=json", `--outputFile=${out}`], {
-      cwd: dir,
-      env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(
+      "npx",
+      ["vitest", "run", "-t", `${against}$`, "--reporter=json", `--outputFile=${out}`],
+      { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"] },
+    );
     const keep = (b: Buffer) => {
       tail.push(...b.toString().split("\n"));
       tail.splice(0, Math.max(0, tail.length - 20));
@@ -114,10 +117,10 @@ export async function runSuite(args: SuiteArgs): Promise<SuiteReport> {
     child.on("error", () => resolve(-1));
     child.on("exit", (c) => resolve(c ?? -1));
   });
-  let tests: SuiteTest[] = [];
+  let ran: SuiteTest[] = [];
   try {
     const json = JSON.parse(fs.readFileSync(out, "utf8")) as VitestJson;
-    tests = (json.testResults ?? []).flatMap(
+    ran = (json.testResults ?? []).flatMap(
       (f) =>
         (f.assertionResults ?? []).map((a) => ({
           name: a.fullName ?? a.title ?? "(unnamed)",
@@ -131,9 +134,11 @@ export async function runSuite(args: SuiteArgs): Promise<SuiteReport> {
     // No results file: vitest never ran (missing install, bad config).
   }
   const error =
-    tests.length === 0
+    ran.length === 0
       ? `the suite produced no results (vitest exited ${code}; run \`npm install\` in ${dir}):\n${tail.join("\n")}`
       : undefined;
+  // vitest lists the blocks of the other deployables as skipped.
+  const tests = ran.filter((t) => t.name.endsWith(against));
   return { dir, principals: minted.principals, tests, ...(error ? { error } : {}) };
 }
 

@@ -2,12 +2,15 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
+import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
-import { contextReadsOrgContext, registryContextName } from "../../util/org-context.js";
+import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import {
   classifyTenantStance,
   hasTenantOwned,
@@ -34,7 +37,7 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 //     filters by a claim no tenancy names);
 //   - `loom.tenancy-registry-marked` — the registry carrying `tenantOwned`
 //     (written, or applied by a `has multitenancy` context): each registry
-//     row is an org, not tenant data.
+//     row is a tenant, not tenant data.
 // An aggregate that carries no `tenantOwned` under a tenancy is shared
 // data; it needs no marker.
 //
@@ -59,14 +62,14 @@ function whenKey(when: ExprIR | undefined): string {
  *   - `loom.policy-unknown-aggregate` — the target names no aggregate in the
  *     policy's own context (the read ladder scopes a concrete tenant-owned
  *     aggregate; a bare name must resolve locally).
- *   - `loom.policy-target-not-tenant-owned` — the target exists but isn't
- *     `is tenantOwned`.  A read level only refines the tenant floor, which
- *     only tenant-owned aggregates carry (`crossTenant` / unscoped / the
- *     self-keyed registry have no `tenantId` to scope by).
+ *   - `loom.policy-target-not-tenant-owned` — a level rule on the registry,
+ *     whose rows are tenants and take the rung only, or a rung on a folded
+ *     projection with no tenant floor to open.  An aggregate with no tenant
+ *     takes level rules: its floor is every row.
  *   - `loom.policy-duplicate-target` — two rules select the same aggregate, so
  *     the effective level is ambiguous.
  */
-function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       const rules = ctx.policyReadLevels ?? [];
@@ -124,7 +127,7 @@ function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void 
           });
           continue;
         }
-        if (!hasTenantOwned(agg) && !(rule.level === "crossTenant" && hasTenantRegistry(agg))) {
+        if (rule.level !== "crossTenant" && hasTenantRegistry(agg)) {
           diags.push({
             severity: "error",
             code: "loom.policy-target-not-tenant-owned",
@@ -145,9 +148,9 @@ function validatePolicyReadLevels(sys: SystemIR, diags: LoomDiagnostic[]): void 
 /** Validate `policy { allow write local on <Aggregate> }` rules.  Fail-closed
  *  with the shared target checks (`loom.policy-unknown-aggregate`,
  *  `loom.policy-target-not-tenant-owned`, `loom.policy-duplicate-target`): a
- *  write rule scopes a concrete tenant-owned aggregate, and a context may hold
- *  at most one write rule per aggregate. */
-function validatePolicyWriteLevels(sys: SystemIR, diags: LoomDiagnostic[]): void {
+ *  write level scopes any aggregate but the registry, and a context may hold at
+ *  most one write rule per aggregate. */
+function validatePolicyWriteLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       const rules = ctx.policyWriteLevels ?? [];
@@ -187,7 +190,7 @@ function validatePolicyWriteLevels(sys: SystemIR, diags: LoomDiagnostic[]): void
           });
           continue;
         }
-        if (!hasTenantOwned(agg) && !(rule.level === "crossTenant" && hasTenantRegistry(agg))) {
+        if (rule.level !== "crossTenant" && hasTenantRegistry(agg)) {
           diags.push({
             severity: "error",
             code: "loom.policy-target-not-tenant-owned",
@@ -221,7 +224,7 @@ function validatePolicyWriteLevels(sys: SystemIR, diags: LoomDiagnostic[]): void
  *  Unlike the allow ladder, deny is NOT gated on `tenantOwned` — it composes
  *  through `contextFilters` / `writeScopeFilter`, which every aggregate carries.
  */
-function validatePolicyDenies(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validatePolicyDenies(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
       const rules = ctx.policyDenies ?? [];
@@ -296,9 +299,9 @@ function validatePolicyDenies(sys: SystemIR, diags: LoomDiagnostic[]): void {
 
 /** Backend families that host the operating-scope switch gate — every
  *  domain-logic backend.  A frontend family never reaches here with a read:
- *  `organizationContext` on a `ui` is refused at the AST
- *  (`loom.org-context-surface#frontend`). */
-const ORG_CONTEXT_GATE_FAMILIES: ReadonlySet<string> = new Set([
+ *  `currentTenant` on a `ui` is refused at the AST
+ *  (`loom.tenant-context-surface#frontend`). */
+const CURRENT_TENANT_GATE_FAMILIES: ReadonlySet<string> = new Set([
   "node",
   "dotnet",
   "java",
@@ -306,8 +309,8 @@ const ORG_CONTEXT_GATE_FAMILIES: ReadonlySet<string> = new Set([
   "elixir",
 ]);
 
-/** `loom.org-context-gate-unmet` — the operating-scope accessor
- *  (`organizationContext.org`) lands ONLY together with its fail-closed switch
+/** `loom.tenant-context-gate-unmet` — the operating-scope accessor
+ *  (`currentTenant`) lands ONLY together with its fail-closed switch
  *  gate, so a model that reads it where the gate's preconditions are not
  *  derivable is refused by name:
  *
@@ -316,23 +319,23 @@ const ORG_CONTEXT_GATE_FAMILIES: ReadonlySet<string> = new Set([
  *     middleware, so a deployable without one would serve a read of a value
  *     nothing validated.
  *
- *  "Reads" is derived from the lowered expressions (`contextReadsOrgContext`),
+ *  "Reads" is derived from the lowered expressions (`contextReadsTenantContext`),
  *  the same walk every backend's auth emitter asks before emitting the gate. */
-function validateOrgContextGate(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateTenantContextGate(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const readers = sys.subdomains
     .flatMap((mod) => mod.contexts)
-    .filter((ctx) => contextReadsOrgContext(ctx));
+    .filter((ctx) => contextReadsTenantContext(ctx));
   if (readers.length === 0) return;
   for (const ctx of readers) {
     for (const dep of sys.deployables) {
       if (!dep.contextNames.includes(ctx.name)) continue;
       const family = platformFamily(dep.platform);
-      if (family === undefined || !ORG_CONTEXT_GATE_FAMILIES.has(family)) continue;
+      if (family === undefined || !CURRENT_TENANT_GATE_FAMILIES.has(family)) continue;
       if (dep.auth?.required && sys.user) continue;
       diags.push({
         severity: "error",
-        code: "loom.org-context-gate-unmet",
-        message: diagMessage("loom.org-context-gate-unmet#no-auth", {
+        code: "loom.tenant-context-gate-unmet",
+        message: diagMessage("loom.tenant-context-gate-unmet#no-auth", {
           ctx: ctx.name,
           dep: dep.name,
         }),
@@ -418,8 +421,8 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
   }
 }
 
-/** Org-less (`crossTenant`) aggregates and events hold no reference into
- *  tenant data: every org reads them (`orglessTenantRefs`). */
+/** Tenant-less (`crossTenant`) aggregates and events hold no reference into
+ *  tenant data: every tenant reads them (`orglessTenantRefs`). */
 function validateOrglessTenantRefs(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
@@ -430,8 +433,8 @@ function validateOrglessTenantRefs(sys: SystemIR, diags: LoomDiagnostic[]): void
             : ctx.events.find((e) => e.name === r.owner);
         diags.push({
           severity: "error",
-          code: "loom.tenancy-orgless-ref",
-          message: diagMessage("loom.tenancy-orgless-ref", {
+          code: "loom.tenancy-tenantless-ref",
+          message: diagMessage("loom.tenancy-tenantless-ref", {
             kind: r.ownerKind,
             owner: r.owner,
             field: r.field,
@@ -446,7 +449,7 @@ function validateOrglessTenantRefs(sys: SystemIR, diags: LoomDiagnostic[]): void
 }
 
 /** Whether a `policy { write <Registry> requires … }` gate counts as the gate
- *  a root-org create needs (A2; owner question Q3, recommended (b)): it runs
+ *  a root-tenant create needs (A2; owner question Q3, recommended (b)): it runs
  *  before every create of the registry, so it gates the root create too.
  *  `false` admits only a `requires` on the create itself. */
 const ROOT_CREATE_GATED_BY_WRITE_RULE = true;
@@ -490,22 +493,56 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
 
 /** The per-deployable `tenant:` source: a header or path source needs
  *  `auth: required`, a claim source names the system's tenancy claim, the
- *  clause needs a tenancy to name an org of, and an org named by header or
+ *  clause needs a tenancy to name a tenant of, and a tenant named by header or
  *  path resolves against the registry, so the deployable hosts it. */
 /** A backend deployable that hosts a tenant-stamped aggregate or the registry
- *  serves tenant data, so it must say how a request names its org. */
-function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
+ *  serves tenant data, so it must say how a request names its tenant.  One that
+ *  serves no api and no ui takes no request: its listeners get their tenant
+ *  from the event.  A frozen backend holds that tenant in the claim, so it
+ *  needs one the system's other deployables name. */
+function hostsTenantData(
+  sys: SystemIR,
+  d: SystemIR["deployables"][number],
+  /** Leave out the built-in rows (dead letters) every deployable may keep. */
+  declaredOnly = false,
+): boolean {
   if (!backendPlatformNames().includes(d.platform)) return false;
+  const takesRequests = d.serves.length > 0 || d.uiName !== undefined || d.hostedUiNames.length > 0;
+  if (!takesRequests && (sys.tenancy?.claimField || factsFor(d.platform)?.frozen === false))
+    return false;
   const hosted = new Set(d.contextNames);
   for (const sd of sys.subdomains)
     for (const ctx of sd.contexts) {
       if (!hosted.has(ctx.name)) continue;
       for (const agg of ctx.aggregates) {
+        if (declaredOnly && agg.builtin) continue;
         const stance = classifyTenantStance(agg, sys);
         if (stance === "tenantOwned" || stance === "registry") return true;
       }
     }
   return false;
+}
+
+/** A tenant id is looked up in the registry, and only in this deployable's own
+ *  database. */
+function refuseRemoteRegistry(
+  sys: SystemIR,
+  d: SystemIR["deployables"][number],
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  const home = registryContextName(sys);
+  if (!home || d.contextNames.includes(home)) return;
+  diags.push({
+    severity: "error",
+    code: "loom.tenancy-registry-remote-unsupported",
+    message: diagMessage("loom.tenancy-registry-remote-unsupported", {
+      deployable: d.name,
+      registry: sys.tenancy!.registryName,
+      context: home,
+    }),
+    source,
+  });
 }
 
 function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
@@ -515,6 +552,22 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const d of sys.deployables) {
     const t = d.tenant;
     const source = `${sys.name}/${d.name}`;
+    // Without the registry's rows a backend cannot see that a tenant was closed.
+    // A frozen backend refuses a closable registry altogether.
+    const unseenClosing =
+      backendPlatformNames().includes(d.platform) &&
+      factsFor(d.platform)?.frozen === false &&
+      servesUnseenClosing(sys, d.contextNames);
+    if (unseenClosing)
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-registry-remote-unsupported",
+        message: diagMessage("loom.tenancy-registry-remote-unsupported#closable", {
+          deployable: d.name,
+          registry: sys.tenancy!.registryName,
+        }),
+        source,
+      });
     if (!t) {
       if (sys.tenancy && hostsTenantData(sys, d)) {
         diags.push({
@@ -562,6 +615,9 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
           }),
           source,
         });
+      // Shared data beside a tenancy names no tenant, so nothing is looked up.
+      if (!unseenClosing && hostsTenantData(sys, d, true))
+        refuseRemoteRegistry(sys, d, source, diags);
       continue;
     }
     if (!d.auth?.required)
@@ -574,13 +630,15 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }),
         source,
       });
-    const regCtx = registryContextName(sys);
-    if (regCtx && !d.contextNames.includes(regCtx))
+    refuseRemoteRegistry(sys, d, source, diags);
+    // Asked only of a deployable hosting the registry: the rule above covers the rest.
+    if (admitsNobody(sys, d.contextNames, t))
       diags.push({
         severity: "error",
-        code: "loom.tenancy-registry-remote-unsupported",
-        message: diagMessage("loom.tenancy-registry-remote-unsupported", {
+        code: "loom.tenancy-nobody-enters",
+        message: diagMessage("loom.tenancy-nobody-enters", {
           deployable: d.name,
+          source: `${t.kind} "${t.name}"`,
           registry: sys.tenancy.registryName,
         }),
         source,
@@ -626,7 +684,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validateTenantSources(sys, diags);
   validateWorkflowHosts(sys, diags);
   validateRootCreateGated(sys, diags);
-  validateOrgContextGate(sys, diags);
+  validateTenantContextGate(sys, diags);
   validateRegistryConstructible(sys, diags);
   validatePolicyReadLevels(sys, diags);
   validatePolicyWriteLevels(sys, diags);
@@ -678,7 +736,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
     // registry's own comparison handles guid claims (same-typed against
     // the registry's guid id), so this only fires when a `tenantOwned` aggregate exists.
     // The proper fix — claim-typed capability fields — is future work; until
-    // then, string claims carry guid VALUES fine (the org id round-trips as
+    // then, string claims carry guid VALUES fine (the tenant id round-trips as
     // text), so the suggested fix costs nothing.
     const claimIsString = claimType?.kind === "primitive" && claimType.name === "string";
     if (claimType && !claimIsString) {
@@ -720,7 +778,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
           }
           continue;
         }
-        // The registry is self-keyed: each row is an org, so it is not tenant
+        // The registry is self-keyed: each row is a tenant, so it is not tenant
         // data (a registry in a `has multitenancy` context lands here too).
         if (classifyTenantStance(agg, sys) === "registry" && owned) {
           diags.push({
@@ -734,15 +792,28 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             origin: agg.origin,
           });
         }
+        // A registry read is scoped to the caller's own row.  An event-stream
+        // read applies no such scope, so every caller would read every tenant.
+        if (classifyTenantStance(agg, sys) === "registry" && aggregateIsEventSourced(agg)) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenancy-registry-event-sourced-unsupported",
+            message: diagMessage("loom.tenancy-registry-event-sourced-unsupported", {
+              name: agg.name,
+            }),
+            source: `${ctx.name}/${agg.name}`,
+            origin: agg.origin,
+          });
+        }
       }
     }
   }
 }
 
-/** `unique (…) ignoring tenantOwned` keeps a key global across orgs
+/** `unique (…) ignoring tenantOwned` keeps a key global across tenants
  *  (`uniqueKeyFields`); it means something only on a tenant-owned aggregate,
  *  and no other capability scopes a key. */
-function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateUniqueIgnoring(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       for (const agg of ctx.aggregates) {
@@ -787,7 +858,7 @@ function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
  *  the loop at step one: there is no way to bring the first tenant into
  *  existence through the generated surface, and nothing said so.
  *
- *  `docs/tenancy.md` promises exactly this bootstrap — *"`POST /organizations`
+ *  `docs/tenancy.md` promises exactly this bootstrap — *"`POST /tenants`
  *  works for any authenticated principal … closing the signup loop"* — and its
  *  own inline example omitted the `has crud` that makes the route exist,
  *  while the fixture the same doc cites as the end-to-end pin declares it

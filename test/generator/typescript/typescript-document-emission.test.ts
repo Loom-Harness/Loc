@@ -35,12 +35,12 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
 
   it("repository round-trips through toDoc/fromDoc + _rehydrate", () => {
     const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
-    expect(repo).toContain("const data = cartToDoc(aggregate);");
+    expect(repo).toContain("const data = cartToDoc(cart);");
     // Versioned root: fromDoc takes the authoritative `version` COLUMN, not the
     // stale blob copy — so `aggregate.version` is correct after a load and the
     // CAS save doesn't 409 on the next update.
     expect(repo).toContain("return cartFromDoc(row.data as CartDoc, row.rowVersion);");
-    expect(repo).toContain("function cartFromDoc(d: CartDoc, rowVersion: number): Cart {");
+    expect(repo).toContain("function cartFromDoc(d: CartDoc, rowVersion: number): StoredCart {");
     expect(repo).toContain("rowVersion: rowVersion");
     expect(repo).toContain("Cart._rehydrate({");
     expect(repo).toContain("items: (d.items ?? []).map((x) => cartItemFromDoc(x))");
@@ -51,16 +51,16 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // UPDATE conditions on the expected version and a lost race (0 rows) raises
     // ConcurrencyError — matching the relational repo, so `repo.save(agg,
     // expectedVersion)` from the versioned `update` route type-checks.
-    expect(repo).toContain("async save(aggregate: Cart, expectedVersion?: number)");
-    expect(repo).toContain("const expected = expectedVersion ?? aggregate.rowVersion;");
+    expect(repo).toContain("async save(row: Cart | ChangedCart, expectedVersion?: number)");
+    expect(repo).toContain("const expected = expectedVersion ?? cart.rowVersion;");
     expect(repo).toContain("rowVersion: expected + 1");
-    expect(repo).toContain('throw new ConcurrencyError("Cart", aggregate.id as string)');
+    expect(repo).toContain('throw new ConcurrencyError("Cart", cart.id as string)');
   });
 
   it("reads evaluate in-memory over rehydrated documents", () => {
     const repo = nodeFile(files, "db/repositories/cart-repository.ts")!;
     expect(repo).toContain(
-      "const all = rows.map((r) => cartFromDoc(r.data as CartDoc, r.rowVersion));",
+      "const all = rows.map((row) => cartFromDoc(row.data as CartDoc, row.rowVersion));",
     );
     // No Drizzle column predicate against the document table.
     expect(repo).not.toContain("schema.carts.customerId");
@@ -68,9 +68,9 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
 
   it("serializes as any other shape does (wire contract independent of saving shape)", () => {
     const wire = [...files].find(([p]) => p.endsWith("/cart.wire.ts"))![1];
-    expect(wire).toContain("export function cartWire(root: Cart)");
+    expect(wire).toContain("export function cartWire(cart: ReadOnlyCart)");
     expect(wire).toContain(
-      "total: { amount: root.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: root.total.currency as string }",
+      "total: { amount: cart.total.amount.toFixed(4, Decimal.ROUND_HALF_EVEN), currency: cart.total.currency }",
     );
   });
 
@@ -102,12 +102,12 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     // Save writes root columns + items jsonb, CAS-guarded on the expected
     // version (versioned is default-on) — a lost race raises ConcurrencyError,
     // so the crud `update` route's `repo.save(agg, expectedVersion)` type-checks.
-    expect(repo).toContain("async save(aggregate: Wishlist, expectedVersion?: number)");
-    expect(repo).toContain("items: aggregate.items.map((e) => wishItemToDoc(e))");
+    expect(repo).toContain("async save(row: Wishlist | ChangedWishlist, expectedVersion?: number)");
+    expect(repo).toContain("items: wishlist.items.map((e) => wishItemToDoc(e))");
     expect(repo).toContain(
-      ".where(and(eq(schema.wishlists.id, aggregate.id), eq(schema.wishlists.rowVersion, expected)))",
+      ".where(and(eq(schema.wishlists.id, wishlist.id), eq(schema.wishlists.rowVersion, expected)))",
     );
-    expect(repo).toContain('throw new ConcurrencyError("Wishlist", aggregate.id as string)');
+    expect(repo).toContain('throw new ConcurrencyError("Wishlist", wishlist.id as string)');
     expect(repo).not.toContain("FromDoc(row.data");
   });
 });
@@ -127,7 +127,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
     system ShopSystem {
       subdomain ShopDomain {
         context Shop has handlers {
-          aggregate Cart {
+          aggregate Cart is optimisticallyConcurrent {
             note: string
             contains coupon: Coupon?
             contains items: CartLine[]
@@ -213,7 +213,7 @@ describe("document save() applies the onCreate stamps", () => {
     expect(src).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     // The insert carries the stamped payload…
     expect(src).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: aggregate\._applyInsertStamps\(stampInsertThing\(data\)\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: thing\._applyInsertStamps\(stampInsertThing\(data, stampedBy\(this\.work\.caller\)\)\)/,
     );
   });
 
@@ -244,7 +244,7 @@ describe("document save() applies the onCreate stamps", () => {
     // passed on `data: data` — the byte-different form an unaudited
     // aggregate must not emit.
     expect(src).toContain(
-      "insert(schema.carts).values({ id: aggregate.id as string, data, rowVersion: 1 })",
+      "insert(schema.carts).values({ id: cart.id as string, data, rowVersion: 1 })",
     );
   });
 });

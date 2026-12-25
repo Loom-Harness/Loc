@@ -1,0 +1,6 @@
+{
+  "kind": "refusal",
+  "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
+  "reviewUntil": "2027-01-14",
+  "hash": "69b6951987bbc89c6055446312f684e15ac316564db28ec44a395498c387a9ee"
+}

@@ -1,5 +1,5 @@
 {
-  "title": "Effective permissions with membership \u2014 inside an org where the caller is a member, `currentUser.permissions` is the membership role's catalogue grants, and the token's permissions do not apply there",
+  "title": "Effective permissions with membership \u2014 inside a tenant where the caller is a member, `currentUser.permissions` is the membership role's catalogue grants, and the token's permissions do not apply there",
   "doc": "auth",
   "backends": [
     "node"
@@ -11,7 +11,15 @@
     "vanilla"
   ],
   "authzGate": {
-    "//": "The fixture's subject is which permissions a member holds, driven by its `test e2e` scenarios under principals with and without the granting role.  Both harness principals hold no membership in the seeded org, so every route refuses both alike: the tenant floor and the membership 403 are shared, not told apart.  The masked reads answer with a body, not a status.",
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
+    "//": "The fixture's subject is which permissions a member holds, driven by its `test e2e` scenarios under principals with and without the granting role.  Both harness principals hold no membership in the seeded tenant, so every route refuses both alike: the tenant floor and the membership 403 are shared, not told apart.  The masked reads answer with a body, not a status.",
     "create POST /api/member_erasures": "requestDataGate",
     "create POST /api/members": "sharedTenancyIdentity",
     "create POST /api/orders": "sharedTenancyIdentity",
@@ -21,6 +29,7 @@
     "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
@@ -67,13 +76,15 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:DELETE /api/orders/{id}": "destroy",
       "route:POST /api/members/{id}/change_role": "domainOp",
-      "route:POST /api/members/{id}/revoke": "domainOp"
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "typing": {
     "ir-differs": {
-      "n": 2,
-      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 4,
+      "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null ||` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write",
+      "issue": "#8478"
     },
     "unknown{no-rule}": {
       "n": 1,

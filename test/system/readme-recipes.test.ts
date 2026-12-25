@@ -15,6 +15,7 @@
 // fails the test, so a new recipe has to say what it depends on here.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -25,10 +26,10 @@ type Backend = (typeof BACKENDS)[number];
  *  a React frontend, so the frontend and Playwright recipes are checked too. */
 function model(platform: Backend): string {
   const ui = platform === "node";
-  return `
+  return bindUiApis(`
   system Ledger {
     subdomain Core {
-      context Accounting {
+      context Accounting has handlers {
         aggregate Entry has crud {
           memo: string
           amount: int
@@ -43,20 +44,21 @@ function model(platform: Backend): string {
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
     ${ui ? "ui WebApp has scaffold(subdomains: [Core]) { }" : ""}
+    api CoreApi has routes(of: Core)
     deployable api {
       platform: ${platformSource(platform)}, contexts: [Accounting],
-      dataSources: [accountingState], port: 3000, serves: none
+      dataSources: [accountingState], port: 3000, serves: CoreApi
     }
     ${ui ? "deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }" : ""}
     test e2e "an entry round-trips" against api {
-      let e = api.entries.create({ memo: "m", amount: 1 })
-      let g = api.entries.getById(e.id)
+      let e = CoreApi.createEntry(memo: "m", amount: 1)
+      let g = CoreApi.getEntryById(id: e.id)
       expect(g.memo).toBe("m")
     }
   }
 
 language Domain { term Entry { plural: Entries } }
-`;
+`);
 }
 
 /** Where each backend writes the unit tests emitted from `test` blocks,

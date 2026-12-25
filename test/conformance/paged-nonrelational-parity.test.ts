@@ -12,7 +12,7 @@ import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 // envelope.  The document and event-log repository IMPLEMENTATIONS, which
 // rehydrate the whole set and filter it in app, had no paged branch on .NET and
 // python and kept emitting the unpaged method: a route built for one contract
-// calling a repository built for the other (CS0535 + CS0029; a 5-argument call
+// calling a other (CS0535 + CS0029; a 5-argument call
 // into a 1-argument `async def`, then `.items` on a bare aggregate).  Nothing
 // diagnosed it — all five backends reported OK.
 //
@@ -61,7 +61,7 @@ interface Carrier {
   /** Where it is IMPLEMENTED — a different file on every backend. */
   readonly implementation: Record<string, string>;
   /** The caller's own spelling of the name, when it differs (elixir calls the
-   *  context module's `<find>_<aggregate>` delegate). */
+   *  context module's delegate, whose name holds the collection). */
   readonly callName?: Record<string, string>;
   /** Where the CALLER invokes it (route / handler / service / controller) —
    *  a THIRD emitter, and the one whose disagreement with the implementation IS
@@ -75,11 +75,11 @@ const CARRIERS: readonly Carrier[] = [
   {
     carrier: "shape: document",
     method: {
-      node: "findAllByInvoicesInRegion",
-      dotnet: "FindAllByInvoicesInRegion",
-      java: "findAllByInvoicesInRegion",
-      python: "find_all_by_invoices_in_region",
-      vanilla: "find_all_by_invoices_in_region",
+      node: "pageInRegion",
+      dotnet: "PageInRegionAsync",
+      java: "pageInRegion",
+      python: "page_in_region",
+      vanilla: "page_in_region",
     },
     declaration: {
       node: "ledger/repository-ports.ts",
@@ -88,7 +88,7 @@ const CARRIERS: readonly Carrier[] = [
       python: "app/domain/repository_ports.py",
       vanilla: "lib/d/ledger.ex",
     },
-    declarationMethod: { vanilla: "find_all_by_invoices_in_region_invoice" },
+    declarationMethod: { vanilla: "page_invoices_in_region" },
     implementation: {
       node: "ledger/invoice.repository.ts",
       dotnet: "Infrastructure/Repositories/InvoiceRepository.cs",
@@ -96,7 +96,7 @@ const CARRIERS: readonly Carrier[] = [
       python: "app/db/repositories/invoice_repository.py",
       vanilla: "lib/d/ledger/invoice_repository.ex",
     },
-    callName: { vanilla: "find_all_by_invoices_in_region_invoice" },
+    callName: { vanilla: "page_invoices_in_region" },
     callSite: {
       node: "ledger-api/routes.ts",
       dotnet: "Application/Invoices/Queries/ListInvoicesInRegionHandler.cs",
@@ -108,11 +108,11 @@ const CARRIERS: readonly Carrier[] = [
   {
     carrier: "persistedAs: eventLog",
     method: {
-      node: "findAllByAccountsByOwner",
-      dotnet: "FindAllByAccountsByOwner",
-      java: "findAllByAccountsByOwner",
-      python: "find_all_by_accounts_by_owner",
-      vanilla: "find_all_by_accounts_by_owner",
+      node: "pageByOwner",
+      dotnet: "PageByOwnerAsync",
+      java: "pageByOwner",
+      python: "page_by_owner",
+      vanilla: "page_by_owner",
     },
     declaration: {
       node: "ledger/repository-ports.ts",
@@ -121,7 +121,7 @@ const CARRIERS: readonly Carrier[] = [
       python: "app/domain/repository_ports.py",
       vanilla: "lib/d/ledger.ex",
     },
-    declarationMethod: { vanilla: "find_all_by_accounts_by_owner_account" },
+    declarationMethod: { vanilla: "page_accounts_by_owner" },
     implementation: {
       node: "ledger/account.repository.ts",
       dotnet: "Infrastructure/Repositories/AccountRepository.cs",
@@ -129,7 +129,7 @@ const CARRIERS: readonly Carrier[] = [
       python: "app/db/repositories/account_repository.py",
       vanilla: "lib/d/ledger/account_repository.ex",
     },
-    callName: { vanilla: "find_all_by_accounts_by_owner_account" },
+    callName: { vanilla: "page_accounts_by_owner" },
     callSite: {
       node: "ledger-api/routes.ts",
       dotnet: "Application/Accounts/Queries/ListAccountsByOwnerHandler.cs",

@@ -63,7 +63,7 @@ const relationalSystem = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Customer {
+        aggregate Customer is optimisticallyConcurrent {
           email: string
           name: string
         }
@@ -95,16 +95,16 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
 
     // The append is wrapped so a duplicate (stream_type, stream_id, version) →
     // ConcurrencyError.
-    expect(repo).toContain("await this.db.insert(schema.accountsEvents).values(rows);");
+    expect(repo).toContain("await tx.insert(schema.accountsEvents).values(rows);");
     // drizzle wraps the driver error, so the SQLSTATE is read directly OR off
     // `.cause` (a bare `.code` never matched → the lost append was a 500).
     expect(repo).toContain(
       '((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505"',
     );
     // Expected-version append (M-T6.98).
-    expect(repo).toContain("let version = aggregate._streamVersion;");
-    expect(repo).toContain("aggregate._streamVersion = version;");
-    expect(repo).toContain('throw new ConcurrencyError("Account", aggregate.id as string);');
+    expect(repo).toContain("let version = account._streamVersion;");
+    expect(repo).toContain("account._streamVersion = version;");
+    expect(repo).toContain('throw new ConcurrencyError("Account", account.id as string);');
     // ConcurrencyError is imported from the domain errors module.
     expect(repo).toContain(
       'import {\n  AggregateNotFoundError,\n  ConcurrencyError,\n} from "../kernel/errors";',
@@ -126,7 +126,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
     expect(errors).toContain("export class ConcurrencyError extends Error {");
   });
 
-  it("a plain relational sibling is versioned by default and carries the 409 arm — default-on (M-T3.4)", async () => {
+  it("an `optimisticallyConcurrent` relational sibling carries the 409 arm", async () => {
     const files = await generateSystemFiles(relationalSystem);
     const repo = fileEndingWith(files, "/customer.repository.ts");
     const routes = fileEndingWith(files, "customer.routes.ts");

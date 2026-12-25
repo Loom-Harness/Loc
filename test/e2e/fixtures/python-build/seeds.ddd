@@ -14,7 +14,7 @@ system SeedSys {
         invariant amount >= 0
       }
 
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         sku: string
         tier: Tier
         price: Price
@@ -31,9 +31,9 @@ system SeedSys {
         Product { sku: "DEMO-2", tier: Pro, price: Price { amount: 19.99, currency: "EUR" }, stock: 5 }
       }
 
-      aggregate Supplier { name: string }
+      aggregate Supplier is optimisticallyConcurrent { name: string }
 
-      aggregate Listing {
+      aggregate Listing is optimisticallyConcurrent {
         supplierId: Supplier id
         sku: string
       }

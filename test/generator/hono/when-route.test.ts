@@ -51,7 +51,7 @@ describe("hono routes — when canCommand gate", () => {
     expect(api).toContain('path: "/orders/{id}/can_cancel"');
     expect(api).toContain("schema: z.object({ allowed: z.boolean() })");
     expect(dispatch).toContain(
-      "return ({ allowed: ((o.status !== OrderStatus.Shipped && o.status !== OrderStatus.Cancelled)) }) as { allowed: boolean };",
+      "Wire({ allowed: ((order.status !== OrderStatus.Shipped && order.status !== OrderStatus.Cancelled)) });",
     );
   });
 

@@ -15,8 +15,8 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a duplicate aggregate name within a context (loom.duplicate-context-type)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { total: money  code: string }
-        aggregate Order { name: string }
+        aggregate Order is optimisticallyConcurrent { total: money  code: string }
+        aggregate Order is optimisticallyConcurrent { name: string }
       } } }
     `);
     expect(
@@ -28,7 +28,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a value-object / event / enum sharing a name with an aggregate in one context", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Thing { a: int }
+        aggregate Thing is optimisticallyConcurrent { a: int }
         valueObject Thing { b: int }
         event Thing { c: int }
         enum Thing { X }
@@ -42,7 +42,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a duplicate property name within an aggregate (loom.duplicate-field)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { total: money  total: string }
+        aggregate Order is optimisticallyConcurrent { total: money  total: string }
       } } }
     `);
     expect(
@@ -54,7 +54,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a containment colliding with a property (shared field namespace)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           lines: int
           entity Line { a: int }
           contains lines: Line[]
@@ -94,7 +94,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a duplicate operation parameter (loom.duplicate-parameter)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { total: money  operation foo(x: int, x: string) { } }
+        aggregate Order is optimisticallyConcurrent { total: money  operation foo(x: int, x: string) { } }
       } } }
     `);
     expect(
@@ -106,7 +106,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a duplicate function parameter", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { total: money  function f(y: int, y: int): int = 0 }
+        aggregate Order is optimisticallyConcurrent { total: money  function f(y: int, y: int): int = 0 }
       } } }
     `);
     expect(
@@ -118,7 +118,7 @@ describe("validator: duplicate names — negatives", () => {
   it("flags a duplicate create parameter", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { total: money  create(z: int, z: int) { } }
+        aggregate Order is optimisticallyConcurrent { total: money  create(z: int, z: int) { } }
       } } }
     `);
     expect(
@@ -148,7 +148,7 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
   it("flags two commandHandlers sharing a name in one context", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
         commandHandler Place(code: string) { }
         commandHandler Place(code: string) { }
       } } }
@@ -162,7 +162,7 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
   it("flags a commandHandler and queryHandler sharing a name", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
         commandHandler Foo(code: string) { }
         queryHandler Foo(code: string): Order { }
       } } }
@@ -173,10 +173,24 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     ).toBe(true);
   });
 
-  it("flags a duplicate commandHandler / queryHandler parameter (loom.duplicate-parameter)", async () => {
+  it.each([
+    ["workflow W { create(a: Order id, a: string) { } }", "create"],
+    ["criterion Named(a: string, a: string) of Order = code == a", "criterion 'Named'"],
+    ["domainService Calc { operation sum(a: int, a: int): int { return a } }", "operation 'sum'"],
+  ])("flags a duplicate parameter in `%s`", async (member, owner) => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order { code: string }
+        ${member}
+      } } }
+    `);
+    expect(errors.join("\n")).toContain(`Duplicate parameter 'a' in ${owner}.`);
+  });
+
+  it("flags a duplicate commandHandler / queryHandler parameter (loom.duplicate-parameter)", async () => {
+    const { errors } = await parse(`
+      system S { subdomain M { context C {
+        aggregate Order is optimisticallyConcurrent { code: string }
         commandHandler Foo(x: int, x: int) { }
         queryHandler Bar(y: int, y: int): Order { }
       } } }
@@ -196,7 +210,7 @@ describe("validator: duplicate names — positives", () => {
   it("allows a commandHandler and queryHandler with distinct names", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order { code: string }
+        aggregate Order is optimisticallyConcurrent { code: string }
         commandHandler Place(code: string) { }
         queryHandler Get(code: string): Order { }
       } } }
@@ -210,8 +224,8 @@ describe("validator: duplicate names — positives", () => {
   it("allows the same aggregate name in different contexts", async () => {
     const { errors } = await parse(`
       system S { subdomain M {
-        context C1 { aggregate Order { total: money } }
-        context C2 { aggregate Order { name: string } }
+        context C1 { aggregate Order is optimisticallyConcurrent { total: money } }
+        context C2 { aggregate Order is optimisticallyConcurrent { name: string } }
       } }
     `);
     expect(
@@ -224,7 +238,7 @@ describe("validator: duplicate names — positives", () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
         enum Color { Red, Green, Blue }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           total: money
           code: string
           derived label: string = code

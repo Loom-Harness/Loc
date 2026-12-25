@@ -17,7 +17,7 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 
 ```ddd
 context Accounts {
-  aggregate Account has crud {
+  aggregate Account is optimisticallyConcurrent, has crud {
     holder: string
     balance: Money
     operation withdraw(amount: Money) { balance := balance - amount }
@@ -48,7 +48,7 @@ export namespace FeeQuote {
 
 export namespace Registration {                   // reading: the repository port is a parameter
   export async function isHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {
-      return ((await accounts.runFindAllByAccountsByHolder(holder))[0] ?? null) === null;
+      return ((await accounts.findByHolder(holder))[0] ?? null) === null;
   }
 }
 ```
@@ -72,7 +72,7 @@ public sealed class Registration
 
     public async Task<bool> IsHolderFreeAsync(string holder, CancellationToken cancellationToken = default)
     {
-        return ((await _accounts.RunFindAllByAccountsByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var __first, ..] => __first, _ => null }) == null;
+        return ((await _accounts.FindByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var first, ..] => first, _ => null }) == null;
     }
 }
 ```
@@ -81,12 +81,12 @@ public sealed class Registration
 // <context>/domain/Registration.java — reading: a @Service bean, read-only transaction
 @Service
 public class Registration {
-    private final AccountRepository accountsRepository;
-    public Registration(AccountRepository accountsRepository) { this.accountsRepository = accountsRepository; }
+    private final AccountRepository accountRepository;
+    public Registration(AccountRepository accountRepository) { this.accountRepository = accountRepository; }
 
     @Transactional(readOnly = true)
     public boolean isHolderFree(String holder) {
-        return accountsRepository.runFindAllByAccountsByHolder(holder).stream().findFirst().orElse(null) == null;
+        return accountRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
     }
 }
 ```
@@ -97,7 +97,7 @@ public class Registration {
 from app.<context>.domain import AccountRepositoryPort
 
 async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:
-    return ((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(holder))) is None
+    return ((lambda rows: rows[0] if rows else None)(await accounts.find_accounts_by_holder(holder))) is None
 ```
 ```python
 # app/<context>/domain.py — pure: bare module functions, no class, no self
@@ -119,7 +119,7 @@ end
 @doc "Reading-tier domain service `Registration.isHolderFree` (ambient Repo — domain-services.md rev. 4)."
 @spec is_holder_free(String.t()) :: boolean()
 def is_holder_free(holder) do
-  is_nil((case run_find_all_by_accounts_by_holder_account(holder) do
+  is_nil((case find_accounts_by_holder(holder) do
     {:ok, [value | _]} -> value
     _ -> nil
   end))
@@ -169,7 +169,7 @@ await accounts.save(dst);
 | Calling an aggregate's `operation` (`src.withdraw(amount)`), whoever holds the row — a `function` or a derived read is allowed | `loom.domain-service-changes-aggregate` |
 | A **write** (`save`/`insert`/`update`/`delete`/`add`/`remove`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
-| A read of `currentUser` / `organizationContext` | `loom.domain-service-no-principal` |
+| A read of `currentUser` / `currentTenant` | `loom.domain-service-no-principal` |
 | Read an aggregate of **another context** — the reading tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
 | A read used as a member **receiver** (`Account.getBy(n: n).n`) — bind it first (`let x = …`) | `loom.domain-service-read-unsupported` |
 | A resource op (`files.put(…)`, `mail.send(…)`) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
@@ -177,11 +177,11 @@ await accounts.save(dst);
 
 Plus an **anemic-domain warning** (`loom.domain-service-single-aggregate`) when every operation takes exactly one aggregate parameter — that behaviour could be an `operation` on the aggregate instead. The cross-context gate is permanent by design: another context's data crosses at its public surface (a `resource { kind: api }` call or a projection over its published events, both from a workflow) — see [`../domain-services.md`](../domain-services.md) § "Cross-context data".
 
-A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md)); statement bodies only (no `= expr` shorthand), and no `private` / `extern` / `audited` / `when` modifiers.
+A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md)); statement bodies only (no `= expr` shorthand), and no `private` / `extern` / `when` modifiers.
 
 ## `seed` — declarative first-boot data
 
-`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded org by it (`in { org: acme }`), and a label no registry row carries is `loom.tenancy-test-org-unknown`.
+`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded tenant by it (`in { tenant: acme }`), and a label no registry row carries is `loom.tenancy-test-tenant-unknown`.
 
 ```ddd
 seed default {
@@ -225,10 +225,10 @@ private static async Task SeedDefault(
 private void seedDefault(Set<String> requested) {
     if (!datasetEnabled("default", requested)) return;
     if (alreadySeeded("default")) return;
-    widgetsRepository.save(Widget.create("Alpha", 1, Tier.Free));
-    widgetsRepository.save(Widget.create("Beta", 2, Tier.Pro));
+    widgetRepository.save(Widget.create("Alpha", 1, Tier.Free));
+    widgetRepository.save(Widget.create("Beta", 2, Tier.Pro));
     markSeeded("default");
-    CatalogLog.event("seed_applied", "info", "dataset", "default");
+    StructuredLog.event("seed_applied", "info", "dataset", "default");
 }
 ```
 == python
@@ -300,17 +300,17 @@ Repo.query!("INSERT INTO \"catalog\".\"gadgets\" (\"id\", \"widget_id\", \"label
 ```
 ::: end
 
-> The imperative (workflow-shaped) seed body and per-row natural-key upsert are later slices. Honest gap.
+> A seed block holds rows only: there is no imperative (workflow-shaped) seed body and no per-row natural-key upsert.
 
 ### What a seed row may not be
 
-Six crossings parsed clean and then produced a *different* wrong artefact on each backend (`F2-SEED-*`, [targets-completeness-2026-08-30](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/targets-completeness-2026-08-30.md), closed by #2700). Each is now one AST-tier rule all five backends inherit, raised before any emitter runs.
+Each of these is one AST-tier rule every backend inherits, raised before any emitter runs.
 
 | Crossing | Code | Why, and what to write instead |
 |---|---|---|
 | Two datasets in one context whose names collide once cased into a seeder function (`default` + `Default`, `demoSet` + `demo_set`) | `loom.seed-dataset-name-collision` | Each backend derives the function name by casing (`snake` on elixir/python, PascalCase on node/java/.NET) with no uniquifier, so the two datasets emitted one duplicated function — a compile error on three backends, a silently-dropped dataset on the other two. Rename one, or merge them into a single block (same-named blocks already merge). |
 | `raw` row on a `shape: document` aggregate | `loom.seed-raw-document-shape` | The table is `(id, data, version)` — there are no per-field columns for the INSERT to target, so first boot answers `42703`, and on elixir the supervision-tree seeder takes the application down with it. Use the **domain** path, which writes a document aggregate correctly everywhere. |
-| `raw` row on an aggregate `persistedAs: eventLog` | `loom.seed-raw-eventsourced` | Its truth is the append-only `<agg>_events` stream (stream_id, version, type, data, occurred_at), which has no per-field columns either. Use the **domain** path — see below, this is the one crossing that changed from a hard refusal to a supported path (**M-T6.52**). |
+| `raw` row on an aggregate `persistedAs: eventLog` | `loom.seed-raw-eventsourced` | Its truth is the append-only `<context>_events` stream (stream_type, stream_id, version, type, data, occurred_at), which has no per-field columns either. Use the **domain** path — see below. |
 | Domain-path row on an aggregate `persistedAs: eventLog` with **no** `create` action | `loom.seed-eventsourced-no-create` | Zero `create` actions is a legitimate event-sourced shape (constructed only out-of-band), but then there is no creation event for a seed row to append. Add a canonical `create(...)`, or drop the row. |
 | A field the aggregate does not declare (`Thing { nme: "a" }`) | `loom.seed-unknown-field` | Every seeder reads a row by the aggregate's own field names, so any other name is dropped. A row may name a field, a containment, an event-sourced `create`'s parameter, and on the `raw` path `id`. |
 | Row on an `abstract` inheritance base | `loom.seed-abstract-aggregate` | A base has no create factory and no repository, so every backend drops the row (elixir again keeping the marker). Seed a concrete subtype. |

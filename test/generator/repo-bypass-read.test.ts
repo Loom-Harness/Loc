@@ -49,7 +49,7 @@ describe("node", () => {
     const repo = file("node_api/catalog/product.repository.ts");
     const crit = block(
       repo,
-      "async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<Product | null>",
+      "async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<StoredProduct | null>",
       "\n  }\n",
     );
     expect(crit).toContain("where(productsInRegionCriterion(region))");
@@ -57,14 +57,12 @@ describe("node", () => {
     expect(crit).not.toContain("productScope()");
     const byId = block(
       repo,
-      "async findByIdIgnoringSoftDeletable(id: Ids.ProductId): Promise<Product | null>",
+      "async findByIdIgnoringSoftDeletable(id: Ids.ProductId): Promise<StoredProduct | null>",
       "\n  }\n",
     );
     expect(byId).toContain("where(eq(schema.products.id, id))");
     expect(byId).not.toContain("productScope()");
-    expect(block(repo, "async runFindAllByProductsInRegion(", "\n  }\n")).toContain(
-      "productScope()",
-    );
+    expect(block(repo, "async findInRegion(", "\n  }\n")).toContain("productScope()");
     const wf = file("node_api/host/workflows.ts");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringSoftDeletable(region)");
     expect(wf).toContain("await products.findFirstProductsInRegionIgnoringAll(region)");

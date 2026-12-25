@@ -12,10 +12,12 @@ import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
 import { isTenancyStampAssignment } from "../../enrich/stream-tenancy.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   EnrichedAggregateIR,
   ExprIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
 import { stampValueReadsAggregate } from "../../util/stamp-self-read.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -101,10 +103,11 @@ export function validateStampSupport(sys: SystemIR, diags: LoomDiagnostic[]): vo
         // The `tenantOwned` capability's own `tenantId` stamp is
         // not a lifecycle stamp on an event-sourced aggregate: it stamps the
         // stream's tenant METADATA when the stream is created (see
-        // `stream-tenancy.ts`).  Every other stamp would mutate folded state.
+        // `stream-tenancy.ts`).  Every other stamp would mutate folded state;
+        // one a capability brought is `loom.capability-event-sourced`'s.
         const lifecycleStamps = stamps
           .flatMap((r) => r.assignments)
-          .filter((a) => !isTenancyStampAssignment(enriched, a));
+          .filter((a) => !a.capability && !isTenancyStampAssignment(enriched, a));
         if (enriched.persistedAs === "eventLog" && lifecycleStamps.length > 0) {
           diags.push({
             severity: "error",
@@ -205,11 +208,11 @@ const GUARD_FAMILIES: readonly string[] = ["java", "dotnet", "node", "python", "
  *
  *  Shared by BOTH rules in this file.  The stamp arm used
  *  `exprUsesCurrentUser` (the resolved spelling only) and so had the same
- *  blind spot, in its worst case: `auditable` with no `user {}` block at all
+ *  blind spot, in its worst case: `timestamped` / `attributed` with no `user {}` block at all
  *  passed validation and emitted a Hono backend with 19 `tsc` errors (TS2304
  *  on an undefined `currentUser`, plus a phantom `Ids.UserId` that
  *  `domain/ids.ts` never exports), while the strictly BETTER model —
- *  `auditable` + `user {}` + no `auth: required` — was correctly rejected.
+ *  `timestamped` / `attributed` + `user {}` + no `auth: required` — was correctly rejected.
  *  Adding auth configuration turned a clean parse into an error.  One
  *  predicate for both arms is what keeps that from drifting apart again. */
 
@@ -223,7 +226,10 @@ function readsPrincipal(e: ExprIR | undefined): boolean {
   return found;
 }
 
-export function validateGuardPrincipalWithoutAuth(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateGuardPrincipalWithoutAuth(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   for (const dep of sys.deployables) {
@@ -293,7 +299,7 @@ export function validateGuardPrincipalWithoutAuth(sys: SystemIR, diags: LoomDiag
       ];
       for (const agg of maskOwners) {
         for (const f of agg.fields) {
-          if (!readsPrincipal(f.maskUnless)) continue;
+          if (!readsPrincipal(fieldMask(f))) continue;
           diags.push({
             severity: "error",
             message: diagMessage("loom.field-mask-principal-without-auth", {

@@ -13,7 +13,7 @@ const withMoneyFind = `
 system Shop {
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
       }
@@ -57,7 +57,7 @@ describe("Hono repository ports — a money read parameter imports Decimal", () 
   it("imports the decimal.js type when a port signature spells Decimal", async () => {
     const src = portsFile(await generateSystemFiles(withMoneyFind));
     expect(src).toContain(
-      "runFindAllByProductsByFloorPrice(whole: Decimal, page?: { offset?: number; limit?: number }): Promise<Product[]>;",
+      "findProductsByFloorPrice(whole: Decimal, page?: { offset?: number; limit?: number }): Promise<StoredProduct[]>;",
     );
     expect(src).toContain('import type Decimal from "decimal.js";');
   });
@@ -65,7 +65,7 @@ describe("Hono repository ports — a money read parameter imports Decimal", () 
   it("does not import it when no signature needs it", async () => {
     expect(withoutMoneyFind).not.toContain("money)");
     const src = portsFile(await generateSystemFiles(withoutMoneyFind));
-    expect(src).toContain("runFindAllByProductsByName(q: string");
+    expect(src).toContain("findProductsByName(q: string");
     expect(src).not.toMatch(/\bDecimal\b/);
   });
 });

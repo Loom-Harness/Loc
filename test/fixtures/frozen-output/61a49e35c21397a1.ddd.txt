@@ -2,7 +2,7 @@
 system FnDemo {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         status: string
 

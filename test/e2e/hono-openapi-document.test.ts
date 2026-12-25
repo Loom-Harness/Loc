@@ -53,6 +53,28 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
     expect(schemas.FileRef.type).toBe("object");
   }, 600_000);
 
+  it("serves a hand-written route's declared status, answer schema and optional defaults", async () => {
+    const { doc } = await extractHonoOpenApi(
+      readFileSync(
+        new URL("../fixtures/corpus/route-declared-answers.ddd", import.meta.url),
+        "utf8",
+      ).replace("__PLATFORM__", platformSource("node")),
+    );
+    type Op = {
+      parameters: { name: string; required?: boolean }[];
+      responses: Record<string, { content: Record<string, { schema: unknown }> }>;
+    };
+    const publish = doc.paths["/api/publish"].post as unknown as Op;
+    expect(Object.keys(publish.responses)).toContain("201");
+    expect(Object.keys(publish.responses)).not.toContain("200");
+    const quote = doc.paths["/api/quote"].get as unknown as Op;
+    expect(quote.parameters.filter((p) => p.required).map((p) => p.name)).toEqual([]);
+    expect(quote.responses["200"].content["application/json"].schema).toMatchObject({
+      type: "object",
+      required: ["total", "tones", "prices", "open"],
+    });
+  }, 600_000);
+
   it("is constructible with no verifier, no OIDC env, no database", async () => {
     await withHonoProject(OIDC_SYSTEM, (dir) => {
       const { doc } = readServedDocument(dir);
@@ -128,17 +150,17 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
       "utf8",
     ).replace("__PLATFORM__", platformSource("node"));
 
-    it("documents the x-org-context header, and its 403, on every operation the gate guards", async () => {
+    it("documents the x-tenant-context header, and its 403, on every operation the gate guards", async () => {
       const { doc } = await extractHonoOpenApi(ORG_SYSTEM);
       expect(doc.components.parameters).toMatchObject({
-        OrgContext: { name: "x-org-context", in: "header", required: false },
+        TenantContext: { name: "x-tenant-context", in: "header", required: false },
       });
       const ops = Object.entries(doc.paths).flatMap(([path, item]) =>
         Object.entries(item).map(([m, op]) => ({ id: `${m} ${path}`, op: op as Op })),
       );
       expect(ops.length).toBeGreaterThan(0);
       for (const { id, op } of ops) {
-        expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/OrgContext" });
+        expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/TenantContext" });
         expect(op.responses["403"], id).toBeDefined();
       }
       // The tenancy claim itself is never a parameter.
@@ -147,7 +169,7 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
 
     it("documents no operating-scope header on a system without the switch", async () => {
       const { doc } = await extractHonoOpenApi(OIDC_SYSTEM);
-      expect(JSON.stringify(doc)).not.toContain("x-org-context");
+      expect(JSON.stringify(doc)).not.toContain("x-tenant-context");
     }, 600_000);
   });
 });

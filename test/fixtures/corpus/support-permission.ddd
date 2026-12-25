@@ -1,0 +1,123 @@
+// The registry rung asked by permission: `allow on Org when
+// currentUser.permissions.contains(support)`.
+//
+// A caller has no role in a tenant they are no member of, so a support rule can
+// only ask what their token permits.  Sam belongs to no tenant and enters Acme
+// by the permission, with a reason; without it the same request is refused.
+// Cleo is a clerk of Acme whose token also carries the permission: inside Acme
+// her role's grants replace it, so she reads her own tenant's row only, and
+// entering Globex, where she is no member, the token counts again.
+//
+// The deployable platform is substituted per leg.
+system SupportPermission {
+  roles {
+    admin grants [membersManage, ordersArchive]
+    clerk grants [ordersRead]
+  }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Shop {
+    tenancy using Org { membership using Member(manage: membersManage) }
+    permissions { membersManage  ordersArchive  ordersRead  support }
+    sensitivity { pii }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+      policy {
+        allow on Org when currentUser.permissions.contains(support)
+        allow write on Org when currentUser.permissions.contains(support)
+        read AccessRecord requires currentUser.permissions.contains(support)
+        write Org requires currentUser.permissions.contains(support)
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Member is optimisticallyConcurrent { }
+      aggregate Order is optimisticallyConcurrent has crud {
+        title: string
+        archived: bool immutable = false
+
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
+          archived := true
+        }
+      }
+
+      command SweepSupport { order: Order id }
+      commandHandler SweepAsSupport(cmd: SweepSupport): int {
+        with currentUser = cause {
+          let o = Order.get(cmd.order)
+          o.archive()
+        }
+        return 1
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/sweep-as-support" send Sales.SweepSupport
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "the permission admits a caller who is no member, with a reason" against d {
+    as { id: "sam", tenantId: "none", permissions: ["shop.support", "shop.ordersArchive"] }
+    in { tenant: acme, reason: "ticket 42" }
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.getOrderById(id: o.id).title).toBe("Desk")
+    expect(ShopApi.listOrgs().total).toBe(2)
+    expect(ShopApi.sweepAsSupport(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
+    in { tenant: acme }
+    expect(ShopApi.listOrders()).toThrow(400)
+  }
+
+  test e2e "without the permission the same caller is refused" against d {
+    as { id: "pat", tenantId: "none", permissions: ["shop.ordersArchive"] }
+    in { tenant: acme, reason: "ticket 42" }
+    expect(ShopApi.listOrders()).toThrow(403)
+    expect(ShopApi.listOrgs()).toThrow(403)
+  }
+
+  test e2e "a member's grants replace the permission inside their tenant, not in another" against d {
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.support"] }
+    expect(ShopApi.listOrgs().total).toBe(1)
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2")).toThrow(404)
+    in { tenant: globex, reason: "ticket 43" }
+    expect(ShopApi.listOrgs().total).toBe(2)
+    expect(ShopApi.listOrders().total).toBe(0)
+  }
+
+  test e2e "the write rule reads the permission too" against d {
+    as { id: "sam", tenantId: "none", permissions: ["shop.support"] }
+    in { tenant: globex, reason: "ticket 44" }
+    ShopApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "Acme Ltd")
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000a1").name).toBe("Acme Ltd")
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.support"] }
+    expect(ShopApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "Mine")).toThrow(403)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

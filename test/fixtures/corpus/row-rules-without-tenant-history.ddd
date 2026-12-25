@@ -1,0 +1,48 @@
+// The change history of a row a level rule hides, on data with no tenant: a
+// caller who may read histories still reads only those of the rows they see
+// (`row-rules-without-tenant`).
+//
+// The deployable platform is substituted per leg.
+system RowRulesWithoutTenantHistory {
+  roles { buyer  agent  guest }
+  user { id: string  role: string }
+
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Order is changeAudited, attributed, optimisticallyConcurrent has crud { note: string }
+      policy {
+        read AuditEntry requires currentUser.role == buyer || currentUser.role == agent
+        allow own on Order when currentUser.role == buyer
+        allow local on Order when currentUser.role == agent
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a buyer reads the history of their own orders only" against d {
+    as { id: "ann", role: "buyer" }
+    let o = ShopApi.createOrder(note: "draft")
+    ShopApi.updateOrder(id: o.id, note: "final")
+    expect(ShopApi.getOrderHistory(id: o.id).items.length).toBe(2)
+    as { id: "bob", role: "buyer" }
+    expect(ShopApi.getOrderHistory(id: o.id)).toThrow(404)
+    as { id: "gus", role: "guest" }
+    expect(ShopApi.getOrderHistory(id: o.id)).toThrow(403)
+    as { id: "ada", role: "agent" }
+    expect(ShopApi.getOrderHistory(id: o.id).items.length).toBe(2)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

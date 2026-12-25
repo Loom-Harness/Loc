@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/tab-dynamic-caption.test.ts#e6d5417b20 :: ir-differs": {"n": 5, "why": "UI page-body builder calls (Tabs / Tab / Text) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+}

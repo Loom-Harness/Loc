@@ -35,7 +35,10 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
 } from "../types/loom-ir.js";
+import { lit } from "../types/loom-ir.js";
+import { isPrincipalIsSystem } from "../util/system-principal.js";
 import {
   deny,
   drop,
@@ -57,7 +60,7 @@ export const typeRule: Rule = union<TypeIR>("TypeIR", {
   id: { targetName: keep, unchecked: keep },
   enum: { name: keep },
   valueobject: { name: keep },
-  entity: { name: keep, declKind: keep },
+  entity: { name: keep, declKind: keep, createAnswer: keep },
   array: { element: lazy(() => typeRule) },
   optional: { inner: lazy(() => typeRule) },
   genericInstance: { ctor: keep, arg: lazy(() => typeRule) },
@@ -67,7 +70,10 @@ export const typeRule: Rule = union<TypeIR>("TypeIR", {
   action: { arg: lazy(() => typeRule) },
 });
 
-const expr: Rule = lazy(() => exprRule);
+/** A browser user is never the system principal, and the session carries no
+ *  such claim, so a gate's `currentUser.isSystem` ships as the `false` it is. */
+const expr: Rule = (value, at) =>
+  exprRule(value && isPrincipalIsSystem(value as ExprIR) ? lit("bool", "false") : value, at);
 const exprs = list(expr);
 const stmts: Rule = list(lazy(() => stmtRule));
 const named = list(
@@ -176,6 +182,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       verb: keep,
       responseType: typeRule,
       bare: keep,
+      startsWorkflow: keep,
       paged: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
@@ -193,7 +200,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   },
   lambda: { param: keep, body: expr, block: stmts, origin: drop },
   new: { partName: keep, fields: named, nested: keep, origin: drop },
-  object: { fields: named, origin: drop },
+  object: { fields: named, absent: drop, origin: drop },
   list: { elements: exprs, elementType: typeRule, origin: drop },
   "authz-filter": { deny: "a capability filter never ships to a frontend" },
   exists: { deny: DOMAIN_READ },
@@ -232,6 +239,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
         binding: keep,
         value: expr,
         isError: keep,
+        ok: keep,
       }),
     ),
     origin: drop,
@@ -302,6 +310,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
         binding: keep,
         body: stmts,
         isError: keep,
+        ok: keep,
       }),
     ),
     elseBody: stmts,
@@ -313,7 +322,11 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     variantTag: keep,
     variantShape: keep,
     armVariants: list(
-      record<ReturnVariantIR>("ReturnVariantIR", { variantTag: keep, variantShape: keep }),
+      record<ReturnVariantIR>("ReturnVariantIR", {
+        variantTag: keep,
+        variantShape: keep,
+        arms: keep,
+      }),
     ),
     origin: drop,
   },
@@ -344,6 +357,11 @@ const pageSpec: Spec<PageIR> = {
   }),
   origin: drop,
 };
+
+const refetchTarget = record<RefetchTargetIR>("RefetchTargetIR", {
+  aggregate: keep,
+  queryTag: keep,
+});
 
 const componentSpec: Spec<ComponentIR> = {
   name: keep,
@@ -379,9 +397,19 @@ export const uiRule = record<UiIR>("UiIR", {
       eventType: keep,
       bind: keep,
       toasts: exprs,
-      refetches: list(
-        record<RefetchTargetIR>("RefetchTargetIR", { aggregate: keep, queryTag: keep }),
-      ),
+      refetches: list(refetchTarget),
+    }),
+  ),
+  readModelListeners: list(
+    record<UiReadModelListenerIR>("UiReadModelListenerIR", {
+      contextName: keep,
+      source: keep,
+      sourceKind: keep,
+      bind: keep,
+      toasts: exprs,
+      refetches: list(refetchTarget),
+      readModels: keep,
+      workflows: keep,
     }),
   ),
   functions: list(

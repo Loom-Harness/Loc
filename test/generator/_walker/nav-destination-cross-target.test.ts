@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -39,7 +40,7 @@ const BODY = `Stack {
  *  `platform: web` bundle rendering the framework the ui names. */
 const spaSystem = (target: string): string => {
   const selfHosted = target === "feliz" || target === "flutter";
-  return `
+  return bindUiApis(`
   system Demo {
     subdomain S { context C has handlers { } }
     ui Web {
@@ -52,16 +53,16 @@ const spaSystem = (target: string): string => {
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: ${selfHosted ? target : "web"}${designClauseFor(target)}, targets: api, ui: Web, port: 3001 }
   }
-`;
+`);
 };
 
 // Phoenix SELF-HOSTS the ui (`targets:` is a validator error on a backend
 // deployable), so its system shape differs — same page bodies.
-const phoenixSystem = `
+const phoenixSystem = bindUiApis(`
   system Demo {
     subdomain S {
       context C has handlers {
-        aggregate Doc { name: string }
+        aggregate Doc is optimisticallyConcurrent { name: string }
       }
     }
     api DemoApi has routes(of: S)
@@ -76,7 +77,7 @@ const phoenixSystem = `
       ui: Web, port: 4000
     }
   }
-`;
+`);
 
 interface Target {
   readonly name: string;

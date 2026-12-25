@@ -29,7 +29,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     const ir = await buildLoomModel(`
       capability regionTree { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org is regionTree { name: string }
+        aggregate Org is regionTree, optimisticallyConcurrent { name: string }
       }}}
     `);
     expect(parentType(findAgg(ir, "Org"))).toEqual({
@@ -42,8 +42,8 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     const ir = await buildLoomModel(`
       capability regionTree { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org is regionTree { name: string }
-        aggregate Region is regionTree { label: string }
+        aggregate Org is regionTree, optimisticallyConcurrent { name: string }
+        aggregate Region is regionTree, optimisticallyConcurrent { label: string }
       }}}
     `);
     expect(
@@ -58,12 +58,12 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     const viaCapability = await buildLoomModel(`
       capability regionTree { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org is regionTree { name: string }
+        aggregate Org is regionTree, optimisticallyConcurrent { name: string }
       }}}
     `);
     const handWritten = await buildLoomModel(`
       system D { subdomain M { context C {
-        aggregate Org { name: string  parent: Org id? }
+        aggregate Org is optimisticallyConcurrent { name: string  parent: Org id? }
       }}}
     `);
     expect(parentType(findAgg(viaCapability, "Org"))).toEqual(
@@ -74,7 +74,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
   it("`Self id` outside a capability is an error", async () => {
     const { errors } = await parseString(`
       system D { subdomain M { context C {
-        aggregate X { parent: Self id }
+        aggregate X is optimisticallyConcurrent { parent: Self id }
       }}}
     `);
     expect(errors.join("\n")).toMatch(/`Self id` is only valid inside a `capability`/);
@@ -86,16 +86,19 @@ describe("capability membership (AggregateIR.capabilities)", () => {
     const ir = await buildLoomModel(`
       capability trashable { isDeleted: bool  filter !this.isDeleted }
       system D { subdomain M { context C {
-        aggregate Order is auditable, trashable { subject: string }
-        aggregate Doc is trashable { subject: string }
-        aggregate Plain { subject: string }
+        aggregate Order is timestamped, attributed, trashable, optimisticallyConcurrent { subject: string }
+        aggregate Doc is trashable, optimisticallyConcurrent { subject: string }
+        aggregate Plain is optimisticallyConcurrent { subject: string }
       }}}
     `);
-    // Versioning is default-on (M-T3.4): every aggregate also carries the
-    // auto-applied `versioned` capability, sorted into the membership list.
-    expect(findAgg(ir, "Order").capabilities).toEqual(["auditable", "trashable", "versioned"]);
-    expect(findAgg(ir, "Doc").capabilities).toEqual(["trashable", "versioned"]);
-    expect(findAgg(ir, "Plain").capabilities).toEqual(["versioned"]);
+    expect(findAgg(ir, "Order").capabilities).toEqual([
+      "attributed",
+      "optimisticallyConcurrent",
+      "timestamped",
+      "trashable",
+    ]);
+    expect(findAgg(ir, "Doc").capabilities).toEqual(["optimisticallyConcurrent", "trashable"]);
+    expect(findAgg(ir, "Plain").capabilities).toEqual(["optimisticallyConcurrent"]);
   });
 
   it("context-level `with <Cap>` records membership on every aggregate", async () => {
@@ -103,12 +106,12 @@ describe("capability membership (AggregateIR.capabilities)", () => {
       capability trashable { isDeleted: bool  filter !this.isDeleted }
       system D { subdomain M {
         context C is trashable {
-          aggregate Order { subject: string }
-          aggregate Invoice { total: int }
+          aggregate Order is optimisticallyConcurrent { subject: string }
+          aggregate Invoice is optimisticallyConcurrent { total: int }
         }
       }}
     `);
-    expect(findAgg(ir, "Order").capabilities).toEqual(["trashable", "versioned"]);
-    expect(findAgg(ir, "Invoice").capabilities).toEqual(["trashable", "versioned"]);
+    expect(findAgg(ir, "Order").capabilities).toEqual(["optimisticallyConcurrent", "trashable"]);
+    expect(findAgg(ir, "Invoice").capabilities).toEqual(["optimisticallyConcurrent", "trashable"]);
   });
 });

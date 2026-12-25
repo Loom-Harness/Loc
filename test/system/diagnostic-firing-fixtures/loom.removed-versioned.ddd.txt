@@ -1,0 +1,3 @@
+system S { subdomain M { context C {
+  aggregate Order is versioned { code: string }
+} } }

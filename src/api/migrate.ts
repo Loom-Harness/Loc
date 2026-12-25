@@ -66,6 +66,8 @@ export interface MigrationStatusReport {
   /** `migration` blocks the chain has fully applied, which the source may
    *  drop. */
   spentBlocks: string[];
+  /** Backup tables of earlier reshapes, still to be dropped once their rows are copied. */
+  reshapeBackups: string[];
   diagnostics: JsonDiagnostic[];
 }
 
@@ -156,6 +158,7 @@ function emptyStatus(diagnostics: JsonDiagnostic[]): MigrationStatusReport {
     unrecorded: false,
     destructive: false,
     spentBlocks: [],
+    reshapeBackups: [],
     diagnostics,
   };
 }
@@ -189,6 +192,7 @@ export function migrationStatusModels(
     unrecorded: status.modules.some((m) => m.unrecordedSteps > 0),
     destructive: status.modules.some((m) => m.destructive),
     spentBlocks: status.spentBlocks,
+    reshapeBackups: status.reshapeBackups,
     diagnostics: loom.systems.length === 0 ? [noSystem("warning")] : [],
   };
 }

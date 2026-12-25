@@ -21,7 +21,7 @@ system Shop {
         city: string
         zip: string
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: Status
         shipTo: Address
@@ -34,8 +34,8 @@ system Shop {
           qty: int
         }
       }
-      aggregate Customer { name: string }
-      aggregate Tag { label: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Tag is optimisticallyConcurrent { label: string }
       criterion OrdersByCode(code: string) of Order = this.code == code
       queryHandler ListByCode(code: string): Order paged {
         let r = Order.all(OrdersByCode(code))
@@ -88,7 +88,7 @@ describe("java generator — repository triple (S4)", () => {
     // VO sub-column navigates the embedded path.
     expect(jpa).toContain('@Query("select e from Order e where e.shipTo.city = :city")');
     expect(jpa).toContain(
-      'Page<Order> findAllByOrdersByCode(@Param("code") String code, Pageable pageable);',
+      'Page<Order> pageOrdersByCode(@Param("code") String code, Pageable pageable);',
     );
   });
 });
@@ -99,7 +99,7 @@ describe("java validator — single-containment gate (S4)", () => {
       system S {
         subdomain Core {
           context People has handlers {
-            aggregate Person {
+            aggregate Person is optimisticallyConcurrent {
               name: string
               contains profile: Profile
               entity Profile { bio: string }

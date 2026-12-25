@@ -5,7 +5,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // M-T6.74 N5 — node `toWire` guarded an optional value object / datetime /
 // money field TWICE: the `optional` arm wrapped `x == null ? null : …` and
 // then handed `optional: true` to the inner arm, which emitted the same guard
-// again — `(root.addr == null ? null : (root.addr == null ? null : { … }))`.
+// again — `(shop.addr == null ? null : (shop.addr == null ? null : { … }))`.
 
 const SRC = `
 system OptVo {
@@ -15,7 +15,7 @@ system OptVo {
         street: string
         zip: string
       }
-      aggregate Shop {
+      aggregate Shop is optimisticallyConcurrent {
         name: string
         addr: Addr?
         openedAt: datetime?
@@ -45,9 +45,9 @@ describe("node toWire — one null guard per optional field", () => {
     const files = await generateSystemFiles(SRC);
     const body = expectEmitted(files, "d/c/shop.wire.ts");
     expect(body).toContain(
-      "addr: (root.addr == null ? null : { street: root.addr.street, zip: root.addr.zip })",
+      "addr: (shop.addr == null ? null : { street: shop.addr.street, zip: shop.addr.zip })",
     );
-    expect(body.split("root.addr == null").length - 1).toBe(1);
-    expect(body.split("root.openedAt == null").length - 1).toBe(1);
+    expect(body.split("shop.addr == null").length - 1).toBe(1);
+    expect(body.split("shop.openedAt == null").length - 1).toBe(1);
   });
 });

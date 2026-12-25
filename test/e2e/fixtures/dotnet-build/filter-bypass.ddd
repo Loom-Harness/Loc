@@ -19,7 +19,7 @@ system PS {
   subdomain D {
     context Shop has handlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable {
+      aggregate Order is softDeletable, optimisticallyConcurrent {
         total: int
       }
       criterion OrdersRecent of Order = this.total > 0

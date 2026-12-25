@@ -1,11 +1,13 @@
 // A `File` column read through a query-time projection beside the aggregate's own
-// routes.  The column is JSONB on every persistence adapter.  Here the files
-// are absent: a caller may only name a file it uploaded or may read, and a
-// `test e2e` cannot upload one.
+// routes.  The column is JSONB on every persistence adapter.  The test
+// below reads absent files: a caller may only name a file it uploaded or may
+// read, and a `test e2e` cannot upload one.  The behavioural legs' stored-file
+// probe (`fileProbesOf`, test/behavioral/registers.mjs) uploads a file, stores
+// it here and reads it back.
 system FileRefs {
   subdomain Docs {
     context Attachments has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string
         doc: File?
         scan: File?
@@ -32,16 +34,16 @@ system FileRefs {
   }
 
   test e2e "an absent File reads back as null, also through a projection" against d {
-    let a = api.attachments.create({ title: "spec" })
-    let read = api.attachments.getById(a)
+    let a = DocsApi.createAttachment(title: "spec")
+    let read = DocsApi.getAttachmentById(id: a.id)
     expect(read.doc).toBe(null)
     expect(read.scan).toBe(null)
-    expect(api.attachmentFiles.list().first().title).toBe("spec")
-    expect(api.attachmentFiles.list().first().doc).toBe(null)
+    expect(DocsApi.listAttachmentFiles().items.first().title).toBe("spec")
+    expect(DocsApi.listAttachmentFiles().items.first().doc).toBe(null)
 
-    api.attachments.update(a, { title: "spec-v2" })
-    expect(api.attachments.all().items.first().title).toBe("spec-v2")
-    expect(api.attachmentFiles.list().first().doc).toBe(null)
+    DocsApi.updateAttachment(id: a.id, title: "spec-v2")
+    expect(DocsApi.listAttachments().items.first().title).toBe("spec-v2")
+    expect(DocsApi.listAttachmentFiles().items.first().doc).toBe(null)
   }
 }
 

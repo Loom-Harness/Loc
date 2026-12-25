@@ -20,6 +20,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR, StmtIR, StoreIR } from "../../src/ir/types/loom-ir.js";
 import { validateStores } from "../../src/ir/validate/checks/store-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -30,12 +31,13 @@ const hostOf = (frontend: string) => (selfHosted(frontend) ? frontend : "web");
 const frameworkClause = (frontend: string) =>
   selfHosted(frontend) ? "" : `framework: ${frontend}\n    `;
 
-const wrap = (ui: string, frontend = "react") => `
+const wrap = (ui: string, frontend = "react") =>
+  bindUiApis(`
 system Demo {
   subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    ${frameworkClause(frontend)}api C: A
+    ${frameworkClause(frontend)}
     ${ui}
   }
   storage primary { type: postgres }
@@ -50,10 +52,10 @@ system Demo {
   deployable web {
     platform: ${hostOf(frontend)}${designClauseFor(frontend)}
     targets: api
-    ui: Web { C: api }
+    ui: Web
     port: 3001
   }
-}`;
+}`);
 
 async function ir(ui: string, frontend = "react") {
   const { model, errors } = await parseString(wrap(ui, frontend));
@@ -261,10 +263,9 @@ describe("store — validation negatives", () => {
     // store on LiveView is clean.
     const liveview = `
 system Demo {
-  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     store Cart { state { count: int = 0 } action bump() { count += 1 } }
     page P { route: "/p" body: Heading { Cart.count, level: 1 } }
   }
@@ -276,7 +277,7 @@ system Demo {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
 }`;
@@ -306,12 +307,12 @@ system Demo {
     // action calling a DIFFERENT store's action has no handle to the sibling
     // struct — gated.  (A → A self-call is acyclic-rejected separately; B → C
     // here is acyclic, so only the cross-store gate fires.)
-    const mk = (body: string) => `
+    const mk = (body: string) =>
+      bindUiApis(`
 system Demo {
   subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     ${body}
   }
   storage primary { type: postgres }
@@ -322,10 +323,10 @@ system Demo {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
-}`;
+}`);
     const codesOf = async (body: string) => {
       const { model, errors } = await parseString(mk(body));
       if (errors.length) throw new Error(errors.join("\n"));
@@ -359,7 +360,8 @@ system Demo {
     // The Feliz MVU renderer now handles the v1 `match await` shape (a 0-arg
     // instance op, one aggregate SUCCESS arm + `else`, on a `:id` detail page) as
     // a trigger→result projection.  Only the shapes it does NOT render yet gate.
-    const asyncSystem = (frontend: string, route: string, arms: string, op = "reserve()") => `
+    const asyncSystem = (frontend: string, route: string, arms: string, op = "reserve()") =>
+      bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -374,12 +376,12 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    ${frameworkClause(frontend)}api C: A
+    ${frameworkClause(frontend)}
     page P${route.includes(":id") ? "(id: Order id)" : ""} {
       route: "${route}"
       state { draftName: string = "" }
       action reserveNow() {
-        match await C.Order.${op} {
+        match await A.Order.${op} {
 ${arms}
         }
       }
@@ -389,8 +391,8 @@ ${arms}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
+}`);
     const V1_ARMS =
       '          Order o => { draftName := o.customerId }\n          else    => { draftName := "unavailable" }';
     const codesOf = async (src: string): Promise<string[]> => {
@@ -430,7 +432,8 @@ ${arms}
     // a component effect would silently drop — it stays Feliz-gated.  React
     // renders it (no gate).  (The component has a `:id`-routed host, so the
     // universal route-id check is satisfied — this isolates the component gate.)
-    const compSys = (frontend: string) => `
+    const compSys = (frontend: string) =>
+      bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -443,11 +446,11 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    ${frameworkClause(frontend)}api C: A
+    ${frameworkClause(frontend)}
     component Confirmer(order: Order) {
       state { note: string = "" }
       action go() {
-        match await C.Order.reserve() {
+        match await A.Order.reserve() {
           Order o => { note := o.customerId }
           else    => { note := "x" }
         }
@@ -456,14 +459,14 @@ system Demo {
     }
     page Detail(id: Order id) {
       route: "/orders/:id"
-      body: Confirmer(order: C.Order.byId(id))
+      body: Confirmer(order: A.Order.byId(id))
     }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
+}`);
     expect(await codesOf(compSys("feliz"))).toContain(GATE);
     expect(await codesOf(compSys("react"))).not.toContain(GATE);
   });

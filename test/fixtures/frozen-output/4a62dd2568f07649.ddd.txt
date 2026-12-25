@@ -14,7 +14,7 @@
 system CanScaffold {
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket has crud(updateOnly: true) {
+      aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
         title: string
         owner: string immutable
         closed: bool managed = false
@@ -42,29 +42,6 @@ system CanScaffold {
     dataSources: [supportState]
     serves: DeskApi
     port: 4000
-  }
-
-  test e2e "a scaffolded permission query answers what the operation would" against d {
-    api.support.createTicket({ title: "Printer", owner: "ann" })
-    let t = api.tickets.all().items.first()
-    expect(api.support.canCloseTicket({ id: t.id }).allowed).toBe(true)
-
-    // No permission query for `reassign`: its gate reads `to`, so the submit
-    // answers for itself — 403 on the `requires`, 204 when it passes.
-    expect(api.support.reassignTicket({ id: t.id, to: "ann" })).toThrow(403)
-    api.support.reassignTicket({ id: t.id, to: "bob" })
-    expect(api.support.getTicketById({ id: t.id }).owner).toBe("bob")
-
-    api.support.closeTicket({ id: t.id, note: "replaced toner" })
-    expect(api.support.canCloseTicket({ id: t.id }).allowed).toBe(false)
-    // Once closed, the `when` refuses both operations with 409.
-    expect(api.support.closeTicket({ id: t.id, note: "again" })).toThrow(409)
-    expect(api.support.reassignTicket({ id: t.id, to: "cy" })).toThrow(409)
-
-    api.support.updateTicket({ id: t.id, title: "Scanner" })
-    expect(api.support.getTicketById({ id: t.id }).title).toBe("Scanner")
-    expect(api.support.getTicketById({ id: t.id }).resolution).toBe("replaced toner")
-    expect(api.tickets.all().items.length).toBe(1)
   }
 }
 language Domain {

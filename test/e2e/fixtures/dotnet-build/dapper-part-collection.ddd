@@ -11,7 +11,7 @@ system DapperPartCollection {
     context Orders has handlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lineItems: LineItem[]
 

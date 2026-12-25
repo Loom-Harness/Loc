@@ -34,6 +34,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -51,7 +52,8 @@ const HOST: Record<string, string> = {
  *  route happens to equal the fallback cannot tell the two apart. */
 const OTHER_ROUTE = "/elsewhere";
 
-const sys = (framework: string) => `
+const sys = (framework: string) =>
+  bindUiApis(`
 system Nav {
   subdomain S {
     context Ops has handlers {
@@ -79,15 +81,16 @@ system Nav {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 /** The same system on Phoenix LiveView — HEEx has no separate frontend
  *  deployable; the elixir backend mounts the ui. */
-const heexSys = () => `
+const heexSys = () =>
+  bindUiApis(`
 system Nav {
   subdomain S {
     context Ops has handlers {
-      aggregate Item { name: string }
+      aggregate Item is optimisticallyConcurrent { name: string }
     }
   }
   ui App {
@@ -110,7 +113,7 @@ system Nav {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
-}`;
+}`);
 
 const HOME_FILE =
   /(pages?\/home(_page|\.component)?\.(tsx|vue|ts|dart)|routes\/\(app\)\/\+page\.svelte|src\/App\.fs)$/;
@@ -194,7 +197,7 @@ it("a declared extern ui `function navigate` still wins over the built-in", asyn
 system NavShadow {
   subdomain S {
     context Ops has handlers {
-      aggregate Item { name: string }
+      aggregate Item is optimisticallyConcurrent { name: string }
     }
   }
   ui App {

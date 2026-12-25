@@ -1,7 +1,7 @@
 system CF {
   subdomain D {
     context Docs has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         isDeleted: bool
         filter !this.isDeleted

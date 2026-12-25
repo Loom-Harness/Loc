@@ -1,7 +1,7 @@
 // `with currentUser = cause` when the cause is a support person (#7378 Q5).
 //
-// Sam's home org is the platform's Support org.  The registry rung `allow on
-// Org when …` admits its staff into any org, so Sam enters Acme with a reason
+// Sam's home tenant is the platform's Support tenant.  The registry rung `allow on
+// Org when …` admits its staff into any tenant, so Sam enters Acme with a reason
 // and no membership there.  A block run as the cause re-reads that rule under
 // Sam's copy: it still admits Sam, so the block runs with no role and Sam's
 // token permissions only.  Ann, an Acme member, runs as herself with her
@@ -19,13 +19,26 @@ system SupportCause {
     tenancy using Org { membership using Member(manage: membersManage) }
     permissions { membersManage  ordersArchive  ordersRead }
     sensitivity { pii }
-    context Sales has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Member is tenantOwned { }
 
-      aggregate Order is tenantOwned has crud {
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org support { id: "00000000-0000-4000-8000-0000000000c3", name: "Support" }
+      }
+
+      policy {
+        allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+        read AccessRecord requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Member is optimisticallyConcurrent { }
+
+      aggregate Order is optimisticallyConcurrent has crud {
         title: string
         archived: bool immutable = false
 
@@ -44,16 +57,8 @@ system SupportCause {
       }
 
       seed default raw {
-        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
-        Org support { id: "00000000-0000-4000-8000-0000000000c3", name: "Support" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
-      }
-
-      policy {
-        allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
-        read AccessRecord requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
-        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
       }
     }
   }
@@ -61,11 +66,12 @@ system SupportCause {
     route POST "/orders/sweep-as-cause" send Sales.SweepCause
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Sales, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Sales]
-    dataSources: [state]
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, state]
     serves: ShopApi
     port: 4000
     auth: required
@@ -74,20 +80,20 @@ system SupportCause {
 
   test e2e "a support person's cause runs with their token permissions and no role" against d {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"] }
-    in { org: acme, reason: "ticket 42" }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    in { tenant: acme, reason: "ticket 42" }
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.sweepAsCause(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
 
   test e2e "a member's cause runs with the role's grants" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    let o = api.orders.create({ title: "Chair" })
-    expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Chair")
+    expect(ShopApi.sweepAsCause(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.ordersArchive"] }
-    let p = api.orders.create({ title: "Lamp" })
-    expect(api.sales.sweepAsCause({ order: p.id })).toThrow(403)
+    let p = ShopApi.createOrder(title: "Lamp")
+    expect(ShopApi.sweepAsCause(order: p.id)).toThrow(403)
   }
 }
 

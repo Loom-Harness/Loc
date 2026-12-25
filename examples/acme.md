@@ -40,9 +40,9 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ### Catalog — a value object and an aggregate
 
 ```ddd
-context Products {
+context Products has handlers {
 
-    aggregate Product has crud {
+    aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
@@ -77,7 +77,7 @@ context Orders has handlers {
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -230,11 +230,11 @@ One `docker-compose.yml` wires the four projects to a shared Postgres
 
 ```ddd
 test e2e "create then confirm an order with one line" against api {
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } })
-    let ord = api.orders.create({ customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3 })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
+    let prod = CatalogApi.createProduct(sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" })
+    let ord = SalesApi.createOrder(customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe("Confirmed")
     expect(read.lines.length).toBe(1)
 }
@@ -243,8 +243,8 @@ test e2e "create then confirm an order with one line" against api {
 The tests sit in `system Acme`, next to the deployables they target.
 This one lowers to
 a vitest spec, `e2e/Acme.e2e.test.ts`, that talks HTTP+JSON to the `api`
-deployable.  `api.<aggregate>.<verb>(…)` lowers to typed `fetch` calls
-built from the same schemas the backend emits.
+deployable.  Each call names an operation of the api that deployable
+serves and lowers to a typed `fetch` call on its route.
 
 A test whose target is the frontend deployable lowers to Playwright
 through generated page objects instead:

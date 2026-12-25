@@ -14,7 +14,7 @@
 system Ordering {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         quantity: int
         unitPrice: int
         discount: int
@@ -48,7 +48,7 @@ system Ordering {
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
-    ui: Web
+    ui: Web { OrdersApi: api }
     port: 4000
   }
 }

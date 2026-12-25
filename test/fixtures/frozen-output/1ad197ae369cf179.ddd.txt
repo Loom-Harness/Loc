@@ -1,7 +1,7 @@
 system EMB {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         tagIds: Tag id[]
         contains items: Item[]
@@ -10,7 +10,7 @@ system EMB {
           items += Item { sku: sku, qty: qty }
         }
       }
-      aggregate Tag has crud { label: string }
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
       criterion OrdersByCode(code: string) of Order = this.code == code
     }
   }

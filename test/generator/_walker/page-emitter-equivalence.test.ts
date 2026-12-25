@@ -98,7 +98,7 @@ describe("byte-equivalence — page emitter vs legacy direct walk", () => {
     expect([...files.keys()]).toContain("web_app/e2e/pages/order.ts");
     expect([...files.keys()]).toContain("web_app/e2e/pages/customer.ts");
     expect([...files.keys()]).toContain("web_app/e2e/pages/product.ts");
-    expect([...files.keys()]).toContain("web_app/e2e/pages/workflows/place_order.ts");
+    expect([...files.keys()]).toContain("web_app/e2e/pages/workflows/place-order.ts");
   });
 
   it("the new page-IR path is the active one (acme's webApp has uiName populated)", async () => {

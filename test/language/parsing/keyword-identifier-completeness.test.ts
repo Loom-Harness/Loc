@@ -222,8 +222,8 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
   });
 
   // SLUG FLOOR (wave C3 D2).  `aggregate Claim` declares cleanly, but its
-  // canonical e2e slug `claims` is the `auth { claims: … }` keyword, so
-  // `api.claims.all()` failed to parse in a `test e2e` block — the aggregate
+  // canonical page-object slug `claims` is the `auth { claims: … }` keyword, so
+  // `ui.claims.create()` failed to parse in a `test e2e` block — the aggregate
   // was declarable and unaddressable.  Every keyword that is the plural slug
   // of SOME aggregate name must be admitted after a `.` (`MemberName`).
   it("every keyword that is an aggregate's plural e2e slug parses as a member", async () => {
@@ -233,33 +233,33 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     const breaks = slugs.filter((k) => !(coverage[k] ?? []).includes("memberAccess"));
     expect(
       breaks,
-      `A plural-shaped keyword is some aggregate's e2e slug (api.<slug>) and does not parse after a '.'. Admit it in MemberName (src/language/ddd.langium): ${breaks.join(", ")}`,
+      `A plural-shaped keyword is some aggregate's e2e slug (ui.<slug>) and does not parse after a '.'. Admit it in MemberName (src/language/ddd.langium): ${breaks.join(", ")}`,
     ).toEqual([]);
-    // The same slug as a CALL STATEMENT (`api.claims.file(rec)` on its own
+    // The same slug as a CALL STATEMENT (`ui.claims.file(rec)` on its own
     // line) goes through `LValue`'s tail, not `MemberName`.
     const stmtBreaks: string[] = [];
     for (const k of slugs) {
-      const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }`;
+      const src = `context C { aggregate A { name: string\n operation op() { ui.${k}.go() } } }`;
       if (!parsesClean(src)) stmtBreaks.push(k);
     }
     expect(
       stmtBreaks,
-      `A plural-slug keyword does not parse as a call-statement segment (api.<slug>.<op>(…)). Admit it in LValueTail via PluralSlugKeyword: ${stmtBreaks.join(", ")}`,
+      `A plural-slug keyword does not parse as a call-statement segment (ui.<slug>.<op>(…)). Admit it in LValueTail via PluralSlugKeyword: ${stmtBreaks.join(", ")}`,
     ).toEqual([]);
     // The e2e surface itself, not just the probe position.
     const doc = await parse(
       withPlurals(`system S {
       subdomain D { context C has handlers {
-        aggregate Claim has crud { title: string }
+        aggregate Claim is optimisticallyConcurrent, has crud { title: string }
       } }
       api A has routes(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
       test e2e "addressable" against d {
-        let c = api.claims.create({ title: "x" })
-        api.claims.update(c, { title: "y" })
-        expect(api.claims.getById(c).title).toBe("y")
+        let c = ui.claims.create({ title: "x" })
+        ui.claims.update(c, { title: "y" })
+        expect(ui.claims.getById(c).title).toBe("y")
       }
     }`),
     );

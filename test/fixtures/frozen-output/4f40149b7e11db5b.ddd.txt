@@ -2,7 +2,7 @@
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         archived: bool
         operation archive() { archived := true }
@@ -14,8 +14,6 @@ system S {
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node  contexts: [NotesCtx]  dataSources: [notesState]  serves: NotesApi  port: 3000 }
   ui Web {
-    api N: NotesApi
-
     page Home {
       route: "/"
       state { n: int = 0 }
@@ -26,13 +24,13 @@ system S {
 
     page NoteView(id: Note id) {
       route: "/notes/:id"
-      body: QueryView { of: N.Note.byId(id), data: n => Stack {
+      body: QueryView { of: NotesApi.Note.byId(id), data: n => Stack {
         Heading { n.title },
         Action { n.archive, then: toast("Archived") }
       } }
     }
   }
-  deployable web { platform: feliz design: corporate  targets: api  ui: Web { N: api }  port: 3001 }
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web { NotesApi: api }  port: 3001 }
 }
 
 language Domain {

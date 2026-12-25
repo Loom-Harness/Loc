@@ -1,0 +1,3 @@
+resource-mail-api.ddd d/a/order.routes.ts repository sales/order.repository
+resource-mail-api.ddd d/a/routes.ts host-schema host/schema
+resource-mail-api.ddd d/a/routes.ts repository sales/order.repository

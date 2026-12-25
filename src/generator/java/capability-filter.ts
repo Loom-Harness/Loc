@@ -156,7 +156,7 @@ export function promotedCapabilities(
 /** The `ignoring` stance per retrieval of `aggName` — the shared
  *  `runBypassesByRetrieval`, in the mutable shape this backend's emitters
  *  take.  A widened read runs its own stance-named retrieval, so the shared
- *  one's `run<Name>` keeps every filter. */
+ *  one's method keeps every filter. */
 export function inlineRunBypassesByRetrieval(
   ctx: BoundedContextIR,
   aggName: string,

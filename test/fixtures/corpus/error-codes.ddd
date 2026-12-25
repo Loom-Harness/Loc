@@ -12,10 +12,10 @@
 system ErrorCodes {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Category has crud {
+      aggregate Category is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         category: Category id
@@ -23,7 +23,7 @@ system ErrorCodes {
       }
       // One field per field-limit reason (`fieldLimitChecks`): an unnamed
       // single-field check is a native bound, refused with its own code.
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         priority: int check priority > 0
         seats: int check seats <= 10
         weight: decimal check weight > 0.5
@@ -50,42 +50,42 @@ system ErrorCodes {
   }
 
   test e2e "every refusal answers its catalog code" against d {
-    let tools = api.categories.create({ name: "Tools" })
-    let saw = api.products.create({ name: "Saw", price: money("9.99"), category: tools.id })
+    let tools = ShopApi.createCategory(name: "Tools")
+    let saw = ShopApi.createProduct(name: "Saw", price: money("9.99"), category: tools.id)
     // field.money-range — a well-formed decimal too large for the column.
-    expect(api.products.create({ name: "Big", price: "1234567890123456789012345678901234567890", category: tools.id })).toThrow(422)
+    expect(ShopApi.createProduct(name: "Big", price: "1234567890123456789012345678901234567890", category: tools.id)).toThrow(422)
     // problem.not-implemented — the `extern` operation's stub was never filled in.
-    expect(api.products.ship(saw)).toThrow(501)
+    expect(ShopApi.shipProduct(id: saw.id)).toThrow(501)
     // problem.referenced-in-use — a category a product still points at.
-    expect(api.categories.destroy(tools)).toThrow(409)
-    expect(api.products.getById(saw).name).toBe("Saw")
+    expect(ShopApi.destroyCategory(id: tools.id)).toThrow(409)
+    expect(ShopApi.getProductById(id: saw.id).name).toBe("Saw")
     // field.malformed-id — a reference that is not a uuid.
-    expect(api.products.create({ name: "Nail", price: money("0.10"), category: "not-a-uuid" })).toThrow(422)
+    expect(ShopApi.createProduct(name: "Nail", price: money("0.10"), category: "not-a-uuid")).toThrow(422)
     // Each side of a declared field limit answers its own code and bound.
-    let ok = api.tickets.create({ priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b" })
-    expect(api.tickets.create({ priority: 0, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 11, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 10, weight: 0.5, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 10, weight: 0.75, ratio: 9.5, code: "ab", title: "short", pin: "1234", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "a", title: "short", pin: "1234", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "too long", pin: "1234", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "123", email: "a@b" })).toThrow(422)
-    expect(api.tickets.create({ priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "nope" })).toThrow(422)
-    expect(api.tickets.escalate(ok, { by: 2147483647 })).toThrow(422)
-    expect(api.tickets.getById(ok).pin).toBe("1234")
-    expect(api.tickets.getById(ok).priority).toBe(1)
+    let ok = ShopApi.createTicket(priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b")
+    expect(ShopApi.createTicket(priority: 0, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 11, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 10, weight: 0.5, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 10, weight: 0.75, ratio: 9.5, code: "ab", title: "short", pin: "1234", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "a", title: "short", pin: "1234", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "too long", pin: "1234", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "123", email: "a@b")).toThrow(422)
+    expect(ShopApi.createTicket(priority: 1, seats: 10, weight: 0.75, ratio: 9.25, code: "ab", title: "short", pin: "1234", email: "nope")).toThrow(422)
+    expect(ShopApi.escalateTicket(id: ok.id, by: 2147483647)).toThrow(422)
+    expect(ShopApi.getTicketById(id: ok.id).pin).toBe("1234")
+    expect(ShopApi.getTicketById(id: ok.id).priority).toBe(1)
     // The rest of the route surface, so every derived operation has a caller.
-    api.categories.update(tools, { name: "Hand tools" })
-    expect(api.categories.getById(tools).name).toBe("Hand tools")
-    expect(api.categories.all().total).toBe(1)
-    api.products.update(saw, { name: "Saw", price: money("8.99"), category: tools.id })
-    expect(api.products.all().total).toBe(1)
-    api.products.destroy(saw)
-    expect(api.products.all().total).toBe(0)
-    api.tickets.update(ok, { priority: 2, seats: 9, weight: 1.5, ratio: 1.5, code: "xyz", title: "t", pin: "4321", email: "c@d" })
-    expect(api.tickets.all().total).toBe(1)
-    api.tickets.destroy(ok)
-    expect(api.tickets.all().total).toBe(0)
+    ShopApi.updateCategory(id: tools.id, name: "Hand tools")
+    expect(ShopApi.getCategoryById(id: tools.id).name).toBe("Hand tools")
+    expect(ShopApi.listCategories().total).toBe(1)
+    ShopApi.updateProduct(id: saw.id, name: "Saw", price: money("8.99"), category: tools.id)
+    expect(ShopApi.listProducts().total).toBe(1)
+    ShopApi.destroyProduct(id: saw.id)
+    expect(ShopApi.listProducts().total).toBe(0)
+    ShopApi.updateTicket(id: ok.id, priority: 2, seats: 9, weight: 1.5, ratio: 1.5, code: "xyz", title: "t", pin: "4321", email: "c@d")
+    expect(ShopApi.listTickets().total).toBe(1)
+    ShopApi.destroyTicket(id: ok.id)
+    expect(ShopApi.listTickets().total).toBe(0)
   }
 }
 

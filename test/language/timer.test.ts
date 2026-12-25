@@ -15,7 +15,7 @@ const VALID = `
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string }
+      aggregate Sweep is optimisticallyConcurrent { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }

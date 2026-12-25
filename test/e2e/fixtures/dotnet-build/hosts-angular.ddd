@@ -11,7 +11,7 @@
 system HostsAngular {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
@@ -22,14 +22,13 @@ system HostsAngular {
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: angular
-    api Sales: SalesApi
   }
   deployable app {
     platform: dotnet
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi
-    ui: WebApp { Sales: app }
+    ui: WebApp { SalesApi: app }
     port: 8080
     design: angularMaterial
   }

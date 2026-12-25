@@ -6,7 +6,6 @@
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
-import { bindCallArgs } from "../call-args.js";
 import type {
   ActionDecl,
   Aggregate,
@@ -15,32 +14,21 @@ import type {
   CallArg,
   Component,
   Create,
-  Criterion,
   Destroy,
-  DomainServiceOperation,
-  EmitStmt,
   Expression,
   FunctionDecl,
   LValue,
   Model,
   Operation,
-  Parameter,
-  PolicyDecl,
-  Retrieval,
   Statement,
   Store,
 } from "../generated/ast.js";
 import {
-  type DomainService,
   isActionDecl,
   isAssignOrCallStmt,
   isCallSuffix,
   isComponent,
-  isCriterion,
   isDerivedProp,
-  isDomainService,
-  isEmitStmt,
-  isFilterDecl,
   isForStmt,
   isFunctionDecl,
   isIfLetStmt,
@@ -48,39 +36,30 @@ import {
   isLetStmt,
   isMatchStmt,
   isMemberSuffix,
-  isModel,
   isNameRef,
   isOperation,
   isParameter,
-  isPolicyDecl,
   isPostfixChain,
   isPreconditionStmt,
-  isProjection,
   isRequiresStmt,
-  isRetrieval,
-  isSavePrecondition,
   isStore,
-  isStringLit,
   isTestBlock,
   isThisRef,
   isUi,
-  isWorkflow,
 } from "../generated/ast.js";
+import { isPatchStmt } from "../patch-stmt.js";
 import {
   type Env,
   envForNode,
   findFunction,
   findOperation,
   freeCallFunction,
-  freeCallPredicate,
   isAssignable,
   lookupRootMember,
   makeEnv,
   paramType,
-  resolveTypeRef,
   stepInto,
   stepIntoNode,
-  suffixType,
   T,
   type Ty,
   typeOf,
@@ -91,8 +70,10 @@ import { typingFor } from "../typing/shared.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
 import { canPromoteLiteralTo, checkRuleNaming, envForAggregate, pathString } from "./_shared.js";
 import { misfit, notBool } from "./branch-values.js";
-import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
+import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
+import { checkPatch, checkRowPatch } from "./patch-calls.js";
+import { type ArgAdmit, admitTestLiteral, checkCallArgs } from "./value-sites.js";
 
 /** An aggregate action whose body reuses operation-body statement
  * rules: today's `operation`, plus the lifecycle `create` / `destroy`
@@ -100,16 +81,6 @@ import { modelContents } from "./model-contents.js";
 type ActionLike = Operation | Create | Destroy;
 
 export function checkOperation(op: Operation, agg: Aggregate, accept: ValidationAcceptor): void {
-  // `audited` instruments the operation's HTTP route handler; a private
-  // operation has no route, so the modifier produces no audit record.
-  if (op.audited && op.private) {
-    accept("warning", diagMessage("loom.audited-private-operation", { name: op.name }), {
-      node: op,
-      property: "audited",
-      code: "loom.audited-private-operation",
-    });
-  }
-
   // `when Expr` (canCommand state gate, criterion.md use site 2): a pure
   // bool predicate over the aggregate's OWN state.  It type-checks in the
   // aggregate env — operation parameters are deliberately out of scope
@@ -249,31 +220,11 @@ export function checkDestroy(d: Destroy, agg: Aggregate, accept: ValidationAccep
   checkActionBody(d, agg, accept);
 }
 
-export function checkStatement(
-  stmt: Statement,
-  agg: Aggregate,
-  op: ActionLike,
-  env: Env,
-  accept: ValidationAcceptor,
-): Env {
-  // Type-check any record construction reachable from this statement's
-  // expressions (`price := Coin { amount: … }`, emit-field values, nested
-  // constructions) against the record's declared field types.  Every
-  // sub-expression of the statement shares this incoming env — a `let`'s own
-  // value can't reference the binding it introduces, and later statements get
-  // the extended env passed in.
-  checkConstructionArgTypes(stmt, env, accept);
-  checkExprCallArgs(stmt, env, accept);
-  return checkStatementShape(stmt, agg, op, env, accept);
-}
-
 /** The per-statement checks (assignment types, `precondition` / `requires`
  *  bool, `emit`, call statements) of one statement, descending into the
  *  statement lists of an `if` / `else`, `if let`, `for` and statement `match`.
- *  The construction and call-argument checks are NOT repeated here: the
- *  caller's `checkStatement` streams them over the whole subtree once.  A
- *  nested block's `let`s are scoped to that block. */
-function checkStatementShape(
+ *  A nested block's `let`s are scoped to that block. */
+export function checkStatement(
   stmt: Statement,
   agg: Aggregate,
   op: ActionLike,
@@ -282,11 +233,11 @@ function checkStatementShape(
 ): Env {
   const block = (stmts: readonly Statement[]): void => {
     let inner = env;
-    for (const s of stmts) inner = checkStatementShape(s, agg, op, inner, accept);
+    for (const s of stmts) inner = checkStatement(s, agg, op, inner, accept);
   };
   if (isIfStmt(stmt)) {
     block(stmt.thenBody);
-    if (stmt.elseIf) checkStatementShape(stmt.elseIf, agg, op, env, accept);
+    if (stmt.elseIf) checkStatement(stmt.elseIf, agg, op, env, accept);
     block(stmt.elseBody);
     return env;
   }
@@ -347,10 +298,6 @@ function checkStatementShape(
     next.set(stmt.name, { type: t, origin: stmt });
     return makeEnv(env, next);
   }
-  if (isEmitStmt(stmt)) {
-    checkEmit(stmt, env, accept);
-    return env;
-  }
   if (isAssignOrCallStmt(stmt)) {
     checkAssignOrCall(stmt, agg, op, env, accept);
     return env;
@@ -382,53 +329,16 @@ export function checkAssignOrCall(
     });
     return;
   }
-  if (stmt.op === ":=") {
-    const bad =
-      targetType.kind !== "unknown" &&
-      misfit(
-        stmt.value,
-        env,
-        (t, e) => isAssignable(t, targetType) || canPromoteLiteralTo(e, targetType),
-      );
-    if (bad) {
-      accept(
-        "error",
-        diagMessage("loom.assign-type-mismatch", {
-          actual: typeToString(bad.type),
-          expected: typeToString(targetType),
-          branch: bad.branch,
-        }),
-        { node: stmt, property: "value", code: "loom.assign-type-mismatch" },
-      );
-    }
-  } else {
-    // '+=' or '-='
-    if (targetType.kind !== "array") {
-      accept(
-        "error",
-        diagMessage("loom.collection-mutation-non-collection", {
-          op: stmt.op,
-          actual: typeToString(targetType),
-        }),
-        { node: stmt, property: "target", code: "loom.collection-mutation-non-collection" },
-      );
-      return;
-    }
-    const bad =
-      targetType.element.kind !== "unknown" &&
-      misfit(stmt.value, env, (t) => isAssignable(t, targetType.element));
-    if (bad) {
-      accept(
-        "error",
-        diagMessage("loom.collection-mutation-element-type", {
-          verb: stmt.op === "+=" ? "add" : "remove",
-          actual: typeToString(bad.type),
-          element: typeToString(targetType.element),
-          branch: bad.branch,
-        }),
-        { node: stmt, property: "value", code: "loom.collection-mutation-element-type" },
-      );
-    }
+  // The value's type is `checkValueSites`'.
+  if (stmt.op !== ":=" && targetType.kind !== "array") {
+    accept(
+      "error",
+      diagMessage("loom.collection-mutation-non-collection", {
+        op: stmt.op,
+        actual: typeToString(targetType),
+      }),
+      { node: stmt, property: "target", code: "loom.collection-mutation-non-collection" },
+    );
   }
 }
 
@@ -469,251 +379,6 @@ function checkAssignThroughLocal(
     );
   }
   return true;
-}
-
-/** Entry-VALUE type check for record construction (`X { field: value, … }`)
- *  reachable from an operation / create / destroy body — the type-checking twin
- *  of `checkConstructionFields` (which validates entry NAMES model-wide without
- *  an env).  Value typing needs the lexical `Env`, so it hooks into the
- *  statement walk here rather than at the model-stream level.  Streams every
- *  `BuilderCall` descendant of the statement (nested constructions included) and
- *  checks each named entry's value type against the record's declared field type,
- *  mirroring `checkEmit`: suppress on `unknown` (a typo'd bare name is reported
- *  once at its source by `checkUnknownNameRefs`, not doubly here) and admit
- *  numeric-literal promotion (`amount: 5` into a `money`/`decimal` field) exactly
- *  as `checkEmit` / `:=` do.  A construction inside a binding lambda types its
- *  lambda-bound refs as `unknown` under this body env → suppressed (skipped, not
- *  false-flagged). */
-export function checkConstructionArgTypes(
-  node: AstNode | undefined,
-  env: Env,
-  accept: ValidationAcceptor,
-): void {
-  // Parse recovery leaves grammar-required expression slots undefined; the
-  // Langium stream throws ("Root node must be an AstNode") on one, which would
-  // abort the enclosing check and swallow its sibling diagnostics.
-  if (!node) return;
-  for (const n of AstUtils.streamAst(node)) {
-    if (n.$type !== "BuilderCall") continue;
-    const bc = n as BuilderCall;
-    const model = AstUtils.getContainerOfType(bc, isModel);
-    if (!model) continue;
-    const decl = resolveRecordDecl(bc, model);
-    if (!decl) continue; // primitive / component / unknown — not a record
-    const types = recordFieldTypes(decl);
-    for (const entry of bc.entries) {
-      // Positional entries (no name) and unknown field NAMES are
-      // `checkConstructionFields`'s concern, not this value check.
-      if (typeof entry.name !== "string") continue;
-      const expected = types.get(entry.name);
-      if (!expected || expected.kind === "unknown") continue;
-      const bad = misfit(
-        entry.value,
-        env,
-        (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
-      );
-      if (bad) {
-        accept(
-          "error",
-          diagMessage("loom.construction-field-type", {
-            name: entry.name,
-            type: bc.type,
-            expected: typeToString(expected),
-            actual: typeToString(bad.type),
-            branch: bad.branch,
-          }),
-          { node: entry, property: "value", code: "loom.construction-field-type" },
-        );
-      }
-    }
-  }
-}
-
-/** Arity + type check for calls in EXPRESSION position (`derived x = fee(a)`,
- *  `let y := compute(a, b)`, `precondition check(a)`, `derived t = price.scaled(f)`)
- *  — the expression-walk companion to `checkCallStmt`'s statement-call check.
- *  Streams every `PostfixChain` reachable from `node` and
- *  covers two call shapes:
- *
- *   - **Free call** (`name(args)` — a bare `NameRef` head with a leading
- *     `CallSuffix`): when the name resolves to a user `FunctionDecl` (via
- *     `freeCallFunction`, kept in lockstep with `typeOfFreeCall`).  Value-object
- *     constructors, criteria, policy-fns, and duration builtins resolve to
- *     `undefined` and are skipped — they aren't free user-function calls / have
- *     their own gates.
- *   - **Member call** (`recv.method(args)`): walk the chain's running receiver
- *     type and, at each `MemberSuffix` invocation, resolve the member via
- *     `stepIntoNode`.  It returns a node only for function / operation members of
- *     an entity / aggregate / value object receiver — so collection ops
- *     (`.sum`/`.count`/`.filter` on arrays) and scalar intrinsics (primitive
- *     receivers) resolve to `undefined` and are skipped, no false positives.
- *
- *  Both shapes check through the shared `checkCallArgs` (arity +
- *  `unknown`-suppression + numeric-literal promotion).  Bare call STATEMENTS
- *  (`fee(5)` / `o.f(5)` alone) are an `LValue`, not a `PostfixChain`, so they
- *  stay `checkCallStmt`'s job with no double report. */
-export function checkExprCallArgs(
-  node: AstNode | undefined,
-  env: Env,
-  accept: ValidationAcceptor,
-  admit?: ArgAdmit,
-): void {
-  // Same parse-recovery guard as `checkConstructionArgTypes` above.
-  if (!node) return;
-  for (const n of AstUtils.streamAst(node)) {
-    if (!isPostfixChain(n)) continue;
-    const first = n.suffixes[0];
-    if (first && isCallSuffix(first) && isNameRef(n.head)) {
-      // Free call at the front (`fee(args)`).  Member accesses on its return
-      // (`fee(x).bar`) are a niche running-type case we don't chase here.
-      const fn = freeCallFunction(n.head.name, env);
-      if (fn) {
-        checkCallArgs(
-          fn.params,
-          first.args,
-          env,
-          `Function '${n.head.name}'`,
-          first,
-          accept,
-          admit,
-        );
-      } else {
-        // Criterion / policy-function predicate (`InRegion(r)`, `CanApprove(c)`).
-        // Its ARITY is already checked model-wide (loom.criterion-arity /
-        // checkPolicyFns), so only type-check the args — and only when the arity
-        // lines up, to avoid mis-pairing after a separately-reported miscount.
-        const predParams = freeCallPredicate(n.head.name, env);
-        if (predParams && predParams.length === first.args.length) {
-          checkArgTypesPositional(
-            predParams,
-            first.args.map((a) => a.value),
-            env,
-            `'${n.head.name}'`,
-            accept,
-            admit,
-          );
-        }
-      }
-      continue;
-    }
-    // Domain-service call (`Scoring.share(a, b)`): the head names a
-    // declaration, not a value, so it has no receiver type to step into —
-    // resolve the operation by name and check its params like any other call.
-    // Without this a `Speciality id[]` argument reached a `guid[]` param
-    // unchecked and every typed backend failed to compile the call.
-    const head = n.head;
-    if (first && isMemberSuffix(first) && first.call && isNameRef(head)) {
-      const op = domainServiceOperation(n, head.name, first.member);
-      if (op) {
-        checkCallArgs(
-          op.params,
-          first.args,
-          env,
-          `'${head.name}.${first.member}'`,
-          first,
-          accept,
-          admit,
-        );
-        continue;
-      }
-    }
-    // Member-call chain (`recv.method(args)`): thread the running receiver type.
-    let curType: Ty = typeOf(n.head, env);
-    for (const s of n.suffixes) {
-      if (isMemberSuffix(s) && s.call && curType.kind !== "unknown") {
-        const member = stepIntoNode(curType, s.member);
-        if (member && (isFunctionDecl(member) || isOperation(member))) {
-          checkCallArgs(member.params, s.args, env, `'${s.member}'`, s, accept, admit);
-        }
-      }
-      curType = suffixType(s);
-    }
-  }
-}
-
-/** The operation `<service>.<op>` names, when `service` is a `domainService`
- *  declared in `node`'s document (a cross-document service resolves to
- *  nothing, and the call stays unchecked). */
-function domainServiceOperation(
-  node: AstNode,
-  service: string,
-  op: string,
-): DomainServiceOperation | undefined {
-  return domainServicesOf(AstUtils.findRootNode(node))
-    .get(service)
-    ?.operations.find((o) => o.name === op);
-}
-
-/** A document's domain services by name, the first declaration winning.
- *  Indexed once per document: every member call of the model asks. */
-const domainServicesByRoot = new WeakMap<AstNode, ReadonlyMap<string, DomainService>>();
-function domainServicesOf(root: AstNode): ReadonlyMap<string, DomainService> {
-  let index = domainServicesByRoot.get(root);
-  if (!index) {
-    const built = new Map<string, DomainService>();
-    for (const n of AstUtils.streamAst(root)) {
-      if (isDomainService(n) && !built.has(n.name)) built.set(n.name, n);
-    }
-    domainServicesByRoot.set(root, built);
-    index = built;
-  }
-  return index;
-}
-
-/** Arg-type + construction-value checking at the EXPRESSION
- *  slots the operation/function/default/invariant/derived walk never reaches:
- *  retrieval `where` (named +
- *  anonymous), criterion / policy-fn bodies, and operation `requires` / `when`
- *  gates.  Each holds an `Expression` that can nest a criterion/policy predicate
- *  call, a free/member domain call, or a record construction — all already
- *  type-checkable by the shared `checkExprCallArgs` / `checkConstructionArgTypes`
- *  under the slot's lexical env (`envForNode`, which binds a criterion's
- *  candidate + params and an operation's `this` + params).  Predicate-call ARITY
- *  is already model-wide (`loom.criterion-arity` / `loom.policy-fn-arity`); this
- *  adds the per-argument TYPE those gates don't touch, reusing the same
- *  `loom.call-arg-type` / `loom.construction-field-type` codes as the statement
- *  walk.  These seven slots are disjoint from `checkExprCallArgs`'s eight
- *  existing hook points, so no diagnostic is reported twice. */
-export function checkPredicateSlotArgs(model: Model, accept: ValidationAcceptor): void {
-  const visit = (expr: Expression | undefined): void => {
-    if (!expr) return;
-    const env = envForNode(expr);
-    checkConstructionArgTypes(expr, env, accept);
-    checkExprCallArgs(expr, env, accept);
-  };
-  for (const node of modelContents(model)) {
-    if (isRetrieval(node)) {
-      visit((node as Retrieval).where);
-    } else if (isCriterion(node)) {
-      visit((node as Criterion).body);
-    } else if (isPolicyDecl(node)) {
-      visit((node as PolicyDecl).body);
-      for (const r of (node as PolicyDecl).rules) visit(r.gate);
-    } else if (isOperation(node)) {
-      for (const g of (node as Operation).gates) visit(g);
-      visit((node as Operation).when);
-    } else if (isSavePrecondition(node)) {
-      // A save-time precondition is a declaration site too, typed against
-      // its host aggregate the same way.
-      visit(node.expr);
-    } else if (isFilterDecl(node)) {
-      // A capability `filter` is a DECLARATION site, not a body: `filter
-      // InRegion(42)` against `criterion InRegion(region: string)` carries no
-      // lexical `Env` of its own, so the model-wide `loom.criterion-arity`
-      // checks only its arity — this TYPE-checks it.  `envForNode` binds the
-      // host aggregate as `this` + its members, which is all a filter
-      // predicate can reference.
-      visit(node.expr);
-    } else if (isProjection(node)) {
-      // The projection query clauses are declaration sites too — `where`, the
-      // `group by` keys, each `select` expression and each `join … on` id ref
-      // can all nest a criterion / policy-fn call.
-      visit(node.filter);
-      for (const g of node.groupBys) visit(g);
-      for (const sel of node.selects) visit(sel.expr);
-      for (const j of node.joins) visit(j.idRef);
-    }
-  }
 }
 
 /** Every `store` in the model by name, in document order.  Built once per root
@@ -843,7 +508,27 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
     comp: Component,
     provided: { name?: string; value: Expression | undefined; node: AstNode }[],
     label: string,
+    use: AstNode,
   ): void => {
+    const missing = comp.params.filter(
+      (p, i) =>
+        !p.default &&
+        !["optional", "slot", "action", "unknown"].includes(paramType(p).kind) &&
+        !provided.some((a, j) => (typeof a.name === "string" ? a.name === p.name : j === i)),
+    );
+    // A misspelled name is reported as such, not as a missing one too.
+    const known = provided.every(
+      (a) => typeof a.name !== "string" || comp.params.some((p) => p.name === a.name),
+    );
+    if (missing.length > 0 && known)
+      accept(
+        "error",
+        diagMessage("loom.component-missing-arg", {
+          label,
+          missing: missing.map((p) => `'${p.name}'`).join(", "),
+        }),
+        { node: use, code: "loom.component-missing-arg" },
+      );
     provided.forEach((arg, i) => {
       const param =
         typeof arg.name === "string"
@@ -912,6 +597,7 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
           node: e,
         })),
         `component '${bc.type}'`,
+        bc,
       );
       continue;
     }
@@ -934,6 +620,7 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
           node: a,
         })),
         `component '${head.name}'`,
+        node,
       );
     }
   }
@@ -961,7 +648,12 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
   const methodName = lv.tail[lv.tail.length - 1]!;
   // A nullable read (`Orders.find(…)`: `Order?`) still names its callee —
   // arity and arg types do not depend on whether the receiver was guarded.
-  const memberNode = stepIntoNode(recv.kind === "optional" ? recv.inner : recv, methodName);
+  const row = recv.kind === "optional" ? recv.inner : recv;
+  const memberNode = stepIntoNode(row, methodName);
+  if (!memberNode && methodName === PATCH_METHOD && lv.tail.length === 1) {
+    checkRowPatch(row, lv, env, accept);
+    return;
+  }
   if (!memberNode || (!isOperation(memberNode) && !isFunctionDecl(memberNode))) return;
   checkCallArgs(
     (memberNode as Operation | FunctionDecl).params,
@@ -973,6 +665,8 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
     admit,
   );
 }
+
+const PATCH_METHOD = "patch";
 
 /** Operation/function-call ARGUMENTS inside a unit /
  *  integration `test` body (`let r = Claim.create(…)` then `r.bump("x")` on
@@ -996,7 +690,6 @@ export function checkTestBodyCallArgs(model: Model, accept: ValidationAcceptor):
   for (const node of modelContents(model)) {
     if (!isTestBlock(node)) continue;
     for (const stmt of node.body) {
-      checkExprCallArgs(stmt, envForNode(stmt), accept, admitTestLiteral);
       if (isAssignOrCallStmt(stmt) && !stmt.op) {
         const lv = stmt.target;
         if (lv.call && lv.tail.length >= 1) {
@@ -1044,193 +737,6 @@ export function checkWorkflowBodyCallStmts(member: AstNode, accept: ValidationAc
   }
 }
 
-export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor): void {
-  const ev = stmt.event?.ref;
-  if (!ev) return;
-  const declared = new Map(ev.fields.map((f) => [f.name, resolveTypeRef(f.type)] as const));
-  const seen = new Set<string>();
-  for (const f of stmt.fields) {
-    seen.add(f.name);
-    const expected = declared.get(f.name);
-    if (!expected) {
-      accept(
-        "error",
-        diagMessage("loom.emit-unknown-field", {
-          evName: ev.name,
-          f: f.name,
-          suggestion: nearestName(f.name, declared.keys()),
-        }),
-        {
-          node: f,
-          property: "name",
-          code: "loom.emit-unknown-field",
-        },
-      );
-      continue;
-    }
-    // Suppress on `unknown` like the sibling gates (`checkAssignOrCall`,
-    // `checkDerived`, …): an unresolvable value (e.g. a typo'd bare name)
-    // is reported once at its source by `checkUnknownNameRefs` /
-    // `checkUnknownMemberAccess`.  Without this guard `checkEmit` was the
-    // only typo catch in emit args, and it produced a second, misleading
-    // "expects X but got unknown" error (finding 1 / A2.2).
-    // Admit literal promotion (`amount: 5` into a `money` field) exactly as
-    // `checkPropertyDefault` / `checkDerived` / `:=` do — otherwise emit args
-    // reject the same ergonomic numeric-literal forms defaults accept (C1).
-    const bad = misfit(
-      f.value,
-      env,
-      (t, e) => isAssignable(t, expected) || canPromoteLiteralTo(e, expected),
-    );
-    if (bad) {
-      accept(
-        "error",
-        diagMessage("loom.emit-field-type", {
-          name: f.name,
-          expected: typeToString(expected),
-          actual: typeToString(bad.type),
-          branch: bad.branch,
-        }),
-        { node: f, property: "value", code: "loom.emit-field-type" },
-      );
-    }
-  }
-  // A workflow body's omission is reported once, by
-  // `loom.workflow-emit-missing-field`.
-  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
-  for (const [name, type] of declared) {
-    // An optional field left out is filled with `null` at lowering; a required
-    // one has no value to construct the event with.
-    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
-      accept("error", diagMessage("loom.emit-field-missing", { name }), {
-        node: stmt,
-        property: "event",
-        code: "loom.emit-field-missing",
-      });
-    }
-  }
-}
-
-/** Arity + per-argument type check for a resolved domain call (`bump("hi")`,
- *  `o.bump(a)`) — the statement-call twin of `checkAsyncEffectArgs` /
- *  `checkEmit`.  The callee is already resolved to an operation / function
- *  with a fixed, all-required param list (the grammar has no optional/defaulted
- *  params), so the discipline mirrors the sibling gates: strict arity, then
- *  per-arg `isAssignable` with `unknown`-suppression (a typo'd bare arg is
- *  reported once at its source) + numeric-literal promotion (`bump(5)` into a
- *  `money`/`decimal` param).  On an arity mismatch we stop before the per-arg
- *  loop — the positions do not line up, so per-arg type errors would be
- *  noise. */
-/** An extra per-argument admission a call site layers over `isAssignable` +
- *  numeric-literal promotion — the test body's literal coercion, below. */
-type ArgAdmit = (arg: Expression, expected: Ty) => boolean;
-
-/** The language-side mirror of `decideLiteralCoercion`
- *  (`src/generator/_test/arg-coercion.ts` — not importable here, layering): a
- *  bare STRING literal in an `X id` / `datetime` / `date` position, optional or not, is
- *  coerced by every backend's test emitter, so it type-checks in a test body. */
-const admitTestLiteral: ArgAdmit = (arg, expected) => {
-  if (!isStringLit(arg)) return false;
-  const t = expected.kind === "optional" ? expected.inner : expected;
-  return (
-    t.kind === "id" || (t.kind === "primitive" && (t.name === "datetime" || t.name === "date"))
-  );
-};
-
-/** Per-argument type check (positional, over the overlap of params/args), shared
- *  by the arity-and-type `checkCallArgs` and the type-ONLY predicate path.  Same
- *  discipline as `checkEmit`: suppress on `unknown`, admit numeric-literal
- *  promotion. */
-function checkArgTypesPositional(
-  params: Parameter[],
-  args: Expression[],
-  env: Env,
-  label: string,
-  accept: ValidationAcceptor,
-  admit?: ArgAdmit,
-): void {
-  const n = Math.min(params.length, args.length);
-  for (let i = 0; i < n; i++) {
-    const expected = paramType(params[i]!);
-    if (expected.kind === "unknown") continue;
-    const bad = misfit(
-      args[i],
-      env,
-      (t, e) =>
-        isAssignable(t, expected) ||
-        canPromoteLiteralTo(e, expected) ||
-        admit?.(e, expected) === true,
-    );
-    if (bad) {
-      accept(
-        "error",
-        diagMessage("loom.call-arg-type", {
-          i: i + 1,
-          label,
-          expected: typeToString(expected),
-          actual: typeToString(bad.type),
-          branch: bad.branch,
-        }),
-        { node: args[i]!, code: "loom.call-arg-type" },
-      );
-    }
-  }
-}
-
-function checkCallArgs(
-  params: Parameter[],
-  callArgs: readonly CallArg[],
-  env: Env,
-  label: string,
-  node: AstNode,
-  accept: ValidationAcceptor,
-  admit?: ArgAdmit,
-): void {
-  if (callArgs.length !== params.length) {
-    accept(
-      "error",
-      diagMessage("loom.call-arg-count", {
-        label,
-        length: params.length,
-        length2: params.length === 1 ? "" : "s",
-        argsLength: callArgs.length,
-      }),
-      { node, code: "loom.call-arg-count" },
-    );
-    return;
-  }
-  const bound = bindCallArgs(
-    params.map((p) => p.name),
-    callArgs,
-  );
-  for (const i of bound.unknown) {
-    accept(
-      "error",
-      diagMessage("loom.call-arg-unknown", {
-        name: callArgs[i]!.name,
-        label,
-        params: params.map((p) => p.name).join(", "),
-      }),
-      { node: callArgs[i]!, property: "name", code: "loom.call-arg-unknown" },
-    );
-  }
-  for (const i of bound.duplicate) {
-    const at = callArgs[i]!;
-    accept(
-      "error",
-      diagMessage("loom.call-arg-duplicate", {
-        label,
-        param: at.name ?? params[i]?.name ?? String(i + 1),
-      }),
-      { node: at, code: "loom.call-arg-duplicate" },
-    );
-  }
-  if (bound.unknown.length > 0 || bound.duplicate.length > 0) return;
-  // Type-check each argument against the parameter it is bound to.
-  const ordered = bound.byParam.map((i) => callArgs[i!]!.value);
-  checkArgTypesPositional(params, ordered, env, label, accept, admit);
-}
-
 export function checkCallStmt(
   stmt: AssignOrCallStmt,
   agg: Aggregate,
@@ -1239,6 +745,10 @@ export function checkCallStmt(
   accept: ValidationAcceptor,
 ): void {
   const lv = stmt.target;
+  if (isPatchStmt(stmt)) {
+    checkPatch(stmt, agg, op, accept);
+    return;
+  }
   if (lv.tail.length === 0 && lv.call) {
     const name = lv.head;
     const fn = findFunction(agg, name);

@@ -18,8 +18,8 @@ import { MemoryVfs } from "../../web/src/vfs/memory-vfs.js";
 const ENTRY = "/workspace/main.ddd";
 
 const V1 = `subdomain Sales {
-  context Sales {
-    aggregate Customer has crud { name: string email: string }
+  context Sales has handlers {
+    aggregate Customer is optimisticallyConcurrent, has crud { name: string email: string }
   }
 }
 system Shop {

@@ -28,7 +28,7 @@ const SRC = `
 system MC {
   subdomain S {
     context Alpha has handlers {
-      aggregate Widget { name: string  operation rename(n: string) { name := n } }
+      aggregate Widget is optimisticallyConcurrent { name: string  operation rename(n: string) { name := n } }
     }
     context Beta has handlers {
       aggregate Job persistedAs: eventLog {
@@ -61,7 +61,7 @@ describe("multi-context event-log naming (Hono, merged contexts)", () => {
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
     const schema = nodeFile(files, "api/db/schema.ts") ?? "";
-    const workflows = get("api/host/workflows.ts");
+    const workflows = get("api/host/workflows.store.ts");
     const jobRepo = nodeFile(files, "api/db/repositories/job-repository.ts") ?? "";
 
     // Owning context = Beta: const `betaEvents`, physical `beta_events`, in Beta's schema.

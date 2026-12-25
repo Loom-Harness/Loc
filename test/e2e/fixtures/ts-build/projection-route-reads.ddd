@@ -1,0 +1,42 @@
+// A page reads a grouped projection by its route's operation id, beside a
+// per-row one whose client is emitted: both answer a list, and the emitted
+// React project type-checks (LOOM_TS_BUILD).
+system ProjectionRows {
+  subdomain Sales {
+    context Quoting has handlers {
+      aggregate Quote is optimisticallyConcurrent, has crud { ref: string }
+      projection Refs {
+        name: string
+        from Quote as q
+        select name = q.ref
+      }
+      projection PerRef {
+        name: string
+        total: int
+        from Quote as q
+        group by q.ref
+        select name = q.ref, total = count
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  ui Web {
+    page P {
+      route: "/p"
+      title: "Refs"
+      body: Stack {
+        QueryView { of: SalesApi.listPerRef(), data: rows => Stack { For { rows, r => Text { r.name } } } }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource state { for: Quoting, kind: state, use: db }
+  deployable api { platform: node  contexts: [Quoting]  dataSources: [state]  serves: SalesApi  port: 3000 }
+  deployable web { platform: web  targets: api  ui: Web { SalesApi: api }  port: 3001  design: shadcn }
+}
+
+language Domain {
+  term Quote { plural: Quotes }
+  term Refs { plural: Refses }
+  term PerRef { plural: PerRefs }
+}

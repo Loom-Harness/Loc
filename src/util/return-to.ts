@@ -33,6 +33,10 @@ export const RETURN_TO_PARAM = "returnTo";
  *  and `/callback`; the callback deletes it. */
 export const RETURN_TO_COOKIE = "oidc_return_to";
 
+/** The query parameter a node backend adds to the page a failed sign-in goes
+ *  back to. */
+export const SIGN_IN_FAILED_PARAM = "signInFailed";
+
 /** The environment variable naming the origins an absolute `returnTo` may
  *  point at: comma-separated, each exactly `scheme://host[:port]`. */
 export const RETURN_ORIGINS_ENV = "OIDC_RETURN_ORIGINS";

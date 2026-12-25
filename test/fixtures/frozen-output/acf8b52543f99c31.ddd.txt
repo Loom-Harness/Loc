@@ -1,6 +1,6 @@
 
       system S {
-        subdomain M { context C { aggregate Order { code: string } } }
+        subdomain M { context C { aggregate Order is optimisticallyConcurrent { code: string } response OrderResponse { code: string, rowVersion: int } } }
         ui WebApp {
           framework: vue
           component Panel(head: slot, onPick: action(Order)) {

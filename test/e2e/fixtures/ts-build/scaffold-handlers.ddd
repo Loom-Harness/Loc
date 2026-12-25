@@ -12,7 +12,7 @@ system HandlerScaffold {
     context Ordering has handlers {
       enum Priority { low  high }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string = "new"
         priority: Priority = Priority.low

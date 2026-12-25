@@ -4,7 +4,7 @@
 // user's tenancy claim as `demo-<claim>` — not a uuid — and ship no registry
 // row.  Every registry repository's self-scope matches `<registry>.id = <claim>`
 // only for a uuid claim, so the demo user's registry list was permanently
-// empty, and creating an org could not fix it (a created row gets a fresh id).
+// empty, and creating a tenant could not fix it (a created row gets a fresh id).
 //
 // Pinned on the three halves that must agree on ONE id: the realm attribute,
 // the first-boot registry row every backend's seeder writes, and the compose
@@ -97,7 +97,7 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
   it("elixir: an auditable registry has no timestamps() pair, so the raw INSERT names neither column", async () => {
     const src = system("elixir", KEYCLOAK).replace(
       "aggregate Org { name: string  seats: int  active: bool }",
-      "aggregate Org is auditable { name: string  seats: int  active: bool }",
+      "aggregate Org is timestamped, attributed { name: string  seats: int  active: bool }",
     );
     const files = await generateSystemFiles(src);
     const seeds = [...files].find(([p]) => p.endsWith("/invoicing/seeds.ex"))?.[1];

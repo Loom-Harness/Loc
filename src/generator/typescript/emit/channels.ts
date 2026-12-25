@@ -1,3 +1,5 @@
+import { fansOutToReplicas } from "../../../ir/plan/channel-plan.js";
+import { ref } from "../../_imports/symbol.js";
 // Generated `http/channels.ts` — the broker transport module (M-T4.4
 // slices 2–4, design §4–5).  Emitted only when the deployable wires at
 // least one broker-bound channelSource via `channels:`; channel-less
@@ -34,10 +36,10 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { jsGlobal, tsImportSlot } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
-import { authModule, barrel, obsModule } from "../layout.js";
+import { authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
 import { TS_WIRE_DECODE } from "../wire-codec.js";
 
@@ -77,12 +79,15 @@ export function renderChannelsModule(
    *  that origin (`auth/middleware.ts` `runAsEventOrigin`), so a reactor in
    *  this deployable runs in the tenant that raised the event elsewhere. */
   carriesOrigin = false,
-  /** The org-less (shared) events (`orglessEventNames`): their envelope names
-   *  no org, so the consumer's reaction runs tenant-less. */
+  /** The tenant-less (shared) events (`orglessEventNames`): their envelope names
+   *  no tenant, so the consumer's reaction runs tenant-less. */
   orgless: ReadonlySet<string> = new Set(),
   /** The events this deployable captures in its outbox: every channel row of
    *  theirs is published by the relay, the ephemeral ones included. */
   captured: ReadonlySet<string> = new Set(),
+  /** The events the deployable streams to browsers
+   *  (`channelPlan(...).streamedFromBroker`). */
+  streamed: ReadonlySet<string> = new Set(),
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -94,6 +99,11 @@ export function renderChannelsModule(
   const hasRedis = unique.some((b) => b.transport === "redis");
   const hasRabbit = unique.some((b) => b.transport === "rabbitmq");
   const hasKafka = unique.some((b) => b.transport === "kafka");
+  // Kafka reaches one replica of a consumer group, and the listeners need that.
+  // A broadcast binding whose events the browsers read is consumed a second
+  // time by each replica in a group of its own, for its browsers alone.
+  const fansOut = (b: BrokerBinding): boolean => fansOutToReplicas(b, streamed);
+  const hasFanOut = unique.some(fansOut);
   // event type -> address, split by durability: ephemeral events publish
   // inline in the tee; durable (`work`) events ride the outbox relay.
   // First-by-declaration within each tier, mirroring the in-process
@@ -177,7 +187,9 @@ export function renderChannelsModule(
           ? `import type { ${domainTypeImports.join(", ")} } from "${barrel("value-objects")}";`
           : null,
       tsImportSlot(authModule("middleware")),
+      tsImportSlot("node:crypto"),
       `import { baseLogger } from "${obsModule("log")}";`,
+      hasFanOut ? tsImportSlot(NODE_MODULES.realtime) : null,
       "",
       "/** CloudEvents 1.0 JSON envelope — the cross-backend wire contract",
       " * (loom envelope pin, src/util/channels.ts).  `id` doubles as the",
@@ -390,6 +402,10 @@ export function renderChannelsModule(
             `  let chPromise: Promise<${TT.amqp}.Channel> | null = null;`,
             "  let closing = false;",
             "  let reconnecting = false;",
+            "  // Consume callbacks run in the async context their connection was",
+            "  // dialled in.  Any caller may re-dial (the relay, inside its",
+            "  // transaction), so every dial runs in the context this was built in.",
+            `  const atBoot = ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}.snapshot();`,
             "  // Every live subscription — re-attached to a fresh channel when the broker",
             "  // comes back, so a broker restart never needs a service restart.",
             "  const subscriptions: Subscription[] = [];",
@@ -403,7 +419,7 @@ export function renderChannelsModule(
             "  };",
             `  const channel = (): Promise<${TT.amqp}.Channel> => {`,
             "    if (!connPromise || !chPromise) {",
-            `      const conn = ${T.amqp}.connect(url);`,
+            `      const conn = atBoot(() => ${T.amqp}.connect(url));`,
             "      connPromise = conn;",
             "      const ch = conn.then(async (c) => {",
             "        // A dropped connection must not crash the process: forget it and",
@@ -694,7 +710,7 @@ export function renderChannelsModule(
       "export const CHANNEL_BINDINGS = [",
       ...unique.map(
         (b) =>
-          `  { csName: ${JSON.stringify(b.csName)}, address: ${JSON.stringify(b.address)}, envVar: ${JSON.stringify(b.envVar)}, context: ${JSON.stringify(b.contextName)}, transport: ${JSON.stringify(b.transport)}, group: ${JSON.stringify(b.group)}, queue: ${b.delivery === "queue"}${hasKafka ? `, key: ${JSON.stringify(b.key ?? null)}, fromBeginning: ${brokerStartPosition(b) === "earliest"}` : ""} },`,
+          `  { csName: ${JSON.stringify(b.csName)}, address: ${JSON.stringify(b.address)}, envVar: ${JSON.stringify(b.envVar)}, context: ${JSON.stringify(b.contextName)}, transport: ${JSON.stringify(b.transport)}, group: ${JSON.stringify(b.group)}, queue: ${b.delivery === "queue"}${hasKafka ? `, key: ${JSON.stringify(b.key ?? null)}, fromBeginning: ${brokerStartPosition(b) === "earliest"}` : ""}${hasFanOut ? `, fanOut: ${fansOut(b)}` : ""} },`,
       ),
       "] as const;",
       "",
@@ -997,7 +1013,7 @@ export function renderChannelsModule(
       hasKafka
         ? // Kafka consumption always rides the deployable's group (design
           // §4: per-deployable groups realise broadcast across deployables).
-          '      await t.subscribe(b.address, b.queue || b.transport === "kafka" ? b.group : null, async (envelope) => {'
+          '      await t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope) => {'
         : "      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {",
       '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
       "        // Typed decode, not a cast: `envelope.data` is JSON and the",
@@ -1017,9 +1033,13 @@ export function renderChannelsModule(
       "          });",
       "          return;",
       "        }",
+      // A fanned-out event reaches the browsers from the replica's own group.
+      hasFanOut
+        ? "        const delivered = b.fanOut ? { ...event, __streamed: true } : event;"
+        : null,
       carriesOrigin
-        ? `        await ${T.runAsEventOrigin}(originOf(envelope), () => dispatcher.dispatch(event));`
-        : "        await dispatcher.dispatch(event);",
+        ? `        await ${T.runAsEventOrigin}(originOf(envelope), () => dispatcher.dispatch(${hasFanOut ? "delivered" : "event"}));`
+        : `        await dispatcher.dispatch(${hasFanOut ? "delivered" : "event"});`,
       "        baseLogger.info({",
       '          event: "channel_consumed",',
       "          address: b.address,",
@@ -1033,6 +1053,22 @@ export function renderChannelsModule(
       "        });",
       hasKafka ? "      }, { fromBeginning: b.fromBeginning })," : "      }),",
       "    );",
+      ...(hasFanOut
+        ? [
+            "    if (!b.fanOut) continue;",
+            "    unsubs.push(",
+            `      await t.subscribe(b.address, \`\${b.group}.browsers.\${${ref(tsNamed("node:crypto", "randomUUID"))}()}\`, async (envelope) => {`,
+            '        const bare = envelope.type.includes(".") ? envelope.type.slice(envelope.type.indexOf(".") + 1) : envelope.type;',
+            "        const event = decodeChannelEvent(bare, envelope.data, envelope.id);",
+            "        // An envelope with no decoder is reported by the listeners' consumer.",
+            "        if (event === null) return;",
+            carriesOrigin
+              ? `        await ${T.runAsEventOrigin}(originOf(envelope), async () => ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event));`
+              : `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`,
+            "      }),",
+            "    );",
+          ]
+        : []),
       "  }",
       "  return async () => {",
       "    for (const u of unsubs) u();",

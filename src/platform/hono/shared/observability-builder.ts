@@ -36,11 +36,58 @@
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { obsFile } from "../../../generator/typescript/layout.js";
 
-export function emitObservabilityFiles(out: Map<string, string>, serviceName: string): void {
+export function emitObservabilityFiles(
+  out: Map<string, string>,
+  serviceName: string,
+  /** MikroORM's errors carry no bound values, and its projects no drizzle. */
+  usingMikro = false,
+  /** A request may call another system (`callsOtherSystems`). */
+  otherSystems = false,
+): void {
   // The model-independent runtime ships as kit source (`kit/node/platform/obs`);
-  // the deployable's service name is the one input, carried by this wiring file.
-  out.set(obsFile("service"), `export const SERVICE_NAME = ${JSON.stringify(serviceName)};\n`);
-  for (const name of ["log", "als", "request-id", "metrics", "tracing"]) {
+  // this wiring file carries its inputs: the deployable's service name, and
+  // whether a request may have an effect outside the database.
+  out.set(
+    obsFile("service"),
+    `export const SERVICE_NAME = ${JSON.stringify(serviceName)};\nexport const CALLS_OTHER_SYSTEMS: boolean = ${otherSystems};\n`,
+  );
+  for (const name of ["log", "als", "database", "request-id", "metrics", "tracing"]) {
     out.set(obsFile(name), kitFile("node", obsFile(name)));
   }
+  const queryError = obsFile("query-error");
+  out.set(queryError, usingMikro ? "export {};\n" : kitFile("node", queryError));
+  const driverValues = obsFile("driver-values");
+  out.set(driverValues, usingMikro ? MIKRO_DRIVER_VALUES : kitFile("node", driverValues));
 }
+
+/** The `persistence: mikroorm` half of `platform/obs/driver-values` (the kit
+ *  holds drizzle's), written here because the kit depends on no MikroORM. */
+const MIKRO_DRIVER_VALUES = [
+  "// Auto-generated.",
+  "// MikroORM writes a list as an unquoted array literal, so Postgres trims an",
+  '// element\'s edge whitespace, reads "NULL" as a null and cannot parse a date;',
+  "// and pg reads numeric[] as floats.  Every element is quoted, and the numbers",
+  "// are read as the text they are stored as.",
+  'import { ArrayType } from "@mikro-orm/core";',
+  'import pg from "pg";',
+  "",
+  "const element = (v: unknown): string => {",
+  '  if (v === null || v === undefined) return "NULL";',
+  "  const text = v instanceof Date ? v.toISOString() : String(v);",
+  '  return `"${text.replace(/["\\\\]/g, "\\\\$&")}"`;',
+  "};",
+  "",
+  "const write = ArrayType.prototype.convertToDatabaseValue;",
+  "ArrayType.prototype.convertToDatabaseValue = function (this: ArrayType, value, platform, context) {",
+  "  if (!Array.isArray(value)) return write.call(this, value, platform, context);",
+  '  return `{${value.map((v) => element(v)).join(",")}}`;',
+  "};",
+  "",
+  "// numeric[] (oid 1231) reads through the text[] (oid 1009) parser.",
+  "const types = pg.types as unknown as {",
+  "  getTypeParser(oid: number): (text: string) => unknown;",
+  "  setTypeParser(oid: number, parse: (text: string) => unknown): void;",
+  "};",
+  "types.setTypeParser(1231, types.getTypeParser(1009));",
+  "",
+].join("\n");

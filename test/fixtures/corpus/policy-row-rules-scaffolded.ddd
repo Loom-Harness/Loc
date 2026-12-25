@@ -7,9 +7,9 @@
 // 200, the row the caller just created included.
 //
 //   * `Category` / `CategoryShare` / `Product` — read row rules over a share
-//     record: the grantee org reads the shared rows and writes none of them.
-//   * `Note`   — the role split: managers write the org's notes, clerks only
-//                their own (`own`), reviewers read the org's notes but drafts
+//     record: the grantee tenant reads the shared rows and writes none of them.
+//   * `Note`   — the role split: managers write the tenant's notes, clerks only
+//                their own (`own`), reviewers read the tenant's notes but drafts
 //                and write none.
 //   * `Ledger` — `deny write`: a read-only aggregate its creator still reads.
 system PolicyRowRulesScaffolded {
@@ -18,30 +18,32 @@ system PolicyRowRulesScaffolded {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Category is tenantOwned has crud {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == manager }
+    }
+    context Catalog has handlers, multitenancy {
+      aggregate Category is optimisticallyConcurrent has crud {
         name: string
       }
-      aggregate CategoryShare is tenantOwned has crud {
+      aggregate CategoryShare is optimisticallyConcurrent has crud {
         category: Category id
         grantee: string
         write: bool
       }
-      aggregate Product is tenantOwned has crud {
+      aggregate Product is optimisticallyConcurrent has crud {
         name: string
         category: Category id
       }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is timestamped, attributed, optimisticallyConcurrent has crud {
         body: string
       }
-      aggregate Ledger is tenantOwned has crud {
+      aggregate Ledger is optimisticallyConcurrent has crud {
         label: string
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == manager }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
@@ -64,174 +66,175 @@ system PolicyRowRulesScaffolded {
   }
   api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Catalog]
-    dataSources: [catalogState]
+    contexts: [Directory, Catalog]
+    dataSources: [directoryState, catalogState]
     serves: CatalogApi
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "row rules open shared categories and their products to the grantee org" against d {
+  test e2e "row rules open shared categories and their products to the grantee tenant" against d {
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let tools = api.categories.create({ name: "Tools" })
-    let toys = api.categories.create({ name: "Toys" })
-    let hammer = api.products.create({ name: "Hammer", category: tools.id })
-    let ball = api.products.create({ name: "Ball", category: toys.id })
+    let tools = CatalogApi.createCategory(name: "Tools")
+    let toys = CatalogApi.createCategory(name: "Toys")
+    let hammer = CatalogApi.createProduct(name: "Hammer", category: tools.id)
+    let ball = CatalogApi.createProduct(name: "Ball", category: toys.id)
 
-    // Another org sees nothing of acme's before a share exists.
+    // Another tenant sees nothing of acme's before a share exists.
     as { id: "bob", tenantId: "globex", role: "manager" }
-    expect(api.categories.all().total).toBe(0)
-    expect(api.categories.getById(tools)).toThrow(404)
-    expect(api.products.all().total).toBe(0)
-    expect(api.products.getById(hammer)).toThrow(404)
+    expect(CatalogApi.listCategories().total).toBe(0)
+    expect(CatalogApi.getCategoryById(id: tools.id)).toThrow(404)
+    expect(CatalogApi.listProducts().total).toBe(0)
+    expect(CatalogApi.getProductById(id: hammer.id)).toThrow(404)
 
-    // acme shares Tools with globex, and Toys with a third org.
+    // acme shares Tools with globex, and Toys with a third tenant.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let toGlobex = api.category_shares.create({ category: tools.id, grantee: "globex", write: false })
-    let toInitech = api.category_shares.create({ category: toys.id, grantee: "initech", write: true })
-    expect(api.category_shares.all().total).toBe(2)
+    let toGlobex = CatalogApi.createCategoryShare(category: tools.id, grantee: "globex", write: false)
+    let toInitech = CatalogApi.createCategoryShare(category: toys.id, grantee: "initech", write: true)
+    expect(CatalogApi.listCategoryShares().total).toBe(2)
 
     // globex reads the share addressed to it (GranteeIsMe), the shared
     // category (the `exists` rule) and its product (SharedWithMe) — and only
     // those: the correlation keeps Toys and Ball closed.
     as { id: "bob", tenantId: "globex", role: "manager" }
-    expect(api.category_shares.all().total).toBe(1)
-    expect(api.category_shares.getById(toGlobex).grantee).toBe("globex")
-    expect(api.category_shares.getById(toInitech)).toThrow(404)
-    expect(api.categories.all().total).toBe(1)
-    expect(api.categories.getById(tools).name).toBe("Tools")
-    expect(api.categories.getById(toys)).toThrow(404)
-    expect(api.products.all().total).toBe(1)
-    expect(api.products.getById(hammer).name).toBe("Hammer")
-    expect(api.products.getById(ball)).toThrow(404)
+    expect(CatalogApi.listCategoryShares().total).toBe(1)
+    expect(CatalogApi.getCategoryShareById(id: toGlobex.id).grantee).toBe("globex")
+    expect(CatalogApi.getCategoryShareById(id: toInitech.id)).toThrow(404)
+    expect(CatalogApi.listCategories().total).toBe(1)
+    expect(CatalogApi.getCategoryById(id: tools.id).name).toBe("Tools")
+    expect(CatalogApi.getCategoryById(id: toys.id)).toThrow(404)
+    expect(CatalogApi.listProducts().total).toBe(1)
+    expect(CatalogApi.getProductById(id: hammer.id).name).toBe("Hammer")
+    expect(CatalogApi.getProductById(id: ball.id)).toThrow(404)
 
     // A read rule never widens the write scope.
-    expect(api.products.update(hammer, { name: "Mallet", category: tools.id })).toThrow(404)
-    expect(api.categories.update(tools, { name: "Gear" })).toThrow(404)
+    expect(CatalogApi.updateProduct(id: hammer.id, name: "Mallet", category: tools.id)).toThrow(404)
+    expect(CatalogApi.updateCategory(id: tools.id, name: "Gear")).toThrow(404)
 
-    // The owning org still reads and writes everything of its own.
+    // The owning tenant still reads and writes everything of its own.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    expect(api.products.all().total).toBe(2)
-    api.products.update(hammer, { name: "Mallet", category: tools.id })
-    expect(api.products.getById(hammer).name).toBe("Mallet")
-    api.category_shares.update(toGlobex, { category: tools.id, grantee: "globex", write: false })
-    expect(api.category_shares.getById(toGlobex).write).toBe(false)
+    expect(CatalogApi.listProducts().total).toBe(2)
+    CatalogApi.updateProduct(id: hammer.id, name: "Mallet", category: tools.id)
+    expect(CatalogApi.getProductById(id: hammer.id).name).toBe("Mallet")
+    CatalogApi.updateCategoryShare(id: toGlobex.id, category: tools.id, grantee: "globex", write: false)
+    expect(CatalogApi.getCategoryShareById(id: toGlobex.id).write).toBe(false)
 
     // Deletes load through the write scope too: globex cannot delete what
     // it only reads.
     as { id: "bob", tenantId: "globex", role: "manager" }
-    expect(api.categories.destroy(toys)).toThrow(404)
-    expect(api.products.destroy(hammer)).toThrow(404)
+    expect(CatalogApi.destroyCategory(id: toys.id)).toThrow(404)
+    expect(CatalogApi.destroyProduct(id: hammer.id)).toThrow(404)
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let spare = api.categories.create({ name: "Spare" })
-    api.categories.destroy(spare)
-    expect(api.categories.getById(spare)).toThrow(404)
-    let bat = api.products.create({ name: "Bat", category: toys.id })
-    api.products.destroy(bat)
-    expect(api.products.all().total).toBe(2)
+    let spare = CatalogApi.createCategory(name: "Spare")
+    CatalogApi.destroyCategory(id: spare.id)
+    expect(CatalogApi.getCategoryById(id: spare.id)).toThrow(404)
+    let bat = CatalogApi.createProduct(name: "Bat", category: toys.id)
+    CatalogApi.destroyProduct(id: bat.id)
+    expect(CatalogApi.listProducts().total).toBe(2)
 
     // Revoking the share closes the category and its product again.
-    api.category_shares.destroy(toGlobex)
+    CatalogApi.destroyCategoryShare(id: toGlobex.id)
     as { id: "bob", tenantId: "globex", role: "manager" }
-    expect(api.category_shares.all().total).toBe(0)
-    expect(api.categories.all().total).toBe(0)
-    expect(api.products.all().total).toBe(0)
-    expect(api.products.getById(hammer)).toThrow(404)
+    expect(CatalogApi.listCategoryShares().total).toBe(0)
+    expect(CatalogApi.listCategories().total).toBe(0)
+    expect(CatalogApi.listProducts().total).toBe(0)
+    expect(CatalogApi.getProductById(id: hammer.id)).toThrow(404)
   }
 
   test e2e "the creator reads its write-denied row back" against d {
     // `deny write on Ledger` freezes every write of a stored row; the by-id
     // read stays open, the row its creator just made included.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let l = api.ledgers.create({ label: "L-1" })
-    expect(api.ledgers.getById(l).label).toBe("L-1")
-    expect(api.ledgers.all().total).toBe(1)
-    expect(api.ledgers.update(l, { label: "L-2" })).toThrow(404)
-    expect(api.ledgers.destroy(l)).toThrow(404)
-    expect(api.ledgers.getById(l).label).toBe("L-1")
+    let l = CatalogApi.createLedger(label: "L-1")
+    expect(CatalogApi.getLedgerById(id: l.id).label).toBe("L-1")
+    expect(CatalogApi.listLedgers().total).toBe(1)
+    expect(CatalogApi.updateLedger(id: l.id, label: "L-2")).toThrow(404)
+    expect(CatalogApi.destroyLedger(id: l.id)).toThrow(404)
+    expect(CatalogApi.getLedgerById(id: l.id).label).toBe("L-1")
 
     // The tenant floor still applies to the read.
     as { id: "bob", tenantId: "globex", role: "manager" }
-    expect(api.ledgers.getById(l)).toThrow(404)
+    expect(CatalogApi.getLedgerById(id: l.id)).toThrow(404)
   }
 
-  test e2e "a reviewer reads the org's notes it may not write" against d {
+  test e2e "a reviewer reads the tenant's notes it may not write" against d {
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let memo = api.notes.create({ body: "memo" })
+    let memo = CatalogApi.createNote(body: "memo")
 
     // The reviewer's level is read-only: it reads the note and writes none.
     as { id: "rita", tenantId: "acme", role: "reviewer" }
-    expect(api.notes.getById(memo).body).toBe("memo")
-    expect(api.notes.update(memo, { body: "edited" })).toThrow(404)
-    expect(api.notes.destroy(memo)).toThrow(404)
-    expect(api.notes.getById(memo).body).toBe("memo")
+    expect(CatalogApi.getNoteById(id: memo.id).body).toBe("memo")
+    expect(CatalogApi.updateNote(id: memo.id, body: "edited")).toThrow(404)
+    expect(CatalogApi.destroyNote(id: memo.id)).toThrow(404)
+    expect(CatalogApi.getNoteById(id: memo.id).body).toBe("memo")
 
     // The manager writes it, and removes it again.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    api.notes.destroy(memo)
-    expect(api.notes.all().total).toBe(0)
+    CatalogApi.destroyNote(id: memo.id)
+    expect(CatalogApi.listNotes().total).toBe(0)
   }
 
   test e2e "the tenant registry keeps its own self-scope" against d {
-    // The registry reads only the caller's own org row; the harness tenancy
-    // claim is not an org id, so the row exists and stays hidden.
+    // The registry reads only the caller's own tenant row; the harness tenancy
+    // claim is not a tenant id, so the row exists and stays hidden.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let org = api.orgs.create({ name: "Acme" })
-    expect(api.orgs.getById(org)).toThrow(404)
-    expect(api.orgs.all().total).toBe(0)
-    expect(api.orgs.update(org, { name: "Acme Ltd" })).toThrow(404)
-    expect(api.orgs.destroy(org)).toThrow(404)
+    let org = CatalogApi.createOrg(name: "Acme")
+    expect(CatalogApi.getOrgById(id: org.id)).toThrow(404)
+    expect(CatalogApi.listOrgs().total).toBe(0)
+    expect(CatalogApi.updateOrg(id: org.id, name: "Acme Ltd")).toThrow(404)
+    expect(CatalogApi.destroyOrg(id: org.id)).toThrow(404)
   }
 
-  test e2e "managers read the org's notes, clerks only their own" against d {
+  test e2e "managers read the tenant's notes, clerks only their own" against d {
     as { id: "alice", tenantId: "acme", role: "manager" }
-    let memo = api.notes.create({ body: "memo" })
+    let memo = CatalogApi.createNote(body: "memo")
     as { id: "carol", tenantId: "acme", role: "clerk" }
-    let draft = api.notes.create({ body: "draft" })
+    let draft = CatalogApi.createNote(body: "draft")
     as { id: "dave", tenantId: "acme", role: "clerk" }
-    let chores = api.notes.create({ body: "chores" })
+    let chores = CatalogApi.createNote(body: "chores")
 
-    // A reviewer reads the org's notes narrowed by the rule's `where`: no drafts.
+    // A reviewer reads the tenant's notes narrowed by the rule's `where`: no drafts.
     as { id: "rita", tenantId: "acme", role: "reviewer" }
-    expect(api.notes.all().total).toBe(2)
-    expect(api.notes.getById(memo).body).toBe("memo")
-    expect(api.notes.getById(draft)).toThrow(404)
+    expect(CatalogApi.listNotes().total).toBe(2)
+    expect(CatalogApi.getNoteById(id: memo.id).body).toBe("memo")
+    expect(CatalogApi.getNoteById(id: draft.id)).toThrow(404)
 
     // A clerk reads and writes only the notes they created.
     as { id: "carol", tenantId: "acme", role: "clerk" }
-    expect(api.notes.all().total).toBe(1)
-    expect(api.notes.getById(draft).body).toBe("draft")
-    expect(api.notes.getById(memo)).toThrow(404)
-    expect(api.notes.getById(chores)).toThrow(404)
-    api.notes.update(draft, { body: "final" })
-    expect(api.notes.getById(draft).body).toBe("final")
-    expect(api.notes.update(chores, { body: "mine now" })).toThrow(404)
+    expect(CatalogApi.listNotes().total).toBe(1)
+    expect(CatalogApi.getNoteById(id: draft.id).body).toBe("draft")
+    expect(CatalogApi.getNoteById(id: memo.id)).toThrow(404)
+    expect(CatalogApi.getNoteById(id: chores.id)).toThrow(404)
+    CatalogApi.updateNote(id: draft.id, body: "final")
+    expect(CatalogApi.getNoteById(id: draft.id).body).toBe("final")
+    expect(CatalogApi.updateNote(id: chores.id, body: "mine now")).toThrow(404)
 
-    // A manager reads every note of the org.
+    // A manager reads every note of the tenant.
     as { id: "alice", tenantId: "acme", role: "manager" }
-    expect(api.notes.all().total).toBe(3)
-    expect(api.notes.getById(chores).body).toBe("chores")
+    expect(CatalogApi.listNotes().total).toBe(3)
+    expect(CatalogApi.getNoteById(id: chores.id).body).toBe("chores")
 
     // A caller neither `when` admits reads nothing.
     as { id: "erin", tenantId: "acme", role: "intern" }
-    expect(api.notes.all().total).toBe(0)
-    expect(api.notes.getById(memo)).toThrow(404)
+    expect(CatalogApi.listNotes().total).toBe(0)
+    expect(CatalogApi.getNoteById(id: memo.id)).toThrow(404)
 
     // A clerk deletes only their own notes.
     as { id: "dave", tenantId: "acme", role: "clerk" }
-    expect(api.notes.destroy(memo)).toThrow(404)
-    api.notes.destroy(chores)
+    expect(CatalogApi.destroyNote(id: memo.id)).toThrow(404)
+    CatalogApi.destroyNote(id: chores.id)
     as { id: "alice", tenantId: "acme", role: "manager" }
-    expect(api.notes.all().total).toBe(2)
+    expect(CatalogApi.listNotes().total).toBe(2)
 
-    // `own` stays inside the operating org: another org's clerk sees nothing.
+    // `own` stays inside the operating tenant: another tenant's clerk sees nothing.
     as { id: "carol", tenantId: "globex", role: "clerk" }
-    expect(api.notes.all().total).toBe(0)
-    expect(api.notes.getById(draft)).toThrow(404)
+    expect(CatalogApi.listNotes().total).toBe(0)
+    expect(CatalogApi.getNoteById(id: draft.id)).toThrow(404)
   }
 }
 

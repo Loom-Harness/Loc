@@ -15,7 +15,7 @@ const SOURCE = `
 system DocFilter {
   subdomain Sales {
     context Shop has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         label: string
         isDeleted: bool
         filter !this.isDeleted
@@ -41,7 +41,7 @@ async function repo(): Promise<string> {
 describe("node document capability filter (DEBT-02 slice 1)", () => {
   it("filters findManyByIds by the capability predicate", async () => {
     expect(await repo()).toContain(
-      "rows.map((r) => cartFromDoc(r.data as CartDoc, r.rowVersion)).filter((x) => (!x.isDeleted));",
+      "rows.map((row) => cartFromDoc(row.data as CartDoc, row.rowVersion)).filter((x) => (!x.isDeleted));",
     );
   });
 
@@ -59,7 +59,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
 // DEBT-02 Slice B — a PRINCIPAL-referencing capability filter
 // (`filter this.tenantId == currentUser.tenantId`) on a `shape: document`
 // node aggregate.  The principal can't be a static predicate, so each in-app
-// document read binds `const currentUser = requireCurrentUser();` (fail-closed
+// document read binds `const currentUser = userOf(this.work.caller);` (fail-closed
 // — throws when unauthenticated) and AND-s the principal predicate over the
 // rehydrated aggregate.  Requires `auth: required` + a system `user {}` block.
 // ---------------------------------------------------------------------------
@@ -69,7 +69,7 @@ system DocTenancy {
   user { id: string  tenantId: string }
   subdomain Sales {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         tenantId: string
         code: string
         filter this.tenantId == currentUser.tenantId
@@ -96,41 +96,41 @@ async function principalRepo(): Promise<string> {
 }
 
 describe("node document principal capability filter (DEBT-02 Slice B)", () => {
-  it("imports requireCurrentUser from the auth middleware", async () => {
-    expect(await principalRepo()).toContain(
-      'import { requireCurrentUser } from "../platform/auth/middleware";',
-    );
+  it("reads the user off its own caller, never the ambient one", async () => {
+    const r = await principalRepo();
+    expect(r).toMatch(/\buserOf\b[^}]*\} from "\.\.\/platform\/auth\/callers";/);
+    expect(r).not.toContain("requireCurrentUser");
   });
 
   it("binds the fail-closed principal in findById and gates the rehydrated aggregate", async () => {
     const r = await principalRepo();
-    expect(r).toContain("const currentUser = requireCurrentUser();");
+    expect(r).toContain("const currentUser = userOf(this.work.caller);");
     expect(r).toContain("const rec = orderFromDoc(row.data as OrderDoc, row.rowVersion);");
     expect(r).toContain("if (!((rec.tenantId === currentUser.tenantId))) return null;");
   });
 
   it("binds the principal in findManyByIds and AND-s the in-app predicate", async () => {
     expect(await principalRepo()).toContain(
-      "rows.map((r) => orderFromDoc(r.data as OrderDoc, r.rowVersion)).filter((x) => (x.tenantId === currentUser.tenantId));",
+      "rows.map((row) => orderFromDoc(row.data as OrderDoc, row.rowVersion)).filter((x) => (x.tenantId === currentUser.tenantId));",
     );
   });
 
   it("narrows the synthesized findAll by the principal predicate", async () => {
     const r = await principalRepo();
     expect(r).toContain(
-      "const all = rows.map((r) => orderFromDoc(r.data as OrderDoc, r.rowVersion));",
+      "const all = rows.map((row) => orderFromDoc(row.data as OrderDoc, row.rowVersion));",
     );
     expect(r).toContain("all.filter((x) => (x.tenantId === currentUser.tenantId))");
   });
 
-  // A document criterion read (`runFindAllBy<C>`) filters in-app: the
+  // A document criterion read (`find<C>`) filters in-app: the
   // principal capability first, then the criterion's own predicate.
   it("applies the principal capability BEFORE a criterion read's own predicate", async () => {
     const r = await principalRepo();
-    const start = r.indexOf("async runFindAllByOrdersByCode(");
+    const start = r.indexOf("async findOrdersByCode(");
     expect(start).toBeGreaterThanOrEqual(0);
     const body = r.slice(start, r.indexOf("\n  async ", start + 1));
-    expect(body).toContain("const currentUser = requireCurrentUser();");
+    expect(body).toContain("const currentUser = userOf(this.work.caller);");
     expect(body).toMatch(/x\.tenantId === currentUser\.tenantId[\s\S]*x\.code === c/);
   });
 });

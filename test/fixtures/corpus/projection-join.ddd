@@ -21,12 +21,12 @@
 system ProjectionJoinSys {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         tier: string
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         customerId: Customer id
@@ -67,53 +67,53 @@ system ProjectionJoinSys {
   }
 
   test e2e "the join carries the referenced row's fields onto every projection row" against d {
-    let acme = api.customers.create({ name: "Acme", tier: "gold" })
-    let globex = api.customers.create({ name: "Globex", tier: "silver" })
-    let o1 = api.orders.create({ code: "O-1", total: money("10.00"), customerId: acme.id })
-    let o2 = api.orders.create({ code: "O-2", total: money("20.00"), customerId: globex.id })
+    let acme = OrdersApi.createCustomer(name: "Acme", tier: "gold")
+    let globex = OrdersApi.createCustomer(name: "Globex", tier: "silver")
+    let o1 = OrdersApi.createOrder(code: "O-1", total: money("10.00"), customerId: acme.id)
+    let o2 = OrdersApi.createOrder(code: "O-2", total: money("20.00"), customerId: globex.id)
 
-    let rows = api.orderWithCustomer.list()
-    expect(rows.count()).toBe(2)
+    let rows = OrdersApi.listOrderWithCustomer()
+    expect(rows.items.count()).toBe(2)
 
     // The whole point of the clause: `customerName` / `customerTier` are NOT
     // columns of `orders`. A dropped join reads null here while the row count,
     // the order's own columns and the HTTP status all still look right.
-    let first = rows.where(r => r.code == "O-1").first()
+    let first = rows.items.where(r => r.code == "O-1").first()
     expect(first.customerName).toBe("Acme")
     expect(first.customerTier).toBe("gold")
     expect(decimal(first.total)).toBe(10)
 
-    let second = rows.where(r => r.code == "O-2").first()
+    let second = rows.items.where(r => r.code == "O-2").first()
     expect(second.customerName).toBe("Globex")
     expect(second.customerTier).toBe("silver")
 
     // The join FOLLOWS the reference, so re-pointing an order at the other
     // customer must move its joined fields — a backend that resolved the join
     // once (or keyed it off the wrong column) keeps the stale name here.
-    api.orders.update(o1, { code: "O-1", total: money("10.00"), customerId: globex.id })
-    let moved = api.orderWithCustomer.list().where(r => r.code == "O-1").first()
+    OrdersApi.updateOrder(id: o1.id, code: "O-1", total: money("10.00"), customerId: globex.id)
+    let moved = OrdersApi.listOrderWithCustomer().items.where(r => r.code == "O-1").first()
     expect(moved.customerName).toBe("Globex")
     expect(moved.customerTier).toBe("silver")
 
     // The aggregates' own routes beside the read model.
-    let listed = api.orders.all()
+    let listed = OrdersApi.listOrders()
     expect(listed.total).toBe(2)
-    let readBack = api.orders.getById(o2)
+    let readBack = OrdersApi.getOrderById(id: o2.id)
     expect(readBack.code).toBe("O-2")
-    let customers = api.customers.all()
+    let customers = OrdersApi.listCustomers()
     expect(customers.total).toBe(2)
-    expect(api.customers.getById(acme).name).toBe("Acme")
-    api.customers.update(acme, { name: "Acme Corp", tier: "gold" })
-    expect(api.customers.getById(acme).name).toBe("Acme Corp")
+    expect(OrdersApi.getCustomerById(id: acme.id).name).toBe("Acme")
+    OrdersApi.updateCustomer(id: acme.id, name: "Acme Corp", tier: "gold")
+    expect(OrdersApi.getCustomerById(id: acme.id).name).toBe("Acme Corp")
 
-    api.orders.destroy(o1)
-    api.orders.destroy(o2)
-    expect(api.orders.getById(o1)).toThrow(404)
-    let empty = api.orderWithCustomer.list()
-    expect(empty.count()).toBe(0)
-    api.customers.destroy(acme)
-    api.customers.destroy(globex)
-    let noCustomers = api.customers.all()
+    OrdersApi.destroyOrder(id: o1.id)
+    OrdersApi.destroyOrder(id: o2.id)
+    expect(OrdersApi.getOrderById(id: o1.id)).toThrow(404)
+    let empty = OrdersApi.listOrderWithCustomer()
+    expect(empty.items.count()).toBe(0)
+    OrdersApi.destroyCustomer(id: acme.id)
+    OrdersApi.destroyCustomer(id: globex.id)
+    let noCustomers = OrdersApi.listCustomers()
     expect(noCustomers.total).toBe(0)
   }
 }

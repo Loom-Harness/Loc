@@ -22,6 +22,7 @@
 
 export {
   commandCreateCorrelationParam,
+  commandCreateKeyParam,
   workflowBodyUsesOwnState,
   workflowBodyWritesOwnState,
 } from "../../ir/util/workflow-own-state.js";

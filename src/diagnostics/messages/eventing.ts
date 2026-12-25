@@ -45,6 +45,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.channel-retention-missing": (p: { name: unknown }) =>
     `channel '${p.name}' states no 'retention:'. Write 'retention: ephemeral', 'retention: work' or 'retention: log': 'work' and 'log' are durable, and 'ephemeral' is at-most-once, so it can lose events (an event carried only by ephemeral channels has at-most-once listeners, server-side ones included).`,
+  "loom.channel-pair-invalid": (p: { name: unknown; implied: boolean }) =>
+    `channel '${p.name}' is ${p.implied ? "a broadcast, as it states no 'delivery:'," : "'delivery: broadcast'"} with 'retention: work'. A 'work' record is taken by one consumer, and a broadcast reaches every one. Write 'delivery: queue' for one consumer per event, or 'retention: log' for all of them.`,
   "loom.channel-key-missing-field": (p: { name: unknown; key: unknown; evName: unknown }) =>
     `channel '${p.name}' key '${p.key}' is not a field of carried event '${p.evName}'.`,
   "loom.channelsource-transport-invalid": (p: {
@@ -191,6 +193,29 @@ export const messages = {
     `this consumer would never receive them. Declare a \`channelSource\` for ` +
     `'${p.chName}' and list it in \`channels: [...]\` on both deployables, or host ` +
     `'${p.ctxName}' on '${p.name}'.`,
+  "loom.channel-consumer-unwired#no-channel": (p: {
+    name: unknown;
+    event: unknown;
+    ctxName: unknown;
+  }) =>
+    `Deployable '${p.name}' listens to '${p.event}', raised in context '${p.ctxName}' on ` +
+    `another deployable, and no channel carries it — this listener would never receive it. ` +
+    `Declare a channel that carries '${p.event}', bind it with a \`channelSource\` and list ` +
+    `that in \`channels: [...]\` on both deployables, or host '${p.ctxName}' on '${p.name}'.`,
+  "loom.channel-internal-event": (p: { event: unknown; chName: unknown; csName: unknown }) =>
+    `channel '${p.chName}' sends '${p.event}' to the broker of '${p.csName}', and no deployable of the system reads it, so it leaves the system, yet '${p.event}' is internal to its context. Write 'published event ${p.event} { … }'.`,
+  "loom.channel-duplicate-carrier": (p: { name: unknown; event: unknown; channels: unknown }) =>
+    `Deployable '${p.name}' listens to '${p.event}', and listed channels '${p.channels}' would ` +
+    `each feed that listener, so it would receive every event twice. List one of them.`,
+  "loom.channel-producer-unlisted": (p: {
+    name: unknown;
+    event: unknown;
+    chName: unknown;
+    csName: unknown;
+  }) =>
+    `Deployable '${p.name}' raises '${p.event}', which channel '${p.chName}' carries, but does ` +
+    `not list that channel — its readers would never see the event. ` +
+    `Add \`channels: [${p.csName}]\` to '${p.name}'.`,
   "loom.relay-target-not-subscribed": (p: {
     name: unknown;
     uiName: unknown;
@@ -205,7 +230,7 @@ export const messages = {
   "loom.event-sourcing-backend-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is persistedAs: eventLog, but no backend deployable hosts this ` +
     `context, so there is no event-sourced storage emission target. Host the context on a ` +
-    `backend deployable, or drop persistedAs: eventLog to use state persistence. ` +
+    `backend deployable, or drop 'persistedAs: eventLog' and the 'apply' blocks with it to use state persistence. ` +
     `Tracked in workflow-and-applier.md (appliers A2).`,
 
   // ----------------------------------------------------------------------
@@ -244,6 +269,14 @@ export const messages = {
     (p.why === "stream"
       ? `An event-sourced workflow keys its event stream by it, so it must declare exactly one id-shaped field.`
       : `A workflow with event consumers must declare exactly one id-shaped field.`),
+  "loom.event-key-optional": (p: {
+    owner: unknown;
+    label: unknown;
+    value: unknown;
+    key: unknown;
+  }) =>
+    `${p.owner} ${p.label} finds its row by '${p.value}', which may be absent, and '${p.key}' keys every row. ` +
+    "Make the event's field required, or add a second event that carries it.",
   "loom.correlation-type-mismatch": (p: {
     name: unknown;
     label: unknown;
@@ -302,9 +335,9 @@ export const messages = {
     `a queryHandler returns the stored events of '${p.aggregate}' one page at a time: ` +
     `write the return as \`${p.name} paged\`, with no \`[]\`, \`?\` or \`or\`.`,
   "loom.event-stream-read-placement": (p: { where: unknown }) =>
-    `${p.where} reads an event stream with '<Repo>.events(id)', but the read stands only as ` +
+    `${p.where} reads an event stream with '<Aggregate>.events(id)', but the read stands only as ` +
     `the whole body of a paged queryHandler: \`queryHandler H(id: X id): XEvent paged ` +
-    `{ let e = Xs.events(id)  return e }\`, whose route takes the page window. Move it ` +
+    `{ let e = X.events(id)  return e }\`, whose route takes the page window. Move it ` +
     `into such a handler and route to it.`,
   "loom.event-stream-not-event-sourced": (p: {
     handler: unknown;
@@ -330,6 +363,8 @@ export const messages = {
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,
 
+  "loom.reactor-cause-claim": (p: { record: unknown; gate: unknown; claim: unknown }) =>
+    `'send ${p.record}' runs as the user who caused the event, of whom only the id, the role, the permissions and the tenant are stored, but its gate \`requires ${p.gate}\` reads \`currentUser.${p.claim}\`: the claim is unknown there and the gate refuses. Test a permission or the role instead.`,
   "loom.reactor-channel-ambiguous": (p: {
     name: unknown;
     label: unknown;

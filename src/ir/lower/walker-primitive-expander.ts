@@ -7,7 +7,7 @@
 // body tree directly from the macro's `_body-builders.ts` scaffolders, so there
 // is no inline sentinel left to expand here.
 
-import type { AggregateIR, BoundedContextIR, SystemIR, UiIR } from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, DeclaredSystemIR, UiIR } from "../types/loom-ir.js";
 
 /** The per-UI declaration index.  Carried as a struct so callers don't have to
  *  rethread the same derived maps; `lowerSystem` builds it once at top level. */
@@ -23,7 +23,7 @@ export interface WalkerExpandContext {
 
 /** Build the expand context from the system + a specific UI.  Used by
  *  `lowerSystem`'s post-processing pass and by tests. */
-export function buildExpandContext(sys: SystemIR, ui: UiIR): WalkerExpandContext {
+export function buildExpandContext(sys: DeclaredSystemIR, ui: UiIR): WalkerExpandContext {
   const aggregatesByName = new Map<string, AggregateIR>();
   const bcByAggregate = new Map<string, BoundedContextIR>();
   const workflowsByName = new Map<string, import("../types/loom-ir.js").WorkflowIR>();

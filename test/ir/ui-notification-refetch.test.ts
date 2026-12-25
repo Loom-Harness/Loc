@@ -16,8 +16,8 @@ function shop(handlerBody: string): string {
     system RealtimeShop {
       subdomain Shipping {
         context Fulfillment has handlers {
-          aggregate Order { customerId: string  status: string }
-          aggregate Customer { name: string }
+          aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
+          aggregate Customer is optimisticallyConcurrent { name: string }
           published event OrderPlaced { order: Order id, at: datetime }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -25,7 +25,6 @@ function shop(handlerBody: string): string {
       }
       api FulfillmentApi has routes(of: Shipping)
       ui WebApp {
-        api Fulfillment: FulfillmentApi
         on Fulfillment.OrderPlaced(e) { ${handlerBody} }
         page Home { route: "/" body: Heading { "hi" } }
       }

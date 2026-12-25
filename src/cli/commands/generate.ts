@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Command } from "commander";
 import ignore from "ignore";
-import { applyPatches, generate as generateModel } from "../../api/index.js";
+import { applyPatches, generateDocuments } from "../../api/index.js";
 import { hatchViews } from "../../api/render.js";
 import { LOOM_VERSION } from "../../api/report.js";
 import { planTestStubs, type TestStub } from "../../api/test-stubs.js";
@@ -11,6 +11,7 @@ import {
   type EnrichedLoomModel,
   sourceLocaleOf,
 } from "../../ir/types/loom-ir.js";
+import { deployableView } from "../../ir/util/tenancy-view.js";
 import { validateLoomModel } from "../../ir/validate/validate.js";
 import { verifyLoomModel } from "../../ir/verify/verify-ir.js";
 import { type GiveUpReport, partitionGiveUps } from "../../system/give-up-report.js";
@@ -33,9 +34,9 @@ import { readMigrationChain } from "../migrate.js";
 import { escapesOutDir } from "../output-containment.js";
 import {
   hostValidateOptions,
+  loadDocuments,
   type ProjectParseResult,
   parseProject,
-  readSource,
   withJsonStdout,
 } from "../project.js";
 import {
@@ -51,14 +52,17 @@ import { isMigrationRefusal } from "./migrate.js";
 
 /**
  * `ddd generate system --json` — the GenerateReport contract (§4).  Thin
- * wrapper over the toolkit `generate()`: validates and reports the deployable
+ * wrapper over the toolkit `generateDocuments()`: validates and reports the deployable
  * manifest as JSON.  It does not write a project tree — run `generate system
  * -o <dir>` (without `--json`) to emit files.
  */
 async function runGenerateJson(file: string): Promise<void> {
-  const { absolute, source } = readSource(file);
-  const report = await withJsonStdout(() =>
-    generateModel(source, { path: absolute, ...hostValidateOptions(absolute) }),
+  const absolute = path.resolve(file);
+  const report = await withJsonStdout(async () =>
+    generateDocuments(await loadDocuments(absolute), {
+      path: absolute,
+      ...hostValidateOptions(absolute),
+    }),
   );
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (!report.ok) process.exit(1);
@@ -386,6 +390,12 @@ const TOOL_DIRS = new Set([
   "__pycache__",
 ]);
 
+/** Files of the user's that sit in a generated folder: a CA certificate
+ *  dropped into a deployable's `certs/` for its image build, and the lock file
+ *  a package manager writes when the user installs a generated project. */
+const USER_FILE =
+  /\/certs\/[^/]+\.crt$|\/(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|packages\.lock\.json|mix\.lock|uv\.lock|poetry\.lock|gradle\.lockfile|pubspec\.lock)$/;
+
 /** Files under the output's generated folders that this run did not produce.
  *  Only the top-level folders the run writes into are walked, so a project
  *  generated into its own root (`-o .`) never lists the model, `migrations/`
@@ -415,7 +425,7 @@ function unproducedFiles(
         if (TOOL_DIRS.has(e.name)) continue;
         walk(child);
       } else if (e.isFile()) {
-        if (produced.has(child) || ig.ignores(child)) continue;
+        if (produced.has(child) || ig.ignores(child) || USER_FILE.test(child)) continue;
         found.push({ path: child, bytes: fs.statSync(path.join(outDir, child)).size });
       }
     }
@@ -985,7 +995,7 @@ async function runSkeleton(
     .sort((a, b) => a.path.localeCompare(b.path));
   const bundle = renderSkeleton({
     files: rendered.files,
-    sys,
+    sys: deployableView(sys, sys.deployables.find((d) => d.name === deployable)!),
     deployable,
     sources,
     migrations: rendered.deployableMigrations.get(deployable) ?? [],

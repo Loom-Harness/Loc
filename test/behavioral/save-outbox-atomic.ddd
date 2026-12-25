@@ -4,7 +4,7 @@
 system SaveOutboxSys {
   subdomain Sales {
     context Shopping has handlers {
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         touched: int = 0
         create() { }
         operation touch() {
@@ -12,7 +12,7 @@ system SaveOutboxSys {
           emit CartTouched { cart: id }
         }
       }
-      aggregate Wishlist {
+      aggregate Wishlist is optimisticallyConcurrent {
         touched: int = 0
         create() { }
         operation touch() {
@@ -20,8 +20,8 @@ system SaveOutboxSys {
           emit WishlistTouched { wishlist: id }
         }
       }
-      event CartTouched { cart: Cart id }
-      event WishlistTouched { wishlist: Wishlist id }
+      published event CartTouched { cart: Cart id }
+      published event WishlistTouched { wishlist: Wishlist id }
       channel Lifecycle { carries: [CartTouched, WishlistTouched]  delivery: queue  retention: work }
     }
   }

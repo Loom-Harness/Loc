@@ -27,13 +27,13 @@
 system BclCollision {
   subdomain Work {
     context Work has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
         invariant title.length > 0
       }
 
-      aggregate Queue has crud {
+      aggregate Queue is optimisticallyConcurrent, has crud {
         label: string
         depth: int
       }

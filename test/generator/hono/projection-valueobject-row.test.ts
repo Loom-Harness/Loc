@@ -2,7 +2,7 @@
 //
 // The shared phase-⑨ `MigrationsIR` spreads a value-object field into one column
 // per leaf (`st: Stamp { atTime, who }` → `st_at_time` / `st_who`), and both node
-// adapters name the row PROPS the same way (`st_atTime` / `st_who`) — while the
+// adapters name the row PROPS the same way (`stAtTime` / `stWho`) — while the
 // response DTO declares the value object NESTED, which is what java's
 // `StampResponse` and .NET's / python's response records publish too.
 //
@@ -91,59 +91,40 @@ describe("node folded projection — a value-object row field", () => {
         expect(proj.indexOf("const StampSchema")).toBeLessThan(proj.indexOf("const AuditSchema"));
       });
 
-      it("folds a value-object write into the row's LEAF props", async () => {
-        const proj = (await generateSystemFiles(SOURCE(persistence))).get("d/host/projections.ts")!;
-        // The TS2339 half: the domain value is bound once, then spread over the
-        // leaves the row actually has.
-        expect(proj).toContain("const __st = e.st;");
-        expect(proj).toContain("state.st_atTime = __st.atTime;");
-        expect(proj).toContain("state.st_who = __st.who;");
-        // A NESTED value object recurses to `au_made_*`.
-        expect(proj).toContain("state.au_made_atTime = __au.made.atTime;");
-        expect(proj).toContain("state.au_made_who = __au.made.who;");
-        expect(proj).toContain("state.au_note = __au.note;");
-        // An OPTIONAL value-object field hops with `?.` — an absent ancestor
-        // makes every descendant absent.
-        expect(proj).toContain("state.seen_atTime = __seen?.atTime;");
-        // The pre-fix spelling: the whole domain value assigned to one prop.
-        expect(proj).not.toMatch(/state\.(st|au|seen) = /);
-      });
-
       it("rebuilds the nest in the row's wire object, and canonicalises a datetime leaf", async () => {
         const files = await generateSystemFiles(SOURCE(persistence));
-        const proj = files.get("d/host/projections.ts")!;
-        // A REQUIRED value object is built unconditionally; its `datetime` leaf
-        // rides the RS-4 instant helper exactly as a top-level one does.
-        expect(proj).toContain("st: { atTime: __wireInstant(row.st_atTime), who: row.st_who }");
-        // A DECLARED-OPTIONAL one answers `null` when it was never written —
-        // absent exactly when every leaf it requires is NULL (`absenceProbe`).
-        expect(proj).toContain(
-          "seen: row.seen_atTime == null && row.seen_who == null ? null : { atTime: __wireInstant(row.seen_atTime), who: row.seen_who }",
-        );
+        const wire = files.get("d/host/projections.wire.ts")!;
+        const iso = (at: string) => `(${at}! as Date).toISOString().replace(/\\.000Z$/, "Z")`;
+        // Null when never written: absent exactly when every leaf it requires is
+        // NULL (`absenceProbe`).  A required one is no different: a row folded
+        // before the field was added holds NULL in its leaves.
+        for (const f of ["st", "seen"])
+          expect(wire).toContain(
+            `${f}: r.${f}AtTime == null && r.${f}Who == null ? null : { atTime: ${iso(`r.${f}AtTime`)}, who: r.${f}Who! }`,
+          );
         // Nested, and not double-guarded.
-        expect(proj).toContain(
-          "au: { made: { atTime: __wireInstant(row.au_made_atTime), who: row.au_made_who }, note: row.au_note }",
+        expect(wire).toContain(
+          `? null : { made: { atTime: ${iso("r.auMadeAtTime")}, who: r.auMadeWho! }, note: `,
         );
         // The spread cannot serve this shape: it would ship the LEAF props and no
         // `st` at all.
-        expect(proj).not.toContain("{ ...row,");
-        expect(proj).not.toContain("{ ...r,");
+        expect(wire).not.toMatch(/\.\.\.r(ow)?\b/);
         // Both routes project through the wire function, not just the by-key one.
-        expect(files.get("d/a/routes.ts")!).toContain("r.map(orderBoardWire)");
-        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(r) as unknown;");
+        expect(files.get("d/host/projections.ts")!).toContain(
+          "Math.ceil(total / pageSize) }, orderBoardWire)",
+        );
+        expect(files.get("d/c/dispatch.ts")!).toContain("return orderBoardWire(result);");
       });
     });
   }
 
-  it("a projection with no value object keeps the row spread byte-identically", async () => {
-    // The churn half: only a shape that actually needs the explicit projection
-    // gets it, so every other emitted tree is untouched.
+  it("a projection with no value object declares no value-object schema", async () => {
     const proj = (
       await generateSystemFiles(`
 system N {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
@@ -163,7 +144,6 @@ system N {
 language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
 `)
     ).get("d/host/projections.ts")!;
-    expect(proj).toContain("{ ...row, at: __wireInstant(row.at) }");
     expect(proj).not.toContain("Schema = z.object({");
   });
 
@@ -184,13 +164,13 @@ language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
       for (const l of voLeaves(f.name, f.type, ctx)) derived.add(l.prop);
     }
     expect([...derived].sort()).toEqual([
-      "au_made_atTime",
-      "au_made_who",
-      "au_note",
-      "seen_atTime",
-      "seen_who",
-      "st_atTime",
-      "st_who",
+      "auMadeAtTime",
+      "auMadeWho",
+      "auNote",
+      "seenAtTime",
+      "seenWho",
+      "stAtTime",
+      "stWho",
     ]);
 
     // …and the same names really are the emitted row props, on each adapter.

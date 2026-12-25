@@ -7,21 +7,29 @@
 // cross-file shared-kernel value object or a root enum. Here the index is
 // DERIVED from the documents of the compilation unit: nobody installs it.
 //
-// Resolution order, written once: the enclosing context, then the same
-// document's root (and its `system`), then the built-in declarations the
+// Resolution order, written once: the enclosing context (whatever kind it
+// declares the name as, `local-decl.ts`), then the same document's root (and its `system`), then the built-in declarations the
 // context sees (`builtin-libraries.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
-import { lowerFirst, plural, snake } from "../../util/naming.js";
+import {
+  inLanguageOf,
+  lowerFirst,
+  type NamedInLanguage,
+  plural,
+  snake,
+} from "../../util/naming.js";
+import { camelId, listCallName, opHandler } from "../../util/openapi-ids.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
+import { builtinDecl, builtinEnumsDeclaring, builtinsUsedIn } from "../builtin-libraries.js";
 import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
   Api,
   BoundedContext,
   CommandHandler,
+  Component,
   Criterion,
   DomainService,
   EntityPart,
@@ -38,7 +46,6 @@ import type {
   Resource,
   Retrieval,
   RoleDecl,
-  TenancyBlock,
   UserBlock,
   ValueObject,
   Workflow,
@@ -49,6 +56,7 @@ import {
   isApi,
   isBoundedContext,
   isCommandHandler,
+  isComponent,
   isCriterion,
   isDomainService,
   isEntityPart,
@@ -67,11 +75,15 @@ import {
   isRolesBlock,
   isSubdomain,
   isSystem,
+  isTestE2E,
   isUserBlock,
   isValueObject,
   isWorkflow,
 } from "../generated/ast.js";
+import { languageOf } from "../language-terms.js";
+import { localDeclarations } from "../local-decl.js";
 import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
+import { boundAggregate, type TenancyDecl, tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 
 export interface DeclKinds {
   aggregate: Aggregate;
@@ -88,6 +100,8 @@ export interface DeclKinds {
   service: DomainService;
   port: PortDecl;
   repository: Repository;
+  /** File-level (ambient) components — a ui's own are its members. */
+  component: Component;
   /** Top-level (ambient) helper functions — at file root or in a `system`. */
   function: FunctionDecl;
 }
@@ -108,6 +122,7 @@ const GUARDS: { [K in DeclKind]: (n: AstNode) => n is DeclKinds[K] } = {
   service: isDomainService,
   port: isPortDecl,
   repository: isRepository,
+  component: isComponent,
   function: isFunctionDecl,
 };
 
@@ -117,8 +132,8 @@ export class DeclIndex {
   private readonly enumValueOwners = new Map<string, EnumDecl[]>();
   readonly users: UserBlock[] = [];
   readonly roleDecls: RoleDecl[] = [];
-  /** `tenancy using <Registry>` — composed like `users` (one system). */
-  readonly tenancies: TenancyBlock[] = [];
+  /** The project's tenancies — composed like `users` (one system). */
+  private readonly tenancies: readonly TenancyDecl[];
   /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];
   /** The aggregates a `membership using` entry binds. */
@@ -132,6 +147,7 @@ export class DeclIndex {
    *  wins.  (`Money { … }` in one file builds the value object another file
    *  declares; without it a name that is also a walker primitive types `slot`.) */
   private readonly composedIndex: DeclIndex | undefined;
+  private builtinEnums: readonly EnumDecl[] | undefined;
 
   /** `composed` — the other documents of the project's import closure.  Their
    *  `user { }` block folds into the project's single system wherever it is
@@ -140,10 +156,21 @@ export class DeclIndex {
   constructor(
     readonly models: readonly Model[],
     composed: readonly Model[] = [],
+    /** The whole project's dictionary, for the part of it `models` is not. */
+    private readonly dictionary: NamedInLanguage = languageOf([...composed, ...models]),
   ) {
     for (const m of models) this.collect(m.members ?? []);
     for (const m of composed) this.collectUsers(m.members ?? []);
-    this.composedIndex = composed.length > 0 ? new DeclIndex(composed) : undefined;
+    this.tenancies = tenancyDecls([...models, ...composed].flatMap((m) => m.members ?? []));
+    this.composedIndex = composed.length > 0 ? new DeclIndex(composed, [], dictionary) : undefined;
+    // Infrastructure is the project's, wherever it is written: a resource may
+    // bind a context, and an api cover a subdomain, of another file.  This
+    // unit's own come first.
+    if (this.composedIndex) {
+      this.contexts.push(...this.composedIndex.contexts);
+      this.apis.push(...this.composedIndex.apis);
+      this.resources.push(...this.composedIndex.resources);
+    }
   }
 
   private collectUsers(members: readonly AstNode[]): void {
@@ -151,7 +178,6 @@ export class DeclIndex {
       if (isSystem(n)) this.collectUsers(n.members);
       else if (isUserBlock(n)) this.users.push(n);
       else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
-      else if (isSubdomain(n)) this.tenancies.push(...n.tenancies);
     }
   }
 
@@ -168,7 +194,6 @@ export class DeclIndex {
       else if (isSubdomain(n)) {
         // A `tenancy using` block's `membership using M(…)` makes M the
         // membership host, as `with tenantMembership` on M does.
-        this.tenancies.push(...n.tenancies);
         for (const t of n.tenancies)
           for (const e of t.entries)
             if (e.kind === "membership" && e.binding?.name)
@@ -193,6 +218,8 @@ export class DeclIndex {
           if (owners) owners.push(n);
           else this.enumValueOwners.set(v.name, [n]);
         }
+      } else if (isComponent(n)) {
+        if (isModel(n.$container)) this.add(n.name, n);
       } else if (isFunctionDecl(n)) {
         // Only ROOT / system-level functions are ambient; member functions are
         // reached through their owner.
@@ -216,7 +243,9 @@ export class DeclIndex {
   }
 
   /** The declaration of `kind` named `name` visible from `from`: the enclosing
-   *  context first, then the same document, then the rest of the unit. */
+   *  context first, then the same document, then the rest of the unit.  A
+   *  context that declares `name` as ANOTHER kind hides every declaration of
+   *  `kind` outside it (`local-decl.ts`). */
   find<K extends DeclKind>(
     kind: K,
     name: string,
@@ -235,6 +264,10 @@ export class DeclIndex {
     }
     const all = this.byName.get(name);
     const guard = GUARDS[kind];
+    const local = localDeclarations(from, name);
+    const own = local.find((n): n is DeclKinds[K] => guard(n));
+    if (own) return own;
+    if (local.length > 0) return undefined;
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
     if (cands.length === 0) {
       const builtin = builtinDecl(name, from);
@@ -242,11 +275,6 @@ export class DeclIndex {
       return this.composedIndex?.find(kind, name, from);
     }
     if (cands.length === 1 || !from) return cands[0];
-    const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
-    if (ctx) {
-      const local = cands.find((c) => AstUtils.getContainerOfType(c, isBoundedContext) === ctx);
-      if (local) return local;
-    }
     const doc = AstUtils.getContainerOfType(from, isModel);
     const sameDoc = cands.find((c) => AstUtils.getContainerOfType(c, isModel) === doc);
     return sameDoc ?? cands[0];
@@ -262,38 +290,29 @@ export class DeclIndex {
     return this.composedIndex ? [...own, ...this.composedIndex.findAll(kind, name)] : own;
   }
 
-  /** What a `test e2e` `api.<slug>` may name, by the spellings the generated
-   *  client accepts (`e2e-render.ts`): an aggregate as `lowerFirst(name)`,
-   *  its route segment or `lowerFirst(plural(name))`; a projection or a
-   *  workflow as `lowerFirst(name)` or `snake(name)`.  The caller applies the
-   *  client's precedence. */
-  e2eHandle(slug: string): {
-    aggregate?: Aggregate;
-    projection?: Projection;
-    workflow?: Workflow;
-  } {
+  /** What a `test e2e` `ui.<handle>` may name, by the spellings the generated
+   *  page objects accept (`ui-e2e-render.ts`): an aggregate as
+   *  `lowerFirst(name)`, its route segment or `lowerFirst(plural(name))`; a
+   *  workflow as `lowerFirst(name)` or `snake(name)`. */
+  e2eHandle(slug: string): { aggregate?: Aggregate; workflow?: Workflow } {
     if (!this.e2eHandles) {
-      const m = new Map<
-        string,
-        { aggregate?: Aggregate; projection?: Projection; workflow?: Workflow }
-      >();
-      const put = (keys: string[], k: "aggregate" | "projection" | "workflow", n: never) => {
+      const m = new Map<string, { aggregate?: Aggregate; workflow?: Workflow }>();
+      const put = (keys: string[], k: "aggregate" | "workflow", n: never) => {
         for (const key of keys) {
           const e = m.get(key) ?? {};
           if (!e[k]) e[k] = n;
           m.set(key, e);
         }
       };
+      const spellings = (name: string): string[] =>
+        inLanguageOf(this.dictionary, () => [
+          lowerFirst(name),
+          routeSegmentFor(name),
+          lowerFirst(plural(name)),
+        ]);
       for (const list of this.byName.values()) {
         for (const n of list) {
-          if (isAggregate(n))
-            put(
-              [lowerFirst(n.name), routeSegmentFor(n.name), lowerFirst(plural(n.name))],
-              "aggregate",
-              n as never,
-            );
-          else if (isProjection(n))
-            put([lowerFirst(n.name), snake(n.name)], "projection", n as never);
+          if (isAggregate(n)) put(spellings(n.name), "aggregate", n as never);
           else if (isWorkflow(n)) put([lowerFirst(n.name), snake(n.name)], "workflow", n as never);
         }
       }
@@ -303,46 +322,58 @@ export class DeclIndex {
     // The rest of the import closure declares the deployable's other models.
     return own ?? this.composedIndex?.e2eHandle(slug) ?? {};
   }
-  private e2eHandles:
-    | Map<string, { aggregate?: Aggregate; projection?: Projection; workflow?: Workflow }>
-    | undefined;
-
-  /** The handler a `test e2e` `api.<contextSlug>.<handlerSlug>` names: one a
-   *  `route … -> <Ctx>.<Handler>` binds (a handler with no route has no HTTP
-   *  surface), each name spelled as declared, `lowerFirst` or `snake`. */
-  routedHandler(
-    contextSlug: string,
-    handlerSlug: string,
-  ): CommandHandler | QueryHandler | WorkflowCreateDecl | undefined {
-    const spells = (name: string, slug: string) =>
-      name === slug || lowerFirst(name) === slug || snake(name) === slug;
-    for (const api of this.apis) {
-      for (const route of api.routes) {
-        // A macro-spliced route (`getRoute`) carries a never-linked
-        // `{ $refText }` reference: resolve it by name.
-        const ctxRef = routeContextRef(route);
-        const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);
-        if (!ctx || !spells(ctx.name, contextSlug)) continue;
-        const handlerName = routeHandlerName(route, ctx);
-        const h = ctx.members.find(
-          (m): m is CommandHandler | QueryHandler =>
-            (isCommandHandler(m) || isQueryHandler(m)) && m.name === handlerName,
-        );
-        if (h && spells(h.name, handlerSlug)) return h;
-        // A route that starts a workflow answers as that workflow's create.
-        const start = routeStartCreate(route, ctx);
-        if (start && spells(start.workflow.name, handlerSlug)) return start.create;
-      }
-    }
-    return this.composedIndex?.routedHandler(contextSlug, handlerSlug);
+  /** The name a `.ddd` caller writes for `aggregate`'s list read, spelled in
+   *  the project's dictionary. */
+  listCall(aggregate: string): string {
+    return inLanguageOf(this.dictionary, () => listCallName(aggregate));
   }
 
-  /** The enums declaring a value named `name`, nearest level first: the
-   *  enclosing context's enums shadow the rest as a level. */
+  private e2eHandles: Map<string, { aggregate?: Aggregate; workflow?: Workflow }> | undefined;
+
+  /** The declaration answering the operation `operation` of `api`: the
+   *  `commandHandler` / `queryHandler` a route reaches, or the workflow
+   *  `create` it starts (`own`: on the workflow's own command route, which is
+   *  named by the start record).  The first route of a name is the operation. */
+  routedOperation(
+    api: Api,
+    operation: string,
+  ):
+    | { decl: CommandHandler | QueryHandler; own: false }
+    | { decl: WorkflowCreateDecl; own: boolean }
+    | undefined {
+    const named = (name: string) => camelId(opHandler(name)) === operation;
+    for (const route of api.routes) {
+      // A macro-spliced route (`getRoute`) carries a never-linked
+      // `{ $refText }` reference: resolve it by name.
+      const ctxRef = routeContextRef(route);
+      const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);
+      if (!ctx) continue;
+      const handlerName = routeHandlerName(route, ctx);
+      const h = ctx.members.find(
+        (m): m is CommandHandler | QueryHandler =>
+          (isCommandHandler(m) || isQueryHandler(m)) && m.name === handlerName,
+      );
+      if (h) {
+        if (named(h.name)) return { decl: h, own: false };
+        continue;
+      }
+      const start = routeStartCreate(route, ctx);
+      if (start && named(start.own ? route.sends!.record : start.workflow.name))
+        return { decl: start.create, own: start.own };
+    }
+    return undefined;
+  }
+
+  /** The enums of the project declaring a value named `name`, nearest level
+   *  first, as lowering ranks them (`enumCandidatesFor`): the enclosing
+   *  context's, else the model root's in any file, else another context's. */
   enumsDeclaringValue(name: string, from: AstNode | undefined): EnumDecl[] {
     // A context's built-in enums count as its own.
     const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
-    const owners = [...(this.enumValueOwners.get(name) ?? []), ...builtins];
+    const declared = [this, this.composedIndex].flatMap((i) => i?.enumValueOwners.get(name) ?? []);
+    const owners = [...declared, ...builtins];
+    if (owners.length === 0 && from && AstUtils.getContainerOfType(from, isTestE2E))
+      return this.usedBuiltinEnums().filter((e) => e.values.some((v) => v.name === name));
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
     const local = owners.filter(
@@ -352,6 +383,13 @@ export class DeclIndex {
     if (local.length > 0) return local;
     const ambient = owners.filter((e) => !AstUtils.getContainerOfType(e, isBoundedContext));
     return ambient.length > 0 ? ambient : owners;
+  }
+
+  /** The built-in enums the model's contexts use.  A `test e2e` body stands in
+   *  no context and calls several, so it reads them all. */
+  private usedBuiltinEnums(): readonly EnumDecl[] {
+    this.builtinEnums ??= builtinsUsedIn(this.contexts).filter(isEnumDecl);
+    return this.builtinEnums;
   }
 
   /** The principal's claim block for `from`'s compilation unit (first wins;
@@ -365,19 +403,17 @@ export class DeclIndex {
     return this.roleDecls.some((r) => r.name === name);
   }
 
-  /** The tenancy registry aggregate (`tenancy using <Registry>`). */
-  tenancyRegistry(): Aggregate | undefined {
-    return this.tenancies[0]?.registry?.ref;
-  }
-
   /** The project declares a `tenantMembership` aggregate, so `currentUser.role`
    *  is the caller's membership role (`src/ir/plan/membership-role.ts`) whether
    *  or not the `user { }` block declares a `role` claim. */
-  hasTenantMembership(): boolean {
+  hasTenantMembership(from: AstNode): boolean {
+    // With several tenancies the role is the one of the reader's own tenancy.
+    if (this.tenancies.length > 1 && AstUtils.getContainerOfType(from, isBoundedContext))
+      return boundAggregate(tenancyAt(from, this.tenancies), "membership") !== undefined;
     return (
       this.membershipHosts.length > 0 ||
       this.membershipEntries.size > 0 ||
-      (this.composedIndex?.hasTenantMembership() ?? false)
+      (this.composedIndex?.hasTenantMembership(from) ?? false)
     );
   }
 

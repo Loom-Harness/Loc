@@ -249,6 +249,10 @@ export function toWireEntry(
   bodyText: string,
   opts: NormalizeOpts = WIRE_NORMALIZE,
 ): WireEntry {
+  // Node serves the file routes under the api base and the frozen backends at
+  // the root, so both are recorded in the one spelling the goldens hold.
+  url = url.replace("/api/files", "/files");
+  bodyText = bodyText.replaceAll('"/api/files', '"/files');
   let body: Json;
   const spellings: string[] = [];
   const trimmed = bodyText.trim();
@@ -419,6 +423,44 @@ export interface RecordDivergence {
   readonly path: string;
   readonly golden: Json | undefined;
   readonly actual: Json | undefined;
+}
+
+/** The derived list reads of a workflow's instances and a projection's rows. */
+const LIST_READ_PATH = /\/(workflows\/[^/]+\/instances|projections\/[^/?]+)(\?.*)?$/;
+
+/** The read of one row's audit history, oldest first on every backend. */
+const HISTORY_PATH = /\/history(\?.*)?$/;
+
+/** The golden as a FROZEN backend answers it: node answers the list reads of
+ *  `LIST_READ_PATH` a page at a time in key order, a frozen backend the whole
+ *  list in no stated order, so its body is compared with the rows of the
+ *  golden's page.  A row's history is the whole trail there, in the stated order.
+ *  The rows and every other response stay compared as recorded. */
+export function goldenForFrozenLists(
+  golden: readonly WireEntry[],
+  actual: readonly WireEntry[],
+): WireEntry[] {
+  return golden.map((g, i) => {
+    const page = g.body as { items?: Json; totalPages?: Json } | null;
+    const list = actual[i]?.body;
+    return g.method === "GET" &&
+      (LIST_READ_PATH.test(g.path) || HISTORY_PATH.test(g.path)) &&
+      Array.isArray(page?.items) &&
+      page.totalPages !== undefined &&
+      Array.isArray(list)
+      ? { ...g, body: HISTORY_PATH.test(g.path) ? page.items : inOrderOf(page.items, list) }
+      : g;
+  });
+}
+
+/** `rows` in the order `like` holds the same rows, those it does not hold last. */
+function inOrderOf(rows: readonly Json[], like: readonly Json[]): Json[] {
+  const left = [...rows];
+  const same = like.flatMap((want) => {
+    const at = left.findIndex((r) => diffBodies(r, want).length === 0);
+    return at < 0 ? [] : left.splice(at, 1);
+  });
+  return [...same, ...left];
 }
 
 /** Seq-aligned diff of an actual recording against the golden.

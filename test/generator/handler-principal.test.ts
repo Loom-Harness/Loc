@@ -108,7 +108,7 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
 
 describe("a routed handler that reads currentUser binds it", () => {
   it("node: the route binds currentUser from the request context", async () => {
-    const bind = 'const currentUser = (httpCtx as unknown as { get(k: "currentUser")';
+    const bind = 'const currentUser = (c as unknown as { get(k: "currentUser")';
     const routes = fileEndingWith(
       await generateSystemFiles(withPlurals(handWritten("node"))),
       "api/routes.ts",
@@ -183,7 +183,7 @@ system Ten {
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order is tenantOwned has crud { code: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud { code: string }
       criterion ByCode(c: string) of Order = this.code == c
       queryHandler CodeTaken(c: string): bool {
         let o = Order.find(ByCode(c))
@@ -191,7 +191,7 @@ system Ten {
       }
     }
     context Accounts has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
     }
   }
   api OrdersApi has routes(of: Sales), getRoute(of: ByCode)
@@ -204,20 +204,18 @@ system Ten {
     );
     const h = fileEndingWith(files, "handlers/get_order_by_code.ex");
     expect(h).toContain("def run(params, current_user \\\\ nil) when is_map(params) do");
-    expect(h).toContain(
-      "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
-    );
+    expect(h).toContain("Orders.find_orders_by_code(c, limit: 1, current_user: current_user)");
     // The route sends the query record to the dispatch entry with the actor,
     // which hands both to the handler.
     expect(fileEndingWith(files, "/orders_api_routes_controller.ex")).toContain(
-      "Dispatch.get_order_by_code_query(params, Map.get(conn.assigns, :current_user))",
+      "Dispatch.get_order_by_code(params, Map.get(conn.assigns, :current_user))",
     );
     expect(fileEndingWith(files, "orders/dispatch.ex")).toContain(
       "do: D.Orders.Handlers.GetOrderByCode.run(record, current_user)",
     );
     // The same read as a plain `let` (no `if let`).
     expect(fileEndingWith(files, "handlers/code_taken.ex")).toContain(
-      "Context.run_find_all_by_by_code_order(c, limit: 1, current_user: current_user)",
+      "Orders.find_orders_by_code(c, limit: 1, current_user: current_user)",
     );
   });
 });

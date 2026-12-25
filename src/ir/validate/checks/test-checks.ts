@@ -1,21 +1,14 @@
 // -------------------------------------------------------------------------
-// Test-body checks — `test`/`test e2e` statement legality and the
-// `api.<x>.<verb>` / `ui.<x>.<verb>` magic-call resolution.
+// Test-body checks — `test`/`test e2e` statement legality.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { intrinsicMatcherSig } from "../../../util/intrinsic-matchers.js";
-import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { isRepoVerbAt } from "../../../util/repository-contract.js";
-import { routeSegmentFor } from "../../../util/storage-names.js";
-import { cachedByIdRead } from "../../plan/cache.js";
 import type {
-  AggregateIR,
-  ApiIR,
   BoundedContextIR,
   DeployableIR,
   ExprIR,
-  SubdomainIR,
   SystemIR,
   TestE2EIR,
   TestIR,
@@ -23,20 +16,8 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
-import {
-  E2E_WORKFLOW_VERBS,
-  findWorkflowBySlug,
-  workflowSlugHints,
-} from "../../util/e2e-workflow-accessor.js";
-import {
-  apisServedBy,
-  resolveRoutedHandler,
-  routedHandlerCallHints,
-} from "../../util/routed-handler.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { routeContractWillReport } from "./e2e-route-checks.js";
 import { walkExpr } from "./shared.js";
 // ---------------------------------------------------------------------------
 // Aggregate-level `test "..." { ... }` body checks.
@@ -87,7 +68,7 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
         test.statements,
         `${ctx.name}/${agg.name}.test:${test.name}`,
         diags,
-        true,
+        "memory",
       );
       for (const stmt of test.statements) {
         const reason = testStmtRefusal(stmt, UNIT_TEST_STMT_KINDS) ?? partBuilderRefusal(stmt);
@@ -197,7 +178,7 @@ export function validateContextIntegrationTests(
   const repoNames = new Set(ctx.repositories.map((r) => r.name));
   const aggNames = new Set(ctx.aggregates.map((a) => a.name));
   for (const test of ctx.tests) {
-    checkMatcherSubjects(test.statements, `${ctx.name}.test:${test.name}`, diags, true);
+    checkMatcherSubjects(test.statements, `${ctx.name}.test:${test.name}`, diags, "memory");
     // The integration vocabulary is aggregate-rooted (`Order.findById`); a call
     // rooted at the repository's own name (`Orders.getById`) resolves nowhere in
     // the emitted test, so it is refused instead of rendered verbatim.
@@ -375,87 +356,78 @@ export function validateTestStatementVocabulary(
   check(`context '${ctx.name}'`, ctx.tests, INTEGRATION_TEST_STMT_KINDS, "integration");
 }
 
-export function validateE2ETest(
-  test: TestE2EIR,
-  sys: SystemIR,
-  modulesByName: Map<string, SubdomainIR>,
-  diags: LoomDiagnostic[],
-): void {
+export function validateE2ETest(test: TestE2EIR, sys: SystemIR, diags: LoomDiagnostic[]): void {
   const target = sys.deployables.find((d) => d.name === test.deployableName);
   if (!target) {
     // Validator (Layer ②) already catches this via the cross-ref;
     // skip downstream walks rather than crash.
     return;
   }
-  const contexts = collectContexts(target, modulesByName);
-  // The apis the target deployable `serves:` — the only place an explicit
-  // `route … -> <Ctx>.<Handler>` binding this body may address can come from.
-  const apis = apisServedBy(target, sys.apis);
   const source = `${sys.name}/${test.name}`;
-  const magicId = test.kind === "ui" ? "ui" : "api";
 
-  // Every name an e2e body may legitimately spell: the magic receivers and its
-  // own `let` bindings.  Collected up front (not as the walk progresses) so a
-  // forward reference reports as its own problem rather than as an unknown
-  // name.
-  //
-  // BOTH magic ids are bound, not just this test's `magicId`.  A test's kind is
-  // derived from the TARGET DEPLOYABLE's platform, not from what the body
-  // spells — so an api-shaped body (`api.orders.create(…)`) aimed at a
-  // UI-mounting deployable classifies as `ui` while still, correctly, spelling
-  // `api`.  Binding only `magicId` rejected every such test: the whole
-  // behavioral Phoenix leg failed to generate.
-  const bound = new Set<string>(["api", "ui"]);
+  // Every name an e2e body may legitimately spell: `ui`, the system's apis and
+  // its own `let` bindings.  Collected up front, so a forward reference reports
+  // as its own problem rather than as an unknown name.  A call on an api the
+  // target does not serve, a call on `ui` or an api of the wrong kind of block,
+  // and the `api` receiver each have a check of their own
+  // (`e2e-call-checks.ts`, `e2e-ui-call-checks.ts`).
+  const bound = new Set<string>(["ui", ...sys.apis.map((a) => a.name)]);
+  if (test.kind !== "ui") bound.add("api");
   for (const stmt of test.statements) if (stmt.kind === "let") bound.add(stmt.name);
 
   for (const stmt of test.statements) {
     walkStmt(stmt, (e) => checkUnresolvedRef(e, bound, test.name, source, diags));
   }
 
-  checkMatcherSubjects(test.statements, source, diags);
-  checkCachedSubjects(test, sys, target, contexts, source, diags);
+  checkMatcherSubjects(test.statements, source, diags, test.kind === "ui" ? "page" : "wire");
+  if (test.kind === "ui") checkCachedInUi(test, target, source, diags);
 
   for (const stmt of test.statements) {
     const badKind = unsupportedE2EStmtKind(stmt);
-    if (badKind) {
-      // Mirror validateAggregateTestBodies: an e2e body only drives the
-      // deployable through `api`/`ui` calls and asserts via expect.  A
-      // domain-mutation / guard statement can't be lowered, and silently
-      // emitting it would ship a green-but-empty test — so reject it here
-      // with a source location instead of leaking a generator fallback.
+    if (!badKind) continue;
+    // An e2e body only drives the deployable through api or `ui` calls and
+    // asserts via expect.  A domain-mutation / guard statement can't be
+    // lowered, and silently emitting it would ship a green-but-empty test.
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-unsupported-statement",
+      message: diagMessage("loom.e2e-unsupported-statement", { name: test.name, badKind }),
+      source,
+    });
+  }
+}
+
+/** `toBeCached()` reads a response header, which a ui block has none of. */
+function checkCachedInUi(
+  test: TestE2EIR,
+  target: DeployableIR,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  const seen = new Set<ExprIR>();
+  for (const stmt of test.statements) {
+    walkStmt(stmt, (e) => {
+      if (e.kind !== "method-call" || !e.isIntrinsicMatcher || e.member !== "toBeCached") return;
+      if (seen.has(e)) return;
+      seen.add(e);
       diags.push({
         severity: "error",
-        code: "loom.e2e-unsupported-statement",
-        message: diagMessage("loom.e2e-unsupported-statement", {
-          name: test.name,
-          badKind,
-          magicId,
-        }),
+        code: "loom.cached-subject-invalid",
+        message: diagMessage("loom.cached-subject-invalid#ui", { deployable: target.name }),
         source,
       });
-      continue;
-    }
-    walkStmt(stmt, (e) => checkMagicCall(e, magicId, contexts, apis, source, diags));
+    });
   }
 }
 
 /**
  * A bare name in an e2e body that binds to nothing.
  *
- * `lower-expr.ts` deliberately does NOT resolve enum values (or any
- * context-scoped name) inside an e2e test — there is no single enclosing
- * context to resolve against, since one body may drive several — so bare names
- * lower to `refKind: "unknown"` and the e2e renderer emits them VERBATIM.
- * That is exactly right for a `let` local, and silently wrong for everything
- * else: `api.orders.update(o, { status: Placed })` lowered to an unknown ref
- * and emitted `status: Placed`, an undefined identifier.  Valid `.ddd` in,
- * uncompilable TypeScript out, with no diagnostic anywhere in between — the
- * silent-codegen class this repo keeps finding by compiling its own output.
- *
- * An e2e test speaks WIRE, not domain: it POSTs JSON and reads JSON back.  So
- * the fix for the enum case is to write the serialized string (`"Placed"`),
- * which is what the backend actually sends and receives, and the message says
- * so.
+ * An e2e test speaks WIRE, not domain: it sends JSON and reads JSON back, so
+ * no context-scoped name resolves in it.  The renderer emits an unresolved
+ * name VERBATIM, which is right for a `let` local and an undefined identifier
+ * for anything else.  In a block that calls an api an enum's value does
+ * resolve, to its wire string (`Env.wireValues`).
  */
 function checkUnresolvedRef(
   e: ExprIR,
@@ -502,7 +474,7 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // An `as { … }` line switches the principal; a ui block carrying one is
     // `loom.e2e-principal-ui`.
     case "principal":
-    // An `in { org }` line sets the operating org (`loom.tenancy-test-org-context-placement`
+    // An `in { tenant }` line sets the operating tenant (`loom.tenancy-test-tenant-context-placement`
     // refuses it in a ui block).
     case "org-context":
     // `advance 31d` moves the clock (`loom.e2e-advance-placement` refuses it in
@@ -588,7 +560,7 @@ const TEMPORAL: ReadonlySet<string> = new Set(["datetime", "date"]);
  *  cannot satisfy passes on an untyped target and does not compile (or fails)
  *  on a typed one.  Only a LITERAL argument is judged: its type is known
  *  without inference.  (`test e2e` reads wire values — money is a string there
- *  — and is not judged.) */
+ *  — and is judged for enums alone, by `checkEnumText`.) */
 function checkMatcherLiteralType(
   e: ExprIR,
   source: string,
@@ -618,6 +590,10 @@ function checkMatcherLiteralType(
     bad = t.kind === "enum" || (prim !== undefined && prim !== "bool");
   }
   if (!bad) return;
+  if (t.kind === "enum" && !ordering && arg?.kind === "literal" && arg.lit === "string") {
+    refuseEnumText(e, subject, t, arg.value, source, diags);
+    return;
+  }
   diags.push({
     severity: "error",
     code: "loom.matcher-type-mismatch",
@@ -625,6 +601,46 @@ function checkMatcherLiteralType(
       actual: exprLabel(subject),
       type: typeLabel(t),
       matcher: e.member,
+    }),
+    source,
+  });
+}
+
+/** `test e2e` over an api: an enum value is written by name there too, never as
+ *  the string it travels as.  Every other subject reads as its JSON. */
+function checkEnumText(
+  e: ExprIR,
+  source: string,
+  diags: LoomDiagnostic[],
+  seen: Set<ExprIR>,
+): void {
+  if (e.kind !== "method-call" || !e.isIntrinsicMatcher || seen.has(e)) return;
+  if (e.member !== "toBe" && e.member !== "toContain") return;
+  seen.add(e);
+  const { subject, type } = matcherSubject(e);
+  const held = unwrapOptional(type);
+  const t = e.member === "toContain" && held.kind === "array" ? unwrapOptional(held.element) : held;
+  const arg = e.args[0];
+  if (t.kind !== "enum" || arg?.kind !== "literal" || arg.lit !== "string") return;
+  refuseEnumText(e, subject, t, arg.value, source, diags);
+}
+
+function refuseEnumText(
+  e: ExprIR & { kind: "method-call" },
+  subject: ExprIR,
+  type: TypeIR,
+  value: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  diags.push({
+    severity: "error",
+    code: "loom.matcher-type-mismatch",
+    message: diagMessage("loom.matcher-type-mismatch#enum-text", {
+      actual: exprLabel(subject),
+      type: typeLabel(type),
+      matcher: e.member,
+      value,
     }),
     source,
   });
@@ -703,7 +719,7 @@ export function checkMatcherSubjects(
   statements: readonly TestStmtIR[],
   source: string,
   diags: LoomDiagnostic[],
-  inMemory = false,
+  reads: "memory" | "wire" | "page",
 ): void {
   const seen = new Set<ExprIR>();
   const judged = new Set<ExprIR>();
@@ -711,7 +727,8 @@ export function checkMatcherSubjects(
     walkStmt(stmt, (e) => {
       checkContainReceiver(e, source, diags, seen);
       checkAbsentReceiver(e, source, diags, seen);
-      if (inMemory) checkMatcherLiteralType(e, source, diags, judged);
+      if (reads === "memory") checkMatcherLiteralType(e, source, diags, judged);
+      if (reads === "wire") checkEnumText(e, source, diags, judged);
     });
   }
   checkLocatorMatcherReceivers(statements, source, diags);
@@ -772,326 +789,4 @@ function isUiRowCall(e: ExprIR): boolean {
     r.receiver.kind === "ref" &&
     r.receiver.name === "ui"
   );
-}
-
-function checkMagicCall(
-  e: ExprIR,
-  magicId: "api" | "ui",
-  contexts: BoundedContextIR[],
-  apis: readonly ApiIR[],
-  source: string,
-  diags: LoomDiagnostic[],
-): void {
-  // Match `<magicId>.<aggregateSlug>.<method>(...)`.
-  if (e.kind !== "method-call") return;
-  // …and REFUSE the one-level `<magicId>.<name>(...)`, which has no shape at
-  // all: every call this harness can address is two-level, resolved against
-  // the aggregate / projection / workflow slug sets below.  Falling through
-  // silently is what made it dangerous — `e2e-render.ts`'s `matchApiCall`
-  // mirrors this same match and returns null, so the call was rendered as an
-  // ordinary expression against a bare `api` identifier the emitted file never
-  // binds (`api is not defined` at run time), and when the name happened to
-  // collide with a collection intrinsic it MIS-COMPILED instead:
-  // `api.sum({ a: 2, b: 3 })` became
-  // `(api).reduce((__acc, __x) => __acc + __num((({ a: 2, b: 3 }))(__x)), 0)`.
-  // Both shapes validated with 0 errors before this arm.
-  //
-  // Explicit `route … -> <Handler>` routes are the shape that reaches for this
-  // form, and the harness genuinely cannot address them yet — that gap is
-  // tracked separately; this makes it an honest refusal rather than a silent
-  // miscompile.
-  if (e.receiver.kind === "ref" && e.receiver.name === magicId) {
-    diags.push({
-      severity: "error",
-      code: "loom.e2e-unaddressable-call",
-      message: diagMessage("loom.e2e-unaddressable-call", { magicId, method: e.member }),
-      source,
-    });
-    return;
-  }
-  if (e.receiver.kind !== "member") return;
-  const r = e.receiver;
-  if (r.receiver.kind !== "ref" || r.receiver.name !== magicId) return;
-  const aggregateSlug = r.member;
-  const method = e.member;
-  // The reserved `workflows` slug — `ui.workflows.<name>({…})` drives the
-  // workflow FORM page object (`renderWorkflowCall`, `ui-e2e-render.ts`).
-  //
-  // SCOPED TO `ui` DELIBERATELY.  This arm used to accept `api` too, "for
-  // symmetry so backend-side dispatchers see a consistent IR shape" — but no
-  // backend-side dispatcher was ever written: `renderApiCall` has no
-  // `workflows` case, so `api.workflows.<name>(…)` validated clean and then
-  // killed `generate system` with an unhandled `Error: e2e: unknown aggregate
-  // 'api.workflows'` and a Node stack trace, on a source `ddd parse` had just
-  // reported as `0 error(s), 0 warning(s)`.  A validator arm with no renderer
-  // arm is not a feature, it is a crash with a certificate.
-  //
-  // The api side reaches the orchestration tier through the WORKFLOW'S OWN
-  // NAME instead (M-T5.36 F5): `api.<wf>.run(…)` / `.instances()` /
-  // `.instance(key)`, resolved a few lines below by `findWorkflowBySlug`.  So
-  // `api.workflows.<name>` now falls through to the unresolved-slug arm and
-  // gets `loom.e2e-unknown-aggregate`, whose message lists the deployable's
-  // workflows under exactly that shipped spelling — the refusal names the fix.
-  if (magicId === "ui" && aggregateSlug === "workflows") {
-    const wf = contexts
-      .flatMap((c) => c.workflows)
-      .find((w) => lowerFirst(w.name) === method || snake(w.name) === method);
-    if (!wf) {
-      const known = contexts
-        .flatMap((c) => c.workflows.map((w) => lowerFirst(w.name)))
-        .sort()
-        .join(", ");
-      diags.push({
-        severity: "error",
-        code: "loom.e2e-unknown-workflow",
-        message: diagMessage("loom.e2e-unknown-workflow", {
-          magicId,
-          method,
-          known: known || "(none)",
-        }),
-        source,
-      });
-    }
-    return;
-  }
-  // A folded projection's read surface (projection.md): `api.<proj>.byKey(k)` /
-  // `.list()` read `GET /projections/<snake>`.  Resolved before the aggregate
-  // lookup — the read verbs (`byKey`/`list`) are projection-only.  Only `api`
-  // tests reach a projection (the UI has no projection-read page object).
-  if (magicId === "api") {
-    const proj = contexts
-      .flatMap((c) => c.projections)
-      .find((p) => lowerFirst(p.name) === aggregateSlug || snake(p.name) === aggregateSlug);
-    if (proj) {
-      if (method === "byKey" || method === "list") return;
-      diags.push({
-        severity: "error",
-        code: "loom.e2e-unknown-method",
-        message: diagMessage("loom.e2e-unknown-method#projection", {
-          magicId,
-          aggregateSlug,
-          method,
-        }),
-        source,
-      });
-      return;
-    }
-  }
-  const agg = findAggregateBySlug(aggregateSlug, contexts);
-  if (!agg) {
-    // The WORKFLOW accessor (M-T5.36 F5): `api.<wf>.run(…)` / `.instances()` /
-    // `.instance(key)`, with the workflow's own name in the slug position.
-    //
-    // Resolved only once the aggregate lookup has FAILED, deliberately.  A
-    // workflow and an aggregate cannot share a name inside one context
-    // (`loom.workflow-name-collision`), but that guard compares names, not
-    // SLUGS — an aggregate is addressed by its plural (`routeSegmentFor("Order")`
-    // = `orders`), so a `workflow Orders` beside an `aggregate Order` slugs
-    // identically and passes it, as does any collision across the several
-    // contexts one deployable hosts.  Aggregate-first therefore cannot change
-    // the meaning of a call that resolves today; workflow-first could.
-    if (magicId === "api") {
-      const wf = findWorkflowBySlug(aggregateSlug, contexts);
-      if (wf) {
-        // Whether the three ROUTES exist is a different question, asked by
-        // `e2e-route-checks.ts` against the same predicates the backends gate
-        // their emission on — exactly the split the aggregate verbs already
-        // use (this file accepts `create` by name; that one asks whether a
-        // `POST /api/<aggs>` was mounted).
-        if (!E2E_WORKFLOW_VERBS.includes(method)) {
-          diags.push({
-            severity: "error",
-            code: "loom.e2e-unknown-method",
-            message: diagMessage("loom.e2e-unknown-method#workflow", {
-              magicId,
-              aggregateSlug,
-              method,
-              knownVerbs: E2E_WORKFLOW_VERBS.join(", "),
-            }),
-            source,
-          });
-        }
-        return;
-      }
-    }
-    // An explicit `route <METHOD> <PATH> -> <Ctx>.<Handler>` binding, addressed
-    // as `api.<contextSlug>.<handlerName>(…)` — the same two-level shape, with
-    // the context in the slug position.  Tried only after the aggregate AND
-    // workflow lookups fail, mirroring `renderApiCall`'s own precedence
-    // (`e2e-render.ts`), so a context whose name slugs like an aggregate or a
-    // workflow changes nothing.
-    if (magicId === "api" && resolveRoutedHandler(aggregateSlug, method, contexts, apis)) return;
-    const known = contexts
-      .flatMap((c) => c.aggregates.map((a) => routeSegmentFor(a.name)))
-      .sort()
-      .join(", ");
-    const routed = magicId === "api" ? routedHandlerCallHints(contexts, apis) : [];
-    // …and the workflows too.  This message used to name only aggregates, so a
-    // body reaching for the orchestration tier was told its workflow was an
-    // unknown AGGREGATE — which reads as a typo and sent the testability audit
-    // looking for one, rather than as "that tier is unreachable from here".
-    // Now the slug that resolves to nothing is told what it could have named.
-    const knownWorkflows = workflowSlugHints(contexts).join(", ");
-    diags.push({
-      severity: "error",
-      code: "loom.e2e-unknown-aggregate",
-      message: diagMessage("loom.e2e-unknown-aggregate", {
-        magicId,
-        aggregateSlug,
-        known: known || "(none)",
-        knownWorkflows: knownWorkflows || "(none)",
-        routed: routed.length > 0 ? ` Routed handlers: ${routed.join(", ")}.` : "",
-      }),
-      source,
-    });
-    return;
-  }
-  if (method === "create" || method === "getById") return;
-  // An abstract base's list read is its polymorphic read.  The verb name
-  // resolves; whether this base routes it is `e2e-route-checks.ts`'s question.
-  if (agg.isAbstract && method === "all") return;
-  // The CANONICAL destroy (`DELETE /api/<aggs>/{id}`).  It lives on
-  // `canonicalDestroy(agg)`, NOT in `agg.operations` (lowering keeps the
-  // lifecycle actions in their own arrays), so without this arm the verb the
-  // route derivation exposes was rejected as an unknown method — the route
-  // existed on all five backends and no `test e2e` body could reach it.
-  // Gated on `canonicalDestroy` exactly as `deriveAggregateOperations` gates
-  // the DELETE route: a NAMED destroy (`destroy archive { }`) has no route, so
-  // it must keep falling through to the unknown-method error below.
-  if (method === "destroy" && canonicalDestroy(agg)) return;
-  const isPublicOp = agg.operations.some((o) => o.visibility === "public" && o.name === method);
-  if (isPublicOp) return;
-  // Find queries — search every context's repositories for one
-  // serving this aggregate.
-  const repo = contexts.flatMap((c) => c.repositories).find((r) => r.aggregateName === agg.name);
-  const isFind = (repo?.finds ?? []).some((f) => f.name === method);
-  if (isFind) return;
-  // Entity history (docs/audit.md): `api.<agg>.history(id)` → `GET
-  // /<agg>/{id}/history`.  Checked against `historyFind` rather than `finds` —
-  // the derived history read sits beside them (see `RepositoryIR.historyFind`),
-  // so an aggregate that is not `audited` has no history to call and the
-  // unknown-method error below is the right answer.
-  if (method === "history" && repo?.historyFind) return;
-  // Same fallback as the unresolved-slug arm above, one level along: the slug
-  // named an aggregate but the verb is none of its own, and a routed handler
-  // whose CONTEXT slugs the same way may still answer it.
-  if (magicId === "api" && resolveRoutedHandler(aggregateSlug, method, contexts, apis)) return;
-
-  // ONE MISTAKE, ONE DIAGNOSTIC.  This arm and `e2e-route-checks.ts` ask two
-  // different questions of the same call — does the verb NAME resolve, and does
-  // it resolve to a ROUTE — and for a verb that is neither, both answered:
-  // `api.widgets.noSuchOperation(w)` raised `loom.e2e-unknown-method` AND
-  // `loom.e2e-unrouted-verb`, one typo described twice with two near-identical
-  // "available" lists to read.
-  //
-  // The ROUTING answer is the one that survives, because it is the one that
-  // names the fix — for `destroy` on an aggregate with no canonical destroy it
-  // says *add `has crud`, or an unnamed `destroy { }`; a NAMED destroy is a
-  // domain command and gets no DELETE route*, where this arm can only list what
-  // else exists.  So this arm defers whenever that check will speak, and speaks
-  // itself for everything it does not reach (a projection verb, a workflow, a
-  // slug it has no ground truth for).
-  //
-  // The predicate is a call INTO that check's own decision, never a second copy
-  // of the routing rule: a copy would drift and leave a call with two
-  // diagnostics again — or, worse, with none.
-  if (routeContractWillReport(magicId, { slug: aggregateSlug, verb: method }, contexts, apis))
-    return;
-
-  const ops = agg.operations.filter((o) => o.visibility === "public").map((o) => o.name);
-  const finds = (repo?.finds ?? []).map((f) => f.name);
-  const knownVerbs = [
-    "create",
-    "getById",
-    ...(canonicalDestroy(agg) ? ["destroy"] : []),
-    ...(repo?.historyFind ? ["history"] : []),
-    ...ops,
-    ...finds,
-  ];
-  diags.push({
-    severity: "error",
-    code: "loom.e2e-unknown-method",
-    message: diagMessage("loom.e2e-unknown-method#aggregate-verb", {
-      magicId,
-      aggregateSlug,
-      method,
-      knownVerbs: knownVerbs.join(", "),
-    }),
-    source,
-  });
-}
-
-/** `expect(api.<aggregates>.getById(<id>)).toBeCached()` — the by-id api read
- *  of an aggregate the target deployable caches.  Anything else could never
- *  hold, or would reach the e2e renderer with nothing to ask. */
-function checkCachedSubjects(
-  test: TestE2EIR,
-  sys: SystemIR,
-  target: DeployableIR,
-  contexts: BoundedContextIR[],
-  source: string,
-  diags: LoomDiagnostic[],
-): void {
-  const seen = new Set<ExprIR>();
-  const report = (message: string) =>
-    diags.push({ severity: "error", code: "loom.cached-subject-invalid", message, source });
-  for (const stmt of test.statements) {
-    walkStmt(stmt, (e) => {
-      if (e.kind !== "method-call" || !e.isIntrinsicMatcher || e.member !== "toBeCached") return;
-      if (seen.has(e)) return;
-      seen.add(e);
-      if (test.kind === "ui") {
-        report(diagMessage("loom.cached-subject-invalid#ui", { deployable: target.name }));
-        return;
-      }
-      const { subject } = matcherSubject(e);
-      const slug =
-        subject.kind === "method-call" &&
-        subject.member === "getById" &&
-        subject.receiver.kind === "member" &&
-        subject.receiver.receiver.kind === "ref" &&
-        subject.receiver.receiver.name === "api"
-          ? subject.receiver.member
-          : undefined;
-      const agg = slug === undefined ? undefined : findAggregateBySlug(slug, contexts);
-      if (!agg) {
-        report(diagMessage("loom.cached-subject-invalid#shape", { actual: exprLabel(subject) }));
-        return;
-      }
-      const ctx = contexts.find((c) => c.aggregates.includes(agg));
-      if (!ctx || !cachedByIdRead(sys, ctx, agg.name, target)) {
-        report(
-          diagMessage("loom.cached-subject-invalid#uncached", {
-            aggregate: agg.name,
-            deployable: target.name,
-          }),
-        );
-      }
-    });
-  }
-}
-
-function collectContexts(
-  d: DeployableIR,
-  modulesByName: Map<string, SubdomainIR>,
-): BoundedContextIR[] {
-  // D-STORAGE-SPLIT: d.contextNames lists bounded-context names
-  // directly.  Walk every subdomain looking for matches by name.
-  const want = new Set(d.contextNames);
-  const out: BoundedContextIR[] = [];
-  for (const m of modulesByName.values()) {
-    for (const c of m.contexts) if (want.has(c.name)) out.push(c);
-  }
-  return out;
-}
-
-function findAggregateBySlug(slug: string, contexts: BoundedContextIR[]): AggregateIR | undefined {
-  for (const c of contexts) {
-    for (const a of c.aggregates) {
-      if (lowerFirst(a.name) === slug) return a;
-      if (routeSegmentFor(a.name) === slug) return a;
-      if (lowerFirst(plural(a.name)) === slug) return a;
-    }
-  }
-  return undefined;
 }

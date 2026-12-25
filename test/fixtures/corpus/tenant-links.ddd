@@ -1,32 +1,32 @@
-// `partnership using Partner(manage: manage)` — a partnership between two orgs
-// is two plain tenant-owned `Partner { other }` rows, one in each org
-// (docs/tenancy.md → "Partnership between orgs").
+// `partnership using Partner(manage: manage)` — a partnership between two tenants
+// is two plain tenant-owned `Partner { other }` rows, one in each tenant
+// (docs/tenancy.md → "Partnership between tenants").
 //
 //   - The admin's `LinkPartner` writes acme's row naming globex and globex's
 //     row naming acme in one transaction; `UnlinkPartner` deletes both.
 //   - Only a holder of `manage` writes or deletes a partner row: a caller
 //     without it is refused (403) and nothing is written or deleted.
-//   - Each org reads its own partners through the ordinary tenant floor, so
+//   - Each tenant reads its own partners through the ordinary tenant floor, so
 //     acme sees two partners, globex one, and initech one.
 //   - A seed writes both rows of a partnership as ordinary raw rows
 //     (acme–initech).
-//   - An event raised inside `with organizationContext.org = x { … }` crosses
-//     orgs: it passes while the two orgs are partners and its reaction runs
-//     in `x`; between orgs that are not partners it is refused (403) and
+//   - An event raised inside `with currentTenant = x { … }` crosses
+//     tenants: it passes while the two tenants are partners and its reaction runs
+//     in `x`; between tenants that are not partners it is refused (403) and
 //     nothing is raised.  The link's own `PartnerUnlinked` notice is exempt.
-//   - An aggregate operation raises an event in another org the same way:
+//   - An aggregate operation raises an event in another tenant the same way:
 //     its save checks the partner rows on its own transaction, so a tell to a
-//     partner reacts in the partner's org and a tell to a stranger is refused
+//     partner reacts in the partner's tenant and a tell to a stranger is refused
 //     (403) with nothing written, not even the operation's own change.
-//   - A delivery between two orgs carries only the system and the sending
-//     org: the reaction in `x` saves its notice as the system principal,
+//   - A delivery between two tenants carries only the system and the sending
+//     tenant: the reaction in `x` saves its notice as the system principal,
 //     stamped by the system id, and the copy of its principal names the
-//     sending org (`homeOrg`) and no user (`causedBy` null).
+//     sending tenant (`homeTenant`) and no user (`causedBy` null).
 //
 // `Partner` sits in a multitenant context of its own: its `other: Org id` is a
 // reference into the registry's context, which is checked for existence only
 // (the registry is global).  The registry ids are fixed by the raw seed
-// so a principal's tenant claim names a real org.  The deployable platform is
+// so a principal's tenant claim names a real tenant.  The deployable platform is
 // substituted per leg.
 system TenantLinks {
   user { id: string  tenantId: string  role: string  permissions: string[] }
@@ -34,8 +34,8 @@ system TenantLinks {
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
-    context Directory has handlers {
-      aggregate Org has crud {
+    context Orgs has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       seed default raw {
@@ -43,68 +43,70 @@ system TenantLinks {
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
         Org { id: "a0000000-0000-4000-8000-000000000003", name: "Initech" }
       }
-      // A notice one org raises into another: the event is raised in the
-      // named org, so it is refused unless the two orgs are partners, and the
-      // reaction runs in the named org.
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+    context Directory has handlers, multitenancy {
+      // A notice one tenant raises into another: the event is raised in the
+      // named tenant, so it is refused unless the two tenants are partners, and the
+      // reaction runs in the named tenant.
       // Who saved a notice: `auditable` stamps the user behind the save, and
       // the observer keeps the copy of the principal it ran as.  A reaction in
-      // another org saves it as the system sent from the sending org, with no
+      // another tenant saves it as the system sent from the sending tenant, with no
       // user behind it.
-      aggregate Notice is tenantOwned, auditable has crud {
+      aggregate Notice is timestamped, attributed, optimisticallyConcurrent has crud {
         text: string
         observe onCreate {
           Sighting.create(text: text, actor: currentUser.copy)
         }
       }
-      aggregate Sighting is tenantOwned, appendOnly {
+      aggregate Sighting is appendOnly, optimisticallyConcurrent {
         text: string
         actor: json?
         create(text: string, actor: json?) { }
       }
-      event Pinged is tenantOwned { text: string }
-      command Ping { to: Org id, text: string }
+      event Pinged { text: string }
+      command Ping { to: Orgs.Org id, text: string }
       commandHandler PingHandler(cmd: Ping): int {
-        with organizationContext.org = cmd.to {
+        with currentTenant = cmd.to {
           emit Pinged { text: cmd.text }
         }
         return 1
       }
       workflow Notify {
         on(e: Pinged) {
-          send CreateNoticeCommand { text: e.text }
+          send CreateNotice { text: e.text }
         }
       }
-      // A bulletin an org tells a partner about: the operation raises `Told`
-      // in the named org, so its save refuses it unless the two orgs are
-      // partners, and the reaction runs in the named org.
-      aggregate Bulletin is tenantOwned has crud {
+      // A bulletin a tenant tells a partner about: the operation raises `Told`
+      // in the named tenant, so its save refuses it unless the two tenants are
+      // partners, and the reaction runs in the named tenant.
+      aggregate Bulletin is optimisticallyConcurrent has crud {
         text: string
         told: int = 0
-        operation tell(partner: Org id) {
+        operation tell(partner: Orgs.Org id) {
           told := told + 1
-          with organizationContext.org = partner {
+          with currentTenant = partner {
             emit Told { text: text }
           }
         }
       }
-      aggregate Heard is tenantOwned, auditable has crud {
+      aggregate Heard is timestamped, attributed, optimisticallyConcurrent has crud {
         text: string
       }
-      event Told is tenantOwned { text: string }
+      event Told { text: string }
       workflow Listen {
         on(e: Told) {
-          send CreateHeardCommand { text: e.text }
+          send CreateHeard { text: e.text }
         }
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
     // The partner rows live in a multitenant context of their own, so the row's
     // `other: Org id` is a reference into another context.
     context Links has multitenancy, handlers {
       // The author's partner row; the entry adds `other`, the gated create and
       // destroy, the events and the admin's link and unlink.
-      aggregate Partner {
+      aggregate Partner is optimisticallyConcurrent {
         note: string?
       }
       seed default raw {
@@ -119,114 +121,115 @@ system TenantLinks {
     route POST "/ping" send Directory.Ping
   }
   storage primary { type: postgres }
+  resource orgsState { for: Orgs, kind: state, use: primary }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource linksState { for: Links, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory, Links]
-    dataSources: [directoryState, linksState]
+    contexts: [Orgs, Directory, Links]
+    dataSources: [orgsState, directoryState, linksState]
     serves: OpsApi
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "an admin links and unlinks two orgs; each org reads its own partners" against d {
+  test e2e "an admin links and unlinks two tenants; each tenant reads its own partners" against d {
     // The seed linked acme and initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.listPartners().total).toBe(1)
 
     // A caller without `manage` writes no partner row, on any route.
-    expect(api.partners.create({ other: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.partners.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
-    expect(api.links.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.createPartner(other: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.destroyPartner(id: "b0000000-0000-4000-8000-000000000001")).toThrow(403)
+    expect(OpsApi.linkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.listPartners().total).toBe(1)
 
-    // The admin links acme and globex: one row in each org.
+    // The admin links acme and globex: one row in each tenant.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.links.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
+    OpsApi.linkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.partners.all().total).toBe(2)
+    expect(OpsApi.listPartners().total).toBe(2)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
-    expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
+    expect(OpsApi.listPartners().total).toBe(1)
+    expect(OpsApi.listPartners().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
 
     // A caller without `manage` deletes no link.
-    expect(api.links.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.listPartners().total).toBe(1)
 
     // The admin unlinks them: both rows go; the seeded link stays.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.links.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
+    OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001")
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.partners.all().total).toBe(0)
+    expect(OpsApi.listPartners().total).toBe(0)
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
-    expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
+    expect(OpsApi.listPartners().total).toBe(1)
+    expect(OpsApi.listPartners().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.listPartners().total).toBe(1)
   }
 
-  test e2e "an event raised in another org passes only between partners, and reacts there" against d {
+  test e2e "an event raised in another tenant passes only between partners, and reacts there" against d {
     // acme and initech are partners (the seed): acme's notice lands in initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000003", text: "hello" })).toBe(1)
-    expect(api.notices.all().total).toBe(0)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "hello")).toBe(1)
+    expect(OpsApi.listNotices().total).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.notices.all().total).toBe(1)
-    expect(api.notices.all().items.first().text).toBe("hello")
+    expect(OpsApi.listNotices().total).toBe(1)
+    expect(OpsApi.listNotices().items.first().text).toBe("hello")
 
     // acme and globex are not partners: the notice is refused and none lands.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "stranger" })).toThrow(403)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000002", text: "stranger")).toThrow(403)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.notices.all().total).toBe(0)
+    expect(OpsApi.listNotices().total).toBe(0)
 
-    // An event raised in the caller's own org crosses nothing.
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "self" })).toBe(1)
-    expect(api.notices.all().total).toBe(1)
+    // An event raised in the caller's own tenant crosses nothing.
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000002", text: "self")).toBe(1)
+    expect(OpsApi.listNotices().total).toBe(1)
   }
 
-  test e2e "an operation raises an event in a partner org only, and it reacts there" against d {
+  test e2e "an operation raises an event in a partner tenant only, and it reacts there" against d {
     // acme tells initech, its partner: the event reacts in initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    let b = api.bulletins.create({ text: "news" })
-    api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000003" })
-    expect(api.bulletins.getById(b.id).told).toBe(1)
-    expect(api.heards.all().total).toBe(0)
+    let b = OpsApi.createBulletin(text: "news")
+    OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000003")
+    expect(OpsApi.getBulletinById(id: b.id).told).toBe(1)
+    expect(OpsApi.listHeards().total).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.heards.all().total).toBe(1)
-    expect(api.heards.all().items.first().text).toBe("news")
+    expect(OpsApi.listHeards().total).toBe(1)
+    expect(OpsApi.listHeards().items.first().text).toBe("news")
 
     // acme tells globex, a stranger: refused, and the save writes nothing.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.bulletins.getById(b.id).told).toBe(1)
-    expect(api.bulletins.all().total).toBe(1)
+    expect(OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.getBulletinById(id: b.id).told).toBe(1)
+    expect(OpsApi.listBulletins().total).toBe(1)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.heards.all().total).toBe(0)
+    expect(OpsApi.listHeards().total).toBe(0)
   }
 
-  test e2e "a delivery between orgs carries the sending org and no user" against d {
+  test e2e "a delivery between tenants carries the sending tenant and no user" against d {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000003", text: "who" })).toBe(1)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "who")).toBe(1)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    let n = api.notices.all().items.where(x => x.text == "who").first()
+    let n = OpsApi.listNotices().items.where(x => x.text == "who").first()
     // No user crosses: the reaction's save is stamped by the system id.
     expect(n.createdBy).toBe("00000000-0000-0000-0000-000000000000")
     expect(n.updatedBy).toBe("00000000-0000-0000-0000-000000000000")
     // The copy of the principal the save ran as is the system sent from acme
-    // (`homeOrg`), with no user (`causedBy` null); the wire golden keeps it.
-    let seen = api.sightings.all().items.where(x => x.text == "who").first()
+    // (`homeTenant`), with no user (`causedBy` null); the wire golden keeps it.
+    let seen = OpsApi.listSightings().items.where(x => x.text == "who").first()
     expect(seen.actor).not.toBeNull()
 
-    // An operation's event delivered into a partner org leaves its user
+    // An operation's event delivered into a partner tenant leaves its user
     // behind the same way.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    let b = api.bulletins.create({ text: "whose" })
-    api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000003" })
+    let b = OpsApi.createBulletin(text: "whose")
+    OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    let h = api.heards.all().items.where(x => x.text == "whose").first()
+    let h = OpsApi.listHeards().items.where(x => x.text == "whose").first()
     expect(h.createdBy).toBe("00000000-0000-0000-0000-000000000000")
   }
 }

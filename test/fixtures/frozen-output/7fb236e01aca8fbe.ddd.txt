@@ -3,13 +3,12 @@ system Greeter {
   api GreetApi has routes(of: Sub)
   subdomain Sub {
     context C has handlers {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   storage db { type: postgres }
   resource cState { for: C, kind: state, use: db }
   ui WebApp {
-    api Api: GreetApi
     page Home { route: "/" body: Stack { Heading { "Home", level: 1 } } }
     page Greet(who: string, mood: string) {
       route: "/greet/:who/:mood"
@@ -21,7 +20,7 @@ system Greeter {
     }
   }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: GreetApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Api: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

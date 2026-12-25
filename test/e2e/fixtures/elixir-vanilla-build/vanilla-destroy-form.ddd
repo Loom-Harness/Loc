@@ -7,7 +7,7 @@
 system DestroyDemo {
   subdomain Catalog {
     context Inventory has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
       }
     }

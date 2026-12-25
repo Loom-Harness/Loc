@@ -2,7 +2,7 @@
 // backends' OpenAPI documents: node declares auth (a 401 on every protected
 // operation, a 403 where the operating-scope switch exists), the others do not
 // yet (#6790).  It narrows the `errorResponseDiffs` strict-parity check and
-// nothing else: `security`, `securitySchemes` and the `x-org-context` parameter
+// nothing else: `security`, `securitySchemes` and the `x-tenant-context` parameter
 // are not dimensions `diffSpecs` compares, so they need no entry.
 //
 // An error-response difference is waived only when ALL hold:

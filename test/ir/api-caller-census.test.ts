@@ -15,23 +15,15 @@
 //
 // So this censuses, per `.ddd` system, the two sets:
 //
-//   DERIVED  — `deriveContextOperations` (the SAME derivation #2342 gated the
-//              backends against; never re-invented here), restricted to the
-//              contexts a BACKEND deployable actually serves.
-//   CALLED   — the operations invoked from that system's own `test e2e` blocks,
-//              read off the LOWERED IR via `collectApiCallShapes`, the exact
-//              matcher `src/system/e2e-render.ts` uses to emit the suite.  A
-//              second copy of the match would let this credit a caller the
-//              emitter never emits.
+//   ROUTED   — the operations a backend deployable answers (`e2eOperations`,
+//              `src/ir/plan/e2e-calls.ts`): every route of the apis it serves.
+//   CALLED   — the ones that system's own `test e2e` blocks call, read off the
+//              LOWERED IR through `e2eCallsIn`, the match the renderer emits
+//              the suite from.  A second copy of it would let this credit a
+//              caller the emitter never emits.
 //
 // Pure parse → lower → enrich.  No boot, no docker: it belongs in the fast
 // suite, and it answers a question no booted gate asks.
-//
-// The scaffolded handler surface adds explicit `route:` operations the derived
-// verbs do not name.  A folded projection's `list()` / `byKey(key)`, a workflow's
-// `instances()` / `instance(key)` and an audited aggregate's `history(id)` credit
-// the routes they read (`projectionOrWorkflowRead`, the `history` arm below); a
-// route with no such verb is called as `api.<context>.<handler>(…)`.
 //
 // RATCHET, not big-bang.  The uncovered set today is 13 operations (216 at
 // #2380 → 210 once `destroy`/`all` became reachable in #2429 → 126 once the
@@ -58,36 +50,23 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
-import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
-import { resolveRoute } from "../../src/ir/plan/route-handler.js";
-import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
-import { aggregateSegment } from "../../src/ir/util/api-surface.js";
-import { findWorkflowBySlug, workflowRouteSlug } from "../../src/ir/util/e2e-workflow-accessor.js";
 import {
-  camelId,
-  opCreate,
-  opFind,
-  opGetById,
-  opOperation,
-} from "../../src/ir/util/openapi-ids.js";
-import { apisServedBy, resolveRoutedHandler } from "../../src/ir/util/routed-handler.js";
+  type E2eOperation,
+  e2eCallsIn,
+  e2eOperationOf,
+  e2eOperations,
+} from "../../src/ir/plan/e2e-calls.js";
+import type { DeployableIR, LoomModel } from "../../src/ir/types/loom-ir.js";
+import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { platformFor } from "../../src/platform/registry.js";
-import { collectApiCallShapes } from "../../src/system/e2e-render.js";
 import { API_BASE_PATH } from "../../src/util/api-base.js";
-import { lowerFirst, plural, snake } from "../../src/util/naming.js";
 import { requiredGoldenCaseNames } from "../_helpers/golden-coverage.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { corpusSource } from "../fixtures/corpus/harness.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
-import {
-  E2E_LESS_CORPUS_FIXTURES,
-  R,
-  UNATTRIBUTED_CALLS,
-  UNCALLED_PINS,
-} from "./api-caller-census-pins.js";
+import { E2E_LESS_CORPUS_FIXTURES, R, UNCALLED_PINS } from "./api-caller-census-pins.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -166,343 +145,111 @@ const { cases: POPULATION, e2eLessCorpus: E2E_LESS } = loadPopulation();
 
 /** Where a case's pins are written: a corpus fixture's sidecar, or the map in
  *  `api-caller-census-pins.ts` for every other case. */
-function pinHome(key: string, field: "uncalled" | "unattributed"): string {
+function pinHome(key: string): string {
   const corpus = /^corpus\/(.+)$/.exec(key);
-  if (corpus) return `apiCaller.${field} in test/fixtures/corpus/${corpus[1]}.corpus.json`;
-  const map = field === "uncalled" ? "UNCALLED_PINS" : "UNATTRIBUTED_CALLS";
-  return `${map}["${key}"] (test/ir/api-caller-census-pins.ts)`;
+  if (corpus) return `apiCaller.uncalled in test/fixtures/corpus/${corpus[1]}.corpus.json`;
+  return `UNCALLED_PINS["${key}"] (test/ir/api-caller-census-pins.ts)`;
 }
 
 // ---------------------------------------------------------------------------
 // The census
 // ---------------------------------------------------------------------------
 
-interface DerivedOp {
+interface RoutedOp {
+  /** `route:<METHOD> <path>`: the route is the identity, since it is what the
+   *  api declares and what every backend mounts. */
   readonly id: string;
-  readonly kind: string;
   readonly method: string;
+  /** The wire path, its `{token}`s kept. */
   readonly path: string;
-  readonly aggregate: string;
-  /** `api.<seg>.<verb>` shape a `test e2e` body would write to call it. */
+  /** The call a `test e2e` body writes for it. */
   readonly callHint: string;
-  /** Set only for an explicit `route … -> <Ctx>.<Handler>` binding: the route's
-   *  own `{token}` template.  The wire goldens template a path by collapsing
-   *  VOLATILE segments (uuid / all-digits / long-opaque) to a literal `{id}`,
-   *  so a routed path cannot be joined to the golden by string equality — `GET
-   *  /api/sum/{a}/{b}` is recorded as `/api/sum/{id}/{id}` and `POST
-   *  /api/echo/{text}` as `/api/echo/hi`.  The cross-check below matches those
-   *  through this template instead. */
-  readonly routeTemplate?: string;
 }
 
 interface Census {
-  readonly derived: DerivedOp[];
+  readonly routed: RoutedOp[];
   readonly called: Set<string>;
-  /** `api.<slug>.<method>` calls that resolve to NO derived operation — a
-   *  projection read or a workflow run (the `apiSurfaceCoverage.notLifted`
-   *  classes), or a typo.  Pinned rather than discarded: a call this census
-   *  cannot attribute is a call it cannot credit, and silently dropping one
-   *  would let an operation look uncovered for the wrong reason. */
-  readonly unattributed: Set<string>;
 }
 
-/** The e2e call a derived operation would answer.  Mirrors `renderApiCall`'s
- *  dispatch (`create` / `getById` / `destroy` / operation name / find name);
- *  only `gateProbe` still has NO e2e verb at all — see `R.gateProbe`. */
-function callHint(op: { kind: string; idTokens: readonly string[]; aggregate: string }): string {
-  const seg = aggregateSegment(op.aggregate);
-  switch (op.kind) {
-    case "create":
-      return `api.${seg}.create({…})`;
-    case "getById":
-      return `api.${seg}.getById(id)`;
-    case "destroy":
-      return `api.${seg}.destroy(id)`;
-    case "operation":
-      return `api.${seg}.${op.idTokens[0]}(id, {…})`;
-    case "find":
-      // The auto-`findAll` reads the bare collection root; its verb is `all`,
-      // which is `idTokens[0]` like any other find.
-      return `api.${seg}.${op.idTokens[0]}({…})`;
-    default:
-      // gateProbe — no `can_<op>` verb reaches the probe route today.
-      return `(no e2e verb reaches api.${seg} ${op.kind})`;
+const isFrontend = (d: DeployableIR): boolean => {
+  try {
+    return platformFor(d.platform).isFrontend;
+  } catch {
+    return false; // unknown platform → a backend, as the renderer reads it
   }
-}
-
-/** Every slug `src/system/e2e-render.ts` accepts for an aggregate. */
-const slugsFor = (agg: string): Set<string> =>
-  new Set([lowerFirst(agg), snake(plural(agg)), lowerFirst(plural(agg))]);
-
-/** The census id of an explicit `route <METHOD> <PATH> -> <Ctx>.<Handler>`
- *  binding.  The ROUTE is the identity — it is what the api declares and what
- *  every backend mounts — rather than a per-backend operationId (the five
- *  explicit-route emitters build theirs by hand, so there is no shared token
- *  helper to borrow and inventing one here would be a second source of truth
- *  nothing pins). */
-const routedOpId = (method: string, path: string): string =>
-  `route:${method.toUpperCase()} ${path}`;
-
-/** The verb dispatch `renderApiCall` performs: `create` / `getById` are fixed
- *  names; anything else is an operation OR a repository find, and both render
- *  their operationId from the same token pair. */
-const aggregateVerbCandidates = (
-  agg: string,
-  method: string,
-  createIds: ReadonlyMap<string, string>,
-): string[] =>
-  method === "create"
-    ? [createIds.get(agg) ?? camelId(opCreate(agg))]
-    : method === "getById"
-      ? [camelId(opGetById(agg))]
-      : [camelId(opOperation(agg, method)), camelId(opFind(agg, method))];
-
-/** Does this verb resolve to a derived operation on `agg`?  The routed-handler
- *  fallback below consults it so an aggregate verb always wins — exactly the
- *  precedence `renderApiCall` and `checkApiVerb` apply. */
-const verbOf = (
-  agg: string,
-  method: string,
-  ids: ReadonlySet<string>,
-  createIds: ReadonlyMap<string, string>,
-): boolean => aggregateVerbCandidates(agg, method, createIds).some((c) => ids.has(c));
-
-/** The route id a projection or workflow read verb answers, if the call is one. */
-function projectionOrWorkflowRead(
-  call: { aggregateSlug: string; method: string },
-  contexts: readonly BoundedContextIR[],
-): string | undefined {
-  const proj = contexts
-    .flatMap((c) => c.projections)
-    .find((p) => lowerFirst(p.name) === call.aggregateSlug || snake(p.name) === call.aggregateSlug);
-  if (proj) {
-    const base = `${API_BASE_PATH}/projections/${snake(proj.name)}`;
-    if (call.method === "list") return routedOpId("GET", base);
-    if (call.method === "byKey") return routedOpId("GET", `${base}/{key}`);
-    return undefined;
-  }
-  const wf = findWorkflowBySlug(call.aggregateSlug, contexts);
-  if (wf) {
-    const base = `${API_BASE_PATH}/workflows/${workflowRouteSlug(wf)}/instances`;
-    if (call.method === "instances") return routedOpId("GET", base);
-    if (call.method === "instance") return routedOpId("GET", `${base}/{id}`);
-  }
-  return undefined;
-}
+};
 
 function censusOf(model: LoomModel): Census {
-  const derived: DerivedOp[] = [];
-  // Derived operation id → the explicit route that serves its slot.  An
-  // aggregate verb (`api.orders.getById(id)`) whose slot a route claims is
-  // answered by that route, so the call is credited to the route.
-  const claimedBy = new Map<string, string>();
-  // The operationId each aggregate's REST create answers to: an event-sourced
-  // aggregate's named factory (`openAccount`) names it, `api.<aggs>.create` calls it.
-  const createIds = new Map<string, string>();
-  const aggregates: string[] = [];
-  const builtinSlots = new Set<string>();
-  for (const sys of model.systems) {
-    // Only contexts a BACKEND deployable serves are exposed over HTTP; a
-    // context no deployable ships has no route surface to call.
-    const served = new Set<string>();
-    for (const d of sys.deployables) {
-      let frontend = false;
-      try {
-        frontend = platformFor(d.platform).isFrontend;
-      } catch {
-        frontend = false; // unknown platform → treat as backend, like e2e-render
-      }
-      if (!frontend) for (const n of d.contextNames) served.add(n);
-    }
-    for (const sd of sys.subdomains) {
-      for (const ctx of sd.contexts) {
-        if (!served.has(ctx.name)) continue;
-        // A built-in aggregate's routes (`DeadLetter`) are driven by its
-        // runtime check, `test/behavioral/dead-letters.mjs`: a `test e2e`
-        // block cannot park a delivery, so no system's own suite can call them.
-        const builtins = new Set(ctx.aggregates.filter((a) => a.builtin).map((a) => a.name));
-        for (const op of contextOperations(ctx)) {
-          if (builtins.has(op.aggregate)) {
-            builtinSlots.add(`${ctx.name} ${op.method.toUpperCase()} ${op.path}`);
-            continue;
-          }
-          if (op.kind === "create") createIds.set(op.aggregate, op.id);
-          // A slot an explicit route claims is served by that route, which the
-          // routed-handler pass below lists.
-          if (op.claimedByExplicitRoute) {
-            claimedBy.set(op.id, routedOpId(op.method, op.path));
-            continue;
-          }
-          derived.push({
-            id: op.id,
-            kind: op.kind,
-            method: op.method,
-            path: op.path,
-            aggregate: op.aggregate,
-            callHint: callHint(op),
-          });
-        }
-        for (const a of ctx.aggregates) aggregates.push(a.name);
-      }
-    }
-    // Explicit `route … -> <Ctx>.<Handler>` bindings.  NOT part of
-    // `deriveContextOperations` (which covers aggregate verbs only), and until
-    // the `api.<context>.<handler>(…)` call form landed there was no way to
-    // call one — so this whole route class was invisible to the census and a
-    // fixture whose entire api is routed handlers looked fully covered by
-    // having no derived operations at all.
-    for (const d of sys.deployables) {
-      let frontend = false;
-      try {
-        frontend = platformFor(d.platform).isFrontend;
-      } catch {
-        frontend = false;
-      }
-      if (frontend) continue;
-      const ctxs = sys.subdomains
-        .flatMap((sd) => sd.contexts)
-        .filter((c) => d.contextNames.includes(c.name));
-      for (const written of apisServedBy(d, sys.apis)) {
-        // A base read's route is the base reader's, which the derived pass lists.
-        for (const route of withoutBaseReadRoutes(written, ctxs).routes) {
-          // An unresolved target is `loom.route-handler-unresolved`'s problem.
-          const resolved = resolveRoute(route, ctxs);
-          if (!resolved) continue;
-          const ctx = resolved.context;
-          const full = `${API_BASE_PATH}${route.path}`;
-          const id = routedOpId(route.method, full);
-          if (derived.some((x) => x.id === id)) continue;
-          // The written route of a built-in aggregate is that aggregate's own.
-          if (builtinSlots.has(`${ctx.name} ${route.method} ${full}`)) continue;
-          derived.push({
-            id,
-            kind: "routedHandler",
-            method: route.method.toLowerCase(),
-            path: full,
-            aggregate: ctx.name,
-            callHint: `api.${lowerFirst(ctx.name)}.${lowerFirst(resolved.routed.handler.name)}(…)`,
-            routeTemplate: full,
-          });
-        }
-      }
-    }
-  }
-
-  const ids = new Set(derived.map((d) => d.id));
+  const routed: RoutedOp[] = [];
   const called = new Set<string>();
-  const unattributed = new Set<string>();
+  const idOf = (o: E2eOperation): string => `route:${o.method} ${o.path}`;
   for (const sys of model.systems) {
-    const backendCtxs = sys.subdomains
-      .flatMap((sd) => sd.contexts)
-      .filter((c) => sys.deployables.some((d) => d.contextNames.includes(c.name)));
-    const servedApis = sys.deployables.flatMap((d) => apisServedBy(d, sys.apis));
+    const operationsOf = new Map(
+      sys.deployables
+        .filter((d) => !isFrontend(d))
+        .map((d) => {
+          const contexts = sys.subdomains
+            .flatMap((sd) => sd.contexts)
+            .filter((c) => d.contextNames.includes(c.name));
+          // A built-in aggregate's routes (`DeadLetter`) are driven by its
+          // runtime check, `test/behavioral/dead-letters.mjs`: a `test e2e`
+          // block cannot park a delivery, so no system's own suite can call them.
+          const builtin = contexts
+            .flatMap((c) => c.aggregates)
+            .filter((a) => a.builtin)
+            .map((a) => `${API_BASE_PATH}/${aggregateSegment(a.name)}`);
+          const own = e2eOperations(d, sys.apis, contexts).filter(
+            (o) => !builtin.some((b) => o.path === b || o.path.startsWith(`${b}/`)),
+          );
+          return [d.name, own] as const;
+        }),
+    );
+    for (const o of [...operationsOf.values()].flat()) {
+      if (routed.some((r) => r.id === idOf(o))) continue;
+      routed.push({
+        id: idOf(o),
+        method: o.method.toLowerCase(),
+        path: o.path,
+        callHint: `${o.api}.${o.id}(${o.params.length > 0 ? "…" : ""})`,
+      });
+    }
     for (const t of sys.e2eTests) {
       if (t.kind !== "api") continue; // ui e2e drives pages, not routes
-      for (const call of collectApiCallShapes(t.statements)) {
-        const agg = aggregates.find((a) => slugsFor(a).has(call.aggregateSlug));
-        // A routed handler — `api.<contextSlug>.<handlerName>(…)`.  Resolved
-        // through the SAME helper the renderer and the two IR-validate checks
-        // use, and in the same PRECEDENCE order (aggregate verbs first), so a
-        // call this credits is a call the emitter emits.
-        if (!agg || !verbOf(agg, call.method, ids, createIds)) {
-          const routed = resolveRoutedHandler(
-            call.aggregateSlug,
-            call.method,
-            backendCtxs,
-            servedApis,
-          );
-          if (routed) {
-            called.add(routedOpId(routed.route.method, `${API_BASE_PATH}${routed.route.path}`));
-            continue;
-          }
-        }
-        // A folded projection's `list()` / `byKey(key)` and a workflow's
-        // `instances()` / `instance(key)` read the explicit routes the api's
-        // scaffolded handlers serve, so they credit those routes.  The same
-        // slug resolution `renderApiCall` applies, tried after the aggregate.
-        if (!agg) {
-          const read = projectionOrWorkflowRead(call, backendCtxs);
-          if (read && ids.has(read)) {
-            called.add(read);
-            continue;
-          }
-        }
-        if (!agg) {
-          unattributed.add(`api.${call.aggregateSlug}.${call.method} (no such aggregate)`);
-          continue;
-        }
-        // `history(id)` reads the audit trail the scaffolded `get<Agg>History`
-        // query handler serves.
-        const historyRoute = routedOpId(
-          "GET",
-          `${API_BASE_PATH}/${aggregateSegment(agg)}/{id}/history`,
-        );
-        if (call.method === "history" && ids.has(historyRoute)) {
-          called.add(historyRoute);
-          continue;
-        }
-        const candidates = aggregateVerbCandidates(agg, call.method, createIds);
-        const hits = candidates.filter((c) => ids.has(c));
-        const claimedHits = candidates.flatMap((c) => {
-          const route = claimedBy.get(c);
-          return route && ids.has(route) ? [route] : [];
-        });
-        for (const route of claimedHits) called.add(route);
-        if (hits.length === 0 && claimedHits.length === 0) {
-          unattributed.add(`api.${call.aggregateSlug}.${call.method} (no derived operation)`);
-        }
-        for (const h of hits) called.add(h);
+      const operations = operationsOf.get(t.deployableName) ?? [];
+      for (const call of e2eCallsIn(t.statements, sys.apis)) {
+        const op = e2eOperationOf(call, operations);
+        if (op) called.add(idOf(op));
       }
     }
   }
-  return { derived, called, unattributed };
+  return { routed, called };
 }
 
 /** The gate, as data: one message per operation that is uncovered-and-unpinned
  *  or pinned-but-no-longer-uncovered.  Shared by the real cases and by the
  *  mutation proof below, so the proof exercises the SHIPPED logic. */
-function censusFailures(
-  c: CensusCase,
-  census: Census,
-  pins: Record<string, string>,
-  unattributedPins: readonly string[] = [],
-): string[] {
-  const uncovered = census.derived.filter((d) => !census.called.has(d.id));
+function censusFailures(c: CensusCase, census: Census, pins: Record<string, string>): string[] {
+  const uncovered = census.routed.filter((d) => !census.called.has(d.id));
   const uncoveredIds = new Set(uncovered.map((d) => d.id));
   const out: string[] = [];
   for (const op of uncovered) {
     if (op.id in pins) continue;
     out.push(
-      `${c.key}: derived api operation \`${op.id}\` (${op.method.toUpperCase()} ${op.path}) ` +
+      `${c.key}: api operation \`${op.id}\` (${op.method.toUpperCase()} ${op.path}) ` +
         `has NO caller in any \`test e2e\` block of ${c.file}. ` +
         `Remedy: add a call to ${op.callHint} in a \`test e2e\` block of ${c.file}, ` +
-        `or pin it with a reason class in ${pinHome(c.key, "uncalled")}.`,
+        `or pin it with a reason class in ${pinHome(c.key)}.`,
     );
   }
   for (const id of Object.keys(pins)) {
     if (uncoveredIds.has(id)) continue;
-    const exists = census.derived.some((d) => d.id === id);
+    const exists = census.routed.some((d) => d.id === id);
     out.push(
       `${c.key}: STALE pin \`${id}\` — ` +
         (exists
           ? "this operation now HAS a caller. Delete the pin in the same PR that added the caller."
-          : `no such derived operation in ${c.file} (renamed or removed). Delete the pin.`) +
-        ` (${pinHome(c.key, "uncalled")})`,
-    );
-  }
-  // A call the census cannot map to a derived operation credits nothing — so an
-  // UNEXPECTED one means either a not-yet-lifted route class reached a test body
-  // (fine, pin it) or the attribution is broken (not fine).  Either way it must
-  // be looked at, not swallowed.
-  const seen = [...census.unattributed].sort();
-  const expected = [...unattributedPins].sort();
-  if (JSON.stringify(seen) !== JSON.stringify(expected)) {
-    out.push(
-      `${c.key}: unattributable \`api.*\` calls changed — got [${seen.join(", ")}], ` +
-        `pinned [${expected.join(", ")}]. A call that maps to no derived operation credits no ` +
-        "coverage: confirm it is a not-yet-lifted route class (projection read, workflow run — " +
-        `\`apiSurfaceCoverage.notLifted\`) and update ${pinHome(c.key, "unattributed")}, ` +
-        "or fix the call.",
+          : `no such operation in ${c.file} (renamed or removed). Delete the pin.`) +
+        ` (${pinHome(c.key)})`,
     );
   }
   return out;
@@ -512,7 +259,7 @@ function censusFailures(
 // The gate
 // ---------------------------------------------------------------------------
 
-describe("api caller census — every derived operation has a runtime caller or a pin", () => {
+describe("api caller census — every operation has a runtime caller or a pin", () => {
   it("censuses a non-trivial population", () => {
     // A silently-empty population is the classic way a census gate passes
     // without reaching anything (`experience_gathered.md` §63).
@@ -561,15 +308,10 @@ describe("api caller census — every derived operation has a runtime caller or 
     it(`${c.key}`, async () => {
       const census = censusOf(await buildLoomModel(c.source));
       expect(
-        census.derived.length,
-        `${c.key} derived no api operations — the census would pass vacuously`,
+        census.routed.length,
+        `${c.key} routes no api operation — the census would pass vacuously`,
       ).toBeGreaterThan(0);
-      const failures = censusFailures(
-        c,
-        census,
-        UNCALLED_PINS[c.key] ?? {},
-        UNATTRIBUTED_CALLS[c.key] ?? [],
-      );
+      const failures = censusFailures(c, census, UNCALLED_PINS[c.key] ?? {});
       expect(failures, `\n${failures.join("\n\n")}\n`).toEqual([]);
     });
   }
@@ -626,44 +368,36 @@ describe("api caller census — cross-checked against the wire goldens", () => {
   for (const c of WITH_GOLDEN) {
     it(`${c.key}: the IR-derived caller set equals the requests actually made`, async () => {
       const census = censusOf(await buildLoomModel(c.source));
-      const byRoute = new Map(census.derived.map((d) => [`${d.method} ${d.path}`, d.id]));
-      // A ROUTED handler cannot be joined by string equality: the golden
-      // templates a path by collapsing VOLATILE segments (uuid / all-digits /
-      // long-opaque) to `{id}`, so `GET /api/sum/{a}/{b}` is recorded as
-      // `/api/sum/{id}/{id}` and `POST /api/echo/{text}` as `/api/echo/hi`.
-      // Match those through the route template instead — one segment per
-      // `{token}`, literals compared verbatim, so it cannot merge two routes
-      // that differ anywhere outside a token.
-      const routed = census.derived
-        .filter((d) => d.routeTemplate)
-        .map((d) => ({
-          id: d.id,
-          method: d.method,
+      // The golden templates a path by collapsing VOLATILE segments (uuid /
+      // all-digits / long-opaque) to `{id}`, so `GET /api/sum/{a}/{b}` is
+      // recorded as `/api/sum/{id}/{id}` and `POST /api/echo/{text}` as
+      // `/api/echo/hi`.  A route is matched through its own template: one
+      // segment per `{token}`, literals compared verbatim, the route with the
+      // fewest tokens first.
+      const routes = census.routed
+        .map((r) => ({
+          id: r.id,
+          method: r.method,
+          tokens: r.path.split("{").length,
           re: new RegExp(
-            `^${(d.routeTemplate as string)
+            `^${r.path
               .split("/")
               .map((seg) =>
                 /^\{\w+\}$/.test(seg) ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
               )
               .join("/")}$`,
           ),
-        }));
-      // A golden entry is `{method, templated path}` — the same vocabulary the
-      // derivation speaks, so the join needs no heuristics beyond dropping the
-      // query string a find carries.
+        }))
+        .sort((a, b) => a.tokens - b.tokens);
       const fromGolden = new Set<string>();
       for (const e of goldenFor(c.key)!.entries) {
         const method = e.method.toLowerCase();
         const full = e.path.split("?")[0] as string;
-        const find = (p: string) =>
-          byRoute.get(`${method} ${p}`) ??
-          routed.find((r) => r.method === method && r.re.test(p))?.id;
-        // A `tenant: path` deployable is called as `/<org id>/…`; the org id is
+        const find = (p: string) => routes.find((r) => r.method === method && r.re.test(p))?.id;
+        // A `tenant: path` deployable is called as `/<tenant id>/…`; the tenant id is
         // the source, not part of the route.
         const id = find(full) ?? (full.startsWith("/{id}/") ? find(full.slice(5)) : undefined);
-        // Unmapped routes are the NOT-LIFTED classes (projection reads,
-        // workflows) — `apiSurfaceCoverage.notLifted`, out of scope by design.
-        // A `can_<op>` probe has no e2e verb: when the fixture's authz ladder
+        // A `can_<op>` probe is pinned as uncalled: when the fixture's authz ladder
         // requests it, that is the ladder's call, not one the e2e IR makes.
         if (id && UNCALLED_PINS[c.key]?.[id] !== R.gateProbe) fromGolden.add(id);
       }
@@ -686,23 +420,24 @@ describe("api caller census — cross-checked against the wire goldens", () => {
 const MUT_HEAD = `
 system Mut {
   subdomain Core {
-    context Ops {
+    context Ops has handlers {
       aggregate Widget has crud {
         name: string
         operation rename(to: string) { name := to }
       }
     }
   }
+  api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource widgetState { for: Ops, kind: state, use: primary }
-  deployable d { platform: node contexts: [Ops] dataSources: [widgetState] port: 3000  serves: none }
+  deployable d { platform: node contexts: [Ops] dataSources: [widgetState] port: 3000  serves: OpsApi }
 `;
 
 /** Only `create` + `getById` are driven — `rename` is emitted and never called. */
 const MUT_UNCALLED = `${MUT_HEAD}
   test e2e "create and read back" against d {
-    let w = api.widgets.create({ name: "a" })
-    let read = api.widgets.getById(w)
+    let w = OpsApi.createWidget(name: "a")
+    let read = OpsApi.getWidgetById(id: w.id)
     expect(read.name).toBe("a")
   }
 }
@@ -711,9 +446,9 @@ const MUT_UNCALLED = `${MUT_HEAD}
 /** The same system with the one missing caller added. */
 const MUT_CALLED = `${MUT_HEAD}
   test e2e "create, rename and read back" against d {
-    let w = api.widgets.create({ name: "a" })
-    api.widgets.rename(w, { to: "b" })
-    let read = api.widgets.getById(w)
+    let w = OpsApi.createWidget(name: "a")
+    OpsApi.renameWidget(id: w.id, to: "b")
+    let read = OpsApi.getWidgetById(id: w.id)
     expect(read.name).toBe("b")
   }
 }
@@ -730,42 +465,54 @@ describe("api caller census — mutation proof", () => {
     const c = MUT_CASE(MUT_UNCALLED);
     const census = censusOf(await buildLoomModel(c.source));
     // The op is real and mounted…
-    expect(census.derived.map((d) => d.id)).toContain("renameWidget");
+    expect(census.routed.map((d) => d.id)).toContain("route:POST /api/widgets/{id}/rename");
     // …and the census says nothing calls it.
-    expect(census.called).not.toContain("renameWidget");
+    expect(census.called).not.toContain("route:POST /api/widgets/{id}/rename");
 
     const failures = censusFailures(c, census, {});
-    const named = failures.filter((f) => f.includes("`renameWidget`"));
+    const named = failures.filter((f) => f.includes("`route:POST /api/widgets/{id}/rename`"));
     expect(
       named.length,
       `expected a failure naming renameWidget, got:\n${failures.join("\n")}`,
     ).toBe(1);
     expect(named[0]).toContain("mutation/widget"); // the system
     expect(named[0]).toContain("POST /api/widgets/{id}/rename"); // the route
-    expect(named[0]).toContain("add a call to api.widgets.rename(id, {…})"); // the remedy
+    expect(named[0]).toContain("add a call to OpsApi.renameWidget(…)"); // the remedy
     expect(named[0]).toContain("or pin it with a reason class in UNCALLED_PINS"); // the other remedy
   });
 
   it("goes GREEN for that operation once the caller is added", async () => {
     const c = MUT_CASE(MUT_CALLED);
     const census = censusOf(await buildLoomModel(c.source));
-    expect(census.called).toContain("renameWidget");
-    expect(censusFailures(c, census, {}).filter((f) => f.includes("`renameWidget`"))).toEqual([]);
+    expect(census.called).toContain("route:POST /api/widgets/{id}/rename");
+    expect(
+      censusFailures(c, census, {}).filter((f) =>
+        f.includes("`route:POST /api/widgets/{id}/rename`"),
+      ),
+    ).toEqual([]);
   });
 
   it("FAILS on a STALE pin — the op gained a caller", async () => {
     const c = MUT_CASE(MUT_CALLED);
     const census = censusOf(await buildLoomModel(c.source));
-    const failures = censusFailures(c, census, { renameWidget: "pinned yesterday" });
-    expect(failures.some((f) => f.includes("STALE pin `renameWidget`"))).toBe(true);
+    const failures = censusFailures(c, census, {
+      "route:POST /api/widgets/{id}/rename": "pinned yesterday",
+    });
+    expect(
+      failures.some((f) => f.includes("STALE pin `route:POST /api/widgets/{id}/rename`")),
+    ).toBe(true);
     expect(failures.find((f) => f.includes("STALE pin"))).toContain("Delete the pin");
   });
 
   it("FAILS on a STALE pin — the op no longer exists", async () => {
     const c = MUT_CASE(MUT_UNCALLED);
     const census = censusOf(await buildLoomModel(c.source));
-    const failures = censusFailures(c, census, { renamedAwayWidget: "pinned yesterday" });
-    expect(failures.some((f) => f.includes("STALE pin `renamedAwayWidget`"))).toBe(true);
+    const failures = censusFailures(c, census, {
+      "route:POST /api/widgets/{id}/renamed_away": "pinned yesterday",
+    });
+    expect(
+      failures.some((f) => f.includes("STALE pin `route:POST /api/widgets/{id}/renamed_away`")),
+    ).toBe(true);
     expect(failures.find((f) => f.includes("STALE pin"))).toContain("renamed or removed");
   });
 });

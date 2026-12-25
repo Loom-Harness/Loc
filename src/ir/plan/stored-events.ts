@@ -132,6 +132,11 @@ function typeShape(
   }
 }
 
+/** The shape of a value stored as JSON outside the event log. */
+export function storedTypeShape(t: TypeIR, ctx: EnrichedBoundedContextIR): StoredTypeShape {
+  return typeShape(t, ctx, new Set());
+}
+
 /** The shapes of the events `ctx`'s log holds, by event name. */
 export function storedEventShapes(ctx: EnrichedBoundedContextIR): StoredEventShape[] {
   return storedEventNames(ctx).flatMap((name) => {
@@ -214,8 +219,9 @@ function fieldViolations(
     }
     out.push(...typeViolations(at, old.type, now.type));
     if (old.optional && !now.optional) out.push(`${at}: optional became required`);
-    if (old.added && !now.optional) {
-      // Payloads older than the field lack it, and read its default.
+    if (old.added && !now.optional && (old.optional || old.default !== undefined)) {
+      // Payloads older than the field lack it, and read its default.  A field
+      // recorded with neither was acknowledged: no log holds an older payload.
       if (now.default === undefined) out.push(`${at}: the default older payloads read is gone`);
       else if (old.default !== undefined && old.default !== now.default) {
         out.push(`${at}: the default older payloads read changed`);

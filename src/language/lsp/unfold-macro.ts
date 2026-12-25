@@ -1,7 +1,7 @@
 // Unfold a `with X(...)` macro call into its expanded source.
 //
 // Unfold is **one level only**: when the macro composes child macros
-// via `invokeMacro` (e.g. `softDeleteByDefault` runs `softDelete` on
+// via `invokeMacro` (e.g. a context `softDelete` runs the aggregate one on
 // the context and `softDeletable` on each child aggregate), those
 // children are NOT executed.  Instead, each `invokeMacro` call
 // becomes a `with <child>(...)` clause on its target.  The user can
@@ -30,12 +30,13 @@
 
 import { AstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
-import type { MacroDefinition, MacroFacts, OriginToken } from "../../macros/api/define.js";
+import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
-import { resolveMacroArgs } from "../../macros/expander.js";
+import { macroFacts, resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { inLanguageOf } from "../../util/naming.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -45,38 +46,22 @@ import {
   type DeclHeader,
   type HeaderItem,
   isAggregate,
+  isAppliedCapability,
   isBoundedContext,
   isCapability,
-  isImplementsDecl,
-  isTenancyBlock,
-  isUserBlock,
+  isRepository,
   type MacroCall,
   type Model,
   type Page,
   type Ui,
 } from "../generated/ast.js";
+import { projectLanguage } from "../language-terms.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
  *  own `sibling` sets the same one. */
 const SIBLING_PROP = "$sibling" as const;
-
-/** The workspace facts the expander hands a macro (`ExpandContext.facts`),
- *  read off this document's declarations. */
-function factsFor(document: LangiumDocument): MacroFacts {
-  const model = document.parseResult?.value as Model | undefined;
-  const facts: MacroFacts = {};
-  for (const node of model ? AstUtils.streamAllContents(model) : []) {
-    if (isTenancyBlock(node) && node.registry?.$refText)
-      facts.tenancyRegistry = node.registry.$refText;
-    if (isUserBlock(node)) {
-      const id = node.fields.find((f) => f.name === "id");
-      if (id?.type) facts.userIdType = id.type;
-    }
-  }
-  return facts;
-}
 
 /** Result of unfolding a macro call.  Returns the set of text
  * edits needed to apply the unfold, plus a human-readable title
@@ -92,18 +77,24 @@ export interface UnfoldResult {
  * etc.) — the caller should fall back to no action rather than
  * surfacing a broken refactor. */
 export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
+  // The macro runs again here, so it names things in the project's dictionary.
+  return inLanguageOf(projectLanguage(call), () => unfoldMacroIn(document, call));
+}
+
+function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
   const host = findCallHost(call);
   if (!host) return undefined;
   const hostKind = hostKindOf(host);
   if (!hostKind) return undefined;
 
-  const macro = lookupMacro(call.name);
+  const macro = lookupMacro(call.name, hostKind);
   // No macro by this name — try a typed capability, mirroring the
   // expander's resolution order (`expandOneCall`: macro wins on a name
   // collision, capability is the fallback).
   if (!macro) return unfoldCapability(document, call, host, hostKind);
   if (macro.target !== hostKind) return undefined;
 
+  const model = document.parseResult?.value as Model | undefined;
   const args = bindArgsForUnfold(document, macro, call);
   const origin: OriginToken = {
     _kind: "macro-origin",
@@ -129,7 +120,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
           (node as Record<string, unknown>)[SIBLING_PROP] = true;
           return node;
         },
-        facts: factsFor(document),
+        facts: model ? macroFacts(host, model) : {},
       }),
     );
   } catch {
@@ -182,9 +173,12 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     additionsByTarget.set(target, list);
   };
   for (const [dest, nodes] of byDest) {
-    const members = nodes.filter((n) => !isImplementsDecl(n));
+    // A repository has no source spelling: the expander supplies it again for
+    // the aggregate beside it.
+    const members = nodes.filter((n) => !isAppliedCapability(n) && !isRepository(n));
     for (const n of nodes)
-      if (isImplementsDecl(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
+      if (isAppliedCapability(n) && n.cap && !hasCapabilityItem(dest, n.cap))
+        addItem(dest, { word: "is", text: n.cap });
     if (members.length === 0) byDest.delete(dest);
     else byDest.set(dest, members);
   }
@@ -220,7 +214,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     if (hostHeaderEdit) edits.push(hostHeaderEdit);
   }
 
-  // Non-host targets (e.g. child aggregates for `softDeleteByDefault`) get
+  // Non-host targets (e.g. child aggregates for a context `softDelete`) get
   // their header items added via the simpler path — they aren't entangled
   // with the call-removal logic above.
   for (const [target, added] of additionsByTarget) {
@@ -233,7 +227,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
 }
 
 /** Unfold a typed-capability application (`is tenantOwned` /
- * `is auditable` — typed-capabilities.md) into its member source: the
+ * `is timestamped, attributed` — typed-capabilities.md) into its member source: the
  * capability's fields / filter / stamp members are printed into the
  * implementing aggregate's body and the name is removed from the `with`
  * clause.  Mirrors the expander's `expandCapability` semantics:
@@ -285,6 +279,13 @@ function unfoldCapability(
   return { title: `Unfold capability '${call.name}'`, edits };
 }
 
+/** Does the header of `target` already say `is <cap>`? */
+function hasCapabilityItem(target: object, cap: string): boolean {
+  return wordedCalls((target as { header?: DeclHeader }).header).some(
+    ({ word, call }) => word === "is" && call.name === cap,
+  );
+}
+
 /** True when any `ignoring <name>` clause in the document is keyed on the
  * capability `name`. */
 function capabilityNameIsReferenced(document: LangiumDocument, name: string): boolean {
@@ -299,7 +300,7 @@ function capabilityNameIsReferenced(document: LangiumDocument, name: string): bo
 
 /** Resolve a capability name the way the expander's inventory does:
  * a `capability <name>` declared in this document wins; the built-in
- * prelude (`auditable` / `softDeletable` / `tenantOwned`) is the
+ * prelude (`timestamped` / `attributed` / `softDeletable` / `tenantOwned`) is the
  * fallback default. */
 function resolveCapabilityForUnfold(
   document: LangiumDocument,
@@ -546,11 +547,15 @@ function buildHeaderEdit(
     const cst = (c as { $cstNode?: { offset: number; end: number } }).$cstNode;
     if (!cst) continue;
     items.push({
-      word: word === "with" ? (lookupMacro(c.name) ? "has" : "is") : word,
+      word,
       text: text.slice(cst.offset, cst.end),
     });
   }
-  items.push(...added);
+  // A capability joins the header's `is` list, ahead of the macros.
+  const firstMacro = items.findIndex((i) => i.word === "has");
+  const caps = added.filter((i) => i.word === "is");
+  items.splice(firstMacro === -1 ? items.length : firstMacro, 0, ...caps);
+  items.push(...added.filter((i) => i.word !== "is"));
   const render = (): string => renderHeader(items);
   const headerCst = (
     header as
@@ -668,9 +673,13 @@ export function enumerateScaffoldPageUnfolds(
   document: LangiumDocument,
   call: MacroCall,
 ): PageUnfoldOption[] {
+  return inLanguageOf(projectLanguage(call), () => scaffoldPageUnfolds(document, call));
+}
+
+function scaffoldPageUnfolds(document: LangiumDocument, call: MacroCall): PageUnfoldOption[] {
   const host = findCallHost(call);
   if (!host || hostKindOf(host) !== "ui") return [];
-  const macro = lookupMacro(call.name);
+  const macro = lookupMacro(call.name, "ui");
   if (macro?.target !== "ui") return [];
 
   const args = bindArgsForUnfold(document, macro, call);

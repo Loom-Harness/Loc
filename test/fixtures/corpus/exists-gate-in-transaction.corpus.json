@@ -1,0 +1,18 @@
+{
+  "title": "an operation gate that reads the database, called inside a handler's transaction",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "authzGate": {
+    "//": "The gate asks whether another seat is free, so row data decides it, not the caller; the e2e body sees both answers.",
+    "operation POST /api/seats/{id}/give": "rowDataGate"
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The frozen backends refuse a call to an operation whose gate reads a repository through `exists`."
+}

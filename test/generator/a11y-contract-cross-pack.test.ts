@@ -16,6 +16,7 @@
 //      present in the emitted output.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 // (packName, framework) — one row per JSX/markup pack the a11y contract covers.
@@ -39,12 +40,13 @@ const PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
 // detail page drives the Toolbar, per-operation Action button, and DestroyForm
 // delete button (the three non-emitButton primitive-button callers), plus the
 // list page's loading Skeleton.
-const system = (pack: string, framework: string): string => `
+const system = (pack: string, framework: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
       context Cat has handlers {
-        aggregate Product has crud {
+        aggregate Product is optimisticallyConcurrent, has crud {
           name: string
           operation archive() { }
         }
@@ -52,11 +54,11 @@ const system = (pack: string, framework: string): string => `
     }
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }
-    ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { framework: ${framework} api Shop: ShopApi }
+    ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { framework: ${framework} }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
-    deployable web { platform: web design: "${pack}" targets: api ui: WebApp { Shop: api } port: 3005 }
+    deployable web { platform: web design: "${pack}" targets: api ui: WebApp port: 3005 }
   }
-`;
+`);
 
 describe("a11y contract — cross-pack render guard", () => {
   for (const { pack, framework } of PACKS) {

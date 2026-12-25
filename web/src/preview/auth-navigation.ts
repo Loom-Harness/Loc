@@ -12,7 +12,8 @@
 //
 //   - a backend path is dispatched to the backend app (cookies from the jar);
 //   - the identity provider's authorization endpoint shows the login page in
-//     the preview (pick a persona) and asks the provider for the code redirect;
+//     the preview (pick a persona) and asks the provider for the code redirect,
+//     and its logout endpoint sends the preview straight back to the app;
 //   - anything else is the app: the preview reloads it at that route.
 //
 // The browser keeps no cookies for responses it never received, so the
@@ -92,6 +93,12 @@ export async function followNavigation(path: string, deps: NavigationDeps): Prom
     const target = classify(next, deps);
     if (target.kind === "app") return { kind: "app", path: target.path };
     if (target.kind === "idp") {
+      // Sign-out passes the provider, which keeps no session of its own here
+      // (`OIDC_EMULATION_NOTES`): it only sends the browser back.
+      if (/\/protocol\/openid-connect\/logout(\?|$)/.test(next)) {
+        next = new URL(next).searchParams.get("post_logout_redirect_uri") ?? "/";
+        continue;
+      }
       if (!/\/protocol\/openid-connect\/auth(\?|$)/.test(next)) {
         return { kind: "error", message: `The identity provider has no page at ${next}.` };
       }

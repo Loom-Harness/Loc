@@ -27,7 +27,7 @@ const CORE = `
 system Demo {
   subdomain Projects {
     context Catalog has handlers {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         description: string?
         budget: decimal
@@ -60,8 +60,8 @@ system Demo2 {
   subdomain Sales {
     context Orders has handlers {
       valueObject Cost { amount: money currency: string }
-      aggregate Customer has crud { name: string }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         total: Cost
         placedAt: datetime

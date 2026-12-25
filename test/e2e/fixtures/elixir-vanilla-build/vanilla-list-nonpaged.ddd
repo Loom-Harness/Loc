@@ -22,7 +22,7 @@
 system Sales {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         derived display: string = code
@@ -35,7 +35,6 @@ system Sales {
   api SalesApi has routes(of: Sales)
 
   ui SalesAdmin has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
 
   storage primary { type: postgres }
@@ -47,7 +46,7 @@ system Sales {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: SalesAdmin { Sales: phoenixApp }
+    ui: SalesAdmin { SalesApi: phoenixApp }
     port: 4000
   }
 }

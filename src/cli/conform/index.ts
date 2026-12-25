@@ -28,6 +28,8 @@ import { runSweep } from "../../conformance/sweep.js";
 import { sweepFacts } from "../../conformance/sweep-facts.js";
 import { httpSweepHost, mergedDocument, notSweepable } from "../../conformance/sweep-http.js";
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
+import { deployableView } from "../../ir/util/tenancy-view.js";
+import { viewForEmission } from "../../system/deployable-view.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
@@ -70,10 +72,11 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
   // Before the first `await`: names are spelled with the plurals of the model
   // read last, which is this one until another is read.
   const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
-  const contexts = sys.subdomains
+  const view = viewForEmission(deployableView(sys, deployable), deployable);
+  const contexts = view.subdomains
     .flatMap((s) => s.contexts)
     .filter((c) => deployable.contextNames.includes(c.name));
-  const facts = sweepFacts(sys, deployable, contexts);
+  const facts = sweepFacts(view, deployable, contexts);
   const issuer = await startIssuer({
     ...(config.issuer?.host ? { host: config.issuer.host } : {}),
     ...(config.issuer?.port ? { port: config.issuer.port } : {}),
@@ -134,7 +137,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       gate,
       await runSuite({
         dir: opts.suite,
-        sys,
+        sys: view,
         deployable,
         set,
         baseUrl: config.baseUrl,

@@ -1,0 +1,116 @@
+// What a workflow's `create` answers when the value does not leave as it is held
+// in memory: amounts at their fixed scale, a whole second without a fraction, a
+// value object as its fields, an omitted optional as null, and the workflow's own
+// state as its instance read shows it.  A declared error's fields are encoded the
+// same way, and a route that starts the workflow answers as its own route does.
+system WorkflowResultValues {
+  subdomain Money {
+    context Ledger has handlers {
+      valueObject Fee { amount: money  since: datetime }
+      payload Receipt { left: money, at: datetime, fee: Fee, note: string? }
+      error Declined { missing: money }
+
+      aggregate Account has crud {
+        owner: string
+        balance: money
+        operation charge(amt: money) { balance := balance - amt }
+      }
+
+      workflow Pay transactional {
+        create(account: Account id, amt: money, at: datetime): Receipt or Declined {
+          let a = Account.get(account)
+          let left = a.balance - amt
+          if left < money("0") { fail Declined { missing: amt - a.balance } }
+          send ChargeAccount { id: account, amt: amt }
+          return Receipt { left: left, at: at, fee: Fee { amount: money("0.5"), since: at } }
+        }
+      }
+
+      workflow Hold transactional {
+        holdOf: Account id
+        amount: money
+        rate: decimal
+        involved: Account id[]
+        create(account: Account id, amt: money): Hold or Declined {
+          holdOf := account
+          involved := [account]
+          amount := amt
+          rate := 0.5
+          let a = Account.get(account)
+          if a.balance < amt { fail Declined { missing: amt - a.balance } }
+          return this
+        }
+      }
+
+      command Settle { account: Account id  amt: money  at: datetime }
+      workflow Settling {
+        create(cmd: Settle): Receipt or Declined {
+          let a = Account.get(cmd.account)
+          if a.balance < cmd.amt { fail Declined { missing: cmd.amt - a.balance } }
+          return Receipt { left: a.balance - cmd.amt, at: cmd.at, fee: Fee { amount: cmd.amt, since: cmd.at } }
+        }
+      }
+    }
+  }
+  api MoneyApi has routes(of: Money) {
+    httpStatus Declined -> 409
+    route POST "/settlements" send Ledger.Settle
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: MoneyApi
+    port: 4000
+  }
+
+  test e2e "a workflow's result leaves encoded, its error's fields too" against d {
+    let a = MoneyApi.createAccount(owner: "Ada", balance: "10")
+    let paid = MoneyApi.startPay(account: a.id, amt: "2.5", at: "2026-01-02T03:04:05Z")
+    expect(paid.left).toBe("7.5000")
+    expect(paid.at).toBe("2026-01-02T03:04:05Z")
+    expect(paid.fee.amount).toBe("0.5000")
+    expect(paid.fee.since).toBe("2026-01-02T03:04:05Z")
+    expect(paid.note).toBe(null)
+    expect(MoneyApi.startPay(account: a.id, amt: "99.5", at: "2026-01-02T03:04:05Z")).toThrow(409)
+    expect(MoneyApi.getAccountById(id: a.id).balance).toBe("7.5000")
+  }
+
+  test e2e "a workflow answers its own state as its instance read shows it" against d {
+    let a = MoneyApi.createAccount(owner: "Bob", balance: "10")
+    let hold = MoneyApi.startHold(account: a.id, amt: "2.5")
+    expect(hold.amount).toBe("2.5000")
+    expect(hold.rate).toBe(0.5)
+    expect(hold.involved.count()).toBe(1)
+    expect(MoneyApi.startHold(account: a.id, amt: "99.5")).toThrow(409)
+  }
+
+  test e2e "a route that starts a workflow answers its result" against d {
+    let a = MoneyApi.createAccount(owner: "Cy", balance: "10")
+    let paid = MoneyApi.settling(account: a.id, amt: "2.5", at: "2026-01-02T03:04:05Z")
+    expect(paid.left).toBe("7.5000")
+    expect(paid.fee.amount).toBe("2.5000")
+    expect(paid.at).toBe("2026-01-02T03:04:05Z")
+    expect(MoneyApi.settling(account: a.id, amt: "99.5", at: "2026-01-02T03:04:05Z")).toThrow(409)
+    // The workflow's own route answers the same record.
+    expect(MoneyApi.settle(account: a.id, amt: "1.5", at: "2026-01-02T03:04:05Z").left).toBe("8.5000")
+  }
+
+  test e2e "the reads beside them show the same values" against d {
+    let a = MoneyApi.createAccount(owner: "Di", balance: "10")
+    MoneyApi.startHold(account: a.id, amt: "2.5")
+    let seen = MoneyApi.getHoldInstance(id: a.id)
+    expect(seen.amount).toBe("2.5000")
+    expect(seen.rate).toBe(0.5)
+    expect(seen.involved.count()).toBe(1)
+    expect(MoneyApi.listHoldInstances().items.first().amount).toBe("2.5000")
+    MoneyApi.chargeAccount(id: a.id, amt: "1")
+    MoneyApi.updateAccount(id: a.id, owner: "Di V.")
+    expect(MoneyApi.listAccounts().total).toBeGreaterThanOrEqual(1)
+    MoneyApi.destroyAccount(id: a.id)
+  }
+}
+
+language Domain { term Account { plural: Accounts }  term Hold { plural: Holds }  term Pay { plural: Pays }  term Settling { plural: Settlings } }

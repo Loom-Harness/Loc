@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SOURCE = `system Shop {
   subdomain Sales {
     context Ordering {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         carrier: string = ""
         operation ship(c: string) { carrier := c }
@@ -27,6 +27,8 @@ const SOURCE = `system Shop {
         let o = Order.get(q.id)
         return q.prefix + o.carrier
       }
+      response OrderResponse { code: string, carrier: string, rowVersion: int }
+      command CreateOrder { code: string, carrier: string = "" }
     }
   }
   storage pg { type: postgres }
@@ -61,8 +63,8 @@ describe("java command bus", () => {
     expect(bus).toContain("public void send(ShipOrder request) {");
     expect(bus).toContain("public String send(GetOrderCarrier request) {");
     expect(bus).toContain("return switch (request) {");
-    expect(bus).toContain("case ShipOrder r -> { dispatch.shipOrder(r); yield null; }");
-    expect(bus).toContain("case GetOrderCarrier r -> dispatch.getOrderCarrier(r);");
+    expect(bus).toContain("case ShipOrder command -> { router.dispatch(command); yield null; }");
+    expect(bus).toContain("case GetOrderCarrier query -> router.dispatch(query);");
     expect(bus, "no default arm: the sealed switch is the exhaustiveness check").not.toContain(
       "default",
     );

@@ -40,12 +40,12 @@ export function parseFormText(kind: FormTextKind, input: unknown, optional: bool
   if (text === "") return { ok: true, value: optional ? null : rule.blankZero };
   if (!rule.grammar.test(text)) return refused(rule.refusal, text);
   if (rule.wire === "string") return { ok: true, value: text };
-  const n = Number(text);
-  if (rule.range && (n < rule.range.min || n > rule.range.max || !Number.isSafeInteger(n))) {
+  const number = Number(text);
+  if (rule.range && (number < rule.range.min || number > rule.range.max || !Number.isSafeInteger(number))) {
     return refused(rule.rangeRefusal ?? rule.refusal, text);
   }
-  if (!Number.isFinite(n)) return refused(rule.refusal, text);
-  return { ok: true, value: n };
+  if (!Number.isFinite(number)) return refused(rule.refusal, text);
+  return { ok: true, value: number };
 }
 
 /** A refusal of `text`: the text rides as the `value` its message may name. */
@@ -74,8 +74,8 @@ const held = z.union([z.string(), z.number()]);
 /** A required number field: its text, parsed by the rule. */
 export function formNumber(kind: Exclude<FormTextKind, "money">): z.ZodType<number, string | number> {
   return held.transform((v, ctx): number => {
-    const r = parseFormText(kind, v, false);
-    return r.ok ? (r.value as number) : refuseFormText(ctx, r.refusal);
+    const parsed = parseFormText(kind, v, false);
+    return parsed.ok ? (parsed.value as number) : refuseFormText(ctx, parsed.refusal);
   });
 }
 
@@ -87,8 +87,8 @@ export function formNumberOpt(
   return z
     .union([held, z.null()])
     .transform((v, ctx): number | null => {
-      const r = parseFormText(kind, v, true);
-      return r.ok ? (r.value as number | null) : refuseFormText(ctx, r.refusal);
+      const parsed = parseFormText(kind, v, true);
+      return parsed.ok ? (parsed.value as number | null) : refuseFormText(ctx, parsed.refusal);
     })
     .optional();
 }
@@ -99,12 +99,12 @@ export function formNumberList(
   kind: Exclude<FormTextKind, "money">,
 ): z.ZodType<number[], (string | number)[]> {
   return z.array(held).transform((items, ctx): number[] => {
-    const out: number[] = [];
+    const parsedItems: number[] = [];
     for (const item of items) {
-      const r = parseFormText(kind, item, false);
-      if (!r.ok) return refuseFormText(ctx, r.refusal);
-      out.push(r.value as number);
+      const parsed = parseFormText(kind, item, false);
+      if (!parsed.ok) return refuseFormText(ctx, parsed.refusal);
+      parsedItems.push(parsed.value as number);
     }
-    return out;
+    return parsedItems;
   });
 }

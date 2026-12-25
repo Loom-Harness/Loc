@@ -105,7 +105,7 @@ export function streamCaptureLines(
 
 /** The row-tenant event origin of a state `tenantOwned` save
  *  (`eventsCarryRowTenant`): `__rowOrigin` is null when the raising
- *  principal's operating org is the row's tenant (the common case keeps the
+ *  principal's operating tenant is the row's tenant (the common case keeps the
  *  request's own frame), else the row tenant's origin.  Declared once ahead of
  *  the outbox record; {@link inRowOriginLines} enters it around the outbox
  *  record and around the post-commit dispatch — never around the save, whose

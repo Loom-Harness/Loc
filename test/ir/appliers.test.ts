@@ -50,7 +50,7 @@ function counter(opts: { persistedAs?: string; command?: string; appliers?: stri
   return `
 system Tally {
   subdomain Core {
-    context Core {
+    context Core has handlers {
       event Bumped { counter: Counter id, by: int }
       aggregate Counter${header} {
         total: int
@@ -91,7 +91,12 @@ describe("appliers — grammar + lowering", () => {
     expect(applier.event).toBe("Bumped");
     expect(applier.param).toBe("e");
     expect(applier.statements).toHaveLength(1);
-    expect(applier.statements[0].kind).toBe("add");
+    // `+=` on a number is the assignment `total := total + e.by`.
+    expect(applier.statements[0]).toMatchObject({
+      kind: "assign",
+      target: { segments: ["total"] },
+      value: { kind: "binary", op: "+", left: { refKind: "this-prop", name: "total" } },
+    });
   });
 
   it("type-resolves member access on the event param (e.field) from the event's fields", async () => {

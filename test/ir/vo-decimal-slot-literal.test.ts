@@ -29,12 +29,12 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
 system P {
   subdomain D {
-    context Sales {
+    context Sales has handlers {
       valueObject Cost {
         amount: decimal
         currency: string
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: Cost = Cost { amount: 0, currency: "USD" }
         qty: int = 0

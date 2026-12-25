@@ -1,0 +1,55 @@
+// A `decimal` field compared with an argument that is not itself a `decimal`
+// column value: an `int` parameter, and a computed `x.abs()`.  The column's type
+// decides how the argument is bound, so both reach the database as the text a
+// `numeric` column takes.
+system NumericFiltersComputed {
+  subdomain Core {
+    context Shop has handlers {
+      aggregate Item is optimisticallyConcurrent, has crud {
+        label: string
+        ratio: decimal
+      }
+
+      criterion RatioOverWhole(x: int) of Item = ratio > x
+      criterion RatioIsAbs(x: decimal) of Item = ratio == x.abs()
+
+      queryHandler OverWhole(x: int): Item paged { let r = Item.all(RatioOverWhole(x))  return r }
+      queryHandler ByAbsRatio(x: decimal): Item paged { let r = Item.all(RatioIsAbs(x))  return r }
+    }
+  }
+
+  api ShopApi has routes(of: Core) {
+    route GET "/over-whole" -> Shop.OverWhole
+    route GET "/by-abs-ratio" -> Shop.ByAbsRatio
+  }
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an int or computed argument compares with a decimal field" against d {
+    let h = ShopApi.createItem(label: "half", ratio: 0.5)
+    ShopApi.createItem(label: "nine", ratio: 9)
+    ShopApi.createItem(label: "ten", ratio: 10)
+    ShopApi.createItem(label: "hundred", ratio: 100)
+
+    // As numbers 10 and 100 are over 9; as text neither is.
+    expect(ShopApi.overWhole(x: 9).total).toBe(2)
+    expect(ShopApi.byAbsRatio(x: -10).total).toBe(1)
+
+    ShopApi.updateItem(id: h.id, label: "halved", ratio: 0.5)
+    expect(ShopApi.getItemById(id: h.id).label).toBe("halved")
+    expect(ShopApi.listItems().total).toBe(4)
+    ShopApi.destroyItem(id: h.id)
+    expect(ShopApi.byAbsRatio(x: 0.5).total).toBe(0)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+}

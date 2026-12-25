@@ -36,7 +36,7 @@ const LOWER_SRC = `
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C has handlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       workflow Sweep {
@@ -114,9 +114,9 @@ const ELIXIR_VANILLA = "elixir";
 const systemWith = (ctxBody: string, platform = "dotnet") => `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
+    capability stamped { createdAt: datetime  stamp onCreate { createdAt := now() } }
     subdomain D { context C has handlers {
-      aggregate Order is softDeletable, auditable { total: int }
+      aggregate Order is softDeletable, stamped { total: int }
       ${ctxBody}
     }}
     ${deployable(platform)}
@@ -215,7 +215,7 @@ describe("ignoring filter-bypass validator gates", () => {
     const diags = await bypassDiags(
       systemWith(`
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring auditable { } } }`),
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring stamped { } } }`),
     );
     expect(diags.map((d) => d.code)).toEqual(["loom.filter-bypass-no-filter"]);
   });
@@ -294,7 +294,7 @@ describe("projection `ignoring` filter-bypass", () => {
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
       subdomain D { context C has handlers {
-        aggregate Order is softDeletable { status: string }
+        aggregate Order is softDeletable, optimisticallyConcurrent { status: string }
         projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
         projection PurgedOrders { status: string  from Order as o ignoring * select status = o.status }
         projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
@@ -320,9 +320,9 @@ describe("projection `ignoring` filter-bypass", () => {
   const projSystemWith = (projBody: string, platform = "node") => `
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-      capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
+      capability stamped { createdAt: datetime  stamp onCreate { createdAt := now() } }
       subdomain D { context C has handlers {
-        aggregate Order is softDeletable, auditable { status: string }
+        aggregate Order is softDeletable, stamped { status: string }
         ${projBody}
       }}
       ${deployable(platform)}
@@ -350,7 +350,7 @@ describe("projection `ignoring` filter-bypass", () => {
   it("loom.filter-bypass-no-filter — projection ignores a stamps-only cap", async () => {
     const diags = await bypassDiags(
       projSystemWith(
-        `projection P { status: string  from Order as o ignoring auditable select status = o.status }`,
+        `projection P { status: string  from Order as o ignoring stamped select status = o.status }`,
       ),
     );
     expect(diags.map((d) => d.code)).toEqual(["loom.filter-bypass-no-filter"]);

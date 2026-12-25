@@ -1,0 +1,72 @@
+// `Agg.create(…) ignoring X` — an import keeps its original times and author.
+// The named capabilities do not stamp that one row; the call supplies every
+// field they would have.  A create without the clause is stamped as usual, and
+// a later write of an imported row moves `updatedAt` again.
+system IgnoringOnCreate {
+  user {
+    id: string
+  }
+  subdomain Ledger {
+    context Books has handlers {
+      aggregate Entry is timestamped, attributed, optimisticallyConcurrent has crud {
+        memo: string
+      }
+
+      command ImportEntry { memo: string, at: datetime, author: string }
+      commandHandler ImportEntryHandler(cmd: ImportEntry): Entry id {
+        let e = Entry.create(memo: cmd.memo, createdAt: cmd.at, createdBy: cmd.author, updatedAt: cmd.at, updatedBy: cmd.author) ignoring timestamped, attributed
+        return e.id
+      }
+
+      command BackdateEntry { memo: string, at: datetime }
+      commandHandler BackdateEntryHandler(cmd: BackdateEntry): Entry id {
+        let e = Entry.create(memo: cmd.memo, createdAt: cmd.at, updatedAt: cmd.at) ignoring timestamped
+        return e.id
+      }
+    }
+  }
+
+  api LedgerApi has routes(of: Ledger) {
+    route POST "/import-entry" -> Books.ImportEntryHandler
+    route POST "/backdate-entry" -> Books.BackdateEntryHandler
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Books, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Books]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an ignored capability leaves the supplied values on the row" against d {
+    let imported = LedgerApi.importEntryHandler(memo: "old", at: "2001-02-03T04:05:06Z", author: "import-bot")
+    let e = LedgerApi.getEntryById(id: imported.id)
+    expect(e.createdAt).toBe("2001-02-03T04:05:06Z")
+    expect(e.updatedAt).toBe("2001-02-03T04:05:06Z")
+    expect(e.createdBy).toBe("import-bot")
+    expect(e.updatedBy).toBe("import-bot")
+
+    let back = LedgerApi.backdateEntryHandler(memo: "mine", at: "2002-02-03T04:05:06Z")
+    let b = LedgerApi.getEntryById(id: back.id)
+    expect(b.createdAt).toBe("2002-02-03T04:05:06Z")
+    expect(b.createdBy).not.toBe("import-bot")
+
+    LedgerApi.updateEntry(id: imported.id, memo: "edited")
+    let edited = LedgerApi.getEntryById(id: imported.id)
+    expect(edited.createdAt).toBe("2001-02-03T04:05:06Z")
+    expect(edited.updatedAt).not.toBe("2001-02-03T04:05:06Z")
+    expect(edited.createdBy).toBe("import-bot")
+
+    LedgerApi.createEntry(memo: "typed in")
+    expect(LedgerApi.listEntries().items.length).toBe(3)
+    LedgerApi.destroyEntry(id: imported.id)
+    expect(LedgerApi.listEntries().items.length).toBe(2)
+  }
+}
+
+language Domain {
+  term Entry { plural: Entries }
+}

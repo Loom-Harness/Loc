@@ -9,6 +9,7 @@
 // gap covered structurally by test/ir/operation-workflow-gate-lower.test.ts.)
 
 import { describe, expect, it } from "vitest";
+import { calledText } from "../_helpers/called-files.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -26,7 +27,7 @@ const src = (plat: string) => `
         workflow Triage {
           create open(subject: string) requires currentUser.role == admin {
             precondition subject.length > 0
-            send CreateTicketCommand { subject: subject }
+            send CreateTicket { subject: subject }
           }
         }
       }
@@ -40,7 +41,7 @@ const src = (plat: string) => `
 async function generate(plat: string): Promise<string> {
   // Concatenate every emitted file; the assertions are backend-specific
   // substrings, so pooling avoids per-backend path bookkeeping.
-  return [...(await generateSystemFiles(src(plat))).values()].join("\n\n");
+  return calledText(await generateSystemFiles(src(plat)));
 }
 
 describe("operation + workflow-create requires gate — cross-backend 403 emission", () => {

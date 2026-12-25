@@ -1,0 +1,45 @@
+{
+  "title": "a command-started `create` on a `persistedAs: eventLog` workflow appends the events it emits, and the instance folds them",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "FluentValidation|PlaceResponse",
+        "reason": "frozen target: a command start appends nothing to the workflow's stream, and the project does not compile"
+      },
+      "dapper": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "FluentValidation|PlaceResponse",
+        "reason": "frozen target: a command start appends nothing to the workflow's stream, and the project does not compile"
+      },
+      "java": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a command-started event-sourced workflow folds what its create emits": "expected 0 to be 1"
+        },
+        "reason": "frozen target: a command start appends nothing to the workflow's stream"
+      },
+      "elixir": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "a command-started event-sourced workflow folds what its create emits": "expected 0 to be 1"
+        },
+        "reason": "frozen target: a command start appends nothing to the workflow's stream"
+      },
+      "python": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "app\\.host\\.dispatch",
+        "reason": "frozen target: the workflows module imports a dispatcher the project does not emit"
+      }
+    }
+  }
+}

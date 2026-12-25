@@ -438,7 +438,7 @@ const REAL_SOURCE = `
 system SourceMapDemo {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerName: string
         status: string
         operation confirm() {

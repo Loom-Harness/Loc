@@ -19,13 +19,13 @@
 // single-detector role for repository reads.
 // ---------------------------------------------------------------------------
 
-import type { BoundedContextIR, ProjectionIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import {
   isGroupedProjection,
   isQueryTimeProjection,
-  isShorthandProjection,
   isSingletonProjection,
 } from "../types/loom-ir.js";
+import { wholeTableAggregates } from "./projection-aggregate.js";
 
 /** True when a frontend can read this projection today.
  *
@@ -36,9 +36,8 @@ import {
  *      key; that is a different route shape and a different binding.
  *    SINGLETON  — unkeyed, so the response has ONE shape per read: one object
  *      for the whole-table aggregation (the dashboard KPI `QueryView`'s
- *      single-record mode binds), or the LIST shape for a `group by`
- *      projection (one row per group — the `Chart`/`Table`-shaped binding,
- *      `projectionReadShape` tells the two apart).  A keyed
+ *      single-record mode binds), or the LIST shape otherwise
+ *      (`projectionReadShape` tells the two apart).  A keyed
  *      projection returns an array parameterised by key and stays out.
  *
  *  All narrowings are honest gaps, not oversights — each is reported by
@@ -47,28 +46,17 @@ export function isFrontendReadableProjection(p: ProjectionIR): boolean {
   return isQueryTimeProjection(p) && isSingletonProjection(p);
 }
 
-/** The RESPONSE SHAPE a frontend read of this projection yields — `"one"`
- *  object, or `"many"` rows (a JSON array).  The client emitter, the walker's
- *  query-shape derivation, and the validator all key their list-vs-object
- *  handling on this one answer, same single-detector discipline as the
- *  readability predicate.
+/** The RESPONSE SHAPE a read of this projection yields — `"one"` object, or
+ *  `"many"` rows (a JSON array).  The backends' query routes, the client
+ *  emitters, the walker's query-shape derivation and the validator all key
+ *  their list-vs-object handling on this one answer.
  *
- *  Exactly ONE readable form yields a single object: the whole-table
- *  aggregation, which collapses the source table to one row by construction.
- *  Both of the others return an array —
- *
- *    - a `group by` projection: one row per distinct group;
- *    - a SHORTHAND projection (`projection P { from A as a where … }`, no
- *      declared fields, no `select`): the filtered SOURCE ROWS themselves.
- *
- *  The shorthand arm is the easy one to get wrong, invisibly:
- *  `isSingletonProjection` answers "unkeyed", which a shorthand read is, so
- *  deciding the shape from `isGroupedProjection` alone emits a `z.object`
- *  client for a route that returns an array — a `.parse` that throws on the
- *  first load, from a model with no diagnostic at all.  Ask "is it the
- *  whole-table aggregation", not "is it grouped". */
+ *  A projection is a list.  It is one row only when the query identifies
+ *  exactly one: the whole-table aggregation, which collapses the source table
+ *  by construction.  A `group by`, a shorthand row dump and a per-row `select`
+ *  all answer arrays. */
 export function projectionReadShape(p: ProjectionIR): "one" | "many" {
-  return isGroupedProjection(p) || isShorthandProjection(p) ? "many" : "one";
+  return wholeTableAggregates(p) ? "one" : "many";
 }
 
 /** Names of every frontend-readable projection across the given contexts. */
@@ -123,4 +111,13 @@ export function recordProjectionNames(contexts: Iterable<BoundedContextIR>): Rea
     }
   }
   return names;
+}
+
+/** The projection a page's api call reads as rows: `SalesApi.list<Projection>()`,
+ *  the route the scaffold writes for a grouped projection. */
+export function routedProjectionName(e: ExprIR | undefined): string | undefined {
+  if (e?.kind !== "call" || e.callKind !== "page-api-op" || e.pageApiOp.kind !== "route") {
+    return undefined;
+  }
+  return /^list([A-Z]\w*)$/.exec(e.pageApiOp.operationId)?.[1];
 }

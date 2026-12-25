@@ -1,31 +1,58 @@
-// `with organizationContext.org = x { … }` — the one construct that
+// `with currentTenant = x { … }` — the one construct that
 // reconfigures a provider for a scope (docs/tenancy.md → "The `with`
 // statement").
 //
-// Two frames enter an org:
+// Two frames enter a tenant:
 //   - `remind` reacts to the `crossTenant` event `PlanRepriced`: its frame has
-//     no org, so the block that enters each invoice's org is audited, not
+//     no tenant, so the block that enters each invoice's tenant is audited, not
 //     warned.  The reminder created inside is stamped with, and saved in, that
-//     org.
+//     tenant.
 //   - `RemindOrgHandler` runs in a request frame, so the block replaces the
-//     caller's org: the caller stays the caller (nothing becomes the system
-//     principal), and the row lands in the named org.
+//     caller's tenant: the caller stays the caller (nothing becomes the system
+//     principal), and the row lands in the named tenant.
+//
+// `Billing` uses the audit store, so each entry into a tenant leaves an `override`
+// entry there, also when the block then fails and nothing it wrote is kept.
 //
 // `Invoice`'s create body raises events before the save has stamped the row.
-// Their reactions, delivered off the outbox, run in the creating request's org.
+// Their reactions, delivered off the outbox, run in the creating request's tenant.
+//
+//
+// A row saved inside the block delivers its events in the named tenant, as an
+// `emit` in it does: between two tenants no user crosses, however the event
+// travels.  `Flyer`'s create raises one event per kind of delivery.
 //
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
-  roles { admin }
+  roles { admin auditor }
+  user Janitor { role: admin }
 
   subdomain Core {
     tenancy using Org
-    context Billing has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned has handlers {
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Pricing has handlers {
+      aggregate Plan is optimisticallyConcurrent, has crud {
+        code: string
+        operation reprice() {
+          emit PlanRepriced { plan: this.id }
+        }
+      }
+      published event PlanRepriced { plan: Plan id }
+    }
+    context Billing has handlers, multitenancy {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      queryHandler Trail(): AuditEntryResponse paged {
+        let r = AuditEntries.all()
+        return r
+      }
+      aggregate Invoice is optimisticallyConcurrent has handlers {
         number: string
         amountDue: int
         create(number: string, amountDue: int) {
@@ -40,114 +67,201 @@ system TenantWith {
         }
         destroy { }
       }
-      aggregate Reminder is tenantOwned has crud {
+      aggregate Reminder is optimisticallyConcurrent has crud {
         invoice: string
         note: string
       }
-      aggregate Plan has crud {
-        code: string
-        operation reprice() {
-          emit PlanRepriced { plan: this.id }
-        }
-      }
-      event PlanRepriced { plan: Plan id }
 
-      event InvoiceOpened is tenantOwned { number: string }
-      event InvoiceQueued is tenantOwned { number: string }
+      event InvoiceOpened { number: string }
+      event InvoiceQueued { number: string }
       workflow noteOpened {
         on(e: InvoiceOpened) {
-          send CreateReminderCommand { invoice: e.number, note: "opened" }
+          send CreateReminder { invoice: e.number, note: "opened" }
         }
       }
       workflow noteQueued {
         on(e: InvoiceQueued) {
-          send CreateReminderCommand { invoice: e.number, note: "queued" }
+          send CreateReminder { invoice: e.number, note: "queued" }
         }
+      }
+
+      // One event delivered by default, one the outbox relays, one delivered at
+      // most once, inline.
+      aggregate Flyer is optimisticallyConcurrent {
+        text: string
+        create(text: string) {
+          text := text
+          emit Posted { text: "posted " + text }
+          emit Filed { text: "filed " + text }
+          emit Flashed { text: "flashed " + text }
+        }
+      }
+      aggregate Heard is attributed, optimisticallyConcurrent has crud {
+        text: string
+      }
+      event Posted { text: string }
+      event Filed { text: string }
+      event Flashed { text: string }
+      channel archive { carries: Filed  retention: log }
+      channel flashes { carries: Flashed  retention: ephemeral }
+      command Post { org: string, text: string }
+      commandHandler PostHandler(cmd: Post): int {
+        with currentTenant = cmd.org {
+          let f = Flyer.create(text: cmd.text)
+        }
+        return 1
+      }
+      // The same, saved by a service principal inside the block.
+      command PostAsJanitor { org: string, text: string }
+      commandHandler PostAsJanitorHandler(cmd: PostAsJanitor): int {
+        with currentTenant = cmd.org {
+          with currentUser = Janitor {
+            let f = Flyer.create(text: cmd.text)
+          }
+        }
+        return 1
+      }
+      workflow collect {
+        on(e: Posted) { send CreateHeard { text: e.text } }
+        on(e: Filed) { send CreateHeard { text: e.text } }
+        on(e: Flashed) { send CreateHeard { text: e.text } }
       }
 
       criterion Owing of Invoice = this.amountDue > 0
 
       workflow remind {
-        plan: Plan id
-        create(e: PlanRepriced) by e.plan {
+        plan: Pricing.Plan id
+        create(e: Pricing.PlanRepriced) by e.plan {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
-            with organizationContext.org = o.tenantId {
-              send CreateReminderCommand { invoice: o.number, note: "repriced" }
+            with currentTenant = o.tenantId {
+              send CreateReminder { invoice: o.number, note: "repriced" }
             }
           }
         }
       }
       command RemindOrg { org: string, note: string }
       commandHandler RemindOrgHandler(cmd: RemindOrg): int {
-        with organizationContext.org = cmd.org {
+        with currentTenant = cmd.org {
           let reminder = Reminder.create(invoice: "handler", note: cmd.note)
+          precondition cmd.note != "refused"
         }
         return 1
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == admin }
     }
   }
   api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
+    route GET "/trail" -> Billing.Trail
+    route POST "/post" send Billing.Post
+    route POST "/post-as-janitor" send Billing.PostAsJanitor
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource pricingState { for: Pricing, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Billing]
-    dataSources: [billingState]
+    contexts: [Directory, Pricing, Billing]
+    dataSources: [directoryState, pricingState, billingState]
     serves: CoreApi
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "a with block creates each reminder in the named org, from a reactor and from a request" against d {
+  test e2e "a with block creates each reminder in the named tenant, from a reactor and from a request" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let a1 = api.invoices.create({ number: "A-1", amountDue: 5 })
-    let a2 = api.invoices.create({ number: "A-2", amountDue: 0 })
+    let a1 = CoreApi.createInvoice(number: "A-1", amountDue: 5)
+    let a2 = CoreApi.createInvoice(number: "A-2", amountDue: 0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    let g1 = api.invoices.create({ number: "G-1", amountDue: 7 })
+    let g1 = CoreApi.createInvoice(number: "G-1", amountDue: 7)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let basic = api.plans.create({ code: "basic" })
-    api.plans.reprice(basic)
+    let basic = CoreApi.createPlan(code: "basic")
+    CoreApi.repricePlan(id: basic.id)
 
-    // Each org sees the one reminder for its own owing invoice.
-    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    // Each tenant sees the one reminder for its own owing invoice.
+    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
+    // The reaction entered each owing tenant once, as the system.  Alice caused it,
+    // and only her own tenant is told.
+    as { id: "gaud", tenantId: "globex", role: "auditor" }
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind").count).toBe(1)
+    as { id: "aud", tenantId: "acme", role: "auditor" }
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind").count).toBe(1)
+    as { id: "alice", tenantId: "acme", role: "clerk" }
     // `remind` has no header gate and a shared event starts it: its instance
-    // has no org, so nobody reads it.
-    expect(api.remind.instances().count()).toBe(0)
-    expect(api.remind.instance(basic)).toThrow(404)
+    // has no tenant, so nobody reads it.
+    expect(CoreApi.listRemindInstances().items.count()).toBe(0)
+    expect(CoreApi.getRemindInstance(id: basic.id)).toThrow(404)
     // The invoices' own routes, inside the caller's tenant.
-    expect(api.invoices.getById(a1).number).toBe("A-1")
-    api.invoices.update(a1, { number: "A-1b", amountDue: 5 })
-    expect(api.invoices.getById(a1).number).toBe("A-1b")
-    expect(api.invoices.all().total).toBe(2)
-    api.invoices.destroy(a2)
-    expect(api.invoices.getById(a2)).toThrow(404)
+    expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1")
+    CoreApi.updateInvoice(id: a1.id, number: "A-1b", amountDue: 5)
+    expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1b")
+    expect(CoreApi.listInvoices().total).toBe(2)
+    CoreApi.destroyInvoice(id: a2.id)
+    expect(CoreApi.getInvoiceById(id: a2.id)).toThrow(404)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
 
     // A request frame: acme's caller puts a reminder into globex.  The row is
     // globex's, acme still sees only its own, and the caller stays alice.
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let sent = api.billing.remindOrgHandler({ org: "globex", note: "from acme" })
+    let sent = CoreApi.remindOrgHandler(org: "globex", note: "from acme")
     expect(sent).toBe(1)
-    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(0)
+    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(1)
   }
 
-  test e2e "an event raised in a create body reacts in the new row's org" against d {
+  test e2e "each entry into a tenant leaves an override entry there, also when the block fails" against d {
+    as { id: "dora", tenantId: "umbrella", role: "auditor" }
+    let before = CoreApi.trail().total
+
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(CoreApi.trail()).toThrow(403)
+    expect(CoreApi.remindOrgHandler(org: "umbrella", note: "kept")).toBe(1)
+    expect(CoreApi.remindOrgHandler(org: "umbrella", note: "refused")).toThrow(422)
+
+    as { id: "dora", tenantId: "umbrella", role: "auditor" }
+    expect(before).toBe(0)
+    let trail = CoreApi.trail()
+    expect(trail.total).toBe(2)
+    expect(trail.items.where(e => e.kind == override && e.targetType == "Org" && e.targetId == "umbrella" && e.action == "RemindOrgHandler").count).toBe(2)
+    expect(CoreApi.listReminders().items.count).toBe(1)
+    // Entries belong to the tenant entered.
+    as { id: "alice", tenantId: "acme", role: "auditor" }
+    expect(CoreApi.trail().items.where(e => e.targetId == "umbrella").count).toBe(0)
+  }
+
+  test e2e "an event raised in a create body reacts in the new row's tenant" against d {
     as { id: "carol", tenantId: "initech", role: "clerk" }
-    let i = api.invoices.create({ number: "I-1", amountDue: 0 })
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
+    let i = CoreApi.createInvoice(number: "I-1", amountDue: 0)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1").count).toBe(0)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1").count).toBe(0)
+  }
+
+  test e2e "a row saved in another tenant delivers its events there with no user" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(CoreApi.postHandler(org: "globex", text: "flyer")).toBe(1)
+    expect(CoreApi.postAsJanitorHandler(org: "globex", text: "swept")).toBe(1)
+    expect(CoreApi.listHeards().total).toBe(0)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    // No user crosses: each reaction's save is stamped by the system id.
+    let system = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "00000000-0000-0000-0000-000000000000")
+    expect(system.where(h => h.text == "posted flyer").count).toBe(1)
+    expect(system.where(h => h.text == "filed flyer").count).toBe(1)
+    expect(system.where(h => h.text == "flashed flyer").count).toBe(1)
+    expect(system.count).toBe(6)
+
+    // In the caller's own tenant nothing crosses: the user stays the cause.
+    expect(CoreApi.postHandler(org: "globex", text: "own")).toBe(1)
+    let mine = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "bob")
+    expect(mine.where(h => h.text == "posted own").count).toBe(1)
+    expect(mine.where(h => h.text == "filed own").count).toBe(1)
+    expect(mine.where(h => h.text == "flashed own").count).toBe(1)
   }
 }
 
@@ -161,5 +275,8 @@ language Domain {
 
 language Domain {
   term noteOpened { plural: noteOpeneds }
+  term Flyer { plural: Flyers }
+  term Heard { plural: Heards }
+  term collect { plural: collects }
   term noteQueued { plural: noteQueueds }
 }

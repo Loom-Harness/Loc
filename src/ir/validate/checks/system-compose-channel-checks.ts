@@ -9,23 +9,23 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { snake } from "../../../util/naming.js";
 import { browserBackplaneEvents } from "../../plan/channel-bindings.js";
-import type { BoundedContextIR, DeployableIR, SubdomainIR, SystemIR } from "../../types/loom-ir.js";
-import { consumedEventNames } from "../../util/channel-consumption.js";
+import { isPublishedDecl } from "../../plan/published-part.js";
+import type {
+  BoundedContextIR,
+  DeclaredSystemIR,
+  DeployableIR,
+  SystemIR,
+  UiIR,
+} from "../../types/loom-ir.js";
+import { consumedEventNames, raisedEventNames } from "../../util/channel-consumption.js";
+import { testView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { validateE2ERouteContract } from "./e2e-route-checks.js";
 import { validateE2ETest } from "./test-checks.js";
 
-export function validateSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const modulesByName = new Map<string, SubdomainIR>();
-  for (const m of sys.subdomains) modulesByName.set(m.name, m);
-  for (const t of sys.e2eTests) {
-    validateE2ETest(t, sys, modulesByName, diags);
-    // …and then the ROUTE-CONTRACT half: `validateE2ETest` resolves each verb
-    // NAME against the model, this resolves it against the routes the same
-    // compilation emits (`deriveAggregateOperations`).  Two questions, two
-    // checks — `api.products.create(…)` passed the first and shipped a POST to
-    // a route no backend mounts.
-    validateE2ERouteContract(t, sys, modulesByName, diags);
+export function validateSystem(declared: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  for (const t of declared.e2eTests) {
+    const sys = testView(declared, t);
+    validateE2ETest(t, sys, diags);
   }
 }
 
@@ -40,7 +40,7 @@ export function validateSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
 // deploy-time breakage the IR can catch here (finding 20 / B24).
 // ---------------------------------------------------------------------------
 
-export function validateComposeUniqueness(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateComposeUniqueness(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   // Host-port collisions across deployables (plus the bundled Keycloak port).
   const ownersByPort = new Map<number, string[]>();
   const addOwner = (port: number, owner: string): void => {
@@ -48,7 +48,16 @@ export function validateComposeUniqueness(sys: SystemIR, diags: LoomDiagnostic[]
     if (list) list.push(owner);
     else ownersByPort.set(port, [owner]);
   };
-  for (const d of sys.deployables) addOwner(d.port, `deployable '${d.name}'`);
+  for (const d of sys.deployables) {
+    addOwner(d.port, `deployable '${d.name}'`);
+    if (d.port < 1 || d.port > 65535)
+      diags.push({
+        severity: "error",
+        code: "loom.deployable-port-range",
+        message: diagMessage("loom.deployable-port-range", { deployable: d.name, port: d.port }),
+        source: `${sys.name}/${d.name}`,
+      });
+  }
   // The bundled Keycloak never collides: the emitter (`keycloakHostPort` in
   // src/system/index.ts) publishes it on the first free port >= 8081,
   // stepping past any port a deployable claims.
@@ -105,16 +114,26 @@ export function validateComposeUniqueness(sys: SystemIR, diags: LoomDiagnostic[]
 //     consumer gap is a delivery hole — M-T4.4 design §5.)
 // ---------------------------------------------------------------------------
 
-export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateChannelWiring(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   // channel name -> owning context (channels are context members; bare names
   // are system-unique per the channelSource resolution rule).
-  const channelOwner = new Map<string, { ctxName: string; carries: string[] }>();
+  const channelOwner = new Map<
+    string,
+    { ctxName: string; carries: string[]; backplane: boolean; durable: boolean }
+  >();
   for (const m of sys.subdomains)
     for (const c of m.contexts)
       for (const ch of c.channels ?? [])
-        channelOwner.set(ch.name, { ctxName: c.name, carries: ch.carries });
+        channelOwner.set(ch.name, {
+          ctxName: c.name,
+          carries: ch.carries,
+          // The browser backplane fans out to browsers; beside a durable channel
+          // of the same event it feeds no server listener.
+          backplane: ch.delivery === "broadcast" && ch.retention === "ephemeral",
+          durable: ch.retention !== "ephemeral",
+        });
   const csByName = new Map((sys.channelSources ?? []).map((cs) => [cs.name, cs]));
 
   // The event names a deployable's hosted contexts consume (reactor `on`,
@@ -153,75 +172,166 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
     }
   }
 
+  // event name -> the contexts that declare it.
+  const declaredIn = new Map<string, string[]>();
+  for (const [name, c] of ctxByName)
+    for (const e of c.events) declaredIn.set(e.name, [...(declaredIn.get(e.name) ?? []), name]);
+  const carriersOf = (event: string): string[] =>
+    [...channelOwner].filter(([, o]) => o.carries.includes(event)).map(([name]) => name);
+
+  // An event no deployable reads off its bound channel is read outside the
+  // system, so it is part of what the context publishes.
+  const readHere = new Set(
+    sys.deployables.flatMap((d) => [...consumedEventsOf(d), ...relayedEvents(sys, d)]),
+  );
+  for (const [chName, csNames] of activeBindings) {
+    const owner = channelOwner.get(chName);
+    for (const name of owner?.carries ?? []) {
+      const event = ctxByName.get(owner!.ctxName)?.events.find((e) => e.name === name);
+      if (!event || isPublishedDecl(event) || readHere.has(name)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.channel-internal-event",
+        message: diagMessage("loom.channel-internal-event", {
+          event: name,
+          chName,
+          csName: csNames[0],
+        }),
+        source: `${owner!.ctxName}/${chName}`,
+      });
+    }
+  }
+
   for (const dep of sys.deployables) {
     const consumed = consumedEventsOf(dep);
+    const raised = raisedEventNames(dep, ctxByName);
     const hosted = new Set(dep.contextNames);
     const listed = new Set(dep.channelSourceNames ?? []);
+    const listedChannels = new Set(
+      [...listed].map((n) => csByName.get(n)?.channelName).filter((n): n is string => !!n),
+    );
+    const relayed = relayedEvents(sys, dep);
+    const at = { source: `${sys.name}/${dep.name}`, origin: dep.origin };
 
-    // 2. Unrelated listing.
+    // 2. A listed channel the deployable neither reads nor publishes.
     for (const csName of dep.channelSourceNames ?? []) {
       const cs = csByName.get(csName);
       if (!cs) continue;
       const owner = channelOwner.get(cs.channelName);
       if (!owner) continue; // unresolved channel name — AST/linker reports it
-      const produces = hosted.has(owner.ctxName);
-      const consumes = owner.carries.some((e) => consumed.has(e));
-      if (!produces && !consumes) {
-        diags.push({
-          severity: "warning",
-          code: "loom.deployable-channel-unrelated",
-          message: diagMessage("loom.deployable-channel-unrelated", {
-            name: dep.name,
-            csName: cs.name,
-            channelName: cs.channelName,
-            ctxName: owner.ctxName,
-            carries: owner.carries.join(", ") || "none",
-          }),
-          source: `${sys.name}/${dep.name}`,
-          origin: dep.origin,
-        });
-      }
+      // Hosting the channel's context is the publishing side.
+      if (hosted.has(owner.ctxName)) continue;
+      if (owner.carries.some((e) => consumed.has(e) || relayed.has(e))) continue;
+      diags.push({
+        ...at,
+        severity: "error",
+        code: "loom.deployable-channel-unrelated",
+        message: diagMessage("loom.deployable-channel-unrelated", {
+          name: dep.name,
+          csName: cs.name,
+          channelName: cs.channelName,
+          carries: owner.carries.join(", ") || "none",
+        }),
+      });
     }
 
-    // 3. Consumer unwired while the channel is broker-bound elsewhere.
     if (!platformOwnsBackend(dep.platform)) continue; // frontends consume via M-T1.10 realtime
-    for (const [chName, owner] of channelOwner) {
-      if (!owner.carries.some((e) => consumed.has(e))) continue;
-      const csNames = activeBindings.get(chName);
-      if (!csNames) {
-        // Unbound channel: events only travel in-process, so a consumer on a
-        // different deployable than the producer never receives them.
-        if (hosted.has(owner.ctxName)) continue;
-        if (!sys.deployables.some((d) => d.contextNames.includes(owner.ctxName))) continue;
+
+    // 3. A listened event that reaches this deployable on no listed channel.
+    // 4. …or on two of them.
+    for (const event of consumed) {
+      const carriers = carriersOf(event);
+      const mine = carriers.filter((c) => listedChannels.has(c));
+      // A durable channel feeds the listeners, so a backplane listed beside it
+      // only feeds browsers.
+      const hasDurable = mine.some((c) => channelOwner.get(c)?.durable);
+      const feeding = hasDurable ? mine.filter((c) => !channelOwner.get(c)?.backplane) : mine;
+      if (feeding.length > 1) {
         diags.push({
+          ...at,
+          severity: "error",
+          code: "loom.channel-duplicate-carrier",
+          message: diagMessage("loom.channel-duplicate-carrier", {
+            name: dep.name,
+            event,
+            channels: feeding.join("' and '"),
+          }),
+        });
+      }
+      if (mine.length > 0) continue;
+      const bound = carriers.find((c) => activeBindings.has(c));
+      if (bound) {
+        diags.push({
+          ...at,
           severity: "error",
           code: "loom.channel-consumer-unwired",
-          message: diagMessage("loom.channel-consumer-unwired#unbound", {
+          message: diagMessage("loom.channel-consumer-unwired", {
             name: dep.name,
-            chName,
-            carries: owner.carries.filter((e) => consumed.has(e)).join(", "),
-            ctxName: owner.ctxName,
+            chName: bound,
+            carries: event,
+            csNames: activeBindings.get(bound)![0],
           }),
-          source: `${sys.name}/${dep.name}`,
-          origin: dep.origin,
         });
         continue;
       }
-      if (csNames.some((n) => listed.has(n))) continue;
+      // Unbound: the event only travels in-process.
+      const homes = declaredIn.get(event) ?? [];
+      if (homes.some((c) => hosted.has(c))) continue;
+      if (!sys.deployables.some((d) => d.contextNames.some((c) => homes.includes(c)))) continue;
       diags.push({
+        ...at,
         severity: "error",
         code: "loom.channel-consumer-unwired",
-        message: diagMessage("loom.channel-consumer-unwired", {
-          name: dep.name,
-          chName,
-          carries: owner.carries.filter((e) => consumed.has(e)).join(", "),
-          csNames: csNames[0],
-        }),
-        source: `${sys.name}/${dep.name}`,
-        origin: dep.origin,
+        message: carriers[0]
+          ? diagMessage("loom.channel-consumer-unwired#unbound", {
+              name: dep.name,
+              chName: carriers[0],
+              carries: event,
+              ctxName: homes[0],
+            })
+          : diagMessage("loom.channel-consumer-unwired#no-channel", {
+              name: dep.name,
+              event,
+              ctxName: homes[0],
+            }),
       });
     }
+
+    // 5. A raised event on a carrying channel this deployable does not list:
+    // the channel's readers would never see it.
+    for (const event of raised) {
+      for (const chName of carriersOf(event)) {
+        const csNames = activeBindings.get(chName);
+        if (!csNames || listedChannels.has(chName)) continue;
+        diags.push({
+          ...at,
+          severity: "error",
+          code: "loom.channel-producer-unlisted",
+          message: diagMessage("loom.channel-producer-unlisted", {
+            name: dep.name,
+            event,
+            chName,
+            csName: csNames[0],
+          }),
+        });
+      }
+    }
   }
+}
+
+/** The events the browsers of `dep` listen to: those of the uis it serves
+ *  itself or relays to (a frontend that targets it). */
+function relayedEvents(sys: DeclaredSystemIR, dep: DeployableIR): Set<string> {
+  const out = new Set<string>();
+  for (const front of sys.deployables) {
+    if (front !== dep && front.targetName !== dep.name) continue;
+    const uiNames =
+      front.hostedUiNames.length > 0 ? front.hostedUiNames : front.uiName ? [front.uiName] : [];
+    for (const uiName of uiNames)
+      for (const n of sys.uis.find((u) => u.name === uiName)?.notifications ?? [])
+        out.add(n.eventType);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -238,7 +348,10 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
 // (its `loom.channel-consumer-unwired` skips frontends "consume via M-T1.10
 // realtime").
 
-export function validateRelayTargetNotSubscribed(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateRelayTargetNotSubscribed(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const byName = new Map(sys.deployables.map((d) => [d.name, d]));
   // channel name -> owning context (channels are context members; bare names
   // are system-unique per the channelSource resolution rule).
@@ -310,5 +423,38 @@ export function validateBrowserBackplane(sys: SystemIR, diags: LoomDiagnostic[])
         source: `${sys.name}/${ui.name}`,
       });
     }
+    warnSingleReplicaNotices(sys, ui, diags);
+  }
+}
+
+/** A completion notice crosses replicas only over a listed redis broadcast
+ *  `channelSource` (`noticeBackplane`). */
+function warnSingleReplicaNotices(sys: SystemIR, ui: UiIR, diags: LoomDiagnostic[]): void {
+  const listened = [...new Set((ui.readModelListeners ?? []).map((n) => n.source))];
+  if (listened.length === 0) return;
+  const hosted = new Set((ui.readModelListeners ?? []).map((n) => n.contextName));
+  for (const d of sys.deployables) {
+    // A frontend inherits its target's contexts; the backend does the work.
+    if (d.targetName || !d.contextNames.some((c) => hosted.has(c))) continue;
+    const crosses = (d.channelSourceNames ?? []).some((csName) => {
+      const cs = sys.channelSources.find((s) => s.name === csName);
+      const redis = sys.storages.find((s) => s.name === cs?.storageName)?.type === "redis";
+      const channel = sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .flatMap((c) => c.channels)
+        .find((ch) => ch.name === cs?.channelName);
+      return redis && channel?.delivery === "broadcast";
+    });
+    if (crosses) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.ui-event-single-replica",
+      message: diagMessage("loom.ui-event-single-replica#notice", {
+        ui: ui.name,
+        name: listened.join("', '"),
+        deployable: d.name,
+      }),
+      source: `${sys.name}/${ui.name}`,
+    });
   }
 }

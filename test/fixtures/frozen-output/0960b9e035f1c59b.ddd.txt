@@ -2,7 +2,7 @@ system R {
   subdomain S { context C {
     event Debited { acct: Acct id, amount: money }
     event Touched { who: string }
-    aggregate Acct {
+    aggregate Acct is optimisticallyConcurrent {
       name: string
       balance: money
       operation debit(amount: money) {
@@ -11,8 +11,8 @@ system R {
         emit Debited { acct: id, amount: amount }
       }
     }
-    aggregate Transfer { reference: string  source: Acct id  unique (reference) }
-    aggregate Note { text: string }
+    aggregate Transfer is optimisticallyConcurrent { reference: string  source: Acct id  unique (reference) }
+    aggregate Note is optimisticallyConcurrent { text: string }
     aggregate Ledger persistedAs: eventLog {
       who: string
       create open(who: string) { emit Touched { who: who } }
@@ -40,6 +40,10 @@ system R {
         send CreateTransfer { reference: reference, source: src }
       }
     }
+    response AcctResponse { name: string, balance: money, rowVersion: int }
+    response TransferResponse { reference: string, source: Acct id, rowVersion: int }
+    response NoteResponse { text: string, rowVersion: int }
+    response LedgerResponse { who: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Note: document } }

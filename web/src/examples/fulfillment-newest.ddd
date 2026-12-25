@@ -45,7 +45,7 @@ system FulfillmentSystem {
       response OrderSummary { reference: string, status: OrderStatus, totalAmount: decimal }
       error   OrderRejected { reference: string, reason: string }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string check referenceIsTooLong: reference.length <= 40
         status: OrderStatus
         priority: Priority         // the imported root-level enum
@@ -88,7 +88,7 @@ system FulfillmentSystem {
         create(p: Priority) {
           let batch = Order.all(PendingByPriority(p), page: { offset: 0, limit: 50 })
           for o in batch {
-            send EscalateOrderCommand { id: o.id }
+            send EscalateOrder { id: o.id }
           }
         }
       }

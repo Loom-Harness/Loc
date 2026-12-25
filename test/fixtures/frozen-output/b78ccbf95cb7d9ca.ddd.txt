@@ -19,7 +19,7 @@ system Ports {
         side: Side
         invariant label.length > 0
       }
-      aggregate Dock has crud {
+      aggregate Dock is optimisticallyConcurrent, has crud {
         name: string
         berth: Berth
         alt: Berth?

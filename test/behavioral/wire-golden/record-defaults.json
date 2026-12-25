@@ -1,0 +1,275 @@
+{
+  "case": "record-defaults",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/parcels/{id}/repack",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "note": "std",
+          "price": "5.0000",
+          "size": "large",
+          "width": 1
+        },
+        "id": "<volatile:key>",
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "qty": 3,
+            "sku": "sku-1"
+          }
+        ],
+        "name": "p"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/parcels/{id}/summarize",
+      "status": 200,
+      "body": {
+        "copies": 2,
+        "memo": "p",
+        "text": "none",
+        "type": "Label"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/parcels/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "note": "n",
+          "price": "1.0000",
+          "size": "small",
+          "width": 2
+        },
+        "id": "<volatile:key>",
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "qty": 3,
+            "sku": "sku-1"
+          }
+        ],
+        "name": "q"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/parcels",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "box": {
+              "note": "n",
+              "price": "1.0000",
+              "size": "small",
+              "width": 2
+            },
+            "id": "<volatile:key>",
+            "items": [
+              {
+                "id": "<volatile:key>",
+                "qty": 3,
+                "sku": "sku-1"
+              }
+            ],
+            "name": "q"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "DELETE",
+      "path": "/api/parcels/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/blank",
+      "status": 200,
+      "body": {
+        "copies": 2,
+        "memo": null,
+        "text": "none"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/blank",
+      "status": 200,
+      "body": {
+        "copies": 2,
+        "memo": null,
+        "text": "none"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/omitted",
+      "status": 200,
+      "body": "absent"
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/given",
+      "status": 200,
+      "body": "here"
+    },
+    {
+      "seq": 12,
+      "method": "PATCH",
+      "path": "/api/parcels",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/parcels",
+        "instance": "/api/parcels",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/parcels",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/parcels/{id}/summarize",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Parcel {id} not found",
+        "instance": "/api/parcels/{id}/summarize",
+        "params": {
+          "type": "Sales.Parcel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/parcels/{id}/summarize",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Parcel {id} not found",
+        "instance": "/api/parcels/{id}/summarize",
+        "params": {
+          "type": "Sales.Parcel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/parcels/{id}/summarize",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Parcel {id} not found",
+        "instance": "/api/parcels/{id}/summarize",
+        "params": {
+          "type": "Sales.Parcel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/parcels/{id}/repack",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "large is required",
+            "pointer": "/large"
+          }
+        ],
+        "instance": "/api/parcels/{id}/repack",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

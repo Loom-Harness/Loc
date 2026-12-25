@@ -15,7 +15,7 @@ import { MONEY } from "../../util/builtin-type-names.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
 import type { MoneyOp } from "../../util/money-algebra.js";
-import { escapeTsIdent, lowerFirst, upperFirst, workflowFnCamel } from "../../util/naming.js";
+import { escapeTsIdent, lowerFirst, workflowFnCamel } from "../../util/naming.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DURATION_UNIT_MS } from "../../util/temporal.js";
 import {
@@ -41,9 +41,11 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
+import { tsBackingSlot, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
+import { openOnWork, openRepository } from "./open-repository.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -78,6 +80,8 @@ export interface TsRenderContext {
    *  that already holds one — a read through the outer pool would wait on the
    *  transaction's own connection. */
   existsHandle?: string;
+  /** The `work` it reads on instead, in code that is handed one. */
+  existsWork?: string;
   /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
    *  `reading` service operation takes one read-repo parameter per repository
@@ -87,6 +91,10 @@ export interface TsRenderContext {
    *  workflow path wires this — aggregate-op render contexts leave it undefined
    *  (and the validator forbids them calling a non-pure service anyway). */
   readRepoArgs?: (service: string, op: string) => string[];
+  /** The repository method a criterion or retrieval read runs
+   *  (`queryMethodName` over the body's context).  Set wherever a body may
+   *  read a repository. */
+  queryMethod?: (retrieval: string) => string;
   /** Text a `current-user` ref renders as, overriding the default bare
    *  `currentUser` parameter/local.  The persist-time audit-stamp helper (which
    *  has no `currentUser` in scope) passes `requireCurrentUser()` so a declared
@@ -108,6 +116,9 @@ export interface TsRenderContext {
    *  (`src/generator/_symbols/plan.ts`) — a domain-service operation's sibling
    *  calls.  `undefined` keeps the name as written. */
   freeCall?: (name: string) => string | undefined;
+  /** The read-repo handles a bare sibling call takes ahead of its arguments, as
+   *  `readRepoArgs` answers for a call through a service's name. */
+  freeCallPorts?: (name: string) => string[];
   /** Text a `this` field READ renders as, where the receiver holds a stored
    *  column rather than the domain value (a projection fold's read-model row,
    *  whose money and decimal columns are strings). */
@@ -123,6 +134,9 @@ export interface TsRenderContext {
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
   typeName?: (type: string) => string;
+  /** Text a resource client's helper renders as, `resource` absent for a typed
+   *  call of another deployable's api (one client module holds them all). */
+  clientHelper?: (helper: string, resource: string | undefined) => string;
 }
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
@@ -157,7 +171,12 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
     return `(${p}) => { /* block-body lambda — page metamodel territory, not TS-renderable */ }`;
   },
   newPart: renderNew,
-  object: (fields) => `({ ${fields.map((f) => `${f.name}: ${f.value}`).join(", ")} })`,
+  // A field a constructed command leaves out is declared, and stays absent.
+  object: (fields, e) =>
+    `({ ${[
+      ...fields.map((f) => `${f.name}: ${f.value}`),
+      ...(e.absent ?? []).map((f) => `${f.name}: undefined as ${renderTsType(f.type)} | undefined`),
+    ].join(", ")} })`,
   unary: (op, operand, e) =>
     // `money` is a decimal.js `Decimal` here — `-d` coerces through
     // `valueOf()` (a STRING) and types as `number`, so `-price` is both a
@@ -245,11 +264,18 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // domain-expression position consumes one today; emit a TS array literal
   // so unexpected uses still compile.
   list: (elements) => `[${elements.join(", ")}]`,
-  // An in-app `exists`: the gate's handler holds `db` + `events` (the router's
-  // transactional signature), so the quantified aggregate's repository is
-  // constructed in place, as a workflow does.
-  existsRead: (e, args, ctx) =>
-    `((await new ${importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`))}(${ctx.existsHandle ?? "db"}, events).${e.read.find}(${args.join(", ")})) !== null)`,
+  // An in-app `exists` opens the quantified aggregate's repository in place: on the
+  // `work` of a gated function, or on the `db` + `events` a handler holds.
+  existsRead: (e, args, ctx) => {
+    const repository = importRef(
+      tsNamed(repositoryModule(e.aggregate), `${e.aggregate}Repository`),
+    );
+    const opened =
+      ctx.existsWork === undefined
+        ? openRepository(repository, ctx.existsHandle ?? "db", "events")
+        : openOnWork(repository, ctx.existsWork);
+    return `((await ${opened}.${e.read.find}(${args.join(", ")})) !== null)`;
+  },
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {
@@ -339,7 +365,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // getter, which is just the bare name on the runtime instance.
       return fromOutside
         ? (ctx.propExpr?.(e.name) ?? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`)
-        : `this._${e.name}`;
+        : `this.${tsBackingSlot(e.name)}`;
     case "this-vo-prop":
       return `${fromOutside ? ctx.thisName : "this"}.${escapeTargetFieldMember("ts", e.name)}`;
     case "this-derived":
@@ -579,7 +605,8 @@ function renderCall(
       // the response parsed at the boundary.  Awaited inline so it composes in
       // any expression position, exactly like `resource-op`.
       const op = e.remoteApiOp!;
-      return `(await ${op.resourceName}$${op.operationId}(${argList}))`;
+      const helper = `${op.resourceName}$${op.operationId}`;
+      return `(await ${ctx.clientHelper?.(helper, undefined) ?? helper}(${argList}))`;
     }
     case "resource-op": {
       // A verb call on an ambient resource handle.  The
@@ -587,7 +614,8 @@ function renderCall(
       // helper that owns the SDK mapping; the call site is uniform and
       // awaited inline so it composes in any expression position.
       const op = e.resourceOp!;
-      return `(await ${op.resourceName}$${op.verb}(${argList}))`;
+      const helper = `${op.resourceName}$${op.verb}`;
+      return `(await ${ctx.clientHelper?.(helper, op.resourceName) ?? helper}(${argList}))`;
     }
     case "domain-service": {
       // `Pricing.quote(cart, customer)` — generated TS service namespace.  A
@@ -614,14 +642,19 @@ function renderCall(
       // composes in any expression position (`(await …) == null`).  For a
       // `named` read the method is the declared find (`byHolder` / `getById`).
       // A criterion / retrieval read (`find`/`findAll`/`run`) renders against
-      // the synthesized retrieval method (`run<RetrievalName>`), exactly as the
+      // the synthesized retrieval's method (`queryMethodName`), exactly as the
       // workflow `repo-run` does — so the criterion actually filters the query
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
-      const handle = lowerFirst(read.repo);
+      const handle = tsRepoHandle(read.repo);
       if (read.retrievalName) {
-        const call = `${handle}.run${upperFirst(read.retrievalName)}(${argList})`;
+        if (!ctx.queryMethod) {
+          throw new Error(
+            `repository read '${read.retrievalName}' rendered outside a reading body`,
+          );
+        }
+        const call = `${handle}.${ctx.queryMethod(read.retrievalName)}(${argList})`;
         // Parenthesised whole: `??` binds looser than `===`, so a bare
         // `(await …)[0] ?? null === null` would compare `null === null`.
         return read.op === "select-one" ? `((await ${call})[0] ?? null)` : `(await ${call})`;
@@ -647,8 +680,11 @@ function renderCall(
     case "store-action":
     // A `<Store>.<action>()` call (Stage 5) — frontend-only; never reaches a
     // backend domain expression.  Plain-call fall-through keeps the switch total.
-    case "free":
-      return `${ctx.freeCall?.(e.name) ?? e.name}(${argList})`;
+    case "free": {
+      const ports = ctx.freeCallPorts?.(e.name) ?? [];
+      const call = `${ctx.freeCall?.(e.name) ?? e.name}(${[...ports, ...args].join(", ")})`;
+      return ports.length > 0 ? `(await ${call})` : call;
+    }
   }
 }
 
@@ -672,12 +708,32 @@ function renderNew(
   return `${e.partName}._create({ ${inits.join(", ")} })`;
 }
 
+/** A read of an optional field of a `command` record: `undefined` when the
+ *  caller or the construction left it out. */
+function maybeAbsent(e: ExprIR): boolean {
+  return (
+    e.kind === "member" &&
+    e.receiverType.kind === "entity" &&
+    e.receiverType.declKind === "command" &&
+    e.memberType.kind === "optional"
+  );
+}
+
 function renderBinary(
   left: string,
   right: string,
   e: Extract<ExprIR, { kind: "binary" }>,
   ctx: TsRenderContext,
 ): string {
+  if (e.op === "==" || e.op === "!=") {
+    // An optional field of a command may be absent, which reads as `null`.  The
+    // loose test covers both and still narrows; a comparison takes the `null`.
+    const loose = e.op === "==" ? "==" : "!=";
+    if (isNullLiteral(e.right) && maybeAbsent(e.left)) return `${left} ${loose} null`;
+    if (isNullLiteral(e.left) && maybeAbsent(e.right)) return `${right} ${loose} null`;
+    if (maybeAbsent(e.left)) left = `(${left} ?? null)`;
+    if (maybeAbsent(e.right)) right = `(${right} ?? null)`;
+  }
   const money = moneyOpPlan(e);
   if (money) return renderMoneyOp(left, right, money, ctx);
   // Which numeric operation this is was decided once (`numericOpPlan`); this
@@ -790,7 +846,7 @@ function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderCo
     case "divide": {
       const [m, s] = op.moneyLeft ? [left, right] : [right, left];
       const method = op.kind === "scale" ? "times" : "div";
-      return `((__m: ${M}): ${M} => new ${M}(__m.amount.${method}(${s}), __m.currency))(${m})`;
+      return `((__money: ${M}): ${M} => new ${M}(__money.amount.${method}(${s}), __money.currency))(${m})`;
     }
     case "eq":
     case "ne":
@@ -1096,24 +1152,32 @@ const TS_TYPE_TARGET: LiveTypeTarget = {
   // variants (entity / value object) intersect their domain type, scalars
   // wrap a `value`, and `none` is the bare unit.  The wire DTO emitters
   // (Hono routes / React api) produce the matching `z.discriminatedUnion`.
-  union: (t) => `(${t.variants.map(renderUnionVariantTs).join(" | ")})`,
+  union: (t) => renderUnionTs(t),
   none: () => `{ type: "none" }`,
 };
 
-export function renderTsType(t: TypeIR): string {
-  return renderTypeWith(t, TS_TYPE_TARGET);
+/** Writes a value object's, enum's or entity's name in a type position. */
+export type TsNamedType = NonNullable<LiveTypeTarget["named"]>;
+
+export function renderTsType(t: TypeIR, named?: TsNamedType): string {
+  if (!named) return renderTypeWith(t, TS_TYPE_TARGET);
+  return renderTypeWith(t, { ...TS_TYPE_TARGET, named, union: (u) => renderUnionTs(u, named) });
+}
+
+function renderUnionTs(t: Extract<TypeIR, { kind: "union" }>, named?: TsNamedType): string {
+  return `(${t.variants.map((v) => renderUnionVariantTs(v, named)).join(" | ")})`;
 }
 
 /** One TS member of a tagged union: `{ type: "Tag" } & Domain` for a record-ish
  *  variant, `{ type: "Tag"; value: T }` for a scalar, `{ type: "none" }` for
  *  the unit.  Mirrors the `unionMembers` wire shape on the domain side. */
-function renderUnionVariantTs(v: TypeIR): string {
+function renderUnionVariantTs(v: TypeIR, named?: TsNamedType): string {
   const tag = variantTag(v);
   if (v.kind === "none") return `{ type: "none" }`;
   if (v.kind === "entity" || v.kind === "valueobject") {
-    return `({ type: "${tag}" } & ${renderTsType(v)})`;
+    return `({ type: "${tag}" } & ${renderTsType(v, named)})`;
   }
-  return `{ type: "${tag}"; value: ${renderTsType(v)} }`;
+  return `{ type: "${tag}"; value: ${renderTsType(v, named)} }`;
 }
 
 // `asRegexLiteral` moved to `../_expr/regex-literal.ts` (imported above) so the

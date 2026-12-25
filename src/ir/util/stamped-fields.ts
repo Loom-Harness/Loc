@@ -5,7 +5,7 @@ export type StampPersist = "insert" | "update";
 
 /** The stamp events one persist applies — THE decision every backend reads.
  *  An INSERT applies `stamp onCreate` only; an UPDATE applies `stamp onUpdate`
- *  only.  A stamp meant for both is written as two blocks (`auditable`'s
+ *  only.  A stamp meant for both is written as two blocks (`timestamped` / `attributed`'s
  *  `updatedAt` is assigned in `onCreate` and again in `onUpdate`). */
 export function stampEventsFor(persist: StampPersist): readonly ContextStampIR["event"][] {
   return persist === "insert" ? ["create"] : ["update"];

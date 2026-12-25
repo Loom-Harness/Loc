@@ -18,7 +18,7 @@ system O {
   subdomain S {
     context C has handlers {
       error Nope { why: string }
-      aggregate Req is versioned, has crud { note: string  operation touch(n: string) { note := n } }
+      aggregate Req is optimisticallyConcurrent, has crud { note: string  operation touch(n: string) { note := n } }
       commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Req.get(rid)  a.touch(n)  return a }
     }
   }
@@ -47,11 +47,11 @@ function tsSave(repo: string): string {
 /** Assert the TS save records the counter on each branch and applies it after
  *  the write (the apply line comes after the update branch's bump). */
 function expectTsAdvances(save: string): void {
-  expect(save).toContain("let savedVersion = aggregate.rowVersion;");
+  expect(save).toContain("let savedVersion = req.rowVersion;");
   expect(save).toContain("savedVersion = 1;");
   expect(save).toContain("savedVersion = expected + 1;");
-  expect(save).toContain("aggregate._applyVersion(savedVersion);");
-  expect(save.indexOf("aggregate._applyVersion(savedVersion);")).toBeGreaterThan(
+  expect(save).toContain("req._applyVersion(savedVersion);");
+  expect(save.indexOf("req._applyVersion(savedVersion);")).toBeGreaterThan(
     save.indexOf("savedVersion = expected + 1;"),
   );
 }
@@ -85,8 +85,8 @@ describe("python: save() advances the instance's version", () => {
     it(label, async () => {
       const repo = await fileOf("python", shape, "app/db/repositories/req_repository.py");
       expect(repo).toContain(".returning(ReqRow.row_version)");
-      expect(repo).toContain("_saved_version = _guarded.scalar_one_or_none()");
-      expect(repo).toContain("aggregate._row_version = _saved_version");
+      expect(repo).toContain("saved_version = guarded.scalar_one_or_none()");
+      expect(repo).toContain("req._row_version = saved_version");
     });
   }
 });

@@ -6,7 +6,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `
 system Sys {
   subdomain Sales {
-    context Sales { aggregate Order { name: string } }
+    context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } }
   }
   storage pg    { type: postgres }
   storage files { type: s3,    config: { bucket: "app-files" } }
@@ -47,7 +47,7 @@ describe("storage sidecars in docker-compose", () => {
   it("emits no sidecars for a postgres-only model (byte-identical path)", async () => {
     const postgresOnly = `
 system Sys {
-  subdomain Sales { context Sales { aggregate Order { name: string } } }
+  subdomain Sales { context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable api { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none

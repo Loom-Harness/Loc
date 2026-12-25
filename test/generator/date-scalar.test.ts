@@ -52,7 +52,7 @@ describe("date scalar — parse", () => {
 
   it("`time` is declined with its reason, not offered as a near miss", async () => {
     const r = await parseString(`
-      system S { subdomain D { context C { aggregate A { opensAt: time } } } }
+      system S { subdomain D { context C { aggregate A is optimisticallyConcurrent { opensAt: time } } } }
     `);
     const msg = r.errors.join("\n");
     expect(msg).toContain("Loom has no time-of-day type");

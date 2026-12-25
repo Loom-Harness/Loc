@@ -128,7 +128,7 @@ type ParamValue<T extends ParamType> = T extends { kind: "string" }
  * the factories use to tag synthesised nodes for diagnostics.
  * `invokeMacro` lets a context-level macro programmatically run an
  * aggregate-level macro against a child aggregate — the outside-in
- * composition pattern used by `softDeleteByDefault` to fan
+ * composition pattern the context `softDelete` uses to fan
  * `softDeletable` across every aggregate in a context.  Returned
  * AST nodes are tagged with the passed target so the expander
  * splices them into that target's `members[]` rather than the
@@ -168,18 +168,31 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
 
 /** Workspace facts available to `expand` through `ExpandContext.facts`. */
 export interface MacroFacts {
-  /** The `tenancy using <Registry>` aggregate's written name. */
+  /** The registry of the tenancy the macro's host belongs to
+   *  (`tenancy using <Registry>`), by its written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
   /** The names of the `user { … }` block's fields. */
   userFields?: ReadonlySet<string>;
+  /** The names of the `roles { }` catalogue, in declaration order. */
+  roles?: readonly string[];
   /** The aggregate the tenancy block's `partnership using` entry binds: its
-   *  rows link orgs. */
+   *  rows link tenants. */
   partnership?: string;
   /** The membership aggregate (the membership macro's host): one person's membership of
-   *  one org, with its `<H>Status` status enum. */
+   *  one tenant, with its `<H>Status` status enum. */
   membership?: string;
+  /** Whether live targets alone host and read the context of this name
+   *  (`servedByLiveTargets`), so its scaffolded reads take the live shape. */
+  servedLive?: (context: string) => boolean;
+  /** The membership aggregate of every tenancy the project declares, for a
+   *  macro whose host is no context's (`routes` on an api). */
+  memberships?: ReadonlySet<string>;
+  /** The registry of every tenancy the project declares, for such a macro. */
+  registries?: ReadonlySet<string>;
+  /** The project's api declarations, in declaration order. */
+  apis?: readonly Api[];
 }
 
 /** A macro registered with the compiler.  Stdlib ships these
@@ -194,7 +207,7 @@ export interface MacroDefinition<
   /** Host kind this macro attaches to. */
   target: T;
   /** Typed parameter declaration.  May be omitted for zero-arg
-   * macros like `auditable()`. */
+   * macros like `timestamped`. */
   params?: P;
   /** Optional human description, surfaced in hover/completion. */
   description?: string;
@@ -210,10 +223,10 @@ export interface MacroDefinition<
   late?: boolean;
   /** The host keeps a capability tag (the annotation lowering's
    * `collectCapabilities` reads), as a prelude capability would record it:
-   * `true` tags the macro's own name, a string names the tag (`has sharing`
-   * makes its host `shareable`).  Without it the tag that downstream gates
-   * key on is lost. */
-  marker?: boolean | string;
+   * the macro's own name.  Without it the tag that downstream gates key on is
+   * lost.  A macro whose capability has another name applies it instead
+   * (`applyCapability`), as `has sharing` writes `is shareable`. */
+  marker?: boolean;
   /** The expansion function.  Returns the list of members to
    * splice into the host, plus any siblings marked with `ctx.sibling`.
    * Members MUST be constructed via the factories so they carry origin

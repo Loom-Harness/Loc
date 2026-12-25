@@ -41,7 +41,7 @@ ${channel}
         emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        send MarkTrackedShipmentCommand { id: s.shipment }
+        send MarkTrackedShipment { id: s.shipment }
       }
     }
   }
@@ -131,14 +131,14 @@ system TenantShop {
   subdomain Core {
     tenancy using Organization
     context Fulfillment has handlers {
-      aggregate Order is tenantOwned has crud { status: string }
-      aggregate Plan has crud { title: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud { status: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { title: string }
       event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       event PlanPublished { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }

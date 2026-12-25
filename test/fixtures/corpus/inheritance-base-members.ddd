@@ -1,0 +1,71 @@
+// What a concrete aggregate holds of its abstract bases beside their fields:
+// their rules (`invariant`, field `check`), their getters and their functions,
+// through more than one level.  `Driver` declares a rule named like one of
+// `Person`'s; both hold, since a rule is keyed by the aggregate declaring it.
+system InheritanceBaseMembers {
+  subdomain Fleet {
+    context Staff has handlers {
+      abstract aggregate Party is optimisticallyConcurrent {
+        code: string check codeIsShort: code.length < 9
+        invariant codeIsNotEmpty: code.length > 0
+      }
+      abstract aggregate Person extends Party is optimisticallyConcurrent {
+        name: string
+        invariant longEnough: name.length > 3
+        derived display: string = named()
+        function named(): string = name + " (" + code + ")"
+        function loud(): string = named() + "!"
+      }
+      aggregate Driver extends Person is optimisticallyConcurrent, has crud {
+        license: string
+        invariant longEnough: license.length > 1
+        derived tag: string = loud()
+        operation shout(): string { return loud() }
+      }
+      queryHandler Hear(driver: Driver id): string {
+        let d = Driver.get(driver)
+        return d.loud()
+      }
+    }
+  }
+  api FleetApi has routes(of: Fleet) {
+    route GET "/hear/{driver}" -> Staff.Hear
+  }
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Staff]
+    dataSources: [staffState]
+    serves: FleetApi
+    port: 4000
+  }
+
+  test e2e "a concrete keeps its bases' rules, getters and functions" against d {
+    let a = FleetApi.createDriver(code: "D1", name: "Dana", license: "B2")
+    let read = FleetApi.getDriverById(id: a.id)
+    expect(read.display).toBe("Dana (D1)")
+    expect(read.tag).toBe("Dana (D1)!")
+    expect(FleetApi.hear(driver: a.id)).toBe("Dana (D1)!")
+    expect(FleetApi.shoutDriver(id: a.id)).toBe("Dana (D1)!")
+    expect(FleetApi.listParties().total).toBe(1)
+    expect(FleetApi.getPartyById(id: a.id).code).toBe("D1")
+
+    // One refusal per rule: the direct base's, the root's, its field check, and
+    // the concrete's own of the same name.
+    expect(FleetApi.createDriver(code: "D2", name: "Al", license: "B2")).toThrow(422)
+    expect(FleetApi.createDriver(code: "", name: "Dana", license: "B2")).toThrow(422)
+    expect(FleetApi.createDriver(code: "123456789", name: "Dana", license: "B2")).toThrow(422)
+    expect(FleetApi.createDriver(code: "D3", name: "Dana", license: "B")).toThrow(422)
+    expect(FleetApi.updateDriver(id: a.id, code: "D1", name: "Al", license: "B2")).toThrow(422)
+    expect(FleetApi.listDrivers().total).toBe(1)
+    FleetApi.destroyDriver(id: a.id)
+    expect(FleetApi.listDrivers().total).toBe(0)
+  }
+}
+
+language Domain {
+  term Driver { plural: Drivers }
+  term Party { plural: Parties }
+  term Person { plural: People }
+}

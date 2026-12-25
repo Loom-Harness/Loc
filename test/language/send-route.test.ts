@@ -16,7 +16,7 @@ const SRC = `
 system S {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Order.get(cmd.id) }
     }

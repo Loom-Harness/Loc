@@ -1,0 +1,133 @@
+// Several `join`s in one query-time projection.
+//
+// `buyer` and `seller` load the same aggregate under two aliases, so each needs
+// its own rows: one map shared by both would answer the buyer twice.  `r` joins
+// on a field of the seller's row, not of the source row, so its key exists only
+// once the seller is loaded.
+//
+// Both optional keys are absent on some rows.  An absent seller has no region
+// either, and the source row stays in the answer with those fields null.
+system ProjectionJoinChainSys {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Region has crud {
+        title: string
+      }
+
+      aggregate Person has crud {
+        name: string
+        region: Region id?
+      }
+
+      aggregate Order has crud {
+        code: string
+        buyer: Person id
+        seller: Person id?
+      }
+
+      projection OrderCard {
+        code: string
+        buyerName: string
+        sellerName: string?
+        sellerRegion: string?
+        from Order as o
+        join Person as b on o.buyer
+        join Person as s on o.seller
+        join Region as r on s.region
+        select code = o.code,
+               buyerName = b.name,
+               sellerName = s.name,
+               sellerRegion = r.title
+      }
+    }
+  }
+
+  api OrdersApi has routes(of: Sales)
+
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: OrdersApi
+    port: 4000
+  }
+
+  test e2e "each join answers its own row, and a chained join follows the row before it" against d {
+    let north = OrdersApi.createRegion(title: "North")
+    let south = OrdersApi.createRegion(title: "South")
+    let ada = OrdersApi.createPerson(name: "Ada", region: north.id)
+    let ben = OrdersApi.createPerson(name: "Ben", region: south.id)
+    let cy = OrdersApi.createPerson(name: "Cy")
+    let o1 = OrdersApi.createOrder(code: "O-1", buyer: ada.id, seller: ben.id)
+    let o2 = OrdersApi.createOrder(code: "O-2", buyer: ben.id, seller: ada.id)
+    let o3 = OrdersApi.createOrder(code: "O-3", buyer: ada.id, seller: cy.id)
+    let o4 = OrdersApi.createOrder(code: "O-4", buyer: cy.id)
+
+    let rows = OrdersApi.listOrderCard()
+    expect(rows.items.count()).toBe(4)
+
+    // The two sides differ, and the region is the seller's, not the buyer's.
+    let first = rows.items.where(r => r.code == "O-1").first()
+    expect(first.buyerName).toBe("Ada")
+    expect(first.sellerName).toBe("Ben")
+    expect(first.sellerRegion).toBe("South")
+    let second = rows.items.where(r => r.code == "O-2").first()
+    expect(second.buyerName).toBe("Ben")
+    expect(second.sellerName).toBe("Ada")
+    expect(second.sellerRegion).toBe("North")
+
+    // The seller is there and has no region.
+    let third = rows.items.where(r => r.code == "O-3").first()
+    expect(third.sellerName).toBe("Cy")
+    expect(third.sellerRegion).toBe(null)
+
+    // No seller, so nothing to follow to a region either.
+    let fourth = rows.items.where(r => r.code == "O-4").first()
+    expect(fourth.buyerName).toBe("Cy")
+    expect(fourth.sellerName).toBe(null)
+    expect(fourth.sellerRegion).toBe(null)
+
+    // The chained join follows the seller's current region.
+    OrdersApi.updatePerson(id: ben.id, name: "Ben", region: north.id)
+    let moved = OrdersApi.listOrderCard().items.where(r => r.code == "O-1").first()
+    expect(moved.sellerRegion).toBe("North")
+
+    // An order that gains a seller gains both joins behind it.  It is the last
+    // row, so the update leaves the order of an unordered read alone.
+    OrdersApi.updateOrder(id: o4.id, code: "O-4", buyer: cy.id, seller: ben.id)
+    let sold = OrdersApi.listOrderCard().items.where(r => r.code == "O-4").first()
+    expect(sold.buyerName).toBe("Cy")
+    expect(sold.sellerName).toBe("Ben")
+    expect(sold.sellerRegion).toBe("North")
+
+    // The region's own row is read, not a copy taken with the join.
+    OrdersApi.updateRegion(id: north.id, title: "Far North")
+    let renamed = OrdersApi.listOrderCard().items.where(r => r.code == "O-2").first()
+    expect(renamed.sellerRegion).toBe("Far North")
+
+    // The aggregates' own routes beside the read model.
+    expect(OrdersApi.getOrderById(id: o2.id).code).toBe("O-2")
+    expect(OrdersApi.getPersonById(id: ada.id).name).toBe("Ada")
+    expect(OrdersApi.getRegionById(id: south.id).title).toBe("South")
+    expect(OrdersApi.listOrders().total).toBe(4)
+    expect(OrdersApi.listPersons().total).toBe(3)
+    expect(OrdersApi.listRegions().total).toBe(2)
+    OrdersApi.destroyOrder(id: o1.id)
+    OrdersApi.destroyOrder(id: o2.id)
+    OrdersApi.destroyOrder(id: o3.id)
+    OrdersApi.destroyOrder(id: o4.id)
+    OrdersApi.destroyPerson(id: ada.id)
+    OrdersApi.destroyRegion(id: south.id)
+    let left = OrdersApi.listOrderCard()
+    expect(left.items.count()).toBe(0)
+  }
+}
+
+language Domain {
+  term Region { plural: Regions }
+  term Person { plural: Persons }
+  term Order { plural: Orders }
+  term OrderCard { plural: OrderCards }
+}

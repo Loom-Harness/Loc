@@ -6,8 +6,10 @@ scripts/**
 **/*.ts
 .gitignore
 .npmignore
-node_modules/**
 tsconfig.json
 **/.eslintrc.json
 **/.editorconfig
 *.vsix
+# The toolchain under server/ reads TypeScript templates at run time.
+!server/**/*.ts
+server/node_modules/**/*.ts

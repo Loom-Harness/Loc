@@ -1,6 +1,3 @@
 {
-  "web/src/examples/erp/procurement.ddd :: nobody-knows": 11,
-  "web/src/examples/erp/procurement.ddd :: unknown{no-rule}": 3,
-  "web/src/examples/erp/procurement.ddd :: unknown{unresolved-name}": 3,
-  "web/src/examples/erp/procurement.ddd :: unknown{unresolved-type}": 6
+  "web/src/examples/erp/procurement.ddd :: unknown{no-rule}": 3
 }

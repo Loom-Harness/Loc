@@ -149,10 +149,12 @@ describe("i18n: no word-inserting frames", () => {
             .map((f) => readFileSync(join(dir, f), "utf8"))
             .join("\n");
         for (const [base, [file, token]] of Object.entries(tokens)) {
-          expect(
-            (manifest.sentenceChrome ?? []).includes(base),
-            `${family}/${version} ${base}`,
-          ).toBe(templatesOf(file).includes(token));
+          const declared = manifest.sentenceChrome ?? [];
+          // `operationDone` is the one-word form of the op dialog's sentence.
+          const has =
+            declared.includes(base) ||
+            (base === "operationSucceeded" && declared.includes("operationDone"));
+          expect(has, `${family}/${version} ${base}`).toBe(templatesOf(file).includes(token));
         }
       }
     }

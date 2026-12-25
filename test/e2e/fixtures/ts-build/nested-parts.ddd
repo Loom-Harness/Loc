@@ -3,7 +3,7 @@
 system NodeNest {
   subdomain Logistics {
     context Logistics has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains shipments: Shipment[]
 

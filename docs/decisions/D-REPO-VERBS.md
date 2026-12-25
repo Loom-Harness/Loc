@@ -1,5 +1,7 @@
 # D-REPO-VERBS — the repository verbs are `get` / `find` / `getBy` / `findBy` / `all` / `remove`
 
+**Reference:** [ch 10 § The repository verbs](../language-reference/10-repositories-and-queries.md#the-repository-verbs)
+
 **Status:** APPLIED (#3953, hard cutover per the #3608 ruling; slice 5 of
 #3949).
 

@@ -2,7 +2,7 @@
 system LocalsSys {
   subdomain Sales {
     context Orders has handlers, getHandler(of: Uni) {
-      aggregate Ticket has crud { label: string  qty: int }
+      aggregate Ticket is optimisticallyConcurrent, has crud { label: string  qty: int }
       criterion ByRows(rows: string, r: string, x: string, result: string) of Ticket = label == rows && label == r && label == x && label == result
       criterion Uni(result: string, problem: string) of Ticket = label == result && label == problem
       criterion PagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int) of Ticket = qty == offset && qty == total && label == items && label == sortColumn && qty == totalPages
@@ -11,7 +11,7 @@ system LocalsSys {
         return r
       }
       retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where label == p && label == x }
-      aggregate Calm has crud { label: string }
+      aggregate Calm is optimisticallyConcurrent, has crud { label: string }
       criterion CalmByLabel(v: string) of Calm = label == v
       retrieval RetCalm(v: string) of Calm { where label == v }
       // The single-row reads: each widened read derives its own repository

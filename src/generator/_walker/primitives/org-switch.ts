@@ -1,7 +1,7 @@
 // OrgSwitch { mine:, others: } — the tenant switcher.
 //
 // The operands name the two routes the switcher reads
-// (`src/ir/plan/org-switch.ts`); the markup is the target's generated switcher
+// (`src/ir/plan/tenant-switch.ts`); the markup is the target's generated switcher
 // component.  The seam is on the live half of the walker contract: a frozen
 // target refuses the primitive at validation.
 

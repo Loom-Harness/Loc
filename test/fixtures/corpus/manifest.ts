@@ -208,10 +208,9 @@ export interface CorpusFeature {
    * The fixture's entries in the api-caller census
    * (`test/ir/api-caller-census.test.ts`), kept beside the fixture so two
    * changes pinning different fixtures never edit one shared map:
-   * `uncalled` maps a derived operationId with no `test e2e` caller to its
-   * reason class (a key of `R` in `api-caller-census-pins.ts`); `unattributed`
-   * lists the `api.*` calls that map to no derived operation (a workflow run,
-   * a projection read); `e2eLess` says why the fixture has no `test e2e` block.
+   * `uncalled` maps a route (`route:<METHOD> <path>`) with no `test e2e`
+   * caller to its reason class (a key of `R` in `api-caller-census-pins.ts`);
+   * `e2eLess` says why the fixture has no `test e2e` block.
    */
   readonly apiCaller?: CorpusApiCaller;
   /**
@@ -276,7 +275,6 @@ export const INHERITED_BLOCKS = ["apiCaller", "authzGate", "typing", "behavioura
 
 export interface CorpusApiCaller {
   readonly uncalled?: Readonly<Record<string, string>>;
-  readonly unattributed?: readonly string[];
   readonly e2eLess?: string;
 }
 
@@ -313,7 +311,7 @@ const SIDECAR_KEYS = new Set([
   "authzLadder",
   "multiBackend",
 ]);
-const API_CALLER_KEYS = new Set(["//", "uncalled", "unattributed", "e2eLess"]);
+const API_CALLER_KEYS = new Set(["//", "uncalled", "e2eLess"]);
 
 const isStringList = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -335,8 +333,6 @@ function apiCallerErrors(where: string, v: unknown): string[] {
       !Object.values(u).every((r) => typeof r === "string"))
   )
     errors.push(`${where}: \`apiCaller.uncalled\` must map operationIds to reason-class names`);
-  if (o.unattributed !== undefined && !isStringList(o.unattributed))
-    errors.push(`${where}: \`apiCaller.unattributed\` must be a list of strings`);
   if (o.e2eLess !== undefined && typeof o.e2eLess !== "string")
     errors.push(`${where}: \`apiCaller.e2eLess\` must be a string`);
   return errors;

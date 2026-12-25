@@ -20,7 +20,7 @@ const model = (
 ): string => `
 system Bank {
   subdomain Money {
-    context Ledger {
+    context Ledger has handlers {
       enum Channel { online, desk }
       valueObject Note { text: string }
       ${opts.extra ?? ""}
@@ -60,6 +60,14 @@ const refusal = async (next: string): Promise<string> => {
 };
 
 describe("the stored-event gate", () => {
+  it("a change accepted with the flag stays accepted by the entries after it", async () => {
+    const till = V1.replace("amount: int", "amount: int, till: string");
+    const accepted = await record(await v1Chain(), model(till), "till", true);
+    const later = model(till, { extra: "aggregate Branch has crud { city: string }" });
+    const chain = await record(accepted, later, "branch").catch((e: Error) => e.message);
+    expect(chain).toMatchObject({ entries: { length: accepted.entries.length + 1 } });
+  });
+
   it.each([
     [
       "a removed field",

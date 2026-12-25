@@ -31,7 +31,7 @@ import { parseDdd } from "../../web/src/builder/parse.js";
 
 const OK_SRC = `system S {
   context C {
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       total: int
     }
   }

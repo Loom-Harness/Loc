@@ -1,0 +1,5 @@
+cross-tenant-write.ddd d/desk-api/job.routes.ts repository desk/job.repository
+cross-tenant-write.ddd d/desk-api/org.routes.ts repository directory/org.repository
+cross-tenant-write.ddd d/desk-api/routes.ts host-schema host/schema
+cross-tenant-write.ddd d/desk-api/routes.ts repository desk/job.repository
+cross-tenant-write.ddd d/desk-api/routes.ts repository directory/org.repository

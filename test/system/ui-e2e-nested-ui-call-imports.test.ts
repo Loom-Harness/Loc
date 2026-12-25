@@ -4,14 +4,16 @@
 // used a page-object class it never imported.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
-const src = (body: string): string => `
+const src = (body: string): string =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
       }
@@ -21,15 +23,14 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
   test e2e "nested ui call" against web {
 ${body}
   }
 }
-`;
+`);
 
 async function specText(body: string): Promise<string> {
   const files = await generateSystemFiles(withPlurals(src(body)));

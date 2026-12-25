@@ -39,8 +39,8 @@ const SRC = `
 system Fulfil {
   subdomain F {
     context F has handlers, getHandler(of: ShipmentsByOrder) {
-      aggregate Order has crud { code: string }
-      aggregate Shipment has crud {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Order id
         status: string
       }

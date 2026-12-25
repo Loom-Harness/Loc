@@ -23,7 +23,7 @@ const SRC = `
 system MC {
   subdomain S {
     context Alpha has handlers {
-      aggregate Widget { name: string  operation rename(n: string) { name := n } }
+      aggregate Widget is optimisticallyConcurrent { name: string  operation rename(n: string) { name := n } }
     }
     context Beta has handlers {
       aggregate Job persistedAs: eventLog {

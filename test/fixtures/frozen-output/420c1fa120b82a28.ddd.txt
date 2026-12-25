@@ -3,13 +3,13 @@ system Shop {
     subdomain Sales {
         context Orders has handlers {
             enum OrderStatus { Draft, Confirmed, Cancelled }
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
                 name: string
                 email: string
                 invariant name.length > 0
                 derived display: string = name
             }
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
                 status: OrderStatus
                 placedAt: datetime
@@ -37,7 +37,6 @@ system Shop {
     resource ordersState { for: Orders, kind: state, use: primarySql }
     ui WebApp has scaffold(subdomains: [Sales]) {
         framework: svelte
-        api Sales: SalesApi
         page Welcome {
             route: "/welcome"
             title: "Welcome"
@@ -60,7 +59,7 @@ system Shop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp
         port: 3002
     }
 }

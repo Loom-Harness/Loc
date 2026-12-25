@@ -87,10 +87,10 @@ export function contractRecords(
 /** The command (write) or query (read) request record for one handler target,
  * named by `targetRecordName`.  Every kind but `create` addresses one existing
  * aggregate and carries its `id` first, which the route's `{id}` binds:
- *   - create   → `command Create<Agg>Command`  { the create-input fields }
- *   - operation→ `command <Op><Agg>Command`     { id, the op's params }
- *   - destroy  → `command Destroy<Agg>Command`  { id }
- *   - getById  → `query   Get<Agg>ByIdQuery`    { id } */
+ *   - create   → `command Create<Agg>`  { the create-input fields }
+ *   - operation→ `command <Op><Agg>`     { id, the op's params }
+ *   - destroy  → `command Destroy<Agg>`  { id }
+ *   - getById  → `query   Get<Agg>ById`    { id } */
 function contractForTarget(t: RequestTarget): ContractRecord {
   const name = targetRecordName(t);
   const id = targetCarriesId(t) ? [idField(t.agg.name)] : [];

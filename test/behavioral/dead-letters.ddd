@@ -10,7 +10,7 @@ system DeadLetterSys {
     tenancy using Organization
     permissions { shop, opsRead, opsRetry }
     context Orders has handlers {
-      aggregate Gate is tenantOwned has crud {
+      aggregate Gate is tenantOwned, optimisticallyConcurrent has crud {
         open: bool
         passed: int immutable
         operation pass() {
@@ -18,7 +18,7 @@ system DeadLetterSys {
           passed := passed + 1
         }
       }
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         gate: Gate id
         operation place() {
           emit OrderPlaced { order: id, gate: gate, note: "confidential" }
@@ -33,7 +33,7 @@ system DeadLetterSys {
       workflow Fulfil {
         orderId: Order id
         create(e: OrderPlaced) by e.order {
-          send PassGateCommand { id: e.gate }
+          send PassGate { id: e.gate }
         }
       }
       policy {
@@ -43,13 +43,23 @@ system DeadLetterSys {
         read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)
         write DeadLetter requires currentUser.permissions.contains(permissions.opsRetry)
       }
+      criterion DeadLetterBy(type: string?, destination: string?) of DeadLetter =
+        (type == null || this.type == type) && (destination == null || this.destination == destination)
+      command RetryDeadLettersCommand { type: string?  destination: string? }
+      response Retried { retried: int  more: bool }
+      commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
+        precondition cmd.type != null || cmd.destination != null
+        let letters = DeadLetter.all(DeadLetterBy(cmd.type, cmd.destination), page: { limit: 500 })
+        for letter in letters { letter.retry() }
+        return Retried { retried: letters.count, more: letters.count == 500 }
+      }
       queryHandler StuckDeliveries(): DeadLetter paged {
         let r = DeadLetter.all()
         return r
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy {
         read Organization requires currentUser.permissions.contains(permissions.shop)
         write Organization requires currentUser.permissions.contains(permissions.shop)
@@ -58,6 +68,7 @@ system DeadLetterSys {
   }
   api OpsApi has routes(of: Ops) {
     route GET "/ops/stuck" -> Orders.StuckDeliveries
+    route POST "/dead_letters/retry" send Orders.RetryDeadLettersCommand { type: query "type", destination: query "destination" }
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

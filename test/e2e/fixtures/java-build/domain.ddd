@@ -8,7 +8,7 @@ system Shop {
         invariant zip.length > 0
       }
       event OrderConfirmed { order: Order id, at: datetime }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: Status
         shipTo: Address

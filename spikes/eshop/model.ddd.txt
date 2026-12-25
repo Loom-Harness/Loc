@@ -51,16 +51,16 @@ system EShop {
   subdomain Products {
     context Catalog has handlers {
       policy CatalogAdmin(): bool = currentUser.role == admin
-      aggregate CatalogBrand has crud(requires: CatalogAdmin) {
+      aggregate CatalogBrand is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
         brand: string check brandIsRequired: brand.trim().length > 0
         derived display: string = brand
       }
-      aggregate CatalogType has crud(requires: CatalogAdmin) {
+      aggregate CatalogType is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
         type: string check typeIsRequired: type.trim().length > 0
         derived display: string = type
       }
 
-      aggregate CatalogItem is auditable, versioned {
+      aggregate CatalogItem is timestamped, attributed, optimisticallyConcurrent {
         name: string check nameIsRequired: name.trim().length > 0
         description: string?
         price: money check priceNotNegative: price >= 0
@@ -186,14 +186,14 @@ system EShop {
       }
       published valueobject OrderStockItem { productId: Catalog.CatalogItem id, units: int }
 
-      aggregate Buyer {
+      aggregate Buyer is optimisticallyConcurrent {
         identityGuid: string immutable check identityRequired: identityGuid.trim().length > 0
         name: string check nameRequired: name.trim().length > 0
         unique (identityGuid)
         contains paymentMethods: PaymentMethod[]
         entity PaymentMethod {
           alias: string
-          paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
+          paymentToken: string sensitive(cred) of this check tokenRequired: paymentToken.trim().length > 0
         }
         create(identityGuid: string, name: string) requires currentUser.isSystem { }
 
@@ -209,7 +209,7 @@ system EShop {
         }
       }
 
-      aggregate Order is auditable, versioned {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent {
         orderDate: datetime immutable
         address: Address immutable
         buyerIdentity: string immutable
@@ -288,7 +288,7 @@ system EShop {
       }
 
       // x-requestid dedupe for order creation (IRequestManager).
-      aggregate ClientRequest {
+      aggregate ClientRequest is optimisticallyConcurrent {
         requestId: string
         name: string
         time: datetime
@@ -410,7 +410,7 @@ system EShop {
 
     // The basket: one row per signed-in user, cleared when an order starts.
     context Basket has handlers {
-      aggregate CustomerBasket is versioned {
+      aggregate CustomerBasket is optimisticallyConcurrent {
         buyerId: string immutable
         unique (buyerId)
         contains items: BasketItem[]
@@ -455,11 +455,11 @@ system EShop {
     sensitivity { cred }
     context Webhooks has handlers {
       enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
-      aggregate WebhookSubscription {
+      aggregate WebhookSubscription is optimisticallyConcurrent {
         type: WebhookType
         date: datetime
         destUrl: string check urlRequired: destUrl.trim().length > 0
-        token: string? sensitive(cred) secret
+        token: string? sensitive(cred) of this secret
         userId: string immutable
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem || currentUser.id == userId {
         }
@@ -533,9 +533,8 @@ system EShop {
   deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
 
   ui CatalogAdmin has scaffold(subdomains: [Products]) {
-    api Catalog: CatalogApi
   }
-  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin port: 5100 }
 }
 
 language Domain {

@@ -1,0 +1,12 @@
+// A frame region reads a store: the layout binds the selector, and the emitted
+// React project type-checks (LOOM_TS_BUILD).
+system FrameStore {
+  subdomain M { context C { } }
+  ui W {
+    store Cart { state { count: int = 0 } }
+    frame: Frame { banner: { end: Text { `{Cart.count} in the cart` } } }
+    page Home { route: "/"  title: "Home"  body: Stack { Text { "x" } } }
+  }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
+  deployable web { platform: web, design: shadcn, targets: api, ui: W, port: 3001 }
+}

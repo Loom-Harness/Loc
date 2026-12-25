@@ -1,4 +1,3 @@
-d: concurrency on GET /api/category_shares/{id} :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists>
 d: mask on GET /api/categories :: Category.secret is not written by its create
 d: mask on GET /api/categories/{id} :: Category.secret is not written by its create
 d: reference on POST /api/category_shares :: a gate is outside what the generator evaluates: currentUser.role == "manager" ; <exists> ; currentUser.role == "manager" ; <exists>

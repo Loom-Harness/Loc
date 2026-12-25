@@ -1,75 +1,61 @@
 import { nullishOperand } from "../generator/_expr/coalesce.js";
 import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js";
+import { FRONTEND_DECIMAL } from "../generator/_expr/js-decimal.js";
+import { jsIntrinsicRenderers } from "../generator/_expr/js-intrinsics.js";
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
-import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
-import { routeSuccess } from "../ir/plan/route-success.js";
+import {
+  E2E_IF_MATCH,
+  type E2eCall,
+  type E2eOperation,
+  type E2eParam,
+  e2eCallOf,
+  e2eCallsIn,
+  e2eOperationOf,
+  e2eOperations,
+} from "../ir/plan/e2e-calls.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
+import { servesSeatMember } from "../ir/plan/test-members.js";
+import { e2ePrincipalsOfTest, memberRoleOf, tokenPrincipal } from "../ir/plan/test-principal.js";
 import type {
-  AggregateIR,
-  ApiIR,
   BoundedContextIR,
+  DeclaredSystemIR,
   DeployableIR,
   ExprIR,
-  FindIR,
-  OperationIR,
   Platform,
-  ProjectionIR,
   SubdomainIR,
   SystemIR,
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
   TypeIR,
-  WorkflowIR,
 } from "../ir/types/loom-ir.js";
-import { canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
-import { readE2eCallOptions } from "../ir/util/e2e-call-options.js";
-import {
-  E2E_WORKFLOW_VERBS,
-  findWorkflowBySlug,
-  workflowRouteSlug,
-  workflowSlugHints,
-} from "../ir/util/e2e-workflow-accessor.js";
-import { isRequestRecordType } from "../ir/util/handler-contracts.js";
-import {
-  apisServedBy,
-  type RoutedHandlerTarget,
-  type RouteReplyPlan,
-  resolveRoutedHandler,
-  routedHandlerCallHints,
-  routedPagedRun,
-  routedParamSource,
-  routedWireName,
-  routeFormBody,
-  routeReplyPlan,
-} from "../ir/util/routed-handler.js";
+import { type RouteReplyPlan, routeFormBody, routeReplyPlan } from "../ir/util/routed-handler.js";
+import { deployableView } from "../ir/util/tenancy-view.js";
 import { walkExprDeep } from "../ir/util/walk.js";
-import {
-  commandCreateResult,
-  emitsCommandRoute,
-  workflowRunPath,
-} from "../ir/util/workflow-command-route.js";
-import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
-import { API_BASE_PATH } from "../util/api-base.js";
-import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { intrinsicKey } from "../util/intrinsics.js";
+import { escapeTsIdent } from "../util/naming.js";
+import {
+  ACCESS_REASON_HEADER,
+  CURRENT_TENANT_HEADER,
+  INVITE_EMAIL_CLAIM,
+} from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
-import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
 import {
   TEST_CLOCK_PATH,
   TEST_FAIL_SEND_PATH,
+  TEST_MEMBER_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
   TEST_SETTLE_PATH,
 } from "../util/test-reset.js";
-import { renderExpectStmt } from "./expect-stmt.js";
+import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
 // E2E test renderer.
@@ -77,99 +63,40 @@ import { renderExpectStmt } from "./expect-stmt.js";
 // Lowers a system's `test e2e "..." against <deployable> { … }` blocks to a
 // single vitest file at `<system>/e2e/<systemName>.e2e.test.ts`.
 //
-// Inside an e2e body, the magic identifier `api` resolves to the target
-// deployable's HTTP surface.  Member-access chains describe the call
-// shape:
+// A body calls an api the deployable serves by name, one operation per written
+// route, its arguments named after the values the route parses:
 //
-//   api.orders.create({...})         → POST   /orders         + JSON body
-//   api.orders.getById(id)           → GET    /orders/{id}
-//   api.orders.destroy(id)           → DELETE /orders/{id}     (canonical destroy)
-//   api.orders.all(query?)           → GET    /orders          (the auto-findAll,
-//                                              at the bare collection ROOT)
-//   api.orders.<operationName>(id, body?)
-//                                    → POST   /orders/{id}/<op_snake>
-//   api.orders.<findName>(args)      → GET    /orders/<find_snake>?...
+//   SalesApi.createOrder(code: "A-1")       → POST /api/orders           {"code":"A-1"}
+//   SalesApi.shipOrder(id: o.id, carrier: c) → POST /api/orders/{id}/ship {"carrier":…}
+//   SalesApi.listOrders(page: 2)            → GET  /api/orders?page=2
 //
-// `destroy` and `all` route to the shapes `deriveAggregateOperations`
-// (`src/ir/util/api-surface.ts`) says the backends MOUNT, not to the shapes the
-// generic operation/find arms would otherwise produce.  Both were reachable-
-// looking and unmounted before: `destroy` was rejected outright as an unknown
-// method (the canonical destroy is not in `agg.operations`), and `all` rendered
-// `GET /orders/all`, a path no backend registers — so the delete and list
-// routes of every generated system were untestable from the DSL.  The two
-// arms below are the exact inverse of the two special cases in the derivation
-// (`if (canonicalDestroy(agg)) … DELETE /{id}` and `if (find.name === "all") …
-// at the bare base`), which is why they are written against the SAME
-// predicates rather than against the method name alone.
-//
-// A folded `projection`'s read surface (projection.md) is reachable too, so an
-// e2e body can assert the read model an operation's events fold into:
-//
-//   api.orderBoard.byKey(key)        → GET  /projections/<proj_snake>/{key}
-//   api.orderBoard.list()            → GET  /projections/<proj_snake>
-//
-// …and so is a WORKFLOW's, which is the orchestration tier the DSL could not
-// reach at all before M-T5.36 (finding F5) — three verbs onto the three routes
-// every backend already mounts:
-//
-//   api.scheduleVisit.run({…})       → POST /workflows/<wf_snake>
-//   api.scheduleVisit.instances()    → GET  /workflows/<wf_snake>/instances
-//   api.scheduleVisit.instance(key)  → GET  /workflows/<wf_snake>/instances/{key}
-//
-// `.instance(key)` takes the CORRELATION key, and like every other accessor a
-// `let`-bound argument gets `.id` appended.
-//
-// Finally, an explicit `route <METHOD> <PATH> -> <Context>.<Handler>` binding in
-// an api the deployable `serves:` is reachable through the SAME two-level
-// shape, with the CONTEXT in the slug position and the HANDLER in the method
-// position — the exact spelling the route arrow already uses:
-//
-//   route POST "/echo/{text}" -> Sales.Echo
-//   api.sales.echo("hi")             → POST /echo/hi
-//
-// Arguments are positional in DECLARED param order; a param whose name is a
-// `{token}` in the path substitutes into the URL, and the rest ride the JSON
-// body (or, on the paged-run shape, the query string) — the same split every
-// backend's explicit-route emitter performs.  The lookup itself lives in
-// `src/ir/util/routed-handler.ts` so the two IR-validate checks that gate this
-// call and the renderer that emits it cannot drift apart.  Routed handlers are
-// resolved LAST, after aggregates, projections and workflows, so no call that
-// resolves today changes meaning.
+// `src/ir/plan/e2e-calls.ts` resolves the call to its operation, for the checks
+// and for this renderer alike; each argument goes where the operation says it
+// rides (path, query, header, body).  `ifMatch: v` sends the `If-Match` header.
 //
 // Each call awaits, parses JSON, and returns the response.  An `expect`
 // statement maps directly to vitest `expect(<expr>).toBe(true)`.
 // ---------------------------------------------------------------------------
 
 interface RenderCtx {
-  sys: SystemIR;
+  sys: DeclaredSystemIR;
   deployable: DeployableIR;
-  contexts: BoundedContextIR[];
-  /** The apis this deployable `serves:` — the only place an explicit
-   *  `route … -> <Ctx>.<Handler>` binding can come from. */
-  apis: ApiIR[];
+  /** The operations this deployable answers, over the apis it serves. */
+  operations: readonly E2eOperation[];
   /** Locals introduced by `let`. */
   locals: Set<string>;
-  /** `let`s bound to a VALUE, not a `{ id, … }` record — today the result of
-   *  `api.<wf>.run(…)` on a workflow whose create declares one
-   *  (`create(…): Account id`).  Such a local already IS the id, so
-   *  `renderIdArg` passes it through instead of appending `.id`. */
-  valueLocals: Set<string>;
   /** `let` names that are actually referenced later in the test body.
    *  A `let` whose binding is unused emits as a bare expression so the
    *  generated test doesn't carry a dead `const` (Biome's noUnusedVariables). */
   usedLetNames: Set<string>;
-  /**
-   * URL path prefix for API calls.  Phoenix routes everything under
-   * `scope "/api"`, so aggregate / workflow calls must be
-   * prefixed with "/api".  Hono and dotnet serve at the root ("").
-   */
-  apiBasePath: string;
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
-  /** Some block of the suite has an `in { org }` line, so every block resets
+  /** The system as the block's backend sees it: its one tenancy. */
+  view: SystemIR;
+  /** Some block of the suite has an `in { tenant }` line, so every block resets
    *  the `__orgHeaders` slot. */
-  orgContexts?: boolean;
+  tenantContexts?: boolean;
   /** Some block of the suite has an `advance` line, so every block starts with
    *  the clocks put back on the wall clock. */
   moves?: boolean;
@@ -187,15 +114,6 @@ function carriesTestHooks(d: DeployableIR): boolean {
   return (
     isBackendPlatform(d.platform) && platformFor(d.platform as Platform).facts.frozen === false
   );
-}
-
-/**
- * Returns the URL prefix that the deployable's API is mounted under.
- * Every backend now mounts its domain routes under the shared
- * `API_BASE_PATH` (`/api`); infra endpoints stay at the root.
- */
-function apiBasePath(_platform: string): string {
-  return API_BASE_PATH;
 }
 
 /** The bundled dev IdP's password-grant endpoint, as the host-side suite
@@ -221,7 +139,7 @@ export function e2eBaseEnvVar(deployableSlug: string): string {
 }
 
 export function renderE2EFile(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   devIdp?: DevIdpTokenSource,
 ): string | null {
@@ -234,9 +152,13 @@ export function renderE2EFile(
   const principals = apiTests.some(
     (t) => t.principal || t.statements.some((s) => s.kind === "principal"),
   );
-  const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
+  const tenantContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const moves = apiTests.some((t) => advancesTime(t.statements));
   const delivers = apiTests.some((t) => actsOnDelivery(t.statements));
+  // The backends that keep the memberships some `as { role: … }` clause names.
+  const seated = sys.deployables
+    .filter((d) => carriesTestHooks(d) && servesSeatMember(deployableView(sys, d), d.contextNames))
+    .map((d) => serviceSlug(d.name));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -254,42 +176,49 @@ export function renderE2EFile(
   // should not carry a dead `__cmpKey`, which `test:biome-gen` would flag as an
   // unused symbol in emitted code.  Same "the feature off pays nothing" rule
   // the audit / provenance emission gates follow.
+  const answered = new Map<string, readonly E2eOperation[]>();
+  const operationsOf = (d: DeployableIR): readonly E2eOperation[] => {
+    const known = answered.get(d.name);
+    if (known) return known;
+    const own = e2eOperations(d, sys.apis, collectContextsFor(d, modulesByName));
+    answered.set(d.name, own);
+    return own;
+  };
   const testLines: string[] = [];
   testLines.push(`describe(${JSON.stringify(`${sys.name} e2e`)}, () => {`);
   for (const t of apiTests) {
     const declared = sys.deployables.find((x) => x.name === t.deployableName);
     if (!declared) continue;
-    // Multi-backend replay: each `test e2e "..." against <deployable>`
-    // block runs against every BACKEND deployable in the system whose
-    // `moduleNames` covers every aggregate the test body references
-    // — not just the named one.  Catches behavioral divergences
-    // (response shape, validation order, error format) the OpenAPI
-    // parity check can't see (Hono returning `{ id }` while .NET
-    // returned a full DTO was the original retro case).
-    //
-    // The declared deployable is always included; if it isn't
-    // compatible with its own test body (referenced aggregates not
-    // in its modules), `findAggregateBySlug` would already throw at
-    // render time.  Frontend deployables are always excluded —
-    // there's no API to call.
-    const referenced = collectReferencedAggregateSlugs(t.statements);
-    const replay = compatibleBackends(referenced, sys.deployables, modulesByName, declared);
+    // Multi-backend replay: the block runs against every backend that answers
+    // all of its calls (it serves the named apis and hosts the contexts behind
+    // them), not just the named one.  That catches behavioral divergences the
+    // OpenAPI parity check cannot see.  The named deployable is always
+    // included; a frontend never is.
+    // Another tenancy's backend has neither the tenants nor the claims the block
+    // names, so a block about shared data stays in its target's tenancy too.
+    const tenancy = deployableView(sys, declared).tenancy?.registryName;
+    const peers = sys.deployables.filter(
+      (d) => deployableView(sys, d).tenancy?.registryName === tenancy,
+    );
+    const replay = compatibleBackends(
+      e2eCallsIn(t.statements, sys.apis),
+      peers,
+      operationsOf,
+      declared,
+    );
     // A block that uses a test hook replays only where the hooks are served.
     const hooked = advancesTime(t.statements) || actsOnDelivery(t.statements);
     const compatible = hooked ? replay.filter(carriesTestHooks) : replay;
     for (const d of compatible) {
-      const contexts = collectContextsFor(d, modulesByName);
       const ctx: RenderCtx = {
         sys,
+        view: deployableView(sys, d),
         deployable: d,
-        contexts,
-        apis: apisServedBy(d, sys.apis),
+        operations: operationsOf(d),
         locals: new Set(),
-        valueLocals: new Set(),
         usedLetNames: collectUsedLetNames(t.statements),
-        apiBasePath: apiBasePath(d.platform),
         principals,
-        orgContexts,
+        tenantContexts,
         moves,
         delivers,
       };
@@ -309,13 +238,15 @@ export function renderE2EFile(
   const body = testLines.join("\n");
   for (const h of E2E_WIRE_HELPERS) {
     if (!body.includes(`${h.name}(`)) continue;
-    // An on-demand helper takes the org path prefix as the static ones do.
-    lines.push(orgContexts ? throughOrgFetch(h.src) : h.src);
+    // An on-demand helper takes the tenant path prefix as the static ones do.
+    lines.push(tenantContexts ? throughOrgFetch(h.src) : h.src);
     lines.push("");
   }
   // Under sign-in, a principal some dev-realm user carries signs in as them.
   const signIns =
-    principals && sys.auth && devIdp?.users ? principalSignIns(apiTests, devIdp.users) : undefined;
+    principals && sys.auth && devIdp?.users
+      ? principalSignIns(sys, apiTests, devIdp.users)
+      : undefined;
   if (devIdp) {
     lines.push(
       signIns ? renderDevIdpBearerWithSignIns(devIdp, signIns) : renderDevIdpBearer(devIdp),
@@ -344,7 +275,7 @@ export function renderE2EFile(
     }
     lines.push("");
   }
-  if (orgContexts) {
+  if (tenantContexts) {
     helpers = helpers.replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN);
     helpers = throughOrgFetch(helpers);
     lines.push(ORG_SLOT);
@@ -352,12 +283,20 @@ export function renderE2EFile(
   }
   lines.push(helpers.trim());
   lines.push("");
-  if (moves || delivers) {
+  for (const src of requestHelpersFor(body)) {
+    lines.push(tenantContexts ? throughOrgFetch(src) : src);
+    lines.push("");
+  }
+  if (moves || delivers || seated.length > 0) {
     const hooked = sys.deployables.filter(carriesTestHooks).map((d) => serviceSlug(d.name));
     lines.push(hookHelper(hooked));
     lines.push("");
     if (moves) {
       lines.push(clockHelpers());
+      lines.push("");
+    }
+    if (seated.length > 0) {
+      lines.push(memberHelper(seated));
       lines.push("");
     }
     if (delivers) {
@@ -369,10 +308,22 @@ export function renderE2EFile(
   return lines.join("\n") + "\n";
 }
 
-/** Route a helper's requests through `__orgFetch`, which prefixes the org a
+/** Route a helper's requests through `__orgFetch`, which prefixes the tenant a
  *  `tenant: path` deployable reads off the URL. */
 function throughOrgFetch(src: string): string {
   return src.replaceAll("await fetch(url", "await __orgFetch(url");
+}
+
+/** The request helpers `body` calls, plus the ones those call. */
+function requestHelpersFor(body: string): string[] {
+  const picked: string[] = [];
+  let callers = body;
+  for (const h of [...E2E_REQUEST_HELPERS].reverse()) {
+    if (!callers.includes(`${h.name}(`)) continue;
+    picked.unshift(h.src);
+    callers += h.src;
+  }
+  return picked;
 }
 
 function collectContextsFor(
@@ -416,11 +367,12 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // dev-stub identity, sent as the `x-dev-claims` header of every request
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
-  if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
-  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
+  if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal, ctx)};`);
+  if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   if (ctx.moves) out.push(`  await __resetClocks();`);
   if (ctx.delivers) out.push(`  await __resetDelivery();`);
+  out.push(...seatMember(t.principal, ctx).map((l) => `  ${l}`));
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
     if (rendered) out.push(...rendered.split("\n").map((l) => `  ${l}`));
@@ -428,47 +380,9 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // Hand the env principal back: whatever runs after the suite in the same
   // module (a runner's authz ladder) authenticates through `__authHeaders`.
   if (ctx.principals) out.push(`  __principal = null;`);
-  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
+  if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`});`);
   return out;
-}
-
-/** Walk every ExprIR reachable from a test statement, collecting
- *  the aggregate slugs invoked through the magic `api.<slug>.<method>(...)`
- *  shape.  Drives the multi-backend replay in `renderE2EFile` — a
- *  deployable is compatible with this test only if every collected
- *  slug's owning module is in `deployable.contextNames`. */
-function collectReferencedAggregateSlugs(statements: readonly TestStmtIR[]): Set<string> {
-  return new Set(collectApiCallShapes(statements).map((c) => c.aggregateSlug));
-}
-
-/** Every `api.<slug>.<method>(...)` call an e2e test body makes, in visit
- *  order.  The renderer needs only the slugs (above); the CALLER CENSUS
- *  (`test/ir/api-caller-census.test.ts`) needs the whole shape, and must see
- *  exactly the calls this renderer sees — a second copy of the match would let
- *  the census credit a caller the emitter never emits. */
-export function collectApiCallShapes(statements: readonly TestStmtIR[]): ApiCallShape[] {
-  const calls: ApiCallShape[] = [];
-  // Rides `walkExprDeep` rather than enumerating kinds by hand.  The hand-rolled
-  // version listed ten kinds and stopped at anything else, so an api call nested
-  // inside an unlisted kind was invisible HERE — and this collector is what the
-  // CALLER CENSUS reads, so the census could not see it either.  The shared
-  // walker is exhaustively `never`-checked, which is the whole point of the
-  // convention (CLAUDE.md → "No hand-rolled IR walks").  Pre-order, so the
-  // documented visit order is unchanged.
-  const visit = (e: ExprIR): void => {
-    walkExprDeep(e, (n) => {
-      const call = matchApiCall(n);
-      if (call) calls.push(call);
-    });
-  };
-  for (const s of statements) {
-    if (s.kind === "expect" || s.kind === "expect-throws") visit(s.expr);
-    else if (s.kind === "let") visit(s.expr);
-    else if (s.kind === "expression") visit(s.expr);
-    else if (s.kind === "call") for (const a of s.args) visit(a);
-  }
-  return calls;
 }
 
 /** A backend platform serves a queryable HTTP API.  Consults the
@@ -484,102 +398,20 @@ function isBackendPlatform(platform: string): boolean {
   }
 }
 
-/** Resolve `<slug>` (snake_plural of an aggregate name) to the
- *  bounded-context name that owns the aggregate.  Returns undefined
- *  if no context declares an aggregate whose plural-snake name
- *  matches the slug. */
-/** Does `slug` name this aggregate in an e2e body?
- *
- *  ONE definition, because there used to be two and they disagreed.
- *  `findAggregateBySlug` accepted three spellings; `findContextForSlug`
- *  accepted only `snake(plural(name))`.  For a single-word aggregate those
- *  coincide (`Bar` → `bars` either way), so the divergence was invisible —
- *  until a MULTI-WORD name, where `lowerFirst(plural())` is `workOrders` and
- *  `snake(plural())` is `work_orders`.  `findContextForSlug` then returned
- *  undefined, `requiredContexts` stayed empty, the cover-check in
- *  `compatibleBackends` passed VACUOUSLY for every backend, and the test was
- *  replayed against a deployable that does not host the aggregate — where
- *  `findAggregateBySlug` threw a raw Node stack trace out of `ddd generate`
- *  on a model that had just validated `0 error(s), 0 warning(s)` (F-012). */
-function slugNamesAggregate(slug: string, aggName: string): boolean {
-  return (
-    lowerFirst(aggName) === slug ||
-    routeSegmentFor(aggName) === slug ||
-    lowerFirst(plural(aggName)) === slug
-  );
-}
-
-function findContextForSlug(
-  slug: string,
-  modulesByName: Map<string, SubdomainIR>,
-): string | undefined {
-  for (const m of modulesByName.values()) {
-    for (const c of m.contexts) {
-      for (const a of c.aggregates) {
-        if (slugNamesAggregate(slug, a.name)) return c.name;
-      }
-      // A folded projection's read verbs (`byKey`/`list`) reference it by its
-      // own slug (`lowerFirst`/`snake` of the name), so a projection-only e2e
-      // body still resolves to its owning context for backend compatibility.
-      for (const p of c.projections) {
-        if (lowerFirst(p.name) === slug || snake(p.name) === slug) return c.name;
-      }
-      // …and a workflow's three verbs reference it by the same pair of
-      // spellings.  Without this arm a body that only drove workflows required
-      // NO context, so the replay offered it to every backend in the system —
-      // including ones that host none of the contexts the workflow lives in,
-      // whose `/api/workflows/<slug>` is a 404.
-      for (const w of c.workflows) {
-        if (lowerFirst(w.name) === slug || snake(w.name) === slug) return c.name;
-      }
-    }
-  }
-  // An explicit `route … -> <Ctx>.<Handler>` call puts the BOUNDED CONTEXT in
-  // the slug position (`api.sales.echo(…)`), so a routed-handler-only body
-  // still resolves to a context and the multi-backend replay covers every
-  // backend that serves it.  Checked last: an aggregate / projection /
-  // workflow slug that happens to equal a context name keeps its existing
-  // answer.
-  for (const m of modulesByName.values()) {
-    for (const c of m.contexts) {
-      if (lowerFirst(c.name) === slug || snake(c.name) === slug) return c.name;
-    }
-  }
-  return undefined;
-}
-
-/** Select every backend deployable whose `contextNames` covers each
- *  referenced aggregate's owning context.  The `declared` deployable
- *  (the one named in `against <name>`) is always included even when
- *  `referenced` is empty — that case is a test that does no api
- *  calls, only `expect`s, and should still run somewhere.  Output is
- *  deduplicated and stably ordered by `sys.deployables` declaration
- *  order so the emitted file is reproducible. */
+/** Every backend that answers all of `calls`, in declaration order, and the
+ *  `declared` one in any case: a block that makes no call still runs somewhere. */
 function compatibleBackends(
-  referenced: Set<string>,
+  calls: readonly E2eCall[],
   deployables: readonly DeployableIR[],
-  modulesByName: Map<string, SubdomainIR>,
+  operationsOf: (d: DeployableIR) => readonly E2eOperation[],
   declared: DeployableIR,
 ): DeployableIR[] {
-  const requiredContexts = new Set<string>();
-  for (const slug of referenced) {
-    const ctx = findContextForSlug(slug, modulesByName);
-    if (ctx) requiredContexts.add(ctx);
-    // No context owns the slug → the existing `findAggregateBySlug`
-    // check at render time produces a precise error.  Skip here so
-    // the declared deployable still runs and surfaces it.
-  }
-  const out: DeployableIR[] = [];
-  for (const d of deployables) {
-    if (!isBackendPlatform(d.platform)) continue;
-    const covers = [...requiredContexts].every((c) => d.contextNames.includes(c));
-    if (covers) out.push(d);
-  }
-  // Always include the declared deployable, even if it didn't pass
-  // the cover-check (consistent with the existing single-backend
-  // behaviour where render errors there are surfaced precisely).
-  if (!out.some((d) => d.name === declared.name)) out.push(declared);
-  return out;
+  const out = deployables.filter(
+    (d) =>
+      isBackendPlatform(d.platform) &&
+      calls.every((c) => e2eOperationOf(c, operationsOf(d)) !== undefined),
+  );
+  return out.some((d) => d.name === declared.name) ? out : [...out, declared];
 }
 
 /** Walk every ExprIR reachable from a test statement, collecting `ref`
@@ -604,7 +436,7 @@ function collectUsedLetNames(statements: readonly TestStmtIR[]): Set<string> {
     else if (s.kind === "let") visit(s.expr);
     else if (s.kind === "expression") visit(s.expr);
     else if (s.kind === "call") for (const a of s.args) visit(a);
-    // `in { org: x }` reads an earlier `let x`.
+    // `in { tenant: x }` reads an earlier `let x`.
     else if (s.kind === "org-context" && s.org !== undefined) used.add(s.org);
   }
   return used;
@@ -634,9 +466,8 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   }
   if (s.kind === "let") {
     ctx.locals.add(s.name);
-    if (isWorkflowResultCall(s.expr, ctx)) ctx.valueLocals.add(s.name);
     // Drop the `const <name> =` binding when nothing in the test body
-    // references it — `Sales.Order.create({...})` as a bare seed line
+    // references it — `let o = SalesApi.createOrder(…)` as a bare seed line
     // shouldn't leave a dead local in the emitted test.
     if (!ctx.usedLetNames.has(s.name)) {
       return `${renderE2EExpr(s.expr, ctx)};`;
@@ -650,22 +481,22 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
     return `${renderE2EExpr({ kind: "call", callKind: "free", name: s.name, args: s.args }, ctx)};`;
   }
   if (s.kind === "org-context") {
-    // A body `in { org, reason }` line: the requests after it name this org the
+    // A body `in { tenant, reason }` line: the requests after it name this tenant the
     // way the deployable's `tenant:` source says.
-    const source = tenantSourceOf(ctx.sys, ctx.deployable);
-    // The org is a value an earlier `let` bound (an org the test founded, or its
+    const source = tenantSourceOf(deployableView(ctx.sys, ctx.deployable), ctx.deployable);
+    // The tenant is a value an earlier `let` bound (a tenant the test founded, or its
     // id) — else the id of the seeded row the label names.
     const id =
       s.org === undefined
         ? undefined
         : ctx.locals.has(s.org)
           ? `String(${escapeTsIdent(s.org)}.id ?? ${escapeTsIdent(s.org)})`
-          : JSON.stringify(seededOrgId(ctx.sys, s.org));
+          : JSON.stringify(seededOrgId(deployableView(ctx.sys, ctx.deployable), s.org));
     const headers: string[] = [];
-    // A path source takes the org from the URL: the shadowed `fetch` prefixes it.
+    // A path source takes the tenant from the URL: the shadowed `fetch` prefixes it.
     if (id !== undefined && source?.kind !== "path") {
       const name =
-        source && source.kind === "header" ? source.name.toLowerCase() : ORG_CONTEXT_HEADER;
+        source && source.kind === "header" ? source.name.toLowerCase() : CURRENT_TENANT_HEADER;
       headers.push(`${JSON.stringify(name)}: ${id}`);
     }
     if (s.reason !== undefined)
@@ -683,9 +514,10 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   }
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
-    // A new principal starts in its home org: the operating context resets.
-    const reset = ctx.orgContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
-    return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
+    // A new principal starts in its home tenant: the operating context resets.
+    const reset = ctx.tenantContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
+    const seat = seatMember(s.principal, ctx).map((l) => `\n${l}`);
+    return `__principal = ${renderPrincipalClaims(s.principal, ctx)};${reset}${seat.join("")}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
   // emitting a comment would drop the assertion and ship a green-but-empty
@@ -697,9 +529,9 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   );
 }
 
-/** `expect(api.<aggs>.getById(id)).toBeCached()` — re-issue the by-id read
- *  and assert its cache status (`hit`; `.not.` — `miss`).  The subject shape is
- *  `loom.cached-subject-invalid`'s guarantee. */
+/** `expect(SalesApi.getOrderById(id: o.id)).toBeCached()` — re-issue the by-id
+ *  read and assert its cache status (`hit`; `.not.` — `miss`).  The subject is
+ *  such a read by `loom.cached-subject-invalid`'s guarantee. */
 function renderCachedExpect(expr: ExprIR, ctx: RenderCtx): string | null {
   if (expr.kind !== "method-call" || !expr.isIntrinsicMatcher || expr.member !== "toBeCached") {
     return null;
@@ -711,27 +543,40 @@ function renderCachedExpect(expr: ExprIR, ctx: RenderCtx): string | null {
     receiver = receiver.receiver;
   }
   const subject = receiver.kind === "paren" ? receiver.inner : receiver;
-  const read = renderE2EExpr(subject, ctx);
-  const head = "await __get(";
-  if (!read.startsWith(head)) {
-    throw new Error(`e2e: toBeCached() needs a by-id api read; got ${read}`);
-  }
-  return `expect(await __cacheStatus(${read.slice(head.length)}).toBe(${JSON.stringify(negate ? "miss" : "hit")});`;
+  const call = e2eCallOf(subject, ctx.sys.apis);
+  if (!call) throw new Error("e2e: toBeCached() needs a by-id api read");
+  const { target } = requestOf(call, ctx);
+  return `expect(await __cacheStatus(${target})).toBe(${JSON.stringify(negate ? "miss" : "hit")});`;
 }
 
 // ---------------------------------------------------------------------------
-// Expressions — most are inert, but any method-call rooted at `api`
-// becomes a typed fetch + await + JSON parse expression.
+// Expressions — most are inert, but a call on an api becomes a typed
+// fetch + await + JSON parse expression.
 // ---------------------------------------------------------------------------
 
+const TEMPORAL_RENDERERS = jsIntrinsicRenderers(FRONTEND_DECIMAL);
+
+/** The renderer of a `date` / `datetime` intrinsic.  A test body holds both as
+ *  their wire strings, which is what the shared JavaScript table reads.  Only
+ *  these two receivers: a test body's placeholder type is never temporal. */
+function temporalIntrinsic(
+  e: Extract<ExprIR, { kind: "method-call" }>,
+): ((recv: string, args: string[]) => string) | undefined {
+  const t = e.receiverType.kind === "optional" ? e.receiverType.inner : e.receiverType;
+  if (t.kind !== "primitive" || (t.name !== "date" && t.name !== "datetime")) return undefined;
+  return TEMPORAL_RENDERERS[intrinsicKey(t.name, e.member)];
+}
+
 function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
-  const apiCall = matchApiCall(e);
+  const apiCall = e2eCallOf(e, ctx.sys.apis);
   if (apiCall) return renderApiCall(apiCall, ctx);
 
   switch (e.kind) {
     case "literal":
       return renderLiteral(e.lit, e.value, ctx.moves);
     case "ref":
+      // An enum's value crosses the wire as its name.
+      if (e.refKind === "enum-value") return JSON.stringify(e.name);
       // Escaped exactly like the `let` binding (and lambda param) it names —
       // `let class = …` binds `class_`, so every reference must read `class_`.
       return escapeTsIdent(e.name);
@@ -761,7 +606,7 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       // form — so assert and render.  If a future change introduces a
       // block lambda in test bodies, this branch needs the `block`
       // alternative.
-      if (e.body) return `(${escapeTsIdent(e.param)}) => ${renderE2EExpr(e.body, ctx)}`;
+      if (e.body) return `(${escapeTsIdent(e.param)}) => ${arrowBody(renderE2EExpr(e.body, ctx))}`;
       return `(${escapeTsIdent(e.param)}) => { /* block-body lambdas not supported in e2e tests */ }`;
     case "member": {
       const recv = parenAwaited(renderE2EExpr(e.receiver, ctx));
@@ -778,6 +623,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "method-call": {
       const recv = parenAwaited(renderE2EExpr(e.receiver, ctx));
       const args = e.args.map((a) => renderE2EExpr(a, ctx));
+      const temporal = temporalIntrinsic(e);
+      if (temporal) return temporal(`(${recv})`, args);
       if (e.isCollectionOp) {
         const op = E2E_COLLECTION_RENDERERS[e.member];
         // Guarded rather than asserted: `isCollectionOp` is set by lowering
@@ -800,9 +647,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "call":
       return `${e.name}(${e.args.map((a) => renderE2EExpr(a, ctx)).join(", ")})`;
     case "new":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} })`;
     case "object":
-      return `({ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} })`;
+      return `{ ${e.fields.map((f) => `${f.name}: ${renderE2EExpr(f.value, ctx)}`).join(", ")} }`;
     case "convert": {
       // Same TS coercion idioms as the domain renderer
       // (`generator/typescript/render-expr.ts`'s renderTsConvert).
@@ -903,11 +749,11 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
 
 /** Parenthesize a receiver that is an awaited api call before a `.member`
  *  rides on it.  `await` binds LOOSER than member access, so
- *  `api.orders.getById(o).placedAt` rendered `await __get(…).placedAt` —
+ *  `SalesApi.getOrderById(id: o.id).placedAt` rendered `await __get(…).placedAt` —
  *  which reads `.placedAt` off the PROMISE (always `undefined`) and leaves the
  *  request in flight, so the assertion compares undefined and the late response
  *  lands after the test's database has closed.  An inline call as a receiver is
- *  ordinary `.ddd` (`expect(api.customers.getById(c).name).toBe(…)`), so the
+ *  ordinary `.ddd` (`expect(SalesApi.getCustomerById(id: c.id).name).toBe(…)`), so the
  *  parens belong in the renderer, not in a rule against writing it. */
 function parenAwaited(rendered: string): string {
   return rendered.startsWith("await ") ? `(${rendered})` : rendered;
@@ -940,10 +786,8 @@ function renderLiteral(lit: string, value: string, moves?: boolean): string {
   if (lit === "null") return "null";
   // `money` crosses the wire as a STRING on every backend — the request schema
   // is `z.string()` (Hono `moneySchema`) / `decimal` / `BigDecimal`, and the
-  // response field is `z.string()` too.  Rendering the literal bare emitted a
-  // JSON NUMBER into the request body, which every backend rejects with 422:
-  // `api.orders.create({ total: money("10.00") })` could not be written at all
-  // until the first fixture tried (projection-aggregation).  Quoting also makes
+  // response field is `z.string()` too.  A bare literal would put a JSON NUMBER
+  // in the request body, which every backend rejects with 422.  Quoting also makes
   // the literal comparable to a read-back value (`expect(o.total).toBe(
   // money("10.00"))`), which is a string on the wire.  `decimal` stays bare —
   // it rides as a JSON number.
@@ -1025,177 +869,148 @@ export const E2E_COLLECTION_RENDERERS: Record<string, E2ECollectionRenderer> = {
 // API call resolution
 // ---------------------------------------------------------------------------
 
-export interface ApiCallShape {
-  aggregateSlug: string; // e.g. "orders"
-  method: string; // e.g. "create" / "getById" / "addLine" / "byCustomer"
-  args: ExprIR[];
+interface SentValue {
+  readonly name: string;
+  readonly expr: string;
+  readonly list?: boolean;
 }
 
-/**
- * If `e` is a method-call rooted at the `api` identifier
- * (`api.<segment>.<method>(...)`), returns the resolved shape.
- * Otherwise returns null.
- */
-function matchApiCall(e: ExprIR): ApiCallShape | null {
-  if (e.kind !== "method-call") return null;
-  if (e.receiver.kind !== "member") return null;
-  const r = e.receiver;
-  if (r.receiver.kind !== "ref" || r.receiver.name !== "api") return null;
+/** The request a call sends, each argument where its operation reads it. */
+function requestOf(
+  call: E2eCall,
+  ctx: RenderCtx,
+): {
+  readonly op: E2eOperation;
+  /** The URL expression, query string included. */
+  readonly target: string;
+  readonly url: string;
+  readonly sent: (source: E2eParam["source"]) => readonly SentValue[];
+  readonly ifMatch?: string;
+} {
+  const spelled = `${call.api}.${call.operation}`;
+  const op = e2eOperationOf(call, ctx.operations);
+  if (!op) {
+    throw new Error(`e2e: '${spelled}' names no operation '${ctx.deployable.name}' answers`);
+  }
+  let ifMatch: string | undefined;
+  const values = call.args.flatMap((arg, i) => {
+    const name = call.argNames[i];
+    const expr = renderE2EExpr(arg, ctx);
+    const param = op.params.find((p) => p.name === name);
+    if (!param && name === E2E_IF_MATCH) {
+      ifMatch = expr;
+      return [];
+    }
+    if (!param) throw new Error(`e2e: '${spelled}' takes no argument '${name ?? i + 1}'`);
+    const kind = param.type.kind === "optional" ? param.type.inner.kind : param.type.kind;
+    return [{ name: param.wire, expr, source: param.source, list: kind === "array" }];
+  });
+  const sent = (source: E2eParam["source"]): SentValue[] =>
+    values.filter((v) => v.source === source);
+  // An id is a UUID, which a path carries as it is; any other value is escaped.
+  const path = op.params
+    .filter((p) => p.source === "path")
+    .reduce((path, p) => {
+      const value = values.find((v) => v.name === p.wire)?.expr;
+      if (value === undefined) return path;
+      const segment = p.type.kind === "id" ? value : `encodeURIComponent(String(${value}))`;
+      return path.replace(`{${p.wire}}`, `\${${segment}}`);
+    }, op.path);
+  const url = `\`\${base}${path}\``;
+  const query = sent("query");
   return {
-    aggregateSlug: r.member,
-    method: e.member,
-    args: e.args,
+    op,
+    url,
+    target: query.length > 0 ? withQuery(url, query) : url,
+    sent,
+    ...(ifMatch !== undefined ? { ifMatch } : {}),
   };
 }
 
-function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
-  // A folded projection's read surface (projection.md): `api.<proj>.byKey(k)` /
-  // `.list()` read `GET /projections/<snake>[/{key}]`.  Resolved before the
-  // aggregate lookup — the read verbs (`byKey`/`list`) are projection-only, so a
-  // projection whose slug shadowed an aggregate would still route reads here.
-  const proj = findProjectionBySlug(call.aggregateSlug, ctx.contexts);
-  if (proj && (call.method === "byKey" || call.method === "list")) {
-    return renderProjectionRead(proj, call, ctx);
-  }
+const objectOf = (values: readonly SentValue[]): string =>
+  values.length === 0
+    ? "{}"
+    : `{ ${values.map((v) => `${/^[A-Za-z_$][\w$]*$/.test(v.name) ? v.name : JSON.stringify(v.name)}: ${v.expr}`).join(", ")} }`;
 
-  const agg = findAggregateBySlug(call.aggregateSlug, ctx.contexts);
-  if (!agg) {
-    // The workflow accessor (M-T5.36 F5) — `api.<wf>.run(…)` / `.instances()` /
-    // `.instance(key)`.  Tried once the aggregate lookup has failed, the same
-    // precedence the two validate-time checks use, so a workflow whose slug
-    // collides with an aggregate's plural changes no existing call.
-    const wf = findWorkflowBySlug(call.aggregateSlug, ctx.contexts);
-    if (wf) return renderWorkflowCall(wf, call, ctx);
-    // An explicit `route … -> <Ctx>.<Handler>` binding, addressed as
-    // `api.<contextSlug>.<handlerName>(…)`.  Tried only once the aggregate AND
-    // workflow lookups have failed, so a context whose name slugs like an
-    // aggregate or a workflow changes none of their existing calls.
-    const routed = matchRoutedHandlerCall(call, ctx);
-    if (routed) return renderRoutedHandlerCall(routed, call, ctx);
-    const known = ctx.contexts
-      .flatMap((c) => c.aggregates.map((a) => routeSegmentFor(a.name)))
-      .sort()
-      .join(", ");
-    const knownWorkflows = workflowSlugHints(ctx.contexts).join(", ");
-    const hints = routedHandlerCallHints(ctx.contexts, ctx.apis);
-    throw new Error(
-      `e2e: unknown aggregate 'api.${call.aggregateSlug}' on this deployable. ` +
-        `Available aggregates: ${known || "(none)"}. ` +
-        `Workflows: ${knownWorkflows || "(none)"}.` +
-        (hints.length > 0 ? ` Routed handlers: ${hints.join(", ")}.` : ""),
-    );
-  }
-  const slug = routeSegmentFor(agg.name);
-  const args = call.args;
+/** The URL with its query string.  A list rides one key per element. */
+const withQuery = (url: string, query: readonly SentValue[]): string =>
+  `${query.some((v) => v.list) ? "__qsList" : "__qs"}(${url}, ${objectOf(query)})`;
 
-  const prefix = ctx.apiBasePath;
-  if (call.method === "create") {
-    const body = args[0] ? renderE2EExpr(args[0], ctx) : "{}";
-    return `await __post(\`\${base}${prefix}/${slug}\`, ${body})`;
+/** Emit the request a call sends. */
+function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
+  const { op, url, target, sent, ifMatch } = requestOf(call, ctx);
+  const method = JSON.stringify(op.method);
+  // A `send` route's binding block: header fields ride their headers (named
+  // by their wire names), a raw-body field is the whole body, sent as the
+  // UTF-8 bytes of its text, and form fields and parts are a form body.
+  const headers = [
+    ...sent("header"),
+    ...(ifMatch !== undefined && op.method !== "POST" && op.method !== "DELETE"
+      ? [{ name: "if-match", expr: `\`"\${${ifMatch}}"\`` }]
+      : []),
+  ];
+  const body = sent("body");
+  const raw = sent("raw-body")[0];
+  const form = op.routed && routeFormBody(op.routed.route);
+  // A route with a reply block answers the result record laid on the
+  // response; the call reads it back into the record (`__replied`).
+  const replyPlan = op.routed && routeReplyPlan(op.routed.route, op.routed.handler, op.context);
+  if (headers.length > 0 || raw || form || replyPlan) {
+    const quoted = (vs: readonly SentValue[]): string =>
+      vs.length === 0
+        ? "{}"
+        : `{ ${vs.map((v) => `${JSON.stringify(v.name)}: ${v.expr}`).join(", ")} }`;
+    const payload = raw
+      ? `{ raw: ${raw.expr} }`
+      : form === "multipart"
+        ? `{ multipart: ${quoted(sent("form"))}, files: ${quoted(sent("part"))} }`
+        : form
+          ? `{ form: ${quoted(sent("form"))} }`
+          : body.length > 0
+            ? `{ json: ${objectOf(body)} }`
+            : "{}";
+    const { status } = op.answer;
+    const args = [
+      method,
+      target,
+      quoted(headers),
+      payload,
+      ...(replyPlan
+        ? [
+            e2eReplySpec(
+              replyPlan,
+              status >= 300 && status < 400 ? ctx.deployable.origins : undefined,
+            ),
+          ]
+        : []),
+    ];
+    return `await __boundRoute(${args.join(", ")})`;
   }
-  if (call.method === "getById") {
-    if (args.length < 1) {
-      throw new Error(`e2e: api.${call.aggregateSlug}.getById(id) requires an id argument`);
-    }
-    const idExpr = renderIdArg(args[0], ctx);
-    return `await __get(\`\${base}${prefix}/${slug}/\${${idExpr}}\`)`;
+  if (op.method === "GET") {
+    const query = sent("query");
+    const read =
+      query.length === 0
+        ? `__get(${url})`
+        : query.some((v) => v.list)
+          ? `__get(${withQuery(url, query)})`
+          : `__getQuery(${url}, ${objectOf(query)})`;
+    return op.rowsOnly ? `await __asPage(${read})` : `await ${read}`;
   }
-  // Entity history (docs/audit.md) — the derived read over `audit_records`.
-  // Recognised like `getById` rather than through `findRepoQuery`, because the
-  // history find deliberately sits beside `finds` (see `RepositoryIR.historyFind`)
-  // and its path carries the id as a segment, not a query param.
-  // An operation may be named like a read verb (`operation history()`): the
-  // declared operation wins, except that a bare `all()` carries no row id and
-  // so can only be the list read.
-  const declaredOp = agg.operations.find(
-    (o) => o.visibility === "public" && o.name === call.method,
-  );
-  if (call.method === "history" && !declaredOp) {
-    if (args.length < 1) {
-      throw new Error(`e2e: api.${call.aggregateSlug}.history(id) requires an id argument`);
-    }
-    const idExpr = renderIdArg(args[0], ctx);
-    return `await __get(\`\${base}${prefix}/${slug}/\${${idExpr}}/history\`)`;
+  if (op.method === "POST" && (op.sendsRecord || body.length > 0 || ifMatch !== undefined)) {
+    return ifMatch !== undefined
+      ? `await __postIfMatch(${target}, ${objectOf(body)}, ${ifMatch})`
+      : `await __post(${target}, ${objectOf(body)})`;
   }
-  // Canonical destroy → `DELETE /api/<aggs>/{id}`.  Resolved HERE, before the
-  // operation lookup, for two reasons: the canonical destroy is not in
-  // `agg.operations` at all (lowering keeps lifecycle actions in `agg.destroys`
-  // / `canonicalDestroy(agg)`), and the derivation routes it to DELETE rather
-  // than to `POST /{id}/<op>`.  Gated on `canonicalDestroy(agg)` — the exact
-  // predicate `deriveAggregateOperations` gates the DELETE route on — so a
-  // NAMED destroy (`destroy archive { }`, no route of its own) and an operation
-  // whose name merely starts with "destroy" keep their ordinary handling.
-  if (call.method === "destroy" && canonicalDestroy(agg)) {
-    if (args.length < 1) {
-      throw new Error(`e2e: api.${call.aggregateSlug}.destroy(id) requires an id argument`);
-    }
-    const idExpr = renderIdArg(args[0], ctx);
-    const url = `\`\${base}${prefix}/${slug}/\${${idExpr}}\``;
-    const options = readE2eCallOptions(args[1]);
-    if (options === "malformed") {
-      throw new Error(
-        `e2e: api.${call.aggregateSlug}.destroy(id, options) — options must be { ifMatch: <version> }`,
-      );
-    }
-    return options
-      ? `await __delete(${url}, ${renderE2EExpr(options.ifMatch, ctx)})`
-      : `await __delete(${url})`;
+  if (op.method === "DELETE" && op.answer.body === "none") {
+    return ifMatch !== undefined
+      ? `await __delete(${target}, ${ifMatch})`
+      : `await __delete(${target})`;
   }
-
-  if (declaredOp && (call.method !== "all" || args.length > 0)) {
-    return renderOperationCall(declaredOp, slug, args, ctx);
-  }
-
-  const find = agg.isAbstract
-    ? polymorphicReadFind(call.method, agg, ctx)
-    : findRepoQuery(call.method, agg, ctx);
-  if (find) return renderFindCall(find, slug, args, ctx);
-
-  // The slug resolved to an aggregate but the verb is none of its own — it may
-  // still be a routed handler whose context name happens to slug like the
-  // aggregate (`context Sales` + `aggregate Sale`).  Same precedence rule as
-  // the arm above: every aggregate verb wins first.
-  const routedFallback = matchRoutedHandlerCall(call, ctx);
-  if (routedFallback) return renderRoutedHandlerCall(routedFallback, call, ctx);
-
-  const ops = agg.operations.filter((o) => o.visibility === "public").map((o) => o.name);
-  const finds = (
-    ctx.contexts.flatMap((c) => c.repositories).find((r) => r.aggregateName === agg.name)?.finds ??
-    []
-  ).map((f) => f.name);
-  const historyMethod = ctx.contexts
-    .flatMap((c) => c.repositories)
-    .find((r) => r.aggregateName === agg.name)?.historyFind
-    ? ["history"]
-    : [];
-  const destroyMethod = canonicalDestroy(agg) ? ["destroy"] : [];
-  const known = ["create", "getById", ...destroyMethod, ...historyMethod, ...ops, ...finds].join(
-    ", ",
-  );
-  throw new Error(
-    `e2e: unknown method 'api.${call.aggregateSlug}.${call.method}'. ` + `Available: ${known}.`,
-  );
+  return body.length > 0
+    ? `await __route(${method}, ${target}, ${objectOf(body)})`
+    : `await __route(${method}, ${target})`;
 }
 
-/** `api.<contextSlug>.<handlerName>(…)` → the routed handler it names, or null.
- *  A thin adapter over the shared resolver so the two arms above read the same. */
-function matchRoutedHandlerCall(
-  call: ApiCallShape,
-  ctx: RenderCtx,
-): RoutedHandlerTarget | undefined {
-  return resolveRoutedHandler(call.aggregateSlug, call.method, ctx.contexts, ctx.apis);
-}
-
-/**
- * Emit the HTTP request an explicit `route <METHOD> <PATH> -> <Ctx>.<Handler>`
- * binding answers.
- *
- * Path `{token}`s are substituted from the positionally-matching argument;
- * every other param rides the JSON body (or the query string on the paged-run
- * shape and on a bodyless method).  One helper (`__route`) serves every method, because a routed call is
- * shaped by the DECLARED route rather than by an aggregate verb — the method
- * comes off the `.ddd`, not off the name.
- */
 /** The reply plan as the e2e helper reads it back: the raw-body field, each
  *  header's field (with how its text reads back), and the attachment field. */
 function e2eReplySpec(plan: RouteReplyPlan, redirect: readonly string[] | undefined): string {
@@ -1212,324 +1027,6 @@ function e2eReplySpec(plan: RouteReplyPlan, redirect: readonly string[] | undefi
     ...(redirect ? [`redirect: ${JSON.stringify(redirect)}`] : []),
   ];
   return `{ ${parts.join(", ")} }`;
-}
-
-function renderRoutedHandlerCall(
-  t: RoutedHandlerTarget,
-  call: ApiCallShape,
-  ctx: RenderCtx,
-): string {
-  const hint = `api.${call.aggregateSlug}.${call.method}`;
-  if (call.args.length !== t.bindings.length) {
-    const sig = t.bindings.map((b) => b.param.name).join(", ");
-    throw new Error(
-      `e2e: '${hint}(…)' takes ${t.bindings.length} argument(s) (${sig || "none"}), ` +
-        `got ${call.args.length}. A routed handler's arguments are POSITIONAL, in declared ` +
-        `param order — '${t.route.method} ${t.route.path}' binds them by name.`,
-    );
-  }
-  const rendered = t.bindings.map((b, i) => {
-    const arg = call.args[i] as ExprIR;
-    // An `Agg id` param takes a create result the same way `getById(id)` does,
-    // so it gets the same `.id` unwrapping — and only it: appending `.id` to a
-    // string/int argument would silently send `undefined`.
-    return b.param.type.kind === "id" ? renderIdArg(arg, ctx) : renderE2EExpr(arg, ctx);
-  });
-  // A `command` / `query` record param binds field by field on the wire, so
-  // an object-literal argument for it splits the same way: a field named by a
-  // path placeholder fills it, the rest ride the query string or the body.
-  const values = t.bindings.flatMap((b, i) => {
-    const arg = call.args[i] as ExprIR;
-    if (isRequestRecordType(b.param.type) && arg.kind === "object") {
-      return arg.fields.map((f) => ({
-        name: routedWireName(f.name, t.route) ?? f.name,
-        expr: renderE2EExpr(f.value, ctx),
-        source: routedParamSource(f.name, t.route, routedPagedRun(t.handler)),
-      }));
-    }
-    return [{ name: b.param.name, expr: rendered[i] as string, source: b.source }];
-  });
-  const bySource = (want: string): { name: string; expr: string }[] =>
-    values.filter((v) => v.source === want).map((v) => ({ name: v.name, expr: v.expr }));
-
-  let path = t.route.path;
-  for (const p of bySource("path")) {
-    path = path.replace(`{${p.name}}`, `\${encodeURIComponent(String(${p.expr}))}`);
-  }
-  const url = `\`\${base}${ctx.apiBasePath}${path}\``;
-  const obj = (fields: { name: string; expr: string }[]): string =>
-    `{ ${fields.map((f) => `${f.name}: ${f.expr}`).join(", ")} }`;
-
-  // A `send` route's binding block: header fields ride their headers (named
-  // by their wire names), a raw-body field is the whole body, sent as the
-  // UTF-8 bytes of its text, and form fields and parts are a form body.
-  const headerValues = bySource("header");
-  const raw = bySource("raw-body")[0];
-  const form = routeFormBody(t.route);
-  const query = bySource("query");
-  // A route with a reply block answers the result record laid on the
-  // response; the call reads it back into the record (`__replied`).
-  const replyPlan = routeReplyPlan(t.route, t.handler, t.context);
-  const status = (() => {
-    const api = ctx.apis.find((a) => a.name === t.apiName);
-    return api ? routeSuccess(api, t.route, t.handler).status : 200;
-  })();
-  const replySpec = replyPlan
-    ? e2eReplySpec(replyPlan, status >= 300 && status < 400 ? ctx.deployable.origins : undefined)
-    : undefined;
-  if (headerValues.length > 0 || raw || form || replySpec) {
-    const headerObj = obj(
-      headerValues.map((h) => ({ name: JSON.stringify(h.name), expr: h.expr })),
-    );
-    const json = bySource("body");
-    const quoted = (vs: { name: string; expr: string }[]) =>
-      obj(vs.map((f) => ({ name: JSON.stringify(f.name), expr: f.expr })));
-    const formObj =
-      form === "multipart"
-        ? `${quoted(bySource("form"))}, files: ${quoted(bySource("part"))}`
-        : quoted(bySource("form"));
-    const target = query.length > 0 ? `__qs(${url}, ${obj(query)})` : url;
-    const args = [
-      JSON.stringify(t.route.method.toUpperCase()),
-      target,
-      headerObj,
-      raw
-        ? `{ raw: ${raw.expr} }`
-        : form
-          ? `{ ${form === "multipart" ? "multipart" : "form"}: ${formObj} }`
-          : json.length > 0
-            ? `{ json: ${obj(json)} }`
-            : "{}",
-      ...(replySpec ? [replySpec] : []),
-    ];
-    return `await __boundRoute(${args.join(", ")})`;
-  }
-  if (query.length > 0) {
-    return `await __route(${JSON.stringify(t.route.method.toUpperCase())}, __qs(${url}, ${obj(query)}))`;
-  }
-  const body = bySource("body");
-  if (body.length > 0) {
-    return `await __route(${JSON.stringify(t.route.method.toUpperCase())}, ${url}, ${obj(body)})`;
-  }
-  return `await __route(${JSON.stringify(t.route.method.toUpperCase())}, ${url})`;
-}
-
-function renderOperationCall(
-  op: OperationIR,
-  slug: string,
-  args: ExprIR[],
-  ctx: RenderCtx,
-): string {
-  if (args.length < 1) {
-    throw new Error(`e2e: api.${slug}.${op.name}(id, body?) requires an id argument`);
-  }
-  const idExpr = renderIdArg(args[0], ctx);
-  const body = args.length >= 2 ? renderE2EExpr(args[1], ctx) : "{}";
-  const opSnake = snake(op.name);
-  const prefix = ctx.apiBasePath;
-  const url = `\`\${base}${prefix}/${slug}/\${${idExpr}}/${opSnake}\``;
-  // The optional third argument (validated as `loom.e2e-call-options`).
-  const options = readE2eCallOptions(args[2]);
-  if (options === "malformed") {
-    throw new Error(
-      `e2e: api.${slug}.${op.name}(id, body, options) — options must be { ifMatch: <version> }`,
-    );
-  }
-  if (options) {
-    return `await __postIfMatch(${url}, ${body}, ${renderE2EExpr(options.ifMatch, ctx)})`;
-  }
-  return `await __post(${url}, ${body})`;
-}
-
-function renderFindCall(find: FindIR, slug: string, args: ExprIR[], ctx: RenderCtx): string {
-  const findSnake = snake(find.name);
-  const queryArg = args[0] ? renderE2EExpr(args[0], ctx) : "{}";
-  const prefix = ctx.apiBasePath;
-  // The auto-`findAll` is NOT mounted at `/<aggs>/all` — the derivation skips
-  // `all` in the declared-find loop and registers it at the bare collection
-  // ROOT (`GET /api/<aggs>`), last, so `/{id}` cannot shadow it.  Rendering it
-  // like a declared find produced a path no backend serves, which is why the
-  // list route of every generated system had no caller.
-  //
-  // The RESPONSE is left exactly as the wire delivers it, the same as any other
-  // collection-returning find: the paged envelope (`{ items, page, pageSize,
-  // total, totalPages }`) for a relational aggregate, a bare JSON array for the
-  // shapes whose `all` returns `T[]` (event-sourced / document / subtype — see
-  // the `paged` branch in `enrichments.ts`).  So `let xs = api.orders.all()`
-  // reads `xs.items.length`, byte-for-byte how the `paged` corpus fixture
-  // already asserts a declared `find … paged`.  Unwrapping here would make the
-  // one verb that exists to prove the envelope the one verb that hides it.
-  if (find.name === "all") {
-    return `await __getQuery(\`\${base}${prefix}/${slug}\`, ${queryArg})`;
-  }
-  return `await __getQuery(\`\${base}${prefix}/${slug}/${findSnake}\`, ${queryArg})`;
-}
-
-function renderIdArg(arg: ExprIR, ctx: RenderCtx): string {
-  // If the argument is a let-bound name, the user probably bound the
-  // result of `api.x.create(...)` which returns `{ id }` — append `.id`.
-  const rendered = renderE2EExpr(arg, ctx);
-  if (arg.kind === "ref" && ctx.locals.has(arg.name) && !ctx.valueLocals.has(arg.name)) {
-    return `${rendered}.id`;
-  }
-  return rendered;
-}
-
-/** `api.<wf>.run(…)` on a workflow whose create declares a result — the call
- *  answers the bare value (`create(…): T`), not a record. */
-function isWorkflowResultCall(e: ExprIR, ctx: RenderCtx): boolean {
-  const call = matchApiCall(e);
-  if (call?.method !== "run") return false;
-  if (findAggregateBySlug(call.aggregateSlug, ctx.contexts)) return false;
-  const wf = findWorkflowBySlug(call.aggregateSlug, ctx.contexts);
-  return !!wf && !!commandCreateResult(wf);
-}
-
-/**
- * Render a workflow accessor call — the three verbs of M-T5.36 §1.
- *
- *   api.<wf>.run({…})        → POST /api/workflows/<snake>
- *   api.<wf>.instances()     → GET  /api/workflows/<snake>/instances
- *   api.<wf>.instance(key)   → GET  /api/workflows/<snake>/instances/{key}
- *
- * All three paths are already mounted by every backend — hono's
- * `workflowsRoutes` under `app.route("/api/workflows", …)`, python's
- * `APIRouter(prefix="/workflows")`, java's `@RequestMapping("/api/workflows")`,
- * elixir's `workflow_instances_controller`, and .NET's workflow controller —
- * so this arm adds no wire surface, it only lets a `test e2e` body reach one.
- *
- * `.run()` answers 204 with an empty body, which `__post` already returns as
- * `{}` — or, for a `create(…): T`, 200 with the bare declared value (a `let`
- * bound to it is a `valueLocals` entry, so it is never `.id`-unwrapped); the
- * instance reads answer the persisted correlation row's
- * `instanceWireShape`, which is what makes a folded saga's scalars assertable
- * (the verb M-T9.12's follow-up said the DSL did not have).
- *
- * The two route-existence conditions are re-checked here rather than assumed:
- * `generate system` can run on IR that never passed the validator (the
- * `api.workflows` split brain is the cautionary case — a validator arm with no
- * renderer arm crashed generation with a bare stack trace), so the emitter
- * refuses in its own words instead of emitting a request nothing answers.
- */
-function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx): string {
-  const slug = workflowRouteSlug(wf);
-  const prefix = ctx.apiBasePath;
-  if (call.method === "run") {
-    if (!emitsCommandRoute(wf)) {
-      throw new Error(
-        `e2e: api.${call.aggregateSlug}.run(…) has no route — workflow '${wf.name}' is ` +
-          `event-triggered, so no backend mounts POST ${prefix}/workflows/${slug}.`,
-      );
-    }
-    // One argument, and it IS the body: the facade's `create` params by name,
-    // exactly like `api.<aggs>.create({…})`.
-    const body = call.args[0] ? renderE2EExpr(call.args[0], ctx) : "{}";
-    const url = `\`\${base}${prefix}${workflowRunPath(wf)}\``;
-    // The optional second argument sends an `If-Match` header the workflow's
-    // saves must not act on (validated as `loom.e2e-call-options`).
-    const options = readE2eCallOptions(call.args[1]);
-    if (options === "malformed") {
-      throw new Error(
-        `e2e: api.${call.aggregateSlug}.run(body, options) — options must be { ifMatch: <version> }`,
-      );
-    }
-    if (options) {
-      return `await __postIfMatch(${url}, ${body}, ${renderE2EExpr(options.ifMatch, ctx)})`;
-    }
-    return `await __post(${url}, ${body})`;
-  }
-  if (call.method === "instances" || call.method === "instance") {
-    if (!emitsInstanceRoutes(wf)) {
-      throw new Error(
-        `e2e: api.${call.aggregateSlug}.${call.method}(…) has no route — workflow ` +
-          `'${wf.name}' declares no correlation field, so it persists no instance row.`,
-      );
-    }
-    if (call.method === "instances") {
-      return `await __get(\`\${base}${prefix}/workflows/${slug}/instances\`)`;
-    }
-    if (call.args.length < 1) {
-      throw new Error(`e2e: api.${call.aggregateSlug}.instance(key) requires a key argument`);
-    }
-    // The CORRELATION key, through the same `renderIdArg` every other accessor
-    // uses — so a `let` bound to a create gets `.id` appended automatically and
-    // `api.<wf>.instance(ord)` reads the row the saga keyed on that order.
-    const keyExpr = renderIdArg(call.args[0], ctx);
-    return `await __get(\`\${base}${prefix}/workflows/${slug}/instances/\${${keyExpr}}\`)`;
-  }
-  throw new Error(
-    `e2e: unknown workflow verb 'api.${call.aggregateSlug}.${call.method}'. ` +
-      `Available: ${E2E_WORKFLOW_VERBS.join(", ")}.`,
-  );
-}
-
-/** Render a folded-projection read (`api.<proj>.byKey(k)` / `.list()`).  The
- *  route is `GET /projections/<snake(name)>[/{key}]` on every backend (the
- *  read-model row surface projection.md emits), so one assertion runs against
- *  the whole behavioural matrix. */
-function renderProjectionRead(proj: ProjectionIR, call: ApiCallShape, ctx: RenderCtx): string {
-  const slug = snake(proj.name);
-  const prefix = ctx.apiBasePath;
-  if (call.method === "list") {
-    const url = `\`\${base}${prefix}/projections/${slug}\``;
-    if (proj.params.length === 0) return `await __get(${url})`;
-    // A parameterised projection reads its DECLARED parameters off the query
-    // string, positionally in declared order — the same binding a routed
-    // query handler's non-path args take (`__qs`).  An `X id` param takes a
-    // create result the way `getById(id)` does.
-    const fields = proj.params.map((p, i) => {
-      const arg = call.args[i] as ExprIR;
-      const expr = p.type.kind === "id" ? renderIdArg(arg, ctx) : renderE2EExpr(arg, ctx);
-      return `${p.name}: ${expr}`;
-    });
-    return `await __route("GET", __qs(${url}, { ${fields.join(", ")} }))`;
-  }
-  // byKey(key) — the correlation column the fold routed to.
-  if (call.args.length < 1) {
-    throw new Error(`e2e: api.${call.aggregateSlug}.byKey(key) requires a key argument`);
-  }
-  const keyExpr = renderIdArg(call.args[0], ctx);
-  return `await __get(\`\${base}${prefix}/projections/${slug}/\${${keyExpr}}\`)`;
-}
-
-function findProjectionBySlug(
-  slug: string,
-  contexts: BoundedContextIR[],
-): ProjectionIR | undefined {
-  for (const c of contexts) {
-    for (const p of c.projections) {
-      if (lowerFirst(p.name) === slug || snake(p.name) === slug) return p;
-    }
-  }
-  return undefined;
-}
-
-function findAggregateBySlug(slug: string, contexts: BoundedContextIR[]): AggregateIR | undefined {
-  for (const c of contexts) {
-    for (const a of c.aggregates) {
-      if (slugNamesAggregate(slug, a.name)) return a;
-    }
-  }
-  return undefined;
-}
-
-/** An abstract base's list read: the routed polymorphic read's `all`. */
-function polymorphicReadFind(name: string, base: AggregateIR, ctx: RenderCtx): FindIR | undefined {
-  const owner = ctx.contexts.find((c) => c.aggregates.includes(base));
-  if (!owner) return undefined;
-  return polymorphicReadOperations(base, owner).find(
-    (o) => o.kind === "find" && o.find?.name === name,
-  )?.find;
-}
-
-function findRepoQuery(name: string, agg: AggregateIR, ctx: RenderCtx): FindIR | undefined {
-  for (const c of ctx.contexts) {
-    for (const r of c.repositories) {
-      if (r.aggregateName !== agg.name) continue;
-      for (const f of r.finds) if (f.name === name) return f;
-    }
-  }
-  return undefined;
 }
 
 function serviceSlug(name: string): string {
@@ -1550,36 +1047,35 @@ function serviceSlug(name: string): string {
  *  correct for them and coercing would produce NaN. */
 const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
   {
-    // `api.<aggs>.update(id, body, { ifMatch: v })` (e2e-call-options.ts) — the
-    // operation POST with the optimistic-concurrency precondition.  The version
+    // `SalesApi.updateOrder(…, ifMatch: v)` — the operation POST with the optimistic-concurrency precondition.  The version
     // is sent as a quoted entity-tag, the form every backend's If-Match parser
     // accepts (it is what the API's own ETag hands a client).  On demand, so a
     // suite without the option carries no dead helper.
     name: "__postIfMatch",
     src: `async function __postIfMatch(url: string, body: unknown, version: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", "if-match": \`"\${String(version)}"\`, ...__authHeaders() },
     body: JSON.stringify(body ?? {}),
   });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`POST \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`POST \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`POST \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`POST \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
 }`,
   },
   {
-    // `expect(api.<aggs>.getById(id)).toBeCached()` — the by-id read's cache
+    // `expect(SalesApi.getOrderById(id: …)).toBeCached()` — the by-id read's cache
     // status header (`hit` / `miss`).
     name: "__cacheStatus",
     src: `async function __cacheStatus(url: string): Promise<string | null> {
-  const r = await fetch(url, { headers: __authHeaders() });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`GET \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  return r.headers.get(${JSON.stringify(CACHE_STATUS_HEADER)});
+  const response = await fetch(url, { headers: __authHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`GET \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
+  return response.headers.get(${JSON.stringify(CACHE_STATUS_HEADER)});
 }`,
   },
   {
@@ -1659,25 +1155,25 @@ function __instant(v: unknown): string {
     name: "__delete",
     src: `// Canonical destroy — \`DELETE /api/<aggs>/{id}\`.
 //
-// Unlike \`__post\` / \`__get\` this asserts the SUCCESS status, not just \`r.ok\`.
+// Unlike \`__post\` / \`__get\` this asserts the SUCCESS status, not just \`response.ok\`.
 // The derivation declares destroy with NO response type, and
 // \`test/ir/api-surface-parity.test.ts\` reads shape "none" (204, empty body) off
 // all five backends' own routers — Hono's \`204: { description: "No Content" }\`,
 // FastAPI's \`status_code=204\` with no \`response_model\`, Spring's \`void\`,
 // ASP.NET's bare \`[ProducesResponseType(204)]\`, Phoenix's
 // \`send_resp(conn, 204, "")\`.  A backend that answers 200-with-a-body still
-// satisfies \`r.ok\`, which is exactly how the canonical \`update\` route shipped a
+// satisfies \`response.ok\`, which is exactly how the canonical \`update\` route shipped a
 // 200 against a declared 204 (#2342) with every spec-vs-spec gate green.  So the
 // declared contract is checked here, where a real request can see it.
 async function __delete(url: string, version?: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+  const response = await fetch(url, {
     method: "DELETE",
     headers: { ...(version === undefined ? {} : { "if-match": \`"\${String(version)}"\` }), ...__authHeaders() },
   });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`DELETE \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  if (r.status !== 204 || text !== "") {
-    throw new Error(\`DELETE \${url} → \${r.status}: expected 204 No Content with an empty body, got \${r.status} \${JSON.stringify(text.slice(0, 200))}\`);
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`DELETE \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
+  if (response.status !== 204 || text !== "") {
+    throw new Error(\`DELETE \${url} → \${response.status}: expected 204 No Content with an empty body, got \${response.status} \${JSON.stringify(text.slice(0, 200))}\`);
   }
   // 204 carries no body; there is nothing to bind.
   return null;
@@ -1703,13 +1199,13 @@ async function __route(method: string, url: string, body?: unknown): Promise<__W
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  const r = await fetch(url, init);
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  const response = await fetch(url, init);
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`\${method} \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`\${method} \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
 }`,
   },
@@ -1765,15 +1261,15 @@ async function __boundRoute(
     init.body = JSON.stringify(body.json);
   }
   init.redirect = "manual";
-  const r = await fetch(url, init);
-  const text = await r.text();
-  if (!r.ok && !(reply && r.status >= 300 && r.status < 400))
-    throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  if (reply) return __replied(r, text, reply, url);
+  const response = await fetch(url, init);
+  const text = await response.text();
+  if (!response.ok && !(reply && response.status >= 300 && response.status < 400))
+    throw new Error(\`\${method} \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
+  if (reply) return __replied(response, text, reply, url);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`\${method} \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
 }
 
@@ -1787,12 +1283,12 @@ type __ReplySpec = {
 // The result record a reply route laid on the response, read back: its JSON
 // fields, the raw body's text, each header (as its field's type reads), and
 // the attachment's file name.
-function __replied(r: Response, text: string, spec: __ReplySpec, url: string): __WireBody {
+function __replied(response: Response, text: string, spec: __ReplySpec, url: string): __WireBody {
   // A redirect's Location is a same-origin path, the server's own origin or
   // one the deployable declares: anything else is an open redirect, which
   // fails the run whatever stack answered it.
-  if (spec.redirect && r.status >= 300 && r.status < 400) {
-    const target = r.headers.get("location") ?? "";
+  if (spec.redirect && response.status >= 300 && response.status < 400) {
+    const target = response.headers.get("location") ?? "";
     const own = new URL(url).origin;
     const sameOrigin = target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\");
     let origin = "";
@@ -1800,22 +1296,31 @@ function __replied(r: Response, text: string, spec: __ReplySpec, url: string): _
       origin = new URL(target).origin;
     } catch {}
     if (!sameOrigin && origin !== own && !spec.redirect.includes(origin))
-      throw new Error(\`open redirect: \${url} → \${r.status} Location \${target}\`);
+      throw new Error(\`open redirect: \${url} → \${response.status} Location \${target}\`);
   }
   const record: Record<string, unknown> =
-    spec.raw === undefined && text && (r.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
+    spec.raw === undefined && text && (response.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
   if (spec.raw !== undefined) record[spec.raw] = text;
   for (const [field, header, kind] of spec.headers) {
-    const v = r.headers.get(header);
+    const v = response.headers.get(header);
     record[field] = v === null ? null : kind === "number" ? Number(v) : kind === "bool" ? v === "true" : v;
   }
   if (spec.attachment !== undefined) {
-    const cd = r.headers.get("content-disposition") ?? "";
+    const cd = response.headers.get("content-disposition") ?? "";
     const star = /filename\\*=UTF-8''([^;]+)/.exec(cd);
     const plain = /filename="([^"]*)"/.exec(cd);
     record[spec.attachment] = star ? decodeURIComponent(star[1]) : plain ? plain[1] : null;
   }
   return record;
+}`,
+  },
+  {
+    // A list a frozen target reads whole, as the page a live one answers.
+    name: "__asPage",
+    src: `async function __asPage(read: Promise<__WireBody>): Promise<__WireBody> {
+  const rows = await read;
+  if (!Array.isArray(rows)) return rows;
+  return { items: rows, page: 1, pageSize: rows.length, total: rows.length, totalPages: 1 };
 }`,
   },
   {
@@ -1825,11 +1330,24 @@ function __replied(r: Response, text: string, spec: __ReplySpec, url: string): _
     name: "__qs",
     src: `// Append query params to a URL (the paged-run routed handler's non-path args).
 function __qs(url: string, params: Record<string, unknown>): string {
-  const qs = new URLSearchParams();
+  const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) qs.set(k, String(v));
+    if (v != null) search.set(k, String(v));
   }
-  return qs.toString().length > 0 ? \`\${url}?\${qs}\` : url;
+  return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
+}`,
+  },
+  {
+    name: "__qsList",
+    src: `// Append query params to a URL, a list as one key per element.
+function __qsList(url: string, params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    for (const x of Array.isArray(v) ? v : [v]) {
+      if (x != null) search.append(k, String(x));
+    }
+  }
+  return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
 }`,
   },
 ];
@@ -1838,10 +1356,28 @@ const BEARER_FROM_ENV = "const token = process.env.E2E_BEARER_TOKEN;";
 
 /** A principal's claims as the JSON object the dev-stub header carries —
  *  keyed by declared `user` field name — or `null` for no clause. */
-function renderPrincipalClaims(p: TestPrincipalIR | undefined): string {
+function renderPrincipalClaims(p: TestPrincipalIR | undefined, ctx: RenderCtx): string {
   if (!p) return "null";
   // A claim name is a `user` field name — always a bare identifier.
-  return `{ ${p.claims.map((c) => `${c.name}: ${JSON.stringify(c.value)}`).join(", ")} }`;
+  return `{ ${tokenPrincipal(ctx.view, p)
+    .claims.map((c) => `${c.name}: ${JSON.stringify(c.value)}`)
+    .join(", ")} }`;
+}
+
+/** The line that gives an `as { role: … }` principal its membership, where roles
+ *  are memberships. */
+function seatMember(p: TestPrincipalIR | undefined, ctx: RenderCtx): string[] {
+  const role = p && memberRoleOf(ctx.view, p);
+  if (!role) return [];
+  const claim = (name: string): string =>
+    JSON.stringify(p.claims.find((c) => c.name === name)?.value ?? null);
+  const member = [
+    `user: ${claim("id")}`,
+    `tenant: ${claim(ctx.view.tenancy!.claimField)}`,
+    `role: ${JSON.stringify(role.value)}`,
+    `email: ${claim(INVITE_EMAIL_CLAIM)}`,
+  ];
+  return [`await __seatMember({ ${member.join(", ")} });`];
 }
 
 const DEV_CLAIMS_FROM_ENV = "const claims = process.env.E2E_DEV_CLAIMS;";
@@ -1851,11 +1387,11 @@ const DEV_CLAIMS_FROM_PRINCIPAL =
 const AUTH_HEADERS_RETURN = "  return headers;\n}\n\n// ── Test isolation";
 const ORG_HEADERS_RETURN =
   "  Object.assign(headers, __orgHeaders);\n  return headers;\n}\n\n// ── Test isolation";
-/** The headers a block's \`in { org, reason }\` line adds to every request after it. */
+/** The headers a block's \`in { tenant, reason }\` line adds to every request after it. */
 const ORG_SLOT = `// The org (and access reason) headers the running block's \`in { … }\` line sets.
 let __orgHeaders: Record<string, string> = {};
-// The org a path-sourced deployable reads from the URL (\`tenant: path\`): every
-// request after the block's \`in { org }\` line is prefixed with it.
+// The tenant a path-sourced deployable reads from the URL (\`tenant: path\`): every
+// request after the block's \`in { tenant }\` line is prefixed with it.
 let __orgPath = "";
 function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
   if (__orgPath === "") return fetch(url, init);
@@ -1869,25 +1405,35 @@ function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
 function hookHelper(deployables: readonly string[]): string {
   return `const __HOOKED = [${deployables.map((d) => `"${d}"`).join(", ")}];
 
-async function __hook(path: string, what: string, body: unknown): Promise<unknown[]> {
+async function __hook(path: string, what: string, body: unknown, on = __HOOKED): Promise<unknown[]> {
   const token = process.env.${TEST_RESET_TOKEN_ENV} ?? "";
   const answers: unknown[] = [];
-  for (const name of __HOOKED) {
+  for (const name of on) {
     const url = \`\${ENDPOINTS[name]}\${path}\`;
     if (token === "" || !__isLoopbackBase(url)) {
       throw new Error(
         \`\${what} needs the test hook at \${url}: start the backend with ${TEST_RESET_ENV}=1 ${TEST_RESET_TOKEN_ENV}=<secret> and run this suite with ${TEST_RESET_TOKEN_ENV}=<secret> against a loopback address\`,
       );
     }
-    const r = await fetch(url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "${TEST_RESET_HEADER}": token },
       body: JSON.stringify(body),
     });
-    if (!r.ok) throw new Error(\`POST \${url} → \${r.status}: \${what} failed\`);
-    answers.push(await r.json());
+    if (!response.ok) throw new Error(\`POST \${url} → \${response.status}: \${what} failed\`);
+    answers.push(await response.json());
   }
   return answers;
+}`;
+}
+
+/** The suite's half of an `as { role: … }` principal. */
+function memberHelper(seated: readonly string[]): string {
+  return `// Roles are memberships: \`as { role: … }\` gives the person an active one.
+type __Member = { user: string; tenant: string; role: string; email: string | null };
+
+async function __seatMember(member: __Member): Promise<void> {
+  await __hook(${JSON.stringify(TEST_MEMBER_PATH)}, "\`as { role: … }\`", member, [${seated.map((d) => `"${d}"`).join(", ")}]);
 }`;
 }
 
@@ -1998,12 +1544,17 @@ interface PrincipalSignIns {
 /** Each `as { … }` principal of the suite with the first dev-realm user whose
  *  token carries all the claims it names.  `demo` comes first in the realm, so
  *  a principal it satisfies signs in as it. */
-function principalSignIns(tests: readonly TestE2EIR[], available: DevIdpUser[]): PrincipalSignIns {
+function principalSignIns(
+  sys: DeclaredSystemIR,
+  tests: readonly TestE2EIR[],
+  available: DevIdpUser[],
+): PrincipalSignIns {
   const users: Record<string, DevIdpUser> = {};
-  const principals = tests.flatMap((t) => [
-    ...(t.principal ? [t.principal] : []),
-    ...t.statements.flatMap((s) => (s.kind === "principal" ? [s.principal] : [])),
-  ]);
+  const principals = tests.flatMap((t) => {
+    const target = sys.deployables.find((d) => d.name === t.deployableName);
+    const declared = e2ePrincipalsOfTest(t);
+    return target ? declared.map((p) => tokenPrincipal(deployableView(sys, target), p)) : declared;
+  });
   for (const principal of principals) {
     const claims = Object.fromEntries(principal.claims.map((c) => [c.name, c.value]));
     const match = available.find((u) =>
@@ -2098,21 +1649,21 @@ async function __mintToken(username: string, password: string): Promise<string> 
   let last = "";
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      const r = await fetch(__DEV_IDP_TOKEN_URL, {
+      const response = await fetch(__DEV_IDP_TOKEN_URL, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body,
       });
-      const text = await r.text();
-      if (r.ok) {
+      const text = await response.text();
+      if (response.ok) {
         const token = (JSON.parse(text) as { access_token?: string }).access_token;
         if (token) return token;
         last = "the token response carried no access_token";
         break;
       }
-      last = \`\${r.status} \${text.slice(0, 200)}\`;
+      last = \`\${response.status} \${text.slice(0, 200)}\`;
       // A 4xx other than 404 is a wrong client/user, not a realm still loading.
-      if (r.status !== 404 && r.status < 500) break;
+      if (response.status !== 404 && response.status < 500) break;
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
     }
@@ -2148,13 +1699,13 @@ async function __ensureBearer(): Promise<void> {
   let last = "";
   for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      const r = await fetch(__DEV_IDP_TOKEN_URL, {
+      const response = await fetch(__DEV_IDP_TOKEN_URL, {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body,
       });
-      const text = await r.text();
-      if (r.ok) {
+      const text = await response.text();
+      if (response.ok) {
         const token = (JSON.parse(text) as { access_token?: string }).access_token;
         if (token) {
           __devIdpBearer = token;
@@ -2163,9 +1714,9 @@ async function __ensureBearer(): Promise<void> {
         last = "the token response carried no access_token";
         break;
       }
-      last = \`\${r.status} \${text.slice(0, 200)}\`;
+      last = \`\${response.status} \${text.slice(0, 200)}\`;
       // A 4xx other than 404 is a wrong client/user, not a realm still loading.
-      if (r.status !== 404 && r.status < 500) break;
+      if (response.status !== 404 && response.status < 500) break;
     } catch (err) {
       last = err instanceof Error ? err.message : String(err);
     }
@@ -2352,9 +1903,9 @@ async function __resetState(base: string): Promise<void> {
   }
   __resetOnce.add(base);
   const url = \`\${base}\${__RESET_PATH}\`;
-  let r: Response;
+  let response: Response;
   try {
-    r = await fetch(url, {
+    response = await fetch(url, {
       method: "POST",
       headers: { ...__authHeaders(), [__RESET_HEADER]: token },
     });
@@ -2362,9 +1913,9 @@ async function __resetState(base: string): Promise<void> {
     const message = err instanceof Error ? err.message : String(err);
     throw new Error(\`E2E state reset could not reach \${url}: \${message}\`);
   }
-  if (r.ok) return;
-  const detail = await r.text().catch(() => "");
-  if (r.status === 404) {
+  if (response.ok) return;
+  const detail = await response.text().catch(() => "");
+  if (response.status === 404) {
     // NOT fatal: the suite holds a token but this backend was not started with
     // the reset switched on (it answers 404 having touched nothing).  Degrade
     // to shared state and SAY SO once, rather than surfacing it later as a
@@ -2389,9 +1940,9 @@ async function __resetState(base: string): Promise<void> {
   // a proxy in the way — and silently carrying on would hide it.
   throw new Error(
     [
-      \`E2E state reset failed: POST \${url} → \${r.status}\${detail ? ": " + detail.slice(0, 200) : ""}\`,
+      \`E2E state reset failed: POST \${url} → \${response.status}\${detail ? ": " + detail.slice(0, 200) : ""}\`,
       "",
-      r.status === 403
+      response.status === 403
         ? "The backend refused the token: ${TEST_RESET_TOKEN_ENV} here must equal the one the backend was started with."
         : "",
       "Without it this suite is NOT idempotent — it passes on a fresh database",
@@ -2406,42 +1957,54 @@ async function __resetState(base: string): Promise<void> {
       .join("\\n"),
   );
 }
+`;
 
-async function __post(url: string, body: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+/** The request helpers most test calls go through.  A suite carries the ones its
+ *  tests call, so an emitted helper is never dead code.  In dependency order from
+ *  the end: `__getQuery` calls `__get`. */
+const E2E_REQUEST_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
+  {
+    name: "__post",
+    src: `async function __post(url: string, body: unknown): Promise<__WireBody> {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", ...__authHeaders() },
     body: JSON.stringify(body ?? {}),
   });
-  const text = await r.text();
+  const text = await response.text();
   // Check the status BEFORE parsing: a 404 (or any error) often carries a
   // non-JSON body (e.g. Hono's "404 Not Found"), and parsing it first would
   // mask the real status behind an opaque "JSON Parse error".
-  if (!r.ok) throw new Error(\`POST \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  if (!response.ok) throw new Error(\`POST \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`POST \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`POST \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __get(url: string): Promise<__WireBody> {
-  const r = await fetch(url, { headers: __authHeaders() });
-  const text = await r.text();
-  if (!r.ok) throw new Error(\`GET \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+}`,
+  },
+  {
+    name: "__get",
+    src: `async function __get(url: string): Promise<__WireBody> {
+  const response = await fetch(url, { headers: __authHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error(\`GET \${url} → \${response.status} \${response.statusText}\${text ? ": " + text : ""}\`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(\`GET \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
+    throw new Error(\`GET \${url} → \${response.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
-}
-
-async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
-  const qs = new URLSearchParams();
+}`,
+  },
+  {
+    name: "__getQuery",
+    src: `async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
+  const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) qs.set(k, String(v));
+    if (v != null) search.set(k, String(v));
   }
-  const full = qs.toString().length > 0 ? \`\${url}?\${qs}\` : url;
+  const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
   return __get(full);
-}
-`;
+}`,
+  },
+];

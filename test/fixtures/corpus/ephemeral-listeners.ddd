@@ -18,7 +18,7 @@ system EphemeralListenersSys {
   user { id: string  role: string }
   subdomain Shop {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status: string
         operation place() {
@@ -37,7 +37,7 @@ system EphemeralListenersSys {
       channel Live { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
       channel Feed { carries: OrderShipped  delivery: queue  retention: work }
 
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         order: Order id
         customer: string
         bySystem: bool
@@ -53,7 +53,7 @@ system EphemeralListenersSys {
         order: Order id
         create(e: OrderPlaced) by e.order {
           precondition e.customer != "boom"
-          send CreateReceiptCommand { order: e.order, customer: e.customer, bySystem: currentUser.isSystem }
+          send CreateReceipt { order: e.order, customer: e.customer, bySystem: currentUser.isSystem }
         }
       }
       projection Shipments keyed by order {
@@ -86,43 +86,43 @@ system EphemeralListenersSys {
   test e2e "an ephemeral-only event's listener runs once inline, and a durable channel keeps it durable" against d {
     as { id: "olga", role: "operator" }
     // Shape A: the listener ran once, after the commit, as the system principal.
-    let ok = api.orders.create({ customer: "c-1", status: "Draft" })
-    api.orders.place(ok)
-    expect(api.receipts.all().total).toBe(1)
-    let receipt = api.receipts.all().items.first()
+    let ok = ShopApi.createOrder(customer: "c-1", status: "Draft")
+    ShopApi.placeOrder(id: ok.id)
+    expect(ShopApi.listReceipts().total).toBe(1)
+    let receipt = ShopApi.listReceipts().items.first()
     expect(receipt.customer).toBe("c-1")
     expect(receipt.bySystem).toBe(true)
-    expect(api.acknowledge.instance(ok).order).toBe(ok.id)
-    expect(api.acknowledge.instances().count()).toBe(1)
+    expect(ShopApi.getAcknowledgeInstance(id: ok.id).order).toBe(ok.id)
+    expect(ShopApi.listAcknowledgeInstances().items.count()).toBe(1)
 
     // Shape A, failing: the command answers 2xx with its write committed, the
     // listener's effect is absent, and no delivery row parks.
-    let bad = api.orders.create({ customer: "boom", status: "Draft" })
-    api.orders.place(bad)
-    expect(api.orders.getById(bad).status).toBe("Placed")
-    expect(api.receipts.all().total).toBe(1)
-    expect(api.acknowledge.instance(bad)).toThrow(404)
-    expect(api.orders.stuck().total).toBe(0)
+    let bad = ShopApi.createOrder(customer: "boom", status: "Draft")
+    ShopApi.placeOrder(id: bad.id)
+    expect(ShopApi.getOrderById(id: bad.id).status).toBe("Placed")
+    expect(ShopApi.listReceipts().total).toBe(1)
+    expect(ShopApi.getAcknowledgeInstance(id: bad.id)).toThrow(404)
+    expect(ShopApi.stuck().total).toBe(0)
 
     // Shape B: a durable channel also carries the event, so its fold is
     // delivered after the commit, once.
-    api.orders.ship(ok)
-    expect(api.shipments.byKey(ok.id).shipped).toBe(1)
-    expect(api.shipments.list().count()).toBe(1)
-    expect(api.orders.stuck().total).toBe(0)
+    ShopApi.shipOrder(id: ok.id)
+    expect(ShopApi.getShipments(key: ok.id).shipped).toBe(1)
+    expect(ShopApi.listShipments().items.count()).toBe(1)
+    expect(ShopApi.stuck().total).toBe(0)
 
     // The remaining derived routes, on rows no listener reacts to.
-    expect(api.orders.all().items.length).toBe(2)
-    let spare = api.orders.create({ customer: "c-3", status: "Closed" })
-    api.orders.update(spare, { customer: "c-4", status: "Closed" })
-    expect(api.orders.getById(spare).customer).toBe("c-4")
-    api.orders.destroy(spare)
-    expect(api.orders.getById(spare)).toThrow(404)
+    expect(ShopApi.listOrders().items.length).toBe(2)
+    let spare = ShopApi.createOrder(customer: "c-3", status: "Closed")
+    ShopApi.updateOrder(id: spare.id, customer: "c-4", status: "Closed")
+    expect(ShopApi.getOrderById(id: spare.id).customer).toBe("c-4")
+    ShopApi.destroyOrder(id: spare.id)
+    expect(ShopApi.getOrderById(id: spare.id)).toThrow(404)
     // A caller is not the system principal: the receipt write gate refuses it.
-    expect(api.receipts.create({ order: ok.id, customer: "manual", bySystem: false })).toThrow(403)
-    expect(api.receipts.update(receipt, { order: ok.id, customer: "edited", bySystem: false })).toThrow(403)
-    expect(api.receipts.destroy(receipt)).toThrow(403)
-    expect(api.receipts.getById(receipt).customer).toBe("c-1")
+    expect(ShopApi.createReceipt(order: ok.id, customer: "manual", bySystem: false)).toThrow(403)
+    expect(ShopApi.updateReceipt(id: receipt.id, order: ok.id, customer: "edited", bySystem: false)).toThrow(403)
+    expect(ShopApi.destroyReceipt(id: receipt.id)).toThrow(403)
+    expect(ShopApi.getReceiptById(id: receipt.id).customer).toBe("c-1")
   }
 }
 

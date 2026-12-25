@@ -24,15 +24,17 @@
 import { describe, expect, it } from "vitest";
 import { reflection } from "../../../src/language/generated/ast.js";
 import { printExpr, printStmt, printStructural } from "../../../src/language/print/index.js";
+import { SYNTHETIC_NODES } from "../../_helpers/synthetic-nodes.js";
 
 /** Concrete (instantiable) leaf types reachable under an abstract union —
  *  a type is a leaf iff it has no proper subtypes of its own.  This drops
  *  the union itself and any intermediate sub-unions, leaving only the
- *  `$type`s a parsed node can actually carry. */
+ *  `$type`s a parsed node can actually carry (a node only the macro layer
+ *  builds has no source text to print). */
 function concreteLeaves(union: string): string[] {
   return reflection
     .getAllSubTypes(union)
-    .filter((t) => reflection.getAllSubTypes(t).length === 1)
+    .filter((t) => reflection.getAllSubTypes(t).length === 1 && !SYNTHETIC_NODES.has(t))
     .sort();
 }
 
@@ -98,7 +100,6 @@ const NOT_PROBED: Record<string, string> = {
   BaseType: "`printTypeAtom` ends in a `never` check",
   ConfigValue: "one member, typed at its printer",
   ConnectionSource: "exhaustive switch with a `string` return type",
-  LayoutSlot: "two members, discriminated at `printLayout`",
   LiteralExpr: "subset of `Expression`",
   MacroArgValue: "exhaustive switch with a `string` return type",
   MigrationStepDecl: "narrowed by `$type` inside `printMigration`",
@@ -106,6 +107,7 @@ const NOT_PROBED: Record<string, string> = {
   MigrationStepOwner: "cross-reference target type, never printed as a node",
   NamedDecl: "cross-reference target type",
   ProjectionSource: "cross-reference target type",
+  ReadModel: "cross-reference target type",
   ResourceTarget: "cross-reference target type",
   Targetable: "cross-reference target type",
   TestSubject: "cross-reference target type",

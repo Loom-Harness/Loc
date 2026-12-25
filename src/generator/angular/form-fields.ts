@@ -2,7 +2,7 @@ import { type FormTextKind, formTextRule } from "../../ir/plan/form-text.js";
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { enumPool, type ScopeField } from "../../ir/util/reachable-types.js";
 import { modelTextEntry, modelTextKey } from "../../util/model-text-key.js";
-import { humanize, lowerFirst, plural, upperFirst } from "../../util/naming.js";
+import { humanize, lowerFirst, upperFirst } from "../../util/naming.js";
 import {
   clientPrefillSource,
   clockInputJs,
@@ -162,7 +162,7 @@ export function idTargetForField(t: TypeIR, ctx: WalkContext): AngularIdTargetSp
   const hookVar = `${lowerFirst(target.name)}Options`;
   return {
     hookVar,
-    hookFn: `use${plural(target.name)}Options`,
+    hookFn: `use${target.name}Options`,
     importFrom: `../../api/${lowerFirst(target.name)}`,
     optionsExpr: `${hookVar}.data() ?? []`,
   };
@@ -817,7 +817,7 @@ function angularBoolInput(_f: FormFieldSpec, c: AngularArmCtx): string {
 function angularRefInput(f: FormFieldSpec, c: AngularArmCtx): string {
   const { t, ctx, testidBase, label, testid, cn, style } = c;
   // `X id` (cross-aggregate reference) → a Select populated from the target's
-  // `useAll<X>()` collection (parity with React/Vue/Svelte's
+  // `use<X>List()` collection (parity with React/Vue/Svelte's
   // `field-input-id-select`).  Gated exactly like `form-fields-vm.ts`: emit a
   // Select only when the target aggregate resolves and carries a `derived
   // display` (the option label = its wire `display` field); otherwise fall
@@ -1689,7 +1689,7 @@ export function partitionAngularFields(
     }),
     flatNames: flat.map((f) => f.name),
     // A value-object sub-field that is itself an `X id` needs the target's
-    // `useAll<X>()` Select query hoisted too (rare, but kept uniform).
+    // `use<X>List()` Select query hoisted too (rare, but kept uniform).
     idTargets: collectIdTargets([...flat, ...groupIdFields], ctx),
     fieldArrays,
     arrayMarkup,

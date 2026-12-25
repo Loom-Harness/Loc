@@ -1,0 +1,51 @@
+// `create(e: X)` and `on(e: X)` on one workflow are start-or-continue: `create`
+// runs when the correlation has no instance, `on` when it has one, never both.
+system WorkflowStartOrContinue {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Item is optimisticallyConcurrent {
+        qty: int
+        create(qty: int) { qty := qty }
+        operation restock(n: int) { qty := qty + n  emit Stocked { item: id, n: n } }
+      }
+      event Stocked { item: Item id, n: int }
+      workflow Restock {
+        itemId: Item id
+        restocks: int
+        lastN: int
+        create(e: Stocked) by e.item { restocks := 1  lastN := e.n }
+        on(e: Stocked) by e.item { restocks := restocks + 1  lastN := e.n }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "the second event continues the instance the first one started" against d {
+    let item = ShopApi.createItem(qty: 1)
+    ShopApi.restockItem(id: item.id, n: 2)
+    expect(ShopApi.getRestockInstance(id: item.id).restocks).toBe(1)
+    ShopApi.restockItem(id: item.id, n: 3)
+    expect(ShopApi.getRestockInstance(id: item.id).restocks).toBe(2)
+    ShopApi.restockItem(id: item.id, n: 4)
+    let run = ShopApi.getRestockInstance(id: item.id)
+    expect(run.restocks).toBe(3)
+    expect(run.lastN).toBe(4)
+    expect(ShopApi.listRestockInstances().items.count()).toBe(1)
+    expect(ShopApi.getItemById(id: item.id).qty).toBe(10)
+    expect(ShopApi.listItems().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Restock { plural: Restocks }
+}

@@ -28,7 +28,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain Sales { context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         derived display: string = this.customer
         operation confirm() { }
@@ -37,7 +37,6 @@ const SRC = `
     api SalesApi has routes(of: Sales)
     ui WebApp {
       framework: svelte
-      api Sales: SalesApi
       page OrderAdmin {
         route: "/orders/:id/admin"
         body: Stack { DestroyForm { of: Order } }
@@ -54,7 +53,7 @@ const SRC = `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+    deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp, port: 3001 }
   }
 `;
 

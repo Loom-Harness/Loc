@@ -1,0 +1,97 @@
+{
+  "title": "`tenant: header` with a membership and a registry rung: a member enters by the membership with no reason, a rung caller by the rung with one, anyone else is refused",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/projections/my_org": "autoFindAll",
+      "route:GET /api/orgs/search": "declaredFind",
+      "route:POST /api/member_erasures": "create",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/member_erasures": "autoFindAll",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/notes/{id}/update": "crudishUpdate",
+      "route:DELETE /api/notes/{id}": "destroy",
+      "route:GET /api/members/{id}": "getById",
+      "route:POST /api/members": "create",
+      "route:POST /api/members/{id}/leave": "domainOp",
+      "route:POST /api/members/{id}/erase": "domainOp",
+      "route:POST /api/members/{id}/change_role": "domainOp",
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/notes": "autoFindAll",
+      "route:GET /api/members": "autoFindAll",
+      "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
+      "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
+      "route:GET /api/me/memberships": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "create POST /api/members": "sharedTenancyIdentity",
+    "getById GET /api/members/{id}": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/leave": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "find GET /api/members": "sharedTenancyIdentity",
+    "create POST /api/member_erasures": "requestDataGate",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/leave": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members": "sharedTenancyIdentity",
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 5,
+      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null ||` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write",
+      "issue": "#8478"
+    },
+    "unknown{no-rule}": {
+      "n": 5,
+      "why": "the 5 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

@@ -45,6 +45,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { copyLocales, localesBeside } from "./case-source.mjs";
+import { uploadTimeProbe } from "./upload-time-ui.mjs";
 import {
   driveAddRider,
   driveAddVehicle,
@@ -75,8 +76,11 @@ import {
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
-import { orgSwitchProbe } from "./org-switch-ui.mjs";
+import { historyProbe } from "./history-ui.mjs";
 import { instanceViewProbe } from "./instance-view-ui.mjs";
+import { stateTypesProbe } from "./state-types-ui.mjs";
+import { orgSwitchProbe } from "./org-switch-ui.mjs";
+import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
@@ -240,6 +244,76 @@ async function numericListProbe(origin, cfg) {
 }
 
 /**
+ * The rows of a scaffolded list page, for a case that declares `listRows` in
+ * corpus.json.
+ *
+ * The emitted specs only wait for a list's container, which renders whether or
+ * not its read succeeds, so a list whose every read is refused passes them all.
+ * This probe seeds two rows over `/api` and requires both on the page, first as
+ * it opens (no column picked, so the page sends an empty sort key and
+ * direction) and then in order under each direction of `sortBy`'s header.
+ */
+async function listRowsProbe(origin, cfg) {
+  const name = `list rows probe: ${cfg.route} shows its rows unsorted and under each sort direction`;
+  const why = [];
+  const ids = [];
+  for (const seed of cfg.seeds) {
+    const res = await fetch(`${origin}${cfg.api}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(seed),
+    });
+    const text = await res.text();
+    if (res.status >= 300) {
+      return { tier: "ui-probe", name, status: "fail", error: `seed POST ${cfg.api} -> ${res.status}: ${text}` };
+    }
+    ids.push(JSON.parse(text).id);
+  }
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  try {
+    const page = await browser.newPage();
+    const reads = [];
+    page.on("response", (r) => {
+      const u = new URL(r.url());
+      if (r.request().method() === "GET" && u.pathname === cfg.api) reads.push(`${u.search} -> ${r.status()}`);
+    });
+    const rowSelector = `[data-testid^="${cfg.row}"]`;
+    /** The seeded rows as the table shows them, top to bottom. */
+    const shown = async () => {
+      const testIds = await page.locator(rowSelector).evaluateAll((rows) => rows.map((r) => r.dataset.testid));
+      return testIds.map((t) => ids.indexOf(t.slice(cfg.row.length))).filter((i) => i >= 0);
+    };
+    const expectRows = async (state, ok) => {
+      const deadline = Date.now() + 15_000;
+      let seen = await shown();
+      while (!ok(seen) && Date.now() < deadline) {
+        await page.waitForTimeout(100);
+        seen = await shown();
+      }
+      if (ok(seen)) return true;
+      const body = await page.locator("body").innerText().catch(() => "");
+      why.push(`${state}: seeded rows shown ${JSON.stringify(seen)}; list reads: ${reads.join(", ") || "none"}; page text: ${JSON.stringify(body.slice(0, 300))}`);
+      return false;
+    };
+    const inOrder = (want) => (seen) => JSON.stringify(seen) === JSON.stringify(want);
+    await page.goto(`${origin}${cfg.route}`);
+    if (await expectRows("as it opens", (seen) => seen.length === ids.length)) {
+      const header = page.locator("thead").getByRole("button", { name: cfg.sortBy.header });
+      const up = ids.map((_, i) => i).sort((a, b) => (cfg.seeds[a][cfg.sortBy.field] < cfg.seeds[b][cfg.sortBy.field] ? -1 : 1));
+      await header.click();
+      await expectRows(`sorted by ${cfg.sortBy.header}, ascending`, inOrder(up));
+      await header.click();
+      await expectRows(`sorted by ${cfg.sortBy.header}, descending`, inOrder([...up].reverse()));
+    }
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/**
  * The STATIC-PAGE text probes, for a case that declares `"textProbe"` in
  * corpus.json.  Each page computes from its own `state`, so no seed and no
  * backend read is involved — what is on trial is the frontend's emitted
@@ -324,8 +398,48 @@ async function instanceViewUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
-/** `textProbe: "org-switch"` — the tenant switcher on the built app
- *  (`org-switch-ui.mjs`). */
+/** `textProbe: "state-types"` — typed page, component and store cells on the
+ *  built app (`state-types-ui.mjs`). */
+async function stateTypesUiProbe(origin) {
+  const name = "state types probe: cells read empty, then filled, and a picker's label";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await stateTypesProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "history"` — the scaffolded History section on the built app
+ *  (`history-ui.mjs`). */
+async function historyUiProbe(origin) {
+  const name = "history probe: the section steps through a trail longer than a page";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await historyProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+/** `textProbe: "tenant-switch"` — the tenant switcher on the built app
+ *  (`tenant-switch-ui.mjs`). */
 async function orgSwitchUiProbe(origin) {
   const name = "org-switch probe: the two sections, the reason and the headers each tenant sends";
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
@@ -348,6 +462,30 @@ async function orgSwitchUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "scaffold-frame"` — the frame `scaffold` writes, on the
+ *  built app (`scaffold-frame-ui.mjs`). */
+async function scaffoldFrameUiProbe(origin) {
+  const name = "scaffold-frame probe: the menu, its gated link and current entry, and the banner";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const errors = [];
+    const open = async (principal) => {
+      const context = await browser.newContext({ extraHTTPHeaders: claimsHeader(principal) });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      return page;
+    };
+    why.push(...(await scaffoldFrameProbe(open, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "sign-out"` — the frame banner's `signOut()` action on the
  *  built app, behind the emulated provider's login (`sign-out-ui.mjs`). */
 async function signOutUiProbe(origin) {
@@ -357,11 +495,26 @@ async function signOutUiProbe(origin) {
   const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
   const why = [];
   try {
-    const page = await browser.newPage();
+    const page = await (await browser.newContext()).newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await signOutProbe(page, origin)));
     if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
+async function uploadTimeUiProbe(origin) {
+  const name =
+    "upload-time probe: a picked file is stored and downloaded, and a typed time keeps its zone";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await uploadTimeProbe(browser, origin);
   } finally {
     await browser.close().catch(() => {});
   }
@@ -557,6 +710,8 @@ async function runCase(c) {
     //    emitted suite's global setup fills.  The handshake reads its redirect
     //    URIs when the bundle loads, so the port is chosen first.
     let port = 0;
+    // The `localDisk` store of the upload case writes under the case's own dir.
+    if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
       issuer = await startLoginIssuer();
       port = await freePort();
@@ -608,11 +763,51 @@ async function runCase(c) {
           })),
         );
       }
+      if (c.textProbe === "state-types") {
+        results.push(
+          await stateTypesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "state types probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "history") {
+        results.push(
+          await historyUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "history probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
       if (c.textProbe === "org-switch") {
         results.push(
           await orgSwitchUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "org-switch probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "upload-time") {
+        results.push(
+          await uploadTimeUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "upload-time probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "scaffold-frame") {
+        results.push(
+          await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "scaffold-frame probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
@@ -680,6 +875,16 @@ async function runCase(c) {
         await numericListProbe(`http://127.0.0.1:${server.port}`, c.numericList).catch((err) => ({
           tier: "ui-probe",
           name: "numeric list probe",
+          status: "fail",
+          error: String(err?.message ?? err),
+        })),
+      );
+    }
+    if (c.listRows) {
+      results.push(
+        await listRowsProbe(`http://127.0.0.1:${server.port}`, c.listRows).catch((err) => ({
+          tier: "ui-probe",
+          name: "list rows probe",
           status: "fail",
           error: String(err?.message ?? err),
         })),

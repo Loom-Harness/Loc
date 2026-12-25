@@ -5,9 +5,11 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
+import { REDIRECT_NOT_ALLOWED_CODE } from "../../src/ir/util/routed-handler.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
 import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -43,13 +45,41 @@ describe("runtime kit census", () => {
       // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
       if (f === "platform/test-faults.ts") continue;
       // The answer door ships with every project; its verbatim-copy check is below.
-      if (f === "platform/wire.ts") continue;
+      if (f === "platform/wire.ts" || f === "platform/probes.wire.ts") continue;
+      // The type of a refusal's `params` ships with every project; checked below.
+      if (f === "kernel/problem-params.ts") continue;
       // The store vocabulary ships with a project that has a store; its
       // verbatim-copy check is below.
       if (f === "platform/store.ts") continue;
-      // `serve()` ships when the route builders register through it (#7877); the
-      // check below pins that nothing ships it.
-      if (f === "platform/route.ts") continue;
+      // The request transaction ships with a project that keeps request keys or
+      // declares a route's level; its verbatim-copy check is below.
+      if (f === "platform/request-transaction.ts") continue;
+      // The recorded reads ship with a model that observes a read; its
+      // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
+      if (f === "platform/recording-reads.ts") continue;
+      // The writes that survive a rollback ship with a deployable that records its
+      // entries into another tenant; the verbatim-copy check is below.
+      if (f === "platform/settled-writes.ts") continue;
+      // The caller of a row filter ships with a MikroORM app that has a repository;
+      // the verbatim-copy check is below.
+      if (f === "platform/caller-filters.ts") continue;
+      // The write-only marks ship with a value object that has a `secret` field;
+      // the verbatim-copy check is below.
+      if (f === "platform/write-only.ts") continue;
+      // The cookie origin check ships with an `auth { oidc }` project; its
+      // verbatim-copy check is below.
+      if (f === "platform/auth/cookie-origin.ts") continue;
+      // The provider calls ship with it.
+      if (f === "platform/auth/provider.ts") continue;
+      // So does the session cookie, with every project that signs callers in.
+      if (f === "platform/auth/session-cookie.ts") continue;
+      // `serve()` ships with a project that has a route, and the writer of a
+      // `reply { }` block with one that has such a block; both are checked below.
+      if (f === "platform/route.ts" || f === "platform/reply.ts") continue;
+      // The row marks, the wait for an act and the unit of work ship with the gates
+      // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
+      // check is below.
+      if (["row", "gate", "work"].some((n) => f === `platform/${n}.ts`)) continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -58,7 +88,7 @@ describe("runtime kit census", () => {
 
   it("the answer door and the store vocabulary ship verbatim", async () => {
     const files = await generateSystemFiles(`system S {
-  subdomain M { context C has handlers { aggregate A has crud { name: string } } }
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -67,10 +97,132 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/wire.ts")).toBe(
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
+    expect(files.get("d/platform/probes.wire.ts")).toBe(
+      readFileSync(join(root, "platform/probes.wire.ts"), "utf8"),
+    );
+    expect(files.get("d/kernel/problem-params.ts")).toBe(
+      readFileSync(join(root, "kernel/problem-params.ts"), "utf8"),
+    );
     expect(files.get("d/platform/store.ts")).toBe(
       readFileSync(join(root, "platform/store.ts"), "utf8"),
     );
-    expect(files.has("d/platform/route.ts")).toBe(false);
+    expect(files.get("d/platform/request-transaction.ts")).toBe(
+      readFileSync(join(root, "platform/request-transaction.ts"), "utf8"),
+    );
+    expect(files.get("d/platform/route.ts")).toBe(
+      readFileSync(join(root, "platform/route.ts"), "utf8"),
+    );
+    expect(files.has("d/platform/reply.ts")).toBe(false);
+    for (const f of ["row", "gate", "work"])
+      expect(files.get(`d/platform/${f}.ts`)).toBe(
+        readFileSync(join(root, `platform/${f}.ts`), "utf8"),
+      );
+  });
+
+  it("the `reply { }` writer ships verbatim with a route that has one", async () => {
+    const files = await generateCorpusCase("route-reply", "node");
+    const kit = readFileSync(join(root, "platform/reply.ts"), "utf8");
+    expect(files.get("d/platform/reply.ts")).toBe(kit);
+    // The kit cannot import the compiler's constant.
+    expect(kit).toContain(JSON.stringify(REDIRECT_NOT_ALLOWED_CODE));
+  });
+
+  it("the callers of its row filters ship verbatim, on MikroORM only", async () => {
+    const shipped = (persistence: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node${persistence}  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    const mikro = await shipped(" { persistence: mikroorm }");
+    expect(mikro.get("d/platform/caller-filters.ts")).toBe(
+      readFileSync(join(root, "platform/caller-filters.ts"), "utf8"),
+    );
+    expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
+  });
+
+  it("the settled writes ship verbatim, and only where an override is recorded", async () => {
+    const shipped = async (fixture: string) => {
+      const source = readFileSync(join(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8");
+      const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
+      return out.get("d/platform/settled-writes.ts");
+    };
+    // The finalizer writes the project-root imports relative to the file.
+    expect(await shipped("tenant-with")).toBe(
+      readFileSync(join(root, "platform/settled-writes.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
+    );
+    expect(await shipped("change-audited")).toBeUndefined();
+  });
+
+  it("the write-only marks ship verbatim, and only where a schema has one", async () => {
+    const model = (access: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers {
+    valueObject Contact { city: string  phone: string ${access} }
+    aggregate A has crud { contact: Contact }
+  } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    expect((await model("secret")).get("d/platform/write-only.ts")).toBe(
+      readFileSync(join(root, "platform/write-only.ts"), "utf8"),
+    );
+    expect((await model("")).has("d/platform/write-only.ts")).toBe(false);
+  });
+
+  it("the cookie origin check ships verbatim, and is mounted, with an OIDC sign-in only", async () => {
+    const model = (auth: string) => `system S {
+  user { id: string }
+  ${auth}
+  subdomain D { context C has handlers {
+    aggregate T is optimisticallyConcurrent, has crud { title: string }
+  } }
+  api A has routes(of: D)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  auth: required }
+}
+language Domain { term T { plural: Ts } }`;
+    const file = "d/platform/auth/cookie-origin.ts";
+    const oidc = await generateSystemFiles(
+      model(
+        'auth { enforcement: opt oidc { issuer: "https://idp.test" clientId: "a" audience: "a" } }',
+      ),
+    );
+    // The finalizer writes the project-root import relative to the file.
+    expect(oidc.get(file)).toBe(
+      readFileSync(join(root, "platform/auth/cookie-origin.ts"), "utf8").replace(
+        "~/platform/obs/als",
+        "../obs/als",
+      ),
+    );
+    const provider = "d/platform/auth/provider.ts";
+    expect(oidc.get(provider)).toBe(
+      readFileSync(join(root, "platform/auth/provider.ts"), "utf8").replace(
+        "~/platform/obs/als",
+        "../obs/als",
+      ),
+    );
+    const app = oidc.get("d/host/app.ts")!;
+    expect(app.indexOf("cookieOriginGuard())")).toBeGreaterThan(-1);
+    expect(app.indexOf("cookieOriginGuard())")).toBeLessThan(
+      app.indexOf('app.use("*", authMiddleware)'),
+    );
+    const stub = await generateSystemFiles(model(""));
+    for (const f of [oidc, stub])
+      expect(f.get("d/platform/auth/session-cookie.ts")).toBe(
+        readFileSync(join(root, "platform/auth/session-cookie.ts"), "utf8"),
+      );
+    expect(stub.has(file)).toBe(false);
+    expect(stub.has(provider)).toBe(false);
+    expect(stub.get("d/host/app.ts")).not.toContain("cookieOriginGuard");
   });
 
   it("the kit is checked against the versions a generated project installs", () => {

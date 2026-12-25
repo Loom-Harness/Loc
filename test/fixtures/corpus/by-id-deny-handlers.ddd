@@ -1,14 +1,15 @@
-// `enforcement: denyByDefault` refuses an UNGATED by-id read through a query
-// handler exactly as it refuses the derived `GET /<aggs>/{id}`.
+// A read the policy closes is refused through a query handler exactly as
+// through the derived `GET /<aggs>/{id}`.
 //
-// Under `denyByDefault` an aggregate with no `policy { read X requires … }`
-// fails closed: its derived list and by-id reads answer 403 for every caller.
-// A `queryHandler` that loads the same row by id (`let o = Secrets.get(id)`,
-// the body `handlers` writes for `Get<Agg>ById`) is that read served
-// through another route, so it refuses alike — the deny runs before the load
-// (`byIdReadGates`), so a refused caller learns nothing about which ids exist.
+// Under `denyByDefault` every aggregate names who may read it
+// (`policy { read X requires … }`); leaving one out fails the build.
+// `requires false` keeps a read closed.  A `queryHandler` that loads the same
+// row by id (`let o = Secrets.get(id)`, the body `handlers` writes for
+// `Get<Agg>ById`) is that read served through another route, so it refuses
+// alike — the gate runs before the load (`byIdReadGates`), so a refused caller
+// learns nothing about which ids exist.
 //
-//   * `FetchSecret`  — the ungated by-id read.  → 403, like the derived route.
+//   * `FetchSecret`  — the closed by-id read.  → 403, like the derived route.
 //   * `FetchNote`    — the READ control: `Note` declares a read policy the
 //     caller holds, so its by-id read serves.  → 200.
 //
@@ -32,17 +33,20 @@ system ByIdDenyHandlers {
 
   subdomain Ops {
     context Store has handlers {
-      aggregate Secret {
+      aggregate Secret is optimisticallyConcurrent {
         body: string
         create(body: string) requires currentUser.role == agent { }
       }
 
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         text: string
         create(text: string) requires currentUser.role == agent { }
       }
 
-      policy { read Note requires currentUser.role == agent }
+      policy {
+        read Note requires currentUser.role == agent
+        read Secret requires false
+      }
 
       queryHandler FetchSecret(id: Secret id): Secret requires currentUser.role == agent {
         let o = Secret.get(id)
@@ -56,23 +60,23 @@ system ByIdDenyHandlers {
     }
   }
 
-  test e2e "an ungated by-id read is refused through a query handler as through the derived route" against d {
-    let s = api.secrets.create({ body: "S-1" })
-    // The derived by-id read fails closed …
-    expect(api.secrets.getById(s)).toThrow(403)
+  test e2e "a closed by-id read is refused through a query handler as through the derived route" against d {
+    let s = StoreApi.createSecret(body: "S-1")
+    // The derived by-id read is refused …
+    expect(StoreApi.getSecretById(id: s.id)).toThrow(403)
     // … and so does the query handler that loads the same row.
-    expect(api.store.fetchSecret(s)).toThrow(403)
-    // A missing id is refused alike: the deny runs before the load.
-    expect(api.store.fetchSecret("00000000-0000-4000-8000-0000000000d1")).toThrow(403)
+    expect(StoreApi.fetchSecret(id: s.id)).toThrow(403)
+    // A missing id is refused alike: the gate runs before the load.
+    expect(StoreApi.fetchSecret(id: "00000000-0000-4000-8000-0000000000d1")).toThrow(403)
 
-    // The derived list read fails closed too.
-    expect(api.secrets.all()).toThrow(403)
+    // The derived list read is refused too.
+    expect(StoreApi.listSecrets()).toThrow(403)
 
     // The READ control: a read policy the caller holds opens the by-id read.
-    let n = api.notes.create({ text: "N-1" })
-    expect(api.store.fetchNote(n).text).toBe("N-1")
-    expect(api.notes.getById(n).text).toBe("N-1")
-    expect(api.notes.all().total).toBe(1)
+    let n = StoreApi.createNote(text: "N-1")
+    expect(StoreApi.fetchNote(id: n.id).text).toBe("N-1")
+    expect(StoreApi.getNoteById(id: n.id).text).toBe("N-1")
+    expect(StoreApi.listNotes().total).toBe(1)
   }
 
   api StoreApi has routes(of: Ops) {

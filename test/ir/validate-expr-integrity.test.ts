@@ -35,7 +35,7 @@ const FIXTURE = `system Mini {
   subdomain M {
     context C has handlers {
       event OrderPlaced { name: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         derived display: string = name
         invariant name.length > 0

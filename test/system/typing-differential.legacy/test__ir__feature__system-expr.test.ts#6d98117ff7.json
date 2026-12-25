@@ -1,6 +1,0 @@
-{
-  "test/ir/feature/system-expr.test.ts#6d98117ff7 :: ir-differs": 1,
-  "test/ir/feature/system-expr.test.ts#6d98117ff7 :: nobody-knows": 4,
-  "test/ir/feature/system-expr.test.ts#6d98117ff7 :: unknown{contextual-lambda}": 3,
-  "test/ir/feature/system-expr.test.ts#6d98117ff7 :: unknown{unresolved-name}": 1
-}

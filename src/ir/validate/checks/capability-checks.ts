@@ -12,7 +12,7 @@ import { walkExpr } from "./shared.js";
 // ---------------------------------------------------------------------------
 // Capability stamp-read-before-flush check (capability-stamp-dedup).
 //
-// The `auditable` capability stamps four managed audit columns —
+// The `timestamped` / `attributed` capability stamps four managed audit columns —
 // createdAt / updatedAt / createdBy / updatedBy — at PERSIST time (the .NET
 // AuditableInterceptor at SaveChanges; the Java AuditingEntityListener at
 // flush).  Both backends are persist-time, so a value an action stamps is NOT
@@ -30,11 +30,11 @@ import { walkExpr } from "./shared.js";
 //     error (not applied until THIS flush).  Reading createdAt / createdBy is
 //     FINE — they were set by the prior create-flush.
 //
-// "Is auditable" is derived (no IR field): `(agg.contextStamps ?? []).length`.
+// "Has stamps" is derived (no IR field): `(agg.contextStamps ?? []).length`.
 // The audit field set is fixed by the capability, so the names are constants.
 // ---------------------------------------------------------------------------
 
-/** The four managed audit columns the `auditable` capability stamps. */
+/** The four managed audit columns `timestamped` and `attributed` stamp. */
 const CREATE_STAMP_FIELDS = ["createdAt", "createdBy", "updatedAt", "updatedBy"] as const;
 /** Fields applied only at THIS flush (not readable mid-update). */
 const UPDATE_STAMP_FIELDS = ["updatedAt", "updatedBy"] as const;

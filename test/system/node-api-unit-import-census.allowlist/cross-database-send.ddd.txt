@@ -1,0 +1,5 @@
+cross-database-send.ddd shop/shop-api/bill.routes.ts repository billing/bill.repository
+cross-database-send.ddd shop/shop-api/order.routes.ts repository sales/order.repository
+cross-database-send.ddd shop/shop-api/routes.ts host-schema host/schema
+cross-database-send.ddd shop/shop-api/routes.ts repository billing/bill.repository
+cross-database-send.ddd shop/shop-api/routes.ts repository sales/order.repository

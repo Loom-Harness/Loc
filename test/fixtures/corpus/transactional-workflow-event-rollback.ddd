@@ -26,7 +26,7 @@ system TransactionalWorkflowEventRollback {
     context Ledger has handlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct has crud {
+      aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         balance: int
 
@@ -37,7 +37,7 @@ system TransactionalWorkflowEventRollback {
         }
       }
 
-      aggregate Audit { note: string }
+      aggregate Audit is optimisticallyConcurrent { note: string }
 
       command CreateAudit { note: string }
       commandHandler CreateAudit(cmd: CreateAudit): Audit id {
@@ -54,7 +54,7 @@ system TransactionalWorkflowEventRollback {
       // Commits: its `Debited` reaches the reactor once, after the commit.
       workflow debitOnce transactional {
         create(src: Acct id) {
-          send DebitAcctCommand { id: src, amount: 10 }
+          send DebitAcct { id: src, amount: 10 }
         }
       }
 
@@ -62,8 +62,8 @@ system TransactionalWorkflowEventRollback {
       // command's save has already drained its `Debited`.
       workflow debitTwice transactional {
         create(src: Acct id) {
-          send DebitAcctCommand { id: src, amount: 10 }
-          send DebitAcctCommand { id: src, amount: 1000 }
+          send DebitAcct { id: src, amount: 10 }
+          send DebitAcct { id: src, amount: 1000 }
         }
       }
     }
@@ -82,41 +82,41 @@ system TransactionalWorkflowEventRollback {
   }
 
   test e2e "a rolled-back transactional workflow announces none of its aggregate events" against d {
-    let a = api.accts.create({ name: "a", balance: 100 })
+    let a = LedgerApi.createAcct(name: "a", balance: 100)
 
     // The committed run: one debit, one `Debited`, one Audit.
-    api.debitOnce.run({ src: a.id })
-    let once = api.accts.getById(a)
+    LedgerApi.startDebitOnce(src: a.id)
+    let once = LedgerApi.getAcctById(id: a.id)
     expect(once.balance).toBe(90)
-    let afterOnce = api.audits.all()
+    let afterOnce = LedgerApi.listAudits()
     expect(afterOnce.total).toBe(1)
 
     // The rolled-back run: neither debit survives, and neither `Debited` may
     // reach the reactor.
-    expect(api.debitTwice.run({ src: a.id })).toThrow(422)
-    let twice = api.accts.getById(a)
+    expect(LedgerApi.startDebitTwice(src: a.id)).toThrow(422)
+    let twice = LedgerApi.getAcctById(id: a.id)
     expect(twice.balance).toBe(90)
-    let afterTwice = api.audits.all()
+    let afterTwice = LedgerApi.listAudits()
     expect(afterTwice.total).toBe(1)
     // Only the committed run started a reactor instance.
-    expect(api.onDebit.instances().count()).toBe(1)
-    api.onDebit.instance(a)
-    let audit = api.audits.getById(afterTwice.items.first().id)
+    expect(LedgerApi.listOnDebitInstances().items.count()).toBe(1)
+    LedgerApi.getOnDebitInstance(id: a.id)
+    let audit = LedgerApi.getAuditById(id: afterTwice.items.first().id)
     expect(audit.note).toBe("debited")
 
     // Contrast: the same operation over its own route — a save that OWNS its
     // commit — dispatches right after it, so the reactor writes a second row.
-    api.accts.debit(a, { amount: 5 })
-    let direct = api.audits.all()
+    LedgerApi.debitAcct(id: a.id, amount: 5)
+    let direct = LedgerApi.listAudits()
     expect(direct.total).toBe(2)
 
     // The rest of the crud surface, so every derived route has a caller.
-    api.accts.update(a, { name: "renamed", balance: 85 })
-    let accts = api.accts.all()
+    LedgerApi.updateAcct(id: a.id, name: "renamed", balance: 85)
+    let accts = LedgerApi.listAccts()
     expect(accts.total).toBe(1)
     expect(accts.items.first().name).toBe("renamed")
-    api.accts.destroy(a)
-    let gone = api.accts.all()
+    LedgerApi.destroyAcct(id: a.id)
+    let gone = LedgerApi.listAccts()
     expect(gone.total).toBe(0)
   }
 }

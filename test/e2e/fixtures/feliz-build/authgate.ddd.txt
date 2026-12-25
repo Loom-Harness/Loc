@@ -4,7 +4,7 @@ system GateShop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name:   string
         price:  money
         active: bool
@@ -15,7 +15,6 @@ system GateShop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Home { route: "/"  body: Heading { "Welcome", level: 1 } }
     page Admin {
       route: "/admin"
@@ -29,7 +28,7 @@ system GateShop {
     page ProductDetail {
       route: "/products/:id"
       body: QueryView {
-        of: Shop.Product.byId(id), single: true,
+        of: ShopApi.Product.byId(id), single: true,
         loading: Text { "Loading…" }, error: Text { "err" }, empty: Text { "none" },
         data: p => Stack {
           Heading { p.name, level: 1 },
@@ -39,7 +38,7 @@ system GateShop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 auth: ui }
 }
 
 language Domain {

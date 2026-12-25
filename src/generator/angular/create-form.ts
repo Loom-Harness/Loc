@@ -41,7 +41,7 @@ export interface AngularCreateFormSpec {
   submitMethod: string;
   redirectSlug: string;
   controls: AngularFormControlSpec[];
-  /** `useAll<X>()` queries the page-shell hoists for the form's `X id` Select
+  /** `use<X>List()` queries the page-shell hoists for the form's `X id` Select
    *  fields (empty when no field renders as a reference Select). */
   idTargets: AngularIdTargetSpec[];
   /** Dynamic-row (`X[]` of a value-object) fields — the page-shell declares a
@@ -102,20 +102,20 @@ export function renderAngularCreateForm(
   const mutationFn = `useCreate${agg.name}`;
   // Per-form class-member names.  The aggregate alone is NOT a unique key: a
   // page may host two `CreateForm { of: Item }`s (a dashboard offering the same
-  // "new" affordance twice), and emitting `itemCreate` / `itemForm` /
-  // `onSubmitItem` twice in one class is three TS2300s — the page does not
-  // compile (F2-CFE-2).  So the second and later forms of the SAME aggregate on
-  // one page take an ordinal suffix; the first keeps the bare name, so every
-  // single-form page stays byte-identical.
+  // "new" affordance twice), and one class cannot declare `createItem` /
+  // `itemForm` / `submitCreateItem` twice.  So the second and later forms of the
+  // SAME aggregate on one page take an ordinal suffix; the first keeps the bare
+  // name.  The `__` names are settled by `spellComponent`: a page's own state or
+  // action may already be called `createItem`.
   const ordinal = angularSink(ctx).forms.filter(
     (f) =>
       f.formVar === `${lowerFirst(agg.name)}Form` ||
       f.formVar.startsWith(`${lowerFirst(agg.name)}Form`),
   ).length;
   const dedupe = ordinal === 0 ? "" : String(ordinal + 1);
-  const mutationVar = `${lowerFirst(agg.name)}Create${dedupe}`;
+  const mutationVar = `__create${agg.name}__${ordinal}`;
   const formVar = `${lowerFirst(agg.name)}Form${dedupe}`;
-  const submitMethod = `onSubmit${agg.name}${dedupe}`;
+  const submitMethod = `__submitCreate${agg.name}__${ordinal}`;
 
   // Form-shell + per-field imports.
   addNg(ctx, "@angular/forms", "FormControl", "FormGroup", "ReactiveFormsModule");

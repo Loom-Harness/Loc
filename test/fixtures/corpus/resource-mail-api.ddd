@@ -15,7 +15,7 @@
 system ResourceMailApi {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         email: string
         operation touch() { emit OrderTouched { orderRef: id, email: email } }
       }
@@ -64,18 +64,18 @@ system ResourceMailApi {
   }
 
   test e2e "each resource call site reaches the mailer and the remote api" against d {
-    api.notify.run({ email: "ada@rma.test" })
-    expect(api.sales.ping("bo@rma.test")).toBe(1)
-    let o = api.orders.create({ email: "cy@rma.test" })
-    expect(api.orders.getById(o).email).toBe("cy@rma.test")
+    A.startNotify(email: "ada@rma.test")
+    expect(A.ping(email: "bo@rma.test")).toBe(1)
+    let o = A.createOrder(email: "cy@rma.test")
+    expect(A.getOrderById(id: o.id).email).toBe("cy@rma.test")
     // The touch reads the row's CURRENT email, so the mail goes to the updated one.
-    api.orders.update(o, { email: "dy@rma.test" })
-    api.orders.touch(o)
-    expect(api.touchTrail.instances().count()).toBe(1)
-    api.touchTrail.instance(o)
-    expect(api.orders.all().items.length).toBe(1)
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    A.updateOrder(id: o.id, email: "dy@rma.test")
+    A.touchOrder(id: o.id)
+    expect(A.listTouchTrailInstances().items.count()).toBe(1)
+    A.getTouchTrailInstance(id: o.id)
+    expect(A.listOrders().items.length).toBe(1)
+    A.destroyOrder(id: o.id)
+    expect(A.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

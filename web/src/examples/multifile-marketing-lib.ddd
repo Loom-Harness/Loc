@@ -15,7 +15,7 @@ component Hero(eyebrow: string, title: string, subtitle: string, ctaLabel: strin
       Badge { eyebrow },
       Heading { title, level: 1 },
       Text { subtitle },
-      Button { ctaLabel, to: ctaTo, variant: primary }
+      Button { ctaLabel, to: ctaTo, variant: "primary" }
     }
   }
 }
@@ -34,7 +34,7 @@ component CtaSection(title: string, subtitle: string, ctaLabel: string, ctaTo: s
     Stack {
       Heading { title, level: 2 },
       Text { subtitle },
-      Button { ctaLabel, to: ctaTo, variant: primary }
+      Button { ctaLabel, to: ctaTo, variant: "primary" }
     }
   }
 }

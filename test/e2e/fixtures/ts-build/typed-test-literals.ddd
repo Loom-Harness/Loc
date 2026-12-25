@@ -16,11 +16,11 @@
 // `create({ ... })` carries the same two kinds, so the fixture also pins the
 // create-input half of the shared coercion rule (`_test/arg-coercion.ts`).
 context Fulfilment {
-  aggregate Owner {
+  aggregate Owner is optimisticallyConcurrent {
     name: string
   }
 
-  aggregate Widget {
+  aggregate Widget is optimisticallyConcurrent {
     code: string
     ownerId: Owner id?
     scheduledAt: datetime?

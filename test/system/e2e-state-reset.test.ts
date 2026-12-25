@@ -64,14 +64,14 @@ language Domain { term Order { plural: Orders } }
 
 const WITH_E2E = SYS(`
     test e2e "an exact count sees only its own rows" against d {
-      api.orders.create({ code: "A" })
-      api.orders.create({ code: "B" })
-      expect(api.orders.all().total).toBe(2)
+      OrdersApi.createOrder(code: "A")
+      OrdersApi.createOrder(code: "B")
+      expect(OrdersApi.listOrders().total).toBe(2)
     }
 
     test e2e "a second block is not coupled to the first" against d {
-      api.orders.create({ code: "C" })
-      expect(api.orders.all().total).toBe(1)
+      OrdersApi.createOrder(code: "C")
+      expect(OrdersApi.listOrders().total).toBe(1)
     }
 `);
 
@@ -83,8 +83,8 @@ const files = async (src: string): Promise<Map<string, string>> => generateSyste
  *  emitted but never consulted, and would have to be rewritten by anyone who
  *  refactors the same behaviour — neither is the property worth protecting. */
 function loopbackGate(e2e: string): (base: string) => boolean {
-  const start = e2e.indexOf("function __isLoopbackBase");
-  expect(start, "the emitted suite must define __isLoopbackBase").toBeGreaterThan(-1);
+  const start = e2e.indexOf("function isLoopbackBase");
+  expect(start, "the emitted suite must define isLoopbackBase").toBeGreaterThan(-1);
   const end = e2e.indexOf("\n}", start);
   // The emitted predicate is TypeScript; strip the annotations rather than
   // hand-rewriting them, so this keeps working if the emitter's signature
@@ -93,7 +93,7 @@ function loopbackGate(e2e: string): (base: string) => boolean {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
   // biome-ignore lint/security/noGlobalEval: the input is this repo's own emitted source, produced in-process two lines above.
-  return eval(`(() => { ${src}; return __isLoopbackBase; })()`) as (base: string) => boolean;
+  return eval(`(() => { ${src}; return isLoopbackBase; })()`) as (base: string) => boolean;
 }
 
 /** Lift the emitted reset helper out of the generated suite and run it against
@@ -123,10 +123,10 @@ async function driveReset(
   // silently swallow an explicit `undefined`.
   token: string | null = TOKEN,
 ): Promise<ResetRun> {
-  // From `__authHeaders` (which the reset forwards) down to the first wire
+  // From `authHeaders` (which the reset forwards) down to the first wire
   // helper — i.e. the whole isolation section, evaluated as one unit.
-  const start = e2e.indexOf("function __authHeaders");
-  const end = e2e.indexOf("\nasync function __post");
+  const start = e2e.indexOf("function authHeaders");
+  const end = e2e.indexOf("\nasync function post");
   expect(start, "the preamble must define the reset helpers").toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   const src = ts.transpileModule(e2e.slice(start, end), {
@@ -169,7 +169,7 @@ async function driveReset(
   try {
     // biome-ignore lint/security/noGlobalEval: this repo's own emitted source, produced in-process.
     const run = eval(
-      `(async (bases) => { ${src}; for (const b of bases) await __resetState(b); })`,
+      `(async (bases) => { ${src}; for (const b of bases) await resetState(b); })`,
     ) as (b: string[]) => Promise<void>;
     // AWAITED inside the try: restoring `fetch` and the env in a `finally` that
     // ran while the promise was still pending is exactly how the first version
@@ -315,18 +315,18 @@ describe("when the reset fires", () => {
 describe("the emitted e2e suite resets state between tests", () => {
   it("calls the reset at the top of EVERY test body", async () => {
     const e2e = (await files(WITH_E2E)).get("e2e/Shop.e2e.test.ts")!;
-    // The CALL is emitted in every block; `__resetState` decides whether it
+    // The CALL is emitted in every block; `resetState` decides whether it
     // fires (per-file by default, per-test on request).  One runtime switch
     // beats two emission shapes.
     const its = [...e2e.matchAll(/^ {2}it\(/gm)];
-    const resets = [...e2e.matchAll(/^ {4}await __resetState\(base\);$/gm)];
+    const resets = [...e2e.matchAll(/^ {4}await resetState\(base\);$/gm)];
     expect(its).toHaveLength(2);
     expect(resets).toHaveLength(2);
     // …and it is the FIRST thing each block does, so no statement can observe
     // the previous block's rows.
     for (const block of e2e.split(/^ {2}it\(/m).slice(1)) {
       const body = block.slice(block.indexOf("\n") + 1);
-      expect(body.trimStart().split("\n").slice(0, 2).join("\n")).toContain("__resetState(base)");
+      expect(body.trimStart().split("\n").slice(0, 2).join("\n")).toContain("resetState(base)");
     }
   });
 
@@ -460,8 +460,8 @@ describe("the backend only registers the reset route when told to", () => {
           auth: required
         }
         test e2e "counts only its own rows" against d {
-          api.orders.create({ code: "A" })
-          expect(api.orders.all().total).toBe(1)
+          OrdersApi.createOrder(code: "A")
+          expect(OrdersApi.listOrders().total).toBe(1)
         }
       }
     
@@ -628,8 +628,8 @@ describe("the reset re-applies seed data", () => {
         port: 4000
       }
       test e2e "counts only its own rows" against d {
-        api.orders.create({ code: "A" })
-        expect(api.orders.all().total).toBe(2)
+        OrdersApi.createOrder(code: "A")
+        expect(OrdersApi.listOrders().total).toBe(2)
       }
     }
   

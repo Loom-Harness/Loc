@@ -115,7 +115,7 @@ ${inContext("")}`);
     const msgs = await reservedCodes(`
 system S {
   subdomain Sub { context permissions has handlers {
-    aggregate Holder has crud { label: string }
+    aggregate Holder is optimisticallyConcurrent, has crud { label: string }
   } }
 }`);
     expect(msgs).toHaveLength(1);
@@ -127,7 +127,7 @@ system S {
     const msgs = await reservedCodes(`
 system S {
   subdomain Sub { context Page has handlers {
-    aggregate Holder has crud {
+    aggregate Holder is optimisticallyConcurrent, has crud {
       Promise: string
       operation Request(Record: int) { label := "x" }
       label: string

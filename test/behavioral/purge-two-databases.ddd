@@ -1,0 +1,39 @@
+// A tenant whose rows are in two databases, for the operator jobs
+// (ops-jobs.mjs): the registry and its invoices in one, the ledger in the other.
+system PurgeTwo {
+  user { id: string  tenantId: string }
+  subdomain Core {
+    tenancy using Org
+    context Billing has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
+      policy { write Org requires currentUser.tenantId != "" }
+    }
+    context Books has handlers {
+      aggregate Posting is tenantOwned, optimisticallyConcurrent has crud { amount: int }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage first { type: postgres }
+  storage second { type: postgres }
+  resource billingState { for: Billing, kind: state, use: first }
+  resource booksState { for: Books, kind: state, use: second }
+  deployable d {
+    platform: node
+    contexts: [Billing, Books]
+    dataSources: [billingState, booksState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Invoice { plural: Invoices }
+  term Posting { plural: Postings }
+}

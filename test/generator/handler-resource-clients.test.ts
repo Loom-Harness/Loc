@@ -101,7 +101,7 @@ describe("a resource-op in a commandHandler / queryHandler body reaches its clie
 system Plain {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
       criterion OrdersByName(name: string) of Order = this.name == name
       queryHandler Count(name: string): int {
         let matches = Order.all(OrdersByName(name))

@@ -42,7 +42,9 @@ system LifecycleGuard {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
+
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
 
@@ -83,7 +85,7 @@ system LifecycleGuard {
         retention: ephemeral
       }
 
-      aggregate Crate audited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.
@@ -107,7 +109,7 @@ system LifecycleGuard {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateCrateCommand { label: "auto" }
+          send CreateCrate { label: "auto" }
         }
       }
     }
@@ -126,37 +128,37 @@ system LifecycleGuard {
   // the denial three times over and pinned nothing.
   test e2e "the manage permission opens all three gates, and the ungated control needs none" against d {
     // ── GATE 1: principal-only CREATE (no `this` exists yet) ────────────────
-    let ship = api.shipments.create({ reference: "SH-1" })
-    let read = api.shipments.getById(ship)
+    let ship = WarehouseApi.createShipment(reference: "SH-1")
+    let read = WarehouseApi.getShipmentById(id: ship.id)
     expect(read.reference).toBe("SH-1")
 
     // ── The UNGATED control: `Crate.create` carries no `requires`. ──────────
     // Its presence is what stops a backend that gates EVERY route from passing
     // this block: gate-everything and gate-nothing both satisfy a file where
     // every call is gated.
-    let crate = api.crates.create({ label: "C-1" })
-    expect(api.crates.getById(crate).label).toBe("C-1")
+    let crate = WarehouseApi.createCrate(label: "C-1")
+    expect(WarehouseApi.getCrateById(id: crate.id).label).toBe("C-1")
 
     // ── GATE 2: principal AND row — `destroy requires ... && quantity == 0` ──
     // TWO rows, identical principal, different quantity — the only way to show
     // the ROW half is really evaluated.  `restock` is ungated but carries
     // `precondition by > 0`, so quantity moves one way only: a row is brought
     // ABOVE zero, never back down.
-    api.shipments.restock(ship, { by: 3 })
+    WarehouseApi.restockShipment(id: ship.id, by: 3)
     // Principal half TRUE, row half FALSE -> refused, and 403 specifically:
     // the gate denied, it did not fail to find the row (404) or blow up (500).
-    expect(api.shipments.destroy(ship)).toThrow(403)
+    expect(WarehouseApi.destroyShipment(id: ship.id)).toThrow(403)
     // Still there — the refusal was real, not a swallowed error.
-    expect(api.shipments.getById(ship).reference).toBe("SH-1")
+    expect(WarehouseApi.getShipmentById(id: ship.id).reference).toBe("SH-1")
 
     // A SECOND shipment, left at the default quantity 0.  Same principal, same
     // route, both halves true -> it destroys.  A backend that evaluates only
     // the principal half passes this one and fails the 403 above; one that
     // refuses everything passes the 403 and fails here.  Neither row alone
     // separates those two, which is why both are here.
-    let zeroed = api.shipments.create({ reference: "SH-2" })
-    api.shipments.destroy(zeroed)
-    expect(api.shipments.getById(zeroed)).toThrow(404)
+    let zeroed = WarehouseApi.createShipment(reference: "SH-2")
+    WarehouseApi.destroyShipment(id: zeroed.id)
+    expect(WarehouseApi.getShipmentById(id: zeroed.id)).toThrow(404)
 
     // The WORKFLOW door.  `release` emits CrateReady, whose in-process
     // subscriber creates another Crate.  `Crate` is `audited`, so the route runs
@@ -165,24 +167,22 @@ system LifecycleGuard {
     // the root `db` handle the open transaction held; on the node leg's single
     // PGlite connection that never returns).  It is the reason this fixture
     // carried `R.principalLessSubscriberCrash`.
-    api.crates.release(crate, { })
-    // The release started one Receiving instance, keyed on the crate, and the
-    // audited crate's trail holds its create.
-    expect(api.receiving.instances().count()).toBe(1)
-    api.receiving.instance(crate)
-    expect(api.crates.history(crate).first().action).toBe("create")
+    WarehouseApi.releaseCrate(id: crate.id)
+    // The release started one Receiving instance, keyed on the crate.
+    expect(WarehouseApi.listReceivingInstances().items.count()).toBe(1)
+    WarehouseApi.getReceivingInstance(id: crate.id)
 
     // The ungated COLLECTION reads. Cheap, but they are the only assertion
     // that the list routes answer at all under a permission-gated system —
     // neither carries a `requires`, so a backend that gates every route (the
     // inverse of the #2446 defect) shows up here rather than nowhere.
-    let crates = api.crates.all()
+    let crates = WarehouseApi.listCrates()
     // TWO crates now: the C-1 created above, plus the one the CrateReady
     // subscriber created.  That second row is the whole proof — the dispatch is
     // flushed after the route's transaction commits and awaited before the 204,
     // so by the time `release` returns the subscriber has run and committed.
     expect(crates.total).toBe(2)
-    let ships = api.shipments.all()
+    let ships = WarehouseApi.listShipments()
     expect(ships.total).toBe(1)
 
     // ── GATE 3: principal-ONLY destroy, on the audited aggregate ────────────
@@ -190,8 +190,13 @@ system LifecycleGuard {
     // that hoists the guard above the load still passes — and the audited
     // write path is where a denial can land on the wrong side of the staged
     // row (the .NET #2450 shape).
-    api.crates.destroy(crate)
-    expect(api.crates.getById(crate)).toThrow(404)
+    WarehouseApi.destroyCrate(id: crate.id)
+    expect(WarehouseApi.getCrateById(id: crate.id)).toThrow(404)
+  }
+
+  test e2e "the audited crate's trail holds its create" against d {
+    let crate = WarehouseApi.createCrate(label: "C-1")
+    expect(WarehouseApi.getCrateHistory(id: crate.id).items.first().action).toBe("create")
   }
 
   api WarehouseApi has routes(of: Ops)

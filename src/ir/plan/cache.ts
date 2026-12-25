@@ -65,7 +65,9 @@ import type {
   BoundedContextIR,
   CommandHandlerIR,
   DataSourceIR,
+  DeclaredSystemIR,
   DeployableIR,
+  EntityPartIR,
   ExprIR,
   FieldIR,
   PayloadIR,
@@ -73,9 +75,13 @@ import type {
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { loweredDataSource } from "../types/lowered.js";
+import { declaredResponseFor } from "../util/declared-response.js";
+import { fieldMask } from "../util/mask-of.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep } from "../util/walk.js";
+import { recordedRow } from "./disclosures.js";
 
 /** The response header a cached by-id read sets: `hit` when the answer came
  *  from the cache, `miss` when it was read from the database and stored.  The
@@ -124,7 +130,7 @@ export const IN_MEMORY_CACHE_MAX_ENTRIES = 10_000;
 /** One principal input of the scope fingerprint, in fingerprint order. */
 export type CacheScopeInput =
   /** `currentUser.<member>` — a token claim, or a member the auth middleware
-   *  derives per request (`operatingOrg`, the operating tenant the tenancy
+   *  derives per request (`operatingTenant`, the operating tenant the tenancy
    *  floor reads). */
   | { kind: "claim"; claim: string }
   /** The whole principal: a scope reads `currentUser` other than through one
@@ -156,7 +162,12 @@ export interface CachedByIdRead {
 }
 
 /** Why an aggregate under a cache resource is read from the database. */
-export type CacheSkipReason = "event-sourced" | "inheritance" | "scope-reads-other-rows";
+export type CacheSkipReason =
+  | "event-sourced"
+  | "inheritance"
+  | "scope-reads-other-rows"
+  // A hit answers a stored body, which no observer sees.
+  | "reads-recorded";
 
 export interface UncachedRead {
   aggregate: string;
@@ -166,7 +177,10 @@ export interface UncachedRead {
 }
 
 /** The storage types a cache resource can use. */
-function cacheStorageType(sys: SystemIR, ds: DataSourceIR): "redis" | "inMemory" | undefined {
+function cacheStorageType(
+  sys: DeclaredSystemIR,
+  ds: DataSourceIR,
+): "redis" | "inMemory" | undefined {
   const type = sys.storages.find((s) => s.name === ds.storageName)?.type;
   return type === "redis" || type === "inMemory" ? type : undefined;
 }
@@ -174,7 +188,7 @@ function cacheStorageType(sys: SystemIR, ds: DataSourceIR): "redis" | "inMemory"
 /** The cache resources `deployable` wires, keyed by context.  The validator
  *  admits at most one per context. */
 function cacheResourcesOf(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   deployable: Pick<DeployableIR, "dataSourceNames"> | undefined,
 ): DataSourceIR[] {
   return sys.dataSources.filter(
@@ -200,10 +214,10 @@ function shapeHash(text: string): string {
 function wireShapeOf(payloads: readonly PayloadIR[], agg: AggregateIR): string {
   const fields = (fs: readonly { name: string; type: unknown; optional: boolean }[]) =>
     fs.map((f) => [f.name, f.type, f.optional]);
-  return JSON.stringify([
-    fields(responseWireFor(payloads, agg)),
-    agg.parts.map((p) => [p.name, fields(responseWireFor(payloads, p))]),
-  ]);
+  // A model without the record is refused, and this still runs on it.
+  const rows = (e: AggregateIR | EntityPartIR) =>
+    declaredResponseFor(payloads, e) ? fields(responseWireFor(payloads, e)) : [];
+  return JSON.stringify([rows(agg), agg.parts.map((p) => [p.name, rows(p)])]);
 }
 
 /** The read's stance: which restrictions apply (the tenancy floor, a
@@ -215,7 +229,7 @@ function stanceOf(restrictions: readonly ReadRestriction[], masked: readonly str
 }
 
 function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stance: string): string {
-  const base = ds.keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
+  const base = loweredDataSource(ds).keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
   const sep = base.length === 0 || base.endsWith(":") ? "" : ":";
   const home = sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === ds.contextName);
   const shape = wireShapeOf(home?.payloads ?? [], agg);
@@ -224,8 +238,7 @@ function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stanc
 
 /** Every `mask unless` predicate the aggregate's wire answer applies. */
 function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): ExprIR[] {
-  const fromFields = (fs: readonly FieldIR[]) =>
-    fs.flatMap((f) => (f.maskUnless ? [f.maskUnless] : []));
+  const fromFields = (fs: readonly FieldIR[]) => fs.flatMap((f) => fieldMask(f) ?? []);
   return [
     ...fromFields(agg.fields),
     ...agg.parts.flatMap((p) => fromFields(p.fields)),
@@ -236,7 +249,7 @@ function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]
 /** `<owner>.<field>` of every masked field the wire answer carries. */
 function maskedFields(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): string[] {
   const of = (owner: string, fs: readonly FieldIR[]) =>
-    fs.filter((f) => f.maskUnless).map((f) => `${owner}.${f.name}`);
+    fs.filter(fieldMask).map((f) => `${owner}.${f.name}`);
   return [
     ...of(agg.name, agg.fields),
     ...agg.parts.flatMap((p) => of(p.name, p.fields)),
@@ -293,6 +306,7 @@ function decide(
   ctx: BoundedContextIR,
   ds: DataSourceIR,
   agg: AggregateIR,
+  opts: { split?: boolean } = {},
 ): CachedByIdRead | UncachedRead | undefined {
   if (agg.isAbstract && agg.extendsAggregate === undefined && !hasSubtypes(agg, ctx)) {
     // An abstract aggregate with no concrete is never read.
@@ -308,7 +322,8 @@ function decide(
   });
   if (aggregateIsEventSourced(agg)) return skip("event-sourced");
   if (agg.isAbstract || agg.extendsAggregate !== undefined) return skip("inheritance");
-  const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates));
+  if (recordedRow(agg, ctx)) return skip("reads-recorded");
+  const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates, opts));
   const masks = maskPredicates(agg, ctx.valueObjects);
   const masked = maskedFields(agg, ctx.valueObjects);
   const derived = agg.derived.map((d) => d.expr);
@@ -320,7 +335,7 @@ function decide(
     resource: ds.name,
     storage: ds.storageName,
     storageType,
-    ttlSeconds: ds.ttl ?? DEFAULT_CACHE_TTL_SECONDS,
+    ttlSeconds: loweredDataSource(ds).ttl ?? DEFAULT_CACHE_TTL_SECONDS,
     entryPrefix: entryPrefixFor(sys, ds, agg, stanceOf(restrictions, masked)),
     scope: principalInputs(inputs),
     evictOn: CACHE_EVICTING_WRITES,
@@ -332,18 +347,21 @@ function hasSubtypes(agg: AggregateIR, ctx: BoundedContextIR): boolean {
 }
 
 /** The cache plan of one context on one deployable (`undefined`: every
- *  deployable that wires the context's cache resource). */
+ *  deployable that wires the context's cache resource).  `split`: the backend
+ *  renders the split row scope, so what an entry varies by includes
+ *  `isSystem`. */
 export function cachePlanFor(
   sys: SystemIR,
   ctx: BoundedContextIR,
   deployable?: Pick<DeployableIR, "dataSourceNames">,
+  opts: { split?: boolean } = {},
 ): { cached: CachedByIdRead[]; uncached: UncachedRead[] } {
   const cached: CachedByIdRead[] = [];
   const uncached: UncachedRead[] = [];
   const ds = cacheResourcesOf(sys, deployable).find((r) => r.contextName === ctx.name);
   if (!ds) return { cached, uncached };
   for (const agg of ctx.aggregates) {
-    const d = decide(sys, ctx, ds, agg);
+    const d = decide(sys, ctx, ds, agg, opts);
     if (!d) continue;
     if ("reason" in d) uncached.push(d);
     else cached.push(d);
@@ -434,7 +452,7 @@ export function cachedHandlerRead(
 /** Every storage a deployable's cache resources use, de-duplicated — the
  *  clients the deployable opens. */
 export function cacheStoragesOf(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   deployable: Pick<DeployableIR, "dataSourceNames">,
 ): { storage: string; storageType: "redis" | "inMemory"; resource: string }[] {
   const out: { storage: string; storageType: "redis" | "inMemory"; resource: string }[] = [];

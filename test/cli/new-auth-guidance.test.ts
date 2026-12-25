@@ -66,7 +66,14 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
   it("the README's plain auth block is deny-by-default in the real starter", async () => {
     const codes = await denyCodes(withAuth(fences[0] ?? ""));
     expect(codes.length).toBeGreaterThan(0);
-    expect(new Set(codes)).toEqual(new Set(["loom.default-deny-ungated"]));
+    // Ungated commands and ungated reads are both errors.
+    expect(new Set(codes)).toEqual(
+      new Set([
+        "loom.default-deny-ungated",
+        "loom.default-deny-list-ungated",
+        "loom.default-deny-by-id-ungated",
+      ]),
+    );
   });
 
   it("the scaffolded paged read is gated like any handler, and `requires:` gates it", async () => {

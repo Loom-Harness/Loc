@@ -1,0 +1,3 @@
+read-gates.ddd d/sales-api/order.routes.ts repository orders/order.repository
+read-gates.ddd d/sales-api/routes.ts host-schema host/schema
+read-gates.ddd d/sales-api/routes.ts repository orders/order.repository

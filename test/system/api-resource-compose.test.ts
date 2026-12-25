@@ -26,12 +26,12 @@ const TWO_SERVICES = `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string }
     }
   }
   subdomain Fulfilment {
-    context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+    context Shipping has handlers {
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
     }
   }
   api OrdersApi has routes(of: Core)

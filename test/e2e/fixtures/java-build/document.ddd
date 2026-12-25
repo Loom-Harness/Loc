@@ -1,7 +1,7 @@
 system DOC {
   subdomain D {
     context Cms has handlers {
-      aggregate Article {
+      aggregate Article is optimisticallyConcurrent {
         title2: string
         viewCount: int
         contains sections: Section[]

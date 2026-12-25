@@ -30,9 +30,9 @@ system Money {
 
       valueObject Rate { factor: decimal  label: string }
 
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         lineCount: int
         total: money
@@ -96,7 +96,7 @@ const BROKER_SRC = `
 system Broker {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {
@@ -104,7 +104,7 @@ system Broker {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
       workflow notify {
         create(code: string) {
@@ -137,12 +137,12 @@ const API_SRC = `
 system Cross {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  factor: decimal }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  factor: decimal }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
       command CreateShipment { orderCode: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
         let o = Shipment.create(orderCode: cmd.orderCode)
@@ -155,6 +155,7 @@ system Cross {
           send CreateShipment { orderCode: o.code }
         }
       }
+      response ShipmentResponse { orderCode: string, rowVersion: int }
     }
   }
   api OrdersApi has routes(of: Sales)
@@ -204,7 +205,7 @@ describe("M-T6.46 — java response decimal narrows to double", () => {
     // Optional narrows behind a null guard (the component is `Double`).
     expect(resp).toContain("value.margin() == null ? null : (value.margin()).doubleValue()");
     // `decimal[]` narrows per element.
-    expect(resp).toContain("value.samples().stream().map(__x -> __x.doubleValue()).toList()");
+    expect(resp).toContain("value.samples().stream().map(item -> item.doubleValue()).toList()");
   });
 
   it("narrows a decimal on a value object nested in a response, not on its request twin", async () => {

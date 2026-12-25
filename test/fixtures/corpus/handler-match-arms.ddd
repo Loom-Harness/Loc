@@ -1,8 +1,8 @@
-// A handler's `return match { cond => …, else => … }` over a `T or E` result:
-// each arm answers its own variant — the error arm as problem+json at its
-// mapped status (rolling the command back), a success arm as its tagged value.
-// The match must not be tagged with the FIRST arm's variant, which answered
-// every call as the error.
+// A returned `match` over a result with several success variants — the predicate
+// form, the variant form, nested matches and union-typed arms, in handlers, an
+// operation and a domain service: each arm answers its own variant, never the
+// first arm's.  A declared error is answered by `fail`, as problem+json at its
+// mapped status (rolling the command back).
 // An operation's union arm carries a value object holding `money`, reached only
 // through the payload: the aggregate's route schemas declare it, so the file
 // must import the shared money schema it names.
@@ -11,19 +11,94 @@ system HandlerMatchArms {
     context Stock has handlers {
       error OutOfStock { code: string }
       payload Reserved { code: string, left: int }
+      payload Backorder { code: string, days: int }
       valueObject Price { amount: money currency: string }
       payload Quoted { code: string, prices: Price[] }
       command CheckStockCommand { code: string, wanted: int }
-      aggregate Item {
+      domainService Shelf {
+        operation reserve(code: string, wanted: int): Reserved or Backorder {
+          return match {
+            wanted > 3 => Backorder { code: code, days: wanted },
+            else => Reserved { code: code, left: 3 - wanted }
+          }
+        }
+        operation remaining(code: string, wanted: int): int or Backorder {
+          let r = Shelf.reserve(code, wanted)
+          return match r {
+            Reserved ok => ok.left,
+            Backorder later => later
+          }
+        }
+      }
+      aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation quote(): Quoted or OutOfStock {
           return Quoted { code: code, prices: [] }
         }
+        operation pick(wanted: int): int or Backorder or OutOfStock {
+          if wanted > 9 { fail OutOfStock { code: code } }
+          let r = Shelf.reserve(code, wanted)
+          return match {
+            wanted == 0 => match {
+              code == "A" => 100,
+              else => Backorder { code: code, days: 0 }
+            },
+            else => match r {
+              Reserved ok => ok.left,
+              else => Backorder { code: "picked", days: 1 }
+            }
+          }
+        }
+        operation hold(wanted: int): Reserved or Backorder {
+          let r = Shelf.reserve(code, wanted)
+          return match {
+            wanted == 0 => Reserved { code: "held", left: 9 },
+            else => r
+          }
+        }
       }
       commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
         if cmd.wanted > 3 { fail OutOfStock { code: cmd.code } }
         return 3 - cmd.wanted
+      }
+      queryHandler Pattern(code: string, wanted: int): string or Backorder or OutOfStock {
+        if wanted > 9 { fail OutOfStock { code: code } }
+        let r = Shelf.reserve(code, wanted)
+        return match r {
+          Reserved ok => ok.code,
+          Backorder later => later
+        }
+      }
+      queryHandler Nested(code: string, wanted: int): string or Backorder or OutOfStock {
+        if wanted > 9 { fail OutOfStock { code: code } }
+        let r = Shelf.reserve(code, wanted)
+        return match {
+          wanted == 0 => match {
+            code == "A" => "empty",
+            else => Backorder { code: code, days: 0 }
+          },
+          else => match r {
+            Reserved ok => ok.code,
+            else => Backorder { code: "nested", days: 1 }
+          }
+        }
+      }
+      queryHandler Carry(code: string, wanted: int): Reserved or Backorder or OutOfStock {
+        if wanted > 9 { fail OutOfStock { code: code } }
+        let r = Shelf.reserve(code, wanted)
+        return match {
+          wanted == 0 => Reserved { code: "held", left: 9 },
+          else => r
+        }
+      }
+      queryHandler Remaining(code: string, wanted: int): int or Backorder or OutOfStock {
+        if wanted > 9 { fail OutOfStock { code: code } }
+        let r = Shelf.remaining(code, wanted)
+        return match r {
+          int n => n,
+          Backorder later => later
+        }
       }
       queryHandler Probe(code: string, wanted: int): Reserved or OutOfStock {
         if wanted > 3 { fail OutOfStock { code: code } }
@@ -38,6 +113,10 @@ system HandlerMatchArms {
     httpStatus OutOfStock -> 409
     route POST "/check/{code}" send Stock.CheckStockCommand
     route GET "/probe/{code}/{wanted}" -> Stock.Probe
+    route GET "/pattern/{code}/{wanted}" -> Stock.Pattern
+    route GET "/nested/{code}/{wanted}" -> Stock.Nested
+    route GET "/carry/{code}/{wanted}" -> Stock.Carry
+    route GET "/remaining/{code}/{wanted}" -> Stock.Remaining
   }
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }
@@ -50,24 +129,76 @@ system HandlerMatchArms {
   }
 
   test e2e "a handler's return match answers each arm's own variant" against d {
-    let ok = api.stock.checkStock({ code: "A", wanted: 1 })
+    let ok = ShopApi.checkStock(code: "A", wanted: 1)
     expect(ok.type).toBe("int")
     expect(ok.value).toBe(2)
-    expect(api.stock.checkStock({ code: "A", wanted: 5 })).toThrow(409)
-    let none = api.stock.probe("A", 0)
+    expect(ShopApi.checkStock(code: "A", wanted: 5)).toThrow(409)
+    let none = ShopApi.probe(code: "A", wanted: 0)
     expect(none.type).toBe("Reserved")
     expect(none.left).toBe(3)
-    let some = api.stock.probe("A", 2)
+    let some = ShopApi.probe(code: "A", wanted: 2)
     expect(some.left).toBe(1)
-    expect(api.stock.probe("A", 9)).toThrow(409)
+    expect(ShopApi.probe(code: "A", wanted: 9)).toThrow(409)
+
+    // The variant form: both arms of one subject.
+    let matched = ShopApi.pattern(code: "A", wanted: 1)
+    expect(matched.type).toBe("string")
+    expect(matched.value).toBe("A")
+    let late = ShopApi.pattern(code: "A", wanted: 5)
+    expect(late.type).toBe("Backorder")
+    expect(late.days).toBe(5)
+
+    // Nested matches: a predicate match and a variant match, each in an arm.
+    let empty = ShopApi.nested(code: "A", wanted: 0)
+    expect(empty.type).toBe("string")
+    expect(empty.value).toBe("empty")
+    let inner = ShopApi.nested(code: "B", wanted: 0)
+    expect(inner.type).toBe("Backorder")
+    expect(inner.code).toBe("B")
+    let named = ShopApi.nested(code: "B", wanted: 2)
+    expect(named.value).toBe("B")
+    expect(ShopApi.nested(code: "B", wanted: 7).code).toBe("nested")
+    expect(ShopApi.nested(code: "B", wanted: 10)).toThrow(409)
+
+    // A union-typed arm answers whichever variant it holds.
+    let carried = ShopApi.carry(code: "A", wanted: 2)
+    expect(carried.type).toBe("Reserved")
+    expect(carried.left).toBe(1)
+    let later = ShopApi.carry(code: "A", wanted: 5)
+    expect(later.type).toBe("Backorder")
+    expect(later.days).toBe(5)
+    expect(ShopApi.carry(code: "A", wanted: 10)).toThrow(409)
+    expect(ShopApi.carry(code: "A", wanted: 0).left).toBe(9)
+
+    // The same shapes in a domain service and in an operation.
+    let left = ShopApi.remaining(code: "A", wanted: 1)
+    expect(left.type).toBe("int")
+    expect(left.value).toBe(2)
+    expect(ShopApi.remaining(code: "A", wanted: 5).type).toBe("Backorder")
+    let shelf = ShopApi.createItem(code: "A")
+    let all = ShopApi.pickItem(id: shelf.id, wanted: 0)
+    expect(all.type).toBe("int")
+    expect(all.value).toBe(100)
+    let picked = ShopApi.pickItem(id: shelf.id, wanted: 1)
+    expect(picked.value).toBe(2)
+    expect(ShopApi.pickItem(id: shelf.id, wanted: 5).code).toBe("picked")
+    expect(ShopApi.pickItem(id: shelf.id, wanted: 10)).toThrow(409)
+    let held = ShopApi.holdItem(id: shelf.id, wanted: 2)
+    expect(held.type).toBe("Reserved")
+    expect(held.left).toBe(1)
+    expect(ShopApi.holdItem(id: shelf.id, wanted: 5).type).toBe("Backorder")
+    let other = ShopApi.createItem(code: "B")
+    let none2 = ShopApi.pickItem(id: other.id, wanted: 0)
+    expect(none2.type).toBe("Backorder")
+    expect(none2.code).toBe("B")
 
     // The aggregate's own generated routes.
-    let item = api.items.create({ code: "A" })
-    let quoted = api.items.quote(item)
+    let item = ShopApi.createItem(code: "A")
+    let quoted = ShopApi.quoteItem(id: item.id)
     expect(quoted.type).toBe("Quoted")
     expect(quoted.prices.length).toBe(0)
-    expect(api.items.getById(item).code).toBe("A")
-    expect(api.items.all().items.length).toBe(1)
+    expect(ShopApi.getItemById(id: item.id).code).toBe("A")
+    expect(ShopApi.listItems().items.length).toBe(3)
   }
 }
 

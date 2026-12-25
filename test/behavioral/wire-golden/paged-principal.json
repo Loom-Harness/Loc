@@ -1,0 +1,267 @@
+{
+  "case": "paged-principal",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/requests",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/requests",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/requests",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/requests/projections/my_inbox",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "ann",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Leave"
+          },
+          {
+            "assignee": "ann",
+            "id": "<volatile:key>",
+            "open": false,
+            "rowVersion": 1,
+            "title": "Sick"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/requests/projections/my_open",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "ann",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Leave"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/requests/projections/my_open",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "ann",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Leave"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/assigned_to_caller",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "ann",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Leave"
+          },
+          {
+            "assignee": "ann",
+            "id": "<volatile:key>",
+            "open": false,
+            "rowVersion": 1,
+            "title": "Sick"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/requests/projections/my_inbox",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "bob",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Unpaid"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/requests/projections/my_inbox",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "bob",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Unpaid"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/requests/projections/my_open",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "bob",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Unpaid"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/assigned_to_caller",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "assignee": "bob",
+            "id": "<volatile:key>",
+            "open": true,
+            "rowVersion": 1,
+            "title": "Unpaid"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "PATCH",
+      "path": "/api/requests",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/requests",
+        "instance": "/api/requests",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/requests",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/requests",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    }
+  ]
+}

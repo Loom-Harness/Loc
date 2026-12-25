@@ -9,32 +9,36 @@ system WorkflowCreateGate {
 
   subdomain Core {
     tenancy using Org
-    context Desk has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Grant is tenantOwned {
+      policy {
+        write Org requires currentUser.role == hr
+      }
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Grant is optimisticallyConcurrent {
         title: string
         create(title: string) requires currentUser.role == hr { title := title }
       }
-      aggregate Badge is tenantOwned {
+      aggregate Badge is optimisticallyConcurrent {
         title: string
         create(title: string) { title := title }
       }
       policy {
-        write Org requires currentUser.role == hr
         write Badge requires currentUser.role == hr
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       // The workflow's own gate admits the clerk; the create's still refuses.
       workflow Both {
         create(title: string) requires currentUser.id == "carl" {
-          send CreateGrantCommand { title: title }
+          send CreateGrant { title: title }
         }
       }
     }
@@ -42,11 +46,12 @@ system WorkflowCreateGate {
 
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required
@@ -55,24 +60,24 @@ system WorkflowCreateGate {
 
   test e2e "a workflow's create refuses the caller its aggregate refuses" against d {
     as { id: "carl", tenantId: "acme", role: "clerk" }
-    expect(api.granting.run({ title: "x" })).toThrow(403)
-    expect(api.badging.run({ title: "x" })).toThrow(403)
-    expect(api.both.run({ title: "x" })).toThrow(403)
+    expect(DeskApi.startGranting(title: "x")).toThrow(403)
+    expect(DeskApi.startBadging(title: "x")).toThrow(403)
+    expect(DeskApi.startBoth(title: "x")).toThrow(403)
     // The direct create routes refuse the same caller.
-    expect(api.grants.create({ title: "x" })).toThrow(403)
-    expect(api.badges.create({ title: "x" })).toThrow(403)
-    expect(api.grants.all().total).toBe(0)
-    expect(api.badges.all().total).toBe(0)
+    expect(DeskApi.createGrant(title: "x")).toThrow(403)
+    expect(DeskApi.createBadge(title: "x")).toThrow(403)
+    expect(DeskApi.listGrants().total).toBe(0)
+    expect(DeskApi.listBadges().total).toBe(0)
 
     as { id: "hanna", tenantId: "acme", role: "hr" }
-    api.granting.run({ title: "g" })
-    api.badging.run({ title: "b" })
-    expect(api.grants.all().total).toBe(1)
-    expect(api.badges.all().total).toBe(1)
-    let g = api.grants.create({ title: "direct" })
-    let b = api.badges.create({ title: "direct" })
-    expect(api.grants.getById(g).title).toBe("direct")
-    expect(api.badges.getById(b).title).toBe("direct")
+    DeskApi.startGranting(title: "g")
+    DeskApi.startBadging(title: "b")
+    expect(DeskApi.listGrants().total).toBe(1)
+    expect(DeskApi.listBadges().total).toBe(1)
+    let g = DeskApi.createGrant(title: "direct")
+    let b = DeskApi.createBadge(title: "direct")
+    expect(DeskApi.getGrantById(id: g.id).title).toBe("direct")
+    expect(DeskApi.getBadgeById(id: b.id).title).toBe("direct")
   }
 }
 

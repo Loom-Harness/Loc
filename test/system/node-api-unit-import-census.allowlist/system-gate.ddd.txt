@@ -1,0 +1,7 @@
+system-gate.ddd d/desk-api/card.routes.ts repository desk/card.repository
+system-gate.ddd d/desk-api/org.routes.ts repository directory/org.repository
+system-gate.ddd d/desk-api/routes.ts host-schema host/schema
+system-gate.ddd d/desk-api/routes.ts repository desk/card.repository
+system-gate.ddd d/desk-api/routes.ts repository desk/trace.repository
+system-gate.ddd d/desk-api/routes.ts repository directory/org.repository
+system-gate.ddd d/desk-api/trace.routes.ts repository desk/trace.repository

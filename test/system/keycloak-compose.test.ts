@@ -5,6 +5,7 @@
 // `auth: required` backend at it.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 async function filesFor(src: string): Promise<Map<string, string>> {
@@ -12,7 +13,7 @@ async function filesFor(src: string): Promise<Map<string, string>> {
 }
 
 function system(authBlock: string): string {
-  return `
+  return bindUiApis(`
 system Helpdesk {
   roles { agent }
   user { id: string role: string }
@@ -20,13 +21,14 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket { open: bool  operation close() requires currentUser.role == agent { open := false } }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
-}`;
+}`);
 }
 
 /** Same system plus a react frontend that `targets:` the api — the shape every
@@ -41,14 +43,15 @@ system Helpdesk {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket has crud(requires: Staff) { open: bool  derived display: string = "t" }
+      policy { read Ticket requires true }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  ui Web has scaffold(subdomains: [Support], api: [SApi]) { framework: react  api Support: SApi }
+  ui Web has scaffold(subdomains: [Support], api: [SApi]) { framework: react  }
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
-  deployable web { platform: web design: mantine targets: api ui: Web { Support: api } port: 3007 auth: ui }
+  deployable web { platform: web design: mantine targets: api ui: Web { SApi: api } port: 3007 auth: ui }
 }`;
 }
 
@@ -61,10 +64,14 @@ describe("bundled dev Keycloak compose", () => {
     expect(compose).toContain("keycloak:");
     expect(compose).toContain("quay.io/keycloak/keycloak");
     expect(compose).toContain("--import-realm");
-    // backend points at the bundled IdP via the host-reachable issuer
-    expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8081/realms/helpdesk"');
+    // backend points at the bundled IdP via the issuer the browser and the backend both resolve
+    expect(compose).toContain('OIDC_ISSUER: "http://keycloak.localhost:8081/realms/helpdesk"');
     expect(compose).toContain('OIDC_CLIENT_ID: "helpdesk-app"');
-    expect(compose).toContain("host.docker.internal:host-gateway");
+    expect(compose).toContain("KC_HOSTNAME: http://keycloak.localhost:8081");
+    // Inside the network the same name is an alias of the service, listening
+    // on the published port.
+    expect(compose).toContain("aliases:\n          - keycloak.localhost");
+    expect(compose).toContain('- "8081:8081"');
     // realm import: a client + a seeded demo user
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       realm: string;
@@ -81,7 +88,7 @@ describe("bundled dev Keycloak compose", () => {
     // backend's default port — a system with auth + a deployable on 8081 mapped
     // both services to 8081 and `docker compose up` failed ("port is already
     // allocated").  Keycloak must skip used ports; here it lands on 8082.
-    const src = `
+    const src = bindUiApis(`
 system Helpdesk {
   roles { agent }
   user { id: string role: string }
@@ -89,13 +96,14 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       aggregate Ticket { open: bool  operation close() requires currentUser.role == agent { open := false } }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
   deployable api { platform: java contexts: [Tickets] serves: SApi dataSources: [st] port: 8081 auth: required }
-}`;
+}`);
     const compose = (await filesFor(src)).get("docker-compose.yml")!;
     // Keycloak relocated to 8082; the Java backend keeps 8081.
     expect(compose).toContain('- "8082:8080"');
@@ -176,7 +184,8 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Ticket has crud(requires: Staff) { subject: string  derived display: string = subject }
+      aggregate Ticket is optimisticallyConcurrent, has crud(requires: Staff) { subject: string  derived display: string = subject }
+      policy { read Ticket requires true }
     }
   }
   storage p { type: postgres }
@@ -217,7 +226,8 @@ system FieldOps {
     permissions { workOrderWrite }
     context Work has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job has crud(requires: Staff) { title: string  derived display: string = title }
+      aggregate Job is optimisticallyConcurrent, has crud(requires: Staff) { title: string  derived display: string = title }
+      policy { read Job requires true }
     }
   }
   storage p { type: postgres }
@@ -296,7 +306,8 @@ system FieldOps {
   subdomain Ops {
     context Work has handlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job has crud(requires: Staff) { title: string  derived display: string = title }
+      aggregate Job is optimisticallyConcurrent, has crud(requires: Staff) { title: string  derived display: string = title }
+      policy { read Job requires true }
     }
   }
   storage p { type: postgres }
@@ -325,7 +336,7 @@ system FieldOps {
     );
     const compose = files.get("docker-compose.yml")!;
     expect(compose).toContain("keycloak:");
-    expect(compose).toContain('OIDC_ISSUER: "http://host.docker.internal:8081/realms/helpdesk"');
+    expect(compose).toContain('OIDC_ISSUER: "http://keycloak.localhost:8081/realms/helpdesk"');
     expect(files.has("keycloak/realm.json")).toBe(true);
   });
 
@@ -432,22 +443,23 @@ interface RealmDoc {
 }
 
 function claimsSystem(user: string, extraAuth = "", audience = ""): string {
-  return `
+  return bindUiApis(`
 system Claims {
   roles { agent }
   user { ${user} }
   auth { provider: keycloak  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")${audience} }${extraAuth} }
   subdomain Desk {
     permissions { manageAgents  payClaims }
-    context A {
+    context A has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Agent has crud(requires: Staff) { name: string }
+      policy { read Agent requires true }
     }
   }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   deployable api { platform: node contexts: [A] dataSources: [a] auth: required port: 3000  serves: none }
-}`;
+}`);
 }
 
 async function realmFor(src: string): Promise<RealmDoc> {
@@ -509,7 +521,10 @@ describe("bundled dev Keycloak realm — usable under denyByDefault (D8)", () =>
     const realm = await realmFor(
       claimsSystem(
         "id: string  permissions: string[]  since: datetime  limit: decimal  budget: money  big: long  org: guid  tier: Tier  agents: Agent id[]  seats: int[]  label: string",
-      ).replace("context A {", "context A {\n      enum Tier { Gold, Silver }"),
+      ).replace(
+        "context A has handlers {",
+        "context A has handlers {\n      enum Tier { Gold, Silver }",
+      ),
     );
     for (const username of ["demo", "demo-admin"]) {
       const attrs = realm.users.find((u) => u.username === username)!.attributes!;

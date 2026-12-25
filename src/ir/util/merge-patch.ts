@@ -2,10 +2,9 @@
 // The merge-patch UPDATE (RS-47) — which operation's request body is a JSON
 // Merge Patch (RFC 7396), and which of its members a wire rule reads.
 //
-// An aggregate's `update` operation whose body does nothing but assign each
-// parameter to the same-named field (`update(title, note) { title := title
-// note := note }` — what `has crud` synthesises) is a request to SET
-// fields, so its body follows RFC 7396 on every backend:
+// An `update` operation whose body says `patch(title, note)` — what `has crud`
+// writes — is a partial update, so its request body follows RFC 7396 on every
+// backend:
 //
 //   - a key the body leaves out keeps the stored value;
 //   - `null` clears an optional (`T?`) field, and is refused as
@@ -17,10 +16,8 @@
 // operation unchanged, so its gates, invariants, stamps and version check run
 // exactly as for a full body.
 //
-// Recognised from the operation's shape, not from the macro that wrote it, so
-// a `crud` update keeps its contract after `unfold` turns it into source,
-// and a hand-written `update` of the same shape means the same thing.  Every
-// other operation is a command: positional parameters, every required one
+// Only `patch(…)` makes one: an `update` that merely assigns each parameter to
+// the same-named field is plain assignment, with every required parameter
 // required.
 //
 // Pure, platform-neutral, browser-safe — every backend and the published
@@ -53,29 +50,28 @@ export function aggregateHasMergePatchUpdate(agg: Pick<AggregateIR, "operations"
 /** The members of a merge-patch update body, in parameter order; `null` when
  *  `op` is not one. */
 export function mergePatchFields(op: OperationIR): readonly MergePatchField[] | null {
-  if (op.name !== "update") return null;
+  if (!op.patch) return null;
   if (op.kind !== "mutate" || op.canonical) return null;
   if (op.returnType || op.extern) return null;
   if (op.params.length === 0) return null;
   if (op.params.some((p) => p.default !== undefined)) return null;
-  const params = new Set(op.params.map((p) => p.name));
-  const assigned = new Set<string>();
-  for (const s of op.statements) {
-    if (s.kind === "requires") continue;
-    if (s.kind !== "assign") return null;
-    const [field, ...rest] = s.target.segments;
-    if (field === undefined || rest.length > 0) return null;
-    const v = s.value;
-    if (v.kind !== "ref" || v.refKind !== "param" || v.name !== field) return null;
-    if (!params.has(field) || assigned.has(field)) return null;
-    assigned.add(field);
-  }
-  if (assigned.size !== params.size) return null;
   return op.params.map((p) => ({
     name: p.name,
     type: p.type,
     nullable: p.type.kind === "optional",
   }));
+}
+
+/** The provenanced members of a merge-patch update.  A patch that leaves one
+ *  out does not write it: the field keeps its value AND its lineage, so an
+ *  update records lineage only for the members its body carries. */
+export function provenancedPatchFields(op: OperationIR): readonly string[] {
+  const fields = mergePatchFields(op);
+  if (!fields) return [];
+  const captured = new Set(
+    op.statements.flatMap((s) => (s.kind === "assign" && s.prov ? [s.target.segments[0]] : [])),
+  );
+  return fields.map((f) => f.name).filter((n) => captured.has(n));
 }
 
 /** The request members a wire rule reads, in first-read order — the keys a

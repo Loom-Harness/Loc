@@ -1,5 +1,7 @@
 # D-HONO-SHARED — the Hono emitter lives in a version-free `shared/` dir; the versioned-package machinery stays with one consumer
 
+**Reference:** none — internal directory layout of the Hono emitter
+
 **Status:** PINNED (#4843).
 
 **Context.** `node@v4` is retired, yet the whole Hono backend sat in

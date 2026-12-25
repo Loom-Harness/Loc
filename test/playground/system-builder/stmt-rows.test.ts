@@ -52,7 +52,7 @@ const SRC = `system Shop {
 
     event Paid { at: datetime }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string
       total: decimal = 0
 
@@ -152,7 +152,10 @@ const view = <K extends StmtView["kind"]>(
 
 // A source the parser rejects — every mutator must refuse it rather than splice
 // at offsets the error-recovery parser invented.
-const BROKEN = SRC.replace("aggregate Order {", "aggregate Order {{");
+const BROKEN = SRC.replace(
+  "aggregate Order is optimisticallyConcurrent {",
+  "aggregate Order is optimisticallyConcurrent {{",
+);
 
 // Index of each statement in `confirm`'s body.
 const PRE = 0;

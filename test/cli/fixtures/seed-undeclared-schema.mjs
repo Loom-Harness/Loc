@@ -7,7 +7,7 @@ registerHooks({
     const loaded = next(url, context);
     if (!url.endsWith("/hono/shared/routes-builder.js")) return loaded;
     const source = String(loaded.source);
-    const seeded = source.replace(/(const usedEnums = )collectUsedEnums\(/, "$1((..._) => [])(");
+    const seeded = source.replace("enumSchemaDecls(enumPool(ctx))", "enumSchemaDecls([])");
     if (seeded === source) throw new Error("seed-undeclared-schema: the emitter moved");
     return { ...loaded, source: seeded };
   },

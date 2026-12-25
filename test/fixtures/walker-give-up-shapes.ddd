@@ -58,7 +58,7 @@
 system WalkerGiveUpShapes {
   subdomain Work {
     context Ops has handlers {
-      aggregate Job has crud {
+      aggregate Job is optimisticallyConcurrent, has crud {
         name: string
         note: string?
       }

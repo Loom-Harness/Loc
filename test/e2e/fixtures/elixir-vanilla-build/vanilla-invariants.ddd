@@ -11,7 +11,7 @@
 system Catalog {
   subdomain Core {
     context Shop has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: int
         sku: string

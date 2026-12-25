@@ -53,8 +53,8 @@ describe("saving-shape capability validation", () => {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud { total: int }
+    context Shop has handlers {
+      aggregate Cart is optimisticallyConcurrent, has crud { total: int }
     }
   }
   storage pg { type: postgres }
@@ -88,8 +88,8 @@ describe("vanilla shape: document scalar find/op scope (DEBT-07)", () => {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud {
+    context Shop has handlers {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
       }
       criterion CartsByReference(reference: string) of Cart = this.reference == reference
@@ -108,8 +108,8 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud {
+    context Shop has handlers {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         operation bump() { total := total + 1 }
       }
@@ -128,9 +128,9 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       error TooMany { message: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         operation bump(): Cart or TooMany {
           precondition total < 10
@@ -152,9 +152,9 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         price: Cost
         total: int
         function affordable(): bool = price.amount < 100
@@ -179,8 +179,8 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Order has crud {
+    context Shop has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         contains lines: OrderLine[]
         entity OrderLine { sku: string  qty: int }
@@ -203,10 +203,10 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud {
+    context Shop has handlers {
+      aggregate Cart is changeAudited, optimisticallyConcurrent, has crud {
         total: int
-        operation bump() audited { total := total + 1 }
+        operation bump() { total := total + 1 }
       }
     }
   }
@@ -225,11 +225,11 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       error TooMany { }
-      aggregate Cart has crud {
+      aggregate Cart is changeAudited, optimisticallyConcurrent, has crud {
         total: int
-        operation bump(): Cart or TooMany audited {
+        operation bump(): Cart or TooMany {
           precondition total < 10
           total := total + 1
         }
@@ -255,8 +255,8 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Order has crud {
+    context Shop has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         tags: string[]
         contains lines: OrderLine[]
@@ -288,9 +288,9 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud {
+    context Shop has handlers {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         tagIds: Tag id[]
         operation count() { total := tagIds.count }
@@ -319,8 +319,8 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud {
+    context Shop has handlers {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         derived doubled: int = total * 2
         operation sync() { total := doubled }
@@ -340,8 +340,8 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud {
+    context Shop has handlers {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
       }
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
@@ -360,9 +360,9 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       error NotFound { }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
       }
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
@@ -381,8 +381,8 @@ system Shop {
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
-      aggregate Cart has crud { reference: string }
+    context Shop has handlers {
+      aggregate Cart is optimisticallyConcurrent, has crud { reference: string }
     }
   }
   storage pg { type: postgres }
@@ -438,13 +438,13 @@ ${body}
     const src = `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop has handlers {
       valueObject Cost {
         amount: int
         currency: string
         function caption(): string = currency
       }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         qty: int
         price: Cost
         derived tag: string = price.caption()

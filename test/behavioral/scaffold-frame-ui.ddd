@@ -1,0 +1,83 @@
+// The frame `scaffold` writes around its pages, in a browser.
+//
+// The ui writes no `frame:`; the scaffold writes one with a menu of the
+// aggregates, the workflows and the ui's own pages, and a banner with the
+// tenant switch (the tenancy binds a membership), the locale switch and
+// sign-out.  `Board` is gated, so its link is there only for a caller who
+// passes, and so is its section's heading.  `scaffold-frame-ui.mjs` opens the BUILT app.
+// React with the `shadcn` pack only: a frozen target keeps its generated shell.
+system ScaffoldFrameUi {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage, found]  clerk }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud {
+        name: string
+        derived display: string = name
+      }
+      aggregate Member is tenantOwned { }
+      aggregate Note is tenantOwned has crud {
+        title: string
+      }
+      workflow fileNote {
+        create(title: string) {
+          send CreateNote { title: title }
+        }
+      }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: clerk, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "bob", role: admin, name: "Bob", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: clerk, name: "Ann", status: "active" }
+        Note { id: "00000000-0000-4000-8000-00000000f0a1", tenantId: "00000000-0000-4000-8000-0000000000a1", title: "acme-note" }
+        Note { id: "00000000-0000-4000-8000-00000000f0b2", tenantId: "00000000-0000-4000-8000-0000000000b2", title: "globex-note" }
+      }
+
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web has scaffold(subdomains: [Core], api: [PeopleApi]) {
+    page Board {
+      route: "/board"
+      title: "Notes board"
+      requires currentUser.permissions.contains(permissions.found)
+      body: Text { "The board" }
+    }
+  }
+  deployable api {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { PeopleApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Note { plural: Notes }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}

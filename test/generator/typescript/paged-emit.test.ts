@@ -32,7 +32,7 @@ describe("typescript generator — paged reads (P3b)", () => {
 
     // Signature gains page/pageSize + sort/dir and returns the pagination envelope.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Warehouse\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredWarehouse\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     // Server-side sort (M-T2.6): whitelist map + orderBy on the page query.
     expect(repo).toContain(
@@ -47,7 +47,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(repo).toContain('const orderBy = dir === "desc" ? desc(sortColumn) : asc(sortColumn);');
     // count() for the total, with the same where-clause as the page query.
     expect(repo).toContain(
-      "const countRows = await this.db.select({ value: count() }).from(schema.warehouses)",
+      "const countRows = await conn.select({ value: count() }).from(schema.warehouses)",
     );
     expect(repo).toContain("const total = Number(countRows[0]?.value ?? 0);");
     expect(repo).toContain("const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;");
@@ -69,7 +69,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(repo).toContain(
       "const inRegionCriterion = (region: string) => eq(schema.warehouses.region, region);",
     );
-    expect(repo).toMatch(/async findAllByInRegion\(region: string, page: number, pageSize: number/);
+    expect(repo).toMatch(/async pageInRegion\(region: string, page: number, pageSize: number/);
     // count + page query both constrained by the region predicate.
     expect(repo).toContain(
       "select({ value: count() }).from(schema.warehouses).where(inRegionCriterion(region))",
@@ -104,8 +104,8 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(api).toContain("page: z.coerce.number().int().min(1).max(1000000).default(1),");
     expect(api).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20),");
     expect(api).toContain('sort: z.enum(["id", "code", "region", ""]).default("id"),');
-    expect(api).toContain('dir: z.string().default("asc")');
-    // Handler passes the controls through and maps page items via toWire.
+    expect(api).toContain('dir: z.enum(["asc", "desc", ""]).default("asc")');
+    // Handler passes the controls through and maps page items through the serializer.
     expect(api).toContain(
       "const result = await warehouses.all(query.page, query.pageSize, query.sort, query.dir);",
     );
@@ -114,7 +114,7 @@ describe("typescript generator — paged reads (P3b)", () => {
       '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
     );
     expect(api).toContain(
-      "return httpCtx.json({ ...result, items: result.items.map((__e) => warehouses.toWire(__e)) } as unknown as z.infer<typeof WarehousePaged>, 200);",
+      "return answer(c, wirePage(result, (item) => warehouseWire(item)), 200);",
     );
   });
 });

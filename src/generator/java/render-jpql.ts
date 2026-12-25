@@ -1,6 +1,6 @@
 import { existsScopePredicates } from "../../ir/enrich/read-scope.js";
 import type { AggregateIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { idColumnVsOperatingOrg } from "../../ir/util/org-context.js";
+import { idColumnVsOperatingTenant } from "../../ir/util/current-tenant.js";
 import { type PrincipalTerm, principalTerm } from "../../ir/util/principal-term.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
 import { guidClaimAccessorName } from "../../ir/util/tenant-stance.js";
@@ -455,10 +455,10 @@ function renderBinary(e: Extract<ExprIR, { kind: "binary" }>, ctx: JpqlCtx): str
     return `${render(operand, ctx)} is ${e.op === "==" ? "" : "not "}null`;
   }
   const op = jpqlOp(e.op);
-  // An id column against `organizationContext.org`: the operating org is a
+  // An id column against `currentTenant`: the operating tenant is a
   // claim string that need not be a registry id, so the comparison is on the
   // column's text — a uuid parameter would fail to bind a non-uuid claim.
-  const orgCmp = idColumnVsOperatingOrg(e);
+  const orgCmp = idColumnVsOperatingTenant(e);
   if (orgCmp) {
     return `cast(${render(orgCmp.column, ctx)}.value as String) ${orgCmp.negated ? "<>" : "="} ${render(orgCmp.org, ctx)}`;
   }

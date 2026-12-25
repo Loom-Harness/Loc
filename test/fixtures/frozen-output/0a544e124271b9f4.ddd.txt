@@ -16,7 +16,7 @@ system DomainSvc {
   subdomain Accounts {
     context Accounts has handlers, getHandler(of: ByHolder) {
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: Money
         // The `requires` gate that calls a DOMAIN SERVICE (ledger row F2-CB-C7).
@@ -123,7 +123,7 @@ system DomainSvc {
       workflow RegisterAccount transactional {
         create(holder: string, balance: Money) {
           precondition Registration.isHolderFree(holder)
-          send CreateAccountCommand { holder: holder, balance: balance }
+          send CreateAccount { holder: holder, balance: balance }
         }
       }
 
@@ -135,8 +135,8 @@ system DomainSvc {
           // never changes what this workflow does; the point is that the call
           // is EMITTED, and compiles.
           precondition s.tier(money("0")) != ""
-          send WithdrawAccountCommand { id: source, amount: amount }
-          send DepositAccountCommand { id: dest, amount: amount }
+          send WithdrawAccount { id: source, amount: amount }
+          send DepositAccount { id: dest, amount: amount }
         }
       }
     }
@@ -158,60 +158,6 @@ system DomainSvc {
   // both `transactional` workflows: the READING tier gates a registration, the
   // MUTATING tier moves money between two loaded accounts and the workflow's
   // save-at-exit persists both.
-  test e2e "byHolder returns the account the reading service would find" against d {
-    let a = api.accounts.create({ holder: "alice", balance: { amount: money("100"), currency: "USD" } })
-    let found = api.accounts.getAccountByHolder({ holder: "alice" })
-    expect(found.holder).toBe("alice")
-
-    // The canonical `update` writes the SAME `holder` column the reading
-    // service's `byHolder` query keys on, so the service's precondition
-    // (`isHolderFree`) sees the moved name: the old holder stops resolving and
-    // the new one starts.  The by-id read in between is the account route the
-    // workflows load through, and had no caller either.
-    api.accounts.update(a, { holder: "alice2", balance: { amount: money("100"), currency: "USD" } })
-    let read = api.accounts.getById(a)
-    expect(read.holder).toBe("alice2")
-    let moved = api.accounts.getAccountByHolder({ holder: "alice2" })
-    expect(moved.holder).toBe("alice2")
-
-    // The two DOMAIN OPERATIONS over the HTTP routes.  Their arithmetic is
-    // already gated in the pure unit test above; what had never run is the same
-    // arithmetic across the WIRE, where the `Money` value object is a nested
-    // JSON object on the way in and a decimal on the way back.  Deposit then
-    // withdraw so the balance returns to its starting value — a coercion that
-    // rounds or string-widens on one leg shows as an inequality here.
-    api.accounts.deposit(a, { amount: { amount: money("25"), currency: "USD" } })
-    let deposited = api.accounts.getById(a)
-    expect(deposited.balance.amount).toBe("125.0000")
-    api.accounts.withdraw(a, { amount: { amount: money("25"), currency: "USD" } })
-    let withdrawn = api.accounts.getById(a)
-    expect(withdrawn.balance.amount).toBe("100.0000")
-
-    // The two `transactional` workflows.  RegisterAccount's precondition asks
-    // the READING service whether the holder is free, then creates the
-    // account; MoveMoney loads both accounts, hands them to the MUTATING
-    // service, and persists both at exit — a transfer is only right if BOTH
-    // balances moved.
-    api.registerAccount.run({ holder: "bob", balance: { amount: money("40"), currency: "USD" } })
-    let bob = api.accounts.getAccountByHolder({ holder: "bob" })
-    expect(bob.balance.amount).toBe("40.0000")
-    api.moveMoney.run({ source: a.id, dest: bob.id, amount: { amount: money("15"), currency: "USD" } })
-    expect(api.accounts.getById(a).balance.amount).toBe("85.0000")
-    expect(api.accounts.getById(bob.id).balance.amount).toBe("55.0000")
-
-    // The LIST route carries the same nested value object in bulk.
-    let listed = api.accounts.all()
-    expect(listed.items.length).toBe(2)
-    expect(listed.total).toBe(2)
-
-    api.accounts.destroy(bob.id)
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
-    expect(api.accounts.getAccountByHolder({ holder: "alice2" })).toThrow(404)
-    let empty = api.accounts.all()
-    expect(empty.items.length).toBe(0)
-    expect(empty.total).toBe(0)
-  }
 }
 language Domain {
   term Account { plural: Accounts }

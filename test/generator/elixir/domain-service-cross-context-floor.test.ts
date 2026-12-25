@@ -39,11 +39,11 @@ const CROSSING = `
 system X {
   subdomain S {
     context Sales has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
       criterion ByName(n: string) of Customer = name == n
     }
     context Ops has handlers {
-      aggregate Job { title: string }
+      aggregate Job is optimisticallyConcurrent { title: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(ByName(r)) == null }
       }

@@ -1,7 +1,7 @@
 // Stage 4 — the SaaS turn. Same domain, now multi-tenant + authenticated.
 // New surface: a `user {}` JWT claim shape, `tenancy using <Registry>` + `tenant: user.<claim>`,
-// the built-in capabilities `tenantOwned` / `auditable` / `softDeletable` /
-// `versioned` (+ the `softDelete` operation macro), a `permissions {}`
+// `has multitenancy` on the tenant context, the built-in capabilities `auditable` / `softDeletable` /
+// `optimisticallyConcurrent` (+ the `softDelete` operation macro), a `permissions {}`
 // catalogue, `requires` authorization gates (403) distinct from
 // `precondition` domain gates (400), and `auth: required` / `auth: ui`.
 //
@@ -31,25 +31,29 @@ system Todo {
       tasksComplete
     }
 
-    context Work has handlers {
-
-      enum Status { Open, InProgress, Done }
-      enum Priority { Low, Normal, High, Urgent }
-
-      event TaskCompleted is tenantOwned   { task: Task id, at: datetime }
-      event ProjectArchived is tenantOwned { project: Project id, at: datetime }
-
+    // The registry is shared data, so it lives in a context without `multitenancy`.
+    context Directory has handlers {
       // The tenant registry — self-keyed, no tenant marker.
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Organization requires currentUser.role == admin }
+    }
+    context Work has handlers, multitenancy {
+      enum Status { Open, InProgress, Done }
+      enum Priority { Low, Normal, High, Urgent }
 
-      // tenantOwned  → tenantId column + per-request read filter + create stamp
+      event TaskCompleted   { task: Task id, at: datetime }
+      event ProjectArchived { project: Project id, at: datetime }
+
+      // The context's `has multitenancy` gives every aggregate and event the
+      // tenantId column + per-request read filter + create stamp.
       // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
-      aggregate Project is tenantOwned, auditable, softDeletable has crud, softDelete {
+      aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
         description: string?
         archived: bool immutable
@@ -68,7 +72,7 @@ system Todo {
       criterion ProjectsActive of Project = this.archived == false
 
       // versioned → optimistic-concurrency `version` column + 409 on conflict
-      aggregate Task is tenantOwned, auditable, softDeletable, versioned has crud, softDelete {
+      aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         project: Project id
         title: string
         status: Status immutable
@@ -103,22 +107,21 @@ system Todo {
         where InProject(projectId) && this.status != Done
         sort:  [priority desc]
       }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == admin }
     }
   }
 
   ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
 
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
   api CoreApi has routes(of: Core)
   deployable api {
     platform: node
-    contexts: [Work]
-    dataSources: [appState]
+    contexts: [Directory, Work]
+    dataSources: [directoryState, appState]
     port: 3000
     auth: required
     tenant: user.tenantId
@@ -128,7 +131,7 @@ system Todo {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { CoreApi: api },
     port: 3001,
     design: mantine,
     auth: ui

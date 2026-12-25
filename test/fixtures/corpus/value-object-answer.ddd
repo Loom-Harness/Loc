@@ -1,0 +1,91 @@
+// A value object, or a record holding one, as the answer of an operation and of
+// a query handler: it goes out as the same object an aggregate read shows, with
+// money at its fixed scale and a whole second without a fraction.  An
+// event-sourced workflow's instance, whose state is folded in memory, does too.
+system ValueObjectAnswer {
+  subdomain Sales {
+    context Offers has handlers {
+      valueObject Window { from: datetime  factor: decimal }
+      valueObject Terms { price: money  window: Window  fallback: Window? }
+      payload Quote { terms: Terms  total: money  note: string? }
+
+      aggregate Offer has crud {
+        title: string
+        terms: Terms
+        operation agree(): Terms { emit Agreed { offer: id, terms: terms } return terms }
+      }
+      event Agreed { offer: Offer id  terms: Terms }
+      event Recorded { offer: Offer id  terms: Terms }
+      channel Agreements { carries: Agreed  delivery: broadcast  retention: ephemeral }
+
+      queryHandler TermsOf(offer: Offer id): Terms { let o = Offer.get(offer) return o.terms }
+      queryHandler FallbackOf(offer: Offer id): Window? {
+        let o = Offer.get(offer)
+        return o.terms.fallback
+      }
+      queryHandler QuoteOf(offer: Offer id): Quote {
+        let o = Offer.get(offer)
+        return Quote { terms: o.terms, total: o.terms.price, note: null }
+      }
+
+      workflow Deal persistedAs: eventLog {
+        offer: Offer id
+        agreed: Terms?
+        total: money
+        create(a: Agreed) by a.offer { emit Recorded { offer: a.offer, terms: a.terms } }
+        apply(a: Recorded) { agreed := a.terms  total := a.terms.price }
+      }
+    }
+  }
+  api OffersApi has routes(of: Sales) {
+    route GET "/offers/{offer}/terms" -> Offers.TermsOf
+    route GET "/offers/{offer}/fallback" -> Offers.FallbackOf
+    route GET "/offers/{offer}/quote" -> Offers.QuoteOf
+  }
+  storage primary { type: postgres }
+  resource offersState { for: Offers, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Offers]
+    dataSources: [offersState]
+    serves: OffersApi
+    port: 4000
+  }
+
+  test e2e "a value object is answered as an aggregate read shows it" against d {
+    let o = OffersApi.createOffer(title: "A", terms: { price: "4.5",
+      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null })
+    let shown = OffersApi.getOfferById(id: o.id).terms
+    expect(shown.price).toBe("4.5000")
+    expect(shown.window.from).toBe("2026-01-02T03:04:05Z")
+
+    let terms = OffersApi.termsOf(offer: o.id)
+    expect(terms.price).toBe("4.5000")
+    expect(terms.window.from).toBe("2026-01-02T03:04:05Z")
+    expect(terms.window.factor).toBe(1.5)
+    expect(terms.fallback).toBe(null)
+    expect(OffersApi.fallbackOf(offer: o.id)).toBe(null)
+    let quote = OffersApi.quoteOf(offer: o.id)
+    expect(quote.terms.price).toBe("4.5000")
+    expect(quote.total).toBe("4.5000")
+    expect(quote.note).toBe(null)
+
+    let agreed = OffersApi.agreeOffer(id: o.id)
+    expect(agreed.price).toBe("4.5000")
+    expect(agreed.window.from).toBe("2026-01-02T03:04:05Z")
+    let deal = OffersApi.getDealInstance(id: o.id)
+    expect(deal.agreed.price).toBe("4.5000")
+    expect(deal.agreed.window.from).toBe("2026-01-02T03:04:05Z")
+    expect(deal.total).toBe("4.5000")
+    expect(OffersApi.listDealInstances().items.first().agreed.price).toBe("4.5000")
+
+    OffersApi.updateOffer(id: o.id, title: "B", terms: { price: "5",
+      window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null })
+    expect(OffersApi.listOffers().items.first().terms.price).toBe("5.0000")
+    expect(OffersApi.termsOf(offer: o.id).price).toBe("5.0000")
+    OffersApi.destroyOffer(id: o.id)
+    expect(OffersApi.termsOf(offer: o.id)).toThrow(404)
+  }
+}
+
+language Domain { term Offer { plural: Offers } }

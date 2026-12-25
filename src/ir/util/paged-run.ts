@@ -15,7 +15,7 @@
  *  the emitters can't disagree about the shape.  Lives in `ir/util/` because
  *  enrich, validate and generator consumers all read it. */
 
-import { pagedSortDefault } from "../stdlib/generics.js";
+import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -92,16 +92,16 @@ export function pagedRunSortDefault(
   return find ? pagedSortDefault(find) : "id";
 }
 
-/** The values a paged-run handler's `sort` query parameter admits when the
- *  run is the aggregate's list read: its sortable columns plus `""` (no
- *  sort), the set the aggregate's own paged list admits.  A run of a declared
- *  find or retrieval sorts by its declared order, so any string. */
+/** The values a paged-run handler's `sort` query parameter admits: the
+ *  aggregate's sortable columns plus `""` (the run's own order), the set the
+ *  aggregate's own paged list admits.  The paged find a criterion or retrieval
+ *  run reads through sorts by the same columns. */
 export function pagedRunSortColumns(
   h: Pick<QueryHandlerIR, "name" | "statements" | "returnValue">,
   ctx: Pick<BoundedContextIR, "aggregates">,
 ): readonly string[] | undefined {
   const run = pagedRunStmt(h);
-  if (!run || pagedRunFindName(run) !== "all") return undefined;
+  if (!run) return undefined;
   const agg = ctx.aggregates.find((a) => a.name === run.aggName);
   return agg ? [...sortableFields(agg), ""] : undefined;
 }
@@ -167,6 +167,96 @@ export function eventStreamBodyIsPure(
 ): boolean {
   const read = eventStreamReadStmt(h);
   return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
+}
+
+type HistoryRead = Extract<WorkflowStmtIR, { kind: "history-let" }>;
+
+/** The read of one row's stored records a paged queryHandler returns: its
+ *  events (`Xs.events(id)`) or its audit trail (`X.history(id)`), bound at the
+ *  TOP of the body and returned by name.  Both page oldest first by `page` /
+ *  `pageSize` alone, and answer the getById 404 for an absent or out-of-scope
+ *  row.  `undefined` when the handler returns anything else. */
+export function pagedRowRead(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): EventStreamRead | HistoryRead | undefined {
+  const retName = h.returnValue?.kind === "ref" ? h.returnValue.name : undefined;
+  if (retName === undefined) return undefined;
+  return (
+    eventStreamReadStmt(h) ??
+    h.statements.find((s): s is HistoryRead => s.kind === "history-let" && s.name === retName)
+  );
+}
+
+/** True when a queryHandler of `ctx` answers `aggregate`'s audit trail a page
+ *  at a time. */
+export function pagesHistoryOf(
+  ctx: Pick<BoundedContextIR, "queryHandlers">,
+  aggregate: string,
+): boolean {
+  return (ctx.queryHandlers ?? []).some((h) => {
+    if (h.extern || !pagedReturn(h.returnType)) return false;
+    const read = pagedRowRead(h);
+    return read?.kind === "history-let" && read.aggName === aggregate;
+  });
+}
+
+/** True when a paged row read's body holds only what its route renders — its
+ *  `requires` gates and the read. */
+export function pagedRowReadIsPure(h: Pick<QueryHandlerIR, "statements" | "returnValue">): boolean {
+  const read = pagedRowRead(h);
+  return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
+}
+
+type InstanceRead = Extract<WorkflowStmtIR, { kind: "instance-let" }>;
+type ProjectionRead = Extract<WorkflowStmtIR, { kind: "projection-let" }>;
+
+/** The list read a queryHandler returns by name, bound at the TOP of its body:
+ *  a workflow's instances (`W.instances()`) or a projection's rows (`P.all()`,
+ *  `P(args).all()`).  Declared `paged`, the handler answers it a page at a
+ *  time, in the read's own order, by `page` / `pageSize` alone. */
+export function returnedListRead(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): InstanceRead | ProjectionRead | undefined {
+  const retName = h.returnValue?.kind === "ref" ? h.returnValue.name : undefined;
+  if (retName === undefined) return undefined;
+  return h.statements.find(
+    (s): s is InstanceRead | ProjectionRead =>
+      (s.kind === "instance-let" || (s.kind === "projection-let" && !s.single)) &&
+      s.read.op === "all" &&
+      s.name === retName,
+  );
+}
+
+/** True when a returned list read's body holds only what its route renders —
+ *  its `requires` gates and the read. */
+export function returnedListReadIsPure(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): boolean {
+  const read = returnedListRead(h);
+  return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
+}
+
+/** Whether a paged handler's rows come in the order of the read itself, so its
+ *  route takes `page` / `pageSize` and no `sort` / `dir`. */
+export function pagesInReadOrder(h: Pick<QueryHandlerIR, "statements" | "returnValue">): boolean {
+  return (pagedRowRead(h) ?? returnedListRead(h)) !== undefined;
+}
+
+/** The workflow instance lists and projection rows a context's paged handlers
+ *  read, by the name of the workflow or projection. */
+export function pagedListReads(ctx: Pick<BoundedContextIR, "queryHandlers">): {
+  readonly workflows: ReadonlySet<string>;
+  readonly projections: ReadonlySet<string>;
+} {
+  const workflows = new Set<string>();
+  const projections = new Set<string>();
+  for (const h of ctx.queryHandlers ?? []) {
+    if (h.extern || !h.returnType || !pagedReturn(h.returnType)) continue;
+    const read = returnedListRead(h);
+    if (read?.kind === "instance-let") workflows.add(read.workflowName);
+    if (read?.kind === "projection-let") projections.add(read.projectionName);
+  }
+  return { workflows, projections };
 }
 
 /** True when the aggregate's rows live in one relational table, so a paged

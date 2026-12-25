@@ -1,0 +1,11 @@
+{
+  "title": "an optional `bool?` a create leaves out is stored as null, through the derived create and a handler's factory; a `T?` read's miss answers 404 and a taken `unique` key 409",
+  "doc": "language",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

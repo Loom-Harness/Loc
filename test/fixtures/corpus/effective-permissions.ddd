@@ -1,4 +1,4 @@
-// Effective permissions with membership: inside an org where the caller holds
+// Effective permissions with membership: inside a tenant where the caller holds
 // an active membership, `currentUser.permissions` is the membership role's
 // catalogue grants, and the token's own `permissions` do not apply there.
 //
@@ -20,15 +20,20 @@ system Perms {
     tenancy using Org { membership using Member(manage: membersAdd, profileReaders: ProfileReader) }
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
-    context Sales has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+    context Sales has handlers, multitenancy {
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned { }
+      aggregate Member is optimisticallyConcurrent { }
 
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is optimisticallyConcurrent has crud {
         title: string
         open: bool immutable = true
 
@@ -40,19 +45,16 @@ system Perms {
       seed default raw {
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "ada", role: "admin", name: "Ada", status: "active" }
       }
-
-      policy {
-        write Org requires currentUser.tenantId == "root"
-      }
     }
   }
   api PermsApi has routes(of: Shop)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Sales, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Sales]
-    dataSources: [state]
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, state]
     serves: PermsApi
     port: 4000
     auth: required
@@ -61,38 +63,38 @@ system Perms {
 
   test e2e "a member's permissions are the role's grants, not the token's" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "cleo@x.test", role: "clerk" })
-    api.members.create({ email: "max@x.test", role: "manager" })
-    let o = api.orders.create({ title: "Desk" })
+    PermsApi.createMember(email: "cleo@x.test", role: "clerk")
+    PermsApi.createMember(email: "max@x.test", role: "manager")
+    let o = PermsApi.createOrder(title: "Desk")
     as { id: "cleo", tenantId: "acme", email: "cleo@x.test", emailVerified: true, permissions: ["shop.ordersClose"] }
-    expect(api.orders.close(o)).toThrow(403)
+    expect(PermsApi.closeOrder(id: o.id)).toThrow(403)
     as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: [] }
-    api.orders.close(o)
-    expect(api.orders.getById(o).open).toBe(false)
+    PermsApi.closeOrder(id: o.id)
+    expect(PermsApi.getOrderById(id: o.id).open).toBe(false)
   }
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "max@x.test", role: "manager" })
-    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
-    expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
+    PermsApi.createMember(email: "mia@x.test", role: "manager")
+    as { id: "mia", tenantId: "acme", email: "mia@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    expect(PermsApi.createMember(email: "zoe@x.test", role: "clerk")).toThrow(403)
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ email: "zoe@x.test", role: "clerk" })
+    PermsApi.createMember(email: "zoe@x.test", role: "clerk")
     as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
-    expect(api.sales.myMemberships().first().role).toBe("clerk")
+    expect(PermsApi.myMemberships().first().role).toBe("clerk")
   }
 
   test e2e "the erasure fan-out runs as the system principal" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    let f = api.members.create({ email: "fay@x.test", role: "clerk" })
+    let f = PermsApi.createMember(email: "fay@x.test", role: "clerk")
     as { id: "fay", tenantId: "acme", email: "fay@x.test", emailVerified: true, permissions: [] }
-    let r = api.memberErasures.create({ user: "fay" })
+    let r = PermsApi.createMemberErasure(user: "fay")
     as { id: "ada", tenantId: "acme", permissions: [] }
-    expect(api.members.getById(f).status).toBe("erased")
-    // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no org, so nobody reads it.
-    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
-    expect(api.memberEraseEverywhere.instance(r)).toThrow(404)
+    expect(PermsApi.getMemberById(id: f.id).status).toBe(erased)
+    // A shared event starts the fan-out workflow, so its instance has no tenant
+    // and no reader: its instance reads are closed.
+    expect(PermsApi.listMemberEraseEverywhereInstances()).toThrow(403)
+    expect(PermsApi.getMemberEraseEverywhereInstance(id: r.id)).toThrow(403)
   }
 }
 

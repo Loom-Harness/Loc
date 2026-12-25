@@ -9,8 +9,8 @@ const source = `
 system S {
   subdomain D {
     context C has handlers, dashboard {
-      abstract aggregate Unit { rent: money }
-      aggregate Flat extends Unit has crud { beds: int }
+      abstract aggregate Unit is optimisticallyConcurrent { rent: money }
+      aggregate Flat extends Unit is optimisticallyConcurrent, has crud { beds: int }
     }
   }
   api A has routes(of: D)

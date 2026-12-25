@@ -14,7 +14,7 @@ const SRC = `
     subdomain Platform {
       tenancy using Organization
       context Accounts has handlers {
-        aggregate Organization {
+        aggregate Organization is optimisticallyConcurrent {
           name: string
         }
       }

@@ -62,7 +62,7 @@ describe("System graph — diagnostics attribution", () => {
   const nested = `system S {
   subdomain M {
     context C {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         qty: int
         invariant qty > 0
       }

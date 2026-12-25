@@ -3,7 +3,7 @@ system S {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
       enum Stage { Open, Closed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
       }

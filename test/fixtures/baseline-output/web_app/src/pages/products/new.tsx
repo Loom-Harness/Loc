@@ -26,11 +26,11 @@ export default function ProductNew() {
       </Breadcrumbs>
       <Title order={2}>{t("WebApp.page.New.heading.lcl3va", "Create product")}</Title>
       <Card withBorder padding="md">
-        <form onSubmit={handleSubmit(async (vals) => {
+        <form onSubmit={handleSubmit(async (values) => {
                   try {
-                    const out = await create.mutateAsync(vals);
+                    const created = await create.mutateAsync(values);
                     notifications.show({ color: "green", message: t("chrome.created.Product", "Product created") });
-                    navigate(`/products/${out.id}`);
+                    navigate(`/products/${created.id}`);
                   } catch (e) {
                     applyServerErrors({ error: e, setError, fieldMap: {} as const });
                   }

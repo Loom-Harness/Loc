@@ -38,7 +38,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         total: Cost
@@ -52,13 +52,13 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales) {
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrderCommand
-    route POST "/orders/{id}/reprice" send Ordering.RepriceOrderCommand
-    route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
-    route DELETE "/orders/{id}" send Ordering.DestroyOrderCommand
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
+    route POST "/orders/{id}/reprice" send Ordering.RepriceOrder
+    route POST "/orders/{id}/cancel" send Ordering.CancelOrder
+    route DELETE "/orders/{id}" send Ordering.DestroyOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }
@@ -74,12 +74,12 @@ describe("java — scaffolded handlers consume command/query record params", () 
     // `cmd.<field>` reads them bare (no `cmd.code()` accessor).
     const createH = fileEndingWith(m, "CreateOrderHandler.java");
     expect(createH).toContain("public OrderId handle(String code, String status, Cost total) {");
-    expect(createH).toContain("var o = Order.create(code, status, total);");
+    expect(createH).toContain("var order = Order.create(code, status, total);");
     expect(createH).not.toContain("cmd.");
     // Operation: the id stays a flat param, the op's params ride the record.
     const setNoteH = fileEndingWith(m, "SetNoteOrderHandler.java");
     expect(setNoteH).toContain("public void handle(OrderId id, String note) {");
-    expect(setNoteH).toContain("o.setNote(note);");
+    expect(setNoteH).toContain("order.setNote(note);");
     expect(setNoteH).not.toContain("cmd.");
   });
 
@@ -96,14 +96,14 @@ describe("java — scaffolded handlers consume command/query record params", () 
     // The request record builds from the body's fields, and the route
     // dispatches it through the context's dispatch bean.
     expect(ctrl).toContain(
-      "var result = orderingDispatch.createOrderCommand(new CreateOrderCommand(body.code(), body.status(), body.total()));",
+      "var result = orderingMessageRouter.dispatch(new CreateOrder(body.code(), body.status(), body.total()));",
     );
     // An operation's record carries the path id and the op's params, so the
     // body is the derived `SetNoteOrderRequest` (its validator runs at `@Valid`)
     // and the id rides the path.
     expect(ctrl).toContain("@Valid @RequestBody SetNoteOrderRequest body");
     expect(ctrl).toContain(
-      "orderingDispatch.setNoteOrderCommand(new SetNoteOrderCommand(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
+      "orderingMessageRouter.dispatch(new SetNoteOrder(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
     );
     // getById projects the entity to its wire DTO at the boundary.
     expect(ctrl).toContain("return ResponseEntity.ok(OrderResponse.from(result));");

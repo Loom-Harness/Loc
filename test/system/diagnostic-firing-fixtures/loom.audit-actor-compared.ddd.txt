@@ -1,0 +1,12 @@
+// A criterion over the audit store that compares the stored actor.
+system S {
+  user { id: string }
+  subdomain Sub { context C has handlers {
+    aggregate Order is changeAudited has crud { code: string }
+    criterion By(who: json) of AuditEntry = actor == who
+  } }
+  api A has routes(of: Sub)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+}

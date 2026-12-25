@@ -45,7 +45,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     );
     // The criterion read: its own `where` AND-ed with the scope.
     expect(repo).toMatch(
-      /runFindAllByDocsBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
+      /findBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
     );
     expect(repo).toContain(
       "const docsBySubjectCriterion = (s: string) => eq(schema.docs.subject, s);",
@@ -91,7 +91,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
       /findById[\s\S]*?\.where\(and\(eq\(schema\.docs\.id, id\), docScope\(\)\)\)/,
     );
     expect(repo).toMatch(
-      /runFindAllByDocsBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
+      /findBySubject[\s\S]*?\.where\(and\(docsBySubjectCriterion\(s\), docScope\(\)\)\)/,
     );
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
     // The criterion body appears exactly once: in the helper.
@@ -108,7 +108,7 @@ system T {
   subdomain S {
     context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         subject: string
         category: string
         isDeleted: bool
@@ -128,9 +128,9 @@ system T {
     const files = await generateSystemFiles(withPlurals(RETRIEVAL_SRC));
     const repo = files.get("d/sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
-    // runByCategory: its criterion `where` AND-ed with the aggregate's scope helper.
+    // findByCategory: its criterion `where` AND-ed with the aggregate's scope helper.
     expect(repo).toMatch(
-      /runByCategory[\s\S]*?\.where\(and\(inCategoryCriterion\(c\), docScope\(\)\)\)/,
+      /findByCategory[\s\S]*?\.where\(and\(inCategoryCriterion\(c\), docScope\(\)\)\)/,
     );
     expect(scopeFn(files, "docScope")).toContain("not(eq(schema.docs.isDeleted, true))");
   });
@@ -141,7 +141,7 @@ system T {
   subdomain S {
     context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         subject: string
         category: string
       }
@@ -160,7 +160,7 @@ system T {
       "d/sales/doc.repository.ts",
     )!;
     // No capability filter → the retrieval keeps its bare criterion where.
-    expect(repo).toMatch(/runByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
+    expect(repo).toMatch(/findByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
   });
 
@@ -193,7 +193,7 @@ system Bank {
   user { id: string  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -209,24 +209,28 @@ system Bank {
 `;
 
 describe("typescript generator — principal capability filter (DEBT-01)", () => {
-  it("AND-s the tenancy predicate (via requireCurrentUser()) into every root read", async () => {
+  it("AND-s the tenancy predicate (for the repository's caller) into every root read", async () => {
     const files = await generateSystemFiles(withPlurals(PRINCIPAL_SRC));
     const repo = files.get("api/ledger/account.repository.ts")!;
     expect(repo).toBeDefined();
 
     // findById and findManyByIds both AND the aggregate's scope helper in.
-    expect(repo).toContain(".where(and(eq(schema.accounts.id, id), accountScope()))");
-    expect(repo).toContain(".where(and(inArray(schema.accounts.id, ids), accountScope()))");
-    // The tenancy predicate renders against the ambient accessor, inside the helper …
+    expect(repo).toContain(
+      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.work.caller })))",
+    );
+    expect(repo).toContain(
+      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.work.caller })))",
+    );
+    // The tenancy predicate renders against the caller the read names, inside the helper …
     expect(scopeFn(files, "accountScope")).toContain(
-      "eq(schema.accounts.tenantId, requireCurrentUser().tenantId)",
+      "eq(schema.accounts.tenantId, whose(use).tenantId)",
     );
     expect(files.get("api/ledger/read-scopes.ts")).toContain(
       'import { requireCurrentUser } from "../platform/auth/middleware";',
     );
     // … so the repository needs no accessor, and no read method takes a currentUser param.
     expect(repo).not.toContain("requireCurrentUser");
-    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<Account | null>");
+    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<StoredAccount | null>");
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {

@@ -1,7 +1,7 @@
 
 system Mobile {
   subdomain S { context Shop has handlers {
-    aggregate Order { code: string  total: money  placedAt: datetime }
+    aggregate Order is optimisticallyConcurrent { code: string  total: money  placedAt: datetime }
   } }
   ui App {
     framework: flutter

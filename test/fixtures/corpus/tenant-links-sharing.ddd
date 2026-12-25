@@ -1,15 +1,16 @@
-// `sharing(partners: Partner)` — a row shared with another org only while the
-// two orgs are partners (docs/tenancy.md → "Sharing between partner orgs").
+// `sharing(partners: Partner)` — a row shared with another tenant only while the
+// two tenants are partners (docs/tenancy.md → "Sharing between partner tenants").
 //
-//   - An org grantee must be a partner of the sharer's org: a share with an
-//     org that is not one is refused (403).
-//   - An org share counts only while the orgs are partners: after an unlink
+//   - A tenant grantee must be a partner of the sharer's tenant: a share with a
+//     tenant that is not one is refused (403).
+//   - A tenant share counts only while the tenants are partners: after an unlink
 //     the grantee no longer reads the row, the share row stays on record, and
 //     a re-link opens it again.
 //
-// `Doc` and `Partner` live beside the registry (#7602).  The registry ids are
-// fixed by the raw seed so a principal's tenant claim names a real org.  The
-// deployable platform is substituted per leg.
+// `Doc` and `Partner` live in a multitenant context, the registry in one of its
+// own, so a share's grantee and a partner row's `other` are references into
+// another context.  The registry ids are fixed by the raw seed so a principal's
+// tenant claim names a real tenant.  The deployable platform is substituted per leg.
 system TenantLinksSharing {
   roles { manager clerk admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
@@ -17,24 +18,28 @@ system TenantLinksSharing {
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
-    context Directory has handlers {
-      aggregate Org has crud {
+    context Orgs has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Partner is tenantOwned { }
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
         Org { id: "a0000000-0000-4000-8000-000000000003", name: "Initech" }
+      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+    context Directory has handlers, multitenancy {
+      aggregate Partner is optimisticallyConcurrent { }
+      seed default raw {
         Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
         Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
-      aggregate Doc is tenantOwned, has sharing(partners: Partner), crud {
+      aggregate Doc is optimisticallyConcurrent, has sharing(partners: Partner), crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
-      // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
   }
   api OpsApi has routes(of: Ops) {
@@ -42,44 +47,45 @@ system TenantLinksSharing {
     route POST "/partners/unlink" send Directory.UnlinkPartner
   }
   storage primary { type: postgres }
+  resource orgsState { for: Orgs, kind: state, use: primary }
   resource directoryState { for: Directory, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory]
-    dataSources: [directoryState]
+    contexts: [Orgs, Directory]
+    dataSources: [orgsState, directoryState]
     serves: OpsApi
     port: 4000
     auth: required
     tenant: user.tenantId
   }
 
-  test e2e "an org share needs a partner, and counts only while the orgs are partners" against d {
+  test e2e "a tenant share needs a partner, and counts only while the tenants are partners" against d {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager" }
-    let d = api.docs.create({ title: "Q3" })
+    let d = OpsApi.createDoc(title: "Q3")
     // A manager holds no `manage`: no partner row is written or deleted.
-    expect(api.partners.create({ other: "a0000000-0000-4000-8000-000000000003" })).toThrow(403)
-    expect(api.partners.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
+    expect(OpsApi.createPartner(other: "a0000000-0000-4000-8000-000000000003")).toThrow(403)
+    expect(OpsApi.destroyPartner(id: "b0000000-0000-4000-8000-000000000001")).toThrow(403)
 
     // Initech is not a partner of acme: no share.
-    expect(api.doc_shares.create({ doc: d.id, granteeKind: "Org", org: "a0000000-0000-4000-8000-000000000003", user: null, write: false })).toThrow(403)
+    expect(OpsApi.createDocShare(doc: d.id, granteeKind: Org, tenant: "a0000000-0000-4000-8000-000000000003", user: null, write: false)).toThrow(403)
     // Globex is (seeded): the share opens the row to globex.
-    api.doc_shares.create({ doc: d.id, granteeKind: "Org", org: "a0000000-0000-4000-8000-000000000002", user: null, write: false })
+    OpsApi.createDocShare(doc: d.id, granteeKind: Org, tenant: "a0000000-0000-4000-8000-000000000002", user: null, write: false)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.docs.getById(d).title).toBe("Q3")
+    expect(OpsApi.getDocById(id: d.id).title).toBe("Q3")
 
     // Unlinked: the share no longer counts, and stays on record.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.directory.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
+    OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.docs.getById(d)).toThrow(404)
+    expect(OpsApi.getDocById(id: d.id)).toThrow(404)
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager" }
-    expect(api.doc_shares.all().total).toBe(1)
+    expect(OpsApi.listDocShares().total).toBe(1)
 
     // Linked again: the same share counts again.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.directory.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
+    OpsApi.linkPartnerHandler(a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001")
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.docs.getById(d).title).toBe("Q3")
+    expect(OpsApi.getDocById(id: d.id).title).toBe("Q3")
   }
 }
 

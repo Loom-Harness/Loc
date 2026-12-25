@@ -38,7 +38,7 @@ const SRC = (platform: string, audience: string) => `system S {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID")${audience} }
   }
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Doc has crud { title: string }
   } }
   storage primary { type: postgres }
@@ -102,7 +102,7 @@ describe("OIDC audience — declared: an empty value rejects every token (fail c
     const src = await file("java", "/OidcUserVerifier.java");
     expectGuardBefore(
       src,
-      `if (AUDIENCE == null || AUDIENCE.isEmpty()) {\n            CatalogLog.event("auth_token_rejected", "debug", "reason", "${UNSET}");\n            return null;\n        }`,
+      `if (AUDIENCE == null || AUDIENCE.isEmpty()) {\n            StructuredLog.event("auth_token_rejected", "debug", "reason", "${UNSET}");\n            return null;\n        }`,
       "processor().process(",
     );
   });

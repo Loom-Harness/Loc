@@ -23,7 +23,7 @@ const SOFT = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain D { context C has handlers {
-    aggregate Order is softDeletable { code: string  total: int
+    aggregate Order is softDeletable, optimisticallyConcurrent { code: string  total: int
       operation close() { total := 0 }
     }
     criterion ByCode(c: string) of Order = this.code == c
@@ -47,7 +47,7 @@ system S {
     }
     workflow Sweep { create(c: string) {
       let j = Order.find(ByCode(c)) ignoring softDeletable
-      if let k = j { send CloseOrderCommand { id: k.id } }
+      if let k = j { send CloseOrder { id: k.id } }
     } }
   }}
   api SApi has routes(of: D) {
@@ -98,31 +98,31 @@ describe("node — a widened list read runs its own retrieval", () => {
   it("the handler's `all(C) ignoring softDeletable` drops the conjunct; the plain read keeps it", async () => {
     const files = await gen(SOFT, "node");
     const repo = file(files, "/order.repository.ts");
-    expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
+    expect(block(repo, "async findBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       ".where(bigCriterion())",
     );
-    expect(block(repo, "async runFindAllByBig(", "\n  }\n")).toContain(
+    expect(block(repo, "async findBig(", "\n  }\n")).toContain(
       ".where(and(bigCriterion(), orderScope()))",
     );
     const routes = file(files, "/s-api/routes.ts");
-    expect(routes).toContain("const xs = await orders.runFindAllByBigIgnoringSoftDeletable();");
-    expect(routes).toContain("const xs = await orders.runFindAllByBig();");
+    expect(routes).toContain("const xs = await orders.findBigIgnoringSoftDeletable();");
+    expect(routes).toContain("const xs = await orders.findBig();");
   });
 
   it("a paged handler over `all(C) ignoring *` pages its own unscoped find", async () => {
     const files = await gen(SOFT, "node");
     const repo = file(files, "/order.repository.ts");
-    const paged = block(repo, "async findAllByBigIgnoringAll(", "\n  }\n");
+    const paged = block(repo, "async pageBigIgnoringAll(", "\n  }\n");
     expect(paged).toContain(".where(bigCriterion())");
     expect(paged).not.toContain("orderScope");
   });
 
   it("MikroORM switches the bypassed filter off on the widened retrieval only", async () => {
     const repo = file(await gen(SOFT, "node { persistence: mikroorm }"), "/order.repository.ts");
-    expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
+    expect(block(repo, "async findBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       'filters: { "softDeletable": false }',
     );
-    expect(block(repo, "async runFindAllByBig(", "\n  }\n")).not.toContain("filters:");
+    expect(block(repo, "async findBig(", "\n  }\n")).not.toContain("filters:");
   });
 
   it("MikroORM on an embedded root switches the filter off on the widened retrieval only", async () => {
@@ -135,10 +135,10 @@ describe("node — a widened list read runs its own retrieval", () => {
       await gen(embedded, "node { persistence: mikroorm }"),
       "/order.repository.ts",
     );
-    expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
+    expect(block(repo, "async findBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       'filters: { "softDeletable": false }',
     );
-    expect(block(repo, "async runFindAllByBig(", "\n  }\n")).not.toContain("filters:");
+    expect(block(repo, "async findBig(", "\n  }\n")).not.toContain("filters:");
   });
 
   it("`let x = find(C) ignoring …` in a workflow / handler calls the widened method", async () => {
@@ -164,9 +164,9 @@ system T {
   subdomain D {
     tenancy using Organization
     context C has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
       policy { read Organization requires true }
-      aggregate Order is tenantOwned, softDeletable { code: string  total: int
+      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent { code: string  total: int
         operation close() requires true { total := 0 }
       }
       policy { read Order requires true }
@@ -184,7 +184,7 @@ system T {
         if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {
-        if let o = Order.find(ByCode(c)) { send CloseOrderCommand { id: o.id } }
+        if let o = Order.find(ByCode(c)) { send CloseOrder { id: o.id } }
       } }
     }
   }
@@ -217,7 +217,7 @@ const INTEGRATION = `
 system Shop {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales { context Ordering has handlers {
-    aggregate Order is softDeletable { code: string  qty: int }
+    aggregate Order is softDeletable, optimisticallyConcurrent { code: string  qty: int }
     test "reads back a soft-deleted order" {
       let o = Order.create(code: "abc", qty: 2, isDeleted: true)
       let found = Order.find(o.id) ignoring softDeletable
@@ -247,7 +247,7 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
     [
       "dotnet",
       "OrderingIntegrationTests.cs",
-      "await orderRepo.FindByIdIgnoringSoftDeletable(o.Id)",
+      "await orderRepo.FindByIdIgnoringSoftDeletableAsync(o.Id)",
     ],
     [
       "java",
@@ -257,7 +257,7 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
     [
       "elixir",
       "test/ordering_integration_test.exs",
-      "Api.Ordering.find_by_id_ignoring_soft_deletable_order(o.id)",
+      "Api.Ordering.find_order_by_id_ignoring_soft_deletable(o.id)",
     ],
   ];
   for (const [platform, suffix, call] of cases) {
@@ -278,7 +278,7 @@ system S {
   subdomain D { context C has handlers {
     criterion Big(min: int) of Order = this.total > min
     retrieval Recent() of Order { where this.total > 0 }
-    aggregate Order is softDeletable has crud { total: int }
+    aggregate Order is softDeletable, optimisticallyConcurrent has crud { total: int }
     domainService Q {
       operation viaLet(min: int): int {
         let xs = Order.all(Big(min)) ignoring softDeletable
@@ -309,16 +309,16 @@ describe("domainService — a widened list read runs its own retrieval, on every
   it("node: the service calls the widened retrievals, which drop the bypassed filter", async () => {
     const files = await gen(SERVICE, "node");
     const svc = file(files, "/c/services.ts");
-    expect(svc).toContain("const xs = (await orders.runFindAllByBigIgnoringSoftDeletable(min));");
-    expect(svc).toContain("(await orders.runFindAllByBigIgnoringSoftDeletable(min))).length > 0");
-    expect(svc).toContain("const ys = (await orders.runRecentIgnoringAll());");
-    expect(svc).toContain("const zs = (await orders.runFindAllByBig(min));");
+    expect(svc).toContain("const xs = (await orders.findBigIgnoringSoftDeletable(min));");
+    expect(svc).toContain("(await orders.findBigIgnoringSoftDeletable(min))).length > 0");
+    expect(svc).toContain("const ys = (await orders.findRecentIgnoringAll());");
+    expect(svc).toContain("const zs = (await orders.findBig(min));");
     const repo = file(files, "/order.repository.ts");
-    expect(block(repo, "async runFindAllByBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
+    expect(block(repo, "async findBigIgnoringSoftDeletable(", "\n  }\n")).toContain(
       ".where(bigCriterion(min))",
     );
-    expect(block(repo, "async runRecentIgnoringAll(", "\n  }\n")).not.toContain("orderScope");
-    expect(block(repo, "async runFindAllByBig(", "\n  }\n")).toContain(
+    expect(block(repo, "async findRecentIgnoringAll(", "\n  }\n")).not.toContain("orderScope");
+    expect(block(repo, "async findBig(", "\n  }\n")).toContain(
       ".where(and(bigCriterion(min), orderScope()))",
     );
   });
@@ -327,16 +327,16 @@ describe("domainService — a widened list read runs its own retrieval, on every
     it(`${platform}: the service passes the stance as the retrieval's \`bypass:\``, async () => {
       const svc = file(await gen(SERVICE, platform), "Domain/Services/Q.cs");
       expect(svc).toContain(
-        'var xs = (await _orders.RunFindAllByBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken));',
+        'var xs = (await _orders.FindBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken));',
       );
       expect(svc).toContain(
-        '(await _orders.RunFindAllByBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken))).Count > 0',
+        '(await _orders.FindBigIgnoringSoftDeletableAsync(min, bypass: FilterBypass.Bypass("softDeletable"), cancellationToken: cancellationToken))).Count > 0',
       );
       expect(svc).toContain(
-        "var ys = (await _orders.RunRecentIgnoringAllAsync(bypass: FilterBypass.BypassAll(), cancellationToken: cancellationToken));",
+        "var ys = (await _orders.FindRecentIgnoringAllAsync(bypass: FilterBypass.BypassAll(), cancellationToken: cancellationToken));",
       );
       expect(svc).toContain(
-        "var zs = (await _orders.RunFindAllByBigAsync(min, cancellationToken: cancellationToken));",
+        "var zs = (await _orders.FindBigAsync(min, cancellationToken: cancellationToken));",
       );
     });
   }

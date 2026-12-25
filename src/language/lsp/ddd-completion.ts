@@ -140,7 +140,7 @@ export class DddCompletionProvider extends DefaultCompletionProvider {
   }
 
   /** Offer every capability name in scope: the built-in prelude
-   *  (`auditable` / `softDeletable`) plus every `capability` declared across
+   *  (`timestamped` / `attributed` / `softDeletable`) plus every `capability` declared across
    *  the workspace.  `has` names real macros — those still come from
    *  the default keyword/scope passes, so this arm is purely additive. */
   private completeCapabilityNames(context: CompletionContext, acceptor: CompletionAcceptor): void {

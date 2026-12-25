@@ -191,8 +191,8 @@ describe("column-less direct-table projection source", () => {
 system S {
   subdomain Sales {
     context Orders has handlers {
-      abstract aggregate Payment { amount: int }
-      aggregate CardPayment extends Payment { last4: string }
+      abstract aggregate Payment is optimisticallyConcurrent { amount: int }
+      aggregate CardPayment extends Payment is optimisticallyConcurrent { last4: string }
       projection PayVolume {
         n: int
         revenue: int
@@ -224,8 +224,8 @@ system S {
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers {
-      aggregate Tenant has crud { slug: string }
-      aggregate Order is tenantOwned has crud { code: string  total: int }
+      aggregate Tenant is optimisticallyConcurrent, has crud { slug: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud { code: string  total: int }
       projection OrderVolume {
         orders: int
         from Order as o
@@ -258,8 +258,8 @@ system S {
   subdomain Sales {
     context Orders has handlers, dashboard {
       event OrderPlaced is tenantOwned { total: int }
-      aggregate Relational { total: int  createdAt: datetime }
-      aggregate Doc has crud { total: int  createdAt: datetime }
+      aggregate Relational is optimisticallyConcurrent { total: int  createdAt: datetime }
+      aggregate Doc is optimisticallyConcurrent, has crud { total: int  createdAt: datetime }
       aggregate Streamed persistedAs: eventLog {
         total: int
         operation place(t: int) { emit OrderPlaced { total: t } }

@@ -1,15 +1,17 @@
 # D-TENANCY-HIERARCHY — always hierarchy-ready; depth is a per-role authz access level
 
+**Reference:** none — superseded by D-TENANCY-FLAT
+
 **Status:** SUPERSEDED by D-TENANCY-FLAT (owner ruling, 2026-11-09). Kept for the rationale it records; nothing below is the current rule.
 
-**Problem.** Hierarchical (parent/child org) visibility could be a
+**Problem.** Hierarchical (parent/child tenant) visibility could be a
 flat-vs-hierarchical *mode*, a per-aggregate `subtenantScoped` flavor, or a
 per-role access level. An entity-flavor can't express "Manager sees `Project`
 deep but `Invoice` local."
 
 **Decision.** **Always hierarchy-ready — no mode switch.** "Flat" is the
-degenerate case (every org a root, every read `local`). `tenantId` + a
-denormalised `dataKey` (the owning org's materialized path) are stamped on every
+degenerate case (every tenant a root, every read `local`). `tenantId` + a
+denormalised `dataKey` (the owning tenant's materialized path) are stamped on every
 `tenantOwned` aggregate **from the token** at create (immutable `parent` ⇒
 permanent paths ⇒ `orgPath` can ride the token), so enabling `deep` later is
 **migration-free**. **Depth is a per-role authorization access level**, not an

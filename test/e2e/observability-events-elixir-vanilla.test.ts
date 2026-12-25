@@ -88,7 +88,7 @@ function parseLines(raw: string): PhoenixLogLine[] {
 const FIXTURE_DDD = `system VanillaObs {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         email: string
       }

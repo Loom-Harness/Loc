@@ -1,0 +1,52 @@
+// Seed rows that name rows another context seeds.  `Links` is declared first
+// and its row references `Directory`'s, by a foreign key,
+// so `Directory`'s datasets
+// run first whatever the declaration order.
+system SeedCrossContextOrder {
+  subdomain Core {
+    context Links has handlers {
+      aggregate Partner is optimisticallyConcurrent, has crud {
+        name: string
+        other: Directory.Org id
+      }
+      seed default raw {
+        Partner { id: "00000000-0000-4000-8000-0000000000c1", name: "Raw", other: "00000000-0000-4000-8000-0000000000a1" }
+      }
+    }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource linksState { for: Links, kind: state, use: primary }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Links, Directory]
+    dataSources: [linksState, directoryState]
+    serves: CoreApi
+    port: 4000
+  }
+
+  test e2e "a seeded row names a row of a context declared after it" against d {
+    expect(CoreApi.listPartners().items.length).toBe(1)
+    let made = CoreApi.createPartner(name: "New", other: "00000000-0000-4000-8000-0000000000a1")
+    CoreApi.updatePartner(id: made.id, name: "Renamed")
+    expect(CoreApi.getPartnerById(id: made.id).name).toBe("Renamed")
+    CoreApi.destroyPartner(id: made.id)
+    let org = CoreApi.createOrg(name: "Globex")
+    CoreApi.updateOrg(id: org.id, name: "Globex Corp")
+    expect(CoreApi.getOrgById(id: org.id).name).toBe("Globex Corp")
+    CoreApi.destroyOrg(id: org.id)
+    expect(CoreApi.listOrgs().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Partner { plural: Partners }
+  term Org { plural: Orgs }
+}

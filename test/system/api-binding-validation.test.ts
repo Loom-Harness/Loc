@@ -1,13 +1,12 @@
-// validator coverage for api declarations, UI api
-// parameters, and body-ref chains.
+// validator coverage for api declarations, a deployable's
+// api bindings, and body-ref chains.
 //
 // Three categories of checks:
 //   1. Api declaration: name uniqueness within system, source
 //      module reference resolves.
-//   2. UI api parameter: name uniqueness within UI, api ref
-//      resolves.
-//   3. Body ref: chain `<paramName>.<aggregate>.<op>` rooted at a
-//      declared param must resolve to a real aggregate + op.
+//   2. Binding: a deployable binds exactly the apis its ui names.
+//   3. Body ref: chain `<Api>.<aggregate>.<op>` rooted at an
+//      api of the system must resolve to a real aggregate + op.
 
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
@@ -57,7 +56,7 @@ describe("api binding validator", () => {
     it("accepts a valid api declaration", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context Orders has handlers { aggregate Customer { name: string } } }
+          subdomain Sales { context Orders has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
           api SalesApi has routes(of: Sales)
           deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
@@ -67,61 +66,73 @@ describe("api binding validator", () => {
     });
   });
 
-  describe("UI api parameter", () => {
-    it("flags duplicate api parameter names within a UI", async () => {
-      const { errors } = await parse(`
+  describe("the api binding of a deployable", () => {
+    const system = (page: string, ui: string) => `
         system S {
-          subdomain Sales { context C has handlers { } }
-          api SalesApi has routes(of: Sales)
-          ui WebApp {
-            api Sales: SalesApi
-            api Sales: SalesApi
-            page X { route: "/x" body: Heading { "hi" } }
+          subdomain Sales {
+            context Orders has handlers {
+              aggregate Customer has crud { name: string }
+            }
           }
-          deployable api { platform: node, contexts: [C], port: 3000   serves: none
-}
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          api SalesApi has routes(of: Sales)
+          api OtherApi has routes(of: Sales)
+          ui WebApp { page X { route: "/x" ${page} } }
+          storage pg { type: postgres }
+          resource st { for: Orders, kind: state, use: pg }
+          deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: [SalesApi, OtherApi] }
+          deployable web { platform: web design: shadcn, targets: api, ${ui}, port: 3001 }
         }
-      `);
-      expect(errors.some((e) => /declares api parameter 'Sales' more than once/.test(e))).toBe(
-        true,
-      );
+      `;
+    const reads = 'body: QueryView { of: SalesApi.listCustomers(), data: r => Text { "x" } }';
+    const bindingErrors = async (page: string, ui: string) =>
+      (await parse(system(page, ui))).errors.filter((e) => /bind/.test(e));
+
+    it("accepts each api the ui names, bound to the backend it is generated against", async () => {
+      expect(await bindingErrors(reads, "ui: WebApp { SalesApi: api }")).toEqual([]);
+      expect(await bindingErrors('body: Text { "x" }', "ui: WebApp")).toEqual([]);
     });
 
-    it("flags ui parameter referencing an undeclared api", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain Sales { context C has handlers { } }
-          ui WebApp {
-            api Sales: NoSuchApi
-            page X { route: "/x" body: Heading { "hi" } }
-          }
-          deployable api { platform: node, contexts: [C], port: 3000   serves: none
-}
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
-        }
-      `);
-      expect(errors.some((e) => /references undeclared api 'NoSuchApi'/.test(e))).toBe(true);
+    it("names the whole clause to write when an api is unbound", async () => {
+      for (const ui of ["ui: WebApp", "ui: WebApp { }"]) {
+        const [error, ...more] = await bindingErrors(reads, ui);
+        expect(error).toContain("Write `ui: WebApp { SalesApi: api }` on 'web'.");
+        expect(more).toEqual([]);
+      }
+    });
+
+    it("refuses an api the ui never names", async () => {
+      const errors = await bindingErrors(reads, "ui: WebApp { SalesApi: api, OtherApi: api }");
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("which ui 'WebApp' never names");
+    });
+
+    it("refuses the removed `api X: Y` member and names its replacement", async () => {
+      const { errors } = await parse(
+        system(reads, "ui: WebApp { SalesApi: api }").replace(
+          "ui WebApp {",
+          "ui WebApp { api Sales: SalesApi",
+        ),
+      );
+      expect(errors.join("\n")).toContain("Delete `api Sales: SalesApi`, write `SalesApi.…`");
     });
   });
 
-  describe("body ref chain `<param>.<aggregate>.<op>`", () => {
+  describe("body ref chain `<Api>.<aggregate>.<op>`", () => {
     it("flags an unknown aggregate", async () => {
       const { errors } = await parse(`
         system S {
           subdomain Sales {
             context Orders has handlers {
-              aggregate Customer { name: string }
+              aggregate Customer is optimisticallyConcurrent { name: string }
             }
           }
           api SalesApi has routes(of: Sales)
           ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Text { Sales.NoSuchAggregate.all.isLoading } }
+            page X { route: "/x" body: Text { SalesApi.NoSuchAggregate.all.isLoading } }
           }
           deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
         }
       `);
       expect(
@@ -134,24 +145,23 @@ describe("api binding validator", () => {
         system S {
           subdomain Sales {
             context Orders has handlers {
-              aggregate Customer { name: string }
+              aggregate Customer is optimisticallyConcurrent { name: string }
             }
           }
           api SalesApi has routes(of: Sales)
           ui WebApp {
-            api Sales: SalesApi
-            page X { route: "/x" body: Text { Sales.Customer.allll.isLoading } }
+            page X { route: "/x" body: Text { SalesApi.Customer.allll.isLoading } }
           }
           deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
         }
       `);
       expect(
         errors.some((e) => /Operation 'allll' is not declared on aggregate 'Customer'/.test(e)),
       ).toBe(true);
       // Suggestion lists the available ops.
-      expect(errors.some((e) => /all, byId, create/.test(e))).toBe(true);
+      expect(errors.some((e) => /Available: all, byId\./.test(e))).toBe(true);
     });
 
     it("accepts standard CRUD operations: all, byId, create", async () => {
@@ -159,37 +169,35 @@ describe("api binding validator", () => {
         system S {
           subdomain Sales {
             context Orders has handlers {
-              aggregate Customer { name: string }
+              aggregate Customer is optimisticallyConcurrent { name: string }
             }
           }
           api SalesApi has routes(of: Sales)
           ui WebApp {
-            api Sales: SalesApi
             page X {
               route: "/x"
               body: Stack {
-                Text { Sales.Customer.all.isLoading },
-                Text { Sales.Customer.byId("xx").isLoading },
-                Button { "Create", onClick: e => { Sales.Customer.create.mutate({ name: "x" }) } }
+                Text { SalesApi.Customer.all.isLoading },
+                Text { SalesApi.Customer.byId("xx").isLoading },
+                Button { "Create", onClick: e => { SalesApi.Customer.create.mutate({ name: "x" }) } }
               }
             }
           }
           deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
         }
       `);
       expect(errors.filter((e) => /Operation .* is not declared/.test(e))).toEqual([]);
     });
 
-    it("does NOT flag chains rooted at a non-api-param name (those are different feature)", async () => {
+    it("does NOT flag chains rooted at a name that is no api (those are different feature)", async () => {
       // `lodash.compact(items)` should not be validated as an api ref.
       const { errors } = await parse(`
         system S {
           subdomain Sales { context C has handlers { } }
           api SalesApi has routes(of: Sales)
           ui WebApp {
-            api Sales: SalesApi
             page X {
               route: "/x"
               state { items: int = 0 }

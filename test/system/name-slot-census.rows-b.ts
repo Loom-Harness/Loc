@@ -1,16 +1,19 @@
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { fx, type SlotRow } from "./name-slot-census.rows.js";
 
 /** One aggregate in a context — the smallest model the fixtures below hang a defect on. */
-const thing = (agg = "aggregate Thing has crud { name: string }", extra = ""): string => `
+const thing = (agg = "aggregate Thing has crud { name: string }", extra = ""): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     ${agg}
 ${extra}
   } }
-}`;
+}`);
 
 /** A web ui over one api, so a page body and a menu can be authored. */
-const ui = (body: string): string => `
+const ui = (body: string): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
@@ -20,17 +23,17 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   ui W {
-    api D: A
 ${body}
   }
-  deployable web { platform: web design: shadcn targets: api ui: W { D: api } port: 3001 }
-}`;
+  deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
+}`);
 
 const page = (props: string, body = 'Stack { Text { "hi" } }'): string =>
   `    page Home { route: "/" ${props} body: ${body} }`;
 
 /** The share-aggregate row-rule skeleton the `allow <verb> on …` fixture rides. */
-const rowRule = (rule: string): string => `
+const rowRule = (rule: string): string =>
+  bindUiApis(`
 system S {
   roles { manager }
   user { id: string  tenantId: string  role: string }
@@ -48,20 +51,17 @@ system S {
       policy { write Org requires currentUser.role == manager }
     }
   }
-}`;
+}`);
 
 export const ROWS_B: Record<string, SlotRow> = {
   "LiteralConnectionSource.literal": {
     free: "a literal connection string for a storage, an opaque value handed to the driver",
   },
-  "MenuLink.externalLabel": { free: "the visible text of an external sidebar link" },
-  "MenuLink.externalUrl": { free: "the href of an external sidebar link, an opaque URL" },
-  "MenuSection.label": { free: "the visible heading of a sidebar section" },
   "NotFoundStmt.detail": { free: "the human-readable detail text of the 404 a handler answers" },
   "LayoutEntry.aggregate": {
     resolves: "loom.resource-layout-unknown-aggregate",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, inheritanceUsing: { ZzzNoSuch: ownTable } } }`,
+      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, inheritanceUsing: { ZzzNoSuch: ownTable } } }`,
       "ZzzNoSuch",
     ),
   },
@@ -90,7 +90,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MacroCall.registry": {
     resolves: "loom.tenancy-join-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Missing) { aggregate T { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
       "Missing",
     ),
   },
@@ -117,7 +117,7 @@ export const ROWS_B: Record<string, SlotRow> = {
 system Shop {
   subdomain Sales {
     context Sales has getHandler(of: Item, key: "nope") {
-      aggregate Item { sku: string  unique (sku) }
+      aggregate Item is optimisticallyConcurrent { sku: string  unique (sku) }
     }
   }
 }`,
@@ -125,12 +125,6 @@ system Shop {
     ),
   },
 
-  "MenuMetaEntry.name": {
-    free: "a menu-metadata key the scaffold macros set; the written `menu { }` spelling is refused whole by loom.removed-menu",
-  },
-  "MenuLinkProp.name": {
-    free: "a removed spelling: `menu { }` is refused whole by loom.removed-menu, its link properties are never resolved",
-  },
   "RequirementProp.name": {
     resolves: "loom.requirement-property-unknown",
     fixture: fx(
@@ -149,7 +143,7 @@ ${thing()}`,
       `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   api A has routes(of: D) { route GET "/x" send C.Nope }
 }`,
@@ -165,7 +159,7 @@ system S {
   subdomain D {
     permissions { edit implies nope }
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -182,7 +176,7 @@ system S {
   user Janitor { shift: janitor }
   subdomain D {
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -199,7 +193,7 @@ system S {
   user Janitor { role: nope }
   subdomain D {
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -215,7 +209,7 @@ system S {
   subdomain D {
     permissions { edit }
     context C has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
 }`,
@@ -234,7 +228,7 @@ system S {
   roles { manager }
   user { id: guid  role: string }
   subdomain D { context Vault has handlers {
-    aggregate Secret { body: string }
+    aggregate Secret is optimisticallyConcurrent { body: string }
     policy { view Secret requires true }
   } }
 }`,
@@ -306,6 +300,6 @@ system S {
   },
   "ObjectFieldInit.name": {
     resolves: "loom.seed-unknown-field",
-    fixture: fx(thing(undefined, '    seed { Thing { nope: "a" } }'), "nope"),
+    fixture: fx(thing(undefined, '    seed { Thing { name: "n", nope: "a" } }'), "nope"),
   },
 };

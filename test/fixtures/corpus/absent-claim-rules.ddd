@@ -1,0 +1,246 @@
+// An absent claim is unknown in every authorization predicate, and a grant
+// admits only on true (docs/target-language.md section 8, "Absent claim").  Each
+// rule here is a negated test, `currentUser.desk != "north"`, which a two-valued
+// reading would grant to a caller who has no desk at all.
+//
+// `sue` has desk south and passes every rule; `nia` has desk north and passes
+// none; `una` has no desk, and passes none either.
+//
+// A role outside the `roles { }` catalogue counts as absent.
+//
+// The deployable platform is substituted per leg.
+system AbsentClaimRules {
+  roles { clerk  manager }
+  user { id: string  tenantId: string  role: string  desk: string?  trusted: bool? }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      // The gate of an operation, and the gate on every read.
+      aggregate Order is optimisticallyConcurrent has crud {
+        note: string
+        operation close() requires currentUser.desk != "north" { note := "closed" }
+        operation reopen() requires !(currentUser.desk == "north") { note := "open" }
+        operation rank() requires currentUser.desk < "z" { note := "ranked" }
+        operation steer() requires !["north"].contains(currentUser.desk) { note := "routed" }
+        operation file() requires AwayFrom(currentUser.desk, "north") { note := "filed" }
+        operation pick() requires (currentUser.desk == "north" ? false : true) { note := "picked" }
+        operation sign() requires currentUser.role != clerk { note := "signed" }
+        operation either() requires currentUser.desk != "north" || currentUser.id == "una" { note := "either" }
+        operation mark() { note := "stamped" }
+        operation ask() requires currentUser.desk == null { note := "asked" }
+      }
+      policy AwayFrom(desk: string?, from: string): bool = desk != from
+      aggregate Report is optimisticallyConcurrent has crud { title: string }
+      // The caller condition of a rule, and a rule that compares the row.
+      aggregate Lead is optimisticallyConcurrent has crud { name: string }
+      aggregate Visit is optimisticallyConcurrent has crud { desk: string }
+      // The same rule where the filter runs in memory.
+      aggregate Trip is optimisticallyConcurrent has crud { desk: string }
+      // A bool claim stands by itself in a rule, and beside another test.
+      aggregate Clue is optimisticallyConcurrent has crud { name: string }
+      aggregate Hint is optimisticallyConcurrent has crud { name: string }
+      // The gates of a create and a delete.
+      aggregate Pass is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.desk != "north" { name := name }
+        destroy requires currentUser.desk != "north" { }
+      }
+      // A field only some callers read.
+      aggregate Card is optimisticallyConcurrent has crud {
+        name: string
+        limit: int mask unless currentUser.desk != "north"
+      }
+      // A local carries the question with the claim.
+      command Stamp { order: Order id }
+      commandHandler StampIt(cmd: Stamp): int {
+        let desk = currentUser.desk
+        requires desk != "north"
+        let o = Order.get(cmd.order)
+        o.mark()
+        return 1
+      }
+      // A read over a query, and the start of a workflow.
+      projection LeadNames requires currentUser.desk != "north" {
+        title: string
+        from Lead as l
+        select title = l.name
+      }
+      workflow Filing {
+        create(title: string) requires currentUser.desk != "north" {
+          send CreateReport { title: title }
+        }
+      }
+      policy {
+        read Report requires currentUser.desk != "north"
+        allow local on Lead when currentUser.desk != "north"
+        allow local on Clue when currentUser.trusted
+        allow local on Hint when !currentUser.isSystem && currentUser.trusted != true
+        allow local on Visit as v where v.desk != currentUser.desk
+        allow local on Trip as t where t.desk != currentUser.desk
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/stamp" send Sales.Stamp
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Trip: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a gate refuses a caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    let o = ShopApi.createOrder(note: "open")
+    ShopApi.closeOrder(id: o.id)
+    ShopApi.reopenOrder(id: o.id)
+    as { id: "nia", tenantId: "acme", role: "manager", desk: "north" }
+    expect(ShopApi.closeOrder(id: o.id)).toThrow(403)
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.closeOrder(id: o.id)).toThrow(403)
+  }
+
+  test e2e "a negated gate refuses a caller without the claim" against d {
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    let o = ShopApi.createOrder(note: "open")
+    expect(ShopApi.reopenOrder(id: o.id)).toThrow(403)
+  }
+
+  test e2e "nor does a comparison, a membership test, a function or a choice" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    let o = ShopApi.createOrder(note: "open")
+    ShopApi.rankOrder(id: o.id)
+    ShopApi.steerOrder(id: o.id)
+    ShopApi.fileOrder(id: o.id)
+    ShopApi.pickOrder(id: o.id)
+    ShopApi.signOrder(id: o.id)
+    expect(ShopApi.stampIt(order: o.id)).toBe(1)
+    expect(ShopApi.askOrder(id: o.id)).toThrow(403)
+    as { id: "ula", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.rankOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.steerOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.fileOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.pickOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.signOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.stampIt(order: o.id)).toThrow(403)
+    expect(ShopApi.eitherOrder(id: o.id)).toThrow(403)
+  }
+
+  test e2e "another alternative still admits, and only a null test sees the absence" against d {
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    let o = ShopApi.createOrder(note: "open")
+    ShopApi.eitherOrder(id: o.id)
+    ShopApi.askOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id).note).toBe("asked")
+  }
+
+  test e2e "a read gate refuses a caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    let r = ShopApi.createReport(title: "Q1")
+    expect(ShopApi.getReportById(id: r.id).title).toBe("Q1")
+    expect(ShopApi.listReports().total).toBe(1)
+    as { id: "nia", tenantId: "acme", role: "manager", desk: "north" }
+    expect(ShopApi.listReports()).toThrow(403)
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.listReports()).toThrow(403)
+    expect(ShopApi.getReportById(id: r.id)).toThrow(403)
+  }
+
+  test e2e "a rule's `when` admits no caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    ShopApi.createLead(name: "Lead")
+    expect(ShopApi.listLeads().total).toBe(1)
+    as { id: "nia", tenantId: "acme", role: "manager", desk: "north" }
+    expect(ShopApi.listLeads().total).toBe(0)
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.listLeads().total).toBe(0)
+  }
+
+  test e2e "a rule on the row shows nothing to a caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    ShopApi.createVisit(desk: "east")
+    expect(ShopApi.listVisits().total).toBe(1)
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.listVisits().total).toBe(0)
+  }
+
+  test e2e "nor does one that runs in memory" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    ShopApi.createTrip(desk: "east")
+    expect(ShopApi.listTrips().length).toBe(1)
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.listTrips().length).toBe(0)
+  }
+
+  test e2e "a bool claim stands by itself in a rule" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south", trusted: true }
+    ShopApi.createClue(name: "Clue")
+    ShopApi.createHint(name: "Hint")
+    expect(ShopApi.listClues().total).toBe(1)
+    expect(ShopApi.listHints().total).toBe(0)
+    as { id: "nia", tenantId: "acme", role: "manager", desk: "north", trusted: false }
+    expect(ShopApi.listClues().total).toBe(0)
+    expect(ShopApi.listHints().total).toBe(1)
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.listClues().total).toBe(0)
+    expect(ShopApi.listHints().total).toBe(0)
+  }
+
+  test e2e "a create and a delete refuse a caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    let p = ShopApi.createPass(name: "Day")
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.createPass(name: "Night")).toThrow(403)
+    expect(ShopApi.destroyPass(id: p.id)).toThrow(403)
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    ShopApi.destroyPass(id: p.id)
+  }
+
+  test e2e "a gate on a query and on a workflow refuse a caller without the claim" against d {
+    as { id: "sue", tenantId: "beta", role: "manager", desk: "south" }
+    ShopApi.createLead(name: "Ben")
+    expect(ShopApi.listLeadNames().items.count()).toBe(1)
+    ShopApi.startFiling(title: "Q2")
+    as { id: "una", tenantId: "beta", role: "stranger" }
+    expect(ShopApi.listLeadNames()).toThrow(403)
+    expect(ShopApi.startFiling(title: "Q3")).toThrow(403)
+  }
+
+  test e2e "a mask hides the field from a caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    let c = ShopApi.createCard(name: "Ann", limit: 500)
+    expect(ShopApi.getCardById(id: c.id).limit).toBe(500)
+    as { id: "nia", tenantId: "acme", role: "manager", desk: "north" }
+    expect(ShopApi.getCardById(id: c.id).limit).toBeNull()
+    as { id: "una", tenantId: "acme", role: "stranger" }
+    expect(ShopApi.getCardById(id: c.id).limit).toBeNull()
+    expect(ShopApi.updateCard(id: c.id, limit: 900)).toThrow(403)
+    as { id: "sue", tenantId: "acme", role: "manager", desk: "south" }
+    expect(ShopApi.getCardById(id: c.id).limit).toBe(500)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Report { plural: Reports }
+  term Lead { plural: Leads }
+  term Visit { plural: Visits }
+  term Trip { plural: Trips }
+  term Clue { plural: Clues }
+  term Hint { plural: Hints }
+  term Pass { plural: Passes }
+  term Filing { plural: Filings }
+  term Card { plural: Cards }
+}

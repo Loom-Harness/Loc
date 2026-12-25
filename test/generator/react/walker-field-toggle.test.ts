@@ -199,7 +199,7 @@ describe("Field + Toggle with bind: state binding", () => {
         }
       }
     `);
-    const content = files.get("web/src/pages/sign_up.tsx")!;
+    const content = files.get("web/src/pages/sign-up.tsx")!;
     // The confirm field carries an inline error slot reading state.
     expect(content).toMatch(
       /value=\{confirmPassword\}[^/]*error=\{[^}]*Passwords must match[^}]*\}/,

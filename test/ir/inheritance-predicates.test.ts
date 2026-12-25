@@ -29,9 +29,9 @@ describe("inheritance predicates — TPH (sharedTable)", () => {
   it("derives base/concrete/table-owner/discriminator identically", async () => {
     const { pool, byName } = await poolFor(`
       context Reg {
-        abstract aggregate Party { name: string }
-        aggregate Customer extends Party { creditLimit: decimal }
-        aggregate Vendor extends Party { rating: int }
+        abstract aggregate Party is optimisticallyConcurrent { name: string }
+        aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
+        aggregate Vendor extends Party is optimisticallyConcurrent { rating: int }
       }
     `);
     const party = byName("Party");
@@ -59,8 +59,8 @@ describe("inheritance predicates — TPC (ownTable)", () => {
     const { pool, byName } = await poolFor(
       `
       context Reg {
-        abstract aggregate Party { name: string }
-        aggregate Customer extends Party { creditLimit: decimal }
+        abstract aggregate Party is optimisticallyConcurrent { name: string }
+        aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
       }
     `,
       "inheritanceUsing: { Party: ownTable }",
@@ -86,9 +86,9 @@ describe("inheritance predicates — multi-level TPH chain (B11)", () => {
     // the column → every insert failed.
     const { pool, byName, model } = await poolFor(`
       context Reg {
-        abstract aggregate Animal { name: string }
-        abstract aggregate Pet extends Animal { owner: string }
-        aggregate Dog extends Pet { breed: string }
+        abstract aggregate Animal is optimisticallyConcurrent { name: string }
+        abstract aggregate Pet extends Animal is optimisticallyConcurrent { owner: string }
+        aggregate Dog extends Pet is optimisticallyConcurrent { breed: string }
       }
     `);
     const dog = byName("Dog");

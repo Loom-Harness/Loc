@@ -35,7 +35,7 @@ system M {
   api A has routes(of: O)
   subdomain O {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -85,15 +85,16 @@ describe("MikroORM transactional outbox", () => {
     expect(entities).not.toContain("lastEventId");
     const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
     expect(wf).toContain(
-      "const state = (await loadOrderFulfillment(db, __key)) ?? { orderId: __key, attempts: 0 };",
+      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
     );
     expect(wf).not.toContain("lastEventId");
   });
 
   it("captures durable events on the EntityManager, not drizzle", async () => {
     const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
-    expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(wf).toContain('import { LockMode } from "@mikro-orm/postgresql";');
+    expect(wf).toMatch(
+      /import \{\s*type EntityManager,\s*LockMode,?\s*\} from "@mikro-orm\/postgresql";/,
+    );
     expect(wf).toContain('import { randomUUID } from "node:crypto";');
     expect(wf).toMatch(/import \{[^}]*LoomOutboxRow[^}]*\} from "\.\/entities";/);
     expect(wf).not.toContain('from "drizzle-orm"');
@@ -125,7 +126,7 @@ describe("MikroORM transactional outbox", () => {
     );
     // Failure path: bump the attempt counter, dead-letter once at the ceiling.
     expect(wf).toContain(
-      "await tx.nativeUpdate(LoomOutboxRow, { id: row.id }, { attempts, deadAt: dead ? new Date() : null });",
+      "await tx.nativeUpdate(LoomOutboxRow, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });",
     );
     expect(wf).toContain('event: "event_dead_lettered"');
     // A poll failure is logged and retried next tick, never an unhandled
@@ -167,7 +168,7 @@ describe("MikroORM transactional outbox", () => {
     // The nullable marker column is optional in drizzle's $inferInsert, so the
     // allocate literal omits it (the mikro Row class cannot).
     expect(wf).toContain(
-      "const state = (await loadOrderFulfillment(db, __key)) ?? { orderId: __key, attempts: 0 };",
+      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
     );
   });
 

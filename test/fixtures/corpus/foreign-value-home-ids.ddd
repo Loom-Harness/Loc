@@ -14,11 +14,11 @@ system ForeignValueHomeIds {
       published valueObject Code { text: string }
       published valueObject Sku { code: Code, pack: int }
 
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         title: string
       }
 
-      aggregate Shelf has crud {
+      aggregate Shelf is optimisticallyConcurrent, has crud {
         label: string
         line: Ordering.StockLine
       }
@@ -37,7 +37,7 @@ system ForeignValueHomeIds {
     }
 
     context Crm has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }
@@ -55,14 +55,12 @@ system ForeignValueHomeIds {
   }
 
   test e2e "a foreign value object naming this context's types round-trips" against d {
-    let item = api.items.create({ title: "apple" })
-    let shelf = api.shelfs.create({
-      label: "A1",
-      line: { item: item.id, grade: "Aged", sku: { code: { text: "AP" }, pack: 6 }, buyer: "00000000-0000-4000-8000-000000000001", units: 3 }
-    })
-    let read = api.shelfs.getById(shelf)
+    let item = ShopApi.createItem(title: "apple")
+    let shelf = ShopApi.createShelf(label: "A1",
+      line: { item: item.id, grade: "Aged", sku: { code: { text: "AP" }, pack: 6 }, buyer: "00000000-0000-4000-8000-000000000001", units: 3 })
+    let read = ShopApi.getShelfById(id: shelf.id)
     expect(read.line.item).toBe(item.id)
-    expect(read.line.grade).toBe("Aged")
+    expect(read.line.grade).toBe(Aged)
     expect(read.line.sku.code.text).toBe("AP")
     expect(read.line.buyer).toBe("00000000-0000-4000-8000-000000000001")
     expect(read.line.units).toBe(3)

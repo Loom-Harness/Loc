@@ -12,7 +12,7 @@
 //    its wire half through `declaredResponseFor` / `contractResponsesFor`
 //    (`src/ir/util/declared-response.ts`) and never reads the derived wire
 //    shape itself: no module under `src/ir/contract/` names a `wireFieldsFor*`
-//    helper, imports `wire-projection` (where they live) or `mask-taint` (which
+//    helper, imports `wire-projection` (where they live) or `mask-members` (which
 //    stays server-side).  Retiring the derived shape then changes no contract
 //    code.
 
@@ -145,6 +145,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "params",
     "path",
     "responseType",
+    "startsWorkflow",
     "tenantLink",
     "verb",
   ],
@@ -173,7 +174,7 @@ const SHIPPED: Record<string, string[] | null> = {
   ResourceOp: ["boundApi", "capability", "interface", "resourceKind", "resourceName", "verb"],
   ContractResponse: ["entity", "fields", "name"],
   ContractResponseField: ["derived", "maskable", "name", "optional", "provenanced", "type"],
-  ReturnVariantIR: ["variantShape", "variantTag"],
+  ReturnVariantIR: ["arms", "variantShape", "variantTag"],
   "RouteBindingIR.handler": ["context", "handler"],
   "RouteBindingIR.send": ["context", "record"],
   RouteIR: ["binding", "method", "path"],
@@ -197,7 +198,7 @@ const SHIPPED: Record<string, string[] | null> = {
   StyleIR: ["entries"],
   "TypeIR.action": ["arg"],
   "TypeIR.array": ["element"],
-  "TypeIR.entity": ["declKind", "name"],
+  "TypeIR.entity": ["createAnswer", "declKind", "name"],
   "TypeIR.enum": ["name"],
   "TypeIR.genericInstance": ["arg", "ctor"],
   "TypeIR.id": ["targetName", "unchecked"],
@@ -219,12 +220,23 @@ const SHIPPED: Record<string, string[] | null> = {
     "name",
     "notifications",
     "pages",
+    "readModelListeners",
     "stores",
     "subframes",
   ],
   UiNotificationIR: ["bind", "contextName", "eventType", "refetches", "toasts"],
-  VariantArm: ["binding", "isError", "value", "varType"],
-  VariantStmtArm: ["binding", "body", "isError", "varType"],
+  UiReadModelListenerIR: [
+    "bind",
+    "contextName",
+    "readModels",
+    "refetches",
+    "source",
+    "sourceKind",
+    "toasts",
+    "workflows",
+  ],
+  VariantArm: ["binding", "isError", "ok", "value", "varType"],
+  VariantStmtArm: ["binding", "body", "isError", "ok", "varType"],
 };
 
 describe("Frontend Contract allowlist", () => {
@@ -240,7 +252,7 @@ const CONTRACT_DIR = join(REPO_ROOT, "src", "ir", "contract");
 const FORBIDDEN: readonly { what: string; re: RegExp }[] = [
   { what: "a wireFieldsFor* helper", re: /\bwireFieldsFor\w*/ },
   { what: "an import of wire-projection", re: /from\s+["'][^"']*\/wire-projection(\.js)?["']/ },
-  { what: "an import of mask-taint", re: /from\s+["'][^"']*\/mask-taint(\.js)?["']/ },
+  { what: "an import of mask-members", re: /from\s+["'][^"']*\/mask-members(\.js)?["']/ },
 ];
 
 function contractSources(): { file: string; text: string }[] {
@@ -274,7 +286,7 @@ describe("Frontend Contract wire source", () => {
         file: "seed.ts",
         text: [
           'import { wireMaskPlan } from "../enrich/wire-projection.js";',
-          'import { maskedReadPredicates } from "../enrich/mask-taint.js";',
+          'import { maskedReadPredicates } from "../enrich/mask-members.js";',
           "const f = wireFieldsForAggregate(agg);",
         ].join("\n"),
       },
@@ -282,7 +294,7 @@ describe("Frontend Contract wire source", () => {
     expect(wireSourceViolations(seeded)).toEqual([
       "seed.ts: a wireFieldsFor* helper",
       "seed.ts: an import of wire-projection",
-      "seed.ts: an import of mask-taint",
+      "seed.ts: an import of mask-members",
     ]);
   });
 });

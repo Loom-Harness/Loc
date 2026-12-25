@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         placedAt: datetime
         total: money
@@ -33,13 +33,12 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
-        Chart { kind: "bar", of: Sales.SalesByStatus, x: r => r.status, y: r => r.orderCount },
-        Chart { kind: "line", of: Sales.RevenueByDay, x: r => r.day, y: r => r.revenue, testid: "rev-chart" }
+        Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.orderCount },
+        Chart { kind: "line", of: SalesApi.RevenueByDay, x: r => r.day, y: r => r.revenue, testid: "rev-chart" }
       }
     }
   }
@@ -50,7 +49,7 @@ system Shop {
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi
-    ui: WebApp { Sales: web }
+    ui: WebApp { SalesApi: web }
     port: 4000
   }
 }

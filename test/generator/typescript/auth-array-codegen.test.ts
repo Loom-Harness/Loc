@@ -22,7 +22,7 @@ system AuthArray {
   user { id: string role: string permissions: string[] }
   subdomain S {
     context C has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         tags: string[]?
         active: bool
@@ -41,8 +41,8 @@ system AuthArray {
       }
       workflow turnOff {
         create(name: string) {
-          let item: Item id = send CreateItemCommand { name: name, active: true }
-          send DeactivateItemCommand { id: item }
+          let item: Item id = send CreateItem { name: name, active: true }
+          send DeactivateItem { id: item }
         }
       }
     }
@@ -75,7 +75,7 @@ describe("hono backend codegen — showcase regressions", () => {
     expect(handlers).toMatch(
       /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
     );
-    expect(handlers).toMatch(/o\.deactivate\(\);/);
+    expect(handlers).toMatch(/item\.deactivate\(\);/);
   });
 
   it("a domain test calls the gated op with no synthetic actor — there is no gate left to satisfy", async () => {

@@ -61,6 +61,11 @@ export type WorkflowStmtIR = (
       name: string;
       aggName: string;
       fields: { name: string; value: ExprIR }[];
+      /** `Agg.create(…) ignoring X` / `ignoring *`: the named capabilities do
+       *  not stamp this row, and `fields` supplies what they would have
+       *  (`ir/plan/imported-stamps.ts`). */
+      bypassAll?: boolean;
+      bypassCaps?: string[];
     }
   | ({
       kind: "repo-let";
@@ -180,6 +185,10 @@ export type WorkflowStmtIR = (
       aggName: string;
       op: string;
       args: ExprIR[];
+      /** Written `n.update(cmd)`: the arguments are the record's fields (a
+       *  parameter the record has no field for reads the row itself), and the
+       *  request's presence travels with them. */
+      fromRecord?: true;
     } & ResultBound)
   | {
       // `<Repo>.remove(o)` — a repository DELETE
@@ -346,16 +355,16 @@ export type WorkflowStmtIR = (
       fields: { name: string; value: ExprIR }[];
     } & ResultBound)
   | {
-      // `with organizationContext.org = <org> { … }` — the body runs with the
-      // operating org replaced by `org`.  The caller stays the caller (nothing
+      // `with currentTenant = <tenant> { … }` — the body runs with the
+      // operating tenant replaced by `tenant`.  The caller stays the caller (nothing
       // becomes the system principal, `causedBy` never changes); inside the
       // block filters, stamps, gates, masks, nested calls, sends and local
-      // emits read the new org.
-      kind: "with-org";
+      // emits read the new tenant.
+      kind: "with-tenant";
       org: ExprIR;
       body: WorkflowStmtIR[];
       /** What the body creates or mutates, saved at the block's end, inside
-       *  the new org's frame. */
+       *  the new tenant's frame. */
       savesInScope: { name: string; aggName: string; repoName: string }[];
     }
   | {

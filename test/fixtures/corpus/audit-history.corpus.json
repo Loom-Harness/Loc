@@ -2,5 +2,30 @@
   "//": "ALL FIVE now serve the endpoint (M-T3.9 read path complete).  Each backend's behavioral leg diffs its booted responses against the wire golden minted from node — A≡golden ∧ B≡golden ⇒ A≡B, so this row being ALL is a proven cross-backend equality, not five self-assertions.",
   "title": "entity history — the derived `GET /<agg>/{id}/history` read over audit_records",
   "doc": "audit",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/invoices/{id}/history": "trailGate",
+    "explicitHandler GET /api/memos/{id}/history": "trailGate",
+    "explicitHandler GET /api/memos/{memoId}/change-count": "trailGate",
+    "explicitHandler GET /api/orders/{id}/history": "trailGate",
+    "explicitHandler GET /api/orders/{orderId}/change-count": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "history GET /api/invoices/{id}/history": "trailGate",
+    "history GET /api/memos/{id}/history": "trailGate",
+    "history GET /api/orders/{id}/history": "trailGate"
+  }
 }

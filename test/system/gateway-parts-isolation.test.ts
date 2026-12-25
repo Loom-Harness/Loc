@@ -10,14 +10,16 @@
 // documents do change, and are not compared.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** A page in each ui that renders the gateway's apps. */
 const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } }`;
 
-const model = (extraPart: boolean): string => `
+const model = (extraPart: boolean): string =>
+  bindUiApis(`
 system Gw {
-  subdomain Catalog { context Catalog {
+  subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog]) { ${LAUNCHER} }
@@ -28,7 +30,8 @@ system Gw {
   ui Mob has scaffold(subdomains: [Catalog]) { framework: flutter ${LAUNCHER} }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
+  api CatalogApi has routes(of: Catalog)
+  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
   deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
   deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }
@@ -51,7 +54,7 @@ system Gw {
     }
   }
 }
-`;
+`);
 
 /** The parts gathered in both models: one per frontend family. */
 const STABLE_PARTS = ["back", "shop", "kiosk", "fz", "mob"];

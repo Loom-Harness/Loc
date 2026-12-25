@@ -2,11 +2,6 @@
   "title": "external resources — a localDisk objectStore client (get / put / delete)",
   "doc": "resources",
   "backends": "ALL",
-  "apiCaller": {
-    "unattributed": [
-      "api.archive.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {

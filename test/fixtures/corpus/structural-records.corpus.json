@@ -1,0 +1,7 @@
+{
+  "title": "Payload-family records are structurally typed: a record answers a handler result that names another record with the same fields",
+  "doc": "language",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "Node only: the frozen backends' host types keep the two records apart and refuse the model (`type:structuralRecord@body`)."
+}

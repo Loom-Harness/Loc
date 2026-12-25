@@ -19,7 +19,7 @@ const SRC = `
       create(rgn: string) {
       let matched = Customer.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
       for c in matched {
-        send DeactivateCustomerCommand { id: c.id }
+        send DeactivateCustomer { id: c.id }
       }
     }
     }
@@ -30,14 +30,14 @@ describe("typescript generator — workflow for-loop + Repo.run", () => {
   it("renders Repo.run as the run method call with a page argument", async () => {
     const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(
-      /const matched = await \w+\.runByRegion\(rgn, \{ offset: 0, limit: 100 \}\);/,
+      /const matched = await \w+\.findByRegion\(rgn, \{ offset: 0, limit: 100 \}\);/,
     );
   });
 
   it("renders the loop as for…of, sending once per row", async () => {
     const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(
-      /for \(const c of matched\) \{[^}]*dispatchDeactivateCustomerCommand\([^)]*id: c\.id/,
+      /for \(const c of matched\) \{[^}]*dispatchDeactivateCustomer\([^)]*id: c\.id/,
     );
   });
 });

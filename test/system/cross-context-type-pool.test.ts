@@ -39,15 +39,15 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const SRC = `
 system VoXCtx {
   subdomain S1 {
-    context Owner {
+    context Owner has handlers {
       published valueObject Code { value: string }
       published enum Grade { A, B }
-      aggregate Home has crud { spot: Code  g: Grade }
+      aggregate Home is optimisticallyConcurrent, has crud { spot: Code  g: Grade }
     }
   }
   subdomain S2 {
-    context Consumer {
-      aggregate Away has crud { spot: Owner.Code  g: Owner.Grade }
+    context Consumer has handlers {
+      aggregate Away is optimisticallyConcurrent, has crud { spot: Owner.Code  g: Owner.Grade }
     }
   }
   storage primary { type: postgres }
@@ -96,7 +96,7 @@ describe("a value object / enum from a sibling context resolves for every emitte
 
     // …and the ORM must agree, which is the whole point: these two artifacts
     // describe the same table and disagreed at runtime.
-    expect(orm.match(/spot_value: text\("spot_value"\)/g)?.length ?? 0).toBe(2);
+    expect(orm.match(/spotValue: text\("spot_value"\)/g)?.length ?? 0).toBe(2);
   });
 
   it("the cross-context enum keeps its CHECK constraint", async () => {
@@ -129,14 +129,14 @@ describe("a value object / enum from a sibling context resolves for every emitte
 const SRC_TESTS = `
 system EnumXCtx {
   subdomain S1 {
-    context Owner {
+    context Owner has handlers {
       published enum Grade { A, B }
-      aggregate Home has crud { name: string }
+      aggregate Home is optimisticallyConcurrent, has crud { name: string }
     }
   }
   subdomain S2 {
-    context Consumer {
-      aggregate Away has crud {
+    context Consumer has handlers {
+      aggregate Away is optimisticallyConcurrent, has crud {
         g: Owner.Grade
         title: string
         invariant title.length > 2

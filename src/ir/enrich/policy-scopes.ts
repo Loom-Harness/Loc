@@ -17,12 +17,20 @@
 // `ignoring` clause drops the whole tenant scope exactly as it dropped the bare
 // floor.
 //
+// An aggregate outside tenancy has no entry to replace: its floor is every row,
+// so its reach is appended as a filter of its own (`AggregateIR.reachSlot`)
+// with no origin, which no `ignoring` drops.
+//
 // WRITE: the write composite becomes `writeScopeFilter`.  Every command load
 // applies the read scope AND the write scope, so a row a read rule opens is
 // still out of write reach unless a write rule (or the write default) admits it
 // — which is why an aggregate with any read row rule gets an explicit write
 // scope even when it declares no write rule — and a row a write rule names is
 // writable only while it is also readable.
+//
+// A live backend renders the split form instead (`rowScopeSplit`): the frozen
+// ones apply the tenancy term as one filter, so `ignoring tenantOwned` drops the
+// caller's reach there with the floor, and the system principal has none.
 //
 // The composition itself is the plan fact `rowScope` / `composeRowScope`
 // (`src/ir/plan/row-scope.ts`); this pass stores its rendering where the
@@ -41,8 +49,10 @@ import type {
 import {
   composeRowScope,
   isPolicyShaped,
+  joinRowScope,
   principalIdType,
   rowScope,
+  splitRowScope,
   tenancySlot,
 } from "../util/row-scope.js";
 
@@ -72,13 +82,29 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
     ...ctx,
     aggregates: ctx.aggregates.map((agg) => {
       // Idempotent: every aggregate this pass composes leaves with a write
-      // scope (and only `deny`, which runs after it, sets one otherwise), so a
+      // scope or a reach of its own (and only `deny`, which runs after it, sets one otherwise), so a
       // second enrichment finds the composite in place and keeps it.
-      if (agg.writeScopeFilter !== undefined) return agg;
+      if (agg.writeScopeFilter !== undefined || agg.reachSlot !== undefined) return agg;
       const read = rowScope(agg, "read", policy, idType);
       const write = rowScope(agg, "write", policy, idType);
       if (!isPolicyShaped(read) && !isPolicyShaped(write)) return agg;
-      const slot = tenancySlot(agg)!;
+      const readSplit = splitRowScope(read);
+      const writeSplit = splitRowScope(write);
+      const slot = tenancySlot(agg);
+      if (slot === undefined) {
+        return {
+          ...agg,
+          ...(readSplit
+            ? {
+                contextFilters: [...agg.contextFilters, readSplit.reach],
+                contextFilterRefs: [...agg.contextFilterRefs, undefined],
+                contextFilterOrigins: [...agg.contextFilterOrigins, undefined],
+                reachSlot: agg.contextFilters.length,
+              }
+            : {}),
+          ...(writeSplit ? { writeScopeFilter: writeSplit.reach } : {}),
+        };
+      }
       const filters = [...agg.contextFilters];
       filters[slot] = composeRowScope(read)!;
       return {
@@ -86,6 +112,14 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
         contextFilters: filters,
         tenancyFloor: read.floor,
         writeScopeFilter: composeRowScope(write),
+        ...(readSplit || writeSplit
+          ? {
+              rowScopeSplit: {
+                ...(readSplit ? { read: readSplit } : {}),
+                ...(writeSplit ? { write: joinRowScope(writeSplit) } : {}),
+              },
+            }
+          : {}),
       };
     }),
   };

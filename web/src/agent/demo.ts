@@ -24,7 +24,7 @@ import type { TurnExtras } from "./turn.js";
  *  broken source. */
 export const TASK_TRACKER_DDD = `system TaskTracker {
   subdomain Work {
-    context Work {
+    context Work has handlers {
       enum Status { Todo, Doing, Done }
 
       aggregate Task has crud {
@@ -42,12 +42,13 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
 
+  api WorkApi has routes(of: Work)
   deployable api {
     platform: node
     contexts: [Work]
     dataSources: [workState]
     port: 3000
-  serves: none
+  serves: WorkApi
   }
 
   deployable board {

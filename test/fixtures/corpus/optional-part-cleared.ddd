@@ -1,0 +1,48 @@
+// A single `contains x: Part?` is optional like any other `T?`: assigning null
+// removes the part and its row, and a field is read through it under a null test.
+system Registry {
+  subdomain Core {
+    context Assets has handlers {
+      aggregate Asset has crud {
+        code: string
+        contains warranty: Warranty?
+        entity Warranty { until: string }
+        derived until: string? = warranty != null ? warranty.until : null
+        operation cover(until: string) { warranty := Warranty { until: until } }
+        operation claim() { precondition warranty != null && warranty.until != "void" }
+        operation lapse() { warranty := null }
+      }
+    }
+  }
+  api AssetsApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource assetsState { for: Assets, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Assets]
+    dataSources: [assetsState]
+    serves: AssetsApi
+    port: 4000
+  }
+
+  test e2e "an optional part is set, cleared and set again" against d {
+    let asset = AssetsApi.createAsset(code: "A")
+    expect(AssetsApi.claimAsset(id: asset.id)).toThrow(422)
+    AssetsApi.coverAsset(id: asset.id, until: "2030")
+    expect(AssetsApi.getAssetById(id: asset.id).until).toBe("2030")
+    AssetsApi.claimAsset(id: asset.id)
+    AssetsApi.lapseAsset(id: asset.id)
+    expect(AssetsApi.getAssetById(id: asset.id).warranty).toBe(null)
+    expect(AssetsApi.claimAsset(id: asset.id)).toThrow(422)
+    AssetsApi.coverAsset(id: asset.id, until: "2031")
+    AssetsApi.updateAsset(id: asset.id, code: "B")
+    expect(AssetsApi.getAssetById(id: asset.id).warranty.until).toBe("2031")
+    expect(AssetsApi.listAssets().total).toBe(1)
+    AssetsApi.destroyAsset(id: asset.id)
+  }
+}
+
+language Domain {
+  term Asset { plural: Assets }
+  term Warranty { plural: Warranties }
+}

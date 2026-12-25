@@ -84,8 +84,8 @@ export function opFind(aggName: string, findName: string): OpIdTokens {
 }
 
 /** `POST /workflows/<wf>` — run a workflow. */
-export function opWorkflow(wfName: string): OpIdTokens {
-  return [wfName, "workflow"];
+export function opWorkflow(wfName: string, createName?: string): OpIdTokens {
+  return createName ? [createName, wfName, "workflow"] : [wfName, "workflow"];
 }
 
 /** `GET /workflows/<wf>/instances` — list a workflow's running instances. */

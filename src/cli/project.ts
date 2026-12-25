@@ -14,6 +14,7 @@ import { createDddServices } from "../language/ddd-module.js";
 import type { Model } from "../language/generated/ast.js";
 import { loadProject } from "../language/project-loader.js";
 import type { DesignPackInspector } from "../util/design-pack-defects.js";
+import { InputError } from "./input-error.js";
 import { printAstDiagnostics, printIrDiagnostics, printSummary } from "./report.js";
 
 /** What the CLI host offers phase ⑦ beyond the model: a disk-backed reader
@@ -41,6 +42,27 @@ export interface ProjectParseResult {
   sourceTexts: Map<string, string>;
 }
 
+/** The one way a CLI command reads a `.ddd` file: the file and everything it
+ *  reaches through `import`, built and AST-validated.  `edited` stands in for a
+ *  file's content on disk (a patched source that is not written yet). */
+export async function loadDocuments(
+  entryFile: string,
+  edited?: { file: string; text: string },
+): ReturnType<typeof loadProject> {
+  const services = createDddServices(NodeFileSystem);
+  const absolute = path.resolve(entryFile);
+  if (!fs.existsSync(absolute)) {
+    throw new InputError(`File not found: ${absolute}`);
+  }
+  const uri = URI.file(absolute);
+  const { LangiumDocuments, LangiumDocumentFactory } = services.shared.workspace;
+  if (edited !== undefined) {
+    const at = URI.file(path.resolve(edited.file));
+    LangiumDocuments.addDocument(LangiumDocumentFactory.fromString<Model>(edited.text, at));
+  }
+  return loadProject(uri, services.shared);
+}
+
 /**
  * Multi-file entry — load the project rooted at `entryFile`, walk
  * its `import` graph, and return a single enriched `LoomModel` built
@@ -48,12 +70,7 @@ export interface ProjectParseResult {
  * Used by every command that reads a model.
  */
 export async function parseProject(entryFile: string): Promise<ProjectParseResult> {
-  const services = createDddServices(NodeFileSystem);
-  const absolute = path.resolve(entryFile);
-  if (!fs.existsSync(absolute)) {
-    throw new Error(`File not found: ${absolute}`);
-  }
-  const { all } = await loadProject(URI.file(absolute), services.shared);
+  const { all } = await loadDocuments(entryFile);
 
   const sourceTexts = new Map<string, string>();
   for (const doc of all) sourceTexts.set(doc.uri.path, doc.textDocument.getText());
@@ -100,18 +117,6 @@ export async function parseProject(entryFile: string): Promise<ProjectParseResul
     warningCount,
     sourceTexts,
   };
-}
-
-/** Read a `.ddd` file, or throw a clear error.  The structured-JSON verbs
- *  operate on a single in-memory source (the toolkit parses it browser-safe);
- *  multi-file `import` resolution stays on the fs-based `generate`/`parse`
- *  paths. */
-export function readSource(file: string): { absolute: string; source: string } {
-  const absolute = path.resolve(file);
-  if (!fs.existsSync(absolute)) {
-    throw new Error(`File not found: ${absolute}`);
-  }
-  return { absolute, source: fs.readFileSync(absolute, "utf8") };
 }
 
 /**
@@ -174,12 +179,21 @@ export async function loadValidProject(
   }
   const loom = projectResult.loom;
   const { errors, warnings } = printIrDiagnostics(
-    validateLoomModel(loom),
+    validateLoomModel(loom, hostValidateOptions(file)),
     projectResult.sourceTexts,
     { allWarnings },
   );
   printSummary(ast, { errors: errors.length, warnings: warnings.length });
   return errors.length > 0 ? null : loom;
+}
+
+/** A command read a model it cannot work from.  The diagnostics are already
+ *  printed; `ddd` exits 1 on it. */
+export class InvalidModelError extends Error {
+  constructor(file: string) {
+    super(`${file}: the model does not validate, so nothing was written.`);
+    this.name = "InvalidModelError";
+  }
 }
 
 export const relPath = (p: string): string => path.relative(process.cwd(), p) || p;

@@ -14,7 +14,7 @@
 system NotFoundStatement {
   subdomain Help {
     context Desk has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         customer: string
         open: bool
         escalated: bool
@@ -45,7 +45,7 @@ system NotFoundStatement {
       workflow escalateFirst {
         create(customer: string) {
           if let t = Ticket.find(OpenFor(customer)) {
-            send EscalateTicketCommand { id: t.id }
+            send EscalateTicket { id: t.id }
           } else {
             notFound
           }
@@ -67,34 +67,6 @@ system NotFoundStatement {
     dataSources: [deskState]
     serves: DeskApi
     port: 4000
-  }
-
-  test e2e "an else branch answers the not-found rung with notFound" against d {
-    let t = api.tickets.create({ customer: "ann", open: true, escalated: false })
-
-    // A hit runs the then-branch.
-    api.desk.escalateOpen("ann")
-    expect(api.tickets.getById(t).escalated).toBe(true)
-
-    // A miss answers 404 — the authored detail, then the lookup's sentence.
-    expect(api.desk.escalateOpen("bob")).toThrow(404)
-    expect(api.desk.closeOpen("bob")).toThrow(404)
-
-    // The workflow body answers the same way.
-    api.escalateFirst.run({ customer: "ann" })
-    expect(api.escalateFirst.run({ customer: "bob" })).toThrow(404)
-
-    // The rest of the crud surface, so every derived route has a caller.
-    api.desk.closeOpen("ann")
-    api.tickets.escalate(t)
-    api.tickets.update(t, { customer: "ann", open: false, escalated: true })
-    expect(api.desk.escalateOpen("ann")).toThrow(404)
-    let listed = api.tickets.all()
-    expect(listed.total).toBe(1)
-
-    // The by-id miss the notFound answers must match.
-    api.tickets.destroy(t)
-    expect(api.tickets.getById(t)).toThrow(404)
   }
 }
 language Domain {

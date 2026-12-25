@@ -28,13 +28,13 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers, pagedHandler(of: OrdersByQty) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         note: string
         placedAt: datetime = now()
       }
       criterion OrdersByQty(min: int) of Order = this.qty >= min
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
       queryHandler Heavy(): int { return 1 }
@@ -75,15 +75,15 @@ async function routers(): Promise<{ order: string; tag: string; api: string; ind
   };
 }
 
-/** One `app.openapi(createRoute({ … }))` block, sliced by its declared
- *  `method:` + `path:` pair.  Slicing to the NEXT `app.openapi(` keeps a
+/** One `serve(app, createRoute({ … }))` block, sliced by its declared
+ *  `method:` + `path:` pair.  Slicing to the NEXT `serve(app,` keeps a
  *  `not.toContain` assertion meaningful — a whole-file search would read the
  *  neighbouring route's declarations as this one's. */
 function routeBlock(src: string, method: string, path: string): string {
   const marker = `      method: "${method}",\n      path: "${path}",`;
   const start = src.indexOf(marker);
   expect(start, `${method.toUpperCase()} ${path} route`).toBeGreaterThan(-1);
-  const next = src.indexOf("  app.openapi(", start);
+  const next = src.indexOf("  serve(app,", start);
   return next === -1 ? src.slice(start) : src.slice(start, next);
 }
 
@@ -121,7 +121,7 @@ describe("hono declared responses — 422 rides every parsed request part (F6)",
     const { api } = await routers();
     const byQty = routeBlock(api, "get", "/orders/projections/orders_by_qty");
     expect(byQty).toContain(
-      'request: { query: z.object({ min: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
+      'request: { query: z.object({ min: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." })',
     );
     expect(byQty).toContain('422: { description: "Unprocessable Entity"');
   });
@@ -135,7 +135,7 @@ describe("hono static sub-paths — a wrong verb answers 405, not the {id} valid
     );
     expect(index).toContain('app.use("/api/*", async (c, next) => {');
     expect(index).toContain('allow: allow.join(", ")');
-    expect(index).toContain("frameworkProblemBody(405,");
+    expect(index).toContain("frameworkProblemFields(405,");
     // BEFORE every router: the `@hono/zod-openapi` param validator runs inside
     // the matched route's own handler chain, so a guard registered after the
     // router holding `/{id}` has already lost — the 422 is on the wire.

@@ -1,21 +1,20 @@
-// An event's org, and which data is org-less (docs/tenancy.md → "Tenant-less
+// An event's tenant, and which data is tenant-less (docs/tenancy.md → "Tenant-less
 // bodies"; docs/target-language.md §8 Tenancy).
 //
-// Under a tenancy, an event is a TENANT event: it carries an org, the
-// tenant of the row it is raised on, else the raiser's.  An event declared
-// `crossTenant` carries none.  Without tenancy no event carries an org.  This
+// Under a tenancy, an event is a TENANT event: it carries a tenant, the
+// tenant of the row it is raised on, else the raiser's.  A shared
+// event (one no tenancy word reaches) carries none.  Without tenancy no event carries a tenant.  This
 // one fact (`eventOrg`, beside the aggregate stances in
 // `src/ir/util/tenant-stance.ts`, where the enrich-time fold verdict can read
 // it) decides it for every reader: the fold's tenant column, the realtime room
-// an event is routed to, and the shared-context list below.  A reader that decides an event's org from the
+// an event is routed to, and the shared-context list below.  A reader that decides an event's tenant from the
 // aggregates that raise it, or from the ids it carries, disagrees with the
 // envelope, which always carries the raiser's origin;
-// `test/system/event-org-census.test.ts` keeps the decision here.
+// `test/system/event-tenant-census.test.ts` keeps the decision here.
 //
-// Org-less DATA is the other half: a `crossTenant` aggregate and a
-// `crossTenant` event are shared by every org, so a reference from them into
-// tenant data (`X id` of a `tenantOwned` aggregate) would show one org's row
-// id to every org.  The registry is not tenant data in that sense: each org is
+// Tenant-less DATA is the other half: a shared aggregate and a shared event are shared by every tenant, so a reference from them into
+// tenant data (`X id` of a `tenantOwned` aggregate) would show one tenant's row
+// id to every tenant.  The registry is not tenant data in that sense: each tenant is
 // a registry row, and shared data may name one.
 
 import type {
@@ -27,8 +26,8 @@ import type {
 } from "../types/loom-ir.js";
 import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
 
-/** True when `agg` holds org-less (shared) data under `sys`: it is declared
- *  `crossTenant`.  The registry, a `tenantOwned` aggregate and an aggregate
+/** True when `agg` holds tenant-less (shared) data under `sys`: no
+ *  tenancy word reaches it.  The registry, a `tenantOwned` aggregate and an aggregate
  *  of a system without tenancy are not. */
 export function aggregateIsOrgless(
   sys: Pick<SystemIR, "tenancy">,
@@ -37,8 +36,8 @@ export function aggregateIsOrgless(
   return classifyTenantStance(agg, sys) === "crossTenant";
 }
 
-/** The events of `sys` that carry no org, by name.  A reaction to one runs as
- *  the system principal with no org, whichever org raised it (docs/tenancy.md
+/** The events of `sys` that carry no tenant, by name.  A reaction to one runs as
+ *  the system principal with no tenant, whichever tenant raised it (docs/tenancy.md
  *  → "Tenant-less bodies"), so every target's dispatcher and outbox capture
  *  read this set.  Empty without tenancy. */
 export function orglessEventNames(sys: SystemIR): ReadonlySet<string> {
@@ -52,9 +51,9 @@ export function orglessEventNames(sys: SystemIR): ReadonlySet<string> {
   );
 }
 
-/** The contexts that hold only org-less data under `sys`, by name: every
- *  aggregate is `crossTenant` or the registry, and every event is org-less.
- *  Empty without tenancy (there is no org to share across). */
+/** The contexts that hold only tenant-less data under `sys`, by name: every
+ *  aggregate is shared or the registry, and every event is tenant-less.
+ *  Empty without tenancy (there is no tenant to share across). */
 export function sharedContexts(sys: Pick<SystemIR, "tenancy" | "subdomains">): string[] {
   if (!sys.tenancy) return [];
   const out: string[] = [];
@@ -72,9 +71,9 @@ export function sharedContexts(sys: Pick<SystemIR, "tenancy" | "subdomains">): s
   return out;
 }
 
-/** One field of an org-less declaration that references tenant data. */
+/** One field of a tenant-less declaration that references tenant data. */
 export interface OrglessTenantRef {
-  /** The org-less aggregate or event. */
+  /** The tenant-less aggregate or event. */
   owner: string;
   ownerKind: "aggregate" | "event";
   /** The field path, through value objects (`address.site`). */
@@ -83,7 +82,7 @@ export interface OrglessTenantRef {
   target: string;
 }
 
-/** Every reference from org-less data of `ctx` into tenant data: an `X id`
+/** Every reference from tenant-less data of `ctx` into tenant data: an `X id`
  *  field (in a list, an optional, a union or a value object) of a `crossTenant`
  *  aggregate or event, where `X` is a `tenantOwned` aggregate of `sys`. */
 export function orglessTenantRefs(

@@ -16,7 +16,7 @@ const SRC = `
 system Clinic {
   subdomain Care {
     context Patients has handlers {
-      aggregate Patient audited {
+      aggregate Patient is changeAudited, optimisticallyConcurrent {
         fullName: string
         riskScore: int provenanced
         create() { }
@@ -27,9 +27,9 @@ system Clinic {
   api CareApi has routes(of: Care)
   storage db { type: postgres }
   resource st { for: Patients, kind: state, use: db }
-  ui Web has scaffold(subdomains: [Care], api: [CareApi]) { api Care: CareApi }
+  ui Web has scaffold(subdomains: [Care], api: [CareApi]) { }
   deployable api { platform: node contexts: [Patients] dataSources: [st] serves: CareApi port: 3000 }
-  deployable web { platform: web design: "shadcn@v4" targets: api ui: Web { Care: api } port: 3001 }
+  deployable web { platform: web design: "shadcn@v4" targets: api ui: Web { CareApi: api } port: 3001 }
 }
 `;
 
@@ -38,9 +38,9 @@ describe("React Timeline entries", () => {
     const files = await generateSystemFiles(withPlurals(SRC));
     const detail = [...files].find(([p]) => p.endsWith("pages/patients/detail.tsx"))?.[1];
     expect(detail).toBeDefined();
-    expect(detail).not.toContain("{String(__e.actor)}");
-    expect(detail).not.toContain('<dd>{String(__c.before ?? "—")}');
-    expect(detail).toContain("(__e.actor as Record<string, unknown>).name");
-    expect(detail).toContain("(__c.before as { value: unknown }).value");
+    expect(detail).not.toMatch(/\{String\(\w+\.actor\)\}/);
+    expect(detail).not.toMatch(/<dd>\{String\(\w+\.before \?\? "—"\)\}/);
+    expect(detail).toContain("(item.actor as Record<string, unknown>).name");
+    expect(detail).toContain("(c.before as { value: unknown }).value");
   });
 });

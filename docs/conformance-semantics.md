@@ -79,7 +79,7 @@ the conforming backends, and the fix that established it.
   camelCase keys drops the field → spurious `422 validate_required`.
 - **Conforms.** node, dotnet, java, elixir. **Targets:** python: an explicit-route body model declares `customer_id`,
   so the camelCase key is refused (#4211).
-- **Provenance.** #1620 (elixir `__normalize_keys/1` in `base_changeset`),
+- **Provenance.** #1620 (elixir `normalize_keys/1` in `base_changeset`),
   #1632 (nested relational changesets), #1636 (document schemaless changeset).
   Elixir was the last to conform; the JS/EF/JPA/Pydantic layers were camelCase
   natively. Tier: **T1** (single-word fields hid this on node — needs a
@@ -103,7 +103,7 @@ the conforming backends, and the fix that established it.
 - **Guarantee.** Framework/storage bookkeeping — `inserted_at`/`updated_at`,
   soft-delete flags, internal jsonb envelopes — never appears in a response
   unless it is a **declared** field. The response key-set equals `wireShape`.
-- **Trigger.** Any read of a `softDeletable`/`auditable` aggregate, or any
+- **Trigger.** Any read of a `softDeletable`/`timestamped` aggregate, or any
   backend whose ORM auto-stamps timestamps.
 - **Observable.** `GET` returns exactly the `wireShape` keys — no
   `inserted_at`, no `updated_at`.
@@ -152,7 +152,7 @@ the conforming backends, and the fix that established it.
 - **Observable.** `POST {}` (no `active`) reads back `{"active":true}`.
 - **Conforms.** node, dotnet, java, python, elixir. .NET binds the declared
   value as a create-record positional default (`bool Active = true`), Phoenix
-  as an Ecto schema default plus a changeset `__default(:active, true)`; both
+  as an Ecto schema default plus a changeset `put_default(:active, true)`; both
   are pinned statically by `test/conformance/create-input-default-parity.test.ts`
   and behaviourally by the `field-defaults` corpus case, whose e2e asserts
   `read.active` is `true` after a create that omits it and whose wire golden
@@ -267,12 +267,12 @@ the conforming backends, and the fix that established it.
   gated statically per-PR by
   `test/conformance/rehydration-trust-parity.test.ts`.
 
-### RS-11 · A created `versioned` aggregate reads back at version 1
-- **Guarantee.** A freshly-created `versioned` aggregate reads back with
+### RS-11 · A created `optimisticallyConcurrent` aggregate reads back at version 1
+- **Guarantee.** A freshly-created `optimisticallyConcurrent` aggregate reads back with
   `rowVersion` = **1** — the canonical value, fixed by the capability declaration
   `rowVersion: int token = 1` (`src/macros/prelude.ts`), mirrored to
   `row_version INTEGER NOT NULL DEFAULT 1`.
-- **Trigger.** A `versioned` aggregate created via `POST`, then read.
+- **Trigger.** An `optimisticallyConcurrent` aggregate created via `POST`, then read.
 - **Observable.** Every backend now reads back `1`. node stamps `version = 1`
   in its versioned save *and* (since M-T6.63) seeds it in the factory too, so the
   in-memory aggregate no longer reports `0` while the row it wrote says `1`;
@@ -290,7 +290,7 @@ the conforming backends, and the fix that established it.
   (A cautionary case: the differential found the *divergence*, but the oracle
   came from the spec — the `= 1` declaration — not the three-backend majority.)
 - **Conforms.** node, dotnet, java, python, elixir. (dotnet/java/python fixed +
-  runtime round-trip verified — created `versioned` aggregate reads back
+  runtime round-trip verified — created `optimisticallyConcurrent` aggregate reads back
   `version: 1` on a real postgres boot.)
 - **Provenance.** M-T9.11 differential (run 30277275068, PR #2220);
   `src/macros/prelude.ts` `versioned = 1`. Fixed by M-T6.11. Tier:
@@ -320,7 +320,7 @@ the conforming backends, and the fix that established it.
   `Math.Round(x, 4, MidpointRounding.ToEven).ToString("F4")`, Java
   `setScale(4, RoundingMode.HALF_EVEN).toPlainString()`, Python
   `quantize(Decimal("1e-4"), ROUND_HALF_EVEN)`, Elixir
-  `Decimal.round(d, 4, :half_even)` (the `__money_round/1` wire helper). This subsumes the `seqTag` derived-money
+  `Decimal.round(d, 4, :half_even)` (the `round_money/1` wire helper). This subsumes the `seqTag` derived-money
   candidate: a money value carries scale 4 in every wire context.
 - **Conforms.** node, dotnet, java, python, elixir. (node/python/java/dotnet
   runtime round-trip verified byte-identical on a real postgres boot — stored
@@ -373,10 +373,10 @@ the conforming backends, and the fix that established it.
   enforces the envelope unconditionally. Tier: **behavioral**.
 
 ### RS-14 · `rowVersion` increments on every persisted mutation, document shapes included
-- **Guarantee.** A `versioned` aggregate reads back `rowVersion: 2` after one
+- **Guarantee.** An `optimisticallyConcurrent` aggregate reads back `rowVersion: 2` after one
   post-create mutation — `1` at create (RS-11), `+1` per persisted mutation —
   **regardless of `shape:`**.
-- **Trigger.** A `versioned` aggregate with `shape: document` (jsonb-stored):
+- **Trigger.** An `optimisticallyConcurrent` aggregate with `shape: document` (jsonb-stored):
   create, invoke an operation, read back.
 - **Observable.** Every backend now reads back `2`. Historically each of three
   dropped the bump on a **different** shape — document `Cart` / embedded
@@ -394,7 +394,7 @@ the conforming backends, and the fix that established it.
   document upsert writes the incremented counter back into the blob:
   `jsonb_set(excluded.data, '{version}', to_jsonb(<t>.version + 1))`. *elixir* —
   the relational/embedded operation persist path bumps `version` the way the
-  document path already did. (Each is guarded on the `versioned` capability; the
+  document path already did. (Each is guarded on the `optimisticallyConcurrent` capability; the
   relational .NET/Java paths needed nothing, since there the bumped column IS
   the wire value.)
 - **A fourth shape, found later: INHERITED aggregates on java.** The rule is
@@ -622,7 +622,7 @@ the conforming backends, and the fix that established it.
   **and of whether any column value actually differs**. A command that ran and
   was persisted bumps the counter; that is what "optimistic concurrency token"
   means here.
-- **Trigger.** A `versioned` aggregate whose mutation touches only a **child**
+- **Trigger.** An `optimisticallyConcurrent` aggregate whose mutation touches only a **child**
   (a single `contains`), whose create also writes a **value-object collection**,
   or whose command re-assigns a value the row already holds.
 - **Observable — java diverged in every direction, from one cause.**
@@ -654,9 +654,9 @@ the conforming backends, and the fix that established it.
   int bumpVersion(@Param("id") OrderId id, @Param("expected") int expected);
   ```
   ```java
-  var __expectedVersion = aggregate.version();
-  if (jpa.bumpVersion(aggregate.id(), __expectedVersion) == 1) {
-      aggregate._applyVersion(__expectedVersion + 1);   // reflect it onto the live instance
+  var expectedVersion = aggregate.version();
+  if (jpa.bumpVersion(aggregate.id(), expectedVersion) == 1) {
+      aggregate.applyVersion(expectedVersion + 1);   // reflect it onto the live instance
   } else if (jpa.existsById(aggregate.id())) {
       throw new ObjectOptimisticLockingFailureException(Order.class, aggregate.id().value());
   }
@@ -778,12 +778,12 @@ the conforming backends, and the fix that established it.
 - **Why it hid.** Nothing in the vanilla emitter ever *chose* a string. Jason's
   `Decimal` encoder emits a JSON string, so every `%Decimal{}` that reached the
   serializer un-transformed shipped quoted. That is exactly right for money
-  (RS-12 wants the string, and `__money_round/1` leaves the value a `Decimal`)
+  (RS-12 wants the string, and `round_money/1` leaves the value a `Decimal`)
   and exactly wrong for a plain decimal. **The same accident produced the correct
   answer for one type and the wrong one for the other** — which is why reading
   the emitter, where both types look equally untouched, would never have found
   it. It was root-caused by running `Jason.encode!/1` against the real library.
-- **The fix.** A `__decimal_num/1` helper (`Decimal.to_float/1`) applied to
+- **The fix.** A `decimal_to_number/1` helper (`Decimal.to_float/1`) applied to
   plain-decimal wire entries — property, *derived*, and `decimal[]` element
   alike. `to_float` reproduces the **oracle** exactly rather than merely
   narrowing the gap: node's value is a float64 to begin with.
@@ -816,7 +816,7 @@ the conforming backends, and the fix that established it.
   ([F9](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/numeric-types-audit-2026-08-23.md), register #2644) → M-T6.46.
   Extended 2026-10-11 to the elixir **query-time projection** select (a joined
   `decimal` shipped `"2.5"`; wave C3 3d's D19), which now rides the same shared
-  `__decimal_num/1` — `corpus/datetime-wire`'s `venueFee`.
+  `decimal_to_number/1` — `corpus/datetime-wire`'s `venueFee`.
   Tier: **behavioral** (the java half is pinned statically by
   `test/generator/java/java-decimal-wire.test.ts`, since the behavioral gate is
   blind to it).
@@ -1348,7 +1348,11 @@ the conforming backends, and the fix that established it.
   the field that failed, however deeply nested — `/lines/0/qty`, `/sku/code` —
   never just the top-level container it sits under, and never an empty array. It
   is what lets a frontend ACL (`applyServerErrors`) bind the denial to the form
-  control that caused it.
+  control that caused it.  A rule names a member only when it reads exactly
+  one, not counting its `when` guard; a rule that reads several (`spent <= budget * 2`) is about none of them,
+  so its pointer is `""`, or the value object itself (`/s`) for a value
+  object's rule, on the wire rung and the domain floor alike.  Node does this;
+  the frozen backends point at the first member at the wire rung.
 - **Trigger.** A violation inside a containment part, a value-object collection
   row, or a value-object field.
 - **The split.** 3-vs-1-vs-1. .NET's `PointerOf` converts `Items[0].Qty` to
@@ -1434,14 +1438,14 @@ the conforming backends, and the fix that established it.
   traded for another, and a worse one (the row disappears from a read that
   never mentioned the join target at all).
 - **Per-backend shape.** .NET: `customerById.TryGetValue(d.CustomerId, out var
-  __j0) ? __j0.Name : default!` — one `out var` PER joined select, all in one
+  joined) ? joined.Name : default!` — one `out var` PER joined select, all in one
   lambda scope (distinct temp names, `CS0128`-safe), the wire coercion sitting
-  INSIDE the guarded arm. Node: `const __j0 = customerById.get(r.customerId as
-  string); … __j0 === undefined ? null : __j0.name` — one binding per row
+  INSIDE the guarded arm. Node: `const customer = customerById.get(r.customerId as
+  string); … customer === undefined ? null : customer.name` — one binding per row
   per join alias, reused across every select reading that alias. Python: a
-  walrus-bound guard inline per select, `(__j0.name if (__j0 :=
+  walrus-bound guard inline per select, `(joined.name if (joined :=
   customer_by_id.get(str(r.customer_id))) is not None else None)`. Elixir: a
-  total `__joined/2` reader, `__joined(Map.get(customer_by_id,
+  total `joined/2` reader, `joined(Map.get(customer_by_id,
   record.customer_id), :name)`, nil-safe by construction. Java (wave-2
   residue): a null-guarded ternary re-evaluating the map `.get(...)` (Java has
   no `out var`/walrus binding inside a record-constructor argument list),
@@ -1724,12 +1728,12 @@ the conforming backends, and the fix that established it.
   truncates at ingress; python `iso()` → `isoformat(timespec="milliseconds")`
   (truncating) or no fraction below one millisecond, and `pyWireToDomain`
   truncates the parsed microseconds; elixir types every declared `datetime`
-  field as `Loom.Datetime` — an Ecto type over `:utc_datetime_usec` on a
+  field as `<App>.Datetime` — an Ecto type over `:utc_datetime_usec` on a
   `timestamptz` column that casts, loads and normalises to microsecond
   precision `{ms * 1000, 3}` (or `{0, 0}` on a whole second), which is exactly
   what `DateTime.to_iso8601/1` — and so Jason — prints as the canonical form;
-  the second-truncation seams (`__truncate_dt/1`, the stamp writers, the
-  projection fold, the grouped key) normalise through `Loom.Datetime.normalize/1`
+  the second-truncation seams (`truncate_datetime/1`, the stamp writers, the
+  projection fold, the grouped key) normalise through `<App>.Datetime.normalize/1`
   instead.
 - **Correction carried from the ruling.** "Three digits on every backend" as
   first proposed contradicts RS-4 (PINNED): a whole-second instant keeps the
@@ -1739,14 +1743,15 @@ the conforming backends, and the fix that established it.
   `datetime` in a provenance lineage and inside a channel (CloudEvents)
   envelope or realtime frame. The lineage half is booted by
   `corpus/provenance-money` on every backend. In the envelope, node
-  spells `time` canonically but still serializes a `datetime` in `data` and in
-  a realtime frame with `JSON.stringify` (`.000Z` on a whole second); python
+  spells `time` and a realtime frame's `datetime` and `money` as a REST read
+  does (`test/behavioral/realtime-tenant.mjs`), but still serializes a `datetime`
+  in the envelope's `data` with `JSON.stringify` (`.000Z` on a whole second); python
   spells all three through `iso()`; .NET spells all three through the same wire
   instant (`CanonicalInstant`); java spells all three through
   `javaInstantWire`; elixir spells the envelope `time` and a `datetime` in
-  `data` through `Loom.Datetime.wire/1`, and its realtime frame is not yet
+  `data` through `<App>.Datetime.wire/1`, and its realtime frame is not yet
   audited (#3394). None of the envelope is goldened. Elixir's audit and provenance `at` is the same millisecond
-  `Loom.Datetime` instant (its column is a `datetime`, so `timestamptz`). A deployed
+  `<App>.Datetime` instant (its column is a `datetime`, so `timestamptz`). A deployed
   elixir database created before this rule keeps its `timestamp(0)` columns until
   an operator alters them — see [`migrations.md`](migrations.md).
 - **Conforms.** node, dotnet, java, python, elixir.
@@ -1846,7 +1851,7 @@ the conforming backends, and the fix that established it.
   `test/generator/empty-command-body.test.ts`.
 
 ### RS-40 · An optimistic-concurrency 409 carries the sentence `"<Aggregate> <id> was modified by another request"`
-- **Guarantee.** When a write to a `versioned` aggregate loses its version check
+- **Guarantee.** When a write to an `optimisticallyConcurrent` aggregate loses its version check
   — a stale `If-Match`, or a guarded save that matched no row — the answer is
   409, `title` `"Conflict"`, and the RFC 9457 `detail` is the sentence
   `"<Aggregate> <id> was modified by another request"`: the aggregate's
@@ -1855,9 +1860,9 @@ the conforming backends, and the fix that established it.
   append lost the `(stream_id, version)` race.
 - **Trigger.** `concurrency-conflict.ddd`: read a note, update it with
   `If-Match` set to the version read, then update again with that same — now
-  stale — version. The e2e call spells it `api.notes.update(n, body, { ifMatch:
-  read.version })`; the third argument sends `If-Match: "<v>"`, and any other
-  shape is refused (`loom.e2e-call-options`) rather than dropped.
+  stale — version. The e2e call spells it `NotesApi.updateNote(id: n.id, …,
+  ifMatch: read.version)`, which sends `If-Match: "<v>"`; on an operation whose
+  route reads no such header it is refused (`loom.e2e-call-argument`).
 - **The ruling (M-T6.91).** Node's sentence is canonical, the same call RS-27
   made for the 404-by-id: it names *what* conflicted. When ruled, node raised
   `ConcurrencyError(aggregate, id)` while .NET (EF and Dapper), java, python and
@@ -1890,7 +1895,7 @@ the conforming backends, and the fix that established it.
   is deleted.
 
 ### RS-41 · A save is checked against the version its handle was loaded at — a `shape: document` row and a `persistedAs: eventLog` stream included
-- **Guarantee.** Every save of a `versioned` aggregate is checked against the
+- **Guarantee.** Every save of an `optimisticallyConcurrent` aggregate is checked against the
   version the saving handle was loaded at, whatever the saving shape. A
   `shape: document` upsert is guarded on that version; an event-sourced
   (`persistedAs: eventLog`) handle remembers the stream version it was folded
@@ -2052,15 +2057,15 @@ the conforming backends, and the fix that established it.
   backend's real renderer) plus **behavioral** (`wire-golden/intrinsics.json`).
 
 ### RS-45 · An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null
-- **Guarantee.** The `actor` an `audited` command records — and its entity
+- **Guarantee.** The `actor` a change-audited aggregate's command records — and its entity
   history (`GET /<aggregates>/{id}/history`) serves — is the request principal
   projected onto the system's declared `user { … }` fields, keyed by the
   declared names: exactly the body `/api/auth/me` answers. No undeclared claim,
-  no server-side principal member (`operatingOrg`), no backend-specific key
+  no server-side principal member (`operatingTenant`), no backend-specific key
   casing. `null` when no principal is bound, which is always the case on a
   deployable with no auth.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
-  `user { id, role, permissions }`, an aggregate-wide `audited` aggregate;
+  `user { id, role, permissions }`, a change-audited aggregate;
   create, the audited `promote`, the crud update, then the history read as
   the dev-stub principal, whose injected claims carry two keys the `user` block
   does not declare (`tenantId`, `orgId`). The auth-less null actor is
@@ -2081,10 +2086,10 @@ the conforming backends, and the fix that established it.
   Tier: **behavioral** — `test/behavioral/wire-golden/field-mask.json`, diffed by
   every wire-gated leg.
 
-### RS-46 · Every named operation of a `versioned` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409
+### RS-46 · Every named operation of an `optimisticallyConcurrent` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409
 - **Guarantee.** Which version a write is checked against is the `checksVersion`
   fact (`src/ir/enrich/version-check.ts`), not each backend's choice. Every
-  named operation of a `versioned` aggregate (the canonical `update`, any other
+  named operation of an `optimisticallyConcurrent` aggregate (the canonical `update`, any other
   command, value-returning or not, any saving shape) reads the client's
   `If-Match`, and falls back to the version it loaded when the header is absent.
   A stale tag answers the RS-40 409 and the row keeps the write that won. Two
@@ -2119,8 +2124,8 @@ the conforming backends, and the fix that established it.
   wire-gated leg.
 
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
-- **Guarantee.** The body of an aggregate's `update` operation that only assigns
-  each parameter to the same-named field (`has crud` writes one) is a
+- **Guarantee.** The body of an aggregate's `update` operation that says
+  `patch(…)` (`has crud` writes one) is a
   [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
@@ -2179,7 +2184,7 @@ the conforming backends, and the fix that established it.
   ```
   ```python
   # python — app/<api>/<segment>.py: absence is `model_fields_set`
-  found.update((body.title if body.title is not None else found.title), (body.note if "note" in body.model_fields_set else found.note), ...)
+  memo.update((body.title if body.title is not None else memo.title), (body.note if "note" in body.model_fields_set else memo.note), ...)
   ```
 
   .NET's `Update<Agg>Request` and java's are classes whose setters record the
@@ -2198,7 +2203,8 @@ the conforming backends, and the fix that established it.
 - **Relation to [RS-26](#rs-26--an-omitted-update-field-is-a-client-error-never-a-silent-default).**
   RS-26's half that still holds is "never a silent default": an absent key is
   not the declared default, not a zero value and not `null`; it is the stored
-  value. Every operation that is not a merge-patch `update` stays a command with
+  value. Every operation that is not a merge-patch `update`, one that merely
+  assigns each parameter to the same-named field included, stays a command with
   positional parameters, and RS-26 applies to it unchanged.
 - **The split when ruled.** All five backends read the body as a full
   replacement: an `update` omitting `note` cleared it, and one omitting a

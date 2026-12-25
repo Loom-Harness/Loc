@@ -1,0 +1,178 @@
+// A create that answers the original record on a retry: each branch of a
+// terminal `if let … else`, and each arm of a terminal `match`, returns a
+// value of the plain declared type, and may read the lets of its own branch.
+system IdempotentCreate {
+  subdomain Shop {
+    context Sales has handlers {
+      command PlaceOrder { key: string  customer: string }
+      command OpenOrder { key: string  customer: string }
+      command ClaimOrder { key: string  customer: string }
+      command NoteOrder { key: string  note: string }
+      command SettleOrder { key: string  customer: string }
+      error Taken { by: string }
+      payload Claimed { order: Order id  customer: string }
+      payload Kept { customer: string }
+      payload Fresh { customer: string  length: int }
+      domainService Desk {
+        operation grade(customer: string): Kept or Fresh {
+          return match {
+            customer == "Ann" => Kept { customer: customer },
+            else => Fresh { customer: customer, length: customer.length }
+          }
+        }
+      }
+      aggregate Order is optimisticallyConcurrent {
+        key: string
+        customer: string
+        note: string?
+        unique (key)
+        create(key: string, customer: string) { key := key  customer := customer }
+        operation annotate(text: string) { note := text }
+      }
+      commandHandler Place(cmd: PlaceOrder): Order id {
+        if let existing = Order.findBy(key: cmd.key) {
+          return existing.id
+        } else {
+          let placed = Order.create(key: cmd.key, customer: cmd.customer)
+          return placed.id
+        }
+      }
+      commandHandler Open(cmd: OpenOrder): string {
+        let existing = Order.findBy(key: cmd.key)
+        match existing {
+          Order o => { return o.customer }
+          else => {
+            let opened = Order.create(key: cmd.key, customer: cmd.customer)
+            return opened.customer
+          }
+        }
+      }
+      // An expected-failure result: the arm's own let is read by its answer.
+      commandHandler Claim(cmd: ClaimOrder): Claimed or Taken {
+        if let existing = Order.findBy(key: cmd.key) {
+          let holder = existing.customer
+          fail Taken { by: holder }
+        } else {
+          let placed = Order.create(key: cmd.key, customer: cmd.customer)
+          return Claimed { order: placed.id, customer: placed.customer }
+        }
+      }
+      // A branch may answer a nested `match`, or a value that already is a union,
+      // over its own lets: each leaf answers its own variant.
+      commandHandler Settle(cmd: SettleOrder): Kept or Fresh or Taken {
+        if let existing = Order.findBy(key: cmd.key) {
+          let holder = existing.customer
+          return match {
+            holder == cmd.customer => Kept { customer: holder },
+            else => match {
+              holder == "Ann" => Fresh { customer: holder, length: 0 },
+              else => Kept { customer: cmd.customer }
+            }
+          }
+        } else {
+          let placed = Order.create(key: cmd.key, customer: cmd.customer)
+          let graded = Desk.grade(placed.customer)
+          return graded
+        }
+      }
+      // The same from the arms of a `match`.
+      queryHandler Standing(key: string): Kept or Fresh or Taken {
+        let found = Order.findBy(key: key)
+        match found {
+          Order o => {
+            let graded = Desk.grade(o.customer)
+            return match graded {
+              Kept k => Kept { customer: k.customer + "!" },
+              else => graded
+            }
+          }
+          else => { return Fresh { customer: "none", length: 0 } }
+        }
+      }
+      // An `else` that ends the body leaves one answer.
+      commandHandler Annotate(cmd: NoteOrder): Order {
+        if let order = Order.findBy(key: cmd.key) {
+          order.annotate(cmd.note)
+          return order
+        } else {
+          notFound
+        }
+      }
+      workflow Intake {
+        create(key: string, customer: string): string {
+          if let existing = Order.findBy(key: key) {
+            return existing.customer
+          } else {
+            let taken = send OpenOrder { key: key, customer: customer }
+            return taken
+          }
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/place" send Sales.PlaceOrder
+    route POST "/open" send Sales.OpenOrder
+    route POST "/claim" send Sales.ClaimOrder
+    route POST "/settle" send Sales.SettleOrder
+    route GET "/standing/{key}" -> Sales.Standing
+    route POST "/annotate" send Sales.NoteOrder
+    httpStatus Taken -> 409
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a retried create answers the record the first one saved" against d {
+    let first = ShopApi.place(key: "p", customer: "Ann")
+    let again = ShopApi.place(key: "p", customer: "Bob")
+    expect(ShopApi.getOrderById(id: again.id).customer).toBe("Ann")
+    expect(ShopApi.getOrderById(id: first.id).customer).toBe("Ann")
+    expect(ShopApi.listOrders().items.length).toBe(1)
+
+    expect(ShopApi.open(key: "o", customer: "Ann")).toBe("Ann")
+    expect(ShopApi.open(key: "o", customer: "Bob")).toBe("Ann")
+    expect(ShopApi.listOrders().items.length).toBe(2)
+
+    expect(ShopApi.claim(key: "c", customer: "Ann").customer).toBe("Ann")
+    expect(ShopApi.claim(key: "c", customer: "Bob")).toThrow(409)
+    expect(ShopApi.annotate(key: "c", note: "seen").note).toBe("seen")
+    expect(ShopApi.annotate(key: "zz", note: "seen")).toThrow(404)
+    expect(ShopApi.listOrders().items.length).toBe(3)
+
+    expect(ShopApi.startIntake(key: "i", customer: "Ann")).toBe("Ann")
+    expect(ShopApi.startIntake(key: "i", customer: "Bob")).toBe("Ann")
+    expect(ShopApi.listOrders().items.length).toBe(4)
+
+    let settled = ShopApi.settle(key: "s", customer: "Ann")
+    expect(settled.type).toBe("Kept")
+    expect(settled.customer).toBe("Ann")
+    expect(ShopApi.settle(key: "s", customer: "Ann").type).toBe("Kept")
+    let moved = ShopApi.settle(key: "s", customer: "Bob")
+    expect(moved.type).toBe("Fresh")
+    expect(moved.length).toBe(0)
+    let graded = ShopApi.settle(key: "t", customer: "Bob")
+    expect(graded.type).toBe("Fresh")
+    expect(graded.length).toBe(3)
+    expect(ShopApi.settle(key: "t", customer: "Cy").customer).toBe("Cy")
+    expect(ShopApi.standing(key: "s").customer).toBe("Ann!")
+    expect(ShopApi.standing(key: "t").length).toBe(3)
+    expect(ShopApi.standing(key: "zz").customer).toBe("none")
+    expect(ShopApi.listOrders().items.length).toBe(6)
+
+    // The aggregate's own generated routes.
+    let order = ShopApi.createOrder(key: "g", customer: "Cy")
+    ShopApi.annotateOrder(id: order.id, text: "x")
+    expect(ShopApi.getOrderById(id: order.id).note).toBe("x")
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

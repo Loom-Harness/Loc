@@ -1,0 +1,51 @@
+{
+  "title": "`create(e: X)` and `on(e: X)` on one state-based workflow: the first event starts the instance, every later one continues it",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "the second event continues the instance the first one started": "expected 1 to be 2"
+        },
+        "reason": "frozen target: a create and an on for one event are two listeners"
+      },
+      "dapper": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "the second event continues the instance the first one started": "expected 1 to be 2"
+        },
+        "reason": "frozen target: a create and an on for one event are two listeners"
+      },
+      "java": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "the second event continues the instance the first one started": "expected 1 to be 2"
+        },
+        "reason": "frozen target: a create and an on for one event are two listeners"
+      },
+      "python": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "the second event continues the instance the first one started": "expected 1 to be 2"
+        },
+        "reason": "frozen target: a create and an on for one event are two listeners"
+      },
+      "elixir": {
+        "issue": "#8231",
+        "expect": "fail",
+        "tests": {
+          "the second event continues the instance the first one started": "expected 1 to be 2"
+        },
+        "reason": "frozen target: a create and an on for one event are two listeners"
+      }
+    }
+  }
+}

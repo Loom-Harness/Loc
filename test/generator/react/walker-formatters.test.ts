@@ -16,14 +16,15 @@
 //      pluralized + snake-cased aggregate name.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const buildAndGenerate = generateSystemFiles;
 
 function pageWithBody(body: string): string {
-  return `
+  return bindUiApis(`
     system S {
-      subdomain M { context C { } }
+      subdomain M { context C has handlers { } }
       ui WebApp {
         page P {
           route: "/p"
@@ -32,7 +33,8 @@ function pageWithBody(body: string): string {
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+      api MApi has routes(of: M)
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
       deployable web {
         platform: web
@@ -42,7 +44,7 @@ function pageWithBody(body: string): string {
         port: 3001
       }
     }
-  `;
+  `);
 }
 
 async function emit(body: string): Promise<string> {
@@ -100,8 +102,8 @@ describe("formatter primitives", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer { name: string }
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {
@@ -112,7 +114,8 @@ describe("formatter primitives", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web {
           platform: web
@@ -125,7 +128,7 @@ describe("formatter primitives", () => {
     
 language Domain { term Customer { plural: Customers } }
 `);
-    const tsx = files.get("web/src/pages/customer_link.tsx")!;
+    const tsx = files.get("web/src/pages/customer-link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink to=\{`\/customers\/\$\{ customerId \}`\}[^>]*>/);
     expect(tsx).toMatch(/<IdValue id=\{ customerId \} \/>/);
@@ -144,7 +147,7 @@ language Domain { term Customer { plural: Customers } }
       system S {
         subdomain Core {
           context Shop has handlers {
-            aggregate Invoice has crud {
+            aggregate Invoice is optimisticallyConcurrent, has crud {
               label: string
               total: money
               derived display: string = label
@@ -153,12 +156,11 @@ language Domain { term Customer { plural: Customers } }
         }
         api ShopApi has routes(of: Core)
         ui WebApp has scaffold(aggregates: [Invoice], api: [ShopApi]) {
-          api Shop: ShopApi
         }
         storage loomDb { type: postgres }
         resource shopState { for: Shop, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { Shop: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp { ShopApi: api }, port: 3001 }
       }
     
 language Domain { term Invoice { plural: Invoices } }
@@ -171,8 +173,8 @@ language Domain { term Invoice { plural: Invoices } }
     expect(list).toMatch(/<MoneyValue value=\{ row\.total \}/);
     expect(list).not.toMatch(/<Text>\{row\.total\}<\/Text>/);
     // Detail row too.
-    expect(detail).toMatch(/<MoneyValue value=\{ invoiceById\.data\.total \}/);
-    expect(detail).not.toMatch(/<Text>\{invoiceById\.data\.total\}<\/Text>/);
+    expect(detail).toMatch(/<MoneyValue value=\{ invoice\.data\.total \}/);
+    expect(detail).not.toMatch(/<Text>\{invoice\.data\.total\}<\/Text>/);
     // The MoneyValue helper is imported.
     expect(list).toMatch(/import \{[^}]*\bMoneyValue\b[^}]*\} from "\.\.\/\.\.\/lib\/format"/);
   });
@@ -181,8 +183,8 @@ language Domain { term Invoice { plural: Invoices } }
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
-          context C {
-            aggregate Customer { name: string }
+          context C has handlers {
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {
@@ -193,7 +195,8 @@ language Domain { term Invoice { plural: Invoices } }
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        api MApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
         deployable web {
           platform: web
@@ -206,7 +209,7 @@ language Domain { term Invoice { plural: Invoices } }
     
 language Domain { term Customer { plural: Customers } }
 `);
-    const tsx = files.get("web/src/pages/customer_link.tsx")!;
+    const tsx = files.get("web/src/pages/customer-link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink [^>]*\bdata-testid="customer-link"/);
   });

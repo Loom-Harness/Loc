@@ -1,0 +1,179 @@
+{
+  "leaks": [],
+  "declared": [
+    {
+      "app": "exists-read-gate/d",
+      "finding": "existence read Booking GET /api/occupied",
+      "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
+    },
+    {
+      "app": "find-bypass/d",
+      "finding": "tenancy read Order GET /api/orders/any_tenant",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "find-bypass/d",
+      "finding": "tenancy read Order GET /api/orders/unfiltered",
+      "why": "the handler reads `ignoring *`"
+    },
+    {
+      "app": "registry-rung/d",
+      "finding": "tenancy read Customer GET /api/customers/every_org",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "tenant-links-sharing/d",
+      "finding": "tenancy write Partner POST /api/partners/link",
+      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    },
+    {
+      "app": "tenant-links-sharing/d",
+      "finding": "tenancy write Partner POST /api/partners/unlink",
+      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    },
+    {
+      "app": "inheritance-read-restrictions/d",
+      "finding": "tenancy read Car GET /api/cars/by_plate_any_tenant",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Flat GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Shop GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "reference write Refund.order POST /api/refunds",
+      "why": "`Refund.order` is `unchecked`: a refund may name an order its writer cannot read"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Memo GET /api/memos/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/memos/anywhere",
+      "why": "the memo's creator id, who also created the order; the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/unfiltered",
+      "why": "the handler reads `ignoring *`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/foundings",
+      "why": "the founding row names the owner the create request gave; the founder's invite stores the same words as their email"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/foundings/{id}",
+      "why": "the founding row names the owner the create request gave; the founder's invite stores the same words as their email"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/invite_logs",
+      "why": "the model's listener copies the invited email into its own log row, which has no mask"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/invite_logs/{id}",
+      "why": "the model's listener copies the invited email into its own log row, which has no mask"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/members",
+      "why": "the sweep founds a tenant with a caller's id as the owner, so the invite's email equals that member's `user`; `email` itself is null in the answer"
+    }
+  ],
+  "refused": [
+    {
+      "model": "effect-key-sends",
+      "code": "loom.datasource-several-databases-unsupported"
+    },
+    {
+      "model": "provenance-inputs",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-gated-operation"
+    },
+    {
+      "model": "masked-exits",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-changes-aggregate"
+    },
+    {
+      "model": "payload-copy",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "masked-copy",
+      "code": "loom.mask-flow"
+    },
+    {
+      "model": "two-tenancies",
+      "code": "loom.exists-cross-context",
+      "issue": "#7652"
+    }
+  ],
+  "unlisted": [
+    {
+      "route": "GET /api/auth/me",
+      "why": "the session probe is sign-in infrastructure outside the document"
+    },
+    {
+      "route": "GET /api/realtime/events",
+      "why": "the browser event stream is runtime infrastructure outside the document"
+    },
+    {
+      "route": "POST /api/files",
+      "why": "the file upload is not in the served document (#6280)"
+    },
+    {
+      "route": "GET /api/files/{key}",
+      "why": "the file download is not in the served document (#6280)"
+    }
+  ],
+  "gaps": [
+    {
+      "what": "a comparison or a sum of masked values",
+      "why": "the answer holds none of the values it was computed from, so it carries no marker; only following the value at compile time can refuse it (#7879)"
+    },
+    {
+      "what": "a masked or foreign bool or enum",
+      "why": "its few values also occur by chance, so finding one proves nothing"
+    },
+    {
+      "what": "a count that includes another tenant's rows",
+      "why": "a count holds no value of a row"
+    },
+    {
+      "what": "an uploaded file that no row names",
+      "why": "nothing in the model says whose it is, so no caller is wrong to read it"
+    },
+    {
+      "what": "the frozen backends",
+      "why": "only a node app is booted"
+    },
+    {
+      "what": "a model MikroORM refuses",
+      "why": "no app is generated for it; the default sweep covers it"
+    }
+  ]
+}

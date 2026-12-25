@@ -1,0 +1,3 @@
+merge-patch-update.ddd d/desk-api/memo.routes.ts repository desk/memo.repository
+merge-patch-update.ddd d/desk-api/routes.ts host-schema host/schema
+merge-patch-update.ddd d/desk-api/routes.ts repository desk/memo.repository

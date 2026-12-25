@@ -1,0 +1,5 @@
+vo-id-reference.ddd d/docking-api/dock.routes.ts repository docking/dock.repository
+vo-id-reference.ddd d/docking-api/routes.ts host-schema host/schema
+vo-id-reference.ddd d/docking-api/routes.ts repository docking/dock.repository
+vo-id-reference.ddd d/docking-api/routes.ts repository docking/ship.repository
+vo-id-reference.ddd d/docking-api/ship.routes.ts repository docking/ship.repository

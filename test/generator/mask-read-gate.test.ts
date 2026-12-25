@@ -40,7 +40,7 @@ const SITES: Record<string, { handler: RegExp; workflow: RegExp }> = {
   node: { handler: /\/a\/routes\.ts$/, workflow: /host\/workflows\.ts$/ },
   dotnet: { handler: /GetDriverBySsnHandler\.cs$/, workflow: /CheckSsnHandler\.cs$/ },
   java: { handler: /GetDriverBySsnHandler\.java$/, workflow: /CWorkflows\.java$/ },
-  python: { handler: /get_driver_by_ssn\.py$/, workflow: /workflows_routes\.py$/ },
+  python: { handler: /get_driver_by_ssn\.py$/, workflow: /workflow_routes\.py$/ },
   elixir: { handler: /handlers\/get_driver_by_ssn\.ex$/, workflow: /workflows\/check_ssn\.ex$/ },
 };
 

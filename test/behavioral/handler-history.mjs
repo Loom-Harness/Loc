@@ -4,10 +4,12 @@
 //   loop       each turn's row and lineage are written after that turn's save
 //   branch     a write in a branch leaves a row when the branch ran, none else
 //   queued     a write repeated on a row saved once, after the loop, leaves one
-//              row per turn, each holding that turn's own change
+//              entry: the trail records the save, not the calls
 //   early      a parent saved ahead of a loop and again at the end has one
 //              `create` row
 //   refused    a call answering its error arm saves nothing and leaves no row
+//   answered   an operation that returns a value does so from its own route,
+//              after its row and lineage are written
 //   rollback   a save the database refuses leaves no row, of its turn or earlier
 //
 // Not a corpus `test e2e`: the order of the statements, the stored lineage and a
@@ -47,7 +49,7 @@ export async function run() {
     const wrote = [];
     const handle = drizzle(db, { schema, logger: { logQuery(text) {
       const table = /^(?:insert into|update) (?:"\\w+"\\.)?"(\\w+)"/.exec(text)?.[1];
-      const kind = { orders: "save", audit_records: "audit", provenance_records: "lineage" }[table];
+      const kind = { orders: "save", audit_entries: "audit", provenance_records: "lineage" }[table];
       if (kind) wrote.push(kind);
     } } });
     const app = createApp(handle);
@@ -64,12 +66,12 @@ export async function run() {
     const open = async (reference) =>
       (await send("/orders", { reference, quantity: 0, total: 0 })).body.id;
     const trail = async (id) =>
-      (await db.query("select action, before, after from ordering.audit_records where target_id = $1 order by at, (after->>'quantity')::int", [id]))
-        .rows.filter((r) => r.action !== "create");
+      (await db.query("select action, before, after from ordering.audit_entries where target_id = $1 order by at", [id]))
+        .rows.filter((r) => r.before !== null);
     const lineage = async () =>
       (await db.query("select count(*)::int as n from ordering.provenance_records")).rows[0].n;
     const ofRef = async (ref) =>
-      (await db.query("select a.action, o.id from ordering.audit_records a join ordering.orders o on o.id::text = a.target_id where o.reference = $1", [ref])).rows;
+      (await db.query("select a.action, a.before is null as created, o.id from ordering.audit_entries a join ordering.orders o on o.id::text = a.target_id where o.reference = $1", [ref])).rows;
 
     // loop
     const a1 = await open("A");
@@ -96,16 +98,16 @@ export async function run() {
     const c = await open("C");
     const many = await send("/charge-repeatedly", { id: c, ref: "A" });
     const ct = await trail(c);
-    check("queued: two turns on a row saved after the loop write two rows, after that save",
-      many.status < 300 && wrote.join() === "save,audit,audit,lineage,lineage", { many, wrote: [...wrote] });
-    check("queued: each row holds its own turn's change",
-      ct.map((r) => r.before.quantity + ">" + r.after.quantity).join() === "0>1,1>2", ct);
+    check("queued: two turns on a row saved once, after the loop, write one entry, after that save",
+      many.status < 300 && wrote.join() === "save,audit,lineage,lineage", { many, wrote: [...wrote] });
+    check("queued: the entry holds the change of the save",
+      ct.map((r) => r.before.quantity + ">" + r.after.quantity).join() === "0>2", ct);
 
     // early
     const batch = await send("/open-batch", { ref: "A", batch: "D" });
-    const actions = (await ofRef("D")).map((r) => r.action).sort();
-    check("early: a parent and two children leave one create row each, and the parent's charge one",
-      batch.status < 300 && actions.join() === "charge,create,create,create", { batch, actions });
+    const entries = await ofRef("D");
+    check("early: a parent and two children leave one create entry each, and the parent's second save one",
+      batch.status < 300 && entries.filter((r) => r.created).length === 3 && entries.length === 4, { batch, entries });
 
     // refused
     const e = await open("E");
@@ -115,6 +117,12 @@ export async function run() {
     const taken = await send("/try-charge", { id: e, by: 5 });
     check("refused: the success arm writes its row after its save",
       taken.status < 300 && wrote.join() === "save,audit,lineage" && (await trail(e)).length === 1, { taken, wrote: [...wrote] });
+
+    // answered
+    const answer = await send("/orders/" + e + "/try_charge", { n: 7 });
+    check("answered: an operation's own route answers its result, its row and lineage written after the save",
+      answer.status === 200 && JSON.stringify(answer.body).includes("7") && wrote.join() === "save,audit,lineage" &&
+        (await trail(e)).length === 2, { answer, wrote: [...wrote] });
 
     // rollback
     const f1 = await open("F");

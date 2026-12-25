@@ -1,0 +1,37 @@
+system S {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { tenant: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core) { route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { tenant: query "tenant" } reply { url: header "Location" } }
+  
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web { page Home { route: "/" body: Stack { OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs } } } }
+  deployable d {
+    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable w { platform: web, design: shadcn, targets: d, ui: Web { PeopleApi: d }, port: 3001, auth: ui }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}

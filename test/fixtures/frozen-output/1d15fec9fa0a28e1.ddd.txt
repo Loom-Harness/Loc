@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       criterion Pending(d: bool) of Order = this.open == d
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         open: bool
         operation confirm() { open := false }
         operation close() { open := false }
@@ -11,7 +11,7 @@ system Shop {
       workflow serviceInIfLet {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
-            send ConfirmOrderCommand { id: o.id }
+            send ConfirmOrder { id: o.id }
           }
         }
       }
@@ -19,15 +19,15 @@ system Shop {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
             precondition d
-            send CloseOrderCommand { id: o.id }
-            send ConfirmOrderCommand { id: o.id }
+            send CloseOrder { id: o.id }
+            send ConfirmOrder { id: o.id }
           }
         }
       }
       workflow confirmById transactional {
         create(orderId: Order id) {
           if let o = Order.find(orderId) {
-            send ConfirmOrderCommand { id: o.id }
+            send ConfirmOrder { id: o.id }
           } else {
             notFound
           }
@@ -47,7 +47,7 @@ system Shop {
         create(orderId: Order id, d: bool) {
           if let o = Order.find(Pending(d)) {
             seen := 1
-            send ConfirmOrderCommand { id: o.id }
+            send ConfirmOrder { id: o.id }
           }
         }
       }

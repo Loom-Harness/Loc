@@ -35,7 +35,7 @@ import { chainFolder } from "../generator/_persistence/chain-folders.js";
 import { renderPgStep, splitPgStatements } from "../generator/sql-pg.js";
 import { migrationTag } from "../generator/typescript/emit/migrations.js";
 import { chainHistories } from "../ir/plan/migration-chains.js";
-import type { EnrichedSystemIR, SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, EnrichedSystemIR, SystemIR } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { splitTransactionalSteps } from "../ir/util/migration-steps.js";
 import { descriptorFor } from "../platform/metadata.js";
@@ -70,7 +70,7 @@ export const SKELETON_FILES = {
 const SKELETON_MODEL_DIR = "model";
 
 /** The backend deployables of `sys`: the ones a skeleton is built for. */
-export function skeletonDeployables(sys: SystemIR): string[] {
+export function skeletonDeployables(sys: DeclaredSystemIR): string[] {
   return sys.deployables.filter((d) => !descriptorFor(d.platform).isFrontend).map((d) => d.name);
 }
 
@@ -79,7 +79,7 @@ export class SkeletonTargetError extends Error {}
 
 /** The deployable a skeleton is built for: `requested`, or the only backend
  *  deployable.  Throws a `SkeletonTargetError` naming the choices otherwise. */
-export function skeletonTarget(sys: SystemIR, requested?: string): string {
+export function skeletonTarget(sys: DeclaredSystemIR, requested?: string): string {
   const backends = skeletonDeployables(sys);
   if (backends.length === 0) {
     throw new SkeletonTargetError(`system ${sys.name} declares no backend deployable`);
@@ -118,7 +118,7 @@ export interface SkeletonInput {
 export type SkeletonForm = "a" | "c";
 
 /** Why form C cannot be built for `deployable`, or undefined when it can. */
-export function skeletonFormRefusal(sys: SystemIR, deployable: string): string | undefined {
+export function skeletonFormRefusal(sys: DeclaredSystemIR, deployable: string): string | undefined {
   const d = sys.deployables.find((x) => x.name === deployable);
   if (!d) return `no deployable named ${deployable}`;
   if (platformFor(d.platform).skeletonShell) return undefined;

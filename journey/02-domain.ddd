@@ -16,7 +16,7 @@ system Todo {
       event TaskCompleted { task: Task id, at: datetime }
       event TaskReopened  { task: Task id, at: datetime }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         status: Status immutable   // moved only by the guarded transitions below
         priority: Priority
@@ -95,7 +95,7 @@ system Todo {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { CoreApi: api },
     port: 3001,
     design: mantine
   }

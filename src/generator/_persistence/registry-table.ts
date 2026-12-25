@@ -1,9 +1,9 @@
 // The tenancy registry's table — where each backend's switch gate reads the
-// registry row a requested org names.
+// registry row a requested tenant names.
 
 import { aggregateTableName } from "../../ir/enrich/storage-names.js";
 import type { BoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
-import { registryContextName } from "../../ir/util/org-context.js";
+import { registryContextName } from "../../ir/util/current-tenant.js";
 import { resolveContextSchema } from "../../ir/util/resolve-datasource.js";
 
 /** The quoted, schema-qualified table the registry's rows live in, or

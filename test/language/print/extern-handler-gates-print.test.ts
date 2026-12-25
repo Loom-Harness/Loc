@@ -14,8 +14,8 @@ import { parseString } from "../../_helpers/index.js";
 
 const SRC = `system S {
   subdomain M {
-    context C {
-      aggregate Order { code: string }
+    context C has handlers {
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler Place(code: string): Order id requires code != "" extern;
       queryHandler Quote(code: string): string requires true extern;
       commandHandler Plain(code: string): Order id extern;

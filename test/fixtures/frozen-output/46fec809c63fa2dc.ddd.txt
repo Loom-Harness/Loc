@@ -15,7 +15,7 @@ system ServerDefaultsScaffolded {
 
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
         openedAt: datetime = now()
         owner: string = currentUser.role
@@ -23,21 +23,6 @@ system ServerDefaultsScaffolded {
         create(title: string, openedAt: datetime, owner: string) { }
       }
     }
-  }
-
-  test e2e "a scaffolded create fills its server-sourced defaults per request" against d {
-    // Both defaulted fields omitted: the door fills them.
-    let t = api.tickets.create({ title: "T-1" })
-    expect(api.tickets.getById(t).title).toBe("T-1")
-    expect(api.tickets.getById(t).owner).toBe("agent")
-    expect(api.tickets.getById(t).openedAt).not.toBeNull()
-
-    // A sent value wins over the default.
-    let sent = api.tickets.create({ title: "T-2", owner: "triage" })
-    expect(api.tickets.getById(sent).owner).toBe("triage")
-    expect(api.tickets.getById(sent).openedAt).not.toBeNull()
-
-    expect(api.tickets.all().total).toBe(2)
   }
 
   api DeskApi has routes(of: Desk)

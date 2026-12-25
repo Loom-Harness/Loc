@@ -38,8 +38,11 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "../util/api-scope.js";
+import { namedTypes } from "../util/named-types.js";
 import { declaringContext } from "./gathered-read.js";
 import { isPublishedDecl, type PublishableDeclIR } from "./published-part.js";
+
+export { namedTypes };
 
 /** The units no single context owns. */
 /** A value object or enum the kernel declares rather than a context: a
@@ -49,7 +52,9 @@ export function isKernelDecl(d: { readonly name: string; readonly systemLevel: b
   return d.systemLevel || isBuiltinShared(d.name);
 }
 
-export type SharedUnit = "host" | "platform" | "kernel";
+/** The folders of a generated project that hold what no context owns. */
+export const SHARED_UNITS = ["host", "platform", "kernel"] as const;
+export type SharedUnit = (typeof SHARED_UNITS)[number];
 
 /** Where a piece of code lives: a shared unit, or one hosted context.  Inside
  *  a context the folder a role lands in is the target's own idiom; what every
@@ -356,37 +361,6 @@ export function codeLayout(input: CodeLayoutInput): CodeLayout {
           };
     },
   };
-}
-
-/** The named types `t` mentions: `X id` names X; a value object, enum or
- *  record names itself. */
-export function namedTypes(t: TypeIR): string[] {
-  switch (t.kind) {
-    case "id":
-      return [t.targetName];
-    case "enum":
-    case "valueobject":
-    case "entity":
-      return [t.name];
-    case "array":
-      return namedTypes(t.element);
-    case "optional":
-      return namedTypes(t.inner);
-    case "genericInstance":
-      return namedTypes(t.arg);
-    case "union":
-      return t.variants.flatMap(namedTypes);
-    case "action":
-      return t.arg ? namedTypes(t.arg) : [];
-    case "primitive":
-    case "none":
-    case "slot":
-      return [];
-    default: {
-      const never: never = t;
-      return never;
-    }
-  }
 }
 
 /** Tarjan's strongly connected components over `nodes`, each component in

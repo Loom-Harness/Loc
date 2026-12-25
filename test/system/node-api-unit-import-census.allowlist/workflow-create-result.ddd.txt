@@ -1,0 +1,5 @@
+workflow-create-result.ddd d/bank-api/account.routes.ts repository banking/account.repository
+workflow-create-result.ddd d/bank-api/customer.routes.ts repository banking/customer.repository
+workflow-create-result.ddd d/bank-api/routes.ts host-schema host/schema
+workflow-create-result.ddd d/bank-api/routes.ts repository banking/account.repository
+workflow-create-result.ddd d/bank-api/routes.ts repository banking/customer.repository

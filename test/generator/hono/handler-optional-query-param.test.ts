@@ -11,7 +11,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string  qty: int  cap: decimal }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  cap: decimal }
     criterion CapAbove(min: decimal?) of Item = this.cap > min
     criterion QtyAbove(n: int?) of Item = this.qty > n
     queryHandler ListCap(min: decimal?): Item[] { let r = Item.all(CapAbove(min))  return r }
@@ -34,18 +34,21 @@ beforeAll(async () => {
 
 describe("node: an optional query param decodes like the required one", () => {
   it.each([
-    ["decimal?", 'min: z.coerce.number({ error: "Expected a number." }).optional()'],
+    [
+      "decimal?",
+      'min: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected a number." })).optional()',
+    ],
     [
       "int?",
-      'n: z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." }).min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" }).optional()',
+      'n: z.preprocess((v) => (v === "" ? Number.NaN : v), z.coerce.number({ error: "Expected an integer." }).int({ error: "Expected an integer." }).min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" })).optional()',
     ],
   ])("%s parses with the inner query schema, absent allowed", (_t, schema) => {
     expect(routes).toContain(`query: z.object({ ${schema} })`);
   });
 
   it("binds the parsed value (or null) and hands it to the criterion read", () => {
-    expect(routes).toContain("const min = (__query.min == null ? null : __query.min);");
-    expect(routes).toContain("await items.runFindAllByCapAbove(min);");
+    expect(routes).toContain("const min = (queryParams.min == null ? null : queryParams.min);");
+    expect(routes).toContain("await items.findCapAbove(min);");
     expect(routes).not.toContain("min: z.string()");
   });
 });

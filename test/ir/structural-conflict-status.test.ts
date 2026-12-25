@@ -20,7 +20,7 @@ const SYS = (apiBody: string) => `
     subdomain Sales {
       context Shop has handlers {
         enum OrderStatus { Draft, Shipped, Cancelled }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           status: OrderStatus
           unique (code)
@@ -120,7 +120,7 @@ describe("structural-conflict status — reserved-name guard (validator)", () =>
         subdomain Sales {
           context Shop has handlers {
             ${contextBody}
-            aggregate Order { code: string }
+            aggregate Order is optimisticallyConcurrent { code: string }
           }
         }
         api SalesApi has routes(of: Sales)

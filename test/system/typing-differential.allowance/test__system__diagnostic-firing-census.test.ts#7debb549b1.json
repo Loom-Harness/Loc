@@ -1,5 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#7debb549b1 :: nobody-knows": {"n": 3, "why": "the `shareable` capability's macro-synthesised share chains (no source text): neither the pass nor lowering knows the macro-built member chain, which lowers to the string placeholder"},
-  "test/system/diagnostic-firing-census.test.ts#7debb549b1 :: unknown{no-rule}": {"n": 1, "why": "the fixture's domain `seed default { … }` row: the pass has no rule for a seed row", "issue": "#6425"},
-  "test/system/diagnostic-firing-census.test.ts#7debb549b1 :: unknown{unresolved-member}": {"n": 2, "why": "the same four macro-synthesised `shareable` chains: the pass cannot resolve a member of a macro-built receiver"}
-}

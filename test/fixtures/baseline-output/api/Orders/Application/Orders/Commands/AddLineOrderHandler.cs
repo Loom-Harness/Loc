@@ -16,26 +16,26 @@ public sealed class AddLineOrderHandler : ICommandHandler<AddLineOrderCommand, U
 {
     private readonly IOrderRepository _orders;
     private readonly ILogger<AddLineOrderHandler> _log;
-    private readonly global::Api.Kernel.IUnitOfWork _uow;
-    public AddLineOrderHandler(IOrderRepository orders, ILogger<AddLineOrderHandler> log, global::Api.Kernel.IUnitOfWork uow)
+    private readonly global::Api.Kernel.IUnitOfWork _unitOfWork;
+    public AddLineOrderHandler(IOrderRepository orders, ILogger<AddLineOrderHandler> log, global::Api.Kernel.IUnitOfWork unitOfWork)
     {
-        _orders = orders; _log = log; _uow = uow;
+        _orders = orders; _log = log; _unitOfWork = unitOfWork;
     }
 
     public async ValueTask<Unit> Handle(AddLineOrderCommand command, CancellationToken cancellationToken)
     {
-        using var __deferral = DomainEventDeferral.Begin();
-        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+        using var deferral = DomainEventDeferral.Begin();
+        await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
-            var o = await _orders.GetByIdAsync(command.Id, cancellationToken)
+            var order = await _orders.GetByIdAsync(command.Id, cancellationToken)
                 ?? throw new AggregateNotFoundException($"Order {command.Id} not found");
-            if (RequestContext.Current?.ExpectedVersion is int __ifMatch && __ifMatch != o.RowVersion)
-                throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Order {o.Id.Value} was modified by another request");
-            _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "addLine", o.Id.Value);
+            if (RequestContext.Current?.ExpectedVersion is int expectedVersion && expectedVersion != order.RowVersion)
+                throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Order {order.Id.Value} was modified by another request");
+            _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "addLine", order.Id.Value);
             global::Api.Platform.Observability.HttpMetrics.RecordDomainOperation("Order", "addLine");
-            o.AddLine(command.ProductId, command.Qty);
-            await _orders.SaveAsync(o, cancellationToken);
+            order.AddLine(command.ProductId, command.Qty);
+            await _orders.SaveAsync(order, cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }
         catch
@@ -43,7 +43,7 @@ public sealed class AddLineOrderHandler : ICommandHandler<AddLineOrderCommand, U
             await tx.RollbackAsync(cancellationToken);
             throw;
         }
-        await __deferral.FlushAsync(cancellationToken);
+        await deferral.FlushAsync(cancellationToken);
         return Unit.Value;
     }
 }

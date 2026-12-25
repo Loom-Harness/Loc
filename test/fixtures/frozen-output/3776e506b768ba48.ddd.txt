@@ -30,14 +30,14 @@ system Desk {
   }
   subdomain Agents {
     context Agents has handlers {
-      aggregate Agent has crud {
+      aggregate Agent is optimisticallyConcurrent, has crud {
         name: string
       }
     }
   }
   subdomain Billing {
     context Billing has handlers {
-      aggregate Payment has crud {
+      aggregate Payment is optimisticallyConcurrent, has crud {
         amount: money
       }
     }

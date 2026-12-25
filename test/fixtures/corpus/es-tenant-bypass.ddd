@@ -9,9 +9,9 @@ system EsTenantBypass {
 
   subdomain Sales {
     tenancy using Organization
-    context Orders has handlers {
-      event Placed is tenantOwned { order: Order id, code: string }
-      aggregate Order persistedAs: eventLog is tenantOwned {
+    context Orders has handlers, multitenancy {
+      event Placed { order: Order id, code: string }
+      aggregate Order persistedAs: eventLog {
         code: string
         create(code: string) { emit Placed { order: id, code: code } }
         apply(e: Placed) { code := e.code }
@@ -35,7 +35,7 @@ system EsTenantBypass {
       }
     }
     context Accounts has handlers {
-      aggregate Organization {
+      aggregate Organization is optimisticallyConcurrent {
         name: string
       }
     }
@@ -62,21 +62,21 @@ system EsTenantBypass {
 
   test e2e "a bypassing retrieval reads every tenant's streams" against d {
     as { id: "alice", tenantId: "acme" }
-    let a = api.orders.create({ code: "DUP" })
+    let a = OrdersApi.createOrder(code: "DUP")
     as { id: "bob", tenantId: "globex" }
-    let b = api.orders.create({ code: "DUP" })
+    let b = OrdersApi.createOrder(code: "DUP")
 
-    expect(api.orders.myOrders("DUP").length).toBe(1)
-    expect(api.orders.allTenantsOrders("DUP").length).toBe(2)
+    expect(OrdersApi.myOrders(c: "DUP").length).toBe(1)
+    expect(OrdersApi.allTenantsOrders(c: "DUP").length).toBe(2)
     as { id: "alice", tenantId: "acme" }
-    expect(api.orders.myOrders("DUP").length).toBe(1)
-    expect(api.orders.allTenantsOrders("DUP").length).toBe(2)
-    expect(api.orders.firstOfAnyTenant("DUP").code).toBe("DUP")
+    expect(OrdersApi.myOrders(c: "DUP").length).toBe(1)
+    expect(OrdersApi.allTenantsOrders(c: "DUP").length).toBe(2)
+    expect(OrdersApi.firstOfAnyTenant(c: "DUP").code).toBe("DUP")
     // A read with no clause still hides another tenant's row.
-    expect(api.orders.getById(b)).toThrow(404)
-    expect(api.orders.all().length).toBe(1)
-    expect(api.orders.orderEvents(a).total).toBe(1)
-    expect(api.orders.orderEvents(b)).toThrow(404)
+    expect(OrdersApi.getOrderById(id: b.id)).toThrow(404)
+    expect(OrdersApi.listOrders().length).toBe(1)
+    expect(OrdersApi.orderEvents(id: a.id).total).toBe(1)
+    expect(OrdersApi.orderEvents(id: b.id)).toThrow(404)
   }
 }
 

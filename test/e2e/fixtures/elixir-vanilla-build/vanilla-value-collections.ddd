@@ -10,7 +10,7 @@
 system Billing {
   subdomain Sales {
     context Invoicing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         total: Money
         lineItems: Money[]

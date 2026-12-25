@@ -43,9 +43,9 @@ domain runs against Postgres in prod, in-memory in tests.
 ```ddd
 subdomain Sales {
   context Orders has handlers {
-    aggregate Customer { name: string, email: string }
+    aggregate Customer is optimisticallyConcurrent { name: string, email: string }
     criterion CustomersByEmail(email: string) of Customer = this.email == email
-    aggregate Order { customerId: Customer id, total: decimal }
+    aggregate Order is optimisticallyConcurrent { customerId: Customer id, total: decimal }
     payload Checkout { customerId: Customer id, items: int[] }
     workflow checkout { create(c: Checkout) { } }
   }
@@ -213,16 +213,14 @@ A derived view of the resolved routing is emitted to
 
 ## UI consumer
 
-`ui X` declares pages, components, and **api parameters** —
-local handles for the api contracts the UI needs.
+`ui X` declares pages and components.  It declares no api: a page names the
+system's api where it calls it.
 
 ```ddd
 ui WebApp {
-  api Sales: SalesApi             // local handle `Sales` of contract `SalesApi`
-
   page CustomerList {
     route: "/customers"
-    body: For { Sales.Customer.all.data, c => Card { c.name } }
+    body: For { SalesApi.Customer.all.data, c => Card { c.name } }
   }
 
   page CustomerNew {
@@ -231,37 +229,37 @@ ui WebApp {
     body: Stack {
       Field { "Name", bind: name },
       Button {"Save",
-        disabled: Sales.Customer.create.isPending,
-        onClick: e => { Sales.Customer.create.mutate({ name: name }) }}
+        disabled: SalesApi.Customer.create.isPending,
+        onClick: e => { SalesApi.Customer.create.mutate({ name: name }) }}
     }
   }
 }
 ```
 
-The `<param>.<aggregate>.<op>` body refs (e.g. `Sales.Customer.all`)
+The `<Api>.<aggregate>.<op>` body refs (e.g. `SalesApi.Customer.all`)
 are validated at parse-validate time:
 
-- `Sales` resolves to a declared UI api parameter.
+- `SalesApi` resolves to an api of the system.
 - `Customer` resolves to an aggregate in the api's source subdomain.
 - `all` is a known operation (the aggregate's implicit list read).
 
 The walker auto-injects React Query hooks at page top following
-a published naming rule:
+a published naming rule (a local the page already uses is numbered, `orders2`):
 
 | DSL body ref | Generated hook | Local var |
 |---|---|---|
-| `<agg>.all` | `useAll<Plural>()` | `<aggCamel>All` |
-| `<agg>.byId(x)` | `use<Single>ById(x)` | `<aggCamel>ById` |
-| `<agg>.create` | `useCreate<Single>()` | `<aggCamel>Create` |
-| `<agg>.<finder>` | `use<Finder><Single>(args)` | `<aggCamel><Finder>` |
+| `<agg>.all` | `useAll<Plural>()` | `<plural>` |
+| `<agg>.byId(x)` | `use<Single>ById(x)` | `<agg>` |
+| `<agg>.create` | `useCreate<Single>()` | `create<Single>` |
+| `<agg>.<finder>` | `use<Finder><Single>(args)` | `<finder><Single>` (`orderByStatus` for a `by…` finder) |
 
-So `Sales.Customer.all.data` becomes:
+So `SalesApi.Customer.all.data` becomes:
 
 ```tsx
-import { useAllCustomers } from "../api/customer";
+import { useCustomerList } from "../api/customer";
 
-const customerAll = useAllCustomers();
-// ... customerAll.data ...
+const customers = useCustomerList();
+// ... customers.data ...
 ```
 
 User can read the generated file and trace any DSL ref to its
@@ -330,35 +328,29 @@ deployable webApp {
   platform: web
   design: mantine
   targets: salesApi               // the backend this frontend talks to
-  ui: WebApp {                    // bind UI params to the backend
-    Sales: salesApi               //   `Sales` ← salesApi (which serves SalesApi)
+  ui: WebApp {
+    SalesApi: salesApi
   }
   port: 3002
 }
 ```
 
-The `ui: WebApp { Sales: salesApi }` block is the explicit
-composition: each UI api parameter (declared in
-`ui WebApp { api Sales: SalesApi }`) is bound by name to a
-backend deployable that supplies its contract.  Multiple bindings
-are comma-separated.
+`ui: WebApp { SalesApi: salesBackend }` binds each api the ui names to the
+backend deployable that serves it, comma-separated.  A ui that names no api is
+mounted with the bare `ui: WebApp`.
 
 **One frontend deployable, one backend.**  A frontend is generated
-against the single backend named in `targets:`.  Binding the handles of
-one `ui` to two different backends is refused
-(`loom.ui-multi-backend-unsupported`); declare one `ui` per backend
-and mount each on its own frontend deployable.
+against the single backend named in `targets:`, so every api is bound to that
+backend (`loom.ui-binding-source-not-target`); declare one `ui` per backend
+and mount each on its own frontend deployable.  A backend that hosts a ui itself
+binds the apis to itself.
 
 **Validator obligations:**
 
-- Every UI api parameter must have a binding in the deployable's
-  ui-compose block.
-- The bound backend must `serves:` the parameter's declared api.
-- Misalignments produce parse-validate-time errors with
-  source-location ranges.
-
-Sugar form `ui: WebApp` (no compose-block) is only admissible
-when the UI declares no api parameters.
+- Every api the ui names is bound (`loom.ui-binding-missing`, whose message is
+  the clause to write), and nothing else is (`loom.ui-binding-unused`).
+- The bound backend must `serves:` the api
+  (`loom.ui-binding-source-not-serving`).
 
 ### Gateway deployables (`platform: gateway`)
 
@@ -403,8 +395,8 @@ Validator obligations specific to fullstack platforms:
 - `targets:` is rejected — the deployable IS the backend.
 - `framework:` (when explicit) must equal `phoenixLiveView`; pairing
   `platform: elixir` with `framework: react` is rejected.
-- `ui:` may be sugar (`ui: SalesAdmin`) or compose-block, same
-  semantics as for frontend deployables.
+- `ui:` binds each api the ui names to the deployable itself
+  (`ui: SalesAdmin { SalesApi: phoenixApp }`).
 - `design:` is required (`loom.design-required`); `coreComponents` is the
   baseline built-in HEEx pack, and custom packs that declare `format: "heex"` are admissible.
 
@@ -420,7 +412,7 @@ nothing else.
 system Acme {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string  email: string  unique (email) }
+      aggregate Customer is optimisticallyConcurrent { name: string  email: string  unique (email) }
     }
   }
 
@@ -429,12 +421,11 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
   ui WebApp {
-    api Sales: SalesApi
     page Home {
       route: "/"
-      body: Sales.Customer.all.isLoading
+      body: SalesApi.Customer.all.isLoading
         ? Loader {}
-        : For { Sales.Customer.all.data, c => Card { c.name } }
+        : For { SalesApi.Customer.all.data, c => Card { c.name } }
     }
   }
 
@@ -450,7 +441,7 @@ system Acme {
     platform: web
     design: mantine
     targets: salesApi
-    ui: WebApp { Sales: salesApi }
+    ui: WebApp { SalesApi: salesApi }
     port: 3001
   }
 }
@@ -461,13 +452,12 @@ What the reader gets from any single declaration:
 | Read this... | ...and you know |
 |---|---|
 | `subdomain Sales { ... }` | a logical grouping; the domain lives in its `context` children |
-| `context Orders { aggregate Customer { ... } }` | the domain — pure, persistence-agnostic |
+| `context Orders has handlers { aggregate Customer { ... } }` | the domain — pure, persistence-agnostic |
 | `api SalesApi has routes(of: a), routes(of: Sales)` | the contract — derived subdomain |
 | `storage primarySql { type: postgres }` | a typed physical store |
 | `resource ordersState { for: Orders, kind: state, use: primarySql }` | which context's data of which kind lands where |
-| `ui WebApp { api Sales: SalesApi, ... }` | the UI takes Sales of contract SalesApi |
 | `deployable salesApi` | what's served, which contexts hosted, which resources wire them up |
-| `deployable webApp` | what UI runs, which backend fills each api param |
+| `deployable webApp` | what UI runs, which backend serves each api |
 
 
 ## Scaffold expands to walker stdlib
@@ -490,12 +480,12 @@ There is **one** codegen path: the walker.
 |---|---|
 | `api X has routes(of: MissingSub)` | "api 'X' references undeclared subdomain 'MissingSub'" |
 | Two `api X` declarations | "Duplicate api 'X'" |
-| `api X: NoSuchApi` in UI | "ui '<U>' references undeclared api 'NoSuchApi'" |
-| Body ref `Sales.NoAggregate.all` | "Aggregate 'NoAggregate' not found in api 'SalesApi'" |
-| Body ref `Sales.Customer.allll` | "Operation 'allll' is not declared on aggregate 'Customer'.  Available: all, byId, create, ..." |
+| `api Sales: SalesApi` in a ui | `loom.removed-ui-api-param` |
+| `ui: WebApp` whose pages call `SalesApi` | "ui 'WebApp' calls api 'SalesApi', which deployable '<D>' does not bind. Write `ui: WebApp { SalesApi: api }` on '<D>'." |
+| Body ref `SalesApi.NoAggregate.all` | "Aggregate 'NoAggregate' not found in api 'SalesApi'" |
+| Body ref `SalesApi.Customer.allll` | "Operation 'allll' is not declared on aggregate 'Customer'.  Available: all, byId, create, ..." |
 | `serves:` on a frontend platform | "'serves:' is only valid on a backend deployable" |
 | Backend doesn't serve a bound api | "Deployable 'X' does not 'serves: Y'" |
-| Missing UI param binding | "Deployable 'D' is missing a binding for ui parameter 'X: Y'" |
 | Duplicate storage names | "Duplicate storage 'X'" |
 | Duplicate resource names | "Duplicate resource 'X'" |
 | Backend hosts an aggregate with no matching resource | "Deployable 'X' hosts aggregate 'C.A' (persistedAs: state, needs resource kind: state) but lists no matching resource." |
@@ -516,7 +506,7 @@ There is **one** codegen path: the walker.
 | `resource X { for: C, kind: cache, use: Y, keyPrefix: "...", ttl: 5m }` | The by-id read cache: `src/ir/plan/cache.ts` decides the cached reads, the scope-keyed entry, the ttl and the evicting writes; every backend renders it (a redis client or an in-process store, evicting on the repository's writes).  See [`resources.md`](resources.md#the-by-id-read-cache--kind-cache). |
 | `resource X { ..., every/retain/readonly: ... }` | Validated for shape and compatibility; no emitter consumes them, so the IR validator refuses each as `loom.target-unsupported#resource-knob-unrealized` on every backend. |
 | `resource X { for: C, kind: objectStore\|queue\|api, use: Y }` | Per-backend client module + dev-compose sidecar; consumed from workflows via the verb vocabulary.  See [`resources.md`](resources.md). |
-| UI `api X: Y` parameter + body refs | Walker hook injection (slices 11.24–11.25) |
+| UI `<Api>.<aggregate>.<op>` body refs | Walker hook injection (slices 11.24–11.25) |
 | Deployable `serves:` / `ui: X { ... }` | Validator + composition checks (slice 11.26) |
 | Deployable `contexts:` / `dataSources:` | IR-level coverage validator (every hosted (context, kind) pair must have a matching binding; every listed binding must cover at least one aggregate).  Each backend runs on a database of its own, on the server its `state` bindings' storage names. |
 
@@ -527,7 +517,7 @@ The shipped architecture is the result of slices 11.24–11.27
 + housekeeping (11.28–11.29).  Each slice ships an isolated,
 testable piece:
 
-- **11.24** — `api X has routes(of: M)` declaration + UI `api X: Y` parameter + walker hook injection
+- **11.24** — `api X has routes(of: M)` declaration + walker hook injection
 - **11.25** — Validator for api refs (cross-ref resolution, op existence, suggestions)
 - **11.26** — Backend `serves:` + frontend `ui: WebApp { Param: backend }` compose-block
 - **11.27** — `storage X { type: T }` + per-module storage map on backend deployable

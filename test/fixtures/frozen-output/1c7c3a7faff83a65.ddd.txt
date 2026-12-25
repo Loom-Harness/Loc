@@ -5,7 +5,7 @@ system S {
         code: string
         invariant code.length >= 4 && code.length <= 10
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         billingEmail: string
         seats: int
         discount: decimal

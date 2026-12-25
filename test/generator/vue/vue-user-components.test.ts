@@ -113,7 +113,7 @@ describe("user-defined components — Vue", () => {
   it("an aggregate-typed extern prop pulls in the wire DTO", async () => {
     const files = await vueFiles(`
       system S {
-        subdomain M { context C { aggregate Order { customerId: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { customerId: string } } }
         ui WebApp {
           framework: vue
           component OrderChart(order: Order, caption: string) extern from "widgets/order-chart"
@@ -168,7 +168,7 @@ describe("user-defined components — Vue", () => {
     // action is a callback prop.
     const files = await vueFiles(`
       system S {
-        subdomain M { context C { aggregate Order { code: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         ui WebApp {
           framework: vue
           component Panel(head: slot, onPick: action(Order)) {

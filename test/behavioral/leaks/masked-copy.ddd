@@ -8,17 +8,17 @@ system LeakMaskedCopy {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Emp is tenantOwned has crud {
+      aggregate Emp is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         pay: int mask unless currentUser.role == hr
       }
-      aggregate Note is tenantOwned has crud { amount: int }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { amount: int }
 
       queryHandler Whole(emp: Emp id): Emp { let e = Emp.get(emp) return e }
       workflow CopyPay {
-        create(emp: Emp id) { let e = Emp.get(emp) send CreateNoteCommand { amount: e.pay } }
+        create(emp: Emp id) { let e = Emp.get(emp) send CreateNote { amount: e.pay } }
       }
     }
   }

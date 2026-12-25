@@ -8,7 +8,7 @@ system WorkflowReactions {
     context Ledger has handlers {
       event Paid { acct: Account id, other: Account id }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         bal: int
         operation credit(n: int) {
@@ -36,7 +36,7 @@ system WorkflowReactions {
       workflow Settle {
         on(e: Paid) {
           send Credit { acct: e.other, n: 100 }
-          send DebitAccountCommand { id: e.acct, n: 10 }
+          send DebitAccount { id: e.acct, n: 10 }
         }
       }
     }

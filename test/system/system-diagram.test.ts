@@ -170,7 +170,7 @@ const SWEEP = `
 system Sweep {
   subdomain Ops {
     context Inventory {
-      aggregate StockItem {
+      aggregate StockItem is optimisticallyConcurrent {
         warehouseId: string
         counted: bool
         operation markCounted() { counted := true }
@@ -192,6 +192,7 @@ system Sweep {
           }
         }
       }
+      response StockItemResponse { warehouseId: string, counted: bool, rowVersion: int }
     }
   }
   storage pg { type: postgres }

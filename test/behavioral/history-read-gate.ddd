@@ -1,0 +1,49 @@
+// Who may read a row's history (docs/audit.md → "Who may read the trail"): the
+// entries are `AuditEntry` rows, so `policy { read AuditEntry requires … }`
+// decides it on every door to them.
+//
+// Here an auditor reads the trail, nobody else does.  The account has fields the
+// auditor may not read on the row itself: the trail shows them all the same,
+// except an `internal` one, which no entry holds.  `history-read-gate-closed.ddd`
+// is the model without the line.
+system HistoryReadGate {
+  roles { auditor  clerk }
+  user { id: string  role: string }
+
+  subdomain Ledgers {
+    sensitivity { pii }
+    context Ledger has handlers {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      valueObject Contact { city: string  phone: string sensitive(pii) of this }
+      aggregate Account is changeAudited, optimisticallyConcurrent has crud {
+        label: string
+        pin: string mask unless currentUser.role == clerk
+        email: string sensitive(pii) of this mask unless currentUser.role == clerk
+        contact: Contact mask unless currentUser.role == clerk
+        note: string internal = "INTERNAL-1"
+      }
+      query AccountTrail { account: Account id }
+      queryHandler AccountTrailHandler(query: AccountTrail): AuditEntry paged {
+        let h = Account.history(query.account)
+        return h
+      }
+    }
+  }
+  api LedgerApi has routes(of: Ledgers) {
+    route GET "/account-trail" -> Ledger.AccountTrailHandler
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  deployable ledger {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Account { plural: Accounts }
+}

@@ -5,7 +5,7 @@
 system RE {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
       workflow notify {
         create(name: string) {
           cloudFiles.put("orders/" + name, name)
@@ -16,7 +16,7 @@ system RE {
       }
     }
     context Billing has handlers {
-      aggregate Invoice has crud { name: string }
+      aggregate Invoice is optimisticallyConcurrent, has crud { name: string }
       workflow issue {
         create(name: string) {
           diskFiles.put("invoices/" + name, name)
@@ -25,7 +25,7 @@ system RE {
       }
     }
     context Support has handlers {
-      aggregate Ticket has crud { name: string }
+      aggregate Ticket is optimisticallyConcurrent, has crud { name: string }
       workflow open {
         create(name: string) {
           sendgridMail.send(name, "Ticket", "Opened " + name)

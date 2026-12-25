@@ -20,6 +20,7 @@ import {
 } from "../../../src/ir/plan/handler-hatch.js";
 import { renderHatchWrapper } from "../../../src/platform/hono/shared/hatch-wrapper.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { errorsIn } from "../../_helpers/generated-tsc.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
@@ -27,7 +28,7 @@ system S {
   subdomain M { context C has handlers {
     command Place { code: string }
     query Quote { sku: string }
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
@@ -60,10 +61,10 @@ describe("node hand-written handler wrapper", () => {
     expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
-    expect(dispatch).toContain("await placeOrderImpl(cmd, __ctx)");
-    expect(dispatch).toContain("orders: new OrderRepository(tx, __deferred)");
+    expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
+    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(tx, deferredEvents))");
     // The query holds no transaction: its repositories sit on the request handle.
-    expect(dispatch).toContain("orders: new OrderRepository(db, events)");
+    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(db, events))");
     const routes = file(files, /\/api\/routes\.ts$/);
     expect(routes).toContain("await dispatchPlace(db, events, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
@@ -86,8 +87,8 @@ describe("node hand-written handler wrapper", () => {
     const order = [
       "deferredDispatcher(events)",
       "db.transaction(async (tx) =>",
-      "await placeOrderImpl(cmd, __ctx)",
-      "await __deferred.flush();",
+      "await placeOrderImpl(cmd, ctx)",
+      "await deferredEvents.flush();",
       "await events.dispatch(ev)",
     ].map((n) => {
       const i = place.indexOf(n);
@@ -102,10 +103,25 @@ describe("node hand-written handler wrapper", () => {
 
   it("a handler declaring plain parameters receives them as one object keyed by name", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(__request, __ctx)");
+    expect(file(files, /\/api\/routes\.ts$/)).toContain("await bumpImpl(request, ctx)");
     const contract = file(files, /\/c\/bump-handler-contract\.ts$/);
     expect(contract).toContain("export interface BumpCtx");
     expect(contract).toContain("export type BumpRequest = { n: number; note: string };");
+  });
+
+  it("only a result that must be there is checked for being there", async () => {
+    // The wording reaches the log alone, and an optional result's missing check
+    // shows nowhere: the refusal itself is booted by `hatch-result-values`.
+    const files = await generateSystemFiles(
+      SRC.replace("GetQuote(q: Quote): string", "GetQuote(q: Quote): string?"),
+    );
+    const dispatch = file(files, /\/c\/dispatch\.ts$/);
+    const at = dispatch.indexOf("export async function dispatchQuote(");
+    const [place, quote] = [dispatch.slice(0, at), dispatch.slice(at)];
+    expect(place).toContain(
+      'if (result == null) throw new ExternHandlerError("PlaceOrder", "C", "it returned nothing where `Order id` is promised;',
+    );
+    expect(quote).not.toContain("returned nothing");
   });
 
   it("a query handler's ctx carries no emit", async () => {
@@ -153,9 +169,8 @@ describe("node hand-written handler wrapper", () => {
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      hasReturn: true,
       usingMikro: false,
-      success: { status: 200, idObject: false },
+      exit: () => [],
     });
     const text = spellMarkers(lines.join("\n"));
     const gateAt = text.indexOf('throw new ForbiddenError("Forbidden: role check")');
@@ -170,9 +185,8 @@ describe("node hand-written handler wrapper", () => {
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      hasReturn: true,
       usingMikro: false,
-      success: { status: 200, idObject: false },
+      exit: () => [],
     }).join("\n");
     expect(plain).not.toContain("ForbiddenError");
   });
@@ -187,7 +201,7 @@ describe("extern impl declares the payloads its request names", () => {
 system S {
   subdomain M { context C has handlers {
     payload Row { name: string  qty: int }
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler Import(rows: Row[]): int extern;
   } }
   api Api has routes(of: M) { route POST "/import" -> C.Import }
@@ -201,5 +215,78 @@ language Domain { term Order { plural: Orders } }
     expect(records).toContain("export interface Row { name: string; qty: number }");
     const contract = file(files, /import-handler-contract\.ts$/);
     expect(contract).toContain("export type ImportRequest = { rows: Row[] };");
+  });
+});
+
+// A body whose result is not in domain form is refused by the compiler, where its
+// result is written: nothing encodes it twice, and nothing sends it as it is.  A
+// refused program boots nowhere, so no booted tier can show it.
+describe("a hand-written body that returns another form does not compile", () => {
+  const RESULTS = `
+system S {
+  subdomain M { context C has handlers {
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+    payload Slip { at: datetime }
+    error Gone { why: string }
+    queryHandler Either(id: Order id): Order or Gone extern;
+    queryHandler Dated(id: Order id): Slip extern;
+  } }
+  api Api has routes(of: M) {
+    httpStatus Gone -> 410
+    route GET "/either/{id}" -> C.Either
+    route GET "/dated/{id}" -> C.Dated
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+}
+language Domain { term Order { plural: Orders } }
+`;
+  const EITHER = "api/c/either-handler-impl.ts";
+  const DATED = "api/c/dated-handler-impl.ts";
+  const ROUTES = "api/api/routes.ts";
+  /** `path`'s errors with `text` in it, beside those the stubs have. */
+  const refused = async (path: string, text: string, at = path): Promise<string[]> => {
+    const files = await generateSystemFiles(RESULTS);
+    expect(files.has(path), path).toBe(true);
+    const stub = new Set(errorsIn(files, [at]));
+    return errorsIn(new Map(files).set(path, text), [at]).filter((e) => !stub.has(e));
+  };
+  const body = (name: string, answer: string): string => `import { Order } from "./order";
+import type { ${name}Ctx, ${name}Request, ${name}Result } from "./${name.toLowerCase()}-handler-contract";
+export async function ${name.toLowerCase()}Impl(request: ${name}Request, ctx: ${name}Ctx): Promise<${name}Result> {
+  const order: Order = await ctx.repositories.orders.getById(request.id);
+  return ${answer};
+}
+`;
+
+  it("an aggregate's fields beside the variant's `type`", async () => {
+    expect(await refused(EITHER, body("Either", '{ type: "Order", value: order }'))).toEqual([]);
+    const old = await refused(
+      EITHER,
+      body("Either", '{ type: "Order", id: order.id, code: order.code }'),
+    );
+    expect(old.join("\n")).toMatch(
+      /'id' does not exist in type .*type: "Order"; value: ReadOnlyRow<Order/,
+    );
+  });
+
+  it("a value already spelled for the wire", async () => {
+    expect(await refused(DATED, body("Dated", "{ at: new Date(0) }"))).toEqual([]);
+    const old = await refused(DATED, body("Dated", '{ at: "1970-01-01T00:00:00Z" }'));
+    expect(old.join("\n")).toContain("TS2322 Type 'string' is not assignable to type 'Date'");
+  });
+
+  it("a body that declares its own result type, where the route takes it", async () => {
+    const own = `import type { DatedCtx, DatedRequest } from "./dated-handler-contract";
+export async function datedImpl(_request: DatedRequest, _ctx: DatedCtx): Promise<{ at: string }> {
+  return { at: "1970-01-01T00:00:00Z" };
+}
+`;
+    expect(await refused(DATED, own)).toEqual([]);
+    const route = await refused(DATED, own, ROUTES);
+    expect(route.join("\n")).toMatch(
+      /TS2322 .*'\{ at: string; \}'.*'Slip'[\s\S]*await datedImpl\(/,
+    );
   });
 });

@@ -6,7 +6,7 @@
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep has crud {
+      aggregate Sweep is optimisticallyConcurrent, has crud {
         runId: string
         firedAt: datetime
       }

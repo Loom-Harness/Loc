@@ -9,8 +9,8 @@ import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import {
   assertAccessRecord,
-  assertOrgContextGate,
   assertShareable,
+  assertTenantContextGate,
   freePort,
   type Postgres,
   startPostgres,
@@ -18,29 +18,29 @@ import {
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
-// `organizationContext` — the operating-scope switch gate, proven on a BOOTED
-// generated app per backend (docs/tenancy.md → "organizationContext").  The
+// `currentTenant` — the operating-scope switch gate, proven on a BOOTED
+// generated app per backend (docs/tenancy.md → "currentTenant").  The
 // `tenancy-e2e` sibling of the registry-tree legs.
 //
 // The accessor re-roots the tenant write stamp onto a caller-SUBMITTED value
-// (the `x-org-context` header), so it is only safe with a fail-closed gate on
+// (the `x-tenant-context` header), so it is only safe with a fail-closed gate on
 // every backend.  The structural tier pins that each backend EMITS the gate
-// (`test/generator/org-context-gate.test.ts`); only a boot proves it HOLDS: the
+// (`test/generator/current-tenant-gate.test.ts`); only a boot proves it HOLDS: the
 // middleware runs before the handler, the switched value reaches the stamp,
-// and a refused switch writes nothing.  The shared `assertOrgContextGate`
-// sequence drives all four arms (own org → stamps the caller's org id; any
-// other org → 403 + no write; forged header on a claim-less token → 403 + no
-// write; reads principal-anchored) plus the catalog `org_context_denied` log
+// and a refused switch writes nothing.  The shared `assertTenantContextGate`
+// sequence drives all four arms (own tenant → stamps the caller's tenant id; any
+// other tenant → 403 + no write; forged header on a claim-less token → 403 + no
+// write; reads principal-anchored) plus the catalog `tenant_context_denied` log
 // line.
 //
 // One file, one `describe` per backend, each behind the SAME env var its
 // hierarchy sibling uses, so a `tenancy-e2e` matrix cell runs exactly one boot:
 //
-//   node    LOOM_TENANCY_E2E=1         npm run test:tenancy-org-context
-//   python  LOOM_TENANCY_E2E_PYTHON=1  npm run test:tenancy-org-context-python
-//   java    LOOM_TENANCY_E2E_JAVA=1    npm run test:tenancy-org-context-java
-//   dotnet  LOOM_TENANCY_E2E_DOTNET=1  npm run test:tenancy-org-context-dotnet
-//   elixir  LOOM_TENANCY_E2E_ELIXIR=1  npm run test:tenancy-org-context-elixir
+//   node    LOOM_TENANCY_E2E=1         npm run test:tenancy-tenant-context
+//   python  LOOM_TENANCY_E2E_PYTHON=1  npm run test:tenancy-tenant-context-python
+//   java    LOOM_TENANCY_E2E_JAVA=1    npm run test:tenancy-tenant-context-java
+//   dotnet  LOOM_TENANCY_E2E_DOTNET=1  npm run test:tenancy-tenant-context-dotnet
+//   elixir  LOOM_TENANCY_E2E_ELIXIR=1  npm run test:tenancy-tenant-context-elixir
 //
 // LOOM_TENANCY_PG_URL=postgres://… skips the docker sidecar.  Needs `psql`
 // (the no-write assertions read the table directly).
@@ -56,7 +56,7 @@ interface Booted {
   log: () => string;
 }
 
-/** Generate the `org-context` fixture for `platform` into a fresh dir; returns
+/** Generate the `current-tenant` fixture for `platform` into a fresh dir; returns
  *  the deployable's project dir and the temp root to clean up. */
 function generate(
   platform: string,
@@ -266,15 +266,15 @@ async function bootAndAssert(
 
 for (const [platform, spec] of Object.entries(BOOTS)) {
   describe.skipIf(process.env[spec.env] !== "1")(
-    `organizationContext switch gate over the generated ${platform} backend (${spec.env}=1)`,
+    `currentTenant switch gate over the generated ${platform} backend (${spec.env}=1)`,
     () => {
       // The access record is rendered on node only (the other backends refuse
-      // it), and the `org-context` fixture declares one: both cases are node's.
+      // it), and the `current-tenant` fixture declares one: both cases are node's.
       it.skipIf(platform !== "node")(
         "an admitted switch stamps the caller's org; any other or a forged one is 403 with no write",
         async () => {
           await bootAndAssert(platform, spec, "org-context", (base, pg, log) =>
-            assertOrgContextGate(base, pg, log),
+            assertTenantContextGate(base, pg, log),
           );
         },
         900_000,
@@ -288,7 +288,7 @@ for (const [platform, spec] of Object.entries(BOOTS)) {
         },
         900_000,
       );
-      it("shareable: person shares stay in the org, write shares, revoke, a mask", async () => {
+      it("shareable: person shares stay in the tenant, write shares, revoke, a mask", async () => {
         await bootAndAssert(platform, spec, "shareable", (base) => assertShareable(base));
       }, 900_000);
     },

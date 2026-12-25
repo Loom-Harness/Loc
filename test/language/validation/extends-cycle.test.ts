@@ -13,8 +13,8 @@ describe("validator: extends cycles", () => {
   it("flags a two-aggregate mutual cycle", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        abstract aggregate A extends B { x: int }
-        abstract aggregate B extends A { y: int }
+        abstract aggregate A extends B is optimisticallyConcurrent { x: int }
+        abstract aggregate B extends A is optimisticallyConcurrent { y: int }
       } } }
     `);
     expect(
@@ -26,9 +26,9 @@ describe("validator: extends cycles", () => {
   it("flags a three-aggregate cycle and names the whole loop", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        abstract aggregate A extends B { x: int }
-        abstract aggregate B extends D { y: int }
-        abstract aggregate D extends A { z: int }
+        abstract aggregate A extends B is optimisticallyConcurrent { x: int }
+        abstract aggregate B extends D is optimisticallyConcurrent { y: int }
+        abstract aggregate D extends A is optimisticallyConcurrent { z: int }
       } } }
     `);
     expect(
@@ -43,7 +43,7 @@ describe("validator: extends cycles", () => {
   it("keeps self-extension on its own dedicated code (not the cycle code)", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        abstract aggregate A extends A { x: int }
+        abstract aggregate A extends A is optimisticallyConcurrent { x: int }
       } } }
     `);
     // Rule 1 (`loom.extends-self`) owns the length-1 case.
@@ -57,9 +57,9 @@ describe("validator: extends cycles", () => {
   it("accepts a legal linear inheritance chain", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        abstract aggregate Base { x: int }
-        abstract aggregate Mid extends Base { y: int }
-        aggregate Leaf extends Mid { z: int }
+        abstract aggregate Base is optimisticallyConcurrent { x: int }
+        abstract aggregate Mid extends Base is optimisticallyConcurrent { y: int }
+        aggregate Leaf extends Mid is optimisticallyConcurrent { z: int }
       } } }
     `);
     expect(

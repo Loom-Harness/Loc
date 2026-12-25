@@ -7,7 +7,7 @@
 system PageStmtCoverage {
   subdomain M {
     context C has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         label: string
       }
     }

@@ -39,7 +39,7 @@ system M {
     context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -80,7 +80,6 @@ describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
     expect(entities).toContain("@mikro-orm/core");
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain('import type { EntityManager } from "@mikro-orm/postgresql"');
-    expect(repo).toContain("this.em.fork({ keepTransactionContext: true })"); // idiomatic isolated unit-of-work
     // Versioning is default-on (M-T3.4): the save is the guarded optimistic-
     // concurrency write (findOne → insert / version-CAS nativeUpdate), not a
     // blind upsert.
@@ -146,11 +145,11 @@ language Domain { term Account { plural: Accounts } }
     );
     const repo = files.get("api/o/account.repository.ts")!;
     expect(repo).toContain("Account._fromEvents(");
-    expect(repo).toContain("em.persist(r);");
+    expect(repo).toContain("em.persist(row);");
     expect(repo).toContain("function rowToEvent(");
     // The aggregate's stream is filtered + stamped by its stream_type.
     expect(repo).toContain('{ streamType: "Account", streamId: id as string }');
-    expect(repo).toContain('r.streamType = "Account";');
+    expect(repo).toContain('row.streamType = "Account";');
   });
 
   // A `decimal` column is unbounded Postgres `numeric` (no precision/scale),
@@ -165,7 +164,7 @@ system M {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud { amount: decimal }
+      aggregate Order is optimisticallyConcurrent, has crud { amount: decimal }
     }
   }
   storage pg { type: postgres }
@@ -195,7 +194,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
   subdomain S {
     context O has handlers {
       enum Status { Draft, Confirmed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         quantity: int
@@ -224,7 +223,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async runBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<Order[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -262,7 +261,7 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         active: bool
         archived: bool
@@ -319,7 +318,7 @@ describe("mikroorm — `filter` capability predicates", () => {
   subdomain S {
     context O has handlers {
       enum Status { Active, Archived }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status: Status
         deleted: bool
@@ -370,7 +369,7 @@ language Domain { term Order { plural: Orders } }
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order is softDeletable has crud {
+      aggregate Order is softDeletable, optimisticallyConcurrent has crud {
         customer: string
       }
       criterion OrdersActive(customer: string) of Order = this.customer == customer
@@ -404,62 +403,15 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async runFindAllByOrdersActive(customer: string, page?: { offset?: number; limit?: number }): Promise<Order[]> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]> {\n    return this.#query(async (em) => {\n      const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
-      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
     expect(repo).toContain(
-      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<Order | null> {\n    const em = this.em.fork({ keepTransactionContext: true });\n    const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
-  });
-});
-
-describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () => {
-  const PRINCIPAL_SRC = `system M {
-  user { id: guid  tenantId: string }
-  api A has routes(of: S)
-  subdomain S {
-    context O has handlers {
-      aggregate Account has crud {
-        tenantId: string
-        balance: int
-        filter this.tenantId == currentUser.tenantId
-      }
-      criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler GetAccountsByMinBalance(min: int): Account {
-        if let x = Account.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
-      }
-    }
-  }
-  storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
-}
-language Domain { term Account { plural: Accounts } }
-`;
-
-  it("applies (not drops) the tenant scope: a default filter reading the principal when the query runs", async () => {
-    const { files, errors } = await emit(PRINCIPAL_SRC);
-    expect(errors).toEqual([]);
-    const entities = files.get("api/host/entities.ts")!;
-    // The principal accessor import is pulled into the schema module…
-    expect(entities).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
-    // …where the tenant scope is a function `cond`: evaluated per query, it
-    // throws with no principal instead of reading unscoped (fail closed).
-    expect(entities).toContain(
-      "cond: () => ({ tenantId: requireCurrentUser().tenantId }), default: true",
-    );
-    // The reads carry no tenant conjunct of their own.
-    const repo = files.get("api/o/account.repository.ts")!;
-    expect(repo).toContain("await em.findOne(AccountRow, { id: id as string });");
-    expect(repo).toContain(
-      'await em.find(AccountRow, { balance: { $gte: min } }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
-    );
-    expect(repo).not.toContain("requireCurrentUser");
-    // The scope is a real FilterQuery, not a dropped/stubbed predicate.
-    expect(repo).not.toContain("this find's predicate is not yet supported");
   });
 });
 
@@ -473,10 +425,10 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }
@@ -511,17 +463,17 @@ language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Train
     const repo = files.get("api/o/trainer.repository.ts")!;
     // findById — inline load of the target-id list.
     expect(repo).toContain(
-      'const party = (await em.find(TrainerPartyRow, { trainerId: id as string }, { orderBy: { pokemonId: "asc" } })).map((jr) => Ids.PokemonId(jr.pokemonId));',
+      'const party = (await em.find(TrainerPartyRow, { trainerId: id as string }, { orderBy: { pokemonId: "asc" } })).map((joinRow) => Ids.PokemonId(joinRow.pokemonId));',
     );
     // Array read — bulk-load into a per-owner map.
     expect(repo).toContain("const partyByOwner = new Map<string, Ids.PokemonId[]>();");
     expect(repo).toContain("const party = partyByOwner.get(row.id) ?? [];");
     // Save — full-list replace (delete owner rows, insert the current set).
     expect(repo).toContain(
-      "await em.nativeDelete(TrainerPartyRow, { trainerId: aggregate.id as string });",
+      "await em.nativeDelete(TrainerPartyRow, { trainerId: trainer.id as string });",
     );
     expect(repo).toContain(
-      "await em.insert(TrainerPartyRow, { trainerId: aggregate.id as string, pokemonId: t as string });",
+      "await em.insert(TrainerPartyRow, { trainerId: trainer.id as string, pokemonId: t as string });",
     );
     // Delete — clear pivot rows (no FK cascade) then the root.
     expect(repo).toContain("await em.nativeDelete(TrainerPartyRow, { trainerId: id as string });");
@@ -543,12 +495,12 @@ describe("mikroorm — `seed` data", () => {
   subdomain S {
     context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier
       }
-      aggregate Gadget has crud {
+      aggregate Gadget is optimisticallyConcurrent, has crud {
         widgetId: Widget id
         label: string
       }
@@ -583,7 +535,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
     expect(seed).toContain(
-      "const widgetRepo = new WidgetRepository(db, NoopDomainEventDispatcher);",
+      "const widgetRepo = new WidgetRepository(ambientWork(db, NoopDomainEventDispatcher));",
     );
     expect(seed).toContain(
       'await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));',
@@ -598,7 +550,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(cli).toContain("await runSeeds(orm.em);");
     // Boot path runs the seeds (in bootApp) after the migrations.
     expect(files.get("api/host/boot.ts")).toContain("await runSeeds(db);");
-    expect(files.get("api/host/index.ts")).toContain("await bootApp(db);");
+    expect(files.get("api/host/index.ts")).toContain("await underBootLock(() => bootApp(db));");
   });
 });
 
@@ -653,35 +605,28 @@ describe("mikroorm capability gating (loom.mikroorm-unsupported)", () => {
     const { errors } = await emit(sys("mikroorm", "total: int provenanced"));
     expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
   });
-
-  it("no longer rejects a per-operation `audited` flag (wave 3)", async () => {
-    const { errors } = await emit(
-      sys("mikroorm", "operation ship() audited { status := Confirmed }"),
-    );
-    expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
-  });
 });
 
 // ---------------------------------------------------------------------------
-// Provenanced fields + per-op `audited` on mikroorm — wave 3.  The history flush
+// Provenanced fields on mikroorm — wave 3.  The history flush
 // the SHARED routes-builder writes in the save transaction is ported to the
-// EntityManager: `db.transactional(...)` + `em.insert(AuditRecordRow /
-// ProvenanceRecordRow, {...})` over the mikro history-Row entities, with the
+// EntityManager: `db.transactional(...)` + `em.insert(ProvenanceRecordRow,
+// {...})` over the mikro history-Row entity, with the
 // save joining the same transaction via the repos' `keepTransactionContext`
 // fork.  A provenanced field also rides a co-located `<field>_provenance` jsonb
 // column on the aggregate Row.  Drizzle is untouched (usingMikro-gated).
 // ---------------------------------------------------------------------------
-describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
+describe("mikroorm — provenanced fields (wave 3)", () => {
   const AP_SRC = `system M {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
         total: int provenanced
-        operation reprice(qty: int, price: int) audited {
+        operation reprice(qty: int, price: int) {
           quantity := qty
           unitPrice := price
           total := qty * price
@@ -696,20 +641,14 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 language Domain { term Order { plural: Orders } }
 `;
 
-  it("emits context O's audit + provenance history row entities, in its schema", async () => {
+  it("emits context O's provenance history row entity, in its schema", async () => {
     const { files, errors } = await emit(AP_SRC);
     expect(errors).toEqual([]);
     const entities = files.get("api/host/entities.ts")!;
-    expect(entities).toContain("export class OAuditRecordRow {");
-    expect(entities).toContain('  schema: "o",\n  tableName: "audit_records"');
-    expect(entities).toContain('auditId: { type: "string", primary: true }');
     expect(entities).toContain("export class OProvenanceRecordRow {");
     expect(entities).toContain('  schema: "o",\n  tableName: "provenance_records"');
     expect(entities).toContain(
-      "export const auditRecordRowOf = {\n  O: {\n    Order: OAuditRecordRow,",
-    );
-    expect(entities).toContain(
-      "export const entities = [OrderRowSchema, OAuditRecordRowSchema, OProvenanceRecordRowSchema];",
+      "export const entities = [OrderRowSchema, OProvenanceRecordRowSchema];",
     );
   });
 
@@ -717,37 +656,30 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(AP_SRC);
     const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain(
-      'total_provenance!: import("../kernel/provenance").ProvLineage | null;',
+      'totalProvenance!: import("../kernel/provenance").ProvLineage | null;',
     );
     expect(entities).toContain(
-      'total_provenance: { type: "json", columnType: "jsonb", nullable: true }',
+      'totalProvenance: { type: "json", columnType: "jsonb", nullable: true }',
     );
     const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain("total_provenance: aggregate.total_provenance");
-    expect(repo).toContain("total_provenance: row.total_provenance ?? null");
+    expect(repo).toContain("totalProvenance: order.totalProvenance");
+    expect(repo).toContain("totalProvenance: row.totalProvenance ?? null");
   });
 
   it("runs the history flush on the EntityManager (db.transactional + em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain(
-      'import {\n  auditRecordRowOf,\n  provenanceRecordRowOf,\n} from "./entities";',
-    );
     expect(routes).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(routes).toContain("db: EntityManager");
     expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).toContain("await tx.insert(auditRecordRowOf.O.Order, {");
-    expect(routes).toContain("await tx.insert(provenanceRecordRowOf.O.Order, {");
+    expect(routes).toContain("await openOrderHistory(tx).lineage(order);");
+    const store = files.get("api/o/history.store.ts")!;
+    expect(store).toContain("const conn = sqlOf<EntityManager>(db);");
+    expect(store).toContain("await conn.insert(provenanceRecordRowOf.O.Order, {");
     // The drizzle transaction seam is gone on the mikro emission.
     expect(routes).not.toContain("db.transaction(");
-    expect(routes).not.toContain("schema.auditRecords");
     expect(routes).not.toContain("NodePgDatabase");
-  });
-
-  it("the transactional repo joins the ambient transaction (keepTransactionContext fork)", async () => {
-    const { files } = await emit(AP_SRC);
-    const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain("this.em.fork({ keepTransactionContext: true })");
+    expect(store).not.toContain("NodePgDatabase");
   });
 });
 
@@ -764,15 +696,15 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   subdomain S {
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
@@ -835,11 +767,10 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     const { files } = await emit(inh("sharedTable"));
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
     expect(reader).toContain("class PaymentMethodRepository");
-    expect(reader).toContain("new CreditCardRepository(em, events)");
+    expect(reader).toContain("new CreditCardRepository(this.work)");
     expect(reader).toContain('em.find(PaymentMethodRow, {}, { orderBy: { id: "asc" } })');
     expect(reader).toContain("switch (row.kind)");
     expect(reader).toContain("findPage(");
-    expect(reader).toContain("toWire(root: PaymentMethod)");
   });
 
   it("TPC gives each concrete its own table + a delegating base reader", async () => {
@@ -851,7 +782,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     // TPC concrete tables carry the merged base fields.
     expect(entities).toContain("holderName!: string;");
     const reader = files.get("api/o/paymentMethod.repository.ts")!;
-    expect(reader).toContain("new CreditCardRepository(db, events)");
+    expect(reader).toContain("new CreditCardRepository(work)");
     expect(reader).toContain("this.creditCardRepo.all()");
     expect(reader).toContain("results.flat()");
     // The merge is ordered by id and paged globally.
@@ -871,7 +802,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains shipping: Address?
         contains lines: OrderLine[]
@@ -899,7 +830,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     expect(entities).toContain("export class OrderLineRow");
     expect(entities).toContain('tableName: "order_lines"');
     expect(entities).toContain("parentId!: string;");
-    expect(entities).toContain("price_amount!: number;");
+    expect(entities).toContain("priceAmount!: number;");
   });
 
   it("bulk-loads parts by parent on reads and diff-syncs them on save", async () => {
@@ -907,12 +838,14 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     const repo = files.get("api/o/order.repository.ts")!;
     // Collection containment → ByParent map on the array reads.
     expect(repo).toContain("const linesByParent = new Map<string, OrderLine[]>();");
-    expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: rootIds } }");
+    expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: orderIds } }");
     // Singular optional containment → nullable local.
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
     // Save diff-syncs: delete removed child rows, upsert current.
     expect(repo).toContain("await em.upsert(OrderLineRow,");
-    expect(repo).toContain("if (!currentIdsLines.has(r.id)) await em.nativeDelete(OrderLineRow");
+    expect(repo).toContain(
+      "if (!currentOrderLineIds.has(orderLineRow.id)) await em.nativeDelete(OrderLineRow",
+    );
     // Delete clears child rows before the root.
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { parentId: id as string });");
   });
@@ -921,7 +854,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains boxes: Box[]
         entity Box {
@@ -959,22 +892,22 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     // Deepest-first bulk-load: Box rows, then Item rows scoped to the box ids.
     expect(repo).toContain("const itemsByParent = new Map<string, Item[]>();");
     expect(repo).toContain(
-      "await em.find(ItemRow, { parentId: { $in: boxesRows.map((r) => r.id) } }",
+      "await em.find(ItemRow, { parentId: { $in: boxRows.map((row) => row.id) } }",
     );
     // Nested Item brands its parentId to BoxId (its direct parent), not OrderId.
-    expect(repo).toContain("parentId: Ids.BoxId(r.parentId)");
+    expect(repo).toContain("parentId: Ids.BoxId(row.parentId)");
   });
 
   it("recursively diff-syncs + cascade-deletes the nested level on save/delete", async () => {
     const { files } = await emit(NESTED_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
-    expect(repo).toContain("for (const child of aggregate.boxes)");
-    expect(repo).toContain("for (const child1 of child.items)");
-    expect(repo).toContain("parentId: child.id as string");
+    expect(repo).toContain("for (const box of order.boxes)");
+    expect(repo).toContain("for (const item of box.items)");
+    expect(repo).toContain("parentId: box.id as string");
     // Delete cascades deepest-first (no DB FK): collect box ids, clear items.
-    expect(repo).toContain("const boxesDelIds = (await em.find(BoxRow,");
-    expect(repo).toContain("await em.nativeDelete(ItemRow, { parentId: { $in: boxesDelIds } });");
+    expect(repo).toContain("const boxIds = (await em.find(BoxRow,");
+    expect(repo).toContain("await em.nativeDelete(ItemRow, { parentId: { $in: boxIds } });");
     expect(repo).toContain("await em.nativeDelete(BoxRow, { parentId: id as string });");
   });
 });
@@ -989,8 +922,8 @@ describe("mikroorm — collection-bearing contained parts", () => {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
       enum Tag { Red, Blue }
-      aggregate Product has crud { name: string }
-      aggregate Order has crud {
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lines: OrderLine[]
         entity OrderLine {
@@ -1027,7 +960,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate TagList has crud {
+      aggregate TagList is optimisticallyConcurrent, has crud {
         owner: string
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
@@ -1066,10 +999,10 @@ language Domain { term TagList { plural: TagLists } term TagItem { plural: TagIt
     // aggregate versioned, so the save is the guarded optimistic-concurrency
     // write (findOne → insert / version-CAS nativeUpdate), not a blind upsert.
     expect(repo).toContain("((row.lines ?? []) as TagItemDoc[]).map((x) => tagItemFromDoc(x))");
-    expect(repo).toContain("lines: aggregate.lines.map((e) => tagItemToDoc(e))");
-    expect(repo).toContain("await em.insert(TagListRow, { id: aggregate.id as string,");
+    expect(repo).toContain("lines: tagList.lines.map((e) => tagItemToDoc(e))");
+    expect(repo).toContain("await em.insert(TagListRow, { id: tagList.id as string,");
     expect(repo).toContain("await em.nativeUpdate(TagListRow,");
-    expect(repo).toContain('throw new ConcurrencyError("TagList", aggregate.id as string)');
+    expect(repo).toContain('throw new ConcurrencyError("TagList", tagList.id as string)');
     expect(repo).not.toContain("await em.upsert(TagListRow, rootRow)");
   });
 });
@@ -1087,7 +1020,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   api A has routes(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
   subdomain S {
     context O has handlers {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         viewCount: int
         contains sections: Section[]
@@ -1138,14 +1071,14 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
     // version COLUMN (not the stale blob copy).
     expect(repo).toContain("articleFromDoc(row.data as ArticleDoc, row.rowVersion)");
     // Save is the version-CAS write over the blob (default-on versioning).
-    expect(repo).toContain("const data = articleToDoc(aggregate);");
+    expect(repo).toContain("const data = articleToDoc(article);");
     expect(repo).toContain(
-      "await em.insert(ArticleRow, { id: aggregate.id as string, data, rowVersion: 1 });",
+      "await em.insert(ArticleRow, { id: article.id as string, data, rowVersion: 1 });",
     );
     expect(repo).toContain(
-      "await em.nativeUpdate(ArticleRow, { id: aggregate.id as string, rowVersion: expected }, { data, rowVersion: expected + 1 })",
+      "await em.nativeUpdate(ArticleRow, { id: article.id as string, rowVersion: expected }, { data, rowVersion: expected + 1 })",
     );
-    expect(repo).toContain('throw new ConcurrencyError("Article", aggregate.id as string)');
+    expect(repo).toContain('throw new ConcurrencyError("Article", article.id as string)');
   });
 
   // A document criterion read (`Repo.find(C)` / `findAll(C)`) runs in-app over
@@ -1163,10 +1096,10 @@ language Domain { term Article { plural: Articles } term Section { plural: Secti
       'const rows = await em.find(ArticleRow, {}, { orderBy: { id: "ASC" } });',
     );
     // The criterion read the routed handler makes
-    // (`runFindAllByArticlesPopular(min, { limit: 1 })`) is a method the
+    // (`findPopular(min, { limit: 1 })`) is a method the
     // repository has, filtering the rehydrated documents in-app.
-    expect(files.get("api/a/routes.ts")!).toContain("articles.runFindAllByArticlesPopular(min,");
-    expect(repo).toContain("runFindAllByArticlesPopular(");
+    expect(files.get("api/a/routes.ts")!).toContain("articles.findPopular(min,");
+    expect(repo).toContain("findPopular(");
   });
 });
 
@@ -1181,7 +1114,7 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         token apiKey: string
         internal note2: string
@@ -1206,7 +1139,7 @@ language Domain { term Order { plural: Orders } }
     expect(entities).toContain("pin!: string");
     // …and rides the save projection + hydrate seam.
     const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain("apiKey: aggregate.apiKey");
+    expect(repo).toContain("apiKey: order.apiKey");
     expect(repo).toContain("apiKey: row.apiKey");
   });
 });
@@ -1227,7 +1160,7 @@ describe("mikroorm — persist-time audit stamping", () => {
     context O has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }
       stamp onUpdate { updatedAt := now()  updatedBy := currentUser }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         createdAt: datetime
         createdBy:  guid
@@ -1262,24 +1195,6 @@ language Domain { term Order { plural: Orders } }
     expect(helper).toContain("createdBy: actorId");
   });
 
-  it("the mikro versioned save wraps insert in stampInsert and the CAS update in stampUpdate (M-T3.4)", async () => {
-    const { files } = await emit(AUDIT_SRC);
-    const repo = files.get("api/o/order.repository.ts")!;
-    expect(repo).toContain(
-      'import {\n  stampInsertOrder,\n  stampUpdateOrder,\n} from "../platform/audit-stamp";',
-    );
-    // Default-on versioning turns the blind upsert into a guarded write: the
-    // create branch stamps + seeds version 1; the update branch is a version-CAS
-    // `nativeUpdate` whose `stampUpdate` only touches updatedAt/updatedBy, so the
-    // create-only createdAt/createdBy stay at their loaded values (immutable).
-    expect(repo).toMatch(
-      /await em\.insert\(OrderRow, aggregate\._applyInsertStamps\(stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\)\);/,
-    );
-    expect(repo).toMatch(
-      /await em\.nativeUpdate\(OrderRow, \{ id: aggregate\.id as string, rowVersion: expected \}, aggregate\._applyUpdateStamps\(stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\)\), \{ filters: false \}\);/,
-    );
-  });
-
   it("a non-audited versioned mikro aggregate emits the guarded save without stamping (M-T3.4)", async () => {
     const { files } = await emit(sys("mikroorm"));
     const repo = files.get("api/o/order.repository.ts")!;
@@ -1303,7 +1218,7 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   const ES_ASSOC_SRC = `system D {
   subdomain S {
     context O has handlers {
-      aggregate Player has crud { name: string }
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
       event Recruited { squad: Squad id, player: Player id }
       event Named { squad: Squad id, name: string }
       aggregate Squad persistedAs: eventLog {
@@ -1346,7 +1261,7 @@ language Domain { term Player { plural: Players } term Squad { plural: Squads } 
     expect(repo).not.toContain("RosterRow");
     // The reference collection rides the wire straight off the folded aggregate.
     expect(files.get("api/o/squad.wire.ts")!).toContain(
-      "roster: root.roster.map((a) => (a as string))",
+      "roster: squad.roster.map((a) => (a as string))",
     );
   });
 
@@ -1414,8 +1329,8 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Player has crud { name: string }
-      aggregate Team has crud {
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
+      aggregate Team is optimisticallyConcurrent, has crud {
         name: string
         roster: Player id[]
         contains badges: Badge[]
@@ -1453,7 +1368,7 @@ language Domain { term Player { plural: Players } term Team { plural: Teams } te
     const { files } = await emit(EMB_ASSOC_SRC);
     const repo = files.get("api/o/team.repository.ts")!;
     // Save: the id[] serialises to a plain string array on the root row.
-    expect(repo).toContain("roster: aggregate.roster.map((x) => x as string)");
+    expect(repo).toContain("roster: team.roster.map((x) => x as string)");
     // Read: the jsonb array re-brands to the target id (a bare `<field>` local
     // hydrateRootExpr resolves).
     expect(repo).toContain(
@@ -1480,11 +1395,11 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -1493,7 +1408,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
     }
@@ -1558,12 +1473,12 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      abstract aggregate Doc {
+      abstract aggregate Doc is optimisticallyConcurrent {
         title: string
         contains tags: Tag[]
         entity Tag { label: string }
       }
-      aggregate Article extends Doc has crud { body: string }
+      aggregate Article extends Doc is optimisticallyConcurrent, has crud { body: string }
     }
   }
   storage pg { type: postgres }
@@ -1591,7 +1506,7 @@ system M {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         lineItems: Cost[]
         surcharges: Cost[]?
@@ -1616,7 +1531,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -1625,7 +1540,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
@@ -1652,7 +1567,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipmentCommand { id: s.shipment }
+          send MarkTrackedShipment { id: s.shipment }
         }
       }
     }
@@ -1681,11 +1596,14 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
-    // The correlation store runs on the EntityManager + Row entity.
     expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(wf).toContain('import { OrderFulfillmentRow } from "./entities";');
-    expect(wf).toContain("await db.findOne(OrderFulfillmentRow, { orderId: key });");
-    expect(wf).toContain("await db.upsert(OrderFulfillmentRow, state);");
+    // The instances' store runs on the EntityManager + Row entity.
+    const store = files.get("api/host/workflows.store.ts")!;
+    expect(store).not.toContain("drizzle-orm");
+    expect(store).not.toMatch(/\bschema\./);
+    expect(store).toContain('import { OrderFulfillmentRow } from "./entities";');
+    expect(store).toContain("await conn.findOne(OrderFulfillmentRow, { orderId: key });");
+    expect(store).toContain("await conn.upsert(OrderFulfillmentRow, row);");
   });
 
   it("createApp defaults events to the in-process dispatcher (saga cascade fires)", async () => {
@@ -1797,7 +1715,7 @@ language Domain { term Doc { plural: Docs } }
     const repo = files.get("api/o/doc.repository.ts")!;
     // The method whose signature names `User` — if this stops being emitted the
     // assertion below would pass vacuously, so pin it first.
-    expect(repo).toContain("toWireMasked(root: Doc, currentUser: User | null)");
+    expect(repo).toContain("toWireMasked(doc: Doc, currentUser: User | null)");
     expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 });

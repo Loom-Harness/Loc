@@ -29,7 +29,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `system Shop {
   subdomain Sales {
     context Orders has handlers, dashboard {
-      aggregate Order { code: string  total: money  lineCount: int }
+      aggregate Order is optimisticallyConcurrent { code: string  total: money  lineCount: int }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -38,8 +38,8 @@ const SRC = `system Shop {
   deployable api { platform: node contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
 }`;
 
-async function analyse() {
-  const { model } = await parseString(SRC, { validate: false });
+async function analyse(src = SRC) {
+  const { model } = await parseString(src, { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   return { loom, diags: validateLoomModel(loom) };
 }
@@ -57,5 +57,54 @@ describe("dashboard survives the aggregation gate", () => {
     const { diags } = await analyse();
     const offenders = diags.filter((d) => d.code === "loom.projection-aggregate-arg-not-columnar");
     expect(offenders.map((d) => d.message)).toEqual([]);
+  });
+});
+
+// A projection row is served unredacted, so the macro may not aggregate a
+// `mask unless` field: its own output would be refused.
+describe("dashboard over an aggregate with a masked field", () => {
+  const masked = (members: string) =>
+    SRC.replace("system Shop {", "system Shop {\n  user { id: string  role: string }")
+      .replace(
+        "aggregate Order is optimisticallyConcurrent { code: string  total: money  lineCount: int }",
+        members,
+      )
+      .replace("port: 8080 }", "port: 8080 auth: required }");
+  const MASK = 'mask unless currentUser.role == "manager"';
+  const projections = (loom: Awaited<ReturnType<typeof analyse>>["loom"]) =>
+    allContexts(loom)
+      .find((c) => c.name === "Orders")!
+      .projections.map((p) => ({
+        name: p.name,
+        fields: (p.query?.selects ?? []).map((s) => s.field),
+      }));
+
+  it("skips the masked columns and keeps the other tiles", async () => {
+    const { loom, diags } = await analyse(
+      masked(`aggregate Order {
+        code: string
+        total: money ${MASK}
+        lineCount: int
+        createdAt: datetime ${MASK}
+        placedAt: datetime
+      }`),
+    );
+    expect(projections(loom)).toEqual([
+      { name: "OrderTotals", fields: ["rowCount", "lineCountSum"] },
+      { name: "OrderPerDay", fields: ["day", "rowCount"] },
+    ]);
+    expect(diags.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("emits nothing when a contained part has a masked field", async () => {
+    const { loom, diags } = await analyse(
+      masked(`aggregate Order {
+        code: string
+        contains lines: Line[]
+        entity Line { cost: money ${MASK} }
+      }`),
+    );
+    expect(projections(loom)).toEqual([]);
+    expect(diags.filter((d) => d.severity === "error")).toEqual([]);
   });
 });

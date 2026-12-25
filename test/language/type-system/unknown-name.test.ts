@@ -36,6 +36,19 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
     expect(e.join("\n")).not.toMatch(/ill-formed/);
   });
 
+  it("flags a call of an undeclared function in a handler and a domain service", async () => {
+    const calls = async (call: string) =>
+      unknownName(
+        await errs(`payload V { a: int }
+        domainService DS { operation o(n: int): int { return ${call} } }
+        queryHandler Q(n: int): int { return ${call} }
+        queryHandler R(n: int): V { return V { a: ${call} } }
+        commandHandler H(n: int): int { return n + ${call} }`),
+      );
+    expect(await calls("zork(n)")).toHaveLength(4);
+    expect(await calls("(n)")).toEqual([]);
+  });
+
   it("accepts a domain-service head and a param head in a member-call statement", async () => {
     const e = await errs(`aggregate Order { total: int
       operation a(o: Order) { o.b() }
@@ -152,6 +165,22 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
       operation f() { let h = half() total := h } }
      `);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);
+  });
+
+  it("accepts `cause`, the principal of a `with` block, and no other use of the name", async () => {
+    const listener = (body: string) => `
+      event Filed { order: Order id }
+      aggregate Order { note: string }
+      command Close { order: Order id }
+      commandHandler CloseIt(cmd: Close): int { return 1 }
+      workflow W { order: Order id  create(e: Filed) by e.order { ${body} } }`;
+    const send = "send Close { order: e.order }";
+    expect(await errs(listener(`with currentUser = cause { ${send} }`))).not.toContainEqual(
+      expect.stringContaining("Unknown name"),
+    );
+    expect(await errs(listener(`let who = cause  ${send}`))).toContainEqual(
+      expect.stringContaining("Unknown name 'cause'"),
+    );
   });
 
   it("does not fire in a `ui` page body (allowlisted zone)", async () => {

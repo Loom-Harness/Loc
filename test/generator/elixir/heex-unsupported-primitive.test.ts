@@ -13,7 +13,7 @@ const SRC = `
 system Demo {
   subdomain M {
     context C has handlers {
-      aggregate Doc { name: string }
+      aggregate Doc is optimisticallyConcurrent { name: string }
     }
   }
   api DemoApi has routes(of: M)

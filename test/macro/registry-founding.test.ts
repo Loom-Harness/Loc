@@ -1,5 +1,5 @@
 // Where the tenancy binds a membership, the `tenancy using <Registry>` block
-// writes the founding: `published event <Registry>Founded { org, owner }`
+// writes the founding: `published event <Registry>Founded { tenant, owner }`
 // beside the registry, and the input-only `owner` on the registry's create,
 // which raises the event (#7190).  What the event carries at runtime is the
 // `registry-founded` corpus fixture; these pin what `unfold` shows and that an
@@ -49,15 +49,17 @@ describe("the tenancy block writes the founding", () => {
   it("declares the published event and adds `owner` to the registry's create", async () => {
     const { org, events } = await printed(model({}));
     expect(events).toEqual([
-      "published event OrgFounded {\n  org: Org id,\n  owner: string? sensitive(pii)\n}",
+      "published event OrgFounded {\n  tenant: Org id,\n  owner: string? sensitive(pii) of this\n}",
     ]);
     expect(org).toContain("create(name: string, owner: string?) {");
-    expect(org).toContain("emit OrgFounded { org: id, owner: owner }");
+    expect(org).toContain("emit OrgFounded { tenant: id, owner: owner }");
   });
 
   it("tags `owner` only when the subdomain's catalogue declares `pii`", async () => {
     const { events } = await printed(model({ pii: false }));
-    expect(events).toEqual(["published event OrgFounded {\n  org: Org id,\n  owner: string?\n}"]);
+    expect(events).toEqual([
+      "published event OrgFounded {\n  tenant: Org id,\n  owner: string?\n}",
+    ]);
   });
 
   it("writes nothing without a membership", async () => {
@@ -71,12 +73,14 @@ describe("the tenancy block writes the founding", () => {
       model({
         org: `{
         name: string
-        create(name: string, owner: string?) { emit OrgFounded { org: id, owner: owner } }
+        create(name: string, owner: string?) { emit OrgFounded { tenant: id, owner: owner } }
       }`,
-        extra: "published event OrgFounded { org: Org id  owner: string? }",
+        extra: "published event OrgFounded { tenant: Org id  owner: string? }",
       }),
     );
-    expect(events).toEqual(["published event OrgFounded {\n  org: Org id,\n  owner: string?\n}"]);
+    expect(events).toEqual([
+      "published event OrgFounded {\n  tenant: Org id,\n  owner: string?\n}",
+    ]);
     expect(org.match(/owner: string\?/g)).toHaveLength(1);
     expect(org.match(/emit OrgFounded/g)).toHaveLength(1);
   });
@@ -103,7 +107,7 @@ describe("the tenancy block writes the registry's search", () => {
     expect(got).toEqual([
       "query SearchOrgs {\n  q: string?\n}",
       "criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower()) || this.slug.toLower().contains(q.toLower())",
-      'queryHandler SearchOrgs(query: SearchOrgs): Org paged {\n  let r = Org.all(SearchOrgsMatch(query.q ?? ""))\n  return r\n}',
+      'queryHandler SearchOrgs(query: SearchOrgs): Org paged requires !currentUser.isSystem {\n  let result = Org.all(SearchOrgsMatch(query.q ?? ""))\n  return result\n}',
     ]);
   });
 
@@ -116,8 +120,8 @@ describe("the tenancy block writes the registry's search", () => {
     const authored = `query SearchOrgs { q: string? }
       criterion SearchOrgsMatch(q: string) of Org = this.name.contains(q)
       queryHandler SearchOrgs(query: SearchOrgs): Org paged {
-        let r = Org.all(SearchOrgsMatch(query.q ?? ""))
-        return r
+        let result = Org.all(SearchOrgsMatch(query.q ?? ""))
+        return result
       }`;
     const got = await search(model({ extra: authored }));
     expect(got).toHaveLength(3);

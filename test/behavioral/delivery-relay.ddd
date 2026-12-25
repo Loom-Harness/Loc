@@ -5,17 +5,17 @@
 system DeliverySys {
   subdomain Ledger {
     context Ledger has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         operation post(label: string, poison: bool, ghost: Account id) {
           emit Posted { account: id, label: label, poison: poison, ghost: ghost }
         }
       }
-      aggregate Entry has crud {
+      aggregate Entry is optimisticallyConcurrent, has crud {
         account: Account id
         label: string
       }
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         name: string
         unique (name)
       }
@@ -26,9 +26,9 @@ system DeliverySys {
         account: Account id
         create(account: Account id, label: string) {
           if label != "" {
-            send PostAccountCommand { id: account, label: label, poison: false, ghost: account }
+            send PostAccount { id: account, label: label, poison: false, ghost: account }
           }
-          send CreateTagCommand { name: label }
+          send CreateTag { name: label }
           emit Posted { account: account, label: label, poison: false, ghost: account }
         }
       }
@@ -36,7 +36,7 @@ system DeliverySys {
       // for the end commit, so the tag stays.
       workflow Untag {
         create(tag: Tag id, ghost: Account id) {
-          send DestroyTagCommand { id: tag }
+          send DestroyTag { id: tag }
           let g = Account.get(ghost)
         }
       }
@@ -50,7 +50,7 @@ system DeliverySys {
       workflow Audit {
         accountId: Account id
         create(e: Posted) by e.account {
-          send CreateEntryCommand { account: e.account, label: e.label }
+          send CreateEntry { account: e.account, label: e.label }
           if e.poison {
             let ghost = Account.get(e.ghost)
           }

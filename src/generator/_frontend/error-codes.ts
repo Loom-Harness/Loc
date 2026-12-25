@@ -10,7 +10,7 @@
 import type { InvariantIR } from "../../ir/types/loom-ir.js";
 import type { SingleFieldPattern } from "../../ir/util/invariant-classify.js";
 import { type FieldLimitCheck, fieldCode, fieldLimitChecks } from "../../ir/util/wire-policy.js";
-import { WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
+import { LIVE_WIRE_ERROR_MESSAGES, WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 import { chromeKey, FORM_CHROME } from "../_walker/i18n-chrome.js";
 import {
@@ -92,7 +92,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
 /** The zod issue codes that mean the value has the wrong type or shape. */
 const TYPE_MISMATCH: ReadonlySet<string> = new Set(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
 
-/** The catalog code of a client-side zod issue: the one a Loom check put on it
+/** The catalog code of a client-side zod issue: the one a form check put on it
  *  (\`params.${TS_RUNTIME.issueCode}\`), else the field reason its zod code names. */
 export function issueCatalogCode(issue: { code?: string; params?: { ${TS_RUNTIME.issueCode}?: string } }): string {
   return issue.params?.${TS_RUNTIME.issueCode} ?? (TYPE_MISMATCH.has(String(issue.code)) ? "field.type-mismatch" : "field.rule");
@@ -114,8 +114,11 @@ export function issueCatalogParams(issue: { params?: Record<string, unknown> }):
  *  with no HTTP status (a fetch that threw, an `HttpErrorResponse` of status 0)
  *  is the unreachable sentence; a 422 whose body names field errors is
  *  `fields`; every other answer is the problem code's localized text.  Raw
- *  module text. */
-export function submitFailureTs(i18n: boolean): string {
+ *  module text.  `statusCodes` is the frontend's status table. */
+export function submitFailureTs(
+  i18n: boolean,
+  statusCodes: Readonly<Record<number, string>> = STATUS_PROBLEM_CODE,
+): string {
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";
   const unreachable = i18n
     ? `t(${JSON.stringify(chromeKey(UNREACHABLE_CHROME))}, ${JSON.stringify(unreachableEnglish)})`
@@ -123,8 +126,9 @@ export function submitFailureTs(i18n: boolean): string {
   // The English of each code the table can answer.  Under i18n each reads
   // through the catalog (the active locale's text, keyed by its code); without
   // one it is the plain English.
-  const englishOf = (code: string): string => WIRE_ERROR_MESSAGES[code] ?? "";
-  const answerable = [...new Set(Object.values(STATUS_PROBLEM_CODE))].filter(
+  const englishOf = (code: string): string =>
+    WIRE_ERROR_MESSAGES[code] ?? LIVE_WIRE_ERROR_MESSAGES[code] ?? "";
+  const answerable = [...new Set(Object.values(statusCodes))].filter(
     (code) => code !== FALLBACK_PROBLEM_CODE,
   );
   const problemEnglish = i18n
@@ -150,7 +154,7 @@ const PROBLEM_ENGLISH: Readonly<Record<string, string>> = ${JSON.stringify(
 const problemEnglish = (code: string): string =>
   PROBLEM_ENGLISH[code] ?? PROBLEM_ENGLISH[FALLBACK_PROBLEM_CODE];`;
   return `/** The problem code each status answers when the body names none. */
-const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(STATUS_PROBLEM_CODE)};
+const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(statusCodes)};
 /** The code of a status the table does not name. */
 const FALLBACK_PROBLEM_CODE = ${JSON.stringify(FALLBACK_PROBLEM_CODE)};
 ${problemEnglish}
@@ -170,25 +174,25 @@ export type SubmitFailure = { kind: "fields" } | { kind: "form"; message: string
  *  \`ApiError\` (\`status\`, parsed \`body\`) or an \`HttpErrorResponse\`
  *  (\`status\`, parsed \`error\`). */
 export function classifySubmitFailure(error: unknown): SubmitFailure {
-  const e = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
-  if (typeof e.status !== "number" || e.status === 0) {
+  const failure = (error && typeof error === "object" ? error : {}) as { status?: unknown; body?: unknown; error?: unknown };
+  if (typeof failure.status !== "number" || failure.status === 0) {
     return { kind: "form", message: ${unreachable} };
   }
-  const raw = e.body !== undefined ? e.body : e.error;
-  const pd = (raw && typeof raw === "object" ? raw : {}) as {
+  const answer = failure.body !== undefined ? failure.body : failure.error;
+  const problem = (answer && typeof answer === "object" ? answer : {}) as {
     code?: unknown;
     detail?: unknown;
     title?: unknown;
     params?: Record<string, unknown>;
     errors?: unknown;
   };
-  if (e.status === 422 && Array.isArray(pd.errors) && pd.errors.length > 0) return { kind: "fields" };
-  const code = typeof pd.code === "string" && pd.code ? pd.code : (STATUS_PROBLEM_CODE[e.status] ?? FALLBACK_PROBLEM_CODE);
+  if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
+  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
   const english =
-    (typeof pd.detail === "string" && pd.detail) ||
-    (typeof pd.title === "string" && pd.title) ||
+    (typeof problem.detail === "string" && problem.detail) ||
+    (typeof problem.title === "string" && problem.title) ||
     problemEnglish(code);
-  return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, pd.params)) };
+  return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, problem.params)) };
 }
 `;
 }

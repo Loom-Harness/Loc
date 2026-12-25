@@ -11,7 +11,7 @@ Macros expand at AST phase ②, so a synthesised member is indistinguishable fro
 The header after a declaration's name carries two words: `is` names capabilities, `has` attaches macro calls. A macro is admitted on exactly four hosts — `aggregate`, `context`, `ui`, and `api` — matching the four macro target kinds (`MacroTarget` in [`src/macros/api/define.ts`](../../src/macros/api/define.ts)). Items are comma-separated and applied left to right, so they compose; either word may repeat, and a bare name after a comma continues the previous word:
 
 ```ddd
-aggregate Order is softDeletable has softDelete {   // capability, then macro
+aggregate Order is softDeletable, optimisticallyConcurrent has softDelete {   // capability, then macro
   reference: string
 }
 ```
@@ -47,13 +47,13 @@ aggregate Order has crud(updateOnly: true) { reference: string }
 
 ## The stdlib
 
-Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered at toolchain boot by `loadStdlibMacros()`. Grouped by target:
+The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered at toolchain boot by `loadStdlibMacros()`. Grouped by target:
 
 | Macro | Target | Params | Emits |
 |---|---|---|---|
 | `crud` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
 | `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations |
-| `softDeleteByDefault` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
+| `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
 | `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
 | `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Agg.all(<read>)`), optionally gated |
@@ -61,6 +61,9 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
 | `pagedRoute` | `api` | `of: Criterion \| Retrieval` | the `GET …/projections/<read>` route binding to `pagedHandler`'s handler |
 | `getRoute` | `api` | `of: Criterion \| Aggregate`, `key?: string` | the `GET /<aggs>/<read>` route binding to `getHandler`'s handler — the URL a declared find of that name had |
+| `pages` | `ui` | `of: [Api, …]` (apis only) | List / New / Detail pages for every aggregate the apis route, reading through the apis' operations, and the ui's `frame:` |
+| `home` | `ui` | — | the Home page at `/`, linking the ui's list pages, and the workflows index |
+| `sharing` | `aggregate` | `partners?: Aggregate` | the share aggregate, its events and policies (needs a tenancy) |
 | `scaffold` | `ui` | `subdomains:`, `contexts:`, `aggregates:`, `workflows:` (all ref-lists) | Home / WorkflowsIndex singletons + delegates to the composers below |
 | `scaffoldSubdomain` | `ui` | `of: Subdomain` | one `scaffoldContext` per context in the subdomain |
 | `scaffoldContext` | `ui` | `of: BoundedContext` | one `scaffoldAggregate` / `scaffoldWorkflow` per member |
@@ -68,8 +71,6 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 | `scaffoldWorkflow` | `ui` | `of: Workflow` | the workflow Form page, plus read-only instance pages when the workflow is observable |
 
 `scaffoldView` is **gone** — it was removed with the `view` declaration (replaced by `projection`; see [Projections](10-repositories-and-queries.md#projection--the-read-model)).
-
-> **`auto-paged-table` is not a `has` macro.** [`stdlib/auto-paged-table.ts`](../../src/macros/stdlib/auto-paged-table.ts) is an **always-on** AST pass the expander runs after header expansion (`autoPagePagedTables(model)`, [`expander.ts`](../../src/macros/expander.ts)). It rewrites a hand-written `Table` over a paged read into the shape the scaffold emits — page `state`, `paged: true`, `serverPaged`, `totalPages` — because page state is a structural declaration the body walker cannot add. A `Table` that already carries `page:`/`serverPaged:`, a `QueryView` that already declares `paged:`, or a read that already passes arguments is left byte-identical.
 
 ## Macros vs. capabilities
 
@@ -82,28 +83,29 @@ They share the declaration header and are easy to conflate, but they are differe
 | Hosts | aggregate / context / ui / api | aggregate / context only |
 | Takes args | yes | no |
 
-A capability takes no arguments, so `is auditable(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
+A capability takes no arguments, so `is timestamped(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
 
 Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prelude.ts)); a workspace `capability` of the same name shadows the prelude one:
 
 | Capability | Adds |
 |---|---|
-| `auditable` | `createdAt` / `updatedAt` / `createdBy` / `updatedBy` (all `managed`) + the `onCreate` / `onUpdate` stamp rules |
+| `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
+| `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
 | `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
 | `tenantOwned` | `tenantId` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
-| `versioned` | `version: int token = 1` — the optimistic-concurrency marker |
+| `optimisticallyConcurrent` | `rowVersion: int token = 1` — the optimistic-concurrency marker |
 
 ## `crud`
 
-`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `auditable`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
+`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
 
 Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a macro or capability that owns the create/delete lifecycle.
 
 ::: tabs macro
 == written
 ```ddd
-aggregate Product has crud {
+aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   price: decimal
   sku: string immutable        // create-only: dropped from update
@@ -112,7 +114,7 @@ aggregate Product has crud {
 ```
 == expanded
 ```ddd
-aggregate Product {
+aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
   sku: string immutable
@@ -166,13 +168,13 @@ Soft delete is split deliberately: the **state + read filter** ship as the built
 == written
 ```ddd
 context Sales {
-  aggregate Order is softDeletable has softDelete { reference: string }
+  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { reference: string }
 }
 ```
 == expanded (unfolding `softDelete` only)
 ```ddd
 context Sales {
-  aggregate Order is softDeletable {   // the capability stays — unfold ejects one call
+  aggregate Order is softDeletable, optimisticallyConcurrent {   // the capability stays — unfold ejects one call
     reference: string
 
     operation softDelete() {
@@ -195,7 +197,7 @@ The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read
 == node
 ```ts
 // <context>/order.repository.ts — every read carries the capability filter
-const rootRows = await this.db.select().from(schema.orders)
+const orderRows = await this.db.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```
@@ -211,21 +213,21 @@ public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 ```
 ::: end
 
-### `softDeleteByDefault`
+### `softDelete` on a context
 
-`softDeleteByDefault` is the **context-level** convenience: it applies `is softDeletable` to the context (fanning the state + filter to every aggregate) and invokes `softDelete` on each child aggregate. Unfolding it one level shows that fan-out as explicit per-aggregate clauses:
+A macro is looked up by its name and the kind of declaration it is written on. `has softDelete` on a context applies `is softDeletable` to the context (fanning the state + filter to every aggregate) and invokes `softDelete` on each child aggregate. Unfolding it one level shows that fan-out as explicit per-aggregate clauses:
 
 ::: tabs macro
 == written
 ```ddd
-context Billing has softDeleteByDefault {
-  aggregate Invoice { number: string }
+context Billing has softDelete {
+  aggregate Invoice is optimisticallyConcurrent { number: string }
 }
 ```
 == expanded (one unfold level)
 ```ddd
 context Billing is softDeletable {   // ← fans the capability to every aggregate
-  aggregate Invoice has softDelete { number: string }   // ← ops added per child
+  aggregate Invoice is optimisticallyConcurrent, has softDelete { number: string }   // ← ops added per child
 }
 ```
 ::: end
@@ -270,14 +272,14 @@ Generating the full system materialises the leaf pages — a Home plus per-aggre
 == react
 ```
 web_app/src/pages/home.tsx
-web_app/src/pages/products/list.tsx     ← useAllProducts(), Table, "New product" button, pager
+web_app/src/pages/products/list.tsx     ← useProductList(), Table, "New product" button, pager
 web_app/src/pages/products/new.tsx
 web_app/src/pages/products/detail.tsx
 ```
 ```tsx
 // pages/products/list.tsx (excerpt) — the List page binds the aggregate's paged findAll hook
 export default function ProductList() {
-  const productAll = useAllProducts({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const products = useProductList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack data-testid="products-list">
       {/* breadcrumbs, title, "New product" → navigate("/products/new") */}
@@ -300,7 +302,7 @@ The same "one macro emits, its pair binds to it" split covers the handler and ro
 == written
 ```ddd
 context Catalog has handlers {
-  aggregate Product {
+  aggregate Product is optimisticallyConcurrent {
     name: string
     price: money
     operation rename(newName: string) { name := newName }
@@ -315,28 +317,28 @@ response ProductResponse {
   version: int
 }
 
-query GetProductByIdQuery {
+query GetProductById {
   id: Product id
 }
 
-command RenameProductCommand {
+command RenameProduct {
   id: Product id,
   newName: string
 }
 
-queryHandler GetProductById(query: GetProductByIdQuery): ProductResponse {
-  let o = Product.get(query.id)
-  return o
+queryHandler GetProductById(query: GetProductById): ProductResponse {
+  let product = Product.get(query.id)
+  return product
 }
 
-commandHandler RenameProduct(cmd: RenameProductCommand) {
-  let o = Product.get(cmd.id)
-  o.rename(cmd.newName)
+commandHandler RenameProduct(cmd: RenameProduct) {
+  let product = Product.get(cmd.id)
+  product.rename(cmd.newName)
 }
 ```
 ::: end
 
-Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record is named after its handler: `<Handler>Command` for a write, `<Handler>Query` for a read.
+Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record has the name of its handler, starting with a capital: `CanCloseTicket` for `canCloseTicket`.
 
 An operation whose result is an expected failure (`T or E`, a union with an `error` variant) gets a handler that answers that result: the handler declares it and answers each variant from its own arm (`return` the success, `fail` the error), so the error answers its mapped status and rolls the command back (see [Expected failures](13-workflows.md#expected-failures)). An operation whose result is any other `or` union (`int or string`) is answered bare, on the tagged `type` wire; a handler answering a union with more than one non-`error` variant is refused on the frozen backends (`loom.target-frozen-unsupported`, `result:multiSuccess@handler`).
 
@@ -345,7 +347,7 @@ An operation whose result is an expected failure (`T or E`, a union with an `err
 ```ddd
 context Sales has handlers {
   error Unsettled { code: string }
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     code: string
     paid: int
     operation close(): Order or Unsettled {
@@ -358,9 +360,9 @@ context Sales has handlers {
 ```
 == expanded
 ```ddd
-commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled {
-  let o = Order.get(cmd.id)
-  let r = o.close()
+commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled {
+  let order = Order.get(cmd.id)
+  let r = order.close()
   match r {
     Order v => { return v }
     Unsettled v => { fail v }
@@ -382,17 +384,17 @@ switch (r.type) {
     break;
   }
 }
-if (handlerResult.type === "Unsettled") throw __rollback;   // 409 problem+json, nothing written
+if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, nothing written
 ```
 ::: end
 
-An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg>Query { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
+An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
 
 ::: tabs macro
 == written
 ```ddd
 context Support has handlers {
-  aggregate Ticket {
+  aggregate Ticket is optimisticallyConcurrent {
     owner: string
     closed: bool managed = false
     operation close() when !closed { closed := true }
@@ -404,22 +406,22 @@ context Support has handlers {
 ```ddd
 payload CanResult { allowed: bool }
 
-query CanCloseTicketQuery { id: Ticket id }
+query CanCloseTicket { id: Ticket id }
 
-queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
-  let o = Ticket.get(query.id)
-  return CanResult { allowed: can o.close() }
+queryHandler canCloseTicket(query: CanCloseTicket): CanResult {
+  let ticket = Ticket.get(query.id)
+  return CanResult { allowed: can ticket.close() }
 }
 // on the api, from routes:
-route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
+route GET "/tickets/{id}/can_close" send Support.CanCloseTicket
 // `reassign` reads `to` in a gate: no permission query
 ```
 == generated (node)
 ```ts
 // http/deskApi-routes.ts — GET /tickets/{id}/can_close
 const tickets = new TicketRepository(db, events);
-const o = await tickets.getById(id);
-return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
+const ticket = await tickets.getById(id);
+return c.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
 ```
 ::: end
 
@@ -429,14 +431,14 @@ return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
 == written
 ```ddd
 context Catalog has pagedHandler(of: Named) {
-  aggregate Product { name: string  price: money }
+  aggregate Product is optimisticallyConcurrent { name: string  price: money }
   criterion Named(needle: string) of Product = this.name == needle
 }
 ```
 == expanded
 ```ddd
-query ListProductByNamedQuery { needle: string }
-queryHandler ListProductByNamed(query: ListProductByNamedQuery): Product paged {
+query ListProductByNamed { needle: string }
+queryHandler ListProductByNamed(query: ListProductByNamed): Product paged {
   let r = Product.all(Named(query.needle))
   return r
 }
@@ -449,7 +451,7 @@ Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is 
 == written
 ```ddd
 context Catalog has pagedHandler(of: Cheapest, requires: Staff) {
-  aggregate Product { name: string  price: money }
+  aggregate Product is optimisticallyConcurrent { name: string  price: money }
   policy Staff(): bool = currentUser.role == staff
   criterion Named(needle: string) of Product = this.name == needle
   retrieval Cheapest(needle: string) of Product { where Named(needle)  sort: [price asc] }
@@ -458,13 +460,13 @@ api CatalogApi has routes(of: Sales), pagedRoute(of: Cheapest) { }
 ```
 == expanded
 ```ddd
-query ListProductByCheapestQuery { needle: string }
-queryHandler ListProductByCheapest(query: ListProductByCheapestQuery): Product paged requires Staff() {
+query ListProductByCheapest { needle: string }
+queryHandler ListProductByCheapest(query: ListProductByCheapest): Product paged requires Staff() {
   let r = Product.all(Cheapest(query.needle))
   return r
 }
 // on CatalogApi:
-route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery
+route GET "/products/projections/cheapest" send Catalog.ListProductByCheapest
 ```
 == node
 ```ts
@@ -472,11 +474,11 @@ route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQue
 // controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
-const __query = httpCtx.req.valid("query");
-const query = { needle: __query.needle };
+const queryParams = c.req.valid("query");
+const query = { needle: queryParams.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);
-const result = await products.pageCheapest(query.needle, __query.page, __query.pageSize, __query.sort, __query.dir);
+const result = await products.pageCheapest(query.needle, queryParams.page, queryParams.pageSize, queryParams.sort, queryParams.dir);
 
 // <context>/product.repository.ts — a whitelisted `sort` wins, else the declared terms + `id`
 const orderBy = Object.hasOwn(sortColumns, sort)
@@ -485,12 +487,12 @@ const orderBy = Object.hasOwn(sortColumns, sort)
 ```
 ::: end
 
-`routes(of: <Subdomain>)` and `pagedRoute(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProductCommand`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery`):
+`routes(of: <Subdomain>)` and `pagedRoute(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProduct`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapest`):
 
 ```ddd
 subdomain Sales {
   context Catalog has handlers {      // emits the handlers …
-    aggregate Product { name: string }
+    aggregate Product is optimisticallyConcurrent { name: string }
   }
 }
 api SalesApi has routes(of: Sales)   // … and this emits the routes onto them
@@ -514,11 +516,11 @@ const ProductTotalsResponse = ProductTotalsRow.openapi("ProductTotalsResponse");
 ```
 ::: end
 
-## Audit — the built-in `capability auditable`
+## Audit columns — `timestamped` and `attributed`
 
-> **Not a macro.** `audit` / `auditable` no longer exist as macros. Audit ships as the built-in `capability auditable` — apply it with `is auditable`, not a `has` item.
+> **Not macros.** The audit columns ship as built-in capabilities — apply them with `is`, not a `has` item.
 
-The capability adds the four canonical fields (`createdAt`, `updatedAt`, `createdBy: User id`, `updatedBy: User id`, all `managed`) and the context-level `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). Fields + the `is` opt-in are per-aggregate; the stamp rules are a context-level concern, so they live in the capability, not on each aggregate. See [Capabilities](11-capabilities-filters-stamps.md).
+`timestamped` adds `createdAt` / `updatedAt`, `attributed` adds `createdBy: User id` / `updatedBy: User id` (all `managed`), each with its `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). See [Capabilities](11-capabilities-filters-stamps.md).
 
 ## Validation gates
 
@@ -537,7 +539,8 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-non-ast-result` | `expand` returned something that isn't an AST member or capability node |
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
-| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `ShipOrderCommand`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
+| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd
@@ -559,7 +562,7 @@ ui W has scaffoldAggregate(of: Nope) { }
 Code a macro synthesises is checked like code you wrote. A check that fails inside it has no source text of its own to point at, so it is reported on the macro's name in the header item that produced it, keeps its own code, and names the macro (`loom.macro-synthesised` is the attribution's wording, not a separate diagnostic):
 
 ```ddd
-aggregate Lease has crud, withLateFees(ratePct: 7) {   // withLateFees assigns a string to a money field
+aggregate Lease is optimisticallyConcurrent, has crud, withLateFees(ratePct: 7) {   // withLateFees assigns a string to a money field
   monthlyRent: money
 }
 // 4:37 error: Cannot assign 'string' to 'money' (in code synthesised by 'withLateFees')
@@ -598,7 +601,7 @@ export default defineMacro({
 });
 ```
 
-The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`, `assignStmt`, `nameRef`, `commandHandler`, `route`, `singletonProjection`, `page`, `area`, …) and host-inspection helpers (`writableUpdateFields`, `writableCreateFields`, `aggregatesIn`, `workflowsIn`, `apiReadFields`). A context-, ui-, or api-level macro fans work outward with `invokeMacro(childName, { target })` — the composition pattern `scaffold` and `softDeleteByDefault` use. Inside-out invocation (an aggregate macro reaching up to a context) is refused by the expander's splice-time descendant check (`loom.macro-escapes-host`). The full factory catalogue is [`../macro-api.md`](../macro-api.md).
+The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`, `assignStmt`, `nameRef`, `commandHandler`, `route`, `singletonProjection`, `page`, `area`, …) and host-inspection helpers (`writableUpdateFields`, `writableCreateFields`, `aggregatesIn`, `workflowsIn`, `apiReadFields`). A context-, ui-, or api-level macro fans work outward with `invokeMacro(childName, { target })` — the composition pattern `scaffold` and a context `softDelete` use. Inside-out invocation (an aggregate macro reaching up to a context) is refused by the expander's splice-time descendant check (`loom.macro-escapes-host`). The full factory catalogue is [`../macro-api.md`](../macro-api.md).
 
 > **Honest gap — project-local discovery.** The `defineMacro` surface and the registry are built for project-local `.loom/macros/*.ts` modules (the registry doc-comment describes the intended `.ts → .js → load` path), but `bootMacros` only loads the **stdlib** — there is no wired filesystem-discovery loader for `.loom/macros/` in the CLI/LSP boot path today. A new macro must be registered in code (`registerMacro` / the stdlib barrel). Treat custom-macro authoring as the stdlib-extension path, not a drop-in plugin directory, until discovery lands.
 
@@ -606,18 +609,18 @@ The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`
 
 `unfold` rewrites a `has X(...)` item into its expanded `.ddd` in place, proving macros are demonstrably sugar. It is reachable as the LSP code action (VS Code "Unfold macro 'X'") and as the transport-neutral toolkit call `unfoldMacro(source, macro, on)` ([`src/api/refactor.ts`](../../src/api/refactor.ts), exposed as the `loom_unfold_macro` agent tool) — it **returns** edits, it does not apply them. There is no dedicated `ddd unfold` CLI subcommand.
 
-It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `has <child>(...)` item on its target (the explicit fan-out you saw under `scaffold` and `softDeleteByDefault`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's header is rewritten atomically (the unfolded call removed, any new `has child` or `is capability` items spliced in, the whole header stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
+It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `has <child>(...)` item on its target (the explicit fan-out you saw under `scaffold` and a context `softDelete`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's header is rewritten atomically (the unfolded call removed, any new `has child` or `is capability` items spliced in, the whole header stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
 
 A `ui`-target macro also offers **per-page** unfolds — "Unfold page 'Orders / Detail'" ejects one scaffolded page as source and leaves its siblings generated, relying on the same override-by-name merge an explicit `page <Name>` uses. That variant is insert-only: the header is not rewritten.
 
 ```ddd
 // before — cursor on `crud`, run "Unfold macro 'crud'"
-aggregate Product has crud { name: string  price: decimal }
+aggregate Product is optimisticallyConcurrent, has crud { name: string  price: decimal }
 ```
 ↓
 ```ddd
 // after — the header is gone, the operations are now plain source
-aggregate Product {
+aggregate Product is optimisticallyConcurrent {
   name: string
   price: decimal
 
@@ -639,7 +642,7 @@ aggregate Product {
 
 ## Cross-references
 
-- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `auditable` / `softDeletable` capabilities and the `softDelete` macro build on.
+- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `timestamped` / `softDeletable` capabilities and the `softDelete` macro build on.
 - [UI pages](15-ui-pages-structure.md) — the page DSL the scaffold macros emit.
 - [Repositories & queries](10-repositories-and-queries.md) — the `projection` read model `dashboard` emits, the `criterion` the paged scaffolds take, and the `ignoring` bypass.
 - [`../scaffold-macros.md`](../scaffold-macros.md) — the authoritative stdlib reference.

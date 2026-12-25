@@ -95,6 +95,7 @@ import {
   type BoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
+  isQueryTimeProjection,
   type LoomModel,
   type ProjectionIR,
   type RepositoryIR,
@@ -103,6 +104,7 @@ import {
 } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates, operationGates } from "../../src/ir/util/op-gates.js";
 import { isAlwaysDenyGate } from "../../src/ir/util/read-gates.js";
 import { platformFor } from "../../src/platform/registry.js";
@@ -110,6 +112,7 @@ import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { installPlurals, withPlurals } from "../_helpers/plurals.js";
+import { systemsOf } from "../_helpers/system-view.js";
 import { AUTHZ_LADDERS } from "../behavioral/registers.mjs";
 import { E2E_LESS_CORPUS_FIXTURES } from "./api-caller-census-pins.js";
 import { AUTHZ_GATE_PINS, NON_PARSING_SOURCES, R } from "./authz-gate-census-pins.js";
@@ -256,7 +259,7 @@ function aggregateSeamGates(agg: AggregateIR | undefined, routeClass: string): G
   // A read mask redacts a field of the RETURNED projection, so it is a gate on
   // read surfaces only.  `create` answers `{ id }` and `destroy` answers 204,
   // so neither carries the masked shape.
-  if (isRead && (agg.fields ?? []).some((f) => f.maskUnless)) out.push("mask");
+  if (isRead && (agg.fields ?? []).some(fieldMask)) out.push("mask");
   return out;
 }
 
@@ -281,7 +284,10 @@ function servedContexts(sys: SystemIR): Set<string> {
 function projectionRoutes(proj: ProjectionIR): { method: string; path: string }[] {
   const base = `${API_BASE_PATH}/projections/${snake(proj.name)}`;
   const out = [{ method: "GET", path: base }];
-  if (proj.correlationField) out.push({ method: "GET", path: `${base}/{id}` });
+  // A query-time projection keyed by a field is read as rows only; a folded
+  // one also has the read by key.
+  if (proj.correlationField && !isQueryTimeProjection(proj))
+    out.push({ method: "GET", path: `${base}/{id}` });
   return out;
 }
 
@@ -339,7 +345,7 @@ function surfacesOf(model: LoomModel): Surfaces {
     });
   };
 
-  for (const sys of model.systems) {
+  for (const sys of systemsOf(model)) {
     const served = servedContexts(sys);
     const ctxByName = new Map<string, BoundedContextIR>();
     for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
@@ -547,11 +553,18 @@ const CLASS_GATE: Readonly<Record<keyof typeof R, GateKind | null>> = {
   oneSeededId: null,
   notABehaviouralCase: null,
   rowDataGate: "requires",
+  seededMembershipRole: "requires",
   admitsEveryCaller: "requires",
   requestDataGate: "requires",
+  trailGate: "requires",
   importGateOnly: "requires",
   contradictoryGates: "requires",
+  closedErasureRead: "requires",
+  macroClosedGate: "requires",
+  signedInGate: "requires",
   tenancyProvenByFixture: "tenancy",
+  levelRuleByFixture: "tenancy",
+  streamDenyByFixture: "policy",
   probeAnswersFalse: "requires",
   principalFreeGate: "policy",
   sharedTenancyIdentity: "tenancy",
@@ -738,10 +751,17 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
     expect(seen.sort()).toEqual([
       "explicitHandler GET /api/access",
       "explicitHandler GET /api/access_records",
+      "explicitHandler GET /api/access_records/{id}",
+      "explicitHandler GET /api/access_via/{id}",
       "explicitHandler GET /api/audit/trail",
+      "explicitHandler GET /api/audit/trail_via/{id}",
       "explicitHandler GET /api/audit_entries",
+      "explicitHandler GET /api/audit_entries/{id}",
       "explicitHandler GET /api/dead_letters",
+      "explicitHandler GET /api/dead_letters/{id}",
       "explicitHandler GET /api/ops/stuck",
+      "explicitHandler GET /api/ops/stuck_direct/{id}",
+      "explicitHandler GET /api/ops/stuck_via/{id}",
       "find GET /api/access_records",
       "find GET /api/audit_entries",
       "find GET /api/dead_letters",
@@ -804,7 +824,7 @@ system Mut {
   user { id: string  role: string }
   subdomain Core {
     context Ops has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         operation rename(to: string) requires currentUser.role == agent {
           name := to
@@ -932,8 +952,8 @@ system MutHandler {
   user { id: string  role: string }
   subdomain Core {
     context Ops has handlers {
-      aggregate Widget has crud { name: string }
-      aggregate Gadget has crud { name: string }
+      aggregate Widget is optimisticallyConcurrent, has crud { name: string }
+      aggregate Gadget is optimisticallyConcurrent, has crud { name: string }
       criterion ByName(name: string) of Widget = this.name == name
       policy { read Widget requires currentUser.role == agent }
       queryHandler GetWidget(name: string): Widget {

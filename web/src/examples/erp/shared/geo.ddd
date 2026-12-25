@@ -13,7 +13,7 @@ valueObject Address {
   country: Country
   invariant addressLineIsRequired: line1.length > 0
   invariant postalCodeIsRequired: postalCode.length > 0
-  derived display: string = line1 + ", " + city + " " + postalCode
+  derived label: string = line1 + ", " + city + " " + postalCode
 }
 
 valueObject GeoPoint {

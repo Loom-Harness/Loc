@@ -40,6 +40,7 @@ import {
   type ExprIR,
   type TypeIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -183,13 +184,24 @@ function validateMethodResolution(loom: EnrichedLoomModel, diags: LoomDiagnostic
   // A handler's `n.op(…)` statement is an `op-call` node, not a method-call
   // expression.  (A workflow's op-calls are `loom.workflow-unknown-operation`.)
   for (const ctx of allContexts(loom)) {
-    for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
-      for (const top of h.statements) {
-        walkWorkflowStmtsDeep(top, (st) => {
-          if (st.kind === "op-call") report(st.aggName, st.op, `${ctx.name}/${h.name}`);
-        });
-      }
-    }
+    eachContextBody(
+      ctx,
+      {
+        "workflow-create": "a workflow's op-call is reported by `loom.workflow-unknown-operation`",
+        "workflow-reactor": "a workflow's op-call is reported by `loom.workflow-unknown-operation`",
+        expr: "a method call in an expression is reported by the walk above",
+        stmts: "an `op-call` statement exists only in a workflow or handler body",
+        test: "an `op-call` statement exists only in a workflow or handler body",
+      },
+      (b) => {
+        if (b.form !== "workflow") return;
+        for (const top of b.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "op-call") report(st.aggName, st.op, `${ctx.name}/${entryName(b)}`);
+          });
+        }
+      },
+    );
   }
 }
 

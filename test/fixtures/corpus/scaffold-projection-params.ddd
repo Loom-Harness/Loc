@@ -10,11 +10,11 @@ system ScaffoldProjectionParamsSys {
 
   subdomain Matching {
     context Ranking has handlers {
-      aggregate Run has crud {
+      aggregate Run is optimisticallyConcurrent, has crud {
         label: string
       }
 
-      aggregate MatchResult has crud {
+      aggregate MatchResult is optimisticallyConcurrent, has crud {
         run: Run id
         provider: string
         score: decimal
@@ -75,69 +75,69 @@ system ScaffoldProjectionParamsSys {
   }
 
   test e2e "declared params filter every arm, and are checked like inputs" against d {
-    let r1 = api.runs.create({ label: "first" })
-    let r2 = api.runs.create({ label: "second" })
-    let a = api.matchResults.create({ run: r1.id, provider: "acme", score: 9.5, rank: 1, qualifies: true, matchedOn: "2026-08-01" })
-    let b = api.matchResults.create({ run: r1.id, provider: "globex", score: 7.25, rank: 3, qualifies: true, matchedOn: "2026-07-01" })
-    let c = api.matchResults.create({ run: r1.id, provider: "initech", score: 4, rank: 5, qualifies: false, matchedOn: "2026-08-02" })
-    let d2 = api.matchResults.create({ run: r2.id, provider: "umbrella", score: 8, rank: 2, qualifies: true, matchedOn: "2026-08-03" })
+    let r1 = RankingApi.createRun(label: "first")
+    let r2 = RankingApi.createRun(label: "second")
+    let a = RankingApi.createMatchResult(run: r1.id, provider: "acme", score: 9.5, rank: 1, qualifies: true, matchedOn: "2026-08-01")
+    let b = RankingApi.createMatchResult(run: r1.id, provider: "globex", score: 7.25, rank: 3, qualifies: true, matchedOn: "2026-07-01")
+    let c = RankingApi.createMatchResult(run: r1.id, provider: "initech", score: 4, rank: 5, qualifies: false, matchedOn: "2026-08-02")
+    let d2 = RankingApi.createMatchResult(run: r2.id, provider: "umbrella", score: 8, rank: 2, qualifies: true, matchedOn: "2026-08-03")
 
     // ── GROUPED: only run r1's rows, one group per `qualifies` ─────────────
-    let outcome = api.ranking.listRunOutcome({ r: r1.id })
-    expect(outcome.count()).toBe(2)
-    let passing = outcome.where(o => o.qualifies).first()
+    let outcome = RankingApi.listRunOutcome(r: r1.id)
+    expect(outcome.total).toBe(2)
+    let passing = outcome.items.where(o => o.qualifies).first()
     expect(passing.providers).toBe(2)
     expect(decimal(passing.bestScore)).toBe(9.5)
-    let other = api.ranking.listRunOutcome({ r: r2.id })
-    expect(other.count()).toBe(1)
-    expect(other.first().providers).toBe(1)
+    let other = RankingApi.listRunOutcome(r: r2.id)
+    expect(other.total).toBe(1)
+    expect(other.items.first().providers).toBe(1)
 
     // ── SINGLETON: the int param bounds the count ──────────────────────────
-    expect(api.ranking.getTopRanked({ maxRank: 2 }).providers).toBe(2)
-    expect(api.ranking.getTopRanked({ maxRank: 5 }).providers).toBe(4)
-    expect(api.ranking.getTopRanked({ maxRank: 0 }).providers).toBe(0)
+    expect(RankingApi.getTopRanked(maxRank: 2).providers).toBe(2)
+    expect(RankingApi.getTopRanked(maxRank: 5).providers).toBe(4)
+    expect(RankingApi.getTopRanked(maxRank: 0).providers).toBe(0)
 
     // ── REPOSITORY arm: decimal + bool + date together ─────────────────────
-    let q = api.ranking.listQualifying({ minScore: 7.5, q: true, since: "2026-07-15" })
-    expect(q.count()).toBe(2)
-    let none = api.ranking.listQualifying({ minScore: 1, q: false, since: "2026-09-01" })
-    expect(none.count()).toBe(0)
+    let q = RankingApi.listQualifying(minScore: 7.5, q: true, since: "2026-07-15")
+    expect(q.total).toBe(2)
+    let none = RankingApi.listQualifying(minScore: 1, q: false, since: "2026-09-01")
+    expect(none.total).toBe(0)
 
     // ── an enum and an optional parameter ──────────────────────────────────
-    expect(api.ranking.getByTier({ tier: "gold" }).providers).toBe(4)
-    expect(api.ranking.getByTier({ tier: "silver", note: "x" }).providers).toBe(4)
-    expect(api.ranking.getByTier({ tier: "bronze" })).toThrow(422)
+    expect(RankingApi.getByTier(tier: gold).providers).toBe(4)
+    expect(RankingApi.getByTier(tier: silver, note: "x").providers).toBe(4)
+    expect(RankingApi.getByTier(tier: "bronze")).toThrow(422)
 
     // ── malformed params are refused before any query runs ─────────────────
     // The refusals the wire policy rules for a scalar (`malformed-id`,
     // `integer-range`, `type-mismatch`): the same 422 `field-invalid` envelope, code and
     // sentence an operation input gets, with the param's pointer.
-    expect(api.ranking.listRunOutcome({ r: "not-a-uuid" })).toThrow(422)
-    expect(api.ranking.getTopRanked({ maxRank: 3000000000 })).toThrow(422)
+    expect(RankingApi.listRunOutcome(r: "not-a-uuid")).toThrow(422)
+    expect(RankingApi.getTopRanked(maxRank: 3000000000)).toThrow(422)
     // A value whose text does not parse as its declared type: the ruled
     // `type-mismatch` code and its kind's sentence, one per kind.
-    expect(api.ranking.getTopRanked({ maxRank: "many" })).toThrow(422)
-    expect(api.ranking.listQualifying({ minScore: "lots", q: true, since: "2026-07-15" })).toThrow(422)
-    expect(api.ranking.listQualifying({ minScore: 1, q: "maybe", since: "2026-07-15" })).toThrow(422)
-    expect(api.ranking.listQualifying({ minScore: 1, q: true, since: "yesterday" })).toThrow(422)
+    expect(RankingApi.getTopRanked(maxRank: "many")).toThrow(422)
+    expect(RankingApi.listQualifying(minScore: "lots", q: true, since: "2026-07-15")).toThrow(422)
+    expect(RankingApi.listQualifying(minScore: 1, q: "maybe", since: "2026-07-15")).toThrow(422)
+    expect(RankingApi.listQualifying(minScore: 1, q: true, since: "yesterday")).toThrow(422)
 
     // The two aggregates' own routes beside the read models.  An update that
     // moves a row across a filter moves it across the projection too.
-    expect(api.runs.getById(r1).label).toBe("first")
-    api.runs.update(r2, { label: "second run" })
-    expect(api.runs.all().total).toBe(2)
-    expect(api.matchResults.getById(c).provider).toBe("initech")
-    api.matchResults.update(c, { run: r1.id, provider: "initech", score: 4, rank: 2, qualifies: false, matchedOn: "2026-08-02" })
-    expect(api.ranking.getTopRanked({ maxRank: 2 }).providers).toBe(3)
-    expect(api.matchResults.all().total).toBe(4)
+    expect(RankingApi.getRunById(id: r1.id).label).toBe("first")
+    RankingApi.updateRun(id: r2.id, label: "second run")
+    expect(RankingApi.listRuns().total).toBe(2)
+    expect(RankingApi.getMatchResultById(id: c.id).provider).toBe("initech")
+    RankingApi.updateMatchResult(id: c.id, run: r1.id, provider: "initech", score: 4, rank: 2, qualifies: false, matchedOn: "2026-08-02")
+    expect(RankingApi.getTopRanked(maxRank: 2).providers).toBe(3)
+    expect(RankingApi.listMatchResults().total).toBe(4)
 
-    api.matchResults.destroy(a)
-    api.matchResults.destroy(b)
-    api.matchResults.destroy(c)
-    api.matchResults.destroy(d2)
-    expect(api.ranking.listRunOutcome({ r: r1.id }).count()).toBe(0)
-    api.runs.destroy(r1)
-    api.runs.destroy(r2)
+    RankingApi.destroyMatchResult(id: a.id)
+    RankingApi.destroyMatchResult(id: b.id)
+    RankingApi.destroyMatchResult(id: c.id)
+    RankingApi.destroyMatchResult(id: d2.id)
+    expect(RankingApi.listRunOutcome(r: r1.id).total).toBe(0)
+    RankingApi.destroyRun(id: r1.id)
+    RankingApi.destroyRun(id: r2.id)
   }
 }
 

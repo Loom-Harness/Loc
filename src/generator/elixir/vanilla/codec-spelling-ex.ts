@@ -6,9 +6,7 @@
 // file only says how Elixir, Ecto and Jason write that decision down.  Every
 // elixir emitter asks here — or `numeric-codec.ts` for the numeric leaves, or
 // `datetime-type-emit.ts` for the `Loom.Datetime` Ecto type itself — instead
-// of choosing an encoding itself.  `test/generator/elixir/codec-census.test.ts`
-// fails on an Ecto column type, a migration type, a scale, a range bound or an
-// ISO-8601 spelling chosen anywhere else.
+// of choosing an encoding itself.
 
 import {
   envelopeInstantWire,

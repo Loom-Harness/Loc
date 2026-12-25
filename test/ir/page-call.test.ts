@@ -12,11 +12,13 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { pageCallsOf } from "../../src/ir/plan/page-calls.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagCodes } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
-const system = (call: string, frontend = "react") => `
+const system = (call: string, frontend = "react") =>
+  bindUiApis(`
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
@@ -58,7 +60,7 @@ system S {
   deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
-`;
+`);
 
 async function lowered(src: string) {
   const { model, errors } = await parseString(src);
@@ -141,7 +143,9 @@ describe("a page's call on an api operation", () => {
   });
 
   it("refuses an api the page's backend does not serve (the planted leak)", async () => {
-    expect(await codes('TasksApi.createTask(name: "x")')).toEqual(["loom.api-call-unserved"]);
+    // Said once, at the binding: the call itself adds nothing to it.
+    const { errors } = await parseString(system('TasksApi.createTask(name: "x")'));
+    expect(errors.join("\n")).toContain("Deployable 'api' does not 'serves: TasksApi'");
   });
 
   it("refuses the call on every frozen frontend", async () => {
@@ -155,11 +159,12 @@ describe("a page's call on an api operation", () => {
 });
 
 describe("an api operation named as an OperationForm operand", () => {
-  const form = (body: string) => `
+  const form = (body: string) =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
@@ -179,7 +184,7 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (body: string) =>
     validateLoomModel(await lowered(form(body)))
       .filter((d) => d.severity === "error")
@@ -203,7 +208,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("an explicit permission probe on an api write", () => {
-  const page = (cond: string, frontend = "react") => `
+  const page = (cond: string, frontend = "react") =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -228,36 +234,37 @@ system S {
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (cond: string, frontend?: string) =>
     validateLoomModel(await lowered(page(cond, frontend)))
       .filter((d) => d.severity === "error")
       .map((d) => d.code);
 
   it("reads the api's routed probe", async () => {
-    expect(await problems('!(can SalesApi.shipOrder("o-1"))')).toEqual([]);
+    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))')).toEqual([]);
   });
 
   it("refuses a write the api routes no probe for", async () => {
-    expect(await problems('!(can SalesApi.noteOrder("o-1"))')).toEqual([
+    expect(await problems('!(can SalesApi.noteOrder(id: "o-1"))')).toEqual([
       "loom.api-call-unrouted-probe",
     ]);
   });
 
   it("refuses the probe on a frozen frontend", async () => {
-    expect(await problems('!(can SalesApi.shipOrder("o-1"))', "vue")).toContain(
+    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))', "vue")).toContain(
       "loom.target-frozen-unsupported",
     );
   });
 });
 
 describe("an OperationForm's onResult arms", () => {
-  const form = (formArgs: string) => `
+  const form = (formArgs: string) =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
       error Rejected { reason: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation ship(carrier: string): Order or Rejected {
           status := carrier
@@ -280,7 +287,7 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (formArgs: string) =>
     validateLoomModel(await lowered(form(formArgs)))
       .filter((d) => d.severity === "error")
@@ -294,6 +301,17 @@ language Domain { term Order { plural: Orders } }
     ).toEqual([]);
   });
 
+  it("refuses a toast that reads a page state", async () => {
+    // The arm runs inside the form's dialog, a component of its own.
+    const src = form(
+      "SalesApi.shipOrder, onResult: r => match r { Order o => toast(who), Rejected e => toast(e.reason) }",
+    ).replace('route: "/board/:id"', 'route: "/board/:id"\n      state { who: string = "me" }');
+    const found = validateLoomModel(await lowered(src))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(found.join("\n")).toMatch(/cannot read 'who'/);
+  });
+
   it("refuses an arm that is not a form effect", async () => {
     const found = await problems(
       "SalesApi.shipOrder, onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",
@@ -305,8 +323,10 @@ language Domain { term Order { plural: Orders } }
     const found = await problems("SalesApi.shipOrder");
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^loom\.unhandled-result: .*drops its Rejected case/);
-    // The aggregate-shaped form keeps its default handling.
-    expect(await problems("of: Order, op: ship")).toEqual([]);
+    // The aggregate-shaped form is refused on the reference pair, not for its result.
+    const shaped = await problems("of: Order, op: ship");
+    expect(shaped).toHaveLength(1);
+    expect(shaped[0]).toMatch(/^loom\.ui-call-api-shaped/);
   });
 
   it("refuses onResult on a form that names no api operation", async () => {
@@ -319,10 +339,11 @@ language Domain { term Order { plural: Orders } }
 
 describe("an explicit api route a page links to", () => {
   const model = (body: string, frontend = "react") =>
-    `system S {
+    bindUiApis(
+      `system S {
   subdomain Sales {
     context SalesCtx has handlers {
-      aggregate Order has crud { customerId: string }
+      aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListOrdersByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
@@ -348,12 +369,13 @@ describe("an explicit api route a page links to", () => {
 
 language Domain { term Order { plural: Orders } }
 `
-      .replace("__BODY__", body)
-      .replace("framework: react", `framework: ${frontend}`)
-      .replace(
-        "platform: web, design: shadcn",
-        `platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}`,
-      );
+        .replace("__BODY__", body)
+        .replace("framework: react", `framework: ${frontend}`)
+        .replace(
+          "platform: web, design: shadcn",
+          `platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}`,
+        ),
+    );
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -366,7 +388,7 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses a route no call names", async () => {
     expect(
-      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2) }"),
+      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2).count }"),
     ).toContain("loom.api-call-argument");
   });
 
@@ -388,7 +410,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("a page action called with arguments", () => {
-  const page = (body: string, frontend = "react") => `
+  const page = (body: string, frontend = "react") =>
+    bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -404,12 +427,18 @@ system S {
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${frontend}
+    store Desk {
+      state { last: string = "" }
+      action hold(id: string) { last := id }
+      action clear() { last := "" }
+    }
+    component Tile(onPick: action(Order)) { body: Text { "tile" } }
     page Board {
       route: "/board"
       state { note: string = "" }
       action ship(id: Order id) {
         match await SalesApi.shipOrder(id: id, carrier: "dhl") {
-          Order o => { note := "ok" }
+          Ok => { note := "ok" }
           else => { note := "no" }
         }
       }
@@ -419,7 +448,7 @@ system S {
   deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const problems = async (body: string, frontend?: string) =>
     validateLoomModel(await lowered(page(body, frontend)))
       .filter((d) => d.severity === "error")
@@ -430,9 +459,30 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("refuses the wrong number of arguments", async () => {
-    expect(await problems('Button { "Ship", onClick: ship("a", "b") }')).toEqual([
-      "loom.action-payload-mismatch",
+    const { errors } = await parseString(page('Button { "Ship", onClick: ship("a", "b") }'));
+    expect(errors).toEqual([expect.stringContaining("Action 'ship' expects 1 argument, got 2")]);
+  });
+
+  it("treats a store's action like the page's own", async () => {
+    expect(await problems('Button { "Hold", onClick: Desk.hold("o-1") }')).toEqual([]);
+    expect(await problems('Button { "Clear", onClick: Desk.clear }')).toEqual([]);
+    // What the store declares, but not as an action.
+    expect(await problems('Button { "Hold", onClick: Desk.last }')).toEqual([
+      "loom.unresolved-action-ref",
     ]);
+    // What it does not declare is no member of it.
+    for (const call of ["Desk.nope", 'Desk.nope("a")']) {
+      const { errors } = await parseString(page(`Button { "Hold", onClick: ${call} }`));
+      expect(errors, call).toEqual([expect.stringContaining("'nope' is not a member of 'Desk'")]);
+    }
+  });
+
+  it("refuses arguments in a component's callback slot", async () => {
+    for (const call of ['ship("a")', 'Desk.hold("a")']) {
+      expect(await problems(`Tile { onPick: ${call} }`), call).toEqual([
+        "loom.action-payload-mismatch",
+      ]);
+    }
   });
 
   it("refuses arguments in any slot but a button's onClick", async () => {
@@ -443,9 +493,11 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses the call on a frozen frontend", async () => {
     // An action that calls no api, so only the arguments are post-freeze.
-    const src = page('Button { "Ship", onClick: ship("o-1") }', "vue").replace(
-      /match await[\s\S]*?\n {8}\}\n/,
-      'note := "x"\n',
+    const src = bindUiApis(
+      page('Button { "Ship", onClick: ship("o-1") }', "vue").replace(
+        /match await[\s\S]*?\n {8}\}\n/,
+        'note := "x"\n',
+      ),
     );
     const found = validateLoomModel(await lowered(src)).filter(
       (d) => d.code === "loom.target-frozen-unsupported",
@@ -455,7 +507,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("a link to a route that binds wire names", () => {
-  const model = (route: string, link: string) => `system S {
+  const model = (route: string, link: string) =>
+    bindUiApis(`system S {
   subdomain Sales {
     context SalesCtx has handlers {
       aggregate Order has crud { customerId: string }
@@ -481,7 +534,7 @@ describe("a link to a route that binds wire names", () => {
 }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const link = 'Anchor { "Export", href: SalesApi.exportOrders(code: "c1", since: "2026-01-01") }';
 
   it("carries each slot's wire name to the link", async () => {
@@ -515,7 +568,8 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("a page reads an explicit route", () => {
-  const model = (apiBody: string, body: string, frontend = "react") => `system S {
+  const model = (apiBody: string, body: string, frontend = "react") =>
+    bindUiApis(`system S {
   subdomain Sales {
     context SalesCtx has handlers {
       aggregate Order has crud { customerId: string }
@@ -550,7 +604,7 @@ describe("a page reads an explicit route", () => {
 }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
   const reasons = async (apiBody: string, body: string, frontend?: string) =>
     validateLoomModel(await lowered(model(apiBody, body, frontend)))
       .filter((d) => d.severity === "error")

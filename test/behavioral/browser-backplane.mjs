@@ -10,6 +10,10 @@
 //                                                               event it streams
 //                                                               (`streamedFromBroker`)
 //
+//   notices         the fold of an event no channel carries runs on one
+//                   replica; its completion notice reaches the browsers of
+//                   both exactly once                          → `noticeBackplane`
+//
 //   node browser-backplane.mjs     (from test/behavioral, after `npm ci`)
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
@@ -49,19 +53,21 @@ export function boot(pglite, broker) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** A browser on \`app\`'s stream: counts the frames of \`type\` it reads. */
-async function browser(app, type) {
+async function browser(app, ...types) {
   const abort = new AbortController();
   const res = await app.fetch(new Request("http://x/api/realtime/events", { signal: abort.signal }));
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const state = { frames: 0, status: res.status };
+  const state = { frames: 0, notices: 0, status: res.status };
   let text = "";
   void (async () => {
     for (;;) {
       const { value, done } = await reader.read().catch(() => ({ done: true }));
       if (done) return;
       text += decoder.decode(value, { stream: true });
-      state.frames = text.split("\n").filter((l) => l === "event: " + type).length;
+      const count = (type) => text.split("\n").filter((l) => l === "event: " + type).length;
+      state.frames = count(types[0]);
+      state.notices = count(types[1]);
     }
   })();
   return {
@@ -73,7 +79,7 @@ async function browser(app, type) {
   };
 }
 
-async function run(a, b) {
+async function run(a, b, model) {
   const { PGlite } = await import("@electric-sql/pglite");
   const pglite = new PGlite();
   const checks = [];
@@ -86,8 +92,8 @@ async function run(a, b) {
     const replicaA = await a.boot(pglite, broker);
     const replicaB = await b.boot(pglite, broker);
     stops.push(replicaA.stop, replicaB.stop);
-    const onA = await browser(replicaA.app, "OrderPlaced");
-    const onB = await browser(replicaB.app, "OrderPlaced");
+    const onA = await browser(replicaA.app, "OrderPlaced", "OrderBoard.updated");
+    const onB = await browser(replicaB.app, "OrderPlaced", "OrderBoard.updated");
     browsers.push(onA, onB);
     const post = async (path, body) => {
       const r = await replicaA.app.fetch(
@@ -102,13 +108,35 @@ async function run(a, b) {
     };
     const { id } = await post("/api/orders", { customerId: "c1" });
     await post("/api/orders/" + id + "/place");
-    for (let i = 0; i < 100 && (onA.state.frames < 1 || onB.state.frames < 1); i += 1) await sleep(20);
+    for (let i = 0; i < 300 && (onA.state.frames < 1 || onB.state.frames < 1 || (model.notices && (onA.state.notices < 2 || onB.state.notices < 2))); i += 1) await sleep(20);
     await sleep(100);
     check(
       "every-replica: the browsers of both replicas receive the event exactly once",
       onA.state.frames === 1 && onB.state.frames === 1,
       { a: onA.state, b: onB.state },
     );
+    if (model.notices)
+    check(
+        "notices: one per fold, and the browsers of both replicas are told each exactly once",
+        onA.state.notices === 2 && onB.state.notices === 2,
+        { a: onA.state, b: onB.state },
+      );
+    const read = async (path) =>
+      (await replicaA.app.fetch(new Request("http://x" + path))).json();
+    const rows = (await read("/api/order-board")).items;
+    check(
+      "the relayed fold and the broadcast fold each apply their event once",
+      rows.length === 1 && rows[0].broadcast === 1 && (!model.counted || rows[0].placed === 1),
+      { rows },
+    );
+    if (model.counted) {
+      const { items: instances } = await read("/api/workflows/count/instances");
+      check(
+        "a reaction fed by the broadcast runs once",
+        instances.length === 1 && instances[0].times === 1,
+        { instances },
+      );
+    }
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -121,11 +149,17 @@ async function run(a, b) {
 
 /** Generate the model, bundle the entry, run the checks; returns the checks. */
 export async function runBrowserBackplaneChecks() {
+  const redis = await checksFor({ file: "browser-backplane.ddd", notices: true, counted: true });
+  const kafka = await checksFor({ file: "browser-backplane-kafka.ddd", notices: false, counted: false });
+  return [...redis, ...kafka.map((c) => ({ ...c, name: "kafka: " + c.name }))];
+}
+
+async function checksFor(model) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-backplane-"));
   const workDir = join(HERE, ".work", "browser-backplane");
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(HERE, "browser-backplane.ddd");
+    const src = join(HERE, model.file);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
     const entry = join(workDir, "replica.mts");
@@ -137,7 +171,7 @@ export async function runBrowserBackplaneChecks() {
       await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
       replicas.push(await import(pathToFileURL(bundle).href));
     }
-    return await run(replicas[0], replicas[1]);
+    return await run(replicas[0], replicas[1], model);
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }

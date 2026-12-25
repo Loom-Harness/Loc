@@ -10,7 +10,7 @@ system Acme {
     subdomain Catalog {
         context Products has handlers {
 
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
                 sku: string check skuIsRequired: sku.trim().length > 0
                 price: Money
                 invariant skuIsTooLong: sku.length <= 64
@@ -39,7 +39,7 @@ system Acme {
 
             event OrderConfirmed { order: Order id, at: datetime }
 
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status: OrderStatus
                 placedAt: datetime
@@ -115,36 +115,35 @@ system Acme {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp
+        ui: WebApp { CatalogApi: api }
         port: 3001
     }
 
     // ------------------------------------------------------------------
-    // End-to-end tests — exercise the deployable through HTTP.  The
-    // `api` magic identifier resolves to the named deployable's HTTP
-    // surface; method calls on `api.<aggregate>.<verb>(…)` lower to
+    // End-to-end tests — exercise the deployable through HTTP.  A call
+    // names an operation of an api the deployable serves and lowers to
     // typed fetch + JSON.
     // ------------------------------------------------------------------
 
     test e2e "create a product, look it up by id" against api {
-        let p = api.products.create({ sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" } })
-        let read = api.products.getById(p)
+        let p = CatalogApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD })
+        let read = CatalogApi.getProductById(id: p.id)
         expect(read.sku).toBe("WIDGET-1")
     }
 
     test e2e "create then confirm an order with one line" against api {
-        let prod = api.products.create({ sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" } })
-        let ord = api.orders.create({ customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-        api.orders.addLine(ord, { productId: prod.id, qty: 3 })
-        api.orders.confirm(ord)
-        let read = api.orders.getById(ord)
-        expect(read.status).toBe("Confirmed")
+        let prod = CatalogApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
+        let ord = SalesApi.createOrder(customerId: "cust-001", status: Draft, placedAt: "2024-01-01T00:00:00Z")
+        SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+        SalesApi.confirmOrder(id: ord.id)
+        let read = SalesApi.getOrderById(id: ord.id)
+        expect(read.status).toBe(Confirmed)
         expect(read.lines.length).toBe(1)
     }
 
     test e2e "by_customer query returns matching orders" against api {
-        let ord = api.orders.create({ customerId: "cust-002", status: "Draft", placedAt: "2024-01-02T00:00:00Z" })
-        let list = api.orders.listOrdersByCustomer("cust-002")
+        let ord = SalesApi.createOrder(customerId: "cust-002", status: Draft, placedAt: "2024-01-02T00:00:00Z")
+        let list = SalesApi.listOrdersByCustomer(customerId: "cust-002")
         expect(list.length).toBeGreaterThanOrEqual(1)
     }
 

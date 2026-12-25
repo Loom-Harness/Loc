@@ -4,10 +4,12 @@
 // lowers to a keyed `.map` through the `renderForEach` target seam.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 async function emit(body: string, state = ""): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       subdomain M { context C { } }
       ui WebApp {
@@ -16,7 +18,8 @@ async function emit(body: string, state = ""): Promise<string> {
       deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
-  `);
+  `),
+  );
   const tsx = files.get("web/src/pages/p.tsx");
   if (!tsx) throw new Error(`MISSING; keys = ${[...files.keys()].join(", ")}`);
   return tsx;
@@ -109,16 +112,15 @@ describe("walker primitive — For (list comprehension)", () => {
 describe("For directly inside a QueryView data lambda", () => {
   const SRC = `
     system Demo {
-      subdomain Sd { context C has handlers { aggregate Item has crud { name: string } } }
+      subdomain Sd { context C has handlers { aggregate Item is optimisticallyConcurrent, has crud { name: string } } }
       api A has routes(of: Sd)
       ui Web {
-        api Sd: A
         page P1 { route: "/p1" body: QueryView { of: Item.all, data: rows => For { each: rows, r => Text { r.name } } } }
       }
       storage st { type: postgres }
       resource rs { for: C, kind: state, use: st }
       deployable api { platform: node, contexts: [C], dataSources: [rs], serves: A, port: 8080 }
-      deployable web { platform: web design: mantine, targets: api, ui: Web { Sd: api }, port: 3001 }
+      deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
   `;
 
@@ -126,7 +128,7 @@ describe("For directly inside a QueryView data lambda", () => {
     const files = await generateSystemFiles(SRC);
     const tsx = files.get("web/src/pages/p1.tsx")!;
     // The `.map` sits in the QueryView's expression slot behind a fragment.
-    expect(tsx).toContain("<>{itemAll.data.items.map(");
+    expect(tsx).toContain("<>{item.data.items.map(");
     // And the whole module is syntactically valid TSX — the assertion the
     // string checks above exist to protect.  (`{…}` here parsed as an object
     // literal with an invalid property: "',' expected.")

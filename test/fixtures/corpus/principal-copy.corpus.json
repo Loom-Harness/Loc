@@ -1,5 +1,5 @@
 {
-  "title": "`principalCopy` \u2014 the audit actor is `{ id, role, permissions, homeOrg, operatingOrg, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
+  "title": "`principalCopy` — the audit actor is `{ id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
   "doc": "auth",
   "backends": "ALL",
   "apiCaller": {
@@ -24,7 +24,7 @@
   "typing": {
     "unknown{no-rule}": {
       "n": 1,
-      "why": "the `seed { Topic { \u2026 } }` row: the pass has no rule for a seed row",
+      "why": "the `seed { Topic { … } }` row: the pass has no rule for a seed row",
       "issue": "#6425"
     }
   },
@@ -58,10 +58,16 @@
         "issue": "#7067",
         "expect": "fail",
         "tests": {
-          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\"",
-          "the audit keeps only the name of a changed sensitive field": "expected \"555-0100\" to be null"
+          "a save with no user at all is stamped by the system id": "expected \"\" to be \"00000000-0000-0000-0000-000000000000\""
         },
-        "reason": "a frozen backend stamps a save with no user behind it with an empty actor, and keeps a sensitive field's value in its audit snapshots (rulings 239/252 are node-only; row 625)"
+        "reason": "a frozen backend stamps a save with no user behind it with an empty actor (ruling 252 is node-only)"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
   },
@@ -72,6 +78,7 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
     "create POST /api/notes": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/edit": "sharedTenancyIdentity",
     "operation POST /api/notes/{id}/file": "sharedTenancyIdentity",
@@ -82,7 +89,6 @@
     "find GET /api/receipts": "sharedTenancyIdentity",
     "getById GET /api/notes/{id}": "maskIsNotAStatus",
     "find GET /api/notes": "maskIsNotAStatus",
-    "history GET /api/notes/{id}/history": "maskIsNotAStatus",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -95,7 +101,9 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/receipts": "sharedTenancyIdentity",
-    "explicitHandler GET /api/notes/{id}/history": "sharedTenancyIdentity"
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate"
   },
   "authzLadder": {
     "//": [
@@ -122,6 +130,16 @@
           "unauthorized": 403,
           "authorized": 403
         }
+      },
+      {
+        "label": "a row's history, gated by `policy { read AuditEntry … }`",
+        "method": "GET",
+        "path": "/api/notes/{id}/history",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
       }
     ],
     "arms": {
@@ -129,6 +147,6 @@
       "unauthorized": 403,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   }
 }

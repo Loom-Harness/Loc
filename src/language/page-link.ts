@@ -20,6 +20,7 @@ import {
   type CallArg,
   type Expression,
   isArea,
+  isBinaryChain,
   isBuilderCall,
   isBuilderEntry,
   isCallArg,
@@ -33,12 +34,12 @@ import {
   isStore,
   isStringLit,
   isUi,
-  isUiApiParam,
   isUiFunction,
   type Page,
   type PostfixChain,
   type Ui,
 } from "./generated/ast.js";
+import { apisInScope } from "./ui-apis.js";
 
 /** The shape of a link: the dotted path written and the call's arguments.
  *  `Admin.Users(x)` → `{ path: ["Admin", "Users"], args: [x] }`. */
@@ -89,10 +90,10 @@ function pageAt(ui: Ui, path: readonly string[]): Page | undefined {
   return members.find((m): m is Page => isPage(m) && m.name === name);
 }
 
-/** True when `head` names a top-level area of `ui` and no store. */
+/** True when `head` names a top-level area of `ui`, and no store or api. */
 export function namesArea(ui: Ui, head: string): boolean {
-  const taken = (m: AstNode) => (isStore(m) || isUiApiParam(m)) && m.name === head;
-  if (ui.members.some(taken)) return false;
+  if (ui.members.some((m) => isStore(m) && m.name === head)) return false;
+  if (apisInScope(ui).some((a) => a.name === head)) return false;
   return ui.members.some((m) => isArea(m) && m.name === head);
 }
 
@@ -129,6 +130,39 @@ export function routePlaceholders(route: string): string[] {
     .split("/")
     .filter((seg) => seg.startsWith(":"))
     .map((seg) => seg.slice(1));
+}
+
+/** Every page of `ui` with the dotted path that names it. */
+function* pagesOf(
+  members: readonly AstNode[],
+  area: readonly string[] = [],
+): Generator<{ page: Page; path: readonly string[] }> {
+  for (const m of members) {
+    if (isPage(m)) yield { page: m, path: [...area, m.name] };
+    else if (isArea(m)) yield* pagesOf(m.members, [...area, m.name]);
+  }
+}
+
+/** A `to:` written as a path of the app (`"/orders"`, `"/orders/" + o.id`), with
+ *  the typed link that opens the same page when there is one. */
+export function pathLink(to: Expression): { text: string; link?: string } | undefined {
+  const joined = isBinaryChain(to) && to.ops.every((op) => op === "+");
+  const head = joined ? to.head : to;
+  if (!isStringLit(head) || /^(#|[a-z][a-z\d+.-]*:|\/\/)/i.test(head.value)) return undefined;
+  const ui = AstUtils.getContainerOfType(to, isUi);
+  const arg = joined && to.rest.length === 1 ? to.rest[0]!.$cstNode?.text : undefined;
+  if (!ui || (joined && arg === undefined)) return { text: head.value };
+  for (const { page, path } of pagesOf(ui.members)) {
+    const route = pageRoute(page);
+    const matches = joined
+      ? route !== undefined &&
+        /^:\w+$/.test(route.slice(head.value.length)) &&
+        route.startsWith(head.value)
+      : route === head.value;
+    if (matches && !(path.length === 1 && nameTaken(ui, path[0]!)))
+      return { text: head.value, link: `${path.join(".")}(${arg ?? ""})` };
+  }
+  return { text: head.value };
 }
 
 /** The page title as constant text — `title: "About"` — or undefined when

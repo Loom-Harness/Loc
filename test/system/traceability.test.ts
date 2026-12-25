@@ -9,7 +9,7 @@ const SOURCE = `
 
   system Shop {
     subdomain Identity {
-      context Auth {
+      context Auth has handlers {
         aggregate LoginSession {
           operation start() {}
           operation markFailed() {}
@@ -116,7 +116,7 @@ describe("traceability IR", () => {
 
   it("emits no traceability artifacts when none are declared", async () => {
     const files = await generateSystemFiles(
-      `system S { subdomain M { context C { aggregate A { name: string } } } storage pg { type: postgres } resource cState { for: C, kind: state, use: pg } deployable D { platform: node  contexts: [C]  dataSources: [cState]   serves: none
+      `system S { subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { name: string } } } storage pg { type: postgres } resource cState { for: C, kind: state, use: pg } deployable D { platform: node  contexts: [C]  dataSources: [cState]   serves: none
 } }`,
     );
     expect([...files.keys()].some((k) => k.startsWith("docs/traceability"))).toBe(false);
@@ -138,7 +138,7 @@ describe("traceability IR", () => {
       requirement NFR-1 parent US-1 { type: Constraint  title: "Totals are never negative" }
       system Shop {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order has crud {
               total: int
               invariant nonNegative: total >= 0
@@ -187,7 +187,7 @@ describe("traceability IR", () => {
       requirement US-2 { type: UserStory  title: "Orders ship" }
       system Shop {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order has crud {
               total: int
               operation ship() { total := total + 1 }

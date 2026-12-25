@@ -70,23 +70,35 @@
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2",
-          "orderRef": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-2",
+            "orderRef": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 200,
-      "body": [
-        {
-          "code": "O-1"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -100,7 +112,13 @@
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 9,
@@ -394,20 +412,26 @@
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2",
-          "orderRef": "<uuid>"
-        },
-        {
-          "code": "O-1",
-          "orderRef": "<uuid>"
-        },
-        {
-          "code": "ladder",
-          "orderRef": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-1",
+            "orderRef": "<uuid>"
+          },
+          {
+            "code": "O-2",
+            "orderRef": "<uuid>"
+          },
+          {
+            "code": "ladder",
+            "orderRef": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 31,
@@ -452,11 +476,17 @@
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 35,

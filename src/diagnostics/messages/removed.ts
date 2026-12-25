@@ -1,7 +1,9 @@
 // The `removed` family of the diagnostic-message catalog: one code per
 // spelling the language dropped (`loom.removed-<form>`), each naming the
-// spelling that replaces it.  The old form still PARSES so the error can point
-// at it; the validator in `src/language/validators/removed-forms.ts` raises it.
+// spelling that replaces it.  A dropped spelling is a syntax error whose text is
+// recognised where the parser stops (`src/language/removed-spellings.ts`); a
+// dropped name that still reads as one is refused on the AST
+// (`src/language/validators/removed-forms.ts`).
 // Every such code lives here so one review removes the whole set.
 
 import type { MessageEntry } from "./_shared.js";
@@ -10,10 +12,12 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-ui-api-param": (p: { name: unknown; api: unknown }) =>
+    `a ui declares no api: a page names the api itself. Delete \`api ${p.name}: ${p.api}\`, write \`${p.api}.…\` where the pages say \`${p.name}.…\`, and bind it on the deployable by its own name (\`ui: Web { ${p.api}: … }\`) or not at all.`,
   "loom.removed-ui-channel": (p: { name: unknown; ctx: unknown }) =>
     `a ui has no \`channel\` parameter: it listens to published events directly. Delete \`channel ${p.name}: …\` and write each handler as \`on ${p.ctx}.<Event>(e) { … }\`.`,
   "loom.removed-as-tenant": () =>
-    "`as tenant o { … }` is spelled `with organizationContext.org = o.tenantId { … }` " +
+    "`as tenant o { … }` is spelled `with currentTenant = o.tenantId { … }` " +
     "(`o.id` for a registry row).",
   "loom.removed-resource-kind": (p: { kind: unknown }) =>
     `\`kind: ${p.kind}\` is not a resource kind: no backend realizes it. Drop the resource, or bind the context's data with \`kind: state\` (relational) or \`kind: eventLog\`.`,
@@ -21,6 +25,8 @@ export const messages = {
     p.knob === "ttl"
       ? "`ttl` takes a duration with a unit (`ttl: 60s`, `5m`, `1h`, `1d`), not a bare number."
       : `\`${p.knob}\` is not a resource knob: it configured the dropped \`snapshot\` kind. Remove it.`,
+  "loom.removed-timer-clause": (p: { clause: unknown }) =>
+    `A \`timerSource\` has no \`${p.clause}:\` clause. Remove it: a timer is its cadence (\`cron:\`, read in UTC, or \`every:\`) and the event it raises.`,
   "loom.removed-tenancy-by": (p: { claim: unknown; registry: unknown }) =>
     `\`tenancy by user.${p.claim} of ${p.registry}\` is spelled \`tenancy using ${p.registry}\` in the subdomain that ` +
     `declares ${p.registry}, and the claim moves to each deployable: \`tenant: user.${p.claim}\`.`,
@@ -55,16 +61,25 @@ export const messages = {
     `\`has multitenancy\` (or mark it \`is tenantOwned\`).`,
   "loom.removed-cross-tenant#policy": (p: { target: unknown; verb: unknown }) =>
     `\`allow crossTenant … on ${p.target}\`: \`crossTenant\` is not part of the language, and a ` +
-    "policy rule widens access across orgs in two ways only: a share record " +
+    "policy rule widens access across tenants in two ways only: a share record " +
     `(\`allow on ${p.target} as x where exists S as s where …\`), or the registry rung on the ` +
     `\`is tenantRegistry\` aggregate (\`allow ${p.verb}on <Registry> when <condition on currentUser>\`). ` +
-    "A handler that must read other orgs' rows says so in code: `X.all() ignoring tenantOwned`, behind a permission.",
+    "A handler that must read other tenants' rows says so in code: `X.all() ignoring tenantOwned`, behind a permission.",
   "loom.removed-implements": (p: { cap: unknown }) =>
     `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
   "loom.removed-layout": () =>
     "`layout` is removed: a ui's shell is its `frame:` (`frame: Frame { banner: …, nav: …, footer: … }`, or `frame: none` for no shell), and a page takes no `layout:`.",
   "loom.removed-menu": () =>
-    "`menu { … }` is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { \"Orders\", to: Orders() } } }`).",
+    "The `menu` block is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { Orders(), label: \"Orders\" } } }`).",
+  "loom.removed-audited": () =>
+    "`audited` is not part of the language: audit is a property of the data. Write `is changeAudited` on the aggregate or context (it records every row written, whichever operation or workflow wrote it) and drop `audited` from operations, creates and destroys.",
+  "loom.removed-auditable": () =>
+    "`auditable` is split into `timestamped` (createdAt/updatedAt) and `attributed` (createdBy/updatedBy, needs a principal). Write `is timestamped, attributed`, or only the one the row needs.",
+  "loom.removed-versioned": () =>
+    "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
+  "loom.removed-organization-context": () =>
+    "'organizationContext.org' is now 'currentTenant' (the tenant this request operates in); " + // rename-tenant:keep
+    "write 'currentTenant', and 'with currentTenant = <tenant id> { … }' to enter another tenant.",
 } as const satisfies Record<string, MessageEntry>;

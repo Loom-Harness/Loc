@@ -1,3 +1,4 @@
+import { isPatchOperation } from "../../../language/patch-stmt.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
@@ -56,6 +57,7 @@ import {
   projectionReadTargets,
   queryProjectionReadTargets,
   queryRecordName,
+  recordLocal,
   scaffoldNameTakenMessages,
   targetHandlerName,
   targetRecordName,
@@ -77,20 +79,20 @@ import {
  *
  *   ↓ Ordering gains
  *
- *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let o = Order.get(id)  return o }
- *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let r = Orders.byStatus(query.status)  return r }
- *   commandHandler CreateOrder(cmd: CreateOrderCommand): Order id {
- *     let o = Order.create(code: cmd.code, status: cmd.status)
- *     return o.id
+ *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let order = Orders.get(id)  return order }
+ *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let result = Orders.byStatus(query.status)  return result }
+ *   commandHandler CreateOrder(cmd: CreateOrder): Order id {
+ *     let order = Order.create(code: cmd.code, status: cmd.status)
+ *     return order.id
  *   }
  *   commandHandler CancelOrder(id: Order id) {        // cmd omitted — cancel has no params
- *     let o = Orders.get(id)
- *     o.cancel()
+ *     let order = Orders.get(id)
+ *     order.cancel()
  *   }
- *   queryHandler   ListOrders(): Order paged { let r = Orders.all()  return r }
+ *   queryHandler   ListOrders(): Order paged { let result = Orders.all()  return result }
  *   queryHandler   canShipOrder(id: Order id): CanResult {   // `ship` has a `when`
- *     let o = Orders.get(id)
- *     return CanResult { allowed: can o.ship() }
+ *     let order = Orders.get(id)
+ *     return CanResult { allowed: can order.ship() }
  *   }
  *
  * A permission query answers whether an operation would run now (its gates,
@@ -125,7 +127,7 @@ export default defineMacro({
     "Emits a commandHandler/queryHandler for every operation, create, find, and " +
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
-  expand({ target, error }) {
+  expand({ target, error, facts }) {
     const ctx = target as BoundedContext;
     // A name an authored declaration holds is never taken over silently: the
     // scaffold refuses it, leaves that declaration its name and emits nothing
@@ -146,10 +148,10 @@ export default defineMacro({
       .map(({ agg, repo }) =>
         queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ]),
       );
     const unpagedLists = unpagedListTargets(ctx)
@@ -157,10 +159,10 @@ export default defineMacro({
       .map(({ agg, repo }) =>
         queryHandler(listHandlerName(agg), [], namedType(`${agg.name}Response`, { array: true }), [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ]),
       );
     const canTargets = permissionQueryTargets(ctx).filter(
@@ -177,11 +179,19 @@ export default defineMacro({
         [param(QUERY, namedType(canRecordName(op.name, agg.name)))],
         namedType(CAN_RESULT),
         [
-          loadById(repo.name, QUERY),
-          returnStmt(builderCall(CAN_RESULT, [{ name: "allowed", value: canExpr("o", op.name) }])),
+          loadById(agg.name, repo.name, QUERY),
+          returnStmt(
+            builderCall(CAN_RESULT, [
+              { name: "allowed", value: canExpr(recordLocal(agg.name), op.name) },
+            ]),
+          ),
         ],
       ),
     );
+    // Whether the context's lists are read a page at a time: a frozen backend or
+    // ui reads the whole lists it was frozen with.
+    const pagedLists = facts?.servedLive?.(ctx.name) ?? true;
+    const listOf = { [pagedLists ? "paged" : "array"]: true };
     // The history read: `GetOrderHistory(query) { let h = Orders.history(query.id) }`.
     const histories = historyReadTargets(ctx).filter(
       ({ agg }) =>
@@ -195,7 +205,7 @@ export default defineMacro({
       queryHandler(
         historyHandlerName(agg.name),
         [param(QUERY, namedType(queryRecordName(historyHandlerName(agg.name))))],
-        primType("AuditEntry", { array: true }),
+        primType("AuditEntry", listOf),
         [
           letStmt(
             "h",
@@ -219,18 +229,18 @@ export default defineMacro({
         namedType(eventStreamUnionName(agg.name), { paged: true }),
         [
           letStmt(
-            "e",
+            "events",
             memberAccess(nameRef(repo.name), EVENT_STREAM_VERB, {
               call: true,
               args: [nameRef(ID_PARAM)],
             }),
           ),
-          returnStmt(nameRef("e")),
+          returnStmt(nameRef("events")),
         ],
       ),
     );
-    // A folded projection's reads: `ListTotals() { let r = Totals.all() }` and
-    // `GetTotals(query) { let r = Totals.get(query.key) }`.
+    // A folded projection's reads: `ListTotals() { let result = Totals.all() }` and
+    // `GetTotals(query) { let result = Totals.get(query.key) }`.
     const projections = projectionReadTargets(ctx).filter(
       ({ projection: p }) =>
         !taken.has(projectionListHandlerName(p.name)) &&
@@ -243,9 +253,9 @@ export default defineMacro({
       ]),
     );
     const projectionReads = projections.flatMap(({ projection: p }) => [
-      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, { array: true }), [
-        letStmt("r", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
-        returnStmt(nameRef("r")),
+      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, listOf), [
+        letStmt("result", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
+        returnStmt(nameRef("result")),
       ]),
       queryHandler(
         projectionGetHandlerName(p.name),
@@ -253,19 +263,19 @@ export default defineMacro({
         namedType(p.name),
         [
           letStmt(
-            "r",
+            "result",
             memberAccess(nameRef(p.name), "get", {
               call: true,
               args: [memberAccess(nameRef(QUERY), PROJECTION_KEY_PARAM)],
             }),
           ),
-          returnStmt(nameRef("r")),
+          returnStmt(nameRef("result")),
         ],
       ),
     ]);
-    // A query-time projection's read: `ListCheap() { let r = Cheap.all() }`,
-    // `GetStats() { let r = Stats.get() }`, and with parameters
-    // `ListUnder(query) { let r = Under(query.max).all() }`.
+    // A query-time projection's read: `ListCheap() { let result = Cheap.all() }`,
+    // `GetStats() { let result = Stats.get() }`, and with parameters
+    // `ListUnder(query) { let result = Under(query.max).all() }`.
     const queryTimeReads = queryProjectionReadTargets(ctx).filter(
       ({ handler, params }) =>
         !taken.has(handler) && (params.length === 0 || !taken.has(queryRecordName(handler))),
@@ -292,13 +302,13 @@ export default defineMacro({
       return queryHandler(
         handler,
         params.length > 0 ? [param(QUERY, namedType(queryRecordName(handler)))] : [],
-        namedType(p.name, shape === "many" ? { array: true } : {}),
-        [letStmt("r", read), returnStmt(nameRef("r"))],
+        namedType(p.name, shape === "many" ? listOf : {}),
+        [letStmt("result", read), returnStmt(nameRef("result"))],
       );
     });
     // A workflow's instance reads, answered as its `<W>Instance` record:
-    // `ListShipInstances() { let r = Ship.instances() }` and
-    // `GetShipInstance(query) { let i = Ship.instance(query.id) }`.
+    // `ListShipInstances() { let result = Ship.instances() }` and
+    // `GetShipInstance(query) { let instance = Ship.instance(query.id) }`.
     const instances = instanceReadTargets(ctx).filter(
       ({ workflow: w }) =>
         !taken.has(instanceRecordName(w.name)) &&
@@ -319,10 +329,10 @@ export default defineMacro({
       queryHandler(
         instanceListHandlerName(w.name),
         [],
-        namedType(instanceRecordName(w.name), { array: true }),
+        namedType(instanceRecordName(w.name), listOf),
         [
-          letStmt("r", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
-          returnStmt(nameRef("r")),
+          letStmt("result", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
+          returnStmt(nameRef("result")),
         ],
       ),
       queryHandler(
@@ -331,13 +341,13 @@ export default defineMacro({
         namedType(instanceRecordName(w.name)),
         [
           letStmt(
-            "i",
+            "instance",
             memberAccess(nameRef(w.name), "instance", {
               call: true,
               args: [memberAccess(nameRef(QUERY), ID_PARAM)],
             }),
           ),
-          returnStmt(nameRef("i")),
+          returnStmt(nameRef("instance")),
         ],
       ),
     ]);
@@ -376,64 +386,77 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
   switch (t.kind) {
     case "operation": {
       const opParams = t.op.params.filter((p) => p.type != null);
-      // `(cmd: <Op><Agg>Command)` — the record carries the `id` and the op's
+      // `(cmd: <Op><Agg>)` — the record carries the `id` and the op's
       // own params.
       const params = [recordParam(t)];
-      // `let o = <Repo>.get(cmd.id)`
-      const load = loadById(t.repo.name, CMD);
-      const args = () => opParams.map((p) => memberAccess(nameRef(CMD), p.name));
+      // `let <agg> = <Repo>.get(cmd.id)`
+      const load = loadById(t.agg.name, t.repo.name, CMD);
+      // A `patch(…)` update takes the command whole: which fields the request
+      // carried travels with the record.
+      const args = () =>
+        isPatchOperation(t.op) && opParams.length > 0
+          ? [nameRef(CMD)]
+          : opParams.map((p) => memberAccess(nameRef(CMD), p.name));
       const result = t.op.returnType;
       if (result && carriesError(result, errors)) {
         // An expected failure (`T or E`) is the handler's answer: the result is
         // bound and every variant returned from its own arm, so an error answers
         // its mapped status and rolls the command back, as a hand-written
         // handler of the same shape does.
-        //   let r = o.<op>(cmd.<p>, …)
-        //   match r { <Variant> v => { return v } …  <Error> v => { fail v } … }
+        //   let result = <agg>.<op>(cmd.<p>, …)
+        //   match result { <Variant> value => { return value } …  <Error> value => { fail value } … }
         const call = letStmt(
-          "r",
-          memberAccess(nameRef("o"), t.op.name, { call: true, args: args() }),
+          "result",
+          memberAccess(nameRef(recordLocal(t.agg.name)), t.op.name, { call: true, args: args() }),
         );
         const arms = [result, ...result.alternatives].map((variant) => ({
           variant: cloneTypeHead(variant),
-          binding: "v",
+          binding: "value",
           body: [
-            isErrorVariant(variant, errors) ? failStmt(nameRef("v")) : returnStmt(nameRef("v")),
+            isErrorVariant(variant, errors)
+              ? failStmt(nameRef("value"))
+              : returnStmt(nameRef("value")),
           ],
         }));
         return commandHandler(
           targetHandlerName(t),
           params,
-          [load, call, matchStmt(nameRef("r"), arms)],
+          [load, call, matchStmt(nameRef("result"), arms)],
           { returnType: cloneTypeRef(result) },
         );
       }
       if (result) {
         // A value result is the handler's answer, declared with the operation's
         // own type, so the route answers `200 <value>` as a derived one does.
-        //   let r = o.<op>(cmd.<p>, …)
-        //   return r
+        //   let result = <agg>.<op>(cmd.<p>, …)
+        //   return result
         return commandHandler(
           targetHandlerName(t),
           params,
           [
             load,
-            letStmt("r", memberAccess(nameRef("o"), t.op.name, { call: true, args: args() })),
-            returnStmt(nameRef("r")),
+            letStmt(
+              "result",
+              memberAccess(nameRef(recordLocal(t.agg.name)), t.op.name, {
+                call: true,
+                args: args(),
+              }),
+            ),
+            returnStmt(nameRef("result")),
           ],
           { returnType: cloneTypeRef(result) },
         );
       }
-      // `o.<op>(cmd.<p>, …)` — the op's args read off the command record.
+      // `<agg>.<op>(cmd.<p>, …)` — the op's args read off the command record.
       return commandHandler(targetHandlerName(t), params, [
         load,
-        callStmt(["o", t.op.name], args()),
+        callStmt([recordLocal(t.agg.name), t.op.name], args()),
       ]);
     }
     case "create": {
       // A create handler takes the aggregate's create-INPUT fields (the same
       // shape the factory `<Agg>.create(...)` accepts and the create command
-      // record exposes) as a single `cmd: <Create<Agg>>Command` body record.
+      // record exposes) as a single `cmd: Create<Agg>` body record.
       // A concrete's factory takes its abstract base's fields too, so the
       // inherited ones are passed through with its own.
       const fields = createRequestMembers(t.agg, t.create).filter((f) => f.type != null);
@@ -441,13 +464,13 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       const factoryMember =
         t.agg.persistedAs === "eventLog" && t.create.name ? t.create.name : "create";
       const body = [
-        // `let o = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;
+        // `let <agg> = <Agg>.create(<field>: cmd.<field>, …)` — a factory-let;
         // each argument reads off the command record.  An event-sourced
         // aggregate's named create is called by its name
         // (`<Agg>.open(…)`), the spelling that binds the create's params.
-        // `computeSaves` persists the constructed `o` at exit.
+        // `computeSaves` persists the constructed record at exit.
         letStmt(
-          "o",
+          recordLocal(t.agg.name),
           memberAccess(nameRef(t.agg.name), factoryMember, {
             call: true,
             namedArgs: fields.map((f) => ({
@@ -456,8 +479,8 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
             })),
           }),
         ),
-        // `return o.id` — the new aggregate's id.
-        returnStmt(memberAccess(nameRef("o"), "id")),
+        // `return <agg>.id` — the new aggregate's id.
+        returnStmt(memberAccess(nameRef(recordLocal(t.agg.name)), "id")),
       ];
       // Return type `<Agg> id` (a create yields the new id, not a response).
       return commandHandler(targetHandlerName(t), params, body, { returnType: idRef(t.agg.name) });
@@ -466,24 +489,27 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       // The canonical get-by-id read: load the aggregate the query's `id`
       // names and return it as `<Agg>Response`.
       const params = [recordParam(t)];
-      const body = [loadById(t.repo.name, QUERY), returnStmt(nameRef("o"))];
+      const body = [
+        loadById(t.agg.name, t.repo.name, QUERY),
+        returnStmt(nameRef(recordLocal(t.agg.name))),
+      ];
       // Return type is the aggregate's response record.
       return queryHandler(targetHandlerName(t), params, namedType(`${t.agg.name}Response`), body);
     }
     case "destroy": {
       // The canonical hard-delete: load one aggregate by id, then remove it.
-      // `<Repo>.remove(o)` lowers to a first-class `repo-delete` handler
+      // `<Repo>.remove(<agg>)` lowers to a first-class `repo-delete` handler
       // statement (every domain-logic backend renders it to its own repository
       // delete verb).  A void commandHandler — there is nothing meaningful to
-      // return after a delete (the entity is gone; `return o.id` would read a
+      // return after a delete (the entity is gone; `return <agg>.id` would read a
       // just-removed row), so the handler yields no value, exactly like a
       // fire-and-forget `operation` commandHandler.
       const params = [recordParam(t)];
       const body = [
-        // `let o = <Repo>.get(cmd.id)`
-        loadById(t.repo.name, CMD),
-        // `<Repo>.remove(o)` — a repo-delete statement.
-        callStmt([t.repo.name, repoOpVerb("remove")], [nameRef("o")]),
+        // `let <agg> = <Repo>.get(cmd.id)`
+        loadById(t.agg.name, t.repo.name, CMD),
+        // `<Repo>.remove(<agg>)` — a repo-delete statement.
+        callStmt([t.repo.name, repoOpVerb("remove")], [nameRef(recordLocal(t.agg.name))]),
       ];
       return commandHandler(targetHandlerName(t), params, body);
     }
@@ -496,15 +522,15 @@ const CMD = "cmd";
 const QUERY = "query";
 
 /** A target handler's one parameter: its request record
- * (`cmd: CancelOrderCommand`, `query: GetOrderByIdQuery`). */
+ * (`cmd: CancelOrder`, `query: GetOrderById`). */
 function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
 }
 
-/** `let o = <Repo>.get(<record>.id)` — load the aggregate a record addresses. */
-function loadById(repoName: string, record: string) {
+/** `let <agg> = <Repo>.get(<record>.id)` — load the aggregate a record addresses. */
+function loadById(aggName: string, repoName: string, record: string) {
   return letStmt(
-    "o",
+    recordLocal(aggName),
     memberAccess(nameRef(repoName), repoOpVerb("load"), {
       call: true,
       args: [memberAccess(nameRef(record), ID_PARAM)],

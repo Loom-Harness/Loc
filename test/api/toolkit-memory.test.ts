@@ -21,7 +21,7 @@ const gc = runInNewContext("gc") as () => void;
 const SOURCE = `
 system S {
   subdomain Sub { context C {
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   ui WebApp has scaffold(modules: [C]) { }
 }`;

@@ -30,7 +30,7 @@ system StorefrontDotnet {
       event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
       event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -38,14 +38,14 @@ system StorefrontDotnet {
         derived display: string = name
       }
 
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
         invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
         derived display: string = sku
       }
 
-      aggregate Wallet has crud {
+      aggregate Wallet is optimisticallyConcurrent, has crud {
         ownerId: Customer id
         status: WalletStatus
         balance: Money
@@ -81,7 +81,7 @@ system StorefrontDotnet {
         }
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -129,10 +129,10 @@ system StorefrontDotnet {
       workflow checkout transactional {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrderCommand { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
-          send ConfirmOrderCommand { id: order }
-          send DebitWalletCommand { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrder { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          send ConfirmOrder { id: order }
+          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }
       }
     }
@@ -151,7 +151,7 @@ system StorefrontDotnet {
     platform: dotnet
     contexts: [Storefront]
     dataSources: [storefrontState]
-    ui: WebApp
+    ui: WebApp { StorefrontApi: app }
     port: 8080
     design: shadcn
     serves: StorefrontApi

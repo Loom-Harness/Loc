@@ -49,6 +49,7 @@
 import type {
   BoundedContextIR,
   CommandHandlerIR,
+  CreateIR,
   IsolationLevel,
   QueryHandlerIR,
   SystemIR,
@@ -59,10 +60,19 @@ import { durableEventTypes } from "../util/channels.js";
 import { resolveWorkflowIsolation, stateIsolationLevel } from "../util/resolve-datasource.js";
 import { workflowEmits } from "../util/walk.js";
 import { commandCreateEntryResult } from "../util/workflow-command-route.js";
+import { commandCreateKeyParam } from "../util/workflow-own-state.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../util/write-scope-guards.js";
 import { sentRecord } from "./command-bus.js";
 import { workflowClaims } from "./consumer-inbox.js";
 import { type SendIR, sendsIn } from "./workflow-sends.js";
+
+/** True when a command `create` holds its transaction from its first read, on a
+ *  live backend: the workflow says `transactional`, or it keeps its instance,
+ *  which a request loads and computes from before it writes the row back whole
+ *  or appends to the stream. */
+export function createHoldsTransaction(wf: WorkflowIR): boolean {
+  return wf.transactional || commandCreateKeyParam(wf) !== undefined;
+}
 
 /** True when the workflow's command body holds one transaction from its start:
  *  the boundary a frozen backend renders.  A live backend reads
@@ -221,6 +231,8 @@ export interface TransactionBody {
   readonly label: string;
   /** True for a reaction (`on` reactor, event-triggered `create`). */
   readonly reaction: boolean;
+  /** The `create` declaring this body; unset on an `on` reactor. */
+  readonly create?: CreateIR;
   readonly statements: readonly WorkflowStmtIR[];
   /** The event and its binding, for an `on` reactor. */
   readonly on?: { readonly event: string; readonly param: string };
@@ -228,8 +240,8 @@ export interface TransactionBody {
 
 /** The workflow's bodies that run inside a transaction: every reaction (an
  *  `on` reactor or an event-triggered `create`) always, and the command
- *  `create`s when the workflow is `transactional`: only then is an outside call
- *  in the body made while the transaction is open. */
+ *  `create`s when they hold one (`createHoldsTransaction`): only then is an
+ *  outside call in the body made while the transaction is open. */
 export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
   const out: TransactionBody[] = [];
   for (const c of wf.creates) {
@@ -237,12 +249,14 @@ export function workflowTransactionBodies(wf: WorkflowIR): TransactionBody[] {
       out.push({
         label: `create(${c.eventRef ?? "event"})`,
         reaction: true,
+        create: c,
         statements: c.statements,
       });
-    } else if (wf.transactional) {
+    } else if (createHoldsTransaction(wf)) {
       out.push({
         label: c.name ? `create ${c.name}` : "create",
         reaction: false,
+        create: c,
         statements: c.statements,
       });
     }

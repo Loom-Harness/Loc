@@ -29,8 +29,8 @@ import { parseString } from "../../_helpers/parse.js";
  *  surrounding declarations are all valid, so every diagnostic a test sees is
  *  attributable to the splice. */
 const pageWith = (body: string) => `system S {
-  subdomain Sub { context C {
-    aggregate Task has crud { title: string }
+  subdomain Sub { context C has handlers {
+    aggregate Task is optimisticallyConcurrent, has crud { title: string }
   } }
   ui WebApp {
     page Board {
@@ -76,7 +76,7 @@ describe("F4 — a broken parse is not spoken over", () => {
     // fires alongside the parse error; the author is asked to fix two things
     // when one of them is a consequence of the other and the tree is a guess.
     const { diagnostics } = await parseString(`system S {
-      subdomain Sub { context C {
+      subdomain Sub { context C has handlers {
         aggregate Task has crud { title: string = = }
       } }
       ui WebApp {
@@ -236,8 +236,8 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
     fs.writeFileSync(
       file,
       `system S {
-         subdomain Sub { context C {
-           aggregate Task has crud { title: str }
+         subdomain Sub { context C has handlers {
+           aggregate Task is optimisticallyConcurrent, has crud { title: str }
          } }
          ui WebApp has scaffold(subdomains: [Sub]) { }
          storage pg { type: postgres }

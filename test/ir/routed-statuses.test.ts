@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import type { ApiIR, BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
-import { deriveContextOperations } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { routedErrorStatuses } from "../../src/ir/util/routed-handler.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -14,7 +14,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm() { code := "confirmed" }
         operation rename(to: string) { code := to }

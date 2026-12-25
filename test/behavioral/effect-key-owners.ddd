@@ -1,0 +1,96 @@
+// The effect keys of the calls a workflow makes to another deployable and to a port
+// (effect-key-owners.mjs), on both node adapters: what a key tells apart, and what
+// it repeats.  `ledgerSvc` is never booted: the checks answer its api themselves and
+// record the key of each call.
+system EffectKeyOwners {
+  roles { admin }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent {
+        ref: string
+        create(ref: string) { ref := ref }
+        operation place() { emit Placed { order: this.id } }
+      }
+      event Placed { order: Order id }
+      command PayOne { ref: string }
+      command PayTwo { ref: string }
+      port Bank { effect pay(ref: string) }
+      commandHandler PayOneNow(cmd: PayOne) { Bank.pay(ref: cmd.ref) }
+      commandHandler PayTwoNow(cmd: PayTwo) { Bank.pay(ref: cmd.ref) }
+      channel Durable { carries: [Placed]  delivery: queue  retention: work }
+
+      workflow Ask {
+        create(ref: string) { let entry = ledger.createEntry({ ref: ref }) }
+        create twice(ref: string) { let entry = ledger.createEntry({ ref: ref }) }
+      }
+      workflow AskAgain {
+        create(ref: string) { let entry = ledger.createEntry({ ref: ref }) }
+      }
+      // Two reactions to one event, each making the same call.
+      workflow First {
+        orderId: Order id
+        create(e: Placed) by e.order {
+          let entry = ledger.createEntry({ ref: "first" })
+          Bank.pay(ref: "first")
+        }
+      }
+      workflow Second {
+        orderId: Order id
+        create(e: Placed) by e.order {
+          let entry = ledger.createEntry({ ref: "second" })
+          Bank.pay(ref: "second")
+        }
+      }
+    }
+  }
+  subdomain Books {
+    context Ledger has handlers {
+      aggregate Entry is optimisticallyConcurrent, has crud { ref: string }
+    }
+  }
+
+  api ShopApi has routes(of: Shop) {
+    route POST "/pay-one" send Sales.PayOne
+    route POST "/pay-two" send Sales.PayTwo
+  }
+  api LedgerApi has routes(of: Books)
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource salesState { for: Sales, kind: state, use: pg }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  resource ledger { for: Sales, kind: api, use: LedgerApi }
+  adapter FakeBank() for Sales.Bank
+  deployable shop {
+    platform: node
+    adapters: [FakeBank]
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState, ledger]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable ledgerSvc {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: LedgerApi
+    port: 4001
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Entry { plural: Entries }
+  term Ask { plural: Asks }
+  term AskAgain { plural: AskAgains }
+  term First { plural: Firsts }
+  term Second { plural: Seconds }
+}

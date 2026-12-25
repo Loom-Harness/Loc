@@ -1,6 +1,7 @@
-import type { AggregateIR, TestIR } from "./aggregate.js";
+import type { AggregateIR, ReadObserverIR, TestIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
 import type { DerivedIR, FieldIR, FunctionIR, InvariantIR, ParamIR, Returns } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { ProjectionIR } from "./projection.js";
 import type { StmtIR } from "./stmt.js";
 import type { GenericCtorName, PayloadKind, Sourced, TypeIR } from "./types.js";
@@ -18,10 +19,6 @@ export interface EnumIR extends Sourced {
   /** Set on a declaration a built-in library (`builtin-libraries.ts`) lowers
    *  into each context that sees it: one declaration, not a per-context one. */
   builtin?: true;
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
 }
 
 export interface ValueObjectIR extends Sourced {
@@ -31,10 +28,6 @@ export interface ValueObjectIR extends Sourced {
   systemLevel: boolean;
   /** Set on a built-in value object — see {@link EnumIR.builtin}. */
   builtin?: true;
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
   derived: DerivedIR[];
   invariants: InvariantIR[];
   functions: FunctionIR[];
@@ -47,15 +40,6 @@ export interface ValueObjectIR extends Sourced {
 export interface EventIR extends Sourced {
   name: string;
   fields: FieldIR[];
-  /** The capabilities the event carries: its own `is <Cap>` items and every
-   *  capability applied to its context (`has multitenancy` applies
-   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event an org
-   *  (`eventOrg`). */
-  capabilities?: string[];
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
 }
 
 /** A channel — the publisher-side contract for how a context's events are
@@ -107,10 +91,6 @@ export interface PayloadIR {
    *  emit it as a DTO and resolve a `genericInstance` reference to this
    *  payload's name.  Absent on author payloads. */
   generic?: { ctor: GenericCtorName; arg: TypeIR };
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
 }
 
 /** A read's `ignoring` stance (named-filter-bypass.md §11), shared by every
@@ -237,7 +217,7 @@ export interface RepositoryIR extends Sourced {
  *  rebound to the host receiver, so no backend consumes `CriterionIR`
  *  directly today.  The IR record is retained for tooling, traceability
  *  and the forthcoming `Repo.all(criterion, …)` surface. */
-export interface CriterionIR {
+export interface CriterionIR extends Sourced {
   name: string;
   params: ParamIR[];
   /** The `of <T>` candidate type.  `kind: "entity"` for an aggregate
@@ -296,6 +276,8 @@ export interface DomainServiceOperationIR extends Returns {
   name: string;
   params: ParamIR[];
   body: StmtIR[];
+  /** Source position of the operation declaration. */
+  origin?: OriginRef;
 }
 
 /** One `sort` term of a retrieval — a structural path through the
@@ -349,6 +331,11 @@ export interface RetrievalIR extends Sourced, Bypassing, CriterionReified {
 
 export interface BoundedContextIR extends Sourced {
   name: string;
+  /** Set when the context writes `has multitenancy`, with the registry it names
+   *  (`has multitenancy(Lab)`), unqualified, when it names one.  Which tenancy
+   *  the context belongs to is `tenancyOfContext`
+   *  (`src/ir/util/tenancy-view.ts`). */
+  joinsTenancy?: { registry?: string };
   enums: EnumIR[];
   valueObjects: ValueObjectIR[];
   events: EventIR[];
@@ -378,6 +365,9 @@ export interface BoundedContextIR extends Sourced {
   /** Ports declared in this context (target-language.md §10): the outside
    *  systems its handlers and workflows reach through a hand-written adapter. */
   ports: PortIR[];
+  /** `observe onRead | onDisclose` members of the context: each reaches every
+   *  shape the context serves.  Read through `src/ir/plan/read-observers.ts`. */
+  readObservers?: ReadObserverIR[];
   /** Channel declarations in this context (channels.md) — the
    *  publisher-side transport contracts over this context's events. */
   channels: ChannelIR[];
@@ -416,7 +406,9 @@ export interface BoundedContextIR extends Sourced {
    *  of the context (`mountedSurfaceView`): `"unmounted"` when no api it serves
    *  covers the context, so no derived route is answered (history, projection
    *  and workflow reads included).  Absent outside a deployable's view. */
-  derivedSurface?: "unmounted" | { readonly api: string };
+  derivedSurface?:
+    | "unmounted"
+    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
   /** Set by a live deployable's view of the context (`contextForDeployable`):
    *  a write that addresses an existing row passes the row's read gate before
    *  its own gates (`docs/auth.md` -> "Gate order").  Absent on a frozen
@@ -533,9 +525,9 @@ export interface PolicyReadGateIR extends Sourced {
   source: string;
 }
 
-/** A policy level (D-SHARING): `local` — the operating org's rows, the
- *  tenant floor; `own` — the operating org's rows the caller created (the
- *  floor AND `createdBy == currentUser.id`); `crossTenant` — every org's
+/** A policy level (D-SHARING): `local` — the operating tenant's rows, the
+ *  tenant floor; `own` — the operating tenant's rows the caller created (the
+ *  floor AND `createdBy == currentUser.id`); `crossTenant` — every tenant's
  *  registry row, the floor dropped (the registry rung `allow on <Registry>
  *  when …`, whose `when` and target phase ⑦ check). */
 export type PolicyLevel = "local" | "own" | "crossTenant";

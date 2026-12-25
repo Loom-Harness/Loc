@@ -7,12 +7,12 @@ system LeakInlineCreate {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Grant is tenantOwned {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Grant is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) requires currentUser.role == hr { }
       }
-      aggregate Badge is tenantOwned {
+      aggregate Badge is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) { }
       }
@@ -21,10 +21,10 @@ system LeakInlineCreate {
         write Badge requires currentUser.role == hr
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       commandHandler GrantNow(title: string): int {
         let g = Grant.create(title: title)

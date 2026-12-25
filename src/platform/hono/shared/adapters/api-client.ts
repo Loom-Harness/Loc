@@ -29,6 +29,7 @@ import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { apiCallPrincipal } from "../../../../ir/enrich/hosting-facts.js";
 import {
   apiCallStepName,
@@ -37,7 +38,7 @@ import {
   idempotentMethod,
   remoteCallRetry,
 } from "../../../../ir/plan/effect-key.js";
-import { accessRecord, contextOperations } from "../../../../ir/plan/index.js";
+import { accessRecord, routedContextOperations } from "../../../../ir/plan/index.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -57,9 +58,10 @@ import {
 import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
 import { responseWireFor, valueObjectWire } from "../../../../ir/util/response-wire.js";
 import { escapeTsIdent } from "../../../../util/naming.js";
-import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../../../util/principal.js";
+import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../../../util/runtime-wire-names.js";
+import { JOIN_URL_TS } from "./join-url.js";
 
 /** The aggregate an operation answers with, looked up ACROSS the system — the
  *  callee's context belongs to another deployable, so it isn't in the caller's
@@ -202,8 +204,8 @@ function declareWireTypes(
     } else if (t.kind === "entity") {
       const part = agg.parts.find((x) => x.name === t.name);
       if (part) {
-        declare(`${part.name}Response`, () =>
-          object(`${part.name}Response`, responseWireFor(ctx.payloads, part)),
+        declare(SCHEMA_NAMES.response(part.name), () =>
+          object(SCHEMA_NAMES.response(part.name), responseWireFor(ctx.payloads, part)),
         );
       }
     }
@@ -219,7 +221,8 @@ function taggedRowSchema(
   schemaName: string,
 ): string[] {
   const members = variants.map(
-    (v) => `${v.aggregate.name}Response.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
+    (v) =>
+      `${SCHEMA_NAMES.response(v.aggregate.name)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
   );
   return [`export const ${schemaName} = z.discriminatedUnion("type", [${members.join(", ")}]);`];
 }
@@ -240,6 +243,7 @@ export function emitApiClientModule(
   const forwarding = bindings.some((b) => apiCallPrincipal(b.server) === "forward-caller");
   out.push(`import { z } from "zod";`);
   out.push(``);
+  out.push(...JOIN_URL_TS);
   if (forwarding) out.push(...callerCredentialCapture(accessRecord(sys) !== undefined));
   out.push(`/** Raised when an in-system call answers with a status the callee's`);
   out.push(` *  contract doesn't describe as a success.  Carries the status so a`);
@@ -247,14 +251,18 @@ export function emitApiClientModule(
   // Plain fields, not constructor parameter properties: the generated project
   // compiles under `erasableSyntaxOnly` so it runs under Node type-stripping.
   out.push(...effectKeyScope());
-  out.push(`export class RemoteCallError extends Error {`);
+  out.push(`export class RemoteCallError extends ${T.UpstreamFailed} {`);
   out.push(`  readonly resource: string;`);
   out.push(`  readonly operationId: string;`);
   out.push(`  readonly status: number;`);
   out.push(`  /** The api-call step that failed, as a run's failure names it. */`);
   out.push(`  readonly step: string;`);
   out.push(`  constructor(resource: string, operationId: string, status: number, step: string) {`);
-  out.push("    super(`in-system call ${resource}.${operationId} failed with status ${status}`);");
+  out.push(`    super(resource, operationId, status);`);
+  out.push(
+    "    this.message = `in-system call ${resource}.${operationId} failed with status ${status}`;",
+  );
+  out.push(`    this.name = "RemoteCallError";`);
   out.push(`    this.resource = resource;`);
   out.push(`    this.operationId = operationId;`);
   out.push(`    this.status = status;`);
@@ -270,11 +278,15 @@ export function emitApiClientModule(
   for (const b of bindings) {
     const envVar = resourceEnvUrlVar(b.resource.name);
     const ops = servedContextsFor(b, sys).flatMap((ctx) =>
-      contextOperations(ctx).map((op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) })),
+      routedContextOperations(sys.apis.find((a) => a.name === b.apiName)?.routes ?? [], ctx).map(
+        (op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) }),
+      ),
     );
     out.push(`// ---- ${b.resource.name} → api '${b.apiName}' (served by '${b.server.name}')`);
     out.push(
-      `export const ${b.resource.name}BaseUrl = process.env.${envVar} ?? "http://localhost:3000";`,
+      // The fallback serves a caller run outside compose: the callee's declared
+      // port is the one compose publishes on the host.
+      `export const ${b.resource.name}BaseUrl = process.env.${envVar} || "http://localhost:${b.server.port}";`,
     );
     out.push(``);
 
@@ -295,13 +307,13 @@ export function emitApiClientModule(
         op.responseType?.kind === "entity" ? op.responseType.name : (absentAgg ?? coll?.agg);
       const home = respAgg ? aggregateNamed(sys, respAgg) : undefined;
       const agg = home?.agg;
-      const schemaName = agg ? `${agg.name}Response` : undefined;
+      const schemaName = agg ? SCHEMA_NAMES.response(agg.name) : undefined;
       // A polymorphic base read answers tagged rows — the discriminated union
       // of each concrete's own row schema with its `type` tag — never the
       // abstract base's own field list.
       if (poly) {
         for (const v of poly.variants) {
-          const variantName = `${v.aggregate.name}Response`;
+          const variantName = SCHEMA_NAMES.response(v.aggregate.name);
           if (emittedSchemas.has(variantName)) continue;
           emittedSchemas.add(variantName);
           responseSchema(v.aggregate, ctx, variantName, emittedSchemas, out);
@@ -357,7 +369,7 @@ export function emitApiClientModule(
       out.push(
         `export async function ${b.resource.name}$${op.id}(${params.join(", ")}): Promise<${returns}> {`,
       );
-      out.push(`  const url = new URL(${pathExpr(op)}, ${b.resource.name}BaseUrl);`);
+      out.push(`  const url = joinUrl(${b.resource.name}BaseUrl, ${pathExpr(op)});`);
       for (const q of query) {
         out.push(
           `  if (${escapeTsIdent(q.name)} !== undefined) url.searchParams.set(${JSON.stringify(q.name)}, String(${escapeTsIdent(q.name)}));`,
@@ -369,7 +381,9 @@ export function emitApiClientModule(
       const keyed = idempotentMethod(op.method);
       const step = JSON.stringify(apiCallStepName(b.resource.name, op.id));
       out.push(keyed ? `  const key = nextEffectKey(${step});` : `  nextEffectKey(${step});`);
-      out.push(`  const res = await remoteFetch(url, {`);
+      out.push(
+        `  const res = await ${T.upstreamCall}(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, () => remoteFetch(url, {`,
+      );
       out.push(`    method: ${JSON.stringify(op.method.toUpperCase())},`);
       if (bodyParams.length > 0) {
         const payload = wholeShapeBody
@@ -385,7 +399,7 @@ export function emitApiClientModule(
           `    headers: { ${[forward ? "...callerCredentialHeaders()" : "", keyed ? "...keyHeader(key)" : ""].filter(Boolean).join(", ")} },`,
         );
       }
-      out.push(`  });`);
+      out.push(`  }));`);
       if (absentAgg) {
         // The absent variant is a VALUE, not a failure: `match o { Order x =>
         // …, else => … }` narrows on presence.  Every OTHER non-2xx is still a
@@ -393,7 +407,10 @@ export function emitApiClientModule(
         out.push(`  if (res.status === 404) return null;`);
       }
       out.push(
-        `  if (!res.ok) throw new RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status, ${step});`,
+        `  if (!res.ok) {`,
+        `    ${T.requestLog}().error({ event: "port_call_failed", port: ${JSON.stringify(b.resource.name)}, op: ${JSON.stringify(op.id)}, error: \`status \${res.status}\` });`,
+        `    throw new RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status, ${step});`,
+        `  }`,
       );
       if (parseSchema) {
         // Parse at the boundary: the callee's wire shape is a contract, and a
@@ -491,7 +508,7 @@ function effectKeyScope(): string[] {
 /** The per-request capture of the caller's credential: the bearer token the
  *  auth middleware accepted (an `Authorization` header, or the HttpOnly
  *  `session` cookie the OIDC handshake sets) and, under the dev-stub verifier,
- *  the `x-dev-claims` override, plus the requested operating-org switch
+ *  the `x-dev-claims` override, plus the requested operating-tenant switch
  *  (and, when the system records access, its reason) so the callee re-runs its
  *  own switch gate.  Read back by every call to a callee that
  *  requires auth. */
@@ -499,28 +516,18 @@ function callerCredentialCapture(forwardsReason: boolean): string[] {
   return [
     `const callerCredential = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<Record<string, string>>();`,
     ``,
-    `function sessionCookie(cookies: string | undefined): string | null {`,
-    `  for (const pair of (cookies ?? "").split(";")) {`,
-    `    const eq = pair.indexOf("=");`,
-    `    if (eq < 0 || pair.slice(0, eq).trim() !== "session") continue;`,
-    `    const value = decodeURIComponent(pair.slice(eq + 1).trim());`,
-    `    return value.length > 0 ? value : null;`,
-    `  }`,
-    `  return null;`,
-    `}`,
-    ``,
     `/** Captures the inbound caller's credential for the in-system calls this`,
     ` *  request makes.  Mounted after the auth middleware. */`,
     `export const forwardCallerCredential = ${ref(tsNamed("hono/factory", "createMiddleware"))}(async (c, next) => {`,
     `  const headers: Record<string, string> = {};`,
     `  const authorization = c.req.header("authorization");`,
-    `  const session = authorization ? null : sessionCookie(c.req.header("cookie"));`,
+    `  const session = authorization ? null : ${T.sessionToken}(c.req.header("cookie"));`,
     `  if (authorization) headers.authorization = authorization;`,
     "  else if (session) headers.authorization = `Bearer ${session}`;",
     `  const devClaims = c.req.header("${RUNTIME_HEADERS.devClaims}");`,
     `  if (devClaims) headers["${RUNTIME_HEADERS.devClaims}"] = devClaims;`,
-    `  const orgContext = c.req.header("${ORG_CONTEXT_HEADER}");`,
-    `  if (orgContext) headers["${ORG_CONTEXT_HEADER}"] = orgContext;`,
+    `  const tenantContext = c.req.header("${CURRENT_TENANT_HEADER}");`,
+    `  if (tenantContext) headers["${CURRENT_TENANT_HEADER}"] = tenantContext;`,
     ...(forwardsReason
       ? [
           `  const accessReason = c.req.header("${ACCESS_REASON_HEADER}");`,

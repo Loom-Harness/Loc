@@ -12,6 +12,7 @@ import disclosuresRoute from "./scaffold/disclosuresRoute.macro.js";
 import getHandler from "./scaffold/getHandler.macro.js";
 import getRoute from "./scaffold/getRoute.macro.js";
 import handlers from "./scaffold/handlers.macro.js";
+import home from "./scaffold/home.macro.js";
 import pagedHandler from "./scaffold/pagedHandler.macro.js";
 import pagedRoute from "./scaffold/pagedRoute.macro.js";
 import pages from "./scaffold/pages.macro.js";
@@ -23,7 +24,7 @@ import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
 import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import sharing from "./sharing/sharing.js";
 import softDelete from "./softDelete/softDelete.macro.js";
-import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
+import softDeleteContext from "./softDelete/softDeleteContext.macro.js";
 import tenantMembership from "./tenantMembership/tenantMembership.js";
 
 let _loaded = false;
@@ -34,11 +35,11 @@ const SHIPPED: readonly MacroDefinition[] = [
   // the former audit/auditable/auditedByDefault macros were removed in the
   // typed-capabilities migration.
   // Soft-delete: state + filter is the built-in `capability softDeletable`
-  // (src/macros/prelude.ts); `softDelete` (ops) + `softDeleteByDefault` stay
-  // macros.  The former `softDeletable` (state) + `softDelete` (context filter)
+  // (src/macros/prelude.ts); `softDelete` (ops, on an aggregate or a context) stays
+  // a macro.  The former `softDeletable` (state) + `softDelete` (context filter)
   // macros were removed in the typed-capabilities migration.
   softDelete,
-  softDeleteByDefault,
+  softDeleteContext,
   // Other capabilities
   crud,
   // Tenancy: `has multitenancy` applies `tenantOwned` to a context.
@@ -55,6 +56,7 @@ const SHIPPED: readonly MacroDefinition[] = [
   scaffold,
   // The live target's pages, built from the apis a ui calls.
   pages,
+  home,
   // Explicit application/transport scaffolds (unfoldable-api-derivation.md, A3):
   // `handlers` (context) emits the commandHandlers; `routes` (api)
   // emits the routes that bind to them.
@@ -81,8 +83,8 @@ const SHIPPED: readonly MacroDefinition[] = [
   sharing,
   // Tenant membership: the member surface plus the erase-everywhere fan-out.
   tenantMembership,
-  // Partnership between orgs: the `partnership using` aggregate, a row in each
-  // org, written in pairs.
+  // Partnership between tenants: the `partnership using` aggregate, a row in each
+  // tenant, written in pairs.
   partnership,
 ];
 

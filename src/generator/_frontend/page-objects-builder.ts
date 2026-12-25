@@ -26,6 +26,9 @@ export function buildPageObjectModule(
    *  SvelteKit projects at `src/lib/api`. */
   apiImportRoot = "../../src/api",
   selectStyle: SelectStyle = "combobox",
+  /** How `open(id)` reaches the detail page.  `"href"` clicks the row's link
+   *  to that page; the default clicks a `-row-<id>-link` test id. */
+  rowLink: "test-id" | "href" = "test-id",
 ): string {
   const slug = routeSegmentFor(agg.name);
   const aggCap = upperFirst(agg.name);
@@ -81,7 +84,11 @@ export function buildPageObjectModule(
   lines.push(`  }`);
   lines.push("");
   lines.push(`  async open(id: string): Promise<${aggCap}DetailPage> {`);
-  lines.push(`    await this.page.getByTestId(\`${slug}-row-\${id}-link\`).click();`);
+  lines.push(
+    rowLink === "href"
+      ? `    await this.row(id).locator(\`a[href$="/${slug}/\${id}"]\`).first().click();`
+      : `    await this.page.getByTestId(\`${slug}-row-\${id}-link\`).click();`,
+  );
   lines.push(`    await this.page.waitForURL(new RegExp(\`/${slug}/\${id}$\`));`);
   lines.push(`    return new ${aggCap}DetailPage(this.page, id);`);
   lines.push(`  }`);
@@ -113,11 +120,11 @@ export function buildPageObjectModule(
     lines.push("");
     lines.push(`  async fill(input: Partial<Create${agg.name}Request>): Promise<this> {`);
     for (const f of required) {
-      lines.push(
-        ...fillBlock(`input`, f.name, f.type, ctx, `${slug}-new-input-${f.name}`, selectStyle).map(
-          (l) => `    ${l}`,
-        ),
-      );
+      const testId = `${slug}-new-input-${f.name}`;
+      const block = agg.createChoices?.has(f.name)
+        ? choiceFill(`input`, f.name, testId)
+        : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle);
+      lines.push(...block.map((l) => `    ${l}`));
     }
     lines.push(`    return this;`);
     lines.push(`  }`);
@@ -201,16 +208,11 @@ export function buildPageObjectModule(
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-form").waitFor();`);
       // The form leaves the masked merge-patch keys out.
       for (const p of op.formParams) {
-        lines.push(
-          ...fillBlock(
-            "input",
-            p.name,
-            p.type,
-            ctx,
-            `${slug}-op-${op.name}-input-${p.name}`,
-            selectStyle,
-          ).map((l) => `    ${l}`),
-        );
+        const testId = `${slug}-op-${op.name}-input-${p.name}`;
+        const block = op.choices?.has(p.name)
+          ? choiceFill("input", p.name, testId)
+          : fillBlock("input", p.name, p.type, ctx, testId, selectStyle);
+        lines.push(...block.map((l) => `    ${l}`));
       }
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-submit").click();`);
       lines.push(
@@ -274,6 +276,23 @@ function robustFill(testId: string, valueExpr: string): string[] {
     `    const __input = this.page.locator("input, textarea");`,
     `    await __f.locator(__input).or(__f.and(__input)).first().fill(${valueExpr});`,
     `  }`,
+  ];
+}
+
+/** Fill an input that takes one word of a fixed list (`wordChoices`):
+ *  the reference frontend renders a select, a frozen one a text input. */
+function choiceFill(inputVar: string, path: string, testId: string): string[] {
+  const accessor = `${inputVar}.${path}`;
+  return [
+    `if (${accessor} !== undefined) {`,
+    `  const __f = this.page.getByTestId("${testId}");`,
+    `  if ((await __f.getAttribute("role")) === "combobox") {`,
+    `    await __f.click();`,
+    `    await this.page.getByRole("option", { name: ${accessor}!, exact: true }).click();`,
+    `  } else {`,
+    `    await __f.fill(${accessor}!);`,
+    `  }`,
+    `}`,
   ];
 }
 
@@ -342,7 +361,7 @@ export function fillBlock(
     }
   } else if (inner.kind === "id") {
     if (selectStyle === "native") {
-      // Native `<select>` populated by `useAll<X>()` — option values
+      // Native `<select>` populated by `use<X>List()` — option values
       // carry the id.  `selectOption` auto-waits for the matching
       // option to mount, covering the async options load.
       lines.push(`  await this.page.getByTestId("${testId}").selectOption(${accessor}!);`);
@@ -350,7 +369,7 @@ export function fillBlock(
       return lines;
     }
     // `X id` renders as a Mantine `<Select>` populated by
-    // `useAll<X>()`.  Each option carries a `data-testid` of the form
+    // `use<X>List()`.  Each option carries a `data-testid` of the form
     // `<input-tid>-option-<id>`, set by the form's `renderOption`.
     // Click the input to open the listbox, wait for the options to
     // mount, then click the option whose testid matches the id we

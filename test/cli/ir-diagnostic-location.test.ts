@@ -25,8 +25,8 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 // `workflow Noop` is line 5, col 7.
 const SOURCE = `system Shop {
   subdomain D {
-    context Orders {
-      aggregate Order has crud { code: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       workflow Noop transactional {
         create() {
         }

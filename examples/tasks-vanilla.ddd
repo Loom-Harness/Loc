@@ -6,7 +6,7 @@
 system Tasks {
   subdomain Productivity {
     context Tracker has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string check titleIsRequired: title.trim().length > 0
         done: bool
       }

@@ -15,7 +15,7 @@ describe("sensitivity flow is not tracked through types", () => {
         event PatientRenamed { patientId: Patient id, newName: string }
         aggregate Patient {
           name:  string
-          email: string sensitive(pii)
+          email: string sensitive(pii) of this
           derived label: string = email
           function nickname(): string = "Mr. " + email
           operation flow() {

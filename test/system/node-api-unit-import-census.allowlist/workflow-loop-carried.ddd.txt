@@ -1,0 +1,7 @@
+workflow-loop-carried.ddd d/counting-api/bucket.routes.ts repository counting/bucket.repository
+workflow-loop-carried.ddd d/counting-api/item.routes.ts repository counting/item.repository
+workflow-loop-carried.ddd d/counting-api/routes.ts host-schema host/schema
+workflow-loop-carried.ddd d/counting-api/routes.ts repository counting/bucket.repository
+workflow-loop-carried.ddd d/counting-api/routes.ts repository counting/item.repository
+workflow-loop-carried.ddd d/counting-api/routes.ts repository counting/tally.repository
+workflow-loop-carried.ddd d/counting-api/tally.routes.ts repository counting/tally.repository

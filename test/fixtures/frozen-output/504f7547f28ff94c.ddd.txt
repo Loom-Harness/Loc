@@ -1,15 +1,15 @@
 
   system S {
     subdomain D {
-      context A {
+      context A has handlers {
         published valueObject Code { value: string }
-        aggregate Holder has crud {
+        aggregate Holder is optimisticallyConcurrent, has crud {
           name: string
           code: Code
           derived display: string = name
         }
       }
-      context B {
+      context B has handlers {
         event Opened { ledger: Ledger id, code: A.Code }
         aggregate Ledger persistedAs: eventLog {
           code: A.Code
@@ -17,11 +17,11 @@
           apply(e: Opened) { code := e.code }
         }
 
-        abstract aggregate Party {
+        abstract aggregate Party is optimisticallyConcurrent {
           label: string
           derived display: string = label
         }
-        aggregate Shipper extends Party has crud {
+        aggregate Shipper extends Party is optimisticallyConcurrent, has crud {
           code: A.Code
         }
       }

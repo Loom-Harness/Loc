@@ -27,7 +27,9 @@
 // authors do not see this module.
 
 import type {
+  ActionDecl,
   ApiStatus,
+  AppliedCapability,
   Area,
   AssignOrCallStmt,
   BinaryChain,
@@ -39,13 +41,14 @@ import type {
   CallSuffix,
   CanExpr,
   CommandHandler,
+  Component,
   Create,
   Destroy,
   FilterDecl,
+  FrameClause,
   HandlerRef,
   IdType,
   IfLetStmt,
-  ImplementsDecl,
   IntLit,
   Lambda,
   LetStmt,
@@ -321,8 +324,8 @@ export function mkStampDecl(shape: AstLiteral<StampDecl>): StampDecl {
   return mkAst<StampDecl>(shape);
 }
 
-export function mkImplementsDecl(shape: AstLiteral<ImplementsDecl>): ImplementsDecl {
-  return mkAst<ImplementsDecl>(shape);
+export function mkAppliedCapability(shape: AstLiteral<AppliedCapability>): AppliedCapability {
+  return mkAst<AppliedCapability>(shape);
 }
 
 // ---------------------------------------------------------------------------
@@ -391,4 +394,16 @@ export function mkStateField(shape: AstLiteral<StateField>): StateField {
 
 export function mkStateBlock(shape: AstLiteral<StateBlock>): StateBlock {
   return mkAst<StateBlock>(shape);
+}
+
+export function mkActionDecl(shape: AstLiteral<ActionDecl>): ActionDecl {
+  return mkAst<ActionDecl>(shape);
+}
+
+export function mkComponent(shape: AstLiteral<Component>): Component {
+  return mkAst<Component>(shape);
+}
+
+export function mkFrameClause(shape: AstLiteral<FrameClause>): FrameClause {
+  return mkAst<FrameClause>(shape);
 }

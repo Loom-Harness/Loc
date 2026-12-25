@@ -18,6 +18,7 @@ import {
 import type {
   Aggregate,
   BoundedContext,
+  Containment,
   Criterion,
   EntityPart,
   EventDecl,
@@ -29,6 +30,7 @@ import type {
   PolicyDecl,
   PostfixChain,
   PostfixSuffix,
+  Property,
   TypeRef,
   ValueObject,
 } from "./generated/ast.js";
@@ -47,6 +49,7 @@ import {
   isPolicyDecl,
   isProperty,
   isRetrieval,
+  isStateBlock,
   isSystem,
   isValueObject,
 } from "./generated/ast.js";
@@ -452,6 +455,12 @@ export function absentRecordMember(recvType: Ty, name: string): string | undefin
         ? undefined
         : typeToString(t);
     case "record": {
+      if (t.shape.of === "store") {
+        const has = t.shape.ref.decls.some((d) =>
+          isStateBlock(d) ? d.fields.some((f) => f.name === name) : d.name === name,
+        );
+        return has ? undefined : t.shape.ref.name;
+      }
       const r = declaredRecord(t);
       switch (r?.of) {
         case "aggregate":
@@ -508,6 +517,20 @@ function aggregateChainHasMember(agg: Aggregate, name: string): boolean {
     cur = cur.superType?.ref;
   }
   return false;
+}
+
+/** The property `name` of an aggregate, its own or one an `extends` base
+ *  declares (the nearest declaration wins). */
+export function aggregateChainProperty(agg: Aggregate, name: string): Property | undefined {
+  const seen = new Set<Aggregate>();
+  let cur: Aggregate | undefined = agg;
+  while (cur && !seen.has(cur)) {
+    seen.add(cur);
+    const own = cur.members.find((m): m is Property => isProperty(m) && m.name === name);
+    if (own) return own;
+    cur = cur.superType?.ref;
+  }
+  return undefined;
 }
 
 // Collection-op catalogue moved to src/util/collection-ops.ts (pure data
@@ -649,16 +672,23 @@ export function makeEnv(
 // this file.
 // ---------------------------------------------------------------------------
 
+/** The type a `contains` member holds: a list of parts, one part, or — for
+ *  `contains x: Part?` — a part that may be absent. */
+export function containmentType(m: Containment): Ty {
+  const part = m.partType?.ref;
+  if (!part) return T.unknown;
+  const t = T.record(part);
+  if (m.collection) return T.array(t);
+  return m.optional ? T.opt(t) : t;
+}
+
 /** Resolve a bare identifier as an aggregate root member (or `id`). */
 export function lookupRootMember(agg: Aggregate, name: string): Ty {
   if (name === "id") return T.id(agg);
   for (const m of agg.members) {
     if (isProperty(m) && m.name === name) return resolveTypeRef(m.type);
     if (isContainment(m) && m.name === name) {
-      const part = m.partType?.ref;
-      if (!part) return T.unknown;
-      const t = T.record(part);
-      return m.collection ? T.array(t) : t;
+      return containmentType(m);
     }
     if (isDerivedProp(m) && m.name === name) return resolveTypeRef(m.type);
   }
@@ -680,9 +710,7 @@ export function stepInto(t: Ty, name: string): Ty {
           for (const m of r.ref.members) {
             if (isProperty(m) && m.name === name) return resolveTypeRef(m.type);
             if (isContainment(m) && m.name === name) {
-              const part = m.partType?.ref;
-              if (!part) return T.unknown;
-              return m.collection ? T.array(T.record(part)) : T.record(part);
+              return containmentType(m);
             }
             if (isDerivedProp(m) && m.name === name) return resolveTypeRef(m.type);
           }
@@ -835,15 +863,8 @@ export function iterateEntityMembers(
     } else if (isDerivedProp(m)) {
       out.push({ name: m.name, kind: "derived", type: resolveTypeRef(m.type), node: m });
     } else if (isContainment(m)) {
-      const partRef = m.partType?.ref;
-      if (partRef) {
-        const inner = T.record(partRef);
-        out.push({
-          name: m.name,
-          kind: "containment",
-          type: m.collection ? T.array(inner) : inner,
-          node: m,
-        });
+      if (m.partType?.ref) {
+        out.push({ name: m.name, kind: "containment", type: containmentType(m), node: m });
       }
     } else if (isFunctionDecl(m)) {
       out.push({

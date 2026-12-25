@@ -6,7 +6,7 @@
 system SFileUp {
   subdomain Media {
     context Docs has handlers {
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string check titleIsRequired: title.trim().length > 0
         blob: File
       }

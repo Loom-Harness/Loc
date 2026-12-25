@@ -9,6 +9,7 @@
 // `auth: ui` the page is byte-identical to before.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** A system whose `Sales` context has an `Order` aggregate with two
@@ -22,7 +23,8 @@ const SYS = (opts: {
   confirmRequires: string;
   cancelRequires?: string;
   pageGate?: string;
-}) => `
+}) =>
+  bindUiApis(`
 system Helpdesk {
   roles { manager agent }
   user { id: string role: string }
@@ -54,11 +56,10 @@ system Helpdesk {
     auth: required
   }
   ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-    api Sales: SalesApi
     page OrderConsole {
       route: "/console/:id"
       ${opts.pageGate ?? ""}body: QueryView {
-        of: Sales.Order.byId(id),
+        of: SalesApi.Order.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "Order not found" },
@@ -72,18 +73,18 @@ system Helpdesk {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp
     port: 3001${opts.authUi ? "\n    auth: ui" : ""}
   }
 }
-`;
+`);
 
 function find(files: Map<string, string>, suffix: string): string {
   for (const [k, v] of files) if (k.endsWith(suffix)) return v;
   throw new Error(`no file ending ${suffix}`);
 }
 
-const PAGE = "web/src/pages/order_console.tsx";
+const PAGE = "web/src/pages/order-console.tsx";
 const BIND = /const currentUser = useSession\(\)\.user as Record<string, any>;/g;
 
 describe("react operation action-button gate", () => {
@@ -164,7 +165,7 @@ system Helpdesk {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation confirm() requires currentUser.role == manager { }
@@ -178,13 +179,12 @@ system Helpdesk {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 8080 auth: required }
   ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-    api Sales: SalesApi
     component OrderActions(order: Order) {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }
     }
     page Home { route: "/" body: Heading { "Home", level: 1 } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 auth: ui }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 auth: ui }
 }
 `;
     const files = await generateSystemFiles(COMP_SYS);
@@ -208,7 +208,7 @@ system Shop {
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud${policy} { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud${policy} { code: string }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -216,7 +216,7 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi auth: required port: 3000 }
-  deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 auth: ui }
+  deployable web { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 auth: ui }
 }
 language D { term Order { plural: Orders } }
 `;
@@ -229,13 +229,25 @@ language D { term Order { plural: Orders } }
     expect(page).not.toContain("currentUser");
   });
 
-  it("is hidden from a caller the delete's `requires` refuses", async () => {
-    const src = app("(requires: Managers)").replace(
+  const gated = (): string =>
+    app("(requires: Managers)").replace(
       "context Sales has handlers {",
       "context Sales has handlers {\n      policy Managers(): bool = currentUser.role == manager",
     );
-    expect(await detail(src)).toMatch(
-      /currentUser\.role === "manager"\)?\s*\?[\s\S]*orders-destroy/,
+
+  it("is hidden from a caller the delete's `requires` refuses", async () => {
+    expect(await detail(gated())).toMatch(
+      /currentUser\.role === "manager"\)?\s*\?\s*\(?\s*<Button[^\n]*orders-destroy/,
     );
+  });
+
+  // The list page's "New" link is the create's trigger: same gate.
+  it("hides the list's New link from a caller the create's `requires` refuses", async () => {
+    const list = async (src: string): Promise<string> =>
+      find(await generateSystemFiles(src), "web/src/pages/orders/list.tsx");
+    expect(await list(gated())).toMatch(
+      /currentUser\.role === "manager"\)?\s*\?\s*\(?\s*<Button[^\n]*orders-list-create/,
+    );
+    expect(await list(app(""))).not.toContain("currentUser");
   });
 });

@@ -33,8 +33,8 @@ function runCli(args: string[]): { stdout: string; stderr: string; status: numbe
 const V1 = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { total: int }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { total: int }
     }
   }
   storage pg { type: postgres }
@@ -50,8 +50,8 @@ language Domain { term Order { plural: Orders } }
 const V2 = `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order { total: int  status: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent { total: int  status: string }
     }
   }
   storage pg { type: postgres }
@@ -75,7 +75,7 @@ const chainFiles = (dir: string): string[] =>
     .sort();
 
 describe("migrate add — destructive-change gate", () => {
-  it("aborts a NOT-NULL add until a backfill is declared, and a drop until the flag", () => {
+  it("aborts a NOT-NULL add until a backfill is declared", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-"));
     const dddPath = path.join(tmp, "main.ddd");
     const out = path.join(tmp, "out");
@@ -120,14 +120,24 @@ describe("migrate add — destructive-change gate", () => {
     // relation is schema-qualified `orders.orders`.
     expect(delta).toMatch(/ADD COLUMN "status" TEXT NOT NULL DEFAULT 'new'/);
 
-    // 5) A drop is data loss: refused without the flag, recorded with it.
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  // Its own case: each `runCli` starts a toolchain, so one test holding both
+  // scenarios outruns the timeout on a loaded runner.
+  it("aborts a drop until the flag", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-drop-"));
+    const dddPath = path.join(tmp, "main.ddd");
+    fs.writeFileSync(dddPath, V2);
+    expect(runCli(["migrate", "add", "initial", dddPath]).status).toBe(0);
+
     fs.writeFileSync(dddPath, V3);
     expect(runCli(["migrate", "add", "drop-total", dddPath]).status).not.toBe(0);
     expect(runCli(["migrate", "add", "drop-total", dddPath, "--allow-destructive"]).status).toBe(0);
     const entries = chainFiles(tmp);
-    expect(entries).toHaveLength(3);
+    expect(entries).toHaveLength(2);
     expect(
-      JSON.parse(fs.readFileSync(path.join(tmp, "migrations", entries[2]!), "utf8"))
+      JSON.parse(fs.readFileSync(path.join(tmp, "migrations", entries[1]!), "utf8"))
         .allowDestructive,
     ).toBe(true);
 

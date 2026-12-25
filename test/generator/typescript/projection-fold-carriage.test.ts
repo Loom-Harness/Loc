@@ -82,9 +82,8 @@ describe("node folds a projection whether or not a channel carries the event", (
     expect(src).toContain("export async function foldOrderShippedIntoOrderBook(");
     expect(src).toContain('case "OrderPlaced":');
     expect(src).toContain('case "OrderShipped":');
-    // The fold needs its load/save helpers and the `Events` namespace import,
-    // and the tee must be a real decorator rather than the identity.
-    expect(src).toContain("async function loadOrderBook");
+    // The fold needs the `Events` namespace import, and the tee must be a real
+    // decorator rather than the identity.
     expect(src).not.toContain("  return inner;\n}");
     expect(src).toContain('import type * as Events from "./events"');
   });

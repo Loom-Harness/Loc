@@ -37,9 +37,11 @@ import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { coerceTestArgs, testRepoReadParams } from "../../_test/arg-coercion.js";
 import { renderTestPrincipal } from "../../_test/principal-target.js";
 import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
+import { openRepository } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
 import { T } from "../ts-symbols.js";
 import {
+  collectTestHelperUses,
   domainRejectionPrelude,
   renderCreateInput,
   renderExplicitMatcher,
@@ -111,8 +113,8 @@ function findCallOf(
   // A built-in read calls the repository method its verb is emitted as
   // (`get` → `getById`); a declared find keeps its own name.
   // The whole-collection read (`all()`) is the repository's list method, which
-  // pages when the list read is paged: ask for one page large enough to hold
-  // every row a test writes, and read its items.
+  // pages when the list read is paged: ask for one page with no effective size
+  // limit, and read its items.
   const paged =
     op === "select-many" && custom !== undefined && pagedReturn(custom.returnType) !== null;
   return {
@@ -172,7 +174,7 @@ function renderStmt(
       const find = findCallOf(s.expr, ctx);
       if (find) {
         const args = find.paged
-          ? `1, 1000, "id", "asc"`
+          ? `1, Number.MAX_SAFE_INTEGER, "id", "asc"`
           : coerceTestArgs(
               testRepoReadParams(find.member, find.aggName, ctx),
               find.args,
@@ -287,15 +289,21 @@ export function renderContextIntegrationTest(
      *  layer (`auth/middleware.ts` + `auth/dev-stub.ts`): every test then runs
      *  inside `runAsUser`.  Absent ⇒ no principal is bound. */
     user?: TestPrincipalShape;
+    /** The database the suite connects to when the environment names none:
+     *  the deployable's own, which `db-init/` creates.  Another project's
+     *  suite migrating the same database collides with this one. */
+    database: string;
   },
 ): string | null {
   if (ctx.tests.length === 0) return null;
 
   const body: string[] = [`describe(${JSON.stringify(`${ctx.name} (integration)`)}, () => {`];
-  for (const t of ctx.tests) {
-    body.push(...renderTest(t, ctx, opts.user));
-    body.push("");
-  }
+  const uses = collectTestHelperUses(() => {
+    for (const t of ctx.tests) {
+      body.push(...renderTest(t, ctx, opts.user));
+      body.push("");
+    }
+  });
   body.push("});");
   const bodyStr = body.join("\n");
 
@@ -336,11 +344,7 @@ export function renderContextIntegrationTest(
     lines.push(`import { ${a.name}Repository } from "${repositoryModule(a.name)}";`);
   }
   lines.push(...value.domain);
-  const uses = {
-    rejection: bodyStr.includes("expectDomainRejection("),
-    gate: bodyStr.includes("requireGate("),
-  };
-  if (uses.rejection || uses.gate) lines.push(...domainRejectionPrelude(uses));
+  if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
     // The principal a currentUser-reading operation takes: the one the test
     // has bound in the ambient frame.
@@ -363,7 +367,7 @@ export function renderContextIntegrationTest(
   lines.push("");
   lines.push(`beforeAll(async () => {`);
   lines.push(
-    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/postgres" });`,
+    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
   );
   lines.push(
     `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
@@ -383,7 +387,10 @@ export function renderContextIntegrationTest(
       ? "      const events = createInProcessDispatcher(scoped);"
       : "      const events = NoopDomainEventDispatcher;",
     `      repos = { ${usedAggs
-      .map((a) => `${lowerFirst(a.name)}: new ${a.name}Repository(scoped, events)`)
+      .map(
+        (a) =>
+          `${lowerFirst(a.name)}: ${openRepository(`${a.name}Repository`, "scoped", "events")}`,
+      )
       .join(", ")} };`,
     "      await body();",
     "      tx.rollback();",

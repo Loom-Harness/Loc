@@ -95,7 +95,7 @@ describe("emitted pages never call `t(` without binding it — the full react ma
       translating,
       "expression-showcase emits no translated page — the sweep would pass vacuously",
     ).not.toEqual([]);
-    expect(translating.some((p) => p.endsWith("product_list.tsx"))).toBe(true);
+    expect(translating.some((p) => p.endsWith("product-list.tsx"))).toBe(true);
   }, 120_000);
 
   it("the matrix is the one push:main compiles", () => {

@@ -44,7 +44,7 @@ export function validateSnapshotCalls(ctx: BoundedContextIR, diags: LoomDiagnost
       return;
     }
     const agg = ctx.aggregates.find((a) => a.name === info?.aggregate);
-    if (agg && snapshotMembers(ctx.payloads, agg).length === 0) {
+    if (agg && snapshotMembers(ctx, agg).length === 0) {
       diags.push({
         severity: "error",
         code: "loom.snapshot-no-response",

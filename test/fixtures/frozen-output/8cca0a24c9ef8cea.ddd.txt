@@ -15,17 +15,17 @@
 system WorkflowLoopCarried {
   subdomain Counting {
     context Counting has handlers {
-      aggregate Tally has crud {
+      aggregate Tally is optimisticallyConcurrent, has crud {
         label: string
         count: int
         operation bump() { count := count + 1 }
       }
-      aggregate Bucket has crud {
+      aggregate Bucket is optimisticallyConcurrent, has crud {
         name: string
         visits: int
         operation visit() { visits := visits + 1 }
       }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bucket: string
         seen: int
         operation see() { seen := seen + 1 }
@@ -37,12 +37,12 @@ system WorkflowLoopCarried {
         create(tally: Tally id) {
           let rows = Bucket.all(AnyBucket, sort: [name asc], page: { offset: 0, limit: 100 })
           for b in rows {
-            send VisitBucketCommand { id: b.id }
+            send VisitBucket { id: b.id }
             let bNow = Bucket.get(b.id)
             let members = Item.all(InBucket(bNow.name), page: { offset: 0, limit: 100 })
             for i in members {
-              send SeeItemCommand { id: i.id }
-              send BumpTallyCommand { id: tally }
+              send SeeItem { id: i.id }
+              send BumpTally { id: tally }
             }
           }
         }
@@ -59,58 +59,6 @@ system WorkflowLoopCarried {
     dataSources: [countingState]
     serves: CountingApi
     port: 4000
-  }
-
-  test e2e "a loop body's mutation of an outer aggregate carries across iterations" against d {
-    let t = api.tallies.create({ label: "all", count: 0 })
-    api.buckets.create({ name: "a", visits: 0 })
-    api.buckets.create({ name: "b", visits: 0 })
-    api.items.create({ bucket: "a", seen: 0 })
-    api.items.create({ bucket: "a", seen: 0 })
-    api.items.create({ bucket: "b", seen: 0 })
-
-    api.tallyAll.run({ tally: t.id })
-
-    // Three items visited: the tally saw every bump, not just the last one.
-    let tallied = api.tallies.getById(t.id)
-    expect(tallied.count).toBe(3)
-    // Each loop variable's own mutation persisted once.
-    let buckets = api.buckets.all()
-    expect(buckets.items.length).toBe(2)
-    expect(buckets.items.first().visits).toBe(1)
-    let items = api.items.all()
-    expect(items.items.length).toBe(3)
-    expect(items.items.first().seen).toBe(1)
-
-    // A second run keeps counting from the saved value.
-    api.tallyAll.run({ tally: t.id })
-    let again = api.tallies.getById(t.id)
-    expect(again.count).toBe(6)
-
-    // The rest of the derived surface, so every route the fixture serves has
-    // a caller.
-    let first = buckets.items.first()
-    api.buckets.visit(first.id, {})
-    let visited = api.buckets.getById(first.id)
-    expect(visited.visits).toBe(3)
-    api.buckets.update(first.id, { name: first.name, visits: 0 })
-    let item = items.items.first()
-    api.items.see(item.id, {})
-    let seen = api.items.getById(item.id)
-    expect(seen.seen).toBe(3)
-    api.items.update(item.id, { bucket: "c", seen: 0 })
-    let extraBucket = api.buckets.create({ name: "z", visits: 0 })
-    api.buckets.destroy(extraBucket.id)
-    let extraItem = api.items.create({ bucket: "z", seen: 0 })
-    api.items.destroy(extraItem.id)
-    api.tallies.bump(t.id)
-    let bumped = api.tallies.getById(t.id)
-    expect(bumped.count).toBe(7)
-    api.tallies.update(t.id, { label: "renamed", count: 7 })
-    let spare = api.tallies.create({ label: "spare", count: 0 })
-    api.tallies.destroy(spare.id)
-    let tallies = api.tallies.all()
-    expect(tallies.total).toBe(1)
   }
 }
 

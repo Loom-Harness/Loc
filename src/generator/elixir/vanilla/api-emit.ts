@@ -37,12 +37,13 @@ import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom
 import {
   type ApiOperationIR,
   apiStatusContext,
-  deriveAggregateOperations,
   isAllFind,
   relativeOpPath,
   servedOperations,
 } from "../../../ir/util/api-surface.js";
 import { emitsRestCreate as sharedEmitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
+import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { createBodyStatements, isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { requiredClaimStamps } from "../../../ir/util/principal-stamp.js";
@@ -895,8 +896,8 @@ ${cuBind}${canCuBind}${gated}
   // insert/delete (parity with the Hono/Python/.NET/Java lifecycle audit).
   // create → before:null / after=wire(created), recorded AFTER the insert;
   // destroy → before=wire(loaded) / after:null, recorded BEFORE the delete.
-  const auditCreate = (agg.creates ?? []).some((c) => c.audited);
-  const auditDestroy = (agg.destroys ?? []).some((d) => d.audited);
+  const auditCreate = (agg.creates ?? []).some((c) => commandAudited(c));
+  const auditDestroy = (agg.destroys ?? []).some((d) => commandAudited(d));
   const createMeta = createAuditMeta(agg);
   const destroyMeta = destroyAuditMeta(agg);
 
@@ -1001,8 +1002,8 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
   const referencedInUseStatus = exStatus("referenced-in-use", ctx.structuralErrorStatuses);
   const fkRestrictRescue = `
   rescue
-    fk_error in Ecto.ConstraintError ->
-      if fk_error.type == :foreign_key do
+    __error in Ecto.ConstraintError ->
+      if __error.type == :foreign_key do
         ProblemDetails.problem_response(
           conn,
           ${referencedInUseStatus},
@@ -1011,7 +1012,7 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
           ${exCode("referenced-in-use")}
         )
       else
-        reraise(fk_error, __STACKTRACE__)
+        reraise(__error, __STACKTRACE__)
       end`;
   // The CRUD `delete` action is emitted only when the aggregate exposes a REST
   // delete surface (a reachable `destroy` op).  Without it the action, its

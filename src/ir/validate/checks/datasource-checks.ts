@@ -8,13 +8,17 @@ import {
   platformOwnsBackend,
   platformSavingShapes,
 } from "../../../language/validators/data/platform-rules.js";
+import { factsFor } from "../../../platform/metadata.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
+import { sharedFileStorage } from "../../plan/upload-records.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   DataSourceIR,
+  DataSourceKind,
+  DeclaredSystemIR,
   DeployableIR,
   EnrichedAggregateIR,
   ExprIR,
@@ -23,8 +27,10 @@ import type {
   StmtIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { isMaterializedProjection } from "../../types/projection.js";
 import { DATABASE_RESOURCE_KINDS } from "../../util/databases.js";
 import { aggregateFileField } from "../../util/file-field.js";
+import { forEachContextExpr } from "../../util/model-exprs.js";
 import { opHasProvSite } from "../../util/prov-id.js";
 import {
   dataSourceKindForAggregate,
@@ -35,6 +41,7 @@ import {
 } from "../../util/resolve-datasource.js";
 import { walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { resourceOpSitePolicy } from "./resource-op-positions.js";
 
 // ---------------------------------------------------------------------------
 // DataSource coverage — every backend deployable must declare a
@@ -49,7 +56,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // have a dataSource to point at.
 // ---------------------------------------------------------------------------
 
-export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateDataSourceCoverage(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   const dsByName = new Map<string, DataSourceIR>();
@@ -92,6 +99,8 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
         });
       }
     }
+
+    checkBodiesResourcesListed(dep, ctxByName, sys, diags);
 
     // Inverse direction: a dataSource listed on a deployable but
     // covering nothing in the hosted contexts is dead config.  An
@@ -144,7 +153,7 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
 // bind one Postgres storage.
 // ---------------------------------------------------------------------------
 
-export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateSingleStoragePerType(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const dsByName = new Map<string, DataSourceIR>();
   for (const d of sys.dataSources) dsByName.set(d.name, d);
   const typeOf = new Map(sys.storages.map((s) => [s.name, s.type]));
@@ -216,7 +225,7 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
 // context through its api or receives its events.
 // ---------------------------------------------------------------------------
 
-export function validateContextSingleHost(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateContextSingleHost(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const hosts = new Map<string, DeployableIR[]>();
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
@@ -252,14 +261,34 @@ export function validateContextSingleHost(sys: SystemIR, diags: LoomDiagnostic[]
 // the wire shape, not the object).
 // ---------------------------------------------------------------------------
 
-export function validateFileFieldObjectStorage(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateFileFieldObjectStorage(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const m of sys.subdomains) for (const c of m.contexts) ctxByName.set(c.name, c);
   const dsByName = new Map<string, DataSourceIR>();
   for (const d of sys.dataSources) dsByName.set(d.name, d);
 
+  // One warning per storage, on the first deployable that keeps its uploads for
+  // sharing it.
+  const warned = new Set<string>();
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
+    const shared = sharedFileStorage(dep, sys);
+    if (shared && !warned.has(shared.storage)) {
+      warned.add(shared.storage);
+      diags.push({
+        severity: "warning",
+        code: "loom.storage-files-shared",
+        message: diagMessage("loom.storage-files-shared", {
+          storage: shared.storage,
+          deployables: [dep.name, ...shared.others].map((n) => `'${n}'`).join(", "),
+        }),
+        source: `${sys.name}/${dep.name}`,
+        origin: dep.origin,
+      });
+    }
     const hasObjectStore = (dep.dataSourceNames ?? []).some(
       (n) => dsByName.get(n)?.kind === "objectStore",
     );
@@ -268,7 +297,15 @@ export function validateFileFieldObjectStorage(sys: SystemIR, diags: LoomDiagnos
       const ctx = ctxByName.get(ctxName);
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
-        const fileField = aggregateFileField(agg as AggregateIR);
+        // A frozen backend finds a `File` only on an aggregate or its parts, so
+        // one inside a value object asks nothing of it.
+        const valueObjects = factsFor(dep.platform)?.frozen
+          ? []
+          : [
+              ...ctx.valueObjects,
+              ...sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.valueObjects)),
+            ];
+        const fileField = aggregateFileField(agg as AggregateIR, valueObjects);
         if (!fileField) continue;
         diags.push({
           severity: "error",
@@ -732,8 +769,51 @@ export function validateVanillaDocumentScope(sys: SystemIR, diags: LoomDiagnosti
   }
 }
 
-function coverageGapReason(kind: string, ctx: BoundedContextIR): string | undefined {
+/** `loom.resource-op-unlisted`: a workflow or handler of a hosted context calls a
+ *  resource the deployable does not list.  A backend writes a client for each
+ *  resource in `dataSources:`, so the call would name one that is not there.  A
+ *  call outside those bodies is `loom.resource-op-outside-workflow`'s. */
+function checkBodiesResourcesListed(
+  dep: DeployableIR,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
+  const reported = new Set(dep.dataSourceNames ?? []);
+  for (const ctxName of dep.contextNames) {
+    const ctx = ctxByName.get(ctxName);
+    if (!ctx) continue;
+    forEachContextExpr(ctx, ({ expr, source, site }) => {
+      if (expr.kind !== "call" || resourceOpSitePolicy(site).verdict !== "legal") return;
+      const resource =
+        expr.callKind === "resource-op"
+          ? expr.resourceOp?.resourceName
+          : expr.callKind === "remote-api-op"
+            ? expr.remoteApiOp?.resourceName
+            : undefined;
+      if (resource === undefined || reported.has(resource)) return;
+      reported.add(resource);
+      diags.push({
+        severity: "error",
+        code: "loom.resource-op-unlisted",
+        message: diagMessage("loom.resource-op-unlisted", { name: dep.name, source, resource }),
+        source: `${sys.name}/${dep.name}`,
+        origin: dep.origin,
+      });
+    });
+  }
+}
+
+/** Why a database or cache binding of `ctx` holds nothing.  The other kinds are
+ *  used by calls, not by what the context stores. */
+function coverageGapReason(kind: DataSourceKind, ctx: BoundedContextIR): string | undefined {
+  if (kind !== "state" && kind !== "eventLog" && kind !== "cache") return undefined;
   const aggs = ctx.aggregates;
+  // A workflow's instances and a folded projection's rows are stored too.
+  const instances = ctx.workflows.filter((w) => w.correlationField !== undefined);
+  if (kind === "state" && instances.some((w) => !w.eventSourced)) return undefined;
+  if (kind === "state" && ctx.projections.some(isMaterializedProjection)) return undefined;
+  if (kind === "eventLog" && instances.some((w) => w.eventSourced)) return undefined;
   if (aggs.length === 0) return "the context declares no aggregates";
   const hasState = aggs.some((a) => (a.persistedAs ?? "state") === "state");
   const hasES = aggs.some((a) => a.persistedAs === "eventLog");

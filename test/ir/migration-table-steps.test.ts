@@ -10,6 +10,7 @@ import { generateEvolvedSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -37,7 +38,7 @@ function baselines(loom: EnrichedModel): Record<string, SchemaSnapshot> {
 async function derive(oldSrc: string, newSrc: string, opts: { allowDestructive?: boolean } = {}) {
   const base = baselines(await buildLoomModel(withPlurals(oldSrc)));
   const loom = await buildLoomModel(withPlurals(newSrc, oldSrc));
-  return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, base), {
+  return contextDeltas(theSystem(loom), chainStore(theSystem(loom), base), {
     tableRenameIntents: loom.tableRenameIntents,
     allowDestructive: opts.allowDestructive,
   });
@@ -56,9 +57,9 @@ const ecto = (steps: readonly MigrationStep[]) => steps.flatMap(renderEctoStep).
 const FLOW = (wf: string, proj: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       event OrderPlaced { orderId: Order id, total: int }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         total: int
         operation place() { emit OrderPlaced { orderId: id, total: total } }
       }
@@ -111,7 +112,7 @@ migration "rename-flow" {
 
 const NOTES = (noteIn: "A" | "B", name = "Note") => {
   const note = `
-      aggregate ${name} {
+      aggregate ${name} is optimisticallyConcurrent {
         text: string
         charges: Cost[]
         contains lines: Line[]
@@ -122,12 +123,12 @@ const NOTES = (noteIn: "A" | "B", name = "Note") => {
   return `
 system Shop {
   subdomain Notes {
-    context A {
-      aggregate Keep { name: string }
+    context A has handlers {
+      aggregate Keep is optimisticallyConcurrent { name: string }
      ${noteIn === "A" ? note : ""}
     }
-    context B {
-      aggregate Other { name: string }
+    context B has handlers {
+      aggregate Other is optimisticallyConcurrent { name: string }
      ${noteIn === "B" ? note : ""}
     }
   }
@@ -185,7 +186,7 @@ describe("table step — cross-context move (one module)", () => {
   it("is inert once the move is in the baseline", async () => {
     const moved = `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`;
     const loom = await buildLoomModel(withPlurals(moved));
-    const deltas = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, baselines(loom)), {
+    const deltas = contextDeltas(theSystem(loom), chainStore(theSystem(loom), baselines(loom)), {
       tableRenameIntents: loom.tableRenameIntents,
     });
     expect(deltas.flatMap((d) => d.steps)).toEqual([]);
@@ -197,12 +198,12 @@ describe("table step — cross-context move (one module)", () => {
 const SPLIT = (noteIn: "Notes" | "Archive") => `
 system Shop {
   subdomain Notes {
-    context A {
-      aggregate Keep { name: string }
+    context A has handlers {
+      aggregate Keep is optimisticallyConcurrent { name: string }
      ${
        noteIn === "Notes"
          ? `
-      aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
+      aggregate Note is optimisticallyConcurrent { text: string  contains lines: Line[]  entity Line { sku: string } }
      `
          : ""
 }
@@ -211,8 +212,8 @@ system Shop {
     noteIn === "Archive"
       ? `
   subdomain Archive {
-    context B {
-      aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
+    context B has handlers {
+      aggregate Note is optimisticallyConcurrent { text: string  contains lines: Line[]  entity Line { sku: string } }
     }
   }`
       : ""
@@ -283,12 +284,12 @@ const LEDGER = (
   return `
 system Rent {
   subdomain Leasing {
-    context Leases {
-      aggregate Unit { code: string }
+    context Leases has handlers {
+      aggregate Unit is optimisticallyConcurrent { code: string }
      ${otherIn === "Leases" ? other : ""}${ledgerIn === "Leases" ? ledger : ""}
     }
-    context Ledgers {
-      aggregate Account { code: string }
+    context Ledgers has handlers {
+      aggregate Account is optimisticallyConcurrent { code: string }
      ${otherIn === "Ledgers" ? other : ""}${ledgerIn === "Ledgers" ? ledger : ""}
     }
   }
@@ -454,8 +455,8 @@ describe("table step — target resolution (phase ⑦)", () => {
 
   it("an unqualified name two contexts declare is ambiguous", async () => {
     const src = NOTES("B").replace(
-      "aggregate Keep { name: string }",
-      "aggregate Keep { name: string }\n      aggregate Other { name: string }\n     ",
+      "aggregate Keep is optimisticallyConcurrent { name: string }",
+      "aggregate Keep is optimisticallyConcurrent { name: string }\n      aggregate Other is optimisticallyConcurrent { name: string }\n     ",
     );
     expect(await irCodes(`${src}\nmigration "m" { Old -> Other }`)).toEqual([
       "loom.migration-step-ambiguous",

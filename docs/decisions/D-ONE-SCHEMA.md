@@ -1,5 +1,7 @@
 # D-ONE-SCHEMA — every backend maps the one schema the shared migrations derive
 
+**Reference:** [ch 03 § `valueObject`](../language-reference/03-domain-modeling.md#valueobject)
+
 **Status:** PINNED.
 
 **Problem.** Deployables bound to one postgres `storage` share its database,
@@ -67,8 +69,8 @@ answers the same on every row the CHECK admits.
   database-bearing backend and persistence adapter off the registry. An adapter
   not in the list must emit the shared DDL statement for statement; one in it
   must have its refusal.
-- `test/system/elixir-records-seam-census.test.ts` forbids a raw `Repo` read or
-  write in the elixir emitters outside `<App>.Platform.RepoRecords`, the one place a stored
+- `test/system/frozen-emitter-census.test.ts` holds the elixir emitters, which
+  read and write only through `<App>.Platform.RepoRecords`, the one place a stored
   value object is composed from and decomposed into its leaf columns.
 - The multi-backend leg (`npm run test:multi-backend`) boots every backend and
   adapter on one database and one cache, rotates the owner of the migrations,
@@ -88,4 +90,4 @@ answers the same on every row the CHECK admits.
 `docs/language-reference/02-systems-and-topology.md`, the Ecto migration and
 schema emitters, `src/ir/validate/checks/orm-adapter-checks.ts`.
 
-**Enforced by:** `test/system/shared-database-layout-census.test.ts`, `test/system/elixir-records-seam-census.test.ts`, `test/system/value-object-absence-census.test.ts`
+**Enforced by:** `test/system/shared-database-layout-census.test.ts`, `test/system/frozen-emitter-census.test.ts`, `test/system/value-object-absence-census.test.ts`

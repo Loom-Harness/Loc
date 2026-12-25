@@ -10,7 +10,7 @@
 //   dotnet / java  the service is an injected OBJECT that holds its own repos
 //                  (`_registration.IsHolderFreeAsync(...)` / `registration.isHolderFree(...)`)
 //   elixir         no handle at all — the reading op is a CONTEXT FUNCTION, so
-//                  it has the ambient `Repo` (`Context.is_holder_free(holder)`)
+//                  it has the ambient `Repo` (`C.is_holder_free(holder)`)
 //
 // Every WORKFLOW emitter wired its own shape.  The explicit-handler emitters
 // wired NONE of them, and each failed differently while looking the same in the
@@ -137,16 +137,16 @@ const EXPECTED: Record<string, Expectation> = {
     reach: ["Registration", "Audit"],
     pureReach: "FeeQuote",
     declaration:
-      "async function registration_isHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {",
+      "async function registrationIsHolderFree(accounts: AccountRepositoryPort, holder: string): Promise<boolean> {",
     declaredIn: "d/c/services.ts",
   },
   dotnet: {
     oneHandler: "d/Application/Handlers/CheckHolderHandler.cs",
     twoHandler: "d/Application/Handlers/CheckBothHandler.cs",
     pureHandler: "d/Application/Handlers/QuoteFeeHandler.cs",
-    oneCall: "await _registration.IsHolderFreeAsync(command.Holder, cancellationToken)",
-    twoCall: "await _audit.BothFreeAsync(command.Holder, command.Code, cancellationToken)",
-    pureCall: "FeeQuote.ForAmount(command.Amount)",
+    oneCall: "await _registration.IsHolderFreeAsync(query.Holder, cancellationToken)",
+    twoCall: "await _audit.BothFreeAsync(query.Holder, query.Code, cancellationToken)",
+    pureCall: "FeeQuote.ForAmount(query.Amount)",
     reach: [
       "using D.C.Domain.Services;",
       "private readonly Registration _registration;",
@@ -176,12 +176,12 @@ const EXPECTED: Record<string, Expectation> = {
     oneHandler: "d/lib/d/c/handlers/check_holder.ex",
     twoHandler: "d/lib/d/c/handlers/check_both.ex",
     pureHandler: "d/lib/d/c/handlers/quote_fee.ex",
-    oneCall: "Context.is_holder_free(holder)",
-    twoCall: "Context.both_free(holder, code)",
+    oneCall: "C.is_holder_free(holder)",
+    twoCall: "C.both_free(holder, code)",
     // Elixir's PURE shape IS the fully-qualified module — no alias, because the
     // pure op really is emitted onto `Domain.Services`.
     pureCall: "D.Domain.Services.FeeQuote.for_amount(amount)",
-    reach: ["alias D.C, as: Context"],
+    reach: ["alias D.C\n"],
     pureReach: "D.Domain.Services.FeeQuote",
     declaration: "def is_holder_free(holder) do",
     declaredIn: "d/lib/d/c.ex",

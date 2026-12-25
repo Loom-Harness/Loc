@@ -18,7 +18,7 @@ snapshot capture runs across all backends.
 ## Surface
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   quantity: int
   unitPrice: int
   discount: int
@@ -44,8 +44,8 @@ order.** Marking an *existing* `sensitive(...)` or access-modified field
 provenanced by appending the keyword at the end just works:
 
 ```ddd
-total: int sensitive(pii) provenanced   // ✓
-total: int provenanced sensitive(pii)   // ✓ — same meaning, either order
+total: int sensitive(pii) of this provenanced   // ✓
+total: int provenanced sensitive(pii) of this   // ✓ — same meaning, either order
 total: int managed provenanced          // ✓
 ```
 
@@ -121,18 +121,47 @@ field, the generator emits:
   invokes ops inline) is captured, not dropped, and the workflow
   runs the drain inside a child frame so its rows record their
   call-structure position (see below).
-- A `drainProv(): ProvLineage[]` method on the aggregate that
+- A `drainLineage(): ProvLineage[]` method on the aggregate that
   empties the buffer after a save.
 
 A persisted trace carries enough to answer "why is `order.total`
 equal to N?": the `snapshotId` it came from (and therefore the
 formula), and the inputs that fed it.
 
+**Who can read a lineage.** No generated code reads `provenance_records`: no
+route, no frontend, and `ddd snapshot` captures the rules, never a row. Only
+someone with access to the database sees it. The lineage of the last write is
+served with the field, so a caller who may read the field reads its inputs. A
+field written from a value those callers may not read is therefore refused
+(`loom.mask-flow`): it needs the `mask unless` of every masked input, and has to
+be `internal` or `secret` itself when an input is. `exposed(…)` does not change
+this: it accepts that the computed value is seen, not the inputs.
+
+The inputs are the fields, parameters, `let`s and member reads the assigned
+expression names. A list stands there with every field of its parts, so a sum
+over parts that hold a hidden field is refused too. Compute the value into a
+`let` first and assign that: the lineage then lists the `let`.
+
+```ddd
+pay: int mask unless currentUser.role == hr
+band: string provenanced
+operation grade() { band := exposed(pay > 100 ? "A" : "B") }   // refused: lists `pay`
+operation grade() {
+  let high = exposed(pay > 100)
+  band := high ? "A" : "B"                                     // accepted: lists `high`
+}
+operation tally() { off := bonuses.sum(b => b.days) }          // refused when a bonus has a masked field
+operation tally() { let days = bonuses.sum(b => b.days)  off := days }   // accepted
+```
+
+Or use a field that is not `provenanced`, or mark the field `internal` or
+`secret`.
+
 There is no separate `recordTrace(...)` function — the trace
 capture is inlined statement-by-statement.  See
 `src/generator/typescript/render-stmt.ts` (the `withTrace` wrapper)
 and `src/generator/typescript/emit/aggregate.ts` (the field +
-buffer + `drainProv` plumbing).
+buffer + `drainLineage` plumbing).
 
 ## Generated runtime (.NET)
 
@@ -191,13 +220,24 @@ time: `correlation_id` (which request), `scope_id` (which frame),
 `actor_id` (the principal's id — the design's "who computed").  These
 are the carrier's [request-context](architecture/request-context.md)
 slices; the same tuple is stamped on `audit_records`, so a forensic
-query can join the two.  On .NET each Mediator dispatch (command,
+query can join the two.  `tenant_id` is the tenant that owns the
+written row, whoever wrote it, and null for a row no tenant owns; the frozen
+backends leave it null.  On .NET each Mediator dispatch (command,
 workflow, or reactor notification) opens a child frame, so `parent_id`
 chains to the originating request; on Hono a workflow opens the child
 frame explicitly, while a direct operation route runs in the root frame
 (null `parent_id`).  Under background/outbox delivery the carrier is a
 fresh root frame, so the row still records the write but with a
 correlation orphaned from the original request.
+
+## How long lineage is kept
+
+Lineage goes with the tenant it is about. Its rows hold the tenant's own field
+values, so [purging a closed tenant](tenancy.md#purging-a-closed-tenant) deletes
+them with the tenant's other rows; they are not audit entries, and the audit
+retention does not touch them. A row written before the table had a `tenant_id`
+names no tenant. No purge can tell whose it is, so it stays, and the job counts
+such rows in `unattributed`.
 
 ## Generated runtime (elixir)
 
@@ -233,11 +273,11 @@ canonical reprice/applyDiscount shape is a named operation).
 
 ```elixir
 # lib/<app>/<ctx>.ex — total := qty * price - discount, captured:
-loom_prov_inputs_1 = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: record.discount}]
-record = %{record | total: qty * price - record.discount}
-loom_lineage_1 = %{snapshot_id: "13d60464", target: %{type: "Order", field: "total"}, inputs: loom_prov_inputs_1, computed_value: record.total}
-record = %{record | total_provenance: loom_lineage_1}
-_ = MyApp.Provenance.record(loom_lineage_1)
+rule_inputs = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: order.discount}]
+order = %{order | total: qty * price - order.discount}
+lineage = %{snapshot_id: "13d60464", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computed_value: order.total}
+order = %{order | total_provenance: lineage}
+_ = MyApp.Provenance.record(lineage)
 # …then save + MyApp.Provenance.flush(MyApp.Repo) inside Repo.transaction.
 ```
 
@@ -309,9 +349,9 @@ operation review(at: datetime) { reviewedAt := at }
 
 ```ts
 // node
-const __prov_0 = [{ path: "comparable", value: (comparable == null ? null : comparable.toFixed(4)) }, { path: "units", value: units }];
-const __lin_0: ProvLineage = { …, inputs: __prov_0, computedValue: (this._market == null ? null : this._market.toFixed(4)) };
-const __prov_0 = [{ path: "at", value: (at == null ? null : at.toISOString().replace(/\.000Z$/, "Z")) }];
+const provenance = [{ path: "comparable", value: (comparable == null ? null : comparable.toFixed(4)) }, { path: "units", value: units }];
+const lineage: ProvLineage = { …, inputs: provenance, computedValue: (this._market == null ? null : this._market.toFixed(4)) };
+const provenance2 = [{ path: "at", value: (at == null ? null : at.toISOString().replace(/\.000Z$/, "Z")) }];
 ```
 
 ```python
@@ -359,7 +399,7 @@ Phoenix/HEEx server render: **React** (`<details>` + JSX), **Vue**
 
 ```ddd
 // A scaffolded aggregate with a provenanced field (examples/provenance.ddd):
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   quantity: int
   unitPrice: int
   discount: int
@@ -396,14 +436,14 @@ The explicit `.value` / `.lineage` spellings are left alone (no
 The React generator renders the disclosure over `data.total.lineage`:
 
 ```tsx
-<Text>{orderById.data.total.value}</Text>
-{orderById.data.total.lineage != null ? (
+<Text>{order.data.total.value}</Text>
+{order.data.total.lineage != null ? (
   <details className="app-provenance" data-testid="orders-detail-total-prov">
     <summary aria-label="How this value was computed">?</summary>
     <dl className="app-provenance-tree">
-      <div><dt>Rule</dt><dd><code>{orderById.data.total.lineage.snapshotId}</code></dd></div>
-      <div><dt>Value</dt><dd>{String(orderById.data.total.lineage.computedValue)}</dd></div>
-      {orderById.data.total.lineage.inputs.map((inp) => (
+      <div><dt>Rule</dt><dd><code>{order.data.total.lineage.snapshotId}</code></dd></div>
+      <div><dt>Value</dt><dd>{String(order.data.total.lineage.computedValue)}</dd></div>
+      {order.data.total.lineage.inputs.map((inp) => (
         <div key={inp.path}><dt>{inp.path}</dt><dd>{String(inp.value)}</dd></div>
       ))}
     </dl>

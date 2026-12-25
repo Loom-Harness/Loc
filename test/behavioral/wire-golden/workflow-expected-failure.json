@@ -100,11 +100,17 @@
       "method": "GET",
       "path": "/api/workflows/audit/instances",
       "status": 200,
-      "body": [
-        {
-          "attemptOf": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attemptOf": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -141,12 +147,18 @@
       "method": "GET",
       "path": "/api/workflows/hold/instances",
       "status": 200,
-      "body": [
-        {
-          "amount": 20,
-          "holdOf": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "amount": 20,
+            "holdOf": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -279,44 +291,6 @@
     },
     {
       "seq": 22,
-      "method": "GET",
-      "path": "/api/wallets/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 1,
-              "before": null,
-              "field": "funds"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "deposit",
-          "actor": null,
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 5,
-              "before": 1,
-              "field": "funds"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 23,
       "method": "POST",
       "path": "/api/topup/{id}",
       "status": 409,
@@ -334,7 +308,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 23,
       "method": "GET",
       "path": "/api/wallets/{id}",
       "status": 200,
@@ -345,7 +319,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 24,
       "method": "GET",
       "path": "/api/peek/{id}?limit=15",
       "status": 200,
@@ -355,7 +329,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 25,
       "method": "GET",
       "path": "/api/peek/{id}?limit=1",
       "status": 409,
@@ -373,7 +347,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 26,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -385,7 +359,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 27,
       "method": "POST",
       "path": "/api/accounts/{id}/withdraw",
       "status": 409,
@@ -403,7 +377,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 28,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -415,14 +389,14 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 29,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 30,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -434,7 +408,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 31,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -460,7 +434,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 32,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -469,7 +443,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 33,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -480,21 +454,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 34,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 36,
+      "seq": 35,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 37,
+      "seq": 36,
       "method": "POST",
       "path": "/api/wallets/{id}/deposit",
       "status": 200,
@@ -504,7 +478,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 37,
       "method": "GET",
       "path": "/api/wallets/{id}",
       "status": 200,
@@ -515,14 +489,14 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 38,
       "method": "POST",
       "path": "/api/wallets/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 40,
+      "seq": 39,
       "method": "GET",
       "path": "/api/wallets",
       "status": 200,
@@ -541,9 +515,16 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 40,
       "method": "DELETE",
       "path": "/api/wallets/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 41,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
@@ -556,13 +537,6 @@
     },
     {
       "seq": 43,
-      "method": "DELETE",
-      "path": "/api/accounts/{id}",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 44,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 404,
@@ -579,7 +553,72 @@
       }
     },
     {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/wallets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 45,
+      "method": "POST",
+      "path": "/api/topup/{id}",
+      "status": 200,
+      "body": {
+        "funds": 5,
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "type": "Wallet"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/wallets/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 1,
+                "before": null,
+                "field": "funds"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "Topup",
+            "actor": null,
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 5,
+                "before": 1,
+                "field": "funds"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 47,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -593,7 +632,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 48,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -607,7 +646,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 49,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -621,7 +660,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 50,
       "method": "GET",
       "path": "/api/workflows/audit/instances/{id}",
       "status": 404,
@@ -635,7 +674,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 51,
       "method": "GET",
       "path": "/api/workflows/hold/instances/{id}",
       "status": 404,
@@ -649,7 +688,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 52,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,

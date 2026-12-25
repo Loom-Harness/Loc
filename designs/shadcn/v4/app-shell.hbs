@@ -95,7 +95,7 @@ function RouteLoading() {
 function AppShellLayout() {
 {{#if uiFrameUsesNavigate}}  const navigate = useNavigate();
 {{/if}}{{#if uiFrameUsesSession}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}  return (
+{{/if}}{{{uiFrameStoreDecls}}}  return (
     {{{uiFrameJsx}}}
   );
 }
@@ -216,7 +216,7 @@ function AppShellLayout() {
 function {{name}}() {
 {{#if usesNavigate}}  const navigate = useNavigate();
 {{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}  return (
+{{/if}}{{{storeDecls}}}  return (
     {{{jsx}}}
   );
 }
@@ -228,7 +228,7 @@ function {{name}}() {
 function {{name}}Layout() {
 {{#if usesNavigate}}  const navigate = useNavigate();
 {{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
-{{/if}}  return (
+{{/if}}{{{storeDecls}}}  return (
     {{{frameJsx}}}
   );
 }

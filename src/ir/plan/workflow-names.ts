@@ -25,6 +25,18 @@ export function refsRead(
   return out;
 }
 
+/** Every `param`-kind name a command entry reads: in its statements, or in
+ *  the value its tail `return` answers, which is held apart from them.
+ *
+ *  Rides `walk.ts` (through `refsRead`), so a param read only inside a `match`
+ *  arm or an `if-let` branch is still seen. */
+export function paramsRead(entry: {
+  readonly statements: readonly WorkflowStmtIR[];
+  readonly returnValue?: ExprIR;
+}): Set<string> {
+  return refsRead(entry.statements, [entry.returnValue], "param");
+}
+
 /** Every name `statements` use: each `ref` read (`refsRead`) plus each
  *  `op-call` receiver, which names the bound aggregate outside any expression
  *  (`order.confirm()` carries `target: "order"`). */
@@ -83,7 +95,7 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
           case "fail":
           case "not-found":
           case "with-user":
-          case "with-org":
+          case "with-tenant":
             break;
           case "send":
             if (s.result) out.add(s.result.name);

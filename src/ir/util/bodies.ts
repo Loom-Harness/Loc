@@ -31,6 +31,7 @@ import type {
   ContextStampIR,
   CreateIR,
   CriterionIR,
+  DeclaredSystemIR,
   DerivedIR,
   DomainServiceIR,
   DomainServiceOperationIR,
@@ -59,12 +60,13 @@ import type {
   PortIR,
   PortOperationIR,
   ProjectionFillIntentIR,
-  ProjectionIR,
   ProjectionOnIR,
   ProjectionQueryIR,
   QueryHandlerIR,
+  ReadObserverIR,
   RepositoryIR,
   RetrievalIR,
+  ReturnTag,
   SavePreconditionIR,
   SeedIR,
   SeedRowIR,
@@ -73,7 +75,6 @@ import type {
   StoreIR,
   SubdomainIR,
   SubframeIR,
-  SystemIR,
   TestE2EIR,
   TestIR,
   TestStmtIR,
@@ -81,6 +82,7 @@ import type {
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
+  UiReadModelListenerIR,
   UserIR,
   ValueObjectIR,
   WireField,
@@ -88,6 +90,18 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
+import {
+  type LoweredAggregateIR,
+  type LoweredFieldIR,
+  type LoweredProjectionIR,
+  type LoweredProjectionOnIR,
+  type LoweredWireField,
+  loweredAggregate,
+  loweredField,
+  loweredProjection,
+  loweredProjectionOn,
+  loweredWireField,
+} from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 
 // ---------------------------------------------------------------------------
@@ -102,6 +116,8 @@ export interface BodyDecls {
   destroy: OperationIR;
   applier: ApplyIR;
   observer: ObserverIR;
+  /** An `observe onRead | onDisclose` body, on an aggregate or a context. */
+  "read-observer": ReadObserverIR;
   "domain-service": DomainServiceOperationIR;
   "command-handler": CommandHandlerIR;
   "query-handler": QueryHandlerIR;
@@ -118,6 +134,8 @@ export interface BodyDecls {
   // The value an entry point answers.
   "handler-answer": CommandHandlerIR | QueryHandlerIR;
   "create-answer": CreateIR;
+  /** The `by:` expression of a `rateLimited(…)` clause. */
+  "rate-limit-key": CommandHandlerIR | QueryHandlerIR | CreateIR | OperationIR;
   // Declaration expressions.
   "field-default": FieldIR;
   "field-mask": FieldIR | WireField;
@@ -130,6 +148,7 @@ export interface BodyDecls {
   stamp: ContextStampIR;
   "save-precondition": SavePreconditionIR;
   "observer-guard": ObserverIR;
+  "read-observer-guard": ReadObserverIR;
   "find-gate": FindIR;
   "find-filter": FindIR;
   /** An argument of the named criterion a read reifies. */
@@ -156,6 +175,7 @@ export interface BodyDecls {
   "component-body": ComponentIR;
   frame: FrameIR | SubframeIR;
   notification: UiNotificationIR;
+  "read-model-notice": UiReadModelListenerIR;
 }
 
 export type BodyKind = keyof BodyDecls;
@@ -178,11 +198,18 @@ export interface BodyOwner {
   readonly site: string;
   /** Set on the UI side: pages, components, stores, frames, notifications. */
   readonly ui: boolean;
-  readonly system?: SystemIR;
+  readonly system?: DeclaredSystemIR;
   readonly context?: BoundedContextIR;
   /** Set inside an aggregate and its entity parts. */
   readonly aggregate?: AggregateIR;
   readonly workflow?: WorkflowIR;
+  /** The name of the innermost named declaration around the body (operation,
+   *  handler, derived field, …); unset where nothing below the context or
+   *  aggregate is named. */
+  readonly member?: string;
+  /** Set on an answer: the kind of the statement body it follows, both
+   *  declared by the same `decl`. */
+  readonly entry?: "command-handler" | "query-handler" | "workflow-create";
   /** The same nodes are listed again under another kind or site. */
   readonly alias: boolean;
 }
@@ -199,20 +226,25 @@ type BodyLeaf = ExprIR | StmtIR | WorkflowStmtIR | TestStmtIR;
 
 /** `true` when a value of type `T` can reach an expression or a statement.
  *  `TypeIR` is cut first (its `kind` tags overlap `ExprIR`'s), and so is
- *  `OriginRef`, which is recursive and holds source spans only. */
+ *  `OriginRef` and `ReturnTag`, which are recursive and hold source spans and
+ *  variant names only. */
 type Reaches<T, Seen> = [T] extends [Seen]
   ? false
-  : T extends TypeIR | OriginRef
+  : T extends TypeIR | OriginRef | ReturnTag
     ? false
     : T extends BodyLeaf
       ? true
-      : T extends readonly (infer E)[]
-        ? Reaches<E, Seen>
-        : T extends object
-          ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
-            ? true
-            : false
-          : false;
+      : // A wire row's mask is off the type its holders name
+        // (`types/lowered.ts`), and a holder of rows still leads to it.
+        T extends WireField
+        ? Reaches<NonNullable<LoweredWireField["maskUnless"]>, Seen>
+        : T extends readonly (infer E)[]
+          ? Reaches<E, Seen>
+          : T extends object
+            ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
+              ? true
+              : false
+            : false;
 
 /** The properties of `T` that hold or lead to a body. */
 export type BodyKeys<T> = {
@@ -241,7 +273,8 @@ function each<T>(
 ): void {
   for (const node of nodes ?? []) {
     const n = name(node);
-    visit(slots, node, n === undefined ? at : { ...at, source: `${at.source}/${n}` }, emit);
+    const inner = n === undefined ? at : { ...at, source: `${at.source}/${n}`, member: n };
+    visit(slots, node, inner, emit);
   }
 }
 
@@ -283,15 +316,15 @@ const PARAM: Slots<ParamIR> = {
 const params = (ps: readonly ParamIR[] | undefined, at: Ctx, e: Emit): void =>
   each(PARAM, ps, at, byName, e);
 
-const FIELD: Slots<FieldIR> = {
+const FIELD: Slots<LoweredFieldIR> = {
   default: (f, at, e) => exprBody(e, at, "field-default", f, "FieldIR.default", f.default),
   maskUnless: (f, at, e) => exprBody(e, at, "field-mask", f, "FieldIR.maskUnless", f.maskUnless),
 };
 
 const fields = (fs: readonly FieldIR[] | undefined, at: Ctx, e: Emit): void =>
-  each(FIELD, fs, at, byName, e);
+  each(FIELD, fs?.map(loweredField), at, byName, e);
 
-const WIRE_FIELD: Slots<WireField> = {
+const WIRE_FIELD: Slots<LoweredWireField> = {
   maskUnless: (w, at, e) => exprBody(e, at, "field-mask", w, "WireField.maskUnless", w.maskUnless),
 };
 
@@ -334,6 +367,8 @@ const operationSlots = (kind: "operation" | "create" | "destroy"): Slots<Operati
   statements: (op, at, e) =>
     body(e, at, kind, op, "OperationIR.statements", { form: "stmts", stmts: op.statements }),
   when: (op, at, e) => exprBody(e, at, "operation-gate", op, "OperationIR.when", op.when),
+  rateLimit: (op, at, e) =>
+    exprBody(e, at, "rate-limit-key", op, "OperationIR.rateLimit", op.rateLimit?.key),
 });
 
 const OPERATION = operationSlots("operation");
@@ -367,6 +402,15 @@ const OBSERVER: Slots<ObserverIR> = {
     body(e, at, "observer", o, "ObserverIR.body", { form: "stmts", stmts: o.body }),
 };
 
+const READ_OBSERVER: Slots<ReadObserverIR> = {
+  guard: (o, at, e) => exprBody(e, at, "read-observer-guard", o, "ReadObserverIR.guard", o.guard),
+  body: (o, at, e) =>
+    body(e, at, "read-observer", o, "ReadObserverIR.body", { form: "stmts", stmts: o.body }),
+};
+
+const readObservers = (os: readonly ReadObserverIR[] | undefined, at: Ctx, e: Emit): void =>
+  each(READ_OBSERVER, os, at, (o) => `observe(${o.events.join(",")})`, e);
+
 const PART: Slots<EntityPartIR> = {
   fields: (p, at, e) => fields(p.fields, at, e),
   derived: (p, at, e) => deriveds(p.derived, at, e),
@@ -377,11 +421,11 @@ const PART: Slots<EntityPartIR> = {
 /** `displayDerived` / `inspectDerived` may point into `derived`. */
 const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Emit): void => {
   if (!d) return;
-  const where = { ...at, source: `${at.source}/${d.name}` };
+  const where = { ...at, source: `${at.source}/${d.name}`, member: d.name };
   exprBody(e, where, "derived", d, "DerivedIR.expr", d.expr, a.derived.includes(d));
 };
 
-const AGGREGATE: Slots<AggregateIR> = {
+const AGGREGATE: Slots<LoweredAggregateIR> = {
   fields: (a, at, e) => fields(a.fields, at, e),
   derived: (a, at, e) => deriveds(a.derived, at, e),
   displayDerived: (a, at, e) => pointedDerived(a, a.displayDerived, at, e),
@@ -409,11 +453,18 @@ const AGGREGATE: Slots<AggregateIR> = {
     exprBody(e, at, "write-scope", a, "AggregateIR.writeScopeFilter", a.writeScopeFilter),
   tenancyFloor: (a, at, e) =>
     exprBody(e, at, "context-filter", a, "AggregateIR.tenancyFloor", a.tenancyFloor),
+  // The same rule predicates as the composites above, conjoined differently.
+  rowScopeSplit: (a, at, e) => {
+    for (const x of [a.rowScopeSplit?.read?.floor, a.rowScopeSplit?.read?.reach])
+      exprBody(e, at, "context-filter", a, "RowScopeSplit.read", x);
+    exprBody(e, at, "write-scope", a, "RowScopeSplit.write", a.rowScopeSplit?.write);
+  },
   contextStamps: (a, at, e) => each(STAMP, a.contextStamps, at, (st) => `stamp(${st.event})`, e),
   savePreconditions: (a, at, e) =>
     each(SAVE_PRECONDITION, a.savePreconditions, at, (p) => `precondition(${p.event})`, e),
   observers: (a, at, e) =>
     each(OBSERVER, observersOf(a), at, (o) => `observe(${o.events.join(",")})`, e),
+  readObservers: (a, at, e) => readObservers(a.readObservers, at, e),
   parts: (a, at, e) => each(PART, a.parts, at, byName, e),
 };
 
@@ -456,7 +507,16 @@ const CREATE: Slots<CreateIR> = {
       stmts: c.statements,
     }),
   returnValue: (c, at, e) =>
-    exprBody(e, at, "create-answer", c, "CreateIR.returnValue", c.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "workflow-create" },
+      "create-answer",
+      c,
+      "CreateIR.returnValue",
+      c.returnValue,
+    ),
+  rateLimit: (c, at, e) =>
+    exprBody(e, at, "rate-limit-key", c, "CreateIR.rateLimit", c.rateLimit?.key),
 };
 
 const ON: Slots<OnIR> = {
@@ -481,7 +541,8 @@ const WORKFLOW: Slots<WorkflowIR> = {
       true,
     ),
   stateFields: (w, at, e) => fields(w.stateFields, at, e),
-  instanceWireShape: (w, at, e) => each(WIRE_FIELD, w.instanceWireShape, at, byName, e),
+  instanceWireShape: (w, at, e) =>
+    each(WIRE_FIELD, w.instanceWireShape?.map(loweredWireField), at, byName, e),
   instanceReadGate: (w, at, e) =>
     exprBody(e, at, "workflow-read-gate", w, "WorkflowIR.instanceReadGate", w.instanceReadGate),
   functions: (w, at, e) => functions(w.functions, at, e),
@@ -521,7 +582,7 @@ const PROJECTION_QUERY: Slots<ProjectionQueryIR> = {
   },
 };
 
-const PROJECTION_ON: Slots<ProjectionOnIR> = {
+const PROJECTION_ON: Slots<LoweredProjectionOnIR> = {
   correlation: (h, at, e) =>
     exprBody(e, at, "correlation", h, "ProjectionOnIR.correlation", h.correlation),
   statements: (h, at, e) =>
@@ -531,14 +592,15 @@ const PROJECTION_ON: Slots<ProjectionOnIR> = {
     }),
 };
 
-const PROJECTION: Slots<ProjectionIR> = {
+const PROJECTION: Slots<LoweredProjectionIR> = {
   params: (p, at, e) => params(p.params, at, e),
   stateFields: (p, at, e) => fields(p.stateFields, at, e),
-  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape, at, byName, e),
+  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape?.map(loweredWireField), at, byName, e),
   query: (p, at, e) => {
     if (p.query) visit(PROJECTION_QUERY, p.query, at, e);
   },
-  handlers: (p, at, e) => each(PROJECTION_ON, p.handlers, at, (h) => `on(${h.event})`, e),
+  handlers: (p, at, e) =>
+    each(PROJECTION_ON, p.handlers.map(loweredProjectionOn), at, (h) => `on(${h.event})`, e),
 };
 
 const CRITERION: Slots<CriterionIR> = {
@@ -614,7 +676,12 @@ const policy = (p: { aggregate: string }): string => `policy/${p.aggregate}`;
 const CONTEXT: Slots<BoundedContextIR> = {
   aggregates: (c, at, e) => {
     for (const a of c.aggregates) {
-      visit(AGGREGATE, a, { ...at, aggregate: a, source: `${at.source}/${a.name}` }, e);
+      visit(
+        AGGREGATE,
+        loweredAggregate(a),
+        { ...at, aggregate: a, source: `${at.source}/${a.name}` },
+        e,
+      );
     }
   },
   valueObjects: (c, at, e) => each(VALUE_OBJECT, c.valueObjects, at, byName, e),
@@ -626,7 +693,7 @@ const CONTEXT: Slots<BoundedContextIR> = {
       visit(WORKFLOW, w, { ...at, workflow: w, source: `${at.source}/${w.name}` }, e);
     }
   },
-  projections: (c, at, e) => each(PROJECTION, c.projections, at, byName, e),
+  projections: (c, at, e) => each(PROJECTION, c.projections.map(loweredProjection), at, byName, e),
   criteria: (c, at, e) => each(CRITERION, c.criteria, at, byName, e),
   retrievals: (c, at, e) => each(RETRIEVAL, c.retrievals, at, byName, e),
   domainServices: (c, at, e) => each(DOMAIN_SERVICE, c.domainServices, at, byName, e),
@@ -641,6 +708,7 @@ const CONTEXT: Slots<BoundedContextIR> = {
   tests: (c, at, e) => tests(c.tests, at, e),
   commandHandlers: (c, at, e) => each(COMMAND_HANDLER, c.commandHandlers, at, byName, e),
   queryHandlers: (c, at, e) => each(QUERY_HANDLER, c.queryHandlers, at, byName, e),
+  readObservers: (c, at, e) => readObservers(c.readObservers, at, e),
   // Every entry is the `ValueObjectIR` its declaring context lists as its own.
   siblingValueObjects: () => {},
 };
@@ -653,7 +721,16 @@ const COMMAND_HANDLER: Slots<CommandHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "CommandHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "command-handler" },
+      "handler-answer",
+      h,
+      "CommandHandlerIR.returnValue",
+      h.returnValue,
+    ),
+  rateLimit: (h, at, e) =>
+    exprBody(e, at, "rate-limit-key", h, "CommandHandlerIR.rateLimit", h.rateLimit?.key),
 };
 
 const QUERY_HANDLER: Slots<QueryHandlerIR> = {
@@ -664,7 +741,16 @@ const QUERY_HANDLER: Slots<QueryHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "QueryHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "query-handler" },
+      "handler-answer",
+      h,
+      "QueryHandlerIR.returnValue",
+      h.returnValue,
+    ),
+  rateLimit: (h, at, e) =>
+    exprBody(e, at, "rate-limit-key", h, "QueryHandlerIR.rateLimit", h.rateLimit?.key),
 };
 
 const STATE_FIELD: Slots<StateFieldIR> = {
@@ -731,7 +817,17 @@ const NOTIFICATION: Slots<UiNotificationIR> = {
   },
 };
 
+const READ_MODEL_LISTENER: Slots<UiReadModelListenerIR> = {
+  toasts: (n, at, e) => {
+    for (const t of n.toasts) {
+      exprBody(e, at, "read-model-notice", n, "UiReadModelListenerIR.toasts", t);
+    }
+  },
+};
+
 const UI: Slots<UiIR> = {
+  readModelListeners: (u, at, e) =>
+    each(READ_MODEL_LISTENER, u.readModelListeners ?? [], at, (n) => n.contextName, e),
   pages: (u, at, e) => each(PAGE, u.pages, at, byName, e),
   components: (u, at, e) => each(COMPONENT, u.components, at, byName, e),
   stores: (u, at, e) => each(STORE, u.stores, at, byName, e),
@@ -758,7 +854,7 @@ const SUBDOMAIN: Slots<SubdomainIR> = {
   },
 };
 
-const SYSTEM: Slots<SystemIR> = {
+const SYSTEM: Slots<DeclaredSystemIR> = {
   subdomains: (s, at, e) => each(SUBDOMAIN, s.subdomains, at, unnamed, e),
   uis: (s, at, e) => each(UI, s.uis, { ...at, ui: true }, byName, e),
   user: (s, at, e) => {
@@ -823,6 +919,14 @@ export function allContextBodies(ctx: BoundedContextIR, emit: Emit): void {
 /** Every body of one ui, aliases included. */
 export function allUiBodies(ui: UiIR, emit: Emit): void {
   visit(UI, ui, { source: ui.name, ui: true }, emit);
+}
+
+/** Every body of one page, component or store. */
+export function allHostBodies(host: PageIR | ComponentIR | StoreIR, emit: Emit): void {
+  const at: Ctx = { source: host.name, ui: true };
+  if ("lifetime" in host) visit(STORE, host, at, emit);
+  else if ("area" in host) visit(PAGE, host, at, emit);
+  else visit(COMPONENT, host, at, emit);
 }
 
 /** What a rule does not apply to: a body kind or a whole form, each with the

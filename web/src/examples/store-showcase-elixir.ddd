@@ -15,7 +15,7 @@ system StoreShowcaseElixir {
 
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
       }
     }
@@ -24,8 +24,6 @@ system StoreShowcaseElixir {
   api SalesApi has routes(of: Sales)
 
   ui WebApp {
-    api Sales: SalesApi
-
     // Shared client-side state container.  In-memory (no persist:/sync:).
     store Cart {
       state {
@@ -82,7 +80,7 @@ system StoreShowcaseElixir {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: WebApp { Sales: webApp }
+    ui: WebApp
     port: 4000
   }
 }

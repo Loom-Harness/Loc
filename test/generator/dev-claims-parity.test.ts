@@ -158,7 +158,7 @@ const REFUSAL: Record<string, string[]> = {
   node: [
     "throw new MalformedDevClaimsError();",
     "if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);",
-    "status: 400,",
+    "return answerProblem(\n    c,\n    400,",
   ],
   dotnet: [
     "DecodeDevClaims(injected)",
@@ -203,12 +203,15 @@ describe("dev-auth-stub refuses a malformed x-dev-claims header with 400 (D6, #2
     }
   }
 
-  // The node stub, EXECUTED: transpile the emitted `auth/dev-stub.ts` +
-  // `auth/verifier.ts` and drive the registered verifier with real headers, so
-  // the pin is on behaviour (which header decodes, which throws), not only on
-  // the emitted text.
-  it("node: the emitted stub throws for undecodable / non-object headers and merges a valid one", async () => {
-    const files = await generateSystemFiles(system("node"));
+  // The emitted node stub, loaded and driven with real headers.
+  async function withNodeStub(
+    src: string,
+    run: (
+      call: (header?: string) => Promise<Record<string, unknown>>,
+      stub: { MalformedDevClaimsError: new () => Error },
+    ) => Promise<void>,
+  ): Promise<void> {
+    const files = await generateSystemFiles(src);
     const pick = (suffix: string) => [...files.entries()].find(([p]) => p.endsWith(suffix))![1];
     const dir = mkdtempSync(join(tmpdir(), "loom-dev-claims-"));
     try {
@@ -223,26 +226,70 @@ describe("dev-auth-stub refuses a malformed x-dev-claims header with 400 (D6, #2
       const stub = req("./dev-stub.js");
       const verifier = req("./verifier.js");
       stub.registerDevStubVerifier(true);
-      const call = (header?: string) =>
-        verifier.verifyUserOrThrow(
-          new Request(
-            "http://x/",
-            header === undefined ? {} : { headers: { "x-dev-claims": header } },
+      await run(
+        (header) =>
+          verifier.verifyUserOrThrow(
+            new Request(
+              "http://x/",
+              header === undefined ? {} : { headers: { "x-dev-claims": header } },
+            ),
           ),
-        );
-      const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
+        stub,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
 
-      // Absent header → the built-in identity (unchanged).
+  // The node stub, EXECUTED: transpile the emitted `auth/dev-stub.ts` +
+  // `auth/verifier.ts` and drive the registered verifier with real headers, so
+  // the pin is on behaviour (which header decodes, which throws), not only on
+  // the emitted text.
+  it("node: the emitted stub throws for undecodable / non-object headers and merges a valid one", async () => {
+    await withNodeStub(system("node"), async (call, stub) => {
+      // Absent header → the built-in identity.
       expect((await call()).tenantId).toBe("admin");
-      // A valid object → merged over the built-in identity (unchanged).
+      // A valid object → merged over the built-in identity.
       expect((await call(b64('{"tenantId":"t-1"}'))).tenantId).toBe("t-1");
       // Present but undecodable, or decodes to a non-object → refused.
       for (const bad of [b64("{not json"), b64("[1,2]"), b64('"a string"'), b64("null"), "%%%"]) {
         await expect(call(bad), `header ${bad}`).rejects.toThrow(MALFORMED_DEV_CLAIMS_DETAIL);
         await expect(call(bad)).rejects.toBeInstanceOf(stub.MalformedDevClaimsError);
       }
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
+  });
+
+  it("node: the header carries only the declared string, string[] and bool claims", async () => {
+    const src = system("node").replace(
+      "user { id: guid  tenantId: string }",
+      "user { id: guid  tenantId: string  tags: string[]  nick: string?  verified: bool?  seat: int }",
+    );
+    await withNodeStub(src, async (call) => {
+      const user = await call(
+        b64(
+          '{"tenantId":"t-1","tags":["a"],"nick":null,"verified":true,"seat":9,"undeclared":true}',
+        ),
+      );
+      expect(user).toMatchObject({
+        tenantId: "t-1",
+        tags: ["a"],
+        nick: null,
+        verified: true,
+        seat: 0,
+      });
+      expect(user).not.toHaveProperty("undeclared");
+      // A wrong-shaped value describes no principal: refused, and never run as
+      // the built-in "admin".
+      for (const bad of [
+        '{"tenantId":5}',
+        '{"tenantId":null}',
+        '{"tags":["a",1]}',
+        '{"nick":7}',
+        '{"verified":"true"}',
+      ]) {
+        await expect(call(b64(bad)), bad).rejects.toThrow("unauthorized");
+      }
+    });
   });
 });

@@ -6,7 +6,7 @@
 system DaisyuiPack {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         derived display: string = name
         email: string
@@ -20,7 +20,7 @@ system DaisyuiPack {
   }
   subdomain Shopping {
     context Shopping has handlers {
-      aggregate Wishlist {
+      aggregate Wishlist is optimisticallyConcurrent {
         owner: string
         label: string
         derived display: string = label
@@ -45,7 +45,7 @@ system DaisyuiPack {
     contexts: [Sales, Shopping]
     dataSources: [salesState, shoppingState]
     serves: [SalesApi, ShoppingApi]
-    ui: SalesAdmin
+    ui: SalesAdmin { SalesApi: phoenixApp }
     port: 4000
   }
 }

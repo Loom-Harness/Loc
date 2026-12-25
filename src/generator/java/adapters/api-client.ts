@@ -41,7 +41,7 @@ import {
 } from "../../../ir/util/api-surface.js";
 import { responseWireIn } from "../../../ir/util/response-wire.js";
 import { escapeJavaIdent, lowerFirst, upperFirst } from "../../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../../_api/polymorphic-row.js";
@@ -401,7 +401,7 @@ export function emitJavaApiClients(
 /** The caller's credential, copied per call from the inbound request: the
  *  bearer token the auth filter accepted (an `Authorization` header, or the
  *  HttpOnly `session` cookie the OIDC handshake sets) and, under the dev-stub
- *  verifier, the `x-dev-claims` override, plus the requested operating-org
+ *  verifier, the `x-dev-claims` override, plus the requested operating-tenant
  *  switch the callee re-gates. */
 function callerCredentialForwarding(): string[] {
   return [
@@ -426,9 +426,9 @@ function callerCredentialForwarding(): string[] {
     "        if (devClaims != null && !devClaims.isEmpty()) {",
     `            req.header("${RUNTIME_HEADERS.devClaims}", devClaims);`,
     "        }",
-    `        var orgContext = inbound.getHeader("${ORG_CONTEXT_HEADER}");`,
-    "        if (orgContext != null && !orgContext.isEmpty()) {",
-    `            req.header("${ORG_CONTEXT_HEADER}", orgContext);`,
+    `        var tenantContext = inbound.getHeader("${CURRENT_TENANT_HEADER}");`,
+    "        if (tenantContext != null && !tenantContext.isEmpty()) {",
+    `            req.header("${CURRENT_TENANT_HEADER}", tenantContext);`,
     "        }",
     "        return req;",
     "    }",

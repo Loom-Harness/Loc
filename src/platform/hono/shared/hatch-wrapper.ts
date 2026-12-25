@@ -10,7 +10,7 @@
 // arguments and result, which the generated contract modules declare.
 
 import { CLOSE, OPEN } from "../../../generator/_imports/symbol.js";
-import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
@@ -20,9 +20,13 @@ import {
   authModule,
   barrel,
   contextModules,
-  repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import {
+  openRepository,
+  repositoryRef,
+  repositorySymbol,
+} from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
@@ -37,8 +41,10 @@ import type {
 import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { refusalAnswers } from "./handler-answer.js";
+import { hatchResultTs } from "./hatch-result.js";
 import { txWrapperCall } from "./routes-builder.js";
-import { entryErrorAnswer, honoWorkflowStmtTarget, transactionOpts } from "./workflow-builder.js";
+import { honoWorkflowStmtTarget, transactionOpts } from "./workflow-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -46,6 +52,16 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 export const hatchCtxName = (h: Handler): string => `${h.name}Ctx`;
 export const hatchRequestName = (h: Handler): string => `${h.name}Request`;
 export const hatchResultName = (h: Handler): string => `${h.name}Result`;
+
+/** The serialized `__result`, and the lines ahead of it. */
+export interface HatchAnswer {
+  readonly pre: readonly string[];
+  readonly value: string;
+  /** The one answer serialized before the commit: a recorded one, so that its entries
+   *  commit or roll back with the command.  What stands ahead of the transaction, and
+   *  its last statements. */
+  readonly inTx?: { readonly before: readonly string[]; readonly last: readonly string[] };
+}
 
 export interface HatchWrapperEnv {
   /** The user's impl function (`placeOrderImpl`). */
@@ -56,24 +72,23 @@ export interface HatchWrapperEnv {
   readonly requestType: string;
   /** Parameter name → the local the route bound it to. */
   readonly paramExprs: ReadonlyMap<string, string>;
-  /** Whether the handler declares a return type (the call's value is answered). */
-  readonly hasReturn: boolean;
   readonly usingMikro: boolean;
-  /** The route's success answer (`routeSuccess`): its status, and whether an
-   *  `X id` result is answered as `{ id }`. */
-  readonly success: { readonly status: number; readonly idObject: boolean };
-  /** Who answers a declared error: the route itself (problem+json at the
-   *  error's status), or — when the wrapper is a `dispatch<Record>` entry — the
-   *  route that called it, so the entry returns the tagged error value.
-   *  Defaults to the route. */
+  /** The declared result, absent on a handler that returns nothing: the contract
+   *  type the body's value has, and the serialized `__result` with the lines
+   *  ahead of it. */
+  readonly result?: HatchAnswer & {
+    readonly type: string;
+    /** The declared type as the model writes it, where the body must return a value. */
+    readonly promised?: string;
+  };
+  /** The route's exit for a serialized value, or for no result. */
+  readonly exit: (value: string | undefined) => readonly string[];
+  /** Who answers: the route itself, or — when the wrapper is a `dispatch<Record>`
+   *  entry — the route that called it.  The entry then returns the serialized
+   *  result, and a declared error as the body returned it. */
   readonly errorAnswer?: "route" | "dispatch";
-  /** A `T or E` result's 200 answer for its success variants (the money /
-   *  datetime re-encoding the bodied handler's answer runs). */
-  readonly successAnswer?: (v: string) => string[];
-  /** Rewrites `__result` from what the hand-written body returned into the
-   *  response body: an aggregate leaves as its (masked) wire projection, never
-   *  as the domain object. */
-  readonly project?: (v: string) => string[];
+  /** The `rateLimited` count, taken once the gates have passed. */
+  readonly count?: string;
 }
 
 /** The wrapper's statements at route-body indent (4), ending with the answer.
@@ -87,32 +102,39 @@ export function renderHatchWrapper(
   const out: string[] = [];
   let inTx = false;
   let txOpts = "";
-  let declaredErrors: readonly string[] = [];
   for (const step of hatch.steps) {
     switch (step.kind) {
       case "gates": {
-        if (step.gates.length === 0) break;
+        if (step.gates.length === 0) {
+          if (env.count) out.push(env.count);
+          break;
+        }
         const target = honoWorkflowStmtTarget(
           ctx,
           bodyGatePlan(step.gates, ctx, "request"),
           new Map(env.paramExprs),
-          byIdLoadScope(hatch.role === "query" ? "query-handler" : "command-handler"),
+          byIdLoadScope({ statements: step.gates, savesAtExit: [] }, ctx),
+          "db",
         );
         out.push(...renderWorkflowStmtChunks(step.gates, target, "    ").flat());
+        if (env.count) out.push(env.count);
         break;
       }
       case "unit-of-work": {
         inTx = step.transaction.holdsTransaction;
         txOpts = transactionOpts(step.transaction.level, env.usingMikro);
-        out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
-        if (inTx) out.push(`    const __deferred = deferredDispatcher(events);`);
+        out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
+        if (inTx) out.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
         break;
       }
       case "call": {
-        declaredErrors = step.declaredErrors;
+        const { declaredErrors } = step;
         const failing = declaredErrors.length > 0;
-        if (failing) out.push(`    let __result!: { type: string } & Record<string, unknown>;`);
-        else if (env.hasReturn) out.push(`    let __result: unknown;`);
+        // `!`: assigned in a callback TypeScript's flow analysis cannot see into.
+        if (env.result) out.push(`    let __result!: ${env.result.type};`);
+        if (env.result?.inTx) out.push(...env.result.inTx.before);
+        const recorded = (pad: string): string[] =>
+          (env.result?.inTx?.last ?? []).map((l) => `${pad}${l}`);
         if (inTx && failing) {
           // A declared error keeps nothing: the transaction is abandoned with
           // a sentinel the wrapper catches, so the body's writes roll back.
@@ -121,6 +143,7 @@ export function renderHatchWrapper(
           out.push(`      await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
           out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
+          out.push(...recorded("        "));
           out.push(`      }${txOpts});`);
           out.push(`    } catch (err) {`);
           out.push(`      if (err !== __rollback) throw err;`);
@@ -128,6 +151,7 @@ export function renderHatchWrapper(
         } else if (inTx) {
           out.push(`    await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
+          out.push(...recorded("      "));
           out.push(`    }${txOpts});`);
         } else {
           out.push(...callLines(hatch, env, "    ", "db", "events"));
@@ -137,7 +161,7 @@ export function renderHatchWrapper(
           if (env.errorAnswer === "dispatch") {
             out.push(`    if (${errorTest(declaredErrors)}) return __result;`);
           } else {
-            out.push(...entryErrorAnswer(failureArms(declaredErrors), ctx, "    ", "__result"));
+            out.push(...refusalAnswers(failureArms(declaredErrors), ctx, "__result"));
           }
         }
         break;
@@ -158,16 +182,10 @@ export function renderHatchWrapper(
       }
     }
   }
-  if (env.hasReturn && env.project) out.push(...env.project("__result"));
-  if (declaredErrors.length > 0) {
-    // A dispatch entry hands the success back to the route, which answers it.
-    if (env.errorAnswer === "dispatch" || !env.successAnswer) {
-      out.push(`    return httpCtx.json(__result as unknown, 200);`);
-    } else out.push(...env.successAnswer("__result"));
-  } else if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);
-  else if (env.success.idObject)
-    out.push(`    return httpCtx.json({ id: __result as string }, ${env.success.status});`);
-  else out.push(`    return httpCtx.json(__result as unknown, ${env.success.status});`);
+  if (env.result) out.push(...env.result.pre);
+  if (env.errorAnswer !== "dispatch") out.push(...env.exit(env.result?.value));
+  // A dispatch entry hands the result back to the route, which answers it.
+  else if (env.result) out.push(`    return ${env.result.value};`);
   return out;
 }
 
@@ -182,7 +200,7 @@ export function hatchDeclaredErrors(hatch: HandlerHatch): readonly string[] {
   return [];
 }
 
-/** The declared errors as the entry-result arms `entryErrorAnswer` answers. */
+/** The declared errors as the entry-result arms `refusalAnswers` answers. */
 export function failureArms(tags: readonly string[]): EntryResult {
   return { arms: tags.map((tag) => ({ kind: "error", tag, name: tag })), leaves: [] };
 }
@@ -198,6 +216,17 @@ function requestExpr(hatch: HandlerHatch, env: HatchWrapperEnv): string {
   return fields.length === 0 ? "{}" : `{ ${fields.join(", ")} }`;
 }
 
+/** The refusal of a body that returned nothing where its result is `promised`: `!` or
+ *  a cast gets one past the compiler.  It stands inside the unit of work, which
+ *  rolls back. */
+function nothingReturned(hatch: HandlerHatch, promised: string, pad: string): string[] {
+  const [context = "", handler = ""] = hatch.owner.split(".");
+  const cause = `it returned nothing where \`${promised}\` is promised; answer 404 by throwing AggregateNotFoundError, or declare the result optional`;
+  return [
+    `${pad}if (__result == null) throw new ${T.ExternHandlerError}(${[handler, context, cause].map((x) => JSON.stringify(x)).join(", ")});`,
+  ];
+}
+
 /** The log event, the span and the call, at `pad`. */
 function callLines(
   hatch: HandlerHatch,
@@ -209,7 +238,7 @@ function callLines(
   const owner = JSON.stringify(hatch.owner);
   const repos = hatch.ctx.repositories.map(
     (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: new ${r.aggName}Repository(${handle}, ${dispatcher})`,
+      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${openRepository(repositoryRef(r.aggName), handle, dispatcher)}`,
   );
   // Typed locals rather than literals in the call: a body that declares its
   // own, narrower type for either argument still accepts a member the model
@@ -232,7 +261,8 @@ function callLines(
         ]
       : []),
     `${pad}  };`,
-    `${pad}  ${env.hasReturn ? "__result = " : ""}await ${env.implFn}(${byParams ? "__request" : requestExpr(hatch, env)}, __ctx);`,
+    `${pad}  ${env.result ? "__result = " : ""}await ${env.implFn}(${byParams ? "__request" : requestExpr(hatch, env)}, __ctx);`,
+    ...(env.result?.promised ? nothingReturned(hatch, env.result.promised, `${pad}  `) : []),
   ];
   return [
     `${pad}${renderHonoStoreLogCall("externHandlerInvoked", `handler: ${owner}`, T.requestLog)}`,
@@ -259,8 +289,7 @@ export function renderHatchContract(
 ): { decl: string; requestType: string } {
   const hasUser = hatch.ctx.principal;
   const repos = hatch.ctx.repositories.map(
-    (r) =>
-      `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(tsNamed(`${repositoryModule(r.aggName)}`, `${r.aggName}Repository`))}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(repositorySymbol(r.aggName))}`,
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,
@@ -269,9 +298,7 @@ export function renderHatchContract(
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    ...(hatch.ctx.emit
-      ? [`  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`]
-      : []),
+    ...(hatch.ctx.emit ? [`  emit(event: ${TT.Events}.DomainEvent): void;`] : []),
     ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
     ...portLines(hatch, ctx),
     `}`,
@@ -301,7 +328,7 @@ export function recordDecls(ctx: BoundedContextIR): Map<string, string> {
     decls.set(
       pl.name,
       pl.variants
-        ? `export type ${pl.name} = ${renderTsType({ kind: "union", variants: pl.variants })};`
+        ? `export type ${pl.name} = ${hatchResultTs({ kind: "union", variants: pl.variants }, ctx)};`
         : shape(pl.name, pl.fields),
     );
   }

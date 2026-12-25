@@ -1,0 +1,7 @@
+access-record-ungated.ddd d/books-api/accessRecord.routes.ts repository directory/accessRecord.repository
+access-record-ungated.ddd d/books-api/note.routes.ts repository books/note.repository
+access-record-ungated.ddd d/books-api/org.routes.ts repository directory/org.repository
+access-record-ungated.ddd d/books-api/routes.ts host-schema host/schema
+access-record-ungated.ddd d/books-api/routes.ts repository books/note.repository
+access-record-ungated.ddd d/books-api/routes.ts repository directory/accessRecord.repository
+access-record-ungated.ddd d/books-api/routes.ts repository directory/org.repository

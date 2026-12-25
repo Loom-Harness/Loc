@@ -39,9 +39,10 @@ import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const NODE = (decl: string, field: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${decl}
     aggregate Appt { label: string  skill: ${field}  note: string?  derived display: string = label }
   } }
@@ -66,14 +67,14 @@ async function initialSql(src: string): Promise<string> {
  *  these tests read the step SHAPE, and a narrowing is otherwise refused
  *  (the refusal is the `loom.migration-enum-narrowed` block below). */
 async function evolve(v1: string, v2: string) {
-  const first = contextDeltas((await buildLoomModel(v1)).systems[0]!, memorySnapshotStore());
+  const first = contextDeltas(theSystem(await buildLoomModel(v1)), memorySnapshotStore());
   const store = memorySnapshotStore(
     Object.fromEntries(first.map((m) => [`${m.chain}:${m.module}`, m.next])) as Record<
       string,
       SchemaSnapshot
     >,
   );
-  const second = contextDeltas((await buildLoomModel(v2)).systems[0]!, store, {
+  const second = contextDeltas(theSystem(await buildLoomModel(v2)), store, {
     allowDestructive: true,
   });
   return second.flatMap((m) => m.steps);
@@ -92,7 +93,7 @@ describe("an enum's value set reaches the schema", () => {
 
   it("a NULLABLE enum column spells the null arm", async () => {
     const sql = await initialSql(`system M {
-      subdomain S { context C {
+      subdomain S { context C has handlers {
         ${ENUM3}
         aggregate Appt { label: string  skill: Skill?  derived display: string = label }
       } }
@@ -112,10 +113,10 @@ language Domain { term Appt { plural: Appts } }
 
   it("an enum inside a flattened value object is covered too", async () => {
     const sql = await initialSql(`system M {
-      subdomain S { context C {
+      subdomain S { context C has handlers {
         enum Country { nl, be }
         valueObject Address { line1: string  country: Country }
-        aggregate Appt { label: string  shipTo: Address  derived display: string = label }
+        aggregate Appt is optimisticallyConcurrent { label: string  shipTo: Address  derived display: string = label }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
@@ -208,7 +209,7 @@ describe("loom.migration-enum-narrowed", () => {
     v2: string,
     opts: { allowDestructive?: boolean } = {},
   ): Promise<MigrationDestructiveError[]> {
-    const first = contextDeltas((await buildLoomModel(v1)).systems[0]!, memorySnapshotStore());
+    const first = contextDeltas(theSystem(await buildLoomModel(v1)), memorySnapshotStore());
     const store = memorySnapshotStore(
       Object.fromEntries(first.map((m) => [`${m.chain}:${m.module}`, m.next])) as Record<
         string,
@@ -217,7 +218,7 @@ describe("loom.migration-enum-narrowed", () => {
     );
     const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
     const next = await buildLoomModel(v2);
-    contextDeltas(next.systems[0]!, store, {
+    contextDeltas(theSystem(next), store, {
       ...migrationIntents(next),
       destructiveRefusals: refusals,
       ...opts,
@@ -240,7 +241,7 @@ describe("loom.migration-enum-narrowed", () => {
 
   it("throws the refusal when no sink collects it (what `ddd migrate add` hits)", async () => {
     const first = contextDeltas(
-      (await buildLoomModel(NODE(ENUM3, "Skill"))).systems[0]!,
+      theSystem(await buildLoomModel(NODE(ENUM3, "Skill"))),
       memorySnapshotStore(),
     );
     const store = memorySnapshotStore(
@@ -250,7 +251,7 @@ describe("loom.migration-enum-narrowed", () => {
       >,
     );
     const next = await buildLoomModel(NODE("enum Skill { physio, gp }", "Skill"));
-    expect(() => contextDeltas(next.systems[0]!, store, migrationIntents(next))).toThrow(
+    expect(() => contextDeltas(theSystem(next), store, migrationIntents(next))).toThrow(
       MigrationEnumNarrowedError,
     );
   });
@@ -308,7 +309,7 @@ migration "remap-dentist" { sql "UPDATE c.appts SET skill = 'gp' WHERE skill = '
   it("an unchanged enum and a first generation are not refused", async () => {
     expect(await evolveRefusals(NODE(ENUM3, "Skill"), NODE(ENUM3, "Skill"))).toEqual([]);
     const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
-    contextDeltas((await buildLoomModel(NODE(ENUM3, "Skill"))).systems[0]!, memorySnapshotStore(), {
+    contextDeltas(theSystem(await buildLoomModel(NODE(ENUM3, "Skill"))), memorySnapshotStore(), {
       destructiveRefusals: refusals,
     });
     expect(refusals).toEqual([]);
@@ -321,7 +322,7 @@ migration "remap-dentist" { sql "UPDATE c.appts SET skill = 'gp' WHERE skill = '
 // the column's recorded `enumMembers`.
 describe("loom.migration-enum-narrowed on an unchecked column", () => {
   const ARRAY_ONLY = (decl: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${decl}
     aggregate Appt { label: string  tags: Skill[] }
   } }
@@ -331,7 +332,7 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
 language Domain { term Appt { plural: Appts } }
 `;
   const PROJECTION = (decl: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${decl}
     aggregate Appt { label: string  skill: Skill }
     event Booked { appt: Appt id  skill: Skill }
@@ -348,7 +349,7 @@ language Domain { term Appt { plural: Appts } term SkillByAppt { plural: SkillBy
 `;
 
   async function derive(v1: string, v2: string, opts: { allowDestructive?: boolean } = {}) {
-    const first = contextDeltas((await buildLoomModel(v1)).systems[0]!, memorySnapshotStore());
+    const first = contextDeltas(theSystem(await buildLoomModel(v1)), memorySnapshotStore());
     const store = memorySnapshotStore(
       Object.fromEntries(first.map((m) => [`${m.chain}:${m.module}`, m.next])) as Record<
         string,
@@ -357,7 +358,7 @@ language Domain { term Appt { plural: Appts } term SkillByAppt { plural: SkillBy
     );
     const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
     const next = await buildLoomModel(v2);
-    const deltas = contextDeltas(next.systems[0]!, store, {
+    const deltas = contextDeltas(theSystem(next), store, {
       ...migrationIntents(next),
       destructiveRefusals: refusals,
       ...opts,
@@ -414,7 +415,7 @@ migration "rename-dentist" { Skill.dentist -> dental }`;
 
   it("a baseline recorded without member lists is not compared", async () => {
     const first = contextDeltas(
-      (await buildLoomModel(ARRAY_ONLY(ENUM3))).systems[0]!,
+      theSystem(await buildLoomModel(ARRAY_ONLY(ENUM3))),
       memorySnapshotStore(),
     );
     const legacy = Object.fromEntries(
@@ -431,7 +432,7 @@ migration "rename-dentist" { Skill.dentist -> dental }`;
     ) as Record<string, SchemaSnapshot>;
     const next = await buildLoomModel(ARRAY_ONLY("enum Skill { physio, gp }"));
     const refusals: (MigrationDestructiveError | MigrationShapeChangeError)[] = [];
-    const deltas = contextDeltas(next.systems[0]!, chainStore(next.systems[0]!, legacy), {
+    const deltas = contextDeltas(theSystem(next), chainStore(theSystem(next), legacy), {
       ...migrationIntents(next),
       destructiveRefusals: refusals,
     });

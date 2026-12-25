@@ -100,8 +100,8 @@ function isListening(raw: string): boolean {
 // code.  Those were three different Elixir terms for one value (string- vs
 // atom-keyed map, `"Gold"` vs `:Gold`, a float or string vs `%Decimal{}`), and
 // a collection element is a child struct — so every comparison was false
-// until the column type (`Loom.ValueObject`) gave them one canonical shape and
-// VO `==` went through `Loom.ValueObject.equal?/2`.  `Tag` carries an enum and
+// until the column type (`<App>.ValueObject`) gave them one canonical shape and
+// VO `==` went through `<App>.ValueObject.equal?/2`.  `Tag` carries an enum and
 // an invariant, so its validating constructor runs over the canonical value.
 const FIXTURE_DDD = `system VoRoundTrip {
   subdomain Sales {
@@ -114,7 +114,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
         weight: decimal
         invariant weight >= 0
       }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         ref: string
         total: Cost
         tag: Tag

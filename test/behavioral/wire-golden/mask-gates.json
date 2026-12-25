@@ -27,6 +27,7 @@
         "id": "<volatile:key>",
         "name": "Ada",
         "pay": 200,
+        "proposed": 0,
         "rowVersion": 2
       }
     },
@@ -40,6 +41,29 @@
     {
       "seq": 4,
       "method": "POST",
+      "path": "/api/desks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/desks-over?over=150",
+      "status": 200,
+      "body": [
+        {
+          "holder": "<uuid>",
+          "id": "<volatile:key>",
+          "room": "A1",
+          "rowVersion": 1
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 403,
       "body": {
@@ -52,7 +76,21 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/emps/{id}/propose",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/emps/{id}/propose",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
       "method": "POST",
       "path": "/api/workflows/adjust",
       "status": 403,
@@ -66,7 +104,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 9,
       "method": "GET",
       "path": "/api/any-over?over=150",
       "status": 403,
@@ -80,7 +118,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 10,
       "method": "GET",
       "path": "/api/any-over?over=900",
       "status": 403,
@@ -94,7 +132,53 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/desks-over?over=150",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/desks-over",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/desks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "holder": "<uuid>",
+            "id": "<volatile:key>",
+            "room": "A1",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/desks/{id}",
+      "status": 200,
+      "body": {
+        "holder": "<uuid>",
+        "id": "<volatile:key>",
+        "room": "A1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 14,
       "method": "GET",
       "path": "/api/emps",
       "status": 200,
@@ -104,6 +188,7 @@
             "id": "<volatile:key>",
             "name": "Ada",
             "pay": null,
+            "proposed": 0,
             "rowVersion": 2
           }
         ],
@@ -114,7 +199,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 15,
       "method": "GET",
       "path": "/api/emps/{id}",
       "status": 200,
@@ -122,18 +207,19 @@
         "id": "<volatile:key>",
         "name": "Ada",
         "pay": 200,
+        "proposed": 0,
         "rowVersion": 2
       }
     },
     {
-      "seq": 10,
+      "seq": 16,
       "method": "POST",
       "path": "/api/workflows/adjust",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 17,
       "method": "GET",
       "path": "/api/emps/{id}",
       "status": 200,
@@ -141,18 +227,39 @@
         "id": "<volatile:key>",
         "name": "Ada",
         "pay": 300,
+        "proposed": 0,
         "rowVersion": 3
       }
     },
     {
-      "seq": 12,
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/emps/{id}/propose",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "pay": 400,
+        "proposed": 0,
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/emps/{id}/reset",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 21,
       "method": "GET",
       "path": "/api/emps/{id}",
       "status": 200,
@@ -160,11 +267,12 @@
         "id": "<volatile:key>",
         "name": "Ada",
         "pay": 0,
-        "rowVersion": 4
+        "proposed": 0,
+        "rowVersion": 5
       }
     },
     {
-      "seq": 14,
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/emps",
       "status": 405,
@@ -178,7 +286,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -192,7 +300,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 24,
       "method": "POST",
       "path": "/api/emps",
       "status": 400,
@@ -206,7 +314,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -216,7 +324,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 26,
       "method": "POST",
       "path": "/api/emps/{id}/reset",
       "status": 404,
@@ -233,7 +341,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 27,
       "method": "POST",
       "path": "/api/emps/{id}/reset",
       "status": 404,
@@ -250,7 +358,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 28,
       "method": "POST",
       "path": "/api/emps/{id}/reset",
       "status": 404,
@@ -267,7 +375,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 29,
       "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 422,
@@ -288,7 +396,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 30,
       "method": "POST",
       "path": "/api/emps",
       "status": 201,
@@ -297,7 +405,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 31,
       "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 403,
@@ -311,14 +419,35 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 32,
       "method": "POST",
       "path": "/api/emps/{id}/regrade",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/emps/{id}/propose",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/emps/{id}/propose",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/emps/{id}/propose",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/any-over?over=5",
       "status": 403,
@@ -332,11 +461,32 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 36,
       "method": "GET",
       "path": "/api/any-over?over=5",
       "status": 200,
       "body": true
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/desks-over?over=5",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/desks-over",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/desks-over?over=5",
+      "status": 200,
+      "body": []
     }
   ]
 }

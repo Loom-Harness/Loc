@@ -18,7 +18,7 @@ system EmptyListTernary {
         points: decimal
       }
 
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         blocked: bool
         attributes: Trait[]
@@ -45,7 +45,7 @@ system EmptyListTernary {
         }
       }
 
-      aggregate Score {
+      aggregate Score is optimisticallyConcurrent {
         provider: Provider id
         label: string
         total: decimal
@@ -79,38 +79,6 @@ system EmptyListTernary {
     dataSources: [matchingState]
     serves: MatchingApi
     port: 4000
-  }
-
-  test e2e "an empty-list ternary branch keeps the other branch's element type" against d {
-    let open = api.providers.create({ name: "open", blocked: false, attributes: [
-      { name: "a", weight: 1.5 },
-      { name: "b", weight: 2.5 },
-      { name: "c" }
-    ], bonus: 3 })
-    let s1 = api.scores.getById(api.scoreProvider.run({ provider: open.id }))
-    expect(s1.label).toBe("open")
-    expect(decimal(s1.total)).toBe(4)
-    expect(decimal(s1.best)).toBe(2.5)
-    expect(s1.bonuses).toBe(1)
-
-    let shut = api.providers.create({ name: "shut", blocked: true, attributes: [{ name: "a", weight: 9 }] })
-    let s2 = api.scores.getById(api.scoreProvider.run({ provider: shut.id }))
-    expect(decimal(s2.total)).toBe(0)
-    expect(decimal(s2.best)).toBe(0)
-    expect(s2.bonuses).toBe(0)
-    expect(decimal(s2.mean)).toBe(9)
-
-    let none = api.providers.create({ name: "none", blocked: false, attributes: [] })
-    let s3 = api.scores.getById(api.scoreProvider.run({ provider: none.id }))
-    expect(decimal(s3.mean)).toBe(-1)
-
-    expect(api.providers.getById(shut.id).name).toBe("shut")
-    api.providers.update(shut.id, { name: "shut2", blocked: false, attributes: [] })
-    expect(api.scores.all().total).toBe(3)
-    let spare = api.providers.create({ name: "spare", blocked: false, attributes: [] })
-    expect(api.providers.all().total).toBe(4)
-    api.providers.destroy(spare.id)
-    expect(api.providers.getById(spare.id)).toThrow(404)
   }
 }
 language Domain {

@@ -6,7 +6,7 @@ system HandlerBuiltRecord {
     context Support has handlers {
       payload TicketBadge { label: string  open: bool }
       response TicketSummary { title: string  words: int }
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         open: bool = true
       }
@@ -37,18 +37,18 @@ system HandlerBuiltRecord {
   }
 
   test e2e "a handler answers the record it builds" against d {
-    let t = api.tickets.create({ title: "Printer" })
-    let badge = api.support.badgeOf(t)
+    let t = DeskApi.createTicket(title: "Printer")
+    let badge = DeskApi.badgeOf(id: t.id)
     expect(badge.label).toBe("#Printer")
     expect(badge.open).toBe(true)
-    let summary = api.support.summaryOf(t)
+    let summary = DeskApi.summaryOf(id: t.id)
     expect(summary.title).toBe("Printer")
     expect(summary.words).toBe(2)
-    api.tickets.update(t, { title: "Scanner" })
-    expect(api.tickets.getById(t).title).toBe("Scanner")
-    expect(api.tickets.all().items.length).toBe(1)
-    api.tickets.destroy(t)
-    expect(api.tickets.all().items.length).toBe(0)
+    DeskApi.updateTicket(id: t.id, title: "Scanner")
+    expect(DeskApi.getTicketById(id: t.id).title).toBe("Scanner")
+    expect(DeskApi.listTickets().items.length).toBe(1)
+    DeskApi.destroyTicket(id: t.id)
+    expect(DeskApi.listTickets().items.length).toBe(0)
   }
 }
 

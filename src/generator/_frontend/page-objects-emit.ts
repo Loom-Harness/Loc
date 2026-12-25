@@ -61,6 +61,11 @@ export interface PageObjectEmitOptions {
    *  frontends rendering a real `<select>` — Playwright drives those with
    *  `selectOption`, and native mode needs no per-option testids. */
   selectStyle?: SelectStyle;
+  /** How a module path is spelled; as it stands when left out.  A framework
+   *  with the `dashedFiles` fact passes `kebabFile`. */
+  spellPath?: (path: string) => string;
+  /** See `buildPageObjectModule`. */
+  rowLink?: "test-id" | "href";
 }
 
 export function emitPageObjectsForUi(
@@ -69,6 +74,7 @@ export function emitPageObjectsForUi(
   options: PageObjectEmitOptions = {},
 ): Map<string, string> {
   const selectStyle = options.selectStyle ?? "combobox";
+  const spellPath = options.spellPath ?? ((path: string) => path);
   const out = emissionSink("generator/_frontend/page-objects-emit");
   const pageCtx = ctx.pageNames;
   const seenAggregates = new Set<string>();
@@ -91,7 +97,7 @@ export function emitPageObjectsForUi(
         if (!model) break;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
-          buildPageObjectModule(model, undefined, selectStyle),
+          buildPageObjectModule(model, undefined, selectStyle, options.rowLink),
         );
         break;
       }
@@ -101,7 +107,7 @@ export function emitPageObjectsForUi(
         const wf = ctx.workflowPageObject(origin.workflowName, origin.contextName);
         if (!wf) break;
         out.set(
-          `e2e/pages/workflows/${snake(wf.name)}.ts`,
+          spellPath(`e2e/pages/workflows/${snake(wf.name)}.ts`),
           buildWorkflowPageObject(wf, undefined, selectStyle),
         );
         break;
@@ -140,7 +146,7 @@ export function emitPageObjectsForUi(
     );
     // Keyed on the page's emit identity, not its bare name: two custom pages
     // sharing a name across areas must not collapse onto one file.
-    const path = `e2e/pages/${pageFileBase(page, pageCtx)}.ts`;
+    const path = spellPath(`e2e/pages/${pageFileBase(page, pageCtx)}.ts`);
     if (out.has(path)) continue;
     out.set(
       path,

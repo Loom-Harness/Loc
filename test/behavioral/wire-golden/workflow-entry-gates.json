@@ -174,7 +174,7 @@
     {
       "seq": 14,
       "method": "POST",
-      "path": "/api/vaults",
+      "path": "/api/ledgers",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -182,6 +182,107 @@
     },
     {
       "seq": 15,
+      "method": "POST",
+      "path": "/api/shred",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/shred",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/ledgers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "S",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/drafts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/drafts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "keep",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/drafts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/discard",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/drafts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Draft {id} not found",
+        "instance": "/api/drafts/{id}",
+        "params": {
+          "type": "Desk.Draft"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/vaults",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 403,
@@ -195,7 +296,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 25,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 403,
@@ -209,7 +310,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 26,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 403,
@@ -223,7 +324,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 27,
       "method": "GET",
       "path": "/api/vaults",
       "status": 403,
@@ -237,7 +338,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 28,
       "method": "POST",
       "path": "/api/vaults/{id}/touch",
       "status": 403,
@@ -251,7 +352,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 29,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -260,7 +361,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 30,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 403,
@@ -274,14 +375,14 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 31,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 32,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 404,
@@ -298,7 +399,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 33,
       "method": "GET",
       "path": "/api/tickets",
       "status": 200,
@@ -311,18 +412,24 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 34,
       "method": "GET",
       "path": "/api/workflows/sweep/instances",
       "status": 200,
-      "body": [
-        {
-          "ticketId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "ticketId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
-      "seq": 26,
+      "seq": 35,
       "method": "GET",
       "path": "/api/workflows/sweep/instances/{id}",
       "status": 200,
@@ -331,7 +438,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 36,
       "method": "PATCH",
       "path": "/api/ledgers",
       "status": 405,
@@ -345,7 +452,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 37,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -359,7 +466,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 38,
       "method": "POST",
       "path": "/api/ledgers",
       "status": 400,
@@ -373,7 +480,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 39,
       "method": "GET",
       "path": "/api/workflows/sweep/instances/{id}",
       "status": 404,
@@ -387,7 +494,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 40,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -401,7 +508,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 41,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -418,7 +525,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 42,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -435,7 +542,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 43,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -452,7 +559,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 44,
       "method": "POST",
       "path": "/api/ledgers",
       "status": 201,
@@ -461,7 +568,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 45,
       "method": "POST",
       "path": "/api/ledgers",
       "status": 201,
@@ -470,7 +577,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 46,
       "method": "DELETE",
       "path": "/api/ledgers/{id}",
       "status": 401,
@@ -484,7 +591,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 47,
       "method": "DELETE",
       "path": "/api/ledgers/{id}",
       "status": 403,
@@ -498,7 +605,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 48,
       "method": "DELETE",
       "path": "/api/ledgers/{id}",
       "status": 403,
@@ -512,7 +619,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 49,
       "method": "POST",
       "path": "/api/drafts",
       "status": 201,
@@ -521,7 +628,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 50,
       "method": "DELETE",
       "path": "/api/drafts/{id}",
       "status": 401,
@@ -535,7 +642,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 51,
       "method": "DELETE",
       "path": "/api/drafts/{id}",
       "status": 403,
@@ -549,14 +656,14 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 52,
       "method": "DELETE",
       "path": "/api/drafts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 44,
+      "seq": 53,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -565,7 +672,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 54,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 401,
@@ -579,14 +686,14 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 55,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 47,
+      "seq": 56,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 403,
@@ -600,7 +707,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 57,
       "method": "POST",
       "path": "/api/vaults",
       "status": 201,
@@ -609,7 +716,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 58,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 401,
@@ -623,7 +730,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 59,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 403,
@@ -637,7 +744,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 60,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 403,
@@ -651,7 +758,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 61,
       "method": "GET",
       "path": "/api/vaults",
       "status": 401,
@@ -665,7 +772,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 62,
       "method": "GET",
       "path": "/api/vaults",
       "status": 403,
@@ -679,7 +786,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 63,
       "method": "GET",
       "path": "/api/vaults",
       "status": 403,
@@ -693,7 +800,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 64,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 401,
@@ -707,7 +814,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 65,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 403,
@@ -721,7 +828,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 66,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 403,

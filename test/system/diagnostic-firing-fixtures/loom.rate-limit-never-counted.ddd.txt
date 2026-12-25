@@ -1,0 +1,32 @@
+system S {
+  subdomain M {
+    context Ordering has handlers {
+      command Reserve { qty: int }
+      command Release { qty: int }
+      command Audit { qty: int }
+      error OutOfStock { left: int }
+      payload Reserved { left: int }
+      commandHandler ReserveHandler(cmd: Reserve): Reserved or OutOfStock {
+        return Reserved { left: cmd.qty }
+      }
+      commandHandler ReleaseHandler(cmd: Release) rateLimited(1, per: hours(1), by: cmd.qty) { }
+      commandHandler AuditOne(cmd: Audit) { }
+      commandHandler AuditTwo(cmd: Audit) { }
+      workflow Place {
+        n: int
+        create(qty: int) {
+          send Release { qty: 1 }
+        }
+      }
+    }
+    context Billing has handlers {
+      command Charge { amount: int }
+      commandHandler ChargeHandler(cmd: Charge) { }
+    }
+  }
+  storage pg { type: postgres }
+  resource os { for: Ordering, kind: state, use: pg }
+  resource bs { for: Billing, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Ordering, Billing], dataSources: [os, bs], port: 3000, serves: none }
+  
+}

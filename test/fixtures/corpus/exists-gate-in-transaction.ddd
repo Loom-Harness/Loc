@@ -1,0 +1,57 @@
+// A command handler answering `T or E` runs in one transaction, and the gate of
+// an operation it calls reads the database (`exists …`).  The read takes the
+// transaction's own handle: through the pool it waits, on one connection, for
+// the transaction that is waiting for it, and the request never answers.
+system ExistsGateInTransaction {
+  subdomain Office {
+    context Desks has handlers {
+      error AlreadyTaken { name: string }
+      aggregate Seat has crud {
+        name: string
+        taken: bool = false
+        operation give() requires exists Seat as s where s.taken == false && s.id != this.id {
+          taken := true
+        }
+      }
+      commandHandler TakeSeat(seat: Seat id): string or AlreadyTaken {
+        let s = Seat.get(seat)
+        if s.taken { fail AlreadyTaken { name: s.name } }
+        s.give()
+        return s.name
+      }
+    }
+  }
+  api DesksApi has routes(of: Office) {
+    httpStatus AlreadyTaken -> 409
+    route POST "/seats/take" -> Desks.TakeSeat
+  }
+  storage primary { type: postgres }
+  resource desksState { for: Desks, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desks]
+    dataSources: [desksState]
+    serves: DesksApi
+    port: 4000
+  }
+
+  test e2e "a gate that reads the database runs inside the handler's transaction" against d {
+    let a = DesksApi.createSeat(name: "A1", taken: false)
+    // The only seat: no other one is free, so the gate refuses.
+    expect(DesksApi.takeSeat(seat: a.id)).toThrow(403)
+    let b = DesksApi.createSeat(name: "B1", taken: false)
+    expect(DesksApi.takeSeat(seat: a.id).value).toBe("A1")
+    expect(DesksApi.getSeatById(id: a.id).taken).toBe(true)
+    expect(DesksApi.takeSeat(seat: a.id)).toThrow(409)
+    expect(DesksApi.takeSeat(seat: b.id)).toThrow(403)
+    // The same gate behind the operation's own route.
+    expect(DesksApi.giveSeat(id: b.id)).toThrow(403)
+    DesksApi.updateSeat(id: a.id, name: "A2", taken: false)
+    DesksApi.giveSeat(id: b.id)
+    expect(DesksApi.getSeatById(id: b.id).taken).toBe(true)
+    DesksApi.destroySeat(id: a.id)
+    expect(DesksApi.listSeats().total).toBe(1)
+  }
+}
+
+language Domain { term Seat { plural: Seats } }

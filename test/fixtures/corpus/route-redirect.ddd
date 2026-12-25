@@ -8,7 +8,7 @@
 system RouteRedirect {
   subdomain Links {
     context Links has handlers {
-      aggregate Link {
+      aggregate Link is optimisticallyConcurrent {
         code: string
       }
       response Target {
@@ -46,17 +46,17 @@ system RouteRedirect {
   }
 
   test e2e "the host aggregate's reads stay plain" against d {
-    expect(api.links.all().items.length).toBe(0)
-    expect(api.links.getById("00000000-0000-4000-8000-000000000000")).toThrow(404)
+    expect(LinksApi.listLinks().items.length).toBe(0)
+    expect(LinksApi.getLinkById(id: "00000000-0000-4000-8000-000000000000")).toThrow(404)
   }
 
   test e2e "a redirect answers its status with the Location the record names" against d {
-    expect(api.links.go({ code: "abc" }).url).toBe("/landing/abc")
-    expect(api.links.away({ host: "shop.example" }).url).toBe("https://shop.example/welcome")
+    expect(LinksApi.go(code: "abc").url).toBe("/landing/abc")
+    expect(LinksApi.away(host: "shop.example").url).toBe("https://shop.example/welcome")
   }
 
   test e2e "a Location outside the allowed origins is refused" against d {
-    expect(api.links.away({ host: "evil.example" })).toThrow(500)
+    expect(LinksApi.away(host: "evil.example")).toThrow(500)
   }
 }
 

@@ -108,9 +108,8 @@
             "doc": "<uuid>",
             "granteeKind": "Org",
             "id": "<volatile:key>",
-            "org": "<uuid>",
+            "tenant": "<uuid>",
             "revoked": false,
-            "rowVersion": 1,
             "user": null,
             "write": false
           }

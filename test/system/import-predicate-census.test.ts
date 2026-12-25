@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.84 — the hand-predicated import census
@@ -39,69 +40,25 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-type Backend = "python" | "typescript" | "dotnet" | "java" | "elixir";
+const ROOTS = ["src/generator/typescript", "src/platform/hono"];
 
-const ROOTS: Record<Backend, readonly string[]> = {
-  python: ["src/generator/python"],
-  typescript: ["src/generator/typescript", "src/platform/hono"],
-  dotnet: ["src/generator/dotnet"],
-  java: ["src/generator/java"],
-  elixir: ["src/generator/elixir"],
-};
+const IMPORT_LITERAL = /["'`]import (type )?[{*\w]/;
 
-const IMPORT_LITERAL: Record<Backend, RegExp> = {
-  python: /["'`](from [\w.]+ import\b|import [\w.]+)/,
-  typescript: /["'`]import (type )?[{*\w]/,
-  dotnet: /["'`]using [\w.]+/,
-  java: /["'`]import (static )?[\w.]+/,
-  elixir: /["'`](alias|import|require|use) [A-Z][\w.]*/,
-};
-
-/** The second predicated shape: a bare qualified name pushed into an import
- *  SET the header renders later (`imports.add("java.util.UUID")`,
- *  `usings.add("System.Linq")`) — no `import` / `using` keyword in the literal,
- *  so `IMPORT_LITERAL` cannot see it.  Added by M-T9.86, which found 68 on java
- *  the original detector missed. */
-const COLLECTOR_LITERAL: Partial<Record<Backend, RegExp>> = {
-  java: /\.(add|push)\(\s*["'`](java|javax|jakarta|org|com|tools)\.[\w.*]+["'`]\s*\)/,
-  dotnet: /\.(add|push)\(\s*["'`](System|Microsoft)(\.\w+)*["'`]\s*\)/,
-};
-
-/** Live count per backend — lower it in the PR that removes sites. */
-const CEILING: Record<Backend, number> = {
-  python: 0,
-  typescript: 155,
-  dotnet: 0,
-  java: 0,
-  elixir: 0,
-};
+/** Live count — lower it in the PR that removes sites. */
+const CEILING = 80;
 
 const SAME_LINE = /(\?|:|&&|\|\||=>|\bpush\(|\badd\(|\bunshift\()\s*$/;
 const PREV_LINE = /(\?|&&|\|\||=>)\s*$/;
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts") && !p.endsWith(".d.ts")) out.push(p);
-  }
-  return out;
-}
-
-function predicatedImportSites(backend: Backend): { file: string; line: number; text: string }[] {
+function predicatedImportSites(): { file: string; line: number; text: string }[] {
   const sites: { file: string; line: number; text: string }[] = [];
-  for (const root of ROOTS[backend]) {
-    for (const file of tsFiles(path.join(repoRoot, root))) {
+  for (const root of ROOTS) {
+    for (const file of liveSourceFiles(path.join(repoRoot, root))) {
       const src = fs.readFileSync(file, "utf8").split("\n");
       src.forEach((text, i) => {
         if (COMMENT_LINE.test(text)) return;
-        if (COLLECTOR_LITERAL[backend]?.test(text)) {
-          sites.push({ file: path.relative(repoRoot, file), line: i + 1, text: text.trim() });
-          return;
-        }
-        const m = IMPORT_LITERAL[backend].exec(text);
+        const m = IMPORT_LITERAL.exec(text);
         if (!m) return;
         const before = text.slice(0, m.index);
         const wrappedArm = /^\s*$/.test(before) && i > 0 && PREV_LINE.test(src[i - 1]!);
@@ -114,72 +71,51 @@ function predicatedImportSites(backend: Backend): { file: string; line: number; 
   return sites;
 }
 
-/** Per-root file floors.  A root missing here fails (floor = Infinity).  A root that moved or emptied would scan nothing and
- *  report 0 sites — which python's ceiling of 0 would read as a pass. */
+/** Per-root file floors.  A root missing here fails (floor = Infinity).  A root that moved or emptied would scan
+ *  nothing. */
 const ROOT_FLOOR: Record<string, number> = {
-  "src/generator/python": 50,
   "src/generator/typescript": 50,
   "src/platform/hono": 18,
-  "src/generator/dotnet": 80,
-  "src/generator/java": 60,
-  "src/generator/elixir": 90,
 };
 
 describe("hand-predicated import census (M-T9.84)", () => {
-  it("reaches every backend root", () => {
-    for (const root of Object.values(ROOTS).flat()) {
+  it("reaches both roots", () => {
+    for (const root of ROOTS) {
       expectReach(
         `${root} .ts files`,
-        tsFiles(path.join(repoRoot, root)).length,
+        liveSourceFiles(path.join(repoRoot, root)).length,
         ROOT_FLOOR[root] ?? Number.POSITIVE_INFINITY,
       );
     }
   });
 
-  for (const backend of Object.keys(CEILING) as Backend[]) {
-    it(`${backend}: predicated import sites equal the ratcheted ceiling`, () => {
-      const n = predicatedImportSites(backend).length;
-      expect(
-        n,
-        n > CEILING[backend]
-          ? `${backend} grew a hand-predicated import (${n} > ${CEILING[backend]}). Write the usage through ref(sym) so the import is derived (https://github.com/Loom-Harness/Loc/blob/35354de7c61ecac7622d9dbdac9f326bcf7023fd/docs/new-plan/missions/M-T9.84-derived-imports.md) instead of adding a predicate.`
-          : `${backend} dropped to ${n} predicated import sites — lower CEILING.${backend} to ${n} in this PR.`,
-      ).toBe(CEILING[backend]);
-    });
-  }
+  it("predicated import sites equal the ratcheted ceiling", () => {
+    const n = predicatedImportSites().length;
+    expect(
+      n,
+      n > CEILING
+        ? `node grew a hand-predicated import (${n} > ${CEILING}). Write the usage through ref(sym) so the import is derived instead of adding a predicate.`
+        : `node dropped to ${n} predicated import sites — lower CEILING to ${n} in this PR.`,
+    ).toBe(CEILING);
+  });
 
   it("the detector reaches its target shapes (vacuity guard)", () => {
     // Every shape the detector claims to count, on a synthetic line set —
     // so a regex edit that silently stops matching fails here, not by
     // quietly reading zero on a backend.
-    const probe = (backend: Backend, line: string, prev = ""): boolean => {
+    const probe = (line: string, prev = ""): boolean => {
       if (COMMENT_LINE.test(line)) return false;
-      const m = IMPORT_LITERAL[backend].exec(line);
+      const m = IMPORT_LITERAL.exec(line);
       if (!m) return false;
       const before = line.slice(0, m.index);
       return SAME_LINE.test(before) || (/^\s*$/.test(before) && PREV_LINE.test(prev));
     };
-    expect(probe("python", `    usesDecimal ? "from decimal import Decimal" : null,`)).toBe(true);
-    expect(probe("python", `      ? "from aio_pika.abc import X"`, "    hasRabbit")).toBe(true);
-    expect(probe("python", `      "from aio_pika.abc import X",`, "    hasRabbit &&")).toBe(true);
-    expect(probe("python", `    hasRedis && "import redis.asyncio as aioredis",`)).toBe(true);
-    expect(probe("python", `    "from typing import Annotated",`)).toBe(false);
-    expect(probe("typescript", `  usesMoney ? 'import Decimal from "decimal.js";' : null,`)).toBe(
-      true,
-    );
-    expect(probe("dotnet", `  if (x) usings.add("using System.Text.RegularExpressions;");`)).toBe(
-      true,
-    );
-    expect(probe("java", `    imports.push("import java.util.List;");`)).toBe(true);
-    expect(COLLECTOR_LITERAL.java!.test(`  if (x) imports.add("java.util.UUID");`)).toBe(true);
-    expect(COLLECTOR_LITERAL.dotnet!.test(`  usings.add("System.Linq");`)).toBe(true);
-    expect(COLLECTOR_LITERAL.java!.test(`  names.add("orderId");`)).toBe(false);
-    expect(probe("elixir", `    needsRepo ? "alias MyApp.Repo" : nil,`)).toBe(true);
+    expect(probe(`  usesMoney ? 'import Decimal from "decimal.js";' : null,`)).toBe(true);
+    expect(probe(`      ? 'import { X } from "x";'`, "    hasRabbit")).toBe(true);
+    expect(probe(`      'import { X } from "x";',`, "    hasRabbit &&")).toBe(true);
+    expect(probe(`    imports.push('import { X } from "x";');`)).toBe(true);
+    expect(probe(`    'import { X } from "x";',`)).toBe(false);
     // Comment prose quoting an import after a `:` is not a site.
-    expect(probe("elixir", `        // macros: \`use Gettext.Backend\``)).toBe(false);
-    expect(probe("elixir", `/** Shared prelude: \`import Swoosh.Email\` and,`)).toBe(false);
-    expect(
-      probe("typescript", `  // (default-import: \`import Decimal from "decimal.js"\`).`),
-    ).toBe(false);
+    expect(probe(`  // (default-import: \`import Decimal from "decimal.js"\`).`)).toBe(false);
   });
 });

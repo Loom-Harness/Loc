@@ -48,7 +48,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/conditions/{id}/upper"
+            "pointer": "/conditions/{id}"
           }
         ],
         "instance": "/api/rule_sets",
@@ -90,7 +90,7 @@
           {
             "code": "problem.domain-floor",
             "message": "Business rule violated",
-            "pointer": "/conditions/{id}/upper"
+            "pointer": "/conditions/{id}"
           }
         ],
         "instance": "/api/rule_sets/{id}/update",

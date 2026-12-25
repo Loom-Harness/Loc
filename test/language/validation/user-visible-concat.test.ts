@@ -14,12 +14,11 @@ async function diagsFor(body: string): Promise<{ code?: string | number; severit
     system S {
       subdomain M {
         context C has handlers {
-          aggregate Order has crud { customerId: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
         }
       }
       api A has routes(of: M)
       ui W {
-        api A: A
         page P(o: Order) { route: "/p/:id" body: ${body} }
       }
     }

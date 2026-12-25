@@ -19,21 +19,21 @@ system Fleets {
   user { id: guid  tenantId: string }
   subdomain D {
     tenancy using Org
-    context Fleet {
-      abstract aggregate Vehicle is softDeletable, tenantOwned {
+    context Fleet has handlers {
+      abstract aggregate Vehicle is softDeletable, tenantOwned, optimisticallyConcurrent {
         name: string
       }
-      aggregate Car extends Vehicle {
+      aggregate Car extends Vehicle is optimisticallyConcurrent {
         seats: int
         filter this.seats > 0
       }
-      aggregate Truck extends Vehicle { payload: int }
-      aggregate Org has crud {
+      aggregate Truck extends Vehicle is optimisticallyConcurrent { payload: int }
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Account is tenantOwned has crud { label: string }
-      aggregate Entry is tenantOwned has crud { label: string }
-      aggregate Secret has crud { code: string }
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud { label: string }
+      aggregate Entry is tenantOwned, optimisticallyConcurrent has crud { label: string }
+      aggregate Secret is optimisticallyConcurrent, has crud { code: string }
       policy {
         allow local on Account
         deny on Secret
@@ -207,13 +207,13 @@ describe("readScope — default order", () => {
 const POLY = `
 system Poly {
   subdomain D {
-    context Fleet {
-      abstract aggregate Vehicle is softDeletable { name: string }
-      aggregate Car extends Vehicle { seats: int  filter this.seats > 0 }
-      aggregate Truck extends Vehicle { payload: int }
-      abstract aggregate Party { name: string }
-      aggregate Person extends Party { age: int  filter this.age > 0 }
-      aggregate Company extends Party { size: int }
+    context Fleet has handlers {
+      abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string }
+      aggregate Car extends Vehicle is optimisticallyConcurrent { seats: int  filter this.seats > 0 }
+      aggregate Truck extends Vehicle is optimisticallyConcurrent { payload: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Person extends Party is optimisticallyConcurrent { age: int  filter this.age > 0 }
+      aggregate Company extends Party is optimisticallyConcurrent { size: int }
     }
   }
   storage primary { type: postgres }

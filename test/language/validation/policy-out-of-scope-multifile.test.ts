@@ -25,9 +25,9 @@ import { loadProject } from "../../../src/language/project-loader.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const ORDERS = `subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     policy IsAdmin(): bool = currentUser.role == admin
-    aggregate Order has crud { n: int }
+    aggregate Order is optimisticallyConcurrent, has crud { n: int }
   }
 }
 `;
@@ -40,7 +40,7 @@ system Shop {
   roles { admin root }
   user { id: string  role: string }
   subdomain Ops {
-    context Fulfilment {
+    context Fulfilment has handlers {
       ${members}
     }
   }
@@ -155,11 +155,11 @@ describe("loom.policy-out-of-scope — the same-file controls", () => {
       roles { admin }
       user { id: string  role: string }
       subdomain Sales {
-        context Orders {
+        context Orders has handlers {
           policy IsAdmin(): bool = currentUser.role == admin
           aggregate Order { n: int  operation bump() requires ${gate} { n := n + 1 } }
         }
-        context Billing {
+        context Billing has handlers {
           aggregate Invoice { n: int  operation bump() requires ${gate} { n := n + 1 } }
         }
       }

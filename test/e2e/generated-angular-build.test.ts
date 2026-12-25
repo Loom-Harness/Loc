@@ -64,7 +64,7 @@ const MINIMAL: Case = {
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
           }
@@ -124,12 +124,12 @@ const SCAFFOLD: Case = {
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
           }
           valueObject LineItem { sku: string  qty: int  price: money }
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             total: int
             items: LineItem[]
             // A SCALAR array, which is NOT the same shape as the value-object
@@ -149,7 +149,7 @@ const SCAFFOLD: Case = {
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
-      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { SalesApi: api }, port: 3004 }
     }
   `,
 };
@@ -225,7 +225,6 @@ const SHOWCASE: Case = {
       }
       ui WebApp {
         framework: angular
-        api Sales: SalesApi
         // User (non-extern) components — emitted as standalone @Component
         // classes under src/app/components/ (angular/components-emit.ts).
         // THREE shapes, because they typecheck differently under
@@ -253,7 +252,7 @@ const SHOWCASE: Case = {
         }
         component OrderCount() {
           body: QueryView {
-            of: Sales.Order.all,
+            of: SalesApi.Order.all,
             loading: Loader { },
             error: Alert { "Could not count orders" },
             empty: Text { "No orders yet" },
@@ -282,6 +281,7 @@ const SHOWCASE: Case = {
         }
         page OrderList {
           route: "/"
+          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
           body: Stack {
             Heading { "Orders" },
             TierBadge { label: "gold", level: 3 },
@@ -289,16 +289,18 @@ const SHOWCASE: Case = {
             Panel("Summary", Text { "projected child" }),
             OrderCount { },
             QueryView {
-              of: Sales.Order.all,
+              of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
+              paged: true,
               data: rows => Table {
-                Column { "Customer", o => Text { o.customerId } },
-                Column { "Status", o => Text { o.status } },
-                rows: rows
+                Column { "Customer", o => Text { o.customerId }, sortable: true, field: "customerId" },
+                Column { "Status", o => Text { o.status }, sortable: true, field: "status" },
+                rows: rows.items,
+                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
               }
             },
             Anchor { "New order", to: "/orders/new" },
             QueryView {
-              of: Sales.RevenueSnapshot,
+              of: SalesApi.RevenueSnapshot,
               loading: Loader { },
               error: Alert { "Could not load revenue" },
               empty: Text { "No confirmed orders yet" },
@@ -317,7 +319,7 @@ const SHOWCASE: Case = {
         page OrderDetail {
           route: "/orders/:id"
           body: QueryView {
-            of: Sales.Order.byId(id),
+            of: SalesApi.Order.byId(id),
             single: true,
             data: o => Stack {
               Heading { "Order" },
@@ -342,7 +344,7 @@ const SHOWCASE: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3004
       }
     }
@@ -367,7 +369,7 @@ const STORE: Case = {
     system StoreShowcase {
       subdomain Sales {
         context Sales has handlers {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             customerId: string
           }
         }
@@ -375,7 +377,6 @@ const STORE: Case = {
       api SalesApi has routes(of: Sales)
       ui WebApp {
         framework: angular
-        api Sales: SalesApi
         store Cart {
           state {
             lines: string[]
@@ -439,7 +440,7 @@ const STORE: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp
         port: 3004
       }
     }
@@ -460,7 +461,7 @@ const FILE: Case = {
   source: `
     system AFileUp {
       subdomain Media { context Docs has handlers {
-        aggregate Attachment has crud { title: string  blob: File }
+        aggregate Attachment is optimisticallyConcurrent, has crud { title: string  blob: File }
       } }
       ui WebApp {
         framework: angular
@@ -512,7 +513,6 @@ const GRID: Case = {
       api SalesApi has routes(of: Sales)
       ui WebApp {
         framework: angular
-        api Sales: SalesApi
         page CustomerGrid {
           route: "/customers"
           title: "Customers"
@@ -520,7 +520,7 @@ const GRID: Case = {
           body: Stack {
             Heading { "Customers", level: 1 },
             Text { \`Selected: {selectedIds.length}\` },
-            QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+            QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
               Column { "Name", o => o.name, sortable: true, filterable: true },
               Column { "Sequence", o => o.sequence, sortable: true },
               Column { "Spend", o => o.spend, sortable: true },
@@ -542,7 +542,7 @@ const GRID: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3004
       }
     }
@@ -582,7 +582,7 @@ const HISTORY: Case = {
     system AuditShop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Order audited has crud {
+          aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
             reference: string
             quantity: int
           }
@@ -602,7 +602,7 @@ const HISTORY: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp
+        ui: WebApp { SalesApi: api }
         port: 3004
       }
     }
@@ -636,7 +636,7 @@ const OPTIONAL: Case = {
             amount: decimal
             currency: string
           }
-          aggregate Project has crud {
+          aggregate Project is optimisticallyConcurrent, has crud {
             name: string
             note: string?
             estimate: int?
@@ -653,7 +653,6 @@ const OPTIONAL: Case = {
       api TrackingApi has routes(of: Core)
       ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
         framework: angular
-        api Tracking: TrackingApi
       }
       storage primary { type: postgres }
       storage blobs { type: localDisk }
@@ -670,7 +669,7 @@ const OPTIONAL: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Tracking: api }
+        ui: WebApp { TrackingApi: api }
         port: 3004
       }
     }
@@ -680,11 +679,7 @@ const OPTIONAL: Case = {
 /** A value object nested inside a value object, and inside an array row: each
  *  renders as a nested `FormGroup`, so the typed `getRawValue()` keeps the
  *  nested wire shape the request DTO declares.  `mustEmit` pins the nested
- *  group declaration.
- *
- *  `Address.zone` is `internal`: a value object is served whole, so its
- *  `AddressResponse` interface carries the field the detail page renders —
- *  without it `ng build` fails the template's `.zone` read (TS2339). */
+ *  group declaration, and the `AddressResponse` field the detail page reads. */
 const NESTED_VO: Case = {
   name: "nested-vo",
   angularDir: "web",
@@ -699,9 +694,9 @@ const NESTED_VO: Case = {
       subdomain Core {
         context Places has handlers {
           valueObject Geo { lat: decimal  lng: decimal }
-          valueObject Address { street: string  geo: Geo  zone: string internal }
+          valueObject Address { street: string  geo: Geo  zone: string }
           valueObject Stop { label: string  spot: Geo }
-          aggregate Venue has crud {
+          aggregate Venue is optimisticallyConcurrent, has crud {
             name: string
             address: Address
             stops: Stop[]
@@ -712,7 +707,6 @@ const NESTED_VO: Case = {
       api PlacesApi has routes(of: Core)
       ui WebApp has scaffold(subdomains: [Core], api: [PlacesApi]) {
         framework: angular
-        api Places: PlacesApi
       }
       storage primary { type: postgres }
       resource placesState { for: Places, kind: state, use: primary }
@@ -727,7 +721,7 @@ const NESTED_VO: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Places: api }
+        ui: WebApp { PlacesApi: api }
         port: 3004
       }
     }
@@ -744,7 +738,7 @@ const NESTED_ARRAY: Case = {
   mustEmit: [
     "tags: new FormControl<string[]>([], { nonNullable: true })",
     "rowsRouteStops(parent: AbstractControl | null)",
-    "@for (__row1 of rowsRoutesStops(__row)",
+    "@for (row2 of rowsRoutesStops(row)",
   ],
   source: `
     system AArrays {
@@ -753,7 +747,7 @@ const NESTED_ARRAY: Case = {
           valueObject Note { text: string  tags: string[] }
           valueObject Stop { label: string  tags: string[] }
           valueObject Route { name: string  tags: string[]  stops: Stop[] }
-          aggregate Venue has crud {
+          aggregate Venue is optimisticallyConcurrent, has crud {
             name: string
             note: Note
             operation plan(route: Route, routes: Route[]) { }
@@ -763,7 +757,6 @@ const NESTED_ARRAY: Case = {
       api PlacesApi has routes(of: Core)
       ui WebApp {
         framework: angular
-        api Places: PlacesApi
         page VenueNew {
           route: "/"
           body: CreateForm { of: Venue, testid: "venues-new" }
@@ -786,7 +779,7 @@ const NESTED_ARRAY: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Places: api }
+        ui: WebApp
         port: 3004
       }
     }
@@ -809,7 +802,7 @@ const I18N_TEXT: Case = {
           aggregate Order has crud { code: string  derived display: string = code }
           workflow PlaceOrder transactional {
             create(ref: string) {
-              send CreateOrderCommand { code: ref }
+              send CreateOrder { code: ref }
             }
           }
         }
@@ -817,7 +810,6 @@ const I18N_TEXT: Case = {
       api SalesApi has routes(of: S)
       ui WebApp {
         framework: angular
-        api Sales: SalesApi
         page Home {
           route: "/"
           state { count: int = 0 }
@@ -840,7 +832,7 @@ const I18N_TEXT: Case = {
         platform: web
         design: angularMaterial
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp
         port: 3004
       }
     }
@@ -864,11 +856,11 @@ const OPTIONAL_VO_ENUM_REF: Case = {
             vin: string
             usage: Usage
           }
-          aggregate Provider has crud {
+          aggregate Provider is optimisticallyConcurrent, has crud {
             name: string
             derived display: string = name
           }
-          aggregate Policy has crud {
+          aggregate Policy is optimisticallyConcurrent, has crud {
             holder: string
             provider: Provider id
             backup: Provider id?
@@ -881,7 +873,7 @@ const OPTIONAL_VO_ENUM_REF: Case = {
       storage primary { type: postgres }
       resource coverState { for: Cover, kind: state, use: primary }
       deployable api { platform: node, contexts: [Cover], dataSources: [coverState], serves: CoverApi, port: 3000 }
-      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { CoverApi: api }, port: 3004 }
     }
   `,
 };

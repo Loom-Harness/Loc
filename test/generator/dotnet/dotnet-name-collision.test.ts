@@ -175,7 +175,7 @@ describe("loom.dotnet-name-collision", () => {
       system Coll {
         subdomain Core {
           context Tracking has handlers {
-            aggregate Issue {
+            aggregate Issue is optimisticallyConcurrent {
               title: string
               contains comments: Comment[]
               operation comment(author: string, body: string) {

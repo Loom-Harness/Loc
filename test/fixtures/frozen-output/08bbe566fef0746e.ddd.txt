@@ -1,13 +1,13 @@
 
 system Library {
   subdomain Core {
-    context Projects {
-      aggregate Project has crud {
+    context Projects has handlers {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
 
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
         project: Project id

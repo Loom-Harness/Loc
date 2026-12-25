@@ -6,16 +6,16 @@ system LeakReadGate {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         code: string
         operation touch(to: string) { code := to }
       }
       policy { read Order requires currentUser.role == hr }
       workflow Touching {
         create(order: Order id, to: string) {
-          send TouchOrderCommand { id: order, to: to }
+          send TouchOrder { id: order, to: to }
         }
       }
     }

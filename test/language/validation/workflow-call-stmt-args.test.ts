@@ -18,11 +18,11 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: decimal  currency: string  function scaled(f: int): decimal = amount * f }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         operation bump(n: int) { qty := qty + n }
       }
-      workflow W { create(label: string) { ${body} } }
+      workflow W { create(label: string, order: Order id) { ${body} } }
     }
   }
   storage primary { type: postgres }
@@ -43,7 +43,7 @@ system Demo {
         operation bump(n: int) { qty := qty + n }
       }
       ${finds}
-      workflow W { create(label: string) { ${body} } }
+      workflow W { create(label: string, order: Order id) { ${body} } }
     }
   }
   storage primary { type: postgres }
@@ -87,15 +87,15 @@ describe("workflow-body operation-call statement args (M-T6.18 gap #3 follow-on)
   });
 
   it("flags a wrong-typed operation-call arg on a repository (getById) loaded receiver", async () => {
-    expect(await codes('let o = Order.get("id")  o.bump("x")')).toContain(TYPE);
+    expect(await codes('let o = Order.get(order)  o.bump("x")')).toContain(TYPE);
   });
 
   it("flags a wrong-arity operation-call on a findById-loaded receiver", async () => {
-    expect(await codes('let o = Order.find("id")  o.bump()')).toContain(COUNT);
+    expect(await codes("let o = Order.find(order)  o.bump()")).toContain(COUNT);
   });
 
   it("is CLEAN for a correctly-typed operation-call on a repository-loaded receiver", async () => {
-    const c = await codes('let o = Order.get("id")  o.bump(3)');
+    const c = await codes("let o = Order.get(order)  o.bump(3)");
     expect(c).not.toContain(TYPE);
     expect(c).not.toContain(COUNT);
   });

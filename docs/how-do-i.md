@@ -13,7 +13,7 @@ toolchain does today.
 | Refuse an action in the wrong state | A `when` gate on the operation; a `precondition` for a check that reads the arguments | [`language.md`](language.md) |
 | Forbid two rows with the same key | `unique (a, b)` on the aggregate | [`language.md`](language.md) |
 | Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional(serializable)` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
-| Stop two people overwriting each other | `versioned`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
+| Stop two people overwriting each other | `is optimisticallyConcurrent`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
 | Change two aggregates together or not at all | A `transactional` workflow | [`workflow.md`](workflow.md) |
 | Return an expected failure without an exception | An `error` record and a result of `T or E` | [`payloads.md`](payloads.md) |
 
@@ -46,8 +46,8 @@ toolchain does today.
 | Share one row with a person of its organisation, or with a partner organisation | `has sharing`, `has sharing(partners: P)` | [`auth.md`](auth.md), [`tenancy.md`](tenancy.md) |
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
 | Keep each customer's data apart | `tenancy using …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
-| Model organisations and switch between them | The flat tenant registry and `organizationContext` | [`tenancy.md`](tenancy.md) |
-| Record who changed what | `auditable` | [`audit.md`](audit.md) |
+| Model organisations and switch between them | The flat tenant registry and `currentTenant` | [`tenancy.md`](tenancy.md) |
+| Record who changed what | `attributed` | [`audit.md`](audit.md) |
 | Delete without losing the row | `softDeletable` | [`capabilities.md`](capabilities.md) |
 
 ## The outside world
@@ -88,9 +88,9 @@ What Loom leaves to other systems is on [`boundaries.md`](boundaries.md).
 
 | I need to… | Use | Read |
 | --- | --- | --- |
-| Let an anonymous visitor see part of an org's data (a shop page, free slots, a status page) | Publish it into an org-less context: a listener on the org's `ProductPublished` event writes or removes the `PublicProduct` row, and the route that serves it is `requires true` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
-| Take an anonymous request into an org (a booking request) | An org-less `BookingRequest` row; a listener takes it in with `with organizationContext.org = r.business { send CreateBooking { … } }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
-| Run a job for every org | A timer listener that reads the registry as the system principal and enters each org with `with organizationContext.org = o.id { … }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Let an anonymous visitor see part of a tenant's data (a shop page, free slots, a status page) | Publish it into a tenant-less context: a listener on the tenant's `ProductPublished` event writes or removes the `PublicProduct` row, and the route that serves it is `requires true` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Take an anonymous request into a tenant (a booking request) | A tenant-less `BookingRequest` row; a listener takes it in with `with currentTenant = r.business { send CreateBooking { … } }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Run a job for every tenant | A timer listener that reads the registry as the system principal and enters each tenant with `with currentTenant = o.id { … }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
 
 ```text
 context Storefront {                      // no multitenancy: anyone may read it

@@ -15,14 +15,15 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const model = (apps: string): string => `
 system Gw {
-  subdomain Catalog { context Catalog {
+  subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog]) { }
   ui Ops has scaffold(subdomains: [Catalog]) { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
+  api CatalogApi has routes(of: Catalog)
+  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
   deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
   deployable ops { platform: web design: mantine targets: admin ui: Ops port: 3002 }
   deployable site {
@@ -126,13 +127,11 @@ describe("gateway apps — `Apps {}` in a React frame", () => {
     frame: Frame { banner: { start: Apps {} } }
   }`,
       )
-      .replace("context Catalog {", "context Catalog has handlers {")
-      .replace("  storage primary", "  api CatalogApi has routes(of: Catalog)\n  storage primary")
-      .replace("port: 3000  serves: none", "port: 3000  serves: CatalogApi")
       .replace(
         "deployable back { platform: web design: mantine",
         "deployable back { platform: web design: shadcn",
-      );
+      )
+      .replace("ui: Back port", "ui: Back { CatalogApi: admin } port");
     const files = await generateSystemFiles(src);
     const app = files.get("back/src/App.tsx") ?? "";
     expect(app).toContain('import { Apps } from "./lib/apps";');

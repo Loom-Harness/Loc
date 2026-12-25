@@ -76,7 +76,7 @@ const HOSTILE_INPUTS: Record<string, string> = {
   "just the keyword": "system",
   "unknown quoted platform": `
     system S {
-      subdomain M { context C { aggregate A { x: int } } }
+      subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
       deployable api { platform: "totally-bogus-platform", contexts: [C], port: 3000 }
     }
   `,
@@ -96,8 +96,8 @@ const HOSTILE_INPUTS: Record<string, string> = {
   "bogus design pack": `
     system S {
       subdomain M {
-        context C {
-          aggregate A { name: string  derived display: string = name }
+        context C has handlers {
+          aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
         }
       }
       ui W has scaffold(subdomains: [M]) { }
@@ -144,7 +144,7 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
       system S {
         theme { primary: "not-a-hex-color" }
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate A {
               code: string
               invariant code.matches("\\"leading-quote")

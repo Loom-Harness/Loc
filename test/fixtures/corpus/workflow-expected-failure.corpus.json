@@ -3,22 +3,23 @@
   "title": "a workflow `create` / handler answering `T or E`, rolled back whole on the error",
   "doc": "workflow",
   "backends": "ALL",
-  "apiCaller": {
-    "unattributed": [
-      "api.hold.run (no such aggregate)",
-      "api.pay.run (no such aggregate)"
-    ]
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 2,
-      "why": "`let r = send …`: the typing pass has no rule for a send expression",
-      "issue": "#6742"
-    },
-    "nobody-knows": {
-      "n": 2,
-      "why": "the reference to the name bound by `let r = send …`, which the pass leaves unknown",
-      "issue": "#6742"
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
     }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/wallets/{id}/history": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "history GET /api/wallets/{id}/history": "trailGate"
   }
 }

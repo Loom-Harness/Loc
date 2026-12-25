@@ -19,7 +19,7 @@ const SRC = `system Shop {
   subdomain Sales {
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         lineCount: int
@@ -47,9 +47,9 @@ const SRC = `system Shop {
 async function routesFile(src: string): Promise<string> {
   const files = await generateSystemFiles(src);
   for (const [path, content] of files) {
-    if (path.endsWith("http/query_projections_routes.py")) return content;
+    if (path.endsWith("http/query_projection_routes.py")) return content;
   }
-  throw new Error("no generated http/query_projections_routes.py");
+  throw new Error("no generated http/query_projection_routes.py");
 }
 
 describe("python grouped aggregation (group by)", () => {
@@ -69,7 +69,7 @@ const GATED = `system S {
   user { id: string role: string }
   subdomain D { context C has handlers {
     enum OrderStatus { Draft Confirmed }
-    aggregate Order { status: OrderStatus  total: money }
+    aggregate Order is optimisticallyConcurrent { status: OrderStatus  total: money }
     projection AdminSalesByStatus requires currentUser.role == admin {
       status: OrderStatus
       orders: int

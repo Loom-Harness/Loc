@@ -7,8 +7,8 @@
 system SG {
   subdomain D {
     context Shop has handlers, getHandler(of: ByCode), getHandler(of: Item, key: "sku") {
-      aggregate Order has crud { code: string }
-      aggregate Item has crud {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+      aggregate Item is optimisticallyConcurrent, has crud {
         sku: string
         unique (sku)
       }
@@ -27,27 +27,27 @@ system SG {
   }
 
   test e2e "a single-row read answers the row, then 404 once it is gone" against d {
-    let o = api.orders.create({ code: "C1" })
-    let read = api.shop.getOrderByCode({ code: "C1" })
+    let o = A.createOrder(code: "C1")
+    let read = A.getOrderByCode(code: "C1")
     expect(read.code).toBe("C1")
-    expect(api.shop.getOrderByCode({ code: "NOPE" })).toThrow(404)
-    api.orders.update(o, { code: "C2" })
-    expect(api.orders.getById(o).code).toBe("C2")
-    expect(api.shop.getOrderByCode({ code: "C2" }).code).toBe("C2")
-    expect(api.shop.getOrderByCode({ code: "C1" })).toThrow(404)
-    expect(api.orders.all().items.length).toBe(1)
-    api.orders.destroy(o)
-    expect(api.shop.getOrderByCode({ code: "C2" })).toThrow(404)
-    let i = api.items.create({ sku: "S1" })
-    expect(api.shop.getItemBySku({ sku: "S1" }).sku).toBe("S1")
-    expect(api.shop.getItemBySku({ sku: "NOPE" })).toThrow(404)
-    api.items.update(i, { sku: "S2" })
-    expect(api.items.getById(i).sku).toBe("S2")
-    expect(api.shop.getItemBySku({ sku: "S2" }).sku).toBe("S2")
-    expect(api.shop.getItemBySku({ sku: "S1" })).toThrow(404)
-    expect(api.items.all().items.length).toBe(1)
-    api.items.destroy(i)
-    expect(api.shop.getItemBySku({ sku: "S2" })).toThrow(404)
+    expect(A.getOrderByCode(code: "NOPE")).toThrow(404)
+    A.updateOrder(id: o.id, code: "C2")
+    expect(A.getOrderById(id: o.id).code).toBe("C2")
+    expect(A.getOrderByCode(code: "C2").code).toBe("C2")
+    expect(A.getOrderByCode(code: "C1")).toThrow(404)
+    expect(A.listOrders().items.length).toBe(1)
+    A.destroyOrder(id: o.id)
+    expect(A.getOrderByCode(code: "C2")).toThrow(404)
+    let i = A.createItem(sku: "S1")
+    expect(A.getItemBySku(sku: "S1").sku).toBe("S1")
+    expect(A.getItemBySku(sku: "NOPE")).toThrow(404)
+    A.updateItem(id: i.id, sku: "S2")
+    expect(A.getItemById(id: i.id).sku).toBe("S2")
+    expect(A.getItemBySku(sku: "S2").sku).toBe("S2")
+    expect(A.getItemBySku(sku: "S1")).toThrow(404)
+    expect(A.listItems().items.length).toBe(1)
+    A.destroyItem(id: i.id)
+    expect(A.getItemBySku(sku: "S2")).toThrow(404)
   }
 }
 

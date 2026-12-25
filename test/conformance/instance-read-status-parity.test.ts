@@ -91,13 +91,13 @@ const DECLARED: Record<Platform, (files: Map<string, string>) => number[]> = {
     const src = pick(files, /\/ops-api\/routes\.ts$/);
     const at = src.indexOf('path: "/workflows/tracker/instances/{id}"');
     expect(at, "hono instance-by-id route").toBeGreaterThan(-1);
-    const block = src.slice(at, src.indexOf("app.openapi(", at + 1));
+    const block = src.slice(at, src.indexOf("serve(app,", at + 1));
     return [...block.matchAll(/^\s+(\d{3}): \{ description:/gm)]
       .map((m) => Number(m[1]))
       .filter((s) => s !== 200);
   },
   python: (files) => {
-    const src = pick(files, /\/host\/workflows_routes\.py$/);
+    const src = pick(files, /\/host\/workflow_routes\.py$/);
     const line = src.split("\n").find((l) => l.includes('@router.get("/tracker/instances/{id}"'));
     expect(line, "python instance-by-id route").toBeDefined();
     return [...(line ?? "").matchAll(/(\d{3}): \{"model": ProblemDetails/g)].map((m) =>

@@ -1,0 +1,287 @@
+{
+  "case": "eventlog-start-values",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/tallies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/tallies/{id}",
+      "status": 200,
+      "body": {
+        "entries": 0,
+        "id": "<volatile:key>",
+        "lastSeenBy": null,
+        "late": 0,
+        "note": null,
+        "open": true,
+        "settled": false,
+        "state": "new",
+        "title": "June",
+        "total": "0.0000",
+        "weight": 0
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/tallies",
+      "status": 200,
+      "body": [
+        {
+          "entries": 0,
+          "id": "<volatile:key>",
+          "lastSeenBy": null,
+          "late": 0,
+          "note": null,
+          "open": true,
+          "settled": false,
+          "state": "new",
+          "title": "June",
+          "total": "0.0000",
+          "weight": 0
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/tallies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/tallies/{id}/add",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/tallies/{id}/add",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/tallies/{id}/take",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/tallies/{id}",
+      "status": 200,
+      "body": {
+        "entries": 3,
+        "id": "<volatile:key>",
+        "lastSeenBy": null,
+        "late": 1,
+        "note": null,
+        "open": true,
+        "settled": false,
+        "state": "new",
+        "title": "July",
+        "total": "5.2500",
+        "weight": 0
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/tallies/{id}/inspect",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/tallies/{id}",
+      "status": 200,
+      "body": {
+        "entries": 3,
+        "id": "<volatile:key>",
+        "lastSeenBy": "Ada",
+        "late": 1,
+        "note": null,
+        "open": true,
+        "settled": false,
+        "state": "new",
+        "title": "July",
+        "total": "5.2500",
+        "weight": 0
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/tallies/{id}/shut",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/tallies/{id}",
+      "status": 200,
+      "body": {
+        "entries": 3,
+        "id": "<volatile:key>",
+        "lastSeenBy": "Ada",
+        "late": 1,
+        "note": null,
+        "open": false,
+        "settled": false,
+        "state": "closed",
+        "title": "July",
+        "total": "5.2500",
+        "weight": 0
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/tallies/{id}/add",
+      "status": 409,
+      "body": {
+        "code": "problem.state-gate",
+        "detail": "operation 'add' is not allowed in the current state of Tally.",
+        "instance": "/api/tallies/{id}/add",
+        "params": {
+          "type": "Counting.Tally"
+        },
+        "status": 409,
+        "title": "Disallowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "PATCH",
+      "path": "/api/tallies",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/tallies",
+        "instance": "/api/tallies",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/tallies",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/tallies",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/tallies/{id}/shut",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Tally {id} not found",
+        "instance": "/api/tallies/{id}/shut",
+        "params": {
+          "type": "Counting.Tally"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/tallies/{id}/shut",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Tally {id} not found",
+        "instance": "/api/tallies/{id}/shut",
+        "params": {
+          "type": "Counting.Tally"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/tallies/{id}/shut",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Tally {id} not found",
+        "instance": "/api/tallies/{id}/shut",
+        "params": {
+          "type": "Counting.Tally"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/tallies/{id}/take",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "amount is required",
+            "pointer": "/amount"
+          }
+        ],
+        "instance": "/api/tallies/{id}/take",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

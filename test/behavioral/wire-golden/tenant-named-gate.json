@@ -9,7 +9,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -23,7 +23,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -37,7 +37,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}/history",
         "status": 403,
         "title": "Forbidden",
@@ -51,7 +51,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs",
         "status": 403,
         "title": "Forbidden",
@@ -65,7 +65,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -79,7 +79,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -93,7 +93,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -107,7 +107,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}/update",
         "status": 403,
         "title": "Forbidden",
@@ -121,7 +121,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -135,7 +135,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs/{id}/update",
         "status": 403,
         "title": "Forbidden",
@@ -149,7 +149,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs",
         "status": 403,
         "title": "Forbidden",
@@ -163,7 +163,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/orgs/{id}",
         "status": 403,
         "title": "Forbidden",
@@ -241,60 +241,6 @@
     {
       "seq": 18,
       "method": "GET",
-      "path": "/api/notes/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": "<uuid>",
-            "permissions": null,
-            "role": "support"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "checked",
-              "before": null,
-              "field": "text"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "update",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": "<uuid>",
-            "permissions": null,
-            "role": "support"
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "checked twice",
-              "before": "checked",
-              "field": "text"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 19,
-      "method": "GET",
       "path": "/api/notes",
       "status": 200,
       "body": {
@@ -317,7 +263,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 19,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -330,7 +276,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 20,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -347,14 +293,14 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 21,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 22,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -373,7 +319,83 @@
       }
     },
     {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 24,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/notes/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "<uuid>",
+              "permissions": null,
+              "role": "support"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "checked",
+                "before": null,
+                "field": "text"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": "<uuid>",
+              "permissions": null,
+              "role": "support"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "checked twice",
+                "before": "checked",
+                "field": "text"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -387,7 +409,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -401,13 +423,13 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
       "method": "POST",
       "path": "/api/notes",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -415,7 +437,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 29,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -426,13 +448,13 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 30,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the requested tenant context is outside the caller's tenant scope",
         "instance": "/api/notes/{id}/update",
         "status": 403,
         "title": "Forbidden",

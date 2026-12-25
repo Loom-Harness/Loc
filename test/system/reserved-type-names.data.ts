@@ -18,13 +18,41 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",
+    "ProblemParams",
     "RequestContext",
+    // The kit's reply writer (`platform/reply.ts`) binds no model name.
+    "AnswerContext",
+    "Wire",
+    // The outbox's store (`platform/outbox.store.ts`) binds no model name.
+    "OutboxFailure",
+    "OutboxIsolation",
+    "OutboxMessage",
+    "OutboxRelay",
+    "OutboxRow",
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",
+    // The recorded reads (`platform/recording-reads.ts`, `<context>/read-recorder.ts`)
+    // bind no model name; a module that uses one beside a domain type of the
+    // same name imports it under an alias.
+    "HeldRows",
+    "ReadRecorder",
+    "Wire",
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    "CALLS_OTHER_SYSTEMS",
+    // The watch over the database pool (`platform/obs/database.ts`) binds no model
+    // name; the error handlers import only its function.
+    "DatabaseUnavailable",
+    // The session cookie (`platform/auth/session-cookie.ts`) binds no model name.
+    "CookieOptions",
+    // The identity provider calls (`platform/auth/provider.ts`) bind no model
+    // name; the error is imported under an alias beside a domain type of its name.
+    "ProviderUnavailable",
+    "RequestInit",
+    // Sign-out reads it off `globalThis`, so a model type cannot shadow it.
+    "AbortSignal",
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
@@ -34,6 +62,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // The `rateLimited` counter's refusal (`platform/rate-limit.store.ts`) binds
+    // no model name; the error ladder imports it under an alias beside a domain
+    // type of the same name.
+    "RateLimitedError",
     // MikroORM's enum, named by a transaction that pins a level; it is imported
     // under an alias beside a domain type of the same name.
     "IsolationLevel",
@@ -41,18 +73,38 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
+    // The opaque handle a kit file of the store takes (`platform/settled-writes.ts`)
+    // binds no model name.
+    "Db",
+    // The row marks (`platform/row.ts`) bind no model name; a gates module imports
+    // it under an alias beside a domain type of the same name.
+    "Caller",
+    // The unit of work and the callers (`platform/work.ts`,
+    // `platform/auth/callers.ts`, `platform/ambient-work.ts`) bind no model name.
+    "AnonymousScope",
+    "Anyone",
+    "CallerLookups",
+    "Db",
+    "Delivery",
+    "PrincipalScope",
+    "Raised",
+    "ReactionScope",
+    "SignedIn",
+    // `platform/audit-stamp.ts` imports it under an alias beside an aggregate of the name.
+    "StampedBy",
+    "StoreCaller",
+    "SystemScope",
+    "Work",
     // The route door (`platform/route.ts`) binds no model name.
     "RouteConfig",
     "RouteHandler",
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",
-    "AggregateNotFoundError",
     "Answer",
     "AnyPgColumn",
     "Array",
     "ArrayBuffer",
-    "ArrayBufferLike",
     "AsyncGenerator",
     "AsyncIterator",
     "AsyncLocalStorage",
@@ -102,7 +154,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
-    "DomainError",
+    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "ArrayType",
+    "DrizzleQueryError",
+    "PgTimestamp",
     "Element",
     "EntityManager",
     "Error",
@@ -119,13 +174,13 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Extract",
     "ForbiddenError",
     "Function",
+    "Gauge",
     "Generator",
     "Global",
     "HTTPException",
     "Headers",
     "Histogram",
     "History",
-    "HistoryWrite",
     // imported by the mock's http/auth.ts, which binds no model name.
     "Hono",
     "Image",
@@ -191,6 +246,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "RecordTypes",
     "Reflect",
     "RegExp",
+    "RegExpExecArray",
     "Registry",
     "RemoteCallError",
     "RepositoryPorts",
@@ -227,7 +283,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Uppercase",
     "User",
     "UserClaims",
-    "UuidString",
     "ValueObjectInvariantError",
     "ValueObjects",
     "WeakMap",
@@ -241,6 +296,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Access",
     "AccessType",
     "Admin",
+    "AfterCommitListener",
     "AfterEach",
     "AggregateNotFoundException",
     "AggregateRoot",
@@ -301,7 +357,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Cacheable",
     "Callback",
     "CascadeType",
-    "CatalogLog",
+    "StructuredLog",
     "Channel",
     "ChannelBindings",
     "ChannelCodec",
@@ -522,7 +578,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "LastModified",
     "LastModifiedBy",
     "LastModifiedDate",
-    "LifecycleCatalog",
+    "LifecycleLogger",
     "LinkedHashMap",
     "List",
     "ListObjectsV2Request",
@@ -572,8 +628,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MeterRegistry",
     "MethodArgumentNotValidException",
     "MethodArgumentTypeMismatchException",
-    "MigrationCatalogCallback",
-    "MigrationCatalogConfig",
+    "MigrationLoggingCallback",
+    "MigrationLoggingConfig",
     "MimeMessage",
     "Min",
     "ModelAttribute",
@@ -621,7 +677,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "OrderColumn",
     "OrderId",
     "Ordered",
-    "OrgRegistry",
+    "TenantAccess",
     "OtlpHttpSpanExporter",
     "OutboxDelivery",
     "OutboxRelayService",
@@ -689,7 +745,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "QueryTimeoutException",
     "RabbitChannelTransport",
     "RabbitmqResources",
-    "ReactorListener",
     "ReadListener",
     "RealtimeController",
     "RedisChannelTransport",
@@ -701,7 +756,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Repository",
     "RequestAttribute",
     "RequestBody",
-    "RequestCatalogFilter",
+    "RequestLoggingFilter",
     "RequestContext",
     "RequestHeader",
     "RequestMapping",
@@ -1039,6 +1094,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Audit",
     "Auth",
     "AuthController",
+    "Billing",
     "BodyParser",
     "BrokerUnavailable",
     "BrowserAuth",
@@ -1047,9 +1103,11 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ChannelBroker",
     "ChannelConsumer",
     "Channels",
+    "Chart",
     "Cldr",
     "Context",
     "Controller",
+    "DataTable",
     "DevBrowserAuth",
     "Dispatcher",
     "Endpoint",
@@ -1081,9 +1139,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "LocalePlug",
     "LocaleTest",
     "LogFormatter",
-    "LoomChart",
-    "LoomOutbox",
-    "LoomTable",
     "MUST",
     "MalformedIfMatchError",
     "Memory",
@@ -1095,6 +1150,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "OpenApi",
     "OpenApiSpex",
     "OpenapiController",
+    "Outbox",
     "OutboxRelay",
     "Paths",
     "PostCommit",

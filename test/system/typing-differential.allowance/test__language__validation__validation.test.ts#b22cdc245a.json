@@ -1,5 +1,0 @@
-{
-  "test/language/validation/validation.test.ts#b22cdc245a :: nobody-knows": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
-  "test/language/validation/validation.test.ts#b22cdc245a :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"},
-  "test/language/validation/validation.test.ts#b22cdc245a :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

@@ -46,8 +46,8 @@ system Faults {
       }
       workflow RunJob {
         create(label: string) {
-          let j: Job id = send CreateJobCommand { label: label }
-          send FinishJobCommand { id: j }
+          let j: Job id = send CreateJob { label: label }
+          send FinishJob { id: j }
         }
       }
     }
@@ -68,7 +68,7 @@ system Faults {
 /** The emitted catch-all arm per backend — status, reason phrase, and the
  *  sanitized detail, as each language spells the same three values. */
 const SANITIZED_ARM: Record<string, RegExp> = {
-  node: /problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: trace_id \}\)/,
+  node: /problem\(500, "Internal Server Error", "internal", "problem\.internal", \{ requestId: traceId \}\)/,
   dotnet: /Problem\(context, 500, "Internal Server Error", "internal"/,
   java: /problem\(500, "Internal Server Error", "internal"/,
   python: /problem\(\s*request,\s*500,\s*"Internal Server Error",\s*"internal",/,

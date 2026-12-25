@@ -8,13 +8,15 @@
 // back to the type-zero seed until the this-relative slice lands.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (body: string) => `
+const SYSTEM = (body: string) =>
+  bindUiApis(`
   system S {
     subdomain M {
-      context C {
-        aggregate Shipment {
+      context C has handlers {
+        aggregate Shipment is optimisticallyConcurrent {
           eta:    datetime
           status: string
           derived display: string = status
@@ -33,16 +35,17 @@ const SYSTEM = (body: string) => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api MApi has routes(of: M)
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 describe("OperationForm param-default seeding", () => {
   it("seeds constant/enum param defaults into the operation form", async () => {
     const files = await generateSystemFiles(SYSTEM(`OperationForm { of: Shipment, op: cancel }`));
-    const tsx = files.get("web/src/pages/shipment_ops.tsx")!;
+    const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
     expect(defaults).toMatch(/reason:\s*"customer request"/);
@@ -53,7 +56,7 @@ describe("OperationForm param-default seeding", () => {
     const files = await generateSystemFiles(
       SYSTEM(`OperationForm { of: Shipment, op: reschedule }`),
     );
-    const tsx = files.get("web/src/pages/shipment_ops.tsx")!;
+    const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
     // `to: datetime = this.eta` is not client-evaluable here → empty seed.

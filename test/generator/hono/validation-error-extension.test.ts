@@ -95,11 +95,14 @@ describe("Hono validation-error extension — emission", () => {
     // The hook returns 422 (RFC 7807 standard for input validation).
     expect(src).toMatch(/422/);
     expect(src).toMatch(/"Validation failed"/);
-    // Body wire format pinned: about:blank type, application/problem+json content.
-    expect(src).toMatch(/"about:blank"/);
-    expect(src).toMatch(/"application\/problem\+json"/);
+    // Body wire format pinned: about:blank type, application/problem+json
+    // content, both written by the kit door the hook answers through.
+    expect(src).toMatch(/answerProblem\(/);
+    const door = files.get(`${root}/platform/wire.ts`)!;
+    expect(door).toMatch(/"about:blank"/);
+    expect(door).toMatch(/"application\/problem\+json"/);
     // x-request-id correlation header.
-    expect(src).toMatch(/"x-request-id":\s*trace_id/);
+    expect(src).toMatch(/"x-request-id":\s*traceId/);
     // RFC 6901 segment escaping — `~` → `~0`, `/` → `~1`.
     expect(src).toMatch(/replace\(\/~\/g,\s*"~0"\)/);
     expect(src).toMatch(/replace\(\/\\\/\/g,\s*"~1"\)/);
@@ -109,7 +112,7 @@ describe("Hono validation-error extension — emission", () => {
     // stringified.  (The path element type is `PropertyKey` so the hook
     // typechecks under both zod 3 and zod 4 — zod 4's issue path includes
     // `symbol`.)
-    expect(src).toMatch(/typeof seg === "string"/);
+    expect(src).toMatch(/typeof segment === "string"/);
     // newApp() factory — the public surface used by all router files.
     expect(src).toMatch(/export function newApp\(\)/);
     expect(src).toMatch(/new OpenAPIHono\(\{\s*defaultHook\s*\}\)/);
@@ -118,7 +121,7 @@ describe("Hono validation-error extension — emission", () => {
     // doesn't declare it yet (parity-deferred), but the JSON body the
     // hook builds carries it.  The hook builds `errors` as a local
     // const via `(result.error?.issues ?? []).map(...)` and shorthand-
-    // splats it into the JSON.stringify body.
+    // splats it into the problem it answers.
     expect(src).toMatch(/const errors = \(result\.error\?\.issues \?\? \[\]\)\.map/);
     expect(src).toMatch(/const pointer = pointerOf\(issue\.path\)/);
     // An absent required field — or a `null` the type refuses (RS-47) — reads
@@ -126,9 +129,9 @@ describe("Hono validation-error extension — emission", () => {
     expect(src).toMatch(
       /if \(isMissing\(result\.data, issue\)\) \{\s*return \{ pointer, message: missingFieldMessage\(issue\.path\), code: "field\.missing" \};/,
     );
-    // The shorthand `errors` (= the local const) is included in the
-    // emitted JSON body — that's the field the frontend ACL reads.
-    expect(src).toMatch(/instance:\s*c\.req\.path,\s*code: "problem\.field-invalid",\s*errors,/);
+    // The shorthand `errors` (= the local const) goes into the problem the
+    // hook answers — that's the field the frontend ACL reads.
+    expect(src).toMatch(/code: "problem\.field-invalid",\s*errors,/);
   });
 
   it("router files import ProblemDetails + newApp from problem-details", async () => {

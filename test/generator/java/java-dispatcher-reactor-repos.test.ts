@@ -1,17 +1,17 @@
-// `<Ctx>Dispatcher` must declare + inject every repository the REACTOR bodies
+// `<Ctx>EventListener` must declare + inject every repository the REACTOR bodies
 // it renders actually call.
 //
 // It sized its injected repository set with `reposUsed(wf, ctx)`, which walks
 // `wf.statements` — the PRIMARY-CREATE FACADE.  A reactor-only workflow has an
 // empty facade, so a body that reads `Follows` and saves a `Note` compiled to:
 //
-//   var fs = followsRepository.runFindAllByFollowersOf(e.author());   // undeclared
-//   for (var f : fs) { var n = Note.create(...); notesRepository.save(n); }  // undeclared
+//   var fs = followRepository.runFindAllByFollowersOf(e.author());   // undeclared
+//   for (var f : fs) { var n = Note.create(...); noteRepository.save(n); }  // undeclared
 //
-//   CommunityDispatcher.java:40: error: cannot find symbol
-//     symbol: variable followsRepository   location: class CommunityDispatcher
-//   CommunityDispatcher.java:43: error: cannot find symbol
-//     symbol: variable notesRepository     location: class CommunityDispatcher
+//   CommunityEventListener.java:40: error: cannot find symbol
+//     symbol: variable followRepository   location: class CommunityEventListener
+//   CommunityEventListener.java:43: error: cannot find symbol
+//     symbol: variable noteRepository     location: class CommunityEventListener
 //
 // — verified against a real `gradle testClasses bootJar` (gradle:9-jdk25), which
 // now BUILDS SUCCESSFUL on the same model.
@@ -26,10 +26,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 const FANOUT = `system S { subdomain D { context Community has handlers {
-  aggregate Member { handle: string  derived display: string = handle }
-  aggregate Post { author: Member id  title: string  derived display: string = title }
-  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
+  aggregate Member is optimisticallyConcurrent { handle: string  derived display: string = handle }
+  aggregate Post is optimisticallyConcurrent { author: Member id  title: string  derived display: string = title }
+  aggregate Follow is optimisticallyConcurrent { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note is optimisticallyConcurrent { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished  retention: ephemeral }
@@ -59,7 +59,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
 
 async function dispatcher(src: string): Promise<string> {
   const files = await generateSystemFiles(withPlurals(src));
-  const hit = [...files.entries()].find(([k]) => k.endsWith("Dispatcher.java"));
+  const hit = [...files.entries()].find(([k]) => k.endsWith("EventListener.java"));
   expect(hit, "dispatcher not emitted").toBeDefined();
   return hit![1];
 }
@@ -96,10 +96,10 @@ describe("java dispatcher injects the repositories its reactor bodies use", () =
     const d = await dispatcher(
       FANOUT.replace(
         "on(e: PostPublished) by e.post {",
-        "create bootstrap(p: Post id) { let sp = Posts.get(p) }\n    create onPublish(e: PostPublished) by e.post {",
+        "create onPublish(e: PostPublished) by e.post {",
       ),
     );
-    expect(d).toContain("private final FollowRepository followsRepository;");
+    expect(d).toContain("private final FollowRepository followRepository;");
     const used = new Set(
       [...d.matchAll(/\b([a-z][A-Za-z0-9]*Repository)\.\w+\(/g)].map((m) => m[1] as string),
     );

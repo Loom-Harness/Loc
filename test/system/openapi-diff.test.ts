@@ -16,7 +16,7 @@ function base(): OpenApiDocument {
         get: {
           parameters: [
             { name: "page", in: "query", required: false, schema: { type: "integer" } },
-            { $ref: "#/components/parameters/OrgContext" },
+            { $ref: "#/components/parameters/TenantContext" },
           ],
           responses: {
             200: {
@@ -53,8 +53,8 @@ function base(): OpenApiDocument {
     },
     components: {
       parameters: {
-        OrgContext: {
-          name: "x-org-context",
+        TenantContext: {
+          name: "x-tenant-context",
           in: "header",
           required: false,
           schema: { type: "string" },
@@ -212,10 +212,10 @@ describe("diffOpenApi", () => {
 
   it("resolves a referenced parameter", () => {
     const next = changed((d) => {
-      (d.components.parameters.OrgContext as { required: boolean }).required = true;
+      (d.components.parameters.TenantContext as { required: boolean }).required = true;
     });
     expect(kinds(base(), next)).toEqual([
-      "BREAKING parameter-made-required GET /api/purchase-orders header:x-org-context",
+      "BREAKING parameter-made-required GET /api/purchase-orders header:x-tenant-context",
     ]);
   });
 

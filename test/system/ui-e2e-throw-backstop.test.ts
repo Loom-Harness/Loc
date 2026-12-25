@@ -28,8 +28,8 @@ const WHY =
 const src = (assertion: string): string => `
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order has crud {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         invariant customerId.length > 0
@@ -78,8 +78,8 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
       withPlurals(`
 system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order has crud {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         derived display: string = customerId
@@ -87,15 +87,16 @@ system Shop {
     }
   }
 
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: OrdersApi
 }
 
   test e2e "reading a missing order is 404" against api {
-    let o = api.orders.create({ customerId: "c1", status: "Draft" })
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    let o = OrdersApi.createOrder(customerId: "c1", status: "Draft")
+    OrdersApi.destroyOrder(id: o.id)
+    expect(OrdersApi.getOrderById(id: o.id)).toThrow(404)
   }
 }
 `),

@@ -294,7 +294,14 @@ type Defect =
   | "no-rotation"
   | "no-return-to"
   | "open-return-to"
-  | "prefix-origin";
+  | "prefix-origin"
+  | "one-login"
+  | "dead-end"
+  | "any-origin"
+  | "one-tab-wins"
+  | "keeps-cookies"
+  | "no-revoke"
+  | "local-sign-out";
 
 async function backend(
   o: FakeOidc,
@@ -312,6 +319,18 @@ async function backend(
     return r.ok ? r.json() : null;
   };
   let lastRefresh = "";
+  /** Each login's cookies carry its state, unless a second login may replace them. */
+  const login = (name: string, state: string) =>
+    defect === "one-login" ? name : `${name}.${state}`;
+  const renewing = new Map<string, ReturnType<typeof tokenCall>>();
+  const renew = (refresh: string) => {
+    const params = { grant_type: "refresh_token", refresh_token: refresh };
+    if (defect === "one-tab-wins") return tokenCall(params);
+    const running =
+      renewing.get(refresh) ?? tokenCall(params).finally(() => renewing.delete(refresh));
+    renewing.set(refresh, running);
+    return running;
+  };
   const server: Server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://b");
     const c = cookies(req.headers.cookie);
@@ -343,19 +362,29 @@ async function backend(
       res.writeHead(302, {
         location: a.toString(),
         "set-cookie": [
-          `oidc_state=${state}; Path=/`,
-          `oidc_verifier=${verifier}; Path=/`,
+          `${login("oidc_state", state)}=${state}; Path=/`,
+          `${login("oidc_verifier", state)}=${verifier}; Path=/`,
           ...(keep ? [`oidc_return_to=${encodeURIComponent(returnTo)}; Path=/`] : []),
         ],
       });
       return res.end();
     }
     if (url.pathname === "/api/auth/callback") {
-      if (defect !== "no-state-check" && url.searchParams.get("state") !== c.oidc_state) {
-        res.writeHead(400);
-        return res.end("bad state");
+      const state = url.searchParams.get("state") ?? "";
+      if (defect !== "no-state-check" && state !== c[login("oidc_state", state)]) {
+        if (defect === "dead-end") {
+          res.writeHead(400);
+          return res.end("bad state");
+        }
+        res.writeHead(302, { location: "/?signInFailed=1" });
+        return res.end();
       }
-      const verifier = defect === "ignore-verifier" ? "not-the-verifier" : c.oidc_verifier;
+      const verifier =
+        defect === "ignore-verifier"
+          ? "not-the-verifier"
+          : defect === "no-state-check"
+            ? c[Object.keys(c).find((n) => n.startsWith("oidc_verifier"))!]
+            : c[login("oidc_verifier", state)];
       const t = await tokenCall({
         grant_type: "authorization_code",
         code: url.searchParams.get("code") ?? "",
@@ -377,7 +406,11 @@ async function backend(
       return res.end();
     }
     if (url.pathname === "/api/auth/refresh") {
-      const t = await tokenCall({ grant_type: "refresh_token", refresh_token: c.refresh ?? "" });
+      if (req.headers.origin && defect !== "any-origin") {
+        res.writeHead(403);
+        return res.end();
+      }
+      const t = await renew(c.refresh ?? "");
       // The "no-rotation" defect keeps answering from the first refresh token's grant.
       if (!t && !(defect === "no-rotation" && c.refresh === lastRefresh)) {
         res.writeHead(401);
@@ -391,6 +424,21 @@ async function backend(
         ],
       });
       return res.end("{}");
+    }
+    if (url.pathname === "/api/auth/logout") {
+      if (defect !== "no-revoke")
+        await fetch(`${o.issuer}${KC}/revoke`, form({ token: c.refresh ?? "" }));
+      res.writeHead(302, {
+        location:
+          defect === "local-sign-out"
+            ? "/"
+            : `${o.issuer}${KC}/logout?id_token_hint=${c.session}&post_logout_redirect_uri=%2F`,
+        "set-cookie":
+          defect === "keeps-cookies"
+            ? []
+            : ["session=; Max-Age=0; Path=/", "refresh=; Max-Age=0; Path=/"],
+      });
+      return res.end();
     }
     if (url.pathname === "/api/auth/me") {
       const r = await fetch(`${o.issuer}${KC}/userinfo`, {
@@ -421,12 +469,13 @@ async function backend(
   return handle;
 }
 
-const run = async (defect: Defect) => {
+const run = async (defect: Defect, sessionDepth = false) => {
   const o = await issuer();
   const b = await backend(o, defect);
   const results = await probeCodeFlow({
     request: (p, init) => fetch(b.base + p, { ...init, redirect: "manual" }),
     oidc: o,
+    sessionDepth,
     checkMe: (me) =>
       (me as { role?: string }).role === "agent"
         ? null
@@ -454,6 +503,23 @@ describe("probeCodeFlow", () => {
         ]),
       ),
     });
+  });
+
+  it("session depth: passes on a correct handshake, and each defect fails its own step", async () => {
+    const steps = {
+      "one-login": "two sign-ins at once both finish",
+      "dead-end": "a sign-in that fails goes back to the app",
+      "any-origin": "another origin's page cannot renew the session",
+      "one-tab-wins": "two tabs renewing at once both stay signed in",
+      "keeps-cookies": "sign-out clears both cookies",
+      "no-revoke": "sign-out revokes the refresh token",
+      "local-sign-out": "sign-out ends the provider's session and names whose",
+    } as const;
+    const good = await run("none", true);
+    for (const [defect, step] of Object.entries(steps)) {
+      expect(good[step], step).toBe("pass");
+      expect((await run(defect as Defect, true))[step], defect).toBe("fail");
+    }
   });
 
   it("fails the return step when the callback ignores returnTo", async () => {

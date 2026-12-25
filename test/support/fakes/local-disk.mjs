@@ -10,7 +10,8 @@
 // each character outside `[A-Za-z0-9._-]` replaced by `_`, so the stored key
 // reads the same on every backend.  Beside it each keeps a metadata file whose
 // name and format are its own (`<key>.meta.json` or `<key>.meta`); those are
-// not objects and are left out.
+// not objects and are left out.  A key the backend minted for an upload is
+// random, and its spelling is the backend's own, so it reads as `{minted}`.
 
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,6 +20,9 @@ import { resourceHostEnvVar } from "./resource-env.mjs";
 
 /** A backend's per-object metadata file, not an object. */
 const METADATA = /\.meta(\.json)?$/;
+
+/** A key minted for `POST /files`: a uuid, on node behind its two owner digests. */
+const MINTED = /^(?:[0-9a-f]{32}[~_]){0,2}[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function filesUnder(root) {
   const out = [];
@@ -59,8 +63,11 @@ export async function start(opts = {}) {
     root,
     async observe() {
       return resources
-        .flatMap((r) => filesUnder(r.dir).map((f) => ({ resource: r.name, ...f })))
-        .sort((a, b) => (a.resource + "\0" + a.key < b.resource + "\0" + b.key ? -1 : 1));
+        .flatMap((r) => filesUnder(r.dir).map((f) => ({ resource: r.name, key: MINTED.test(f.key) ? "{minted}" : f.key, size: f.size })))
+        .sort((a, b) => {
+          const [x, y] = [a.resource + "\0" + a.key, b.resource + "\0" + b.key];
+          return x === y ? a.size - b.size : x < y ? -1 : 1;
+        });
     },
     async reset() {
       for (const r of resources) rmSync(r.dir, { recursive: true, force: true });

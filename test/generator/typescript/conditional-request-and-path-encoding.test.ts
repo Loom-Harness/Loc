@@ -29,7 +29,7 @@ const SRC = (caps: string) => `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud${caps} { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud${caps} { code: string  status: string }
     }
   }
   api OrdersApi has routes(of: Core)
@@ -48,7 +48,7 @@ system Acme {
     platform: web
     design: mantine
     targets: api
-    ui: Console
+    ui: Console { OrdersApi: api }
     port: 5173
   }
 }
@@ -93,14 +93,16 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
-    const files = await emit(SRC(" is versioned"));
+    const files = await emit(SRC(" is optimisticallyConcurrent"));
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
-    expect(routes).toContain('httpCtx.header("etag", versionETag(__cc.rowVersion!));');
+    expect(routes).toContain('c.header("etag", versionETag(concurrency.rowVersion!));');
     // ...and the write parses the header it gets back through the shared
     // helper, NOT `Number(...)` on a quoted string.
-    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(dispatch).toContain(
+      "const expectedVersion = parseIfMatch(concurrency.ifMatch, order.rowVersion);",
+    );
     expect(routes + dispatch).not.toContain("Number(ifMatch)");
     // Both helpers are imported (the import list is patched by usage).
     expect(dispatch).toMatch(
@@ -111,8 +113,30 @@ describe("conditional requests — ETag out, If-Match in", () => {
     );
   });
 
+  // Wiring `ddd conform` alone observes, and no CI gate runs it: a by-id query
+  // handler answering `T or Error` runs its own transaction, and its success
+  // answer still publishes the tag.
+  it("a routed by-id handler answering a union publishes the tag after the error answer", async () => {
+    const files = await emit(
+      SRC(" is optimisticallyConcurrent")
+        .replace(
+          "      aggregate Order",
+          "      error Gone { why: string }\n      queryHandler Either(id: Order id): Order or Gone { let o = Order.get(id) return o }\n      aggregate Order",
+        )
+        .replace(
+          "routes(of: Core)",
+          'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" -> Orders.Either\n  }',
+        ),
+    );
+    const routes = fileEndingWith(files, "-api/routes.ts");
+    const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
+    const body = route.slice(0, route.indexOf("serve(app,"));
+    expect(body).toContain("concurrency.rowVersion = o.rowVersion;");
+    expect(body.indexOf('c.header("etag"')).toBeGreaterThan(body.indexOf("410,"));
+  });
+
   it("parseIfMatch accepts the RFC forms and rejects the rest with a 400", async () => {
-    const files = await emit(SRC(" is versioned"));
+    const files = await emit(SRC(" is optimisticallyConcurrent"));
     const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).toContain("export function versionETag(version: number): string {");
     expect(problem).toContain('return `"${version}"`;');
@@ -190,16 +214,18 @@ describe("path parameters are percent-encoded in the generated client", () => {
     // `tsc --noEmit` on every generated frontend (the string tests and the
     // byte-for-byte baseline are both blind to that; `generated-react-build`
     // is what caught it).
-    expect(client).toContain("export const seg = (value: string | number | undefined): string =>");
+    expect(client).toContain(
+      "export const pathSegment = (value: string | number | undefined): string =>",
+    );
     expect(client).toContain("encodeURIComponent(String(value));");
 
     const mod = fileEndingWith(files, "src/api/order.ts");
     // `ifMatch` joins the import when the aggregate has a guarded write
     // (F-023 — `versioned` is applied by default, so this fixture has one).
-    expect(mod).toContain('import { api, ifMatch, seg } from "./client";');
+    expect(mod).toContain('import { api, ifMatch, pathSegment } from "./client";');
     // The by-id read, the destroy and every operation POST.
-    expect(mod).toContain("await api.get(`/orders/${seg(id)}`)");
-    expect(mod).toContain("await api.delete(`/orders/${seg(id)}`)");
+    expect(mod).toContain("await api.get(`/orders/${pathSegment(id)}`)");
+    expect(mod).toContain("await api.delete(`/orders/${pathSegment(id)}`)");
     // No raw interpolation of an id into a path survives anywhere in the module.
     expect(mod).not.toMatch(/`\/orders\/\$\{id\}/);
   });

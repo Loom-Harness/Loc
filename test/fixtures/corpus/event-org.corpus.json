@@ -1,9 +1,9 @@
 {
-  "title": "An event's org: a tenant event raised on shared (`crossTenant`) data folds under the raiser's org; tenant data stays in its org, shared data is read by every org",
+  "title": "An event's tenant: a tenant event raised on shared (`crossTenant`) data folds under the raiser's tenant; tenant data stays in its tenant, shared data is read by every tenant",
   "doc": "tenancy",
   "backends": "ALL",
   "apiCaller": {
-    "//": "The fixture's subject is the org a tenant event carries into its fold; the registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is the tenant a tenant event carries into its fold; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
       "route:POST /api/orgs": "tenantRegistryRow",
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
@@ -13,7 +13,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (each org reads its own fold row and invoices, both read the shared plan).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each tenant reads its own fold row and invoices, both read the shared plan).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

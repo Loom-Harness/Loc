@@ -1,8 +1,8 @@
 
 system Fm {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     enum St { Draft, Done }
-    aggregate Task {
+    aggregate Task is optimisticallyConcurrent {
       title: string
       status: St
       function isOpen(): bool = status == Draft
@@ -13,7 +13,8 @@ system Fm {
   ui App has scaffold(subdomains: [S]) { }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: SApi }
   deployable web { platform: flutter targets: api ui: App port: 3001 }
 }
 

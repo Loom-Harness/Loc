@@ -4,7 +4,7 @@ system Dm {
     context Orders has handlers {
       valueObject Cost { amount: int  currency: string }
       enum Kind { A, B }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         note: string = ""
         total: Cost

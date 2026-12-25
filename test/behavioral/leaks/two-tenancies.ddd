@@ -1,0 +1,123 @@
+// Two tenancies in one system (docs/tenancy.md → "Several tenancies").  Each
+// deployable is swept as an app of its own tenancy: its clinics, or its labs,
+// see none of each other's rows, whatever the other claim of the token says.
+//
+//   - `clinics` has a membership; `labs` has none, and takes a role from nobody.
+//   - `Geo` belongs to no tenancy: every signed-in caller reads its countries.
+system LeakTwoTenancies {
+  user {
+    id: string
+    email: string
+    emailVerified: bool
+    permissions: string[]
+    clinicId: string
+    labId: string
+  }
+  roles { owner grants [membersManage] }
+
+  subdomain Clinics {
+    permissions { membersManage  clinicsFound }
+    sensitivity { pii }
+    tenancy using Clinic {
+      membership using Doctor(manage: membersManage, founderRole: owner)
+    }
+    context ClinicDirectory has handlers {
+      aggregate Clinic has crud { name: string }
+      policy { write Clinic requires currentUser.permissions.contains(permissions.clinicsFound) }
+    }
+    context ClinicPeople has handlers, multitenancy(Clinic) {
+      aggregate Doctor { }
+    }
+    context Visits has handlers, multitenancy(Clinic) {
+      aggregate Visit has crud {
+        patient: string
+        country: string
+        operation finish() { emit VisitFinished { visit: this.id, patient: this.patient } }
+      }
+      event VisitFinished { visit: Visit id  patient: string }
+      projection FinishedVisits keyed by visit {
+        visit: Visit id
+        patient: string
+        on(e: VisitFinished) { patient := e.patient }
+      }
+    }
+  }
+
+  subdomain Labs {
+    permissions { labsFound }
+    tenancy using Lab
+    context LabDirectory has handlers {
+      aggregate Lab has crud { name: string }
+      policy { write Lab requires currentUser.permissions.contains(permissions.labsFound) }
+    }
+    context Samples has handlers, multitenancy(Lab) {
+      aggregate Sample has crud {
+        code: string
+        country: string
+        operation release(note: string) { emit SampleReleased { sample: this.id, note: note } }
+      }
+      event SampleReleased { sample: Sample id  note: string }
+      projection Releases keyed by sample {
+        sample: Sample id
+        note: string
+        on(e: SampleReleased) { note := e.note }
+      }
+    }
+  }
+
+  subdomain Reference {
+    permissions { countriesWrite }
+    context Geo has handlers {
+      aggregate Country has crud { code: string }
+      policy { write Country requires currentUser.permissions.contains(permissions.countriesWrite) }
+    }
+  }
+
+  api ClinicApi has routes(of: Clinics)
+  api LabApi has routes(of: Labs)
+  api GeoApi has routes(of: Reference)
+  storage pg { type: postgres }
+  resource clinicDirectoryState { for: ClinicDirectory, kind: state, use: pg }
+  resource clinicPeopleState { for: ClinicPeople, kind: state, use: pg }
+  resource visitsState { for: Visits, kind: state, use: pg }
+  resource labDirectoryState { for: LabDirectory, kind: state, use: pg }
+  resource samplesState { for: Samples, kind: state, use: pg }
+  resource geoState { for: Geo, kind: state, use: pg }
+  deployable clinics {
+    platform: node
+    contexts: [ClinicDirectory, ClinicPeople, Visits]
+    dataSources: [clinicDirectoryState, clinicPeopleState, visitsState]
+    serves: ClinicApi
+    port: 4000
+    auth: required
+    tenant: user.clinicId
+  }
+  deployable labs {
+    platform: node
+    contexts: [LabDirectory, Samples]
+    dataSources: [labDirectoryState, samplesState]
+    serves: LabApi
+    port: 4001
+    auth: required
+    tenant: user.labId
+  }
+  deployable reference {
+    platform: node
+    contexts: [Geo]
+    dataSources: [geoState]
+    serves: GeoApi
+    port: 4002
+    auth: required
+  }
+}
+
+language Domain {
+  term Clinic { plural: Clinics }
+  term Doctor { plural: Doctors }
+  term Visit { plural: Visits }
+  term FinishedVisits { plural: FinishedVisitses }
+  term Lab { plural: Labs }
+  term Sample { plural: Samples }
+  term Releases { plural: Releaseses }
+  term Country { plural: Countries }
+}

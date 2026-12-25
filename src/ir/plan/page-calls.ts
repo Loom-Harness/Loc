@@ -10,7 +10,8 @@
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
-import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { createRequestFields } from "./create-request.js";
@@ -71,7 +72,7 @@ function scanPageCalls(
     const formOperands = new Set<ExprIR>();
     const linkOperands = new Set<ExprIR>();
     // `OrgSwitch`'s operands name routes the switcher reads itself, with its
-    // own arguments; `org-switch-checks.ts` judges them.
+    // own arguments; `tenant-switch-checks.ts` judges them.
     const switchOperands = new Set<ExprIR>();
     const markOperands = (e: ExprIR): void => {
       if (e.kind !== "call") return;
@@ -87,9 +88,19 @@ function scanPageCalls(
         }
         return;
       }
-      if (e.name !== "OperationForm") return;
+      if (e.name !== "OperationForm" && e.name !== "WorkflowForm" && !FORM_OPERAND_KIND[e.name]) {
+        return;
+      }
       const first = e.args.find((_, i) => !e.argNames?.[i]);
-      if (first) formOperands.add(first);
+      // Each form takes one operation kind; another kind stays a bare name, refused.
+      if (first?.kind !== "call" || first.callKind !== "page-api-op") return;
+      const fits =
+        e.name === "OperationForm"
+          ? first.pageApiOp.kind === "operation"
+          : formTarget(e.name, first.pageApiOp) !== undefined;
+      if (fits) {
+        formOperands.add(first);
+      }
     };
     const visit = (e: ExprIR): void => {
       if (switchOperands.has(e)) return;
@@ -133,6 +144,8 @@ function scanPageCalls(
 export interface CallParameter {
   readonly name: string;
   readonly required: boolean;
+  /** The declared type; absent for a paging control. */
+  readonly type?: TypeIR;
 }
 
 /** The named arguments a call on `op` takes.  A path or query parameter is its
@@ -150,12 +163,12 @@ export function callParameters(
           const agg = c.aggregates.find((a) => a.name === (p.type as { name: string }).name);
           if (!agg) continue;
           for (const f of createRequestFields(c.payloads, agg)) {
-            out.push({ name: f.name, required: isRequiredCreateInput(f) });
+            out.push({ name: f.name, required: isRequiredCreateInput(f), type: f.type });
           }
         }
       }
     } else {
-      out.push({ name: p.name, required: p.type.kind !== "optional" });
+      out.push({ name: p.name, required: p.type.kind !== "optional", type: p.type });
     }
   }
   if (op.paged) for (const name of PAGING_CONTROLS) out.push({ name, required: false });

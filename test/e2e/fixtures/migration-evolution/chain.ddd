@@ -1,0 +1,48 @@
+// Migration-chain gate — the model its chain starts from: a relational
+// aggregate with a part, a value-object list and references, a document
+// aggregate, and a shared-table hierarchy.
+system Shop {
+  subdomain Sales {
+    context Shop has handlers {
+      valueObject Address { street: string  city: string }
+      aggregate Shopper has crud {
+        first: string
+        last: string
+        tier: string
+        contains notes: Note[]
+        entity Note { text: string  costs: Address[]  contains marks: Mark[] }
+        entity Mark { at: int }
+      }
+      aggregate Basket has crud { friends: Shopper id[]  stops: Address[]  label: string }
+      aggregate Receipt {
+        store: string
+        contains lines: Line[]
+        entity Line { label: string  amount: money }
+        create(store: string) { }
+      }
+      abstract aggregate Pay { holder: string }
+      aggregate Card extends Pay has crud { network: string }
+      aggregate Giro extends Pay has crud { bank: string }
+    }
+  }
+  api ShopApi has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st {
+    for: Shop, kind: state, use: pg,
+    shape: { Receipt: document }, inheritanceUsing: { Pay: sharedTable }
+  }
+  deployable d { platform: node  contexts: [Shop]  dataSources: [st]  serves: ShopApi  port: 4000 }
+}
+language Domain {
+  term Shopper { plural: Shoppers }
+  term Note { plural: Notes }
+  term Memo { plural: Memos }
+  term Mark { plural: Marks }
+  term Basket { plural: Baskets }
+  term Receipt { plural: Receipts }
+  term Line { plural: Lines }
+  term Pay { plural: Pays }
+  term Card { plural: Cards }
+  term Giro { plural: Giros }
+  term Transfer { plural: Transfers }
+}

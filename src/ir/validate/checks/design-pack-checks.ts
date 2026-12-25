@@ -34,11 +34,11 @@ import {
   type DesignPackInspector,
   describePackDefects,
 } from "../../../util/design-pack-defects.js";
-import type { EnrichedSystemIR } from "../../types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateCustomDesignPacks(
-  sys: EnrichedSystemIR,
+  sys: EnrichedDeclaredSystemIR,
   inspect: DesignPackInspector | undefined,
   diags: LoomDiagnostic[],
 ): void {

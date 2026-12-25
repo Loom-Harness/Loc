@@ -1,0 +1,29 @@
+{
+  "title": "lists and datetimes at a driver's edges: element whitespace, `NULL`, money wider than a double, years below 0100",
+  "doc": "language",
+  "backends": [
+    "node",
+    "dotnet",
+    "java"
+  ],
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "issue": "#8533",
+        "expect": "fail",
+        "tests": {
+          "lists and early datetimes read back as written": "GET \\S+/api/recs/\\S+ → 500"
+        },
+        "reason": "the read back of the stored values fails"
+      },
+      "elixir": {
+        "issue": "#8533",
+        "expect": "fail",
+        "tests": {
+          "lists and early datetimes read back as written": "expected \" edge"
+        },
+        "reason": "an empty string at the end of a list is lost"
+      }
+    }
+  }
+}

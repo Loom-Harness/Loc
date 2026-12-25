@@ -1,0 +1,41 @@
+{
+  "title": "a root-level record as a workflow parameter, and text parsing, used by two contexts of one deployable",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "loom\\.hosted-type-name-collision",
+        "reason": "frozen target: two contexts of one project cannot share the declaration, and phase 7 refuses it"
+      },
+      "dapper": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "loom\\.hosted-type-name-collision",
+        "reason": "frozen target: two contexts of one project cannot share the declaration, and phase 7 refuses it"
+      },
+      "java": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "loom\\.hosted-type-name-collision",
+        "reason": "frozen target: two contexts of one project cannot share the declaration, and phase 7 refuses it"
+      },
+      "python": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "loom\\.hosted-type-name-collision",
+        "reason": "frozen target: two contexts of one project cannot share the declaration, and phase 7 refuses it"
+      },
+      "elixir": {
+        "issue": "#8231",
+        "expect": "error",
+        "match": "loom\\.hosted-type-name-collision",
+        "reason": "frozen target: two contexts of one project cannot share the declaration, and phase 7 refuses it"
+      }
+    }
+  }
+}

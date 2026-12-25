@@ -126,7 +126,7 @@ function fromNode(out: Map<string, string>): Published {
   const ops: Published["ops"] = {};
   for (const op of OPS) {
     const i = src.indexOf(`operationId: "${op}Order"`);
-    const route = src.slice(i, src.indexOf("async (httpCtx)", i));
+    const route = src.slice(i, src.indexOf("async (c)", i));
     const success = route.match(/200: \{[^\n]*schema: (\w+) \}/)![1]!;
     const decl = src.match(new RegExp(`const ${success} = (.*)\\.openapi`))![1]!;
     const errors: Record<string, string[]> = {};

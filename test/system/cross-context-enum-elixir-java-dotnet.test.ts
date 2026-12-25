@@ -24,11 +24,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system R {
   subdomain S {
-    context A {
+    context A has handlers {
       published enum Kind { Fire, Theft }
       aggregate Pol has crud { name: string derived display: string = name }
     }
-    context B {
+    context B has handlers {
       aggregate Clm has crud {
         kind: A.Kind
         title: string
@@ -92,7 +92,7 @@ describe("a sibling-context enum resolves on elixir / java / .NET (claims D1)", 
   it("java: the saga-state default is the enum's first constant; the seed qualifies the value", async () => {
     const files = await generateSystemFiles(src("java"));
     const state = bySuffix(files, "/TrackState.java");
-    expect(state).toContain("__s.kind = Kind.Fire;");
+    expect(state).toContain("state.kind = Kind.Fire;");
     const seed = bySuffix(files, "/BSeedRunner.java");
     expect(seed).toContain("Clm.create(Kind.Theft,");
   });

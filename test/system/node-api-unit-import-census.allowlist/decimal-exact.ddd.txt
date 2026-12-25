@@ -1,0 +1,3 @@
+decimal-exact.ddd d/lab-api/routes.ts host-schema host/schema
+decimal-exact.ddd d/lab-api/routes.ts repository lab/sample.repository
+decimal-exact.ddd d/lab-api/sample.routes.ts repository lab/sample.repository

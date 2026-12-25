@@ -1,0 +1,3 @@
+resource-mailer-ses.ddd d/a/invoice.routes.ts repository billing/invoice.repository
+resource-mailer-ses.ddd d/a/routes.ts host-schema host/schema
+resource-mailer-ses.ddd d/a/routes.ts repository billing/invoice.repository

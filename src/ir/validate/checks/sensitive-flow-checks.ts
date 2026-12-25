@@ -16,6 +16,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, ExprIR, FieldIR, WorkflowIR } from "../../types/loom-ir.js";
+import { valueObjectPool } from "../../util/reachable-types.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -26,9 +27,11 @@ function taggedRead(e: ExprIR, ctx: BoundedContextIR): string | undefined {
   let hit: string | undefined;
   walkExprDeep(e, (n) => {
     if (hit !== undefined || n.kind !== "member") return;
-    const owner = n.receiverType?.kind === "entity" ? n.receiverType.name : undefined;
+    const held = n.receiverType?.kind === "optional" ? n.receiverType.inner : n.receiverType;
+    const owner = held?.kind === "entity" || held?.kind === "valueobject" ? held.name : undefined;
     if (owner === undefined) return;
     const fields = [
+      ...(valueObjectPool(ctx).find((x) => x.name === owner)?.fields ?? []),
       ...(ctx.events.find((x) => x.name === owner)?.fields ?? []),
       ...(ctx.aggregates.find((x) => x.name === owner)?.fields ?? []),
       ...(ctx.payloads.find((x) => x.name === owner)?.fields ?? []),

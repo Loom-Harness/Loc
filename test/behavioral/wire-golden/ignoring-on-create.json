@@ -1,0 +1,233 @@
+{
+  "case": "ignoring-on-create",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/import-entry",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "createdBy": "import-bot",
+        "id": "<volatile:key>",
+        "memo": "old",
+        "rowVersion": 1,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "import-bot"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/backdate-entry",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "createdBy": "admin",
+        "id": "<volatile:key>",
+        "memo": "mine",
+        "rowVersion": 1,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "admin"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/entries/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "createdAt": "<timestamp>",
+        "createdBy": "import-bot",
+        "id": "<volatile:key>",
+        "memo": "edited",
+        "rowVersion": 2,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "admin"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "import-bot",
+            "id": "<volatile:key>",
+            "memo": "edited",
+            "rowVersion": 2,
+            "updatedAt": "<timestamp>",
+            "updatedBy": "admin"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "admin",
+            "id": "<volatile:key>",
+            "memo": "mine",
+            "rowVersion": 1,
+            "updatedAt": "<timestamp>",
+            "updatedBy": "admin"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "admin",
+            "id": "<volatile:key>",
+            "memo": "typed in",
+            "rowVersion": 1,
+            "updatedAt": "<timestamp>",
+            "updatedBy": "admin"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "DELETE",
+      "path": "/api/entries/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "admin",
+            "id": "<volatile:key>",
+            "memo": "mine",
+            "rowVersion": 1,
+            "updatedAt": "<timestamp>",
+            "updatedBy": "admin"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "admin",
+            "id": "<volatile:key>",
+            "memo": "typed in",
+            "rowVersion": 1,
+            "updatedAt": "<timestamp>",
+            "updatedBy": "admin"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/import-entry",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/import-entry",
+        "instance": "/api/import-entry",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/import-entry",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/import-entry",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/entries/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Entry {id} not found",
+        "instance": "/api/entries/{id}/update",
+        "params": {
+          "type": "Books.Entry"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

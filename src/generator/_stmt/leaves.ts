@@ -12,9 +12,9 @@
 // byte-identical, `collectLeaves` identical apart from the inner
 // expression-render call.  That call is the only per-backend divergence, so it
 // is lifted to a `render` parameter: each backend passes its own
-// `renderXExpr` (closing over its render context where one is threaded).  The
-// walk + the leaf-selection rule (`this-prop` / `param` / `let` refs and every
-// member access) now live once.
+// `renderXExpr` (closing over its render context where one is threaded).  Which
+// inputs are recorded is `lineageInputs`' (`src/ir/util/lineage-inputs.ts`),
+// which the check on what a lineage may show asks too.
 //
 // Elixir's `collectVanillaLeaves` is a thin wrapper over the same function, so
 // all five backends record the same leaf paths.
@@ -29,7 +29,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { walkExprChildren } from "../../ir/util/walk.js";
+import { lineageInputs } from "../../ir/util/lineage-inputs.js";
 
 /** One snapshotted leaf input of a provenanced write's RHS. */
 export interface ProvLeaf {
@@ -50,65 +50,17 @@ function leafPath(e: ExprIR): string {
   return "<expr>";
 }
 
-/**
- * Collect the leaf inputs of an expression tree — the `{ path, value }` pairs a
- * provenanced write snapshots before it fires.  `render` renders a leaf
- * expression as target-language source (the sole per-backend divergence); the
- * traversal and leaf-selection rule are shared.
- */
+/** The `{ path, value }` pairs a provenanced write snapshots before it fires:
+ *  one per recorded input (`lineageInputs`).  `render` renders an input as
+ *  target-language source, the sole per-backend divergence. */
 export function collectLeaves(
   e: ExprIR,
   render: (e: ExprIR) => string,
   out: ProvLeaf[] = [],
 ): ProvLeaf[] {
-  switch (e.kind) {
-    // --- The leaf-selection rule (unchanged) -------------------------------
-    case "ref":
-      if (e.refKind === "this-prop" || e.refKind === "param" || e.refKind === "let") {
-        out.push({ path: e.name, value: render(e), type: e.type });
-      }
-      break;
-    case "member":
-      // Recorded WHOLE (`line.price`), never descended into.
-      out.push({ path: leafPath(e), value: render(e), type: e.memberType });
-      break;
-
-    // --- Slots that INTRODUCE A BINDING — deliberately not descended -------
-    //
-    // The snapshot line is emitted BEFORE the write, in the enclosing scope.
-    // A leaf lifted out of a lambda body or a variant arm would name a
-    // variable that does not exist there, so the wrap would render source
-    // that does not compile.  `sum(l => l.price)` therefore records `lines`
-    // (its receiver) and nothing from inside the lambda — the same set the
-    // hand-copied switch produced, kept on purpose rather than by omission.
-    case "lambda":
-      break;
-    case "match":
-      if (e.subject) collectLeaves(e.subject, render, out);
-      for (const arm of e.arms) {
-        collectLeaves(arm.cond, render, out);
-        collectLeaves(arm.value, render, out);
-      }
-      // `variantArms[].binding` is exactly such a binding — skipped.
-      if (e.otherwise) collectLeaves(e.otherwise, render, out);
-      break;
-
-    // --- Everything else: the ONE exhaustive child walk --------------------
-    //
-    // The hand-written switch this replaces listed nine kinds and silently
-    // dropped the rest, so a provenanced `total := money(subtotal) * factor`
-    // recorded NO leaf for `subtotal` — the `convert` arm was missing, and
-    // with it `duration`, `list`, `i18nFormat` and `match`'s variant arms.
-    // Delegating to `walkExprChildren` (which is `never`-checked over every
-    // `ExprIR.kind`) means a newly added kind fails the build there instead
-    // of quietly losing lineage here.
-    default:
-      walkExprChildren(e, {
-        expr: (child) => {
-          collectLeaves(child, render, out);
-        },
-      });
-      break;
+  for (const x of lineageInputs(e)) {
+    const type = x.kind === "ref" ? x.type : x.kind === "member" ? x.memberType : undefined;
+    out.push({ path: leafPath(x), value: render(x), type });
   }
   return out;
 }

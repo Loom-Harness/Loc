@@ -19,14 +19,14 @@ const SRC = `
 system Acme {
   subdomain People {
     context P has handlers {
-      aggregate Engineer {
+      aggregate Engineer is optimisticallyConcurrent {
         handle: string
         check handle.length > 0
       }
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) { api People: PeopleApi }
+  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) { }
   storage primarySql { type: postgres }
   resource pState { for: P, kind: state, use: primarySql }
   deployable api {
@@ -40,7 +40,7 @@ system Acme {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { People: api }
+    ui: WebApp { PeopleApi: api }
     port: 5173
   }
 }
@@ -55,7 +55,7 @@ describe("react — server-error plumbing matches the API client", () => {
     // not just status + message.
     expect(client).toMatch(/class ApiError[\s\S]*body/);
     // rawFetch must pass the parsed body into the thrown ApiError.
-    expect(client).toMatch(/throw new ApiError\(r\.status, message, body\)/);
+    expect(client).toMatch(/throw new ApiError\(response\.status, message, body\)/);
   });
 
   it("applyServerErrors reads the thrown error's status/body, not a .response envelope", async () => {

@@ -10,12 +10,14 @@
 // didn't emit — the `pagedHandler`/`pagedRoute` split, applied again.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const system = (
   contextWith: string,
   uiWith = "has scaffold(subdomains: [Sales], api: [SalesApi])",
-) => `system Shop {
+) =>
+  bindUiApis(`system Shop {
   subdomain Sales {
     context Orders ${contextWith} {
       aggregate Order {
@@ -30,12 +32,12 @@ const system = (
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp ${uiWith} { api Sales: SalesApi }
+  ui WebApp ${uiWith} { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 const WITH_DASHBOARD = system("has handlers, dashboard");
 const WITHOUT = system("has handlers");
@@ -65,14 +67,12 @@ describe("dashboard — the projection half", () => {
     // followed the select's INFERRED type could emit `Number(...)` into a field
     // the schema declares `z.string()` (money) — which `.parse` then rejects at
     // runtime.  The declared field is the contract.
-    const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/host/query-projections.ts",
-    )!;
-    expect(routes).toContain("totalSum: z.string(),");
+    const files = await generateSystemFiles(WITH_DASHBOARD);
+    expect(files.get("api/host/query-projections.ts")).toContain("totalSum: z.string(),");
     // …and a money sum is formatted to the FIXED wire scale, not shipped at
     // whatever scale SQL returned (RS-12 / #2549), so the dashboard tile reads
     // the same value the aggregate's own route sends.
-    expect(routes).toContain(
+    expect(files.get("api/host/query-projections.wire.ts")).toContain(
       "totalSum: new Decimal(row?.totalSum ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
     );
   });
@@ -137,7 +137,7 @@ describe("dashboard — agreement between the halves", () => {
     const handWritten = `system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  total: money  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  total: money  derived display: string = code }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
@@ -146,9 +146,9 @@ describe("dashboard — agreement between the halves", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
 `;
@@ -164,7 +164,7 @@ language Domain { term Order { plural: Orders } term OrderTotals { plural: Order
     const both = `system Shop {
   subdomain Sales {
     context Orders has handlers, dashboard {
-      aggregate Order { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }

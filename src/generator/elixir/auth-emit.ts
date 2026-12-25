@@ -9,15 +9,15 @@ import type {
   UserIR,
 } from "../../ir/types/loom-ir.js";
 import {
-  type OrgContextPlan,
-  orgContextPlan,
   registryContextName,
-} from "../../ir/util/org-context.js";
+  type TenantContextPlan,
+  tenantContextPlan,
+} from "../../ir/util/current-tenant.js";
 import { wireCode } from "../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { elixirString, snake, upperFirst } from "../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
   RETURN_TO_COOKIE,
@@ -129,9 +129,9 @@ export function emitAuth(args: AuthEmitArgs): AuthEmitResult {
       auth,
       sys.tenancy?.claimField,
       args.hasFieldMask ?? false,
-      // The operating-scope switch gate (`organizationContext`) — only where
-      // something reads the operating org.
-      orgContextPlan(sys, deployable.contextNames),
+      // The operating-scope switch gate (`currentTenant`) — only where
+      // something reads the operating tenant.
+      tenantContextPlan(sys, deployable.contextNames),
       forwardCaller,
       orgRegistryModules(sys, appModule),
     ),
@@ -209,50 +209,50 @@ function renderAuthPlug(
   auth: AuthIR | undefined,
   tenantClaim?: string,
   hasFieldMask = false,
-  plan: OrgContextPlan = { gate: false },
+  plan: TenantContextPlan = { gate: false },
   forwardCaller = false,
   registryModules?: { repository: string; repo: string; table: string },
 ): string {
   const buildUserBody = renderBuildUser(user, auth);
   const idKey = actorIdKey(user);
   const tenantKey = tenantClaim ? snake(tenantClaim) : undefined;
-  // The operating-scope switch gate (`organizationContext`) exists only under
-  // tenancy and only where something reads the operating org.  Its principal
-  // member `:operating_org` is seeded by `put_operating_org/1` on EVERY
+  // The operating-scope switch gate (`currentTenant`) exists only under
+  // tenancy and only where something reads the operating tenant.  Its principal
+  // member `:operating_tenant` is seeded by `put_operating_tenant/1` on EVERY
   // principal the plug builds (the API path, the dev-stub LiveView identity,
   // the OIDC session identity), so a stamp or operation reading it never meets
   // a missing key.  Only the API `call/2` path can then SWITCH it, through the
-  // fail-closed `x-org-context` gate.  Without the gate the principal is
+  // fail-closed `x-tenant-context` gate.  Without the gate the principal is
   // exactly the declared claims.
-  const orgContext = !!tenantKey && plan.gate;
-  // On the deployable that hosts the registry, a requested org other than the
-  // home org is admitted when the caller can read that registry row through
-  // the registry's read scope; elsewhere only the home org is.
-  const host = orgContext && !!plan.registry && !!registryModules;
-  const operatingOrgPipe = orgContext ? " |> put_operating_org()" : "";
-  // The gate compares org IDS: the caller's home org is its tenancy claim.  A
-  // request whose `x-org-context` names any other org, or any org at all when
-  // the caller has no home org, is a 403 before the principal is assigned — no
-  // controller runs, nothing is written.  Absent / empty ⇒ the home org
-  // (already seeded by `put_operating_org/1`).
-  const orgContextDef = orgContext
+  const tenantContext = !!tenantKey && plan.gate;
+  // On the deployable that hosts the registry, a requested tenant other than the
+  // home tenant is admitted when the caller can read that registry row through
+  // the registry's read scope; elsewhere only the home tenant is.
+  const host = tenantContext && !!plan.registry && !!registryModules;
+  const operatingTenantPipe = tenantContext ? " |> put_operating_tenant()" : "";
+  // The gate compares tenant IDS: the caller's home tenant is its tenancy claim.  A
+  // request whose `x-tenant-context` names any other tenant, or any tenant at all when
+  // the caller has no home tenant, is a 403 before the principal is assigned — no
+  // controller runs, nothing is written.  Absent / empty ⇒ the home tenant
+  // (already seeded by `put_operating_tenant/1`).
+  const tenantContextDef = tenantContext
     ? `
   # The caller's home org: its tenancy claim, "" when absent.
   defp home_org(user), do: to_string(user[:${tenantKey}] || "")
 
-  # Seeds \`current_user.operating_org\` — the request's OPERATING org
-  # (\`organizationContext.org\`) — with the caller's home org.  The API plug
-  # may then switch it through \`org_context_gate/2\`.
-  defp put_operating_org(user), do: in_org(user, home_org(user))
+  # Seeds \`current_user.operating_tenant\` — the request's OPERATING org
+  # (\`currentTenant\`) — with the caller's home org.  The API plug
+  # may then switch it through \`tenant_context_gate/2\`.
+  defp put_operating_tenant(user), do: in_org(user, home_org(user))
 
   # This principal operating in \`org\`.
-  defp in_org(user, org), do: Map.put(user, :operating_org, org)
+  defp in_org(user, org), do: Map.put(user, :operating_tenant, org)
 
-  # The fail-closed operating-scope switch gate: a requested \`${ORG_CONTEXT_HEADER}\`
+  # The fail-closed operating-scope switch gate: a requested \`${CURRENT_TENANT_HEADER}\`
   # org is admitted when it is the caller's home org${
     host ? ",\n  # or a registry row the caller can read through the registry's read scope" : ""
   }.
-  defp org_context_gate(user, [requested | _]) when is_binary(requested) and requested != "" do
+  defp tenant_context_gate(user, [requested | _]) when is_binary(requested) and requested != "" do
     home = home_org(user)
 
     cond do
@@ -264,7 +264,7 @@ function renderAuthPlug(
     end
   end
 
-  defp org_context_gate(user, _), do: {:ok, user}
+  defp tenant_context_gate(user, _), do: {:ok, user}
 ${
   host
     ? `
@@ -281,9 +281,9 @@ ${
 }
   # RFC 7807 403 for a refused operating-scope switch — sent + halted before
   # the principal is assigned, so no controller runs and nothing is written.
-  defp send_org_context_forbidden(conn, requested, reason) do
-    ${renderPhoenixLogCall("orgContextDenied", [
-      { name: "org_context", valueExpr: "requested" },
+  defp send_tenant_context_forbidden(conn, requested, reason) do
+    ${renderPhoenixLogCall("tenantContextDenied", [
+      { name: "tenant_context", valueExpr: "requested" },
       { name: "reason", valueExpr: "reason" },
       { name: "status", valueExpr: "403" },
     ])}
@@ -293,7 +293,7 @@ ${
         type: "about:blank",
         title: "Forbidden",
         status: 403,
-        detail: "the requested organization context is outside the caller's organization scope",
+        detail: "the requested tenant context is outside the caller's tenant scope",
         instance: conn.request_path,
         code: ${elixirString(wireCode("forbidden"))}
       })
@@ -322,7 +322,7 @@ ${
     : [];
   const buildUserCall =
     (devClaimsEnabled ? "merge_dev_claims(conn, build_user(claims))" : "build_user(claims)") +
-    operatingOrgPipe;
+    operatingTenantPipe;
   const mergeDevClaimsDef = devClaimsEnabled
     ? `
   # DEV STUB only: override string claims (e.g. tenantId) from a base64-encoded
@@ -381,7 +381,7 @@ ${
 }`
     : "";
   // The authenticated branch of `call/2`.  Under the operating-scope switch
-  // gate it moves inside `case org_context_gate(...)` (re-indented two
+  // gate it moves inside `case tenant_context_gate(...)` (re-indented two
   // levels).
   const authedTail = `          # Principal slice of the execution context: stamp ONLY the actor id
           # into Logger.metadata (the request-context carrier) so audit and log
@@ -404,12 +404,12 @@ ${
     : ""
 }          assign(conn, :current_user, user)
 `;
-  const authedBody = orgContext
-    ? `          case org_context_gate(user, get_req_header(conn, "${ORG_CONTEXT_HEADER}")) do
+  const authedBody = tenantContext
+    ? `          case tenant_context_gate(user, get_req_header(conn, "${CURRENT_TENANT_HEADER}")) do
             {:ok, user} ->
 ${indentElixir(authedTail, 4)}
             {:error, requested, reason} ->
-              send_org_context_forbidden(conn, requested, reason)
+              send_tenant_context_forbidden(conn, requested, reason)
           end
 `
     : authedTail;
@@ -435,7 +435,7 @@ ${indentElixir(authedTail, 4)}
   # LiveViews the same identity the :api pipeline grants every request —
   # nil unless ${DEV_AUTH_ENV}=1, like every request the plug sees.
   def dev_user do
-    if dev_auth?(), do: build_user(dev_claims())${operatingOrgPipe}
+    if dev_auth?(), do: build_user(dev_claims())${operatingTenantPipe}
   end
 
   # The dev stub answers only when ${DEV_AUTH_ENV}=1 — a development login,
@@ -461,7 +461,7 @@ ${
   # The request principal for a user-shape claims map (atom keys), derived as
   # this plug derives a request's — the seam a context integration test binds
   # its principal through.
-  def as_principal(claims) when is_map(claims), do: claims${operatingOrgPipe}
+  def as_principal(claims) when is_map(claims), do: claims${operatingTenantPipe}
 `;
   // OIDC only: the browser LiveView guard reads the verified principal from the
   // `session` cookie (the /auth/callback handshake token) so the :browser
@@ -479,7 +479,7 @@ ${
 
     with token when is_binary(token) and token != "" <- conn.cookies["session"],
          {:ok, claims} <- verify_token(token) do
-      build_user(claims)${operatingOrgPipe}
+      build_user(claims)${operatingTenantPipe}
     else
       _ -> nil
     end
@@ -681,7 +681,7 @@ ${verifierSection}
 
   defp build_user(claims) do
 ${buildUserBody}  end
-${mergeDevClaimsDef}${orgContextDef}${renderElixirSystemPrincipal(user, tenantClaim, orgContext)}end
+${mergeDevClaimsDef}${tenantContextDef}${renderElixirSystemPrincipal(user, tenantClaim, tenantContext)}end
 `;
 }
 
@@ -991,7 +991,7 @@ ${claims}
 /** `system_principal/0` — the principal an event reactor runs as (ruling D1,
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim EMPTY (never
  *  the dev stub's `"admin"`), `is_system: true`, the tenancy claim (and, under
- *  the operating-scope switch gate, `operating_org`) taken from the EVENT
+ *  the operating-scope switch gate, `operating_tenant`) taken from the EVENT
  *  ORIGIN — the ambient principal's `{tenant, causedBy}` snapshot: in-process the request that raised the event (the auth
  *  plug stashed it in the process dictionary), on the outbox relay / a channel
  *  consumer the origin the row / envelope carried (`with_event_origin/2`).
@@ -1000,7 +1000,7 @@ ${claims}
 function renderElixirSystemPrincipal(
   user: UserIR | undefined,
   tenantClaim: string | undefined,
-  orgContext: boolean,
+  tenantContext: boolean,
 ): string {
   if (!user) return "";
   const idKey = actorIdKey(user);
@@ -1020,15 +1020,15 @@ function renderElixirSystemPrincipal(
       ? `      ${k}: ${empty},`
       : `      ${k}: if(tenant in [nil, ""], do: ${empty}, else: ${rebuilt}),`;
   });
-  // The system principal's operating org is its event tenant.
-  const operatingOrg =
-    tenantKey && orgContext
+  // The system principal's operating tenant is its event tenant.
+  const operatingTenant =
+    tenantKey && tenantContext
       ? `
-    |> Map.put(:operating_org, tenant || "")`
+    |> Map.put(:operating_tenant, tenant || "")`
       : "";
   // `tenant` is bound only where something reads it: unbound otherwise, it is
   // an unused-variable warning that `--warnings-as-errors` rejects.
-  const bindsTenant = !!tenantKey && (rebuildsTenant || orgContext);
+  const bindsTenant = !!tenantKey && (rebuildsTenant || tenantContext);
   return `
   @doc """
   Where an event came from (ruling D1): the ambient principal's tenant claim and
@@ -1045,8 +1045,8 @@ function renderElixirSystemPrincipal(
       user ->
         %{
           "tenant" => ${
-            tenantKey && orgContext
-              ? "blank_to_nil(origin_claim(user, :operating_org))"
+            tenantKey && tenantContext
+              ? "blank_to_nil(origin_claim(user, :operating_tenant))"
               : tenantKey
                 ? `blank_to_nil(origin_claim(user, :${tenantKey}))`
                 : "nil"
@@ -1080,7 +1080,7 @@ function renderElixirSystemPrincipal(
 ${entries.join("\n")}
       is_system: true,
       caused_by: string_or_nil(Map.get(origin, "causedBy"))
-    }${operatingOrg}
+    }${operatingTenant}
   end
 
   @doc """
@@ -1325,7 +1325,7 @@ function renderAuthController(
 ): string {
   // The DECLARED `user { … }` shape, BY DECLARED NAME, and nothing else
   // — never the internal map's snake_case keys (`tenant_id`), and never the
-  // derived `operating_org`, which is per-request scoping state rather than
+  // derived `operating_tenant`, which is per-request scoping state rather than
   // part of the declared principal.  The other four backends project the same
   // way.
   const meProjection = (user?.fields ?? [])
@@ -1819,7 +1819,7 @@ end
 
 /** The caller's credential as outbound headers: the bearer token the plug
  *  accepted (an `Authorization` header, or the HttpOnly `session` cookie) and
- *  the dev-stub `x-dev-claims` override, plus the requested operating-org
+ *  the dev-stub `x-dev-claims` override, plus the requested operating-tenant
  *  switch.  Public so `BrowserAuth` can keep
  *  it in the Phoenix session for a LiveView process. */
 const CALLER_CREDENTIAL_DEF = `
@@ -1845,8 +1845,8 @@ const CALLER_CREDENTIAL_DEF = `
         _ -> bearer
       end
 
-    case get_req_header(conn, "${ORG_CONTEXT_HEADER}") do
-      [org | _] when org != "" -> with_claims ++ [{"${ORG_CONTEXT_HEADER}", org}]
+    case get_req_header(conn, "${CURRENT_TENANT_HEADER}") do
+      [org | _] when org != "" -> with_claims ++ [{"${CURRENT_TENANT_HEADER}", org}]
       _ -> with_claims
     end
   end

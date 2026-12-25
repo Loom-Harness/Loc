@@ -95,7 +95,7 @@ until curl -fsS http://localhost:3000/ready >/dev/null 2>&1; do sleep 2; done
 # round-trip on :3000 (REST at root). Then: docker compose down -v
 ```
 - DB URL: `DATABASE_URL=postgres://postgres:postgres@db:5432/<slug>` (node-pg URL).
-- Out-of-band migrate (inside the project): `npm run db:migrate` → `drizzle-kit migrate`.
+- Out-of-band migrate (inside the project): `npm run db:migrate` → the generated `platform/migrate-cli.ts`.
 - Surface: `src/platform/hono/v5/index.ts` → delegates to `hono/shared/`; routes/health in `src/generator/typescript/emit/`.
 
 The Hono backend also boots **without docker** on PGlite in-process — that's the

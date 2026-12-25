@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseValid } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -46,15 +47,16 @@ const topologyFor = (framework: string): { resource: string; deployables: string
         resource: "  resource st { for: Orders, kind: state, use: pg }",
         deployables:
           "  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], " +
-          "serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }",
+          "serves: SalesApi, ui: WebApp { SalesApi: app }, port: 4000 }",
       }
     : {
         resource: "",
         deployables: `  deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`,
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { SalesApi: api } }`,
       };
 
-const sys = (framework: string): string => `
+const sys = (framework: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -66,20 +68,20 @@ system S {
 ${topologyFor(framework).resource}
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
-    page X { route: "/x"  body: QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+    page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
       Column("Name", o => o.name, sortable: true),
       rows: rows) } }
   }
 ${topologyFor(framework).deployables}
 }
-`;
+`);
 
 /** Same system, but the grid lives in a COMPONENT the page renders.  A
  *  page-only scan let this through: flutter then emitted a bare
  *  `SizedBox.shrink()` (with an unknown-layout-component comment) and heex an
  *  unsupported-primitive comment — the grid VANISHED with no diagnostic. */
-const sysWithGridInComponent = (framework: string): string => `
+const sysWithGridInComponent = (framework: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -90,16 +92,15 @@ system S {
   storage pg { type: postgres }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
-    component GridBlock() { body: QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+    component GridBlock() { body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
       Column("Name", o => o.name, sortable: true),
       rows: rows) } }
     page X { route: "/x"  body: GridBlock() }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: ${hostFor(framework)}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp }
 }
-`;
+`);
 
 /** A `hosts: [A, B]` deployable (D-PHOENIX-SURFACE) where only the SECOND ui
  *  carries the grid.  The gate used to read `d.uiName` + a single
@@ -108,7 +109,7 @@ const sysWithTwoHostedUis = `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string  tier: int }
+      aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
     }
   }
   api SalesApi has routes(of: Sales)

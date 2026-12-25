@@ -49,18 +49,15 @@ import {
   isWorkflowCreateDecl,
   type WorkflowCreateDecl,
 } from "../generated/ast.js";
-import { armLocalLetReads, inMatchArm, terminalMatchReturns } from "../handler-return.js";
+import { inMatchArm, terminalReturns } from "../handler-return.js";
 import { positionAdmits, typeRefPosition } from "../type-positions.js";
 import { envForNode, isAssignable, resolveTypeRef, type Ty, typeToString } from "../type-system.js";
 import { canPromoteLiteralTo, envForAggregate, envForPart, envForValueObject } from "./_shared.js";
 import { misfit, notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 import {
-  checkConstructionArgTypes,
   checkCreate,
   checkDestroy,
-  checkEmit,
-  checkExprCallArgs,
   checkOperation,
   checkWorkflowBodyCallStmts,
 } from "./statements.js";
@@ -378,28 +375,14 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
     });
   }
 
-  // M-T6.18 gap #3 — a workflow's create / on / apply bodies and its
-  // create param defaults are never fed to the statement walk (that fires
-  // only for aggregate operations + create/destroy), so their record
-  // constructions (`X { … }`), free/member call args, emit-field types, and
-  // param defaults went unchecked — a wrong-typed one compiled the .ddd and only
-  // failed the emitted backend. Wire the SAME shared checks the aggregate body
-  // gets, under each executable member's lexical env (`envForNode` binds its
-  // params + threaded lets). Emit statements can nest inside if/for blocks, so
-  // they're found by streaming the member. (`Agg.create(…)` create-input
-  // VALUES are already covered model-wide by `checkFactoryCreateFieldTypes`.)
+  // The aggregate statement walk does not reach a workflow's create / on /
+  // apply bodies, so their call statements and param defaults are
+  // checked here, each under its own scope.
   for (const m of wf.members) {
     if (isWorkflowCreateDecl(m) || isOnDecl(m) || isApply(m)) {
-      const env = envForNode(m);
-      checkConstructionArgTypes(m, env, accept);
-      checkExprCallArgs(m, env, accept);
-      // Bare operation/function-call STATEMENTS (`o.bump(x)`) — an LValue, not a
-      // PostfixChain, so `checkExprCallArgs` above doesn't see them.  Now that a
-      // factory-loaded receiver types as its aggregate, these resolve.
+      // Bare call STATEMENTS (`o.bump(x)`) are an LValue, not a PostfixChain,
+      // so `checkValueSites` does not visit them.
       checkWorkflowBodyCallStmts(m, accept);
-      for (const n of AstUtils.streamAst(m)) {
-        if (isEmitStmt(n)) checkEmit(n, envForNode(n), accept);
-      }
     }
     if (isWorkflowCreateDecl(m)) {
       for (const p of m.params) checkParameterDefault(p, envForNode(p), accept);
@@ -466,9 +449,8 @@ export function declaresExpectedFailure(t: Ty): boolean {
 //   - a `: T` needs a terminal `return`, and a `return` needs a `: T`;
 //   - the `return` is the LAST top-level statement (it is lowered apart from
 //     the body, so a mid-body or nested one would silently reorder effects) —
-//     or, for an expected-failure result (`T or E`), the last statement of
-//     every arm of a terminal `match` (`terminalMatchReturns`), whose value
-//     reads only the arm's binding and the lets declared before the `match`;
+//     or the last statement of every branch of a final `if let … else` or
+//     `match` (`terminalReturns`);
 //   - the returned value must be assignable to `T`, and `T` must be a type the
 //     route can serialise identically on all five backends.
 // Whether the create is the one the command route serves (a NAMED command
@@ -501,9 +483,8 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
     return;
   }
   const declared = c.returnType ? resolveTypeRef(c.returnType) : undefined;
-  const armForm =
-    declared && declaresExpectedFailure(declared) ? terminalMatchReturns(c.body) : undefined;
-  const allowed = new Set<AstNode>(armForm?.returns ?? []);
+  const branches = terminalReturns(c.body);
+  const allowed = new Set<AstNode>(branches?.returns ?? []);
   const last = c.body[c.body.length - 1];
   if (last && isReturnStmt(last)) allowed.add(last);
   for (const n of AstUtils.streamAst(c)) {
@@ -519,24 +500,7 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
       { node: n, code: "loom.workflow-return-not-last" },
     );
   }
-  if (armForm) {
-    for (const ret of armForm.returns) {
-      const arm = armForm.match.varArms.find((a) => a.body.includes(ret));
-      const stmts = arm ? arm.body : armForm.match.elseBody;
-      for (const name of armLocalLetReads(ret, stmts)) {
-        accept(
-          "error",
-          diagMessage("loom.workflow-return-not-last#arm-local-let", {
-            workflow: wfName,
-            create: label,
-            name,
-          }),
-          { node: ret, property: "value", code: "loom.workflow-return-not-last" },
-        );
-      }
-    }
-  }
-  const returns = armForm ? armForm.returns : last && isReturnStmt(last) ? [last] : [];
+  const returns = branches ? branches.returns : last && isReturnStmt(last) ? [last] : [];
   if (!c.returnType || !declared) {
     for (const ret of returns.filter((r) => !r.fail)) {
       accept(
@@ -773,22 +737,6 @@ export function checkAggregate(agg: Aggregate, accept: ValidationAcceptor): void
   // `validateEventSourcedDiscipline` (ir/validate), so the contract shows
   // live in the editor as you type, not only at `generate` time.
   checkEventSourcedDiscipline(agg, accept);
-  // `aggregate X audited` covers every PUBLIC command action.  With none, the
-  // trail is silently empty — and an empty audit trail is worse than an absent
-  // one, because a history view over it still reads as authoritative.  Warn so
-  // the mistake surfaces at authoring time rather than as a blank History tab.
-  if (agg.audited) {
-    const hasPublicCommand = agg.members.some(
-      (m) => (isOperation(m) && !m.private) || isCreate(m) || isDestroy(m),
-    );
-    if (!hasPublicCommand) {
-      accept("warning", diagMessage("loom.audited-no-command", { name: agg.name }), {
-        node: agg,
-        property: "audited",
-        code: "loom.audited-no-command",
-      });
-    }
-  }
   // Ensure unique part names within the aggregate
   const partNames = new Set<string>();
   let displayDerived: DerivedProp | undefined;

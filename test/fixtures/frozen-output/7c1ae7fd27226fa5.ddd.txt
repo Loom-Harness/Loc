@@ -5,7 +5,7 @@ system Shop {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation confirm() requires currentUser.role == manager {  status := "confirmed" }
         operation cancel() { status := "cancelled" }

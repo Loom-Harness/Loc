@@ -6,7 +6,7 @@
 // check under strict tsc.  `softDeletable` is the built-in prelude capability
 // (adds `isDeleted`/`deletedAt` + a `!this.isDeleted` read filter).
 context Shop {
-  aggregate Order is softDeletable {
+  aggregate Order is softDeletable, optimisticallyConcurrent {
     total: int
   }
 

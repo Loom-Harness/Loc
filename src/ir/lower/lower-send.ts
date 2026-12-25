@@ -18,15 +18,8 @@ import type {
   SendRhs,
   TypeRef,
 } from "../../language/generated/ast.js";
-import {
-  isCommandHandler,
-  isPayloadDecl,
-  isProperty,
-  isQueryHandler,
-  isWorkflow,
-  type Workflow,
-} from "../../language/generated/ast.js";
-import { upperFirst } from "../../util/naming.js";
+import { isPayloadDecl, isProperty, type Workflow } from "../../language/generated/ast.js";
+import { sendAnswer } from "../../language/send-result.js";
 import { variantTag } from "../stdlib/unions.js";
 import type { CallResultBindingIR, ExprIR, TypeIR } from "../types/loom-ir.js";
 import { isErrorVariantTag, lowerExpr, lowerExprInContext } from "./lower-expr.js";
@@ -59,33 +52,15 @@ export function lowerSendFields(stmt: SendRhs, env: Env): { name: string; value:
 }
 
 /** The result a `let r = send …` binds, or `undefined` when the record has no
- *  single handler or the handler declares no result. */
+ *  single handler or the handler declares no result (`sendAnswer`). */
 function handlerResultType(stmt: SendRhs, env: Env): TypeIR | undefined {
   const ctx = sendContext(stmt, env);
-  const record = stmt.target.record;
-  const catches = (params: readonly { type: TypeRef }[]): boolean => {
-    if (params.length !== 1) return false;
-    const t = lowerType(params[0]!.type, env);
-    return t.kind === "entity" && t.name === record;
-  };
-  const results: (TypeIR | undefined)[] = [];
-  for (const m of ctx?.members ?? []) {
-    if ((isCommandHandler(m) || isQueryHandler(m)) && catches(m.params)) {
-      results.push(m.returnType ? lowerType(m.returnType, env) : undefined);
-    } else if (isWorkflow(m)) {
-      // A positional primary create catches the implicit `Start<W>` record,
-      // unless the context declares a record of that name.
-      const implicit =
-        record === `Start${upperFirst(m.name)}` && recordDecl(ctx, record) === undefined;
-      for (const c of m.members) {
-        if (c.$type !== "WorkflowCreateDecl" || c.correlation) continue;
-        const positional = implicit && !c.name && !catches(c.params);
-        if (!catches(c.params) && !positional) continue;
-        results.push(c.returnType ? lowerType(c.returnType, env) : instanceIdType(m, env));
-      }
-    }
-  }
-  return results.length === 1 ? results[0] : undefined;
+  const answer = ctx ? sendAnswer(ctx, stmt.target.record) : undefined;
+  if (!answer) return undefined;
+  const inner = { ...env, ctx };
+  return answer.kind === "declared"
+    ? lowerType(answer.type, inner)
+    : instanceIdType(answer.workflow, inner);
 }
 
 /** The type of a started instance's id: the workflow's one id-shaped state

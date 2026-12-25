@@ -27,13 +27,15 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.async-effect-subject-unsupported";
 const FELIZ_CODE = "loom.feliz-async-effect-unsupported";
 
-const SYS = (platform: string, port: number, actionBody: string, host = "page") => `
+const SYS = (platform: string, port: number, actionBody: string, host = "page") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
@@ -47,7 +49,6 @@ system Shop {
   storage primarySql { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primarySql }
   ui Web {
-    api Sales: SalesApi
 ${
   host === "page"
     ? `    page OrderDetail {
@@ -72,8 +73,8 @@ ${actionBody}
 }
   }
   deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: SalesApi port: 3000 }
-  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: Web { Sales: api } port: ${port} }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: Web port: ${port} }
+}`);
 
 async function codes(source: string): Promise<string[]> {
   const { model, errors } = await parseString(source);
@@ -83,7 +84,7 @@ async function codes(source: string): Promise<string[]> {
     .filter((c): c is string => c !== undefined);
 }
 
-const GOOD = `        match await Sales.Order.place() {
+const GOOD = `        match await SalesApi.Order.place() {
           Order o => { message := o.code }
         }`;
 const PLAIN_FIELD = `        match await message {
@@ -157,31 +158,31 @@ describe("the Feliz row keeps only its own, genuinely Feliz-specific case", () =
 // they never reach the classifier and are somebody else's gate.
 // ---------------------------------------------------------------------------
 
-const CENSUS_SYS = (actionBody: string) => `
+const CENSUS_SYS = (actionBody: string) =>
+  bindUiApis(`
 system Subj {
   api A has routes(of: D)
   subdomain D { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent, has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    command CreateOrder { code: string }
-    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+    command OpenOrder { code: string }
+    commandHandler OpenOrder(cmd: OpenOrder): Order id {
       let o = Order.create(code: cmd.code)
       return o.id
     }
 
     workflow Settle {
       create(code: string) {
-        send CreateOrder { code: code }
+        send OpenOrder { code: code }
       }
     }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui App {
-    api Shop: A
     page Edit {
       route: "/edit/:id"
       state { message: string = "" }
@@ -192,8 +193,8 @@ ${actionBody}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3006 }
-}`;
+  deployable web { platform: web design: mantine, targets: api, ui: App, port: 3006 }
+}`);
 
 const CENSUS_ARMS = `{
           Order o    => { message := o.code }
@@ -207,7 +208,7 @@ describe("the reachable subject population — exactly three shapes", () => {
   });
 
   it("(2) a COLLECTION read — permanent nonsense, no command to await", async () => {
-    const cs = await codes(CENSUS_SYS(`        match await Shop.Order.all ${CENSUS_ARMS}`));
+    const cs = await codes(CENSUS_SYS(`        match await A.Order.all ${CENSUS_ARMS}`));
     expect(cs).toContain(CODE);
   });
 
@@ -222,10 +223,10 @@ describe("the reachable subject population — exactly three shapes", () => {
     // frontend and is refused only on Flutter, whose async-effect emitter
     // resolves through `agg.operations` (M-T1.32 half 2).
     expect(
-      await codes(CENSUS_SYS(`        match await Shop.Order.confirm() ${CENSUS_ARMS}`)),
+      await codes(CENSUS_SYS(`        match await A.Order.confirm() ${CENSUS_ARMS}`)),
     ).not.toContain(CODE);
     expect(
-      await codes(CENSUS_SYS(`        match await Shop.Order.create(code: "x") ${CENSUS_ARMS}`)),
+      await codes(CENSUS_SYS(`        match await A.Order.create(code: "x") ${CENSUS_ARMS}`)),
     ).not.toContain(CODE);
   });
 });

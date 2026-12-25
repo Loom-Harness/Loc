@@ -31,7 +31,7 @@ system AcmeOrderExplicit {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status:     OrderStatus
                 placedAt:   datetime
@@ -44,8 +44,6 @@ system AcmeOrderExplicit {
     storage primarySql { type: postgres }
 
     ui WebApp {
-        api Sales: SalesApi
-
         // OrderList — replaces scaffold's `aggregate-list` archetype.
         // Composes Phase A primitives: Stack + Breadcrumbs + Toolbar
         // + QueryView (loading/error/empty/data) + Paper + Table with
@@ -53,6 +51,7 @@ system AcmeOrderExplicit {
         // Column lambdas (IdLink / Text / EnumBadge / DateDisplay).
         page OrderList {
             route: "/orders"
+            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
             body:  Stack {
                 Breadcrumbs {
                     Anchor { "Home",   to: "/" },
@@ -65,21 +64,23 @@ system AcmeOrderExplicit {
                            testid: "orders-list-create"}
                 },
                 QueryView {
-                    of:      Sales.Order.all,
+                    of:      SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
+                    paged: true,
                     loading: Skeleton { count: 5 },
                     error:   Alert { "Couldn't load orders" },
                     empty:   Empty { "No orders yet." },
                     data:    rows => Paper {
                         Table {
-                            rows:       rows,
+                            rows:       rows.items,
+                            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
                             striped:    true,
                             highlight:  true,
                             sticky:     true,
                             rowTestid:  r => "orders-row-" + r.id,
-                            Column { "ID",          o => IdLink { o.id, of: Order } },
-                            Column { "Customer Id", o => Text { o.customerId } },
-                            Column { "Status",      o => EnumBadge { o.status } },
-                            Column { "Placed At",   o => DateDisplay { o.placedAt } }
+                            Column { "ID",          o => IdLink { o.id, of: Order }, sortable: true, field: "id" },
+                            Column { "Customer Id", o => Text { o.customerId }, sortable: true, field: "customerId" },
+                            Column { "Status",      o => EnumBadge { o.status }, sortable: true, field: "status" },
+                            Column { "Placed At",   o => DateDisplay { o.placedAt }, sortable: true, field: "placedAt" }
                         },
                         padding: "none"
                     },
@@ -122,7 +123,7 @@ system AcmeOrderExplicit {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3001
     }
 }

@@ -1,13 +1,13 @@
 
 system Cover {
   subdomain Ops {
-    context Policies {
-      aggregate Pol has crud {
+    context Policies has handlers {
+      aggregate Pol is optimisticallyConcurrent, has crud {
         name: string
       }
     }
-    context Claims {
-      aggregate Clm has crud {
+    context Claims has handlers {
+      aggregate Clm is optimisticallyConcurrent, has crud {
         others: Policies.Pol id[]
         operation attach(p: Policies.Pol id) {
           others += p

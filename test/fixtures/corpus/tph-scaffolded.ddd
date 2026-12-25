@@ -6,15 +6,15 @@
 system TPHScaffolded {
   subdomain D {
     context Fleet has handlers {
-      abstract aggregate Vehicle {
+      abstract aggregate Vehicle is optimisticallyConcurrent {
         name: string
         capacity: int
       }
-      aggregate Car extends Vehicle has crud {
+      aggregate Car extends Vehicle is optimisticallyConcurrent, has crud {
         doors: int
         operation refit(d: int) { doors := d }
       }
-      aggregate Truck extends Vehicle has crud {
+      aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud {
         payloadKg: int
       }
     }
@@ -31,8 +31,8 @@ system TPHScaffolded {
   }
 
   test e2e "TPH concrete create round-trips" against d {
-    let c = api.cars.create({ name: "Sedan", capacity: 5, doors: 4 })
-    let read = api.cars.getById(c)
+    let c = A.createCar(name: "Sedan", capacity: 5, doors: 4)
+    let read = A.getCarById(id: c.id)
     expect(read.name).toBe("Sedan")
     expect(read.doors).toBe(4)
 
@@ -40,13 +40,13 @@ system TPHScaffolded {
     // `name`/`capacity` are not update params), so the shared discriminated
     // table must keep the base columns intact.  The subtype's own op then
     // writes the same column through the other route.
-    api.cars.update(c, { doors: 2 })
-    let updated = api.cars.getById(c)
+    A.updateCar(id: c.id, doors: 2)
+    let updated = A.getCarById(id: c.id)
     expect(updated.doors).toBe(2)
     expect(updated.name).toBe("Sedan")
     expect(updated.capacity).toBe(5)
-    api.cars.refit(c, { d: 3 })
-    let refitted = api.cars.getById(c)
+    A.refitCar(id: c.id, d: 3)
+    let refitted = A.getCarById(id: c.id)
     expect(refitted.doors).toBe(3)
   }
 
@@ -55,12 +55,12 @@ system TPHScaffolded {
   // subtypes coexist in the shared table (the classic TPH failure: the second
   // discriminator's write clobbers or is clobbered by the first).
   test e2e "the second TPH concrete round-trips beside the first" against d {
-    let t = api.trucks.create({ name: "Hauler", capacity: 2, payloadKg: 5000 })
-    let read = api.trucks.getById(t)
+    let t = A.createTruck(name: "Hauler", capacity: 2, payloadKg: 5000)
+    let read = A.getTruckById(id: t.id)
     expect(read.name).toBe("Hauler")
     expect(read.payloadKg).toBe(5000)
-    api.trucks.update(t, { payloadKg: 7000 })
-    let updated = api.trucks.getById(t)
+    A.updateTruck(id: t.id, payloadKg: 7000)
+    let updated = A.getTruckById(id: t.id)
     expect(updated.payloadKg).toBe(7000)
     expect(updated.name).toBe("Hauler")
 
@@ -72,33 +72,33 @@ system TPHScaffolded {
     // predicate answers 2 on BOTH.  Every list read below is 0- or 1-row on
     // purpose — a subtype's `all` is a bare unbounded array with no `sort`
     // param, so a 2-row read would have no deterministic order to record.
-    let trucks = api.trucks.all()
+    let trucks = A.listTrucks()
     expect(trucks.total).toBe(1)
-    let cars = api.cars.all()
+    let cars = A.listCars()
     expect(cars.total).toBe(1)
 
     // The abstract base's polymorphic reads see both kinds: one list, and a
     // by-id read answering each row as its own subtype.
-    expect(api.vehicles.all().total).toBe(2)
-    expect(api.vehicles.getById(t).name).toBe("Hauler")
+    expect(A.listVehicles().total).toBe(2)
+    expect(A.getVehicleById(id: t.id).name).toBe("Hauler")
     //
     // DELETE of one row out of the shared table must remove EXACTLY that row.
     // A second car is minted so the car delete has a row of its own; the
     // block's original car is the witness that survives it.
-    let spare = api.cars.create({ name: "Coupe", capacity: 2, doors: 2 })
-    api.cars.destroy(spare)
-    expect(api.cars.getById(spare)).toThrow(404)
-    let carsAfter = api.cars.all()
+    let spare = A.createCar(name: "Coupe", capacity: 2, doors: 2)
+    A.destroyCar(id: spare.id)
+    expect(A.getCarById(id: spare.id)).toThrow(404)
+    let carsAfter = A.listCars()
     expect(carsAfter.total).toBe(1)
 
     // …and deleting the OTHER discriminator's row must not touch this one — the
     // classic TPH delete failure is a DELETE that carries the id but not the
     // kind (or the kind but not the id), and both empty more than they should.
-    api.trucks.destroy(t)
-    expect(api.trucks.getById(t)).toThrow(404)
-    let trucksAfter = api.trucks.all()
+    A.destroyTruck(id: t.id)
+    expect(A.getTruckById(id: t.id)).toThrow(404)
+    let trucksAfter = A.listTrucks()
     expect(trucksAfter.total).toBe(0)
-    let carsStill = api.cars.all()
+    let carsStill = A.listCars()
     expect(carsStill.total).toBe(1)
   }
 }

@@ -1,0 +1,51 @@
+{
+  "title": "a workflow or handler that only reads a row loads it under the read scope",
+  "doc": "workflow",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "`deny write` refuses every caller; the e2e body asserts the 404s.",
+    "create POST /api/badges": "principalFreeGate",
+    "destroy DELETE /api/badges/{id}": "principalFreeGate",
+    "operation POST /api/badges/{id}/rename": "principalFreeGate",
+    "operation POST /api/badges/{id}/update": "principalFreeGate"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8276",
+        "expect": "fail",
+        "tests": {
+          "a body that only reads a row needs no write access to it": "422"
+        },
+        "reason": "A routed handler refuses an id sent in its body."
+      },
+      "dapper": {
+        "issue": "#8276",
+        "expect": "fail",
+        "tests": {
+          "a body that only reads a row needs no write access to it": "422"
+        },
+        "reason": "A routed handler refuses an id sent in its body."
+      },
+      "java": {
+        "issue": "#8276",
+        "expect": "fail",
+        "tests": {
+          "a body that only reads a row needs no write access to it": "404"
+        },
+        "reason": "A workflow loads every row under the write scope."
+      },
+      "elixir": {
+        "issue": "#8276",
+        "expect": "wire",
+        "reason": "The 404 of a sent command does not name the row."
+      }
+    }
+  }
+}

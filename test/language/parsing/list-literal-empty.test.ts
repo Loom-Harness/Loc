@@ -20,7 +20,7 @@ const wrap = (expr: string) => `
 system S {
   subdomain M {
     context C {
-      aggregate A {
+      aggregate A is optimisticallyConcurrent {
         n: string
         tags: string[]
         operation set() { tags := ${expr} }

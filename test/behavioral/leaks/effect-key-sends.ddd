@@ -1,0 +1,66 @@
+// The stored results of the sends a workflow makes to another database
+// (effect-key-owners.mjs): whose they are, what a retry finds, and how long they
+// stay.  Drizzle only: MikroORM refuses such a send.
+system EffectKeySends {
+  roles { admin }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent {
+        ref: string
+        create(ref: string) { ref := ref }
+        operation place() { emit Placed { order: this.id, ref: this.ref } }
+      }
+      event Placed { order: Order id, ref: string }
+      channel Live { carries: [Placed]  delivery: queue  retention: work }
+      workflow OpenOnly {
+        create(ref: string, amt: int): Billing.Bill id {
+          let b = send Billing.OpenBill { ref: ref, amt: amt }
+          return b
+        }
+      }
+      // Two reactions to one event, each sending the same command.
+      workflow First { orderId: Order id  create(e: Placed) by e.order { send Billing.OpenBill { ref: "first", amt: 1 } } }
+      workflow Second { orderId: Order id  create(e: Placed) by e.order { send Billing.OpenBill { ref: "second", amt: 2 } } }
+    }
+    context Billing has handlers, multitenancy {
+      aggregate Bill is optimisticallyConcurrent {
+        ref: string
+        amt: int
+        create(ref: string, amt: int) { ref := ref  amt := amt }
+      }
+      published command OpenBill { ref: string, amt: int }
+      commandHandler OpenBillHandler(cmd: OpenBill): Bill id {
+        let b = Bill.create(ref: cmd.ref, amt: cmd.amt)
+        return b.id
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage main { type: postgres }
+  storage ledger { type: postgres }
+  resource dirState { for: Directory, kind: state, use: main }
+  resource salesState { for: Sales, kind: state, use: main }
+  resource billingState { for: Billing, kind: state, use: ledger }
+  deployable shop {
+    platform: node
+    contexts: [Directory, Sales, Billing]
+    dataSources: [dirState, salesState, billingState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+language Domain {
+  term Order { plural: Orders }
+  term Org { plural: Orgs }
+  term OpenOnly { plural: OpenOnlies }
+  term First { plural: Firsts }
+  term Second { plural: Seconds }
+  term Bill { plural: Bills }
+}

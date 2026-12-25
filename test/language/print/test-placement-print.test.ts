@@ -16,7 +16,7 @@ system S {
     valueObject Cost { amount: decimal  currency: string
       test "vo nested" { expect(1).toBe(1) }
     }
-    aggregate Order { code: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "svc nested" { expect(1).toBe(1) }
@@ -44,8 +44,8 @@ describe("print: a test body's operating-context line", () => {
   const E2E = `
 system S {
   test e2e "scoped" against d {
-    in { org: acme, reason: "ticket 4711" }
-    in { org: "Globex Ltd" }
+    in { tenant: acme, reason: "ticket 4711" }
+    in { tenant: "Globex Ltd" }
     expect(1).toBe(1)
   }
 }
@@ -55,8 +55,8 @@ system S {
     const first = await parseString(E2E, { validate: false });
     expect(first.errors, first.errors.join("\n")).toEqual([]);
     const printed = first.model.members.map((m) => printStructural(m)).join("\n");
-    expect(printed).toContain('in { org: acme, reason: "ticket 4711" }');
-    expect(printed).toContain('in { org: "Globex Ltd" }');
+    expect(printed).toContain('in { tenant: acme, reason: "ticket 4711" }');
+    expect(printed).toContain('in { tenant: "Globex Ltd" }');
     const second = await parseString(printed, { validate: false });
     expect(second.errors, second.errors.join("\n")).toEqual([]);
     expect(second.model.members.map((m) => printStructural(m)).join("\n")).toBe(printed);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { realtimeStreamCredential } from "../../../src/ir/util/realtime-rooms.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -29,7 +30,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
  *  `auth { oidc }` block and a broadcast channel, plus an `auth: ui` SPA that
  *  handles the carried event (so the realtime client is emitted). */
 function authedSystem(framework: string): string {
-  return `
+  return bindUiApis(`
 system RealtimeAuth {
   user {
     id: string
@@ -58,7 +59,6 @@ system RealtimeAuth {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     ${framework === "feliz" ? "" : `framework: ${framework}`}
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -74,12 +74,12 @@ system RealtimeAuth {
   deployable webApp {
     platform: ${framework === "feliz" ? "feliz" : "web"}${designClauseFor(framework)}
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
     auth: ui
   }
 }
-`;
+`);
 }
 
 /** The same system with NO auth anywhere — the byte-identical control. */
@@ -153,8 +153,8 @@ describe("realtime SSE stream carries the api client's credential (M-T4.12)", ()
     const all = await generateSystemFiles(authedSystem("react"));
     const oidc = all.get("backend/platform/auth/oidc.ts") ?? "";
     expect(oidc).not.toBe("");
-    expect(oidc).toContain('const cookies = req.headers.get("cookie");');
-    expect(oidc).toContain('if (pair.slice(0, eq).trim() !== "session") continue;');
+    // The reader itself runs in `test/kit/node-session-cookie.test.ts`.
+    expect(oidc).toContain('return sessionToken(req.headers.get("cookie"));');
   });
 });
 

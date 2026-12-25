@@ -3,18 +3,17 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product has crud { name: string  price: money  note: string? }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money  note: string? }
     }
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page ProductNew { route: "/products/new"  body: CreateForm { of: Product } }
     page Home { route: "/"  body: Text { "home" } }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

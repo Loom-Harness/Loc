@@ -10,7 +10,7 @@
 system CrossDeployable {
   subdomain Orders {
     context Orders has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string check orderCodeIsRequired: code.trim().length > 0
         status: string
       }
@@ -18,7 +18,7 @@ system CrossDeployable {
   }
   subdomain Shipping {
     context Shipping has handlers {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderCode: string
         status: string
       }
@@ -28,7 +28,7 @@ system CrossDeployable {
         // that broke every backend before `src/ir/util/foreign-ids.ts`.
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
       // The COLLECTION half.  Two things are pinned here that nothing else
@@ -45,7 +45,7 @@ system CrossDeployable {
         create(label: string) {
           let listing = orders.listOrders()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
-          send CreateShipmentCommand { orderCode: label, status: note }
+          send CreateShipment { orderCode: label, status: note }
         }
       }
       // The WRITE half: the caller creates a row in the CALLEE's database
@@ -55,7 +55,7 @@ system CrossDeployable {
       workflow placeOrder {
         create(code: string) {
           let created = orders.createOrder({ code: code, status: "Draft" })
-          send CreateShipmentCommand { orderCode: code, status: "Placed" }
+          send CreateShipment { orderCode: code, status: "Placed" }
         }
       }
     }

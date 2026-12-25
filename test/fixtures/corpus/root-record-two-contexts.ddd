@@ -1,0 +1,59 @@
+// Two contexts of one deployable take the same root-level record as a workflow
+// parameter, and both parse text: each name is declared once in the project.
+payload Contact { email: string }
+system RootRecordTwoContexts {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Lead is optimisticallyConcurrent { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
+      command CountLead { text: string }
+      commandHandler CountingLead(cmd: CountLead): int {
+        let parsed = cmd.text.toInt()
+        return match parsed { int v => v, ParseError e => 0 }
+      }
+      workflow AddLead { create(contact: Contact) { send CreateLead { email: contact.email, n: 1 } } }
+    }
+    context Stock has handlers {
+      aggregate Vendor is optimisticallyConcurrent { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
+      command CountVendor { text: string }
+      commandHandler CountingVendor(cmd: CountVendor): int {
+        let parsed = cmd.text.toInt()
+        return match parsed { int v => v, ParseError e => 0 }
+      }
+      workflow AddVendor { create(contact: Contact) { send CreateVendor { email: contact.email, n: 1 } } }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/count-lead" send Sales.CountLead
+    route POST "/count-vendor" send Stock.CountVendor
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource stockState { for: Stock, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales, Stock]
+    dataSources: [salesState, stockState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "both contexts start a workflow with the shared record and parse text" against d {
+    ShopApi.startAddLead(contact: { email: "a@x.test" })
+    ShopApi.startAddVendor(contact: { email: "b@x.test" })
+    expect(ShopApi.listLeads().items.first().email).toBe("a@x.test")
+    expect(ShopApi.listVendors().items.first().email).toBe("b@x.test")
+    expect(ShopApi.countingLead(text: "12")).toBe(12)
+    expect(ShopApi.countingVendor(text: "x")).toBe(0)
+    let lead = ShopApi.createLead(email: "c@x.test", n: 2)
+    expect(ShopApi.getLeadById(id: lead.id).n).toBe(2)
+    let vendor = ShopApi.createVendor(email: "d@x.test", n: 3)
+    expect(ShopApi.getVendorById(id: vendor.id).n).toBe(3)
+  }
+}
+
+language Domain {
+  term Lead { plural: Leads }
+  term Vendor { plural: Vendors }
+  term AddLead { plural: AddLeads }
+  term AddVendor { plural: AddVendors }
+}

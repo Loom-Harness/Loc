@@ -22,10 +22,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -38,10 +38,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -70,10 +73,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -86,10 +89,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -97,10 +103,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -116,10 +122,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -150,10 +159,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -166,10 +175,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -177,10 +189,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -196,10 +208,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -207,10 +222,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -223,10 +238,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -234,10 +252,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -250,10 +268,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -282,10 +303,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -298,10 +319,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -309,10 +333,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -328,10 +352,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -339,10 +366,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -355,10 +382,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -366,10 +396,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -382,10 +412,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -393,10 +426,10 @@
             "action": "Restock",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -409,10 +442,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -441,10 +477,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -457,10 +493,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -468,10 +507,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -487,10 +526,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -498,10 +540,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -514,10 +556,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -525,10 +570,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -541,10 +586,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -552,10 +600,10 @@
             "action": "Restock",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -568,10 +616,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -582,10 +633,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -593,10 +647,10 @@
             "action": "bump",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -612,10 +666,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -623,10 +680,10 @@
             "action": "Echo.Bumped",
             "actor": {
               "causedBy": "ann",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": null,
               "role": null
             },
@@ -637,10 +694,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -665,10 +725,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -693,10 +756,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -762,10 +828,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -778,10 +844,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -789,10 +858,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -808,10 +877,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -819,10 +891,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -835,10 +907,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -846,10 +921,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -862,10 +937,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -873,10 +951,10 @@
             "action": "Restock",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -889,10 +967,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -903,10 +984,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -914,10 +998,10 @@
             "action": "bump",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -933,10 +1017,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -944,10 +1031,10 @@
             "action": "Echo.Bumped",
             "actor": {
               "causedBy": "ann",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": null,
               "role": null
             },
@@ -958,10 +1045,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -974,103 +1064,285 @@
     },
     {
       "seq": 14,
-      "method": "GET",
-      "path": "/api/orders/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "first",
-              "before": null,
-              "field": "title"
-            },
-            {
-              "after": 1,
-              "before": null,
-              "field": "qty"
-            }
-          ],
-          "correlationId": null,
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "update",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "renamed",
-              "before": "first",
-              "field": "title"
-            },
-            {
-              "after": 3,
-              "before": 1,
-              "field": "qty"
-            }
-          ],
-          "correlationId": null,
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "bump",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": 4,
-              "before": 3,
-              "field": "qty"
-            }
-          ],
-          "correlationId": null,
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 15,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 1,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "OpenPair",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 2,
+              "title": "pair"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Restock",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 9,
+              "title": "restocked"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "disclosed",
+            "actor": null,
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 9,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,
@@ -1083,10 +1355,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1099,10 +1371,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1110,10 +1385,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1129,10 +1404,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1140,10 +1418,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1156,10 +1434,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1167,10 +1448,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1183,10 +1464,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1194,10 +1478,10 @@
             "action": "Restock",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1210,10 +1494,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1224,10 +1511,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1235,10 +1525,10 @@
             "action": "bump",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1254,10 +1544,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1265,10 +1558,10 @@
             "action": "Echo.Bumped",
             "actor": {
               "causedBy": "ann",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": null,
               "role": null
             },
@@ -1279,10 +1572,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1290,10 +1586,10 @@
             "action": "destroy",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1306,10 +1602,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
@@ -1322,254 +1621,6 @@
     },
     {
       "seq": 17,
-      "method": "GET",
-      "path": "/api/audit/trail",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "action": "create",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": {
-              "qty": 1,
-              "title": "first"
-            },
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "update",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": {
-              "qty": 3,
-              "title": "renamed"
-            },
-            "at": "<timestamp>",
-            "before": {
-              "qty": 1,
-              "title": "first"
-            },
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "OpenPair",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": {
-              "qty": 1,
-              "title": "pair"
-            },
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "OpenPair",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": {
-              "qty": 2,
-              "title": "pair"
-            },
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "Restock",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": {
-              "qty": 9,
-              "title": "restocked"
-            },
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "disclosed",
-            "actor": null,
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "bump",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": {
-              "qty": 4,
-              "title": "renamed"
-            },
-            "at": "<timestamp>",
-            "before": {
-              "qty": 3,
-              "title": "renamed"
-            },
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "Echo.Bumped",
-            "actor": {
-              "causedBy": "ann",
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": true,
-              "operatingOrg": null,
-              "permissions": null,
-              "role": null
-            },
-            "after": {
-              "qty": 0,
-              "title": "echo"
-            },
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          },
-          {
-            "action": "destroy",
-            "actor": {
-              "causedBy": null,
-              "homeOrg": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingOrg": null,
-              "permissions": [
-                "ops.manage"
-              ],
-              "role": null
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": {
-              "qty": 4,
-              "title": "renamed"
-            },
-            "commandId": "<volatile:key>",
-            "fields": null,
-            "id": "<volatile:key>",
-            "kind": "change",
-            "operatingOrg": null,
-            "targetId": "<volatile:key>",
-            "targetType": "Order"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 9,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 18,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -1586,7 +1637,129 @@
       }
     },
     {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "first",
+                "before": null,
+                "field": "title"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "qty"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "renamed",
+                "before": "first",
+                "field": "title"
+              },
+              {
+                "after": 3,
+                "before": 1,
+                "field": "qty"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": 4,
+                "before": 3,
+                "field": "qty"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -1600,7 +1773,30 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -1614,7 +1810,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 26,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1628,7 +1824,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 27,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -1642,7 +1838,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 28,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1652,7 +1848,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 29,
       "method": "POST",
       "path": "/api/orders/{id}/bump",
       "status": 404,
@@ -1669,7 +1865,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 30,
       "method": "POST",
       "path": "/api/orders/{id}/bump",
       "status": 404,
@@ -1686,7 +1882,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/{id}/bump",
       "status": 404,
@@ -1703,7 +1899,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 32,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -1712,7 +1908,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 33,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -1726,7 +1922,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 34,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 200,
@@ -1736,10 +1932,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1752,10 +1948,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1763,10 +1962,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1782,10 +1981,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1793,10 +1995,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1809,10 +2011,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1820,10 +2025,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1836,10 +2041,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1847,10 +2055,10 @@
             "action": "Restock",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1863,10 +2071,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1877,10 +2088,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1888,10 +2102,10 @@
             "action": "bump",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1907,10 +2121,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1918,10 +2135,10 @@
             "action": "Echo.Bumped",
             "actor": {
               "causedBy": "ann",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": null,
               "role": null
             },
@@ -1932,10 +2149,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1943,10 +2163,10 @@
             "action": "destroy",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1959,10 +2179,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -1970,10 +2193,179 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "disclosed",
+            "actor": null,
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [],
+              "role": null
+            },
+            "after": {
+              "qty": 1,
+              "title": "bob's"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -1986,22 +2378,25 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 10,
+        "total": 16,
         "totalPages": 1
       }
     },
     {
-      "seq": 30,
+      "seq": 35,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 403,
@@ -2015,7 +2410,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 36,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 200,
@@ -2028,7 +2423,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 37,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 403,
@@ -2042,7 +2437,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 38,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 200,
@@ -2055,7 +2450,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 39,
       "method": "GET",
       "path": "/api/audit_entries",
       "status": 403,
@@ -2069,7 +2464,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 40,
       "method": "GET",
       "path": "/api/audit_entries",
       "status": 200,
@@ -2079,10 +2474,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2095,10 +2490,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2106,10 +2504,10 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2125,10 +2523,13 @@
               "title": "first"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2136,10 +2537,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2152,10 +2553,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2163,10 +2567,10 @@
             "action": "OpenPair",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2179,10 +2583,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2190,10 +2597,10 @@
             "action": "Restock",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2206,10 +2613,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2220,10 +2630,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "disclosure",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2231,10 +2644,10 @@
             "action": "bump",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2250,10 +2663,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2261,10 +2677,10 @@
             "action": "Echo.Bumped",
             "actor": {
               "causedBy": "ann",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": null,
               "role": null
             },
@@ -2275,10 +2691,13 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2286,10 +2705,10 @@
             "action": "destroy",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2302,10 +2721,13 @@
               "title": "renamed"
             },
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -2313,10 +2735,179 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingOrg": null,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 1,
+              "title": "first"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "update",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 1,
+              "title": "first"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "disclosed",
+            "actor": null,
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "bump",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "qty": 4,
+              "title": "renamed"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "qty": 3,
+              "title": "renamed"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "Echo.Bumped",
+            "actor": {
+              "causedBy": "ann",
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": null
+            },
+            "after": {
+              "qty": 0,
+              "title": "echo"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [],
+              "role": null
+            },
+            "after": {
+              "qty": 1,
+              "title": "bob's"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Order"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
               "permissions": [
                 "ops.manage"
               ],
@@ -2329,22 +2920,25 @@
             "at": "<timestamp>",
             "before": null,
             "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingOrg": null,
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 10,
+        "total": 16,
         "totalPages": 1
       }
     },
     {
-      "seq": 36,
+      "seq": 41,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 403,
@@ -2358,7 +2952,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 42,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 404,
@@ -2372,6 +2966,64 @@
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "authz ladder probe",
+                "before": null,
+                "field": "title"
+              },
+              {
+                "after": 1,
+                "before": null,
+                "field": "qty"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
       }
     }
   ]

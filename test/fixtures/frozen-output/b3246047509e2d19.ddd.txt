@@ -1,9 +1,8 @@
 
 system Demo {
-  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain S { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api A has routes(of: S)
   ui Web {
-    api C: A
     store Cart { state { count: int = 0 } action bump() { count += 1 } }
     page Uses { route: "/c" body: Heading { Cart.count, level: 1 } }
     page Home { route: "/" body: Heading { "hi", level: 1 } }
@@ -16,7 +15,7 @@ system Demo {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
 }

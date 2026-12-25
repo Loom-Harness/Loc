@@ -9,14 +9,14 @@
 system FulfillmentSys {
   subdomain Fulfillment {
     context Fulfillment has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         derived display: string = customerId
         status: string
         total: int
       }
 
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         derived display: string = status
         status: string
@@ -65,7 +65,7 @@ system FulfillmentSys {
 
         // Continuation: routes to the started instance by order; marks shipment.
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipmentCommand { id: s.shipment }
+          send MarkTrackedShipment { id: s.shipment }
         }
       }
     }
@@ -80,7 +80,7 @@ system FulfillmentSys {
     contexts: [Fulfillment]
     dataSources: [fulfillmentState]
     serves: FulfillmentApi
-    ui: FulfillmentAdmin
+    ui: FulfillmentAdmin { FulfillmentApi: phoenixApp }
     port: 4000
   }
 }

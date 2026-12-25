@@ -1,9 +1,9 @@
-// `tenant: path "org"` — `GET /<org id>/api/notes`: how a request names its org is chosen per deployable
-// (docs/tenancy.md).  A header (or path) source only NAMES the org: the caller
-// has no home org, the named org passes the org-switch gate (membership here),
-// and the tenant floor reads `organizationContext.org`, never a claim.
+// `tenant: path "tenant"` — `GET /<tenant id>/api/notes`: how a request names its tenant is chosen per deployable
+// (docs/tenancy.md).  A header (or path) source only NAMES the tenant: the caller
+// has no home tenant, the named tenant passes the tenant-switch gate (membership here),
+// and the tenant floor reads `currentTenant`, never a claim.
 //
-// `in { org: acme }` names the registry's seed row labelled `acme`; the
+// `in { tenant: acme }` names the registry's seed row labelled `acme`; the
 // deployable's source decides how the test sends it (here the leading path segment).
 system TenantSourcePath {
   roles { admin grants [membersManage] }
@@ -13,64 +13,76 @@ system TenantSourcePath {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     permissions { membersManage }
     sensitivity { pii }
-    context People has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-
-      aggregate Note is tenantOwned has crud {
-        text: string
-      }
-
-      policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
 
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
       }
 
       policy {
         write Org requires currentUser.tenantId == "root"
       }
     }
+    context People has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
+        text: string
+      }
+
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is optimisticallyConcurrent { }
+
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
+      }
+    }
   }
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [People]
-    dataSources: [state]
+    contexts: [Directory, People]
+    dataSources: [directoryState, state]
     serves: PeopleApi
     port: 4000
     auth: required
     tenant: path "org"
   }
 
-  test e2e "a member enters the org the path names" against d {
+  test e2e "a member enters the tenant the path names" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: acme }
-    let n = api.notes.create({ text: "hello" })
-    expect(api.notes.getById(n).text).toBe("hello")
+    in { tenant: acme }
+    let n = PeopleApi.createNote(text: "hello")
+    expect(PeopleApi.getNoteById(id: n.id).text).toBe("hello")
   }
 
-  test e2e "a caller who is not a member of the named org is refused" against d {
+  test e2e "a caller who is not a member of the named tenant is refused" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: globex }
-    expect(api.notes.create({ text: "nope" })).toThrow(403)
+    in { tenant: globex }
+    expect(PeopleApi.createNote(text: "nope")).toThrow(403)
   }
 
-  test e2e "the org the path names is the only org the caller sees" against d {
+  test e2e "a caller with no membership anywhere enters no tenant" against d {
+    as { id: "eve", tenantId: "none" }
+    in { tenant: acme }
+    expect(PeopleApi.createNote(text: "nope")).toThrow(403)
+  }
+
+  test e2e "the tenant the path names is the only tenant the caller sees" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: acme }
-    let n = api.notes.create({ text: "mine" })
+    in { tenant: acme }
+    let n = PeopleApi.createNote(text: "mine")
     as { id: "gil", tenantId: "none" }
-    in { org: globex }
-    expect(api.notes.getById(n)).toThrow(404)
+    in { tenant: globex }
+    expect(PeopleApi.getNoteById(id: n.id)).toThrow(404)
   }
 }
 

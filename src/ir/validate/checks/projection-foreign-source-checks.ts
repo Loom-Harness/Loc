@@ -16,10 +16,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
-import type { SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateProjectionForeignSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateProjectionForeignSources(
+  sys: DeclaredSystemIR,
+  diags: LoomDiagnostic[],
+): void {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const subdomainOf = subdomainLookup(sys);
   for (const ctx of contexts) {

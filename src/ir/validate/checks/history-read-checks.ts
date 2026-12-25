@@ -10,8 +10,12 @@
 //
 //   loom.history-read-placement — the read stands outside a queryHandler
 //       `let`.
+//   loom.history-read-unpaged   — a handler answers a whole trail where live
+//       targets alone serve it.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
-//       audited command, or its response record leaves no field to diff.
+//       change trail, or its response record leaves no field to diff.
+//   loom.audit-history-closed   — a context keeps a trail, and no `policy`
+//       line says who may read it, so every read of it is refused.
 //   loom.instance-read-placement — `W.instances()` / `W.instance(k)` outside a
 //       queryHandler `let`.
 //   loom.instance-read-unobservable — the workflow keeps no instance rows to
@@ -23,10 +27,16 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { backendPlatformNames } from "../../../platform/metadata.js";
+import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
+import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
+  DeclaredSystemIR,
   ProjectionIR,
-  TypeIR,
+  QueryHandlerIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import {
@@ -34,24 +44,14 @@ import {
   isQueryTimeProjection,
   isSingletonProjection,
 } from "../../types/loom-ir.js";
+import { loweredProjection } from "../../types/lowered.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
+import { returnedListRead } from "../../util/paged-run.js";
 import { wholeTableAggregates } from "../../util/projection-aggregate.js";
+import { isQueryStringType } from "../../util/query-string-type.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-/** The primitives a query string carries as one scalar — the set the derived
- *  projection route checks. */
-const QUERY_STRING_PRIMITIVES: readonly string[] = [
-  "string",
-  "int",
-  "long",
-  "bool",
-  "decimal",
-  "money",
-  "date",
-  "datetime",
-  "guid",
-];
+import { mountedUis } from "./ui-framework-checks.js";
 
 /** Why a body read does not fit the projection it names, or undefined when it
  *  does.  A folded projection is read by `all()` / `get(key)`; a query-time one
@@ -66,30 +66,155 @@ function projectionReadMisfit(
       ? "a folded projection is read with `all()` or `get(key)`"
       : undefined;
   }
-  if (!isQueryTimeProjection(p) || !isSingletonProjection(p))
-    return "only an unkeyed query-time projection is read in a body";
+  if (!isQueryTimeProjection(p)) return "only a query-time or folded projection is read in a body";
   if (s.read.op === "one")
-    return "a query-time projection has no key; read it with `all()` or `get()`";
-  const declared = p.params?.length ?? 0;
+    return isSingletonProjection(p)
+      ? "a query-time projection has no key; read it with `all()` or `get()`"
+      : "a keyed query-time projection is read with `all()`; it has no read by key";
+  const { params } = loweredProjection(p);
+  const declared = params.length;
   const passed = s.args?.length ?? 0;
   if (declared !== passed)
     return declared === 0
       ? "it declares no parameters"
       : `it declares ${declared} parameter${declared === 1 ? "" : "s"}, so read it as \`${p.name}(…).${s.single ? "get" : "all"}()\``;
-  const carried = (t: TypeIR): boolean => {
-    if (t.kind === "optional") return carried(t.inner);
-    if (t.kind === "id" || t.kind === "enum") return true;
-    return t.kind === "primitive" && QUERY_STRING_PRIMITIVES.includes(t.name);
-  };
-  const unread = p.params?.find((q) => !carried(q.type));
+  const unread = params.find((q) => !isQueryStringType(q.type));
   if (unread)
-    return `its parameter '${unread.name}' is not a scalar a query string carries (a primitive, an id or an enum, optionally nullable), which a body read passes as it is`;
+    return `its parameter '${unread.name}' is not one a query string carries (a primitive, an id, an enum or a list of those, optionally nullable), which a body read passes as it is`;
   // A body read answers what the projection's route does: one object only for
   // a whole-table aggregation, rows otherwise (a per-row `select` included).
   const shape = wholeTableAggregates(p) ? "one" : "many";
   if (shape === "one" && !s.single) return "it answers one row; read it with `get()`";
   if (shape === "many" && s.single) return "it answers rows; read them with `all()`";
   return undefined;
+}
+
+/** Every statement of a query handler, nested ones included. */
+function eachQueryStmt(h: QueryHandlerIR, visit: (s: WorkflowStmtIR) => void): void {
+  for (const top of h.statements) walkWorkflowStmtsDeep(top, visit);
+}
+
+type Refusal = Pick<LoomDiagnostic, "code" | "message" | "origin">;
+
+/** The refusals of a handler that reads a whole growing list for anything but
+ *  the page it answers: it answers the list, or computes from it. */
+function unpagedLists(h: QueryHandlerIR, ctx: BoundedContextIR): Refusal[] {
+  const rt = h.returnType;
+  // `loom.paged-query-handler-shape` keeps a paged handler to its one read.
+  if (rt && pagedReturn(rt)) return [];
+  // The caller's own memberships: one row per org they belong to, which the
+  // org switch reads whole.
+  if (h.name === MEMBERSHIP_FEED_HANDLER) return [];
+  const element = rt?.kind === "array" ? rt.element : undefined;
+  if (element?.kind === "primitive" && element.name === "AuditEntry")
+    return [
+      {
+        code: "loom.history-read-unpaged",
+        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+      },
+    ];
+  const returned = element && returnedListRead(h);
+  const row = element?.kind === "entity" ? element.name : "<Row>";
+  const out: Refusal[] = [];
+  const visit = (s: WorkflowStmtIR): void => {
+    if (s.kind === "instance-let" && s.read.op === "all") {
+      out.push({
+        code: "loom.instance-read-unpaged",
+        message:
+          s === returned
+            ? diagMessage("loom.instance-read-unpaged", {
+                handler: h.name,
+                workflow: s.workflowName,
+                row,
+              })
+            : diagMessage("loom.instance-read-unpaged#computed", {
+                handler: h.name,
+                workflow: s.workflowName,
+              }),
+        origin: s.origin,
+      });
+    }
+    if (s.kind === "projection-let" && s.read.op === "all" && !s.single) {
+      out.push({
+        code: "loom.projection-read-unpaged",
+        message:
+          s === returned
+            ? diagMessage("loom.projection-read-unpaged", {
+                handler: h.name,
+                projection: s.projectionName,
+                row,
+              })
+            : diagMessage("loom.projection-read-unpaged#computed", {
+                handler: h.name,
+                projection: s.projectionName,
+                folded: (ctx.projections ?? []).some(
+                  (x) => x.name === s.projectionName && isMaterializedProjection(x),
+                ),
+              }),
+        origin: s.origin,
+      });
+    }
+  };
+  eachQueryStmt(h, visit);
+  return out;
+}
+
+/** `loom.history-read-unpaged`, `loom.instance-read-unpaged` and
+ *  `loom.projection-read-unpaged`: a queryHandler that answers a whole audit
+ *  trail, every instance of a workflow or every row of a projection, in a context
+ *  live targets alone serve.  Each grows without bound, so it is read a page at a
+ *  time; a frozen backend or ui keeps the list it was
+ *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
+export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+    const lists = (ctx.queryHandlers ?? []).flatMap((h) =>
+      h.extern ? [] : unpagedLists(h, ctx).map((found) => ({ h, found })),
+    );
+    if (lists.length === 0) continue;
+    const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
+    const backends = hosts.filter((d) => backendPlatformNames().includes(d.platform));
+    const readers = sys.deployables.filter(
+      (d) => backends.includes(d) || backends.some((b) => b.name === d.targetName),
+    );
+    const live = servedByLiveTargets({
+      backends: backends.map((d) => d.platform),
+      uis: readers.flatMap((d) =>
+        mountedUis(sys, d).map(({ ui }) => ({
+          platform: d.platform,
+          framework: ui.framework,
+          design: d.design,
+        })),
+      ),
+    });
+    if (!live) continue;
+    for (const { h, found } of lists)
+      diags.push({
+        severity: "error",
+        code: found.code,
+        message: found.message,
+        source: `${ctx.name}/${h.name}`,
+        origin: found.origin ?? ctx.origin,
+      });
+  }
+}
+
+/** A trail is recorded that nobody can read: closed is the safe default, but a
+ *  history route that refuses every caller is rarely meant. */
+export function validateTrailReadable(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const keepsStore = ctx.aggregates.some((a) => a.builtin && a.name === AUDIT_ENTRY_AGGREGATE);
+  if (!keepsStore || ctx.policyReadGates.some((g) => g.aggregate === AUDIT_ENTRY_AGGREGATE)) return;
+  const trailed = ctx.repositories.filter((r) => r.historyFind).map((r) => r.aggregateName);
+  if (trailed.length === 0) return;
+  diags.push({
+    severity: "warning",
+    code: "loom.audit-history-closed",
+    message: diagMessage("loom.audit-history-closed", {
+      context: ctx.name,
+      aggregates: trailed.map((n) => `'${n}'`).join(", "),
+    }),
+    source: `${ctx.name}/${trailed[0]}`,
+    origin: ctx.aggregates.find((a) => a.name === trailed[0])?.origin,
+  });
 }
 
 export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -105,17 +230,13 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     for (const top of body) walkWorkflowStmtsDeep(top, visit);
   };
 
-  // An `AuditEntry[]` return needs the entry record, which a backend emits
-  // beside the history route of an audited aggregate in this context.
-  const audited = ctx.repositories.some((r) => r.historyFind);
+  // An `AuditEntry` return needs the entry record, which a backend emits
+  // beside the history route of a change-audited aggregate in this context.
+  const keepsTrail = ctx.repositories.some((r) => r.historyFind);
   for (const h of ctx.queryHandlers ?? []) {
     const rt = h.returnType;
-    if (
-      !audited &&
-      rt?.kind === "array" &&
-      rt.element.kind === "primitive" &&
-      rt.element.name === "AuditEntry"
-    )
+    const row = rt?.kind === "array" ? rt.element : rt ? pagedReturn(rt)?.arg : undefined;
+    if (!keepsTrail && row?.kind === "primitive" && row.name === "AuditEntry")
       diags.push({
         severity: "error",
         code: "loom.audit-entry-position",
@@ -128,7 +249,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
       });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "history-let") return;
       const repo = ctx.repositories.find((r) => r.name === s.repoName);
       if (repo?.historyFind) return;
@@ -146,7 +267,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "instance-let") return;
       const wf = ctx.workflows.find((w) => w.name === s.workflowName);
       if (wf?.instanceWireShape) return;
@@ -163,7 +284,7 @@ export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnosti
     });
   }
   for (const h of ctx.queryHandlers ?? []) {
-    each(h.statements, (s) => {
+    eachQueryStmt(h, (s) => {
       if (s.kind !== "projection-let") return;
       const p = (ctx.projections ?? []).find((x) => x.name === s.projectionName);
       const reason = p ? projectionReadMisfit(p, s) : undefined;

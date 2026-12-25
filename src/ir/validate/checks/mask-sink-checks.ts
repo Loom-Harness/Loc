@@ -2,9 +2,15 @@
 // `mask unless` to, refused rather than left as a silent leak.
 //
 //   - loom.mask-flow — a value computed from a masked field reaches an answer
-//     its caller is not held to (`src/ir/plan/mask-answers.ts`), or is left
+//     its caller is not held to (`src/ir/plan/mask-answers.ts`) or a
+//     projection's rows (`src/ir/plan/projection-mask-reads.ts`), or is left
 //     where somebody else reads it and its mask does not follow
-//     (`src/ir/plan/mask-stores.ts`);
+//     (`src/ir/plan/mask-stores.ts`), or a value its
+//     readers may not read reaches the lineage a served `provenanced` field
+//     answers with, which `exposed(…)` does not accept;
+//     The same exits, and a served `derived` or a read's predicate computed
+//     from one (`src/ir/plan/mask-filters.ts`), are refused for a `secret`
+//     field, which nobody may read;
 //   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
 //     accepts one such exit and warns on every build; it is refused where
 //     there is nothing to accept;
@@ -18,28 +24,43 @@
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { carriesFieldMask, conjoins } from "../../enrich/mask-taint.js";
-import { maskedAnswers } from "../../plan/mask-answers.js";
-import { projectionRowMasks } from "../../plan/mask-points.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
+import { conjoins } from "../../enrich/mask-gates.js";
+import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
+import { secretFilters } from "../../plan/mask-filters.js";
 import {
   brokerAccepted,
   brokerMasks,
+  contextsOf,
   type Exposure,
   exposures,
   type MaskedStore,
   maskedStateLoggedInClear,
   maskedStores,
   migrationCopies,
+  unservedLineageInputs,
 } from "../../plan/mask-stores.js";
-import type { BoundedContextIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
+import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
+import type { BoundedContextIR, FieldIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
+import { loweredUniqueKey } from "../../types/lowered.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { lifecycleGates } from "../../util/op-gates.js";
+import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
 function storeRefused(leak: MaskedStore, source: string): LoomDiagnostic {
   const { unit, via, target } = leak;
+  if (leak.secret) {
+    return {
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#secret-written", { unit, via, target }),
+      source,
+    };
+  }
   return {
     severity: "error",
     code: "loom.mask-flow",
@@ -58,17 +79,55 @@ export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[])
 }
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
-  if (!masksEvents && !ctx.aggregates.some(carriesFieldMask)) return;
-  for (const leak of maskedAnswers(ctx)) {
+  for (const { unit, via, target, hidden } of unservedLineageInputs(ctx)) {
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
       message:
-        leak.exit === "result"
-          ? diagMessage("loom.mask-flow#result", { unit: leak.unit, via: leak.via })
-          : diagMessage("loom.mask-flow#echoed", { unit: leak.unit, via: leak.via }),
-      source: `${ctx.name}/${leak.unit}`,
+        hidden === "never"
+          ? diagMessage("loom.mask-flow#lineage", { unit, via, target })
+          : diagMessage("loom.mask-flow#lineage-masked", { unit, via, target }),
+      source: `${ctx.name}/${unit}`,
+    });
+  }
+  const hides = [
+    ...ctx.valueObjects,
+    ...ctx.aggregates.flatMap((a) => [a, ...a.parts]),
+    ...ctx.events,
+    ...ctx.projections.map((p) => ({ fields: p.stateFields })),
+    ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
+  ].some((h) => h.fields.some((f) => fieldMask(f) || f.access === "secret"));
+  if (!hides) return;
+  for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
+    const source = `${ctx.name}/${unit}`;
+    if (secret) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message:
+          exit === "result"
+            ? diagMessage("loom.mask-flow#secret-result", { unit, via })
+            : diagMessage("loom.mask-flow#secret-echoed", { unit, via }),
+        source,
+      });
+      continue;
+    }
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        exit === "result"
+          ? diagMessage("loom.mask-flow#result", { unit, via })
+          : diagMessage("loom.mask-flow#echoed", { unit, via }),
+      source,
+    });
+  }
+  for (const { owner, derived, via } of servedSecretDerived(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#secret-derived", { owner, derived, via }),
+      source: `${ctx.name}/${owner}.${derived}`,
     });
   }
   for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
@@ -76,24 +135,32 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
-      message: diagMessage("loom.mask-flow#logged", {
-        aggregate: leak.aggregate,
-        field: leak.field,
-        event: leak.event,
-        eventField: leak.eventField,
-      }),
+      message: leak.secret
+        ? diagMessage("loom.mask-flow#secret-logged", {
+            aggregate: leak.aggregate,
+            field: leak.field,
+            event: leak.event,
+            eventField: leak.eventField,
+          })
+        : diagMessage("loom.mask-flow#logged", {
+            aggregate: leak.aggregate,
+            field: leak.field,
+            event: leak.event,
+            eventField: leak.eventField,
+          }),
       source: `${ctx.name}/${leak.aggregate}`,
     });
   }
   for (const agg of ctx.aggregates) {
-    const masked = new Map(agg.fields.filter((f) => f.maskUnless).map((f) => [f.name, f] as const));
+    const masked = new Map(agg.fields.filter(fieldMask).map((f) => [f.name, f] as const));
     if (masked.size === 0) continue;
     const createGates = lifecycleGates(canonicalCreate(agg));
     const reported = new Set<string>();
     for (const uk of agg.uniqueKeys ?? []) {
-      for (const col of uk.columns) {
+      for (const col of loweredUniqueKey(uk).columns) {
         const f = masked.get(col);
-        if (!f || reported.has(col) || createGates.some((g) => conjoins(g.expr, f.maskUnless!)))
+        const mask = f && fieldMask(f);
+        if (!f || !mask || reported.has(col) || createGates.some((g) => conjoins(g.expr, mask)))
           continue;
         reported.add(col);
         diags.push({
@@ -104,6 +171,79 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
           origin: f.origin,
         });
       }
+    }
+  }
+}
+
+/** A read whose predicate or order depends on a `secret`, or on a stored event
+ *  with a field some reader may not see. */
+export function validateSecretFilters(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const { unit, via, by } of secretFilters(ctx, contextsOf(sys, ctx)).filters) {
+    const source = `${ctx.name}/${unit}`;
+    if (by === "storedEvent") {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#stored-event", { unit, via }),
+        source,
+      });
+      continue;
+    }
+    if (by === "order") {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#secret-order", { unit, via }),
+        source,
+      });
+      continue;
+    }
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        by === "key"
+          ? diagMessage("loom.mask-flow#secret-key", { unit, via })
+          : diagMessage("loom.mask-flow#secret-filter", { unit, via }),
+      source,
+    });
+  }
+}
+
+/** A query-time projection whose rows carry a hidden value nothing redacts. */
+export function validateProjectionMaskReads(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const proj of ctx.projections) {
+    for (const r of projectionMaskReads(proj, ctx, contextsOf(sys, ctx)).reads) {
+      const name = proj.name;
+      const src = r.source;
+      const vias = r.members.join("', '");
+      const at = { source: `${ctx.name}/projection/${proj.name}`, origin: proj.origin };
+      if (r.secret) {
+        diags.push({
+          severity: "error",
+          code: "loom.mask-flow",
+          message: diagMessage("loom.mask-flow#secret-projected", { name, src, vias }),
+          ...at,
+        });
+        continue;
+      }
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message:
+          r.role === "from"
+            ? diagMessage("loom.mask-flow#projected", { name, src, vias })
+            : diagMessage("loom.mask-flow#joined", { name, src, vias }),
+        ...at,
+      });
     }
   }
 }
@@ -121,6 +261,14 @@ export function validateExposures(
 function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): void {
   for (const e of found) {
     const at = { source: e.source, ...(e.origin ? { origin: e.origin } : {}) };
+    if (e.rows.length > 0) {
+      diags.push({
+        severity: "warning",
+        code: "loom.mask-exposed",
+        message: diagMessage("loom.mask-exposed#rows", { rows: e.rows.join("', '") }),
+        ...at,
+      });
+    }
     if (e.waives.length > 0 || e.asked) {
       diags.push({
         severity: "warning",
@@ -131,7 +279,7 @@ function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): v
             : diagMessage("loom.mask-exposed#asked"),
         ...at,
       });
-    } else {
+    } else if (e.rows.length === 0) {
       diags.push({
         severity: "error",
         code: "loom.mask-exposed-nothing",
@@ -149,7 +297,7 @@ function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): v
 export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const wf of ctx.workflows) {
     for (const f of wf.stateFields ?? []) {
-      if (!f.maskUnless) continue;
+      if (!fieldMask(f)) continue;
       diags.push({
         severity: "error",
         code: "loom.workflow-state-mask",
@@ -161,9 +309,10 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
   }
   for (const proj of ctx.projections) {
     for (const f of proj.stateFields) {
-      if (!f.maskUnless) continue;
+      const mask = fieldMask(f);
+      if (!mask) continue;
       const source = `${ctx.name}/projection/${proj.name}.${f.name}`;
-      const offending = firstNonGateRef(f.maskUnless, GATE_ALLOWED_REFS);
+      const offending = firstNonGateRef(mask, GATE_ALLOWED_REFS);
       if (offending !== null) {
         diags.push({
           severity: "error",
@@ -201,41 +350,105 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
         });
       }
     }
-    // A query-time projection over a masked fold reads the stored rows
-    // directly, past the wire that redacts them.
-    const src = proj.query?.sourceKind === "projection" ? proj.query.source : undefined;
-    const folded = ctx.projections.find((x) => x.name === src);
-    if (folded && projectionRowMasks(folded).length > 0) {
+  }
+}
+
+/** Where a field cannot be `internal` or `secret`: a read has to answer it, or
+ *  nothing would ever read it. */
+export function validateHiddenRowFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const hidden = (fields: readonly FieldIR[] | undefined) => (fields ?? []).filter(isNeverRead);
+  const readBy = [
+    ...ctx.workflows.map((w) => ({
+      row: w.name,
+      at: w.name,
+      key: w.correlationField,
+      fields: w.stateFields,
+    })),
+    ...ctx.projections.map((p) => ({
+      row: p.name,
+      at: `projection/${p.name}`,
+      key: p.correlationField,
+      fields: p.stateFields,
+    })),
+  ];
+  for (const { row, at, key, fields } of readBy) {
+    for (const f of hidden(fields).filter((x) => x.name === key)) {
       diags.push({
         severity: "error",
-        code: "loom.projection-mask-invalid",
-        message: diagMessage("loom.projection-mask-invalid#source", {
-          name: proj.name,
-          src: folded.name,
+        code: "loom.mask-row-field",
+        message: diagMessage("loom.mask-row-field#key", { row, field: f.name }),
+        source: `${ctx.name}/${at}.${f.name}`,
+        origin: f.origin,
+      });
+    }
+  }
+  for (const proj of ctx.projections.filter(isQueryTimeProjection)) {
+    for (const f of hidden(proj.stateFields)) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-row-field",
+        message: diagMessage("loom.mask-row-field#query", { row: proj.name, field: f.name }),
+        source: `${ctx.name}/projection/${proj.name}.${f.name}`,
+        origin: f.origin,
+      });
+    }
+  }
+  for (const p of ctx.payloads.filter((x) => x.kind !== "event")) {
+    for (const f of hidden(p.fields)) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-row-field",
+        message: diagMessage("loom.mask-row-field#record", {
+          kind: p.kind,
+          record: p.name,
+          field: f.name,
+          access: f.access,
         }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
+        source: `${ctx.name}/${p.name}.${f.name}`,
+        origin: f.origin,
+      });
+    }
+  }
+  // An instance is answered as the record of this name, which sends what it names.
+  for (const wf of ctx.workflows) {
+    const record = ctx.payloads.find((p) => p.name === instanceRecordName(wf.name));
+    const kept = new Set(hidden(wf.stateFields).map((f) => f.name));
+    // The key is refused where it is declared.
+    if (wf.correlationField) kept.delete(wf.correlationField);
+    for (const f of record?.fields.filter((x) => kept.has(x.name)) ?? []) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-row-field",
+        message: diagMessage("loom.mask-row-field#instance", {
+          record: record!.name,
+          row: wf.name,
+          field: f.name,
+        }),
+        source: `${ctx.name}/${record!.name}.${f.name}`,
+        origin: f.origin,
       });
     }
   }
 }
 
-/** Refuse each broker-bound channel that carries a masked event field, unless
+/** Refuse each broker-bound channel that carries a hidden event field, unless
  *  every `emit` of the event accepts it with `exposed(…)`. */
 export function validateBrokerEventMasks(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const m of brokerMasks(sys)) {
     if (brokerAccepted(m)) continue;
     const { event, channel, storage } = m;
     const field = m.field.name;
+    const hidden = m.field.access === "secret" ? "`secret`" : "`mask unless`";
     diags.push({
       severity: "error",
       code: "loom.field-mask-event-broker",
       message:
         m.writes.length > 0
-          ? diagMessage("loom.field-mask-event-broker", { event, field, channel, storage })
+          ? diagMessage("loom.field-mask-event-broker", { event, field, hidden, channel, storage })
           : diagMessage("loom.field-mask-event-broker#not-emitted", {
               event,
               field,
+              hidden,
               channel,
               storage,
             }),

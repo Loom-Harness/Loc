@@ -52,6 +52,9 @@ type Shape = {
   readonly find: string;
   /** true when every adapter must ACCEPT and emit it. */
   readonly admitted: boolean;
+  /** A leaf that reads only parameters (`src/ir/util/param-term.ts`): the node
+   *  adapters admit and emit it, the frozen ones refuse it as post-freeze. */
+  readonly liveOnly?: true;
 };
 
 // One row per `ExprIR` kind that can stand in (or under) a predicate.  The
@@ -120,11 +123,12 @@ const SHAPES: readonly Shape[] = [
     find: "find e1(): Order? where true",
     admitted: true,
   },
-  // ---- refused: a leaf that is not a column test --------------------------
+  // ---- refused: a leaf that neither tests a column nor reads a parameter --
   {
     name: "bool parameter in predicate position",
     find: "find e2(f: bool): Order? where f",
-    admitted: false,
+    admitted: true,
+    liveOnly: true,
   },
   {
     name: "currentUser claim in predicate position",
@@ -139,7 +143,8 @@ const SHAPES: readonly Shape[] = [
   {
     name: "comparison with no column on either side",
     find: "find e5(q: int): Order? where q == 1",
-    admitted: false,
+    admitted: true,
+    liveOnly: true,
   },
   {
     name: "arithmetic in predicate position",
@@ -148,7 +153,10 @@ const SHAPES: readonly Shape[] = [
   },
 ];
 
-const ADMITTED = SHAPES.filter((s) => s.admitted);
+const FROZEN_ADAPTERS: ReadonlySet<string> = new Set(["efcore", "dapper"]);
+
+const admittedOn = (adapter: string): readonly Shape[] =>
+  SHAPES.filter((s) => s.admitted && !(s.liveOnly && FROZEN_ADAPTERS.has(adapter)));
 
 /** The criterion a census row's predicate becomes, and a `queryHandler` that
  *  runs it through the repository (`findAllBy<Criterion>`). */
@@ -223,7 +231,12 @@ describe("find-predicate position census (wave C2 / M-T6.35)", () => {
         perAdapter.set(adapter, await errorsFor(platform, readOf(shape.find).members));
       }
       for (const [adapter, errs] of perAdapter) {
-        if (shape.admitted) {
+        if (shape.liveOnly && FROZEN_ADAPTERS.has(adapter)) {
+          expect(
+            errs.join("\n"),
+            `${adapter} must refuse '${shape.name}' as post-freeze`,
+          ).toContain("loom.target-frozen-unsupported");
+        } else if (shape.admitted) {
           expect(errs, `${adapter} must ADMIT '${shape.name}'`).toEqual([]);
         } else {
           expect(
@@ -267,11 +280,12 @@ describe("find-predicate position census (wave C2 / M-T6.35)", () => {
   ];
   for (const [adapter, platform] of ADAPTERS) {
     it(`${adapter} emits a real query for every admitted predicate`, async () => {
-      const finds = ADMITTED.map((s) => readOf(s.find).members).join("\n");
+      const admitted = admittedOn(adapter);
+      const finds = admitted.map((s) => readOf(s.find).members).join("\n");
       const files = await generateSystemFiles(source(platform, finds));
       const all = [...files.values()].join("\n");
-      for (const s of ADMITTED) {
-        const name = `findAllBy${readOf(s.find).name}`;
+      for (const s of admitted) {
+        const name = `${/^(?:node|dotnet)/.test(platform) ? "find" : "findAllBy"}${readOf(s.find).name}`;
         expect(
           all.toLowerCase(),
           `${adapter} emitted no method for '${s.name}' (${name})`,
@@ -281,7 +295,7 @@ describe("find-predicate position census (wave C2 / M-T6.35)", () => {
         expect(
           all,
           `${adapter} emitted an unsupported-predicate STUB for one of the ` +
-            `${ADMITTED.length} admitted shapes — a method that compiles and throws ` +
+            `${admitted.length} admitted shapes — a method that compiles and throws ` +
             `at runtime is not an emission`,
         ).not.toContain(sentinel);
       }

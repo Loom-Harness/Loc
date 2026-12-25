@@ -37,16 +37,24 @@ export const BEHAVIOURAL_PERSONAS = [
   },
 ];
 
+/** How long the tier's tokens live, in seconds.  One set serves the whole run,
+ *  and a full corpus on a busy machine takes longer than the issuer's default
+ *  hour; a case that starts after the expiry answers 401 everywhere. */
+const RUN_LIFETIME_S = 24 * 3600;
+
 /** Start the issuer.  `issuer` / `env` → the backend's OIDC env; `token` →
  *  E2E_BEARER_TOKEN (the authorized principal); `unauthorizedToken` → the
  *  authenticated-but-not-authorized one.  The authorization endpoint signs
  *  `agent` in without a login page. */
 export async function startMockIssuer() {
   const fake = await start({ personas: BEHAVIOURAL_PERSONAS, autoLogin: "agent" });
+  const exp = Math.floor(Date.now() / 1000) + RUN_LIFETIME_S;
   return {
     ...fake,
-    token: await fake.mint("agent"),
-    unauthorizedToken: await fake.mint("visitor"),
+    token: await fake.mint("agent", { exp }),
+    unauthorizedToken: await fake.mint("visitor", { exp }),
+    // The accepted token with one difference: it says it is an ID token.
+    idToken: await fake.mint("agent", { typ: "ID", exp }),
   };
 }
 

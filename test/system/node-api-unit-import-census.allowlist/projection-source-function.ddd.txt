@@ -1,0 +1,3 @@
+projection-source-function.ddd d/shop-api/order.routes.ts repository sales/order.repository
+projection-source-function.ddd d/shop-api/routes.ts host-schema host/schema
+projection-source-function.ddd d/shop-api/routes.ts repository sales/order.repository

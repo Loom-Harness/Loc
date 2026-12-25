@@ -31,15 +31,15 @@ test("an every: timer fires once per period", async ({ page }) => {
     const source = await readEditorSource(page);
     const edited = source
       .replace(
-        "     \n",
-        "     \n" +
-          "      aggregate Sweep { note: string }\n" +
+        "      aggregate Order has crud {",
+        "      aggregate Sweep { note: string }\n" +
           "      event SweepTick { sweep: Sweep id, at: datetime }\n" +
           "      workflow SweepRun {\n" +
           "        sweep: Sweep id\n" +
           "        firedAt: datetime\n" +
           "        create(t: SweepTick) by t.sweep { firedAt := t.at }\n" +
-          "      }\n",
+          "      }\n" +
+          "      aggregate Order has crud {",
       )
       .replace("  storage pg", "  timerSource sweep { for: SweepTick, every: 2s }\n\n  storage pg");
     expect(edited).toContain("timerSource sweep");
@@ -71,7 +71,7 @@ test("an every: timer fires once per period", async ({ page }) => {
         "SELECT CASE WHEN count(*) = count(DISTINCT floor(extract(epoch FROM fired_at) * 1000 / " +
           `${PERIOD_MS})) AND count(*) >= ${WINDOW_PERIODS - 3} THEN 'single-fire-ok' ` +
           "ELSE 'fires=' || count(*) || ' periods=' || count(DISTINCT floor(extract(epoch FROM fired_at) * 1000 / " +
-          `${PERIOD_MS})) END AS verdict FROM orders.sweep_runs`,
+          `${PERIOD_MS})) END AS verdict FROM orders.sweep_run`,
       );
     await page.getByTestId("btn-run-sql").click();
     await expect(page.getByTestId("sql-result")).toContainText("single-fire-ok", { timeout: 30_000 });

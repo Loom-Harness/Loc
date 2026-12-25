@@ -49,7 +49,7 @@ describe("scaffold record names census", () => {
       system S {
         subdomain D {
           context C has handlers {
-            aggregate Order { code: string  create(code: string) { code := code } }
+            aggregate Order is optimisticallyConcurrent { code: string  create(code: string) { code := code } }
             event Opened { amount: int }
             aggregate Ledger persistedAs: eventLog {
               total: int
@@ -64,6 +64,6 @@ describe("scaffold record names census", () => {
     );
     const ctx = lowerModel(model).systems[0]!.subdomains[0]!.contexts[0]!;
     const found = ctx.aggregates.map((agg) => declaredCreateCommandFor(ctx.payloads, agg)?.name);
-    expect(found).toEqual(["CreateOrderCommand", "OpenLedgerCommand"]);
+    expect(found).toEqual(["CreateOrder", "OpenLedger"]);
   });
 });

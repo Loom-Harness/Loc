@@ -2,7 +2,7 @@
 system Ops {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Order { name: string  total: int }
+    aggregate Order is optimisticallyConcurrent { name: string  total: int }
     command CreateOrder { name: string  total: int }
     commandHandler CreateOrder(cmd: CreateOrder): Order id {
       let o = Order.create(name: cmd.name, total: cmd.total)
@@ -19,11 +19,10 @@ system Ops {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     page NewOrder { route: "/orders/new"  body: Stack { Heading { "Place order", level: 1 }, WorkflowForm { runs: placeOrder } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }
 
 language Domain {

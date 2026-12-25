@@ -14,6 +14,7 @@ import {
 import { type FrontendRequestNames, requestNamesForContexts } from "../../ir/util/request-names.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../util/uuid-wire.js";
+import { declareLocals } from "../_imports/ts.js";
 import { SCHEMA_NAMES } from "../_symbols/plan.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import {
@@ -21,7 +22,7 @@ import {
   type FrontendField,
   type SchemaValueObject,
 } from "./aggregate-model.js";
-import { dualTypeAliases, typeParsesFormText, zodForResponse } from "./api-module.js";
+import { dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
@@ -31,6 +32,7 @@ import {
   emitEnumSchema,
   emitValueObjectSchema,
   formTextZod,
+  schemaRef,
 } from "./zod-schemas.js";
 
 // ---------------------------------------------------------------------------
@@ -85,7 +87,7 @@ export function workflowFormStateAliases(
   wf: { name: string; context: string; params?: readonly { type: TypeIR }[] },
   scope: WorkflowsModuleScope,
 ): string[] {
-  if (!wf.params?.some((p) => typeParsesFormText(p.type, scope.typeScope(wf.context)))) return [];
+  if (!wf.params?.some((p) => formStateDiffers(p.type, scope.typeScope(wf.context)))) return [];
   return dualTypeAliases(scope.names.workflow(wf.name));
 }
 
@@ -186,7 +188,7 @@ export function buildWorkflowsApiModule(
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { z } from "zod";`);
   lines.push(`import { ${hooks.join(", ")} } from "${queryPackage}";`);
-  lines.push(`import { api, seg } from "./client";`);
+  lines.push(`import { api, pathSegment } from "./client";`);
   if (scope.usesMoney) {
     lines.push(`import { moneySchema } from "../lib/schemas";`);
   }
@@ -232,18 +234,17 @@ export function buildWorkflowsApiModule(
     }
   }
 
-  return withFormTextImports(
-    narrowSegImport(lines.join("\n")),
-    "../lib/form-text",
-    "../lib/schemas",
+  return declareLocals(
+    withFormTextImports(narrowSegImport(lines.join("\n")), "../lib/form-text", "../lib/schemas"),
+    "src/api/workflows.ts",
   );
 }
 
 /** Read-only instance query hooks for an observable workflow
  *  (workflow-instance-visibility.md): the `<Wf>InstanceResponse` /
  *  `<Wf>InstanceListResponse` Zod schemas (the React mirror of the Hono DTOs)
- *  plus `useAll<Wf>Instances()` / `use<Wf>InstanceById(id)` — the same
- *  react-query shape as an aggregate's `useAll<Agg>` / `use<Agg>ById`. */
+ *  plus `use<Wf>InstanceList()` / `use<Wf>InstanceById(id)` — the same
+ *  react-query shape as an aggregate's `use<Agg>List` / `use<Agg>ById`. */
 function emitInstanceHooks(wf: ContractWorkflow): string[] {
   const T = upperFirst(wf.name);
   const slug = snake(wf.name);
@@ -261,12 +262,12 @@ function emitInstanceHooks(wf: ContractWorkflow): string[] {
     `export const ${SCHEMA_NAMES.instanceListResponse(wf.name)} = z.array(${SCHEMA_NAMES.instanceResponse(wf.name)});`,
   );
   lines.push("");
-  lines.push(`export function useAll${T}Instances() {`);
+  lines.push(`export function use${T}InstanceList() {`);
   lines.push(`  return useQuery({`);
   lines.push(`    queryKey: ${key},`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const r = await api.get(\`/workflows/${slug}/instances\`);`);
-  lines.push(`      return ${SCHEMA_NAMES.instanceListResponse(wf.name)}.parse(r);`);
+  lines.push(`      const response = await api.get(\`/workflows/${slug}/instances\`);`);
+  lines.push(`      return ${SCHEMA_NAMES.instanceListResponse(wf.name)}.parse(response);`);
   lines.push(`    },`);
   lines.push(`  });`);
   lines.push(`}`);
@@ -276,8 +277,10 @@ function emitInstanceHooks(wf: ContractWorkflow): string[] {
   lines.push(`    queryKey: [...${key}, id],`);
   lines.push(`    enabled: !!id,`);
   lines.push(`    queryFn: async () => {`);
-  lines.push(`      const r = await api.get(\`/workflows/${slug}/instances/\${seg(id)}\`);`);
-  lines.push(`      return ${SCHEMA_NAMES.instanceResponse(wf.name)}.parse(r);`);
+  lines.push(
+    `      const response = await api.get(\`/workflows/${slug}/instances/\${pathSegment(id)}\`);`,
+  );
+  lines.push(`      return ${SCHEMA_NAMES.instanceResponse(wf.name)}.parse(response);`);
   lines.push(`    },`);
   lines.push(`  });`);
   lines.push(`}`);
@@ -407,10 +410,11 @@ export { buildWorkflowPageObject } from "./workflow-page-object.js";
 // helpers
 // ---------------------------------------------------------------------------
 
-/** The `<Name>Schema` of a payload record the module declares, if `t` is one. */
+/** A reference to the schema of a payload record the module declares, if `t` is
+ *  one. */
 function recordSchemaName(t: TypeIR, isRecord: (name: string) => boolean): string | undefined {
   const name = payloadTypeName(t);
-  return name !== undefined && isRecord(name) ? `${name}Schema` : undefined;
+  return name !== undefined && isRecord(name) ? schemaRef(name) : undefined;
 }
 
 function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
@@ -453,9 +457,8 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
       // picked holds the submit (`formBlankBlocks`).
       return typeBlankBlocks(t) ? `z.string().regex(${UUID_WIRE_REGEX_LITERAL})` : "z.string()";
     case "enum":
-      return `${t.name}Schema`;
     case "valueobject":
-      return `${t.name}Schema`;
+      return schemaRef(t.name);
     case "entity":
       return recordSchemaName(t, isRecord) ?? "z.unknown()";
     case "array":
@@ -481,14 +484,17 @@ function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): string {
   }
 }
 
-/** Drop the `seg` specifier when the module emitted no path interpolation —
+/** Drop the `pathSegment` specifier when the module emitted no path interpolation —
  *  a workflow module with no instance-by-id read, say.  Same deferred-import
  *  shape the Hono route builder uses for `./problem-details`: emit the wide
  *  import, then narrow it once the body is known.  Without this the generated
  *  file carries an unused import, which `test:biome-gen` flags (and which the
  *  generated projects' own Biome config would too). */
 function narrowSegImport(src: string): string {
-  return /\$\{seg\(/.test(src)
+  return /\$\{pathSegment\(/.test(src)
     ? src
-    : src.replace('import { api, seg } from "./client";', 'import { api } from "./client";');
+    : src.replace(
+        'import { api, pathSegment } from "./client";',
+        'import { api } from "./client";',
+      );
 }

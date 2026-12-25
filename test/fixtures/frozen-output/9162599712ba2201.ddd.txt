@@ -6,7 +6,7 @@ system Shop {
         value: string
         invariant value.matches("^[a-z][a-z0-9_]*$")
       }
-      aggregate Engineer has crud {
+      aggregate Engineer is optimisticallyConcurrent, has crud {
         handle: string
         email: string
           check emailInvalid: email.matches("^[^@]+@[^@]+\\.[^@]+$")

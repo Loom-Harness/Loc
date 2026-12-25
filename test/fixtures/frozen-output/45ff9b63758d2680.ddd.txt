@@ -4,15 +4,15 @@ system Shop {
   api ShopApi has routes(of: Sales)
   subdomain Sales {
     context Sales has handlers {
-      aggregate Product has crud { sku: string  derived display: string = sku }
-      aggregate Order has crud { ref: string  derived display: string = ref }
+      aggregate Product is optimisticallyConcurrent, has crud { sku: string  derived display: string = sku }
+      aggregate Order is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref }
     }
   }
-  ui WebApp has scaffold(subdomains: [Sales]) { api Shop: ShopApi }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
   storage db { type: postgres }
   resource st { for: Sales, kind: state, use: db }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

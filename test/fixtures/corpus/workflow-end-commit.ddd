@@ -5,14 +5,14 @@
 system WorkflowEndCommit {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         note: string
         operation boom() {
           precondition note == "never"
         }
       }
 
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         order: Order id
         n: int
         operation bump() {
@@ -25,31 +25,31 @@ system WorkflowEndCommit {
       // Bumps the order's counter in a branch, then fails.
       workflow BumpThenFail {
         create(o: Order id) {
-          if let c = Counter.find(ForOrder(o)) { send BumpCounterCommand { id: c.id } }
-          send BoomOrderCommand { id: o }
+          if let c = Counter.find(ForOrder(o)) { send BumpCounter { id: c.id } }
+          send BoomOrder { id: o }
         }
       }
 
       // Bumps every counter of the order in a loop, then fails.
       workflow BumpAllThenFail {
         create(o: Order id) {
-          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
-          send BoomOrderCommand { id: o }
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounter { id: c.id } }
+          send BoomOrder { id: o }
         }
       }
 
       // Bumps every counter of the order in a loop and succeeds.
       workflow BumpAll {
         create(o: Order id) {
-          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounter { id: c.id } }
           let x = Order.get(o)
         }
       }
 
       workflow BumpThenFailAtomically transactional {
         create(o: Order id) {
-          if let c = Counter.find(ForOrder(o)) { send BumpCounterCommand { id: c.id } }
-          send BoomOrderCommand { id: o }
+          if let c = Counter.find(ForOrder(o)) { send BumpCounter { id: c.id } }
+          send BoomOrder { id: o }
         }
       }
     }
@@ -67,39 +67,39 @@ system WorkflowEndCommit {
   }
 
   test e2e "a failing workflow keeps none of its writes, transactional or not" against d {
-    let o = api.orders.create({ note: "x" })
-    let c = api.counters.create({ order: o.id, n: 0 })
+    let o = ShopApi.createOrder(note: "x")
+    let c = ShopApi.createCounter(order: o.id, n: 0)
 
     // The branch's bump is staged, and the failure leaves it unwritten.
-    expect(api.bumpThenFail.run({ o: o.id })).toThrow(422)
-    let afterBranch = api.counters.getById(c)
+    expect(ShopApi.startBumpThenFail(o: o.id)).toThrow(422)
+    let afterBranch = ShopApi.getCounterById(id: c.id)
     expect(afterBranch.n).toBe(0)
 
     // So is each loop iteration's.
-    expect(api.bumpAllThenFail.run({ o: o.id })).toThrow(422)
-    let afterLoop = api.counters.getById(c)
+    expect(ShopApi.startBumpAllThenFail(o: o.id)).toThrow(422)
+    let afterLoop = ShopApi.getCounterById(id: c.id)
     expect(afterLoop.n).toBe(0)
 
     // The `transactional` twin keeps nothing either.
-    expect(api.bumpThenFailAtomically.run({ o: o.id })).toThrow(422)
-    let afterAtomic = api.counters.getById(c)
+    expect(ShopApi.startBumpThenFailAtomically(o: o.id)).toThrow(422)
+    let afterAtomic = ShopApi.getCounterById(id: c.id)
     expect(afterAtomic.n).toBe(0)
 
     // A run that succeeds writes every iteration at its end.
-    api.bumpAll.run({ o: o.id })
-    let afterOk = api.counters.getById(c)
+    ShopApi.startBumpAll(o: o.id)
+    let afterOk = ShopApi.getCounterById(id: c.id)
     expect(afterOk.n).toBe(1)
 
     // The remaining CRUD routes.
-    expect(api.orders.boom(o)).toThrow(422)
-    api.counters.bump(c)
-    api.orders.update(o, { note: "y" })
-    api.counters.update(c, { order: o.id, n: 5 })
-    expect(api.orders.all().total).toBe(1)
-    expect(api.counters.all().total).toBe(1)
-    api.counters.destroy(c)
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    expect(ShopApi.boomOrder(id: o.id)).toThrow(422)
+    ShopApi.bumpCounter(id: c.id)
+    ShopApi.updateOrder(id: o.id, note: "y")
+    ShopApi.updateCounter(id: c.id, order: o.id, n: 5)
+    expect(ShopApi.listOrders().total).toBe(1)
+    expect(ShopApi.listCounters().total).toBe(1)
+    ShopApi.destroyCounter(id: c.id)
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

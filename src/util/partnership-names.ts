@@ -1,5 +1,5 @@
 // The names `partnership using P(…)` writes for its host P, spelled once: the
-// macro emits them and the IR plans read them (the cross-org emit check
+// macro emits them and the IR plans read them (the cross-tenant emit check
 // exempts the link's own events).
 
 import { repositoryName } from "./naming.js";

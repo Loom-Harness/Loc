@@ -21,7 +21,7 @@ function fileSystem(opts: { objectStore: boolean }): string {
 system Uploads {
   subdomain Media {
     context Docs has handlers {
-      aggregate Attachment {
+      aggregate Attachment is optimisticallyConcurrent {
         title: string
         blob: File
         thumbnail: File?

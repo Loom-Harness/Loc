@@ -56,7 +56,7 @@ describe("api httpStatus clause — route translation", () => {
     const files = await generateSystemFiles(SYS("{ httpStatus OutOfStock -> 409 }"));
     const routes = [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1] ?? "";
     expect(routes).toContain('if (handlerResult.type === "OutOfStock") {');
-    expect(routes).toMatch(/httpCtx\.json\(\{ \.\.\.handlerResult,[^}]*status: 409/);
+    expect(routes).toMatch(/answerProblem\(c, 409, \{ type: "\/errors\/out-of-stock"/);
     // 409 is declared as a problem+json response.
     expect(routes).toMatch(/409: \{ description: "Conflict"/);
   });
@@ -64,6 +64,6 @@ describe("api httpStatus clause — route translation", () => {
   it("falls back to the stdlib 500 for a user-declared error with no override", async () => {
     const files = await generateSystemFiles(SYS(""));
     const routes = [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1] ?? "";
-    expect(routes).toMatch(/httpCtx\.json\(\{ \.\.\.handlerResult,[^}]*status: 500/);
+    expect(routes).toMatch(/answerProblem\(c, 500, \{/);
   });
 });

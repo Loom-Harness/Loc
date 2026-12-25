@@ -23,10 +23,11 @@ import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapsho
 import { buildLoomModel, generateEvolvedSystemFiles } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYS = (enumDecl: string, extra = "") => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${enumDecl}
     valueObject Spot { label: string  status: Status? }
     aggregate Order has crud {
@@ -57,12 +58,12 @@ async function evolve(v1: string, v2: string) {
   const heads: Record<string, SchemaSnapshot> = {};
   const store = memorySnapshotStore(heads);
   const m1 = await buildLoomModel(v1);
-  const first = contextDeltas(m1.systems[0]!, store, migrationIntents(m1));
+  const first = contextDeltas(theSystem(m1), store, migrationIntents(m1));
   for (const d of first) heads[`${d.chain}:${d.module}`] = canonicalSnapshot(d.next);
   const m2 = await buildLoomModel(v2);
   const warnings: MigrationWarning[] = [];
   const refusals: Error[] = [];
-  const second = contextDeltas(m2.systems[0]!, store, {
+  const second = contextDeltas(theSystem(m2), store, {
     ...migrationIntents(m2),
     warnings,
     destructiveRefusals: refusals as never,
@@ -95,7 +96,7 @@ describe("enum value rename — parsing, lowering, printing", () => {
 
   it("a root-level enum lowers with no context", async () => {
     const src = `enum Level { Low, High }
-system M { subdomain S { context C {
+system M { subdomain S { context C has handlers {
   aggregate T has crud { level: Level } 
 } } }
 migration "m" { Level.Lo -> Low }
@@ -187,14 +188,14 @@ describe("enum value rename — the migration chain", () => {
     for (const d of second) heads[`${d.chain}:${d.module}`] = canonicalSnapshot(d.next);
     const m = await buildLoomModel(v2);
     const warnings: MigrationWarning[] = [];
-    const third = contextDeltas(m.systems[0]!, store, { ...migrationIntents(m), warnings });
+    const third = contextDeltas(theSystem(m), store, { ...migrationIntents(m), warnings });
     expect(third.flatMap((d) => d.steps)).toEqual([]);
     expect(warnings.map((w) => w.code)).toEqual(["loom.migration-block-applied"]);
   });
 
   it("an Initial generation records the step without an UPDATE (no row exists)", async () => {
     const m = await buildLoomModel(`${SYS(V2)}\n${RENAME}`);
-    const [initial] = contextDeltas(m.systems[0]!, chainStore(m.systems[0]!), migrationIntents(m));
+    const [initial] = contextDeltas(theSystem(m), chainStore(theSystem(m)), migrationIntents(m));
     expect(execs([initial!])).toEqual([]);
     expect(initial!.next.appliedDataMigrations).toEqual(["rename-draft#0"]);
   });
@@ -232,7 +233,7 @@ describe("enum value rename — the migration chain", () => {
 
   it("names the JSON places it cannot rewrite (a document-shaped aggregate)", async () => {
     const doc = (e: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${e}
     aggregate Note has crud { title: string  status: Status }
     aggregate Order has crud { status: Status }
@@ -263,7 +264,7 @@ describe("enum value rename — `ddd diff` classification", () => {
   async function classify(v1: string, v2: string) {
     const m1 = await buildLoomModel(v1);
     const seed: Record<string, SchemaSnapshot> = {};
-    for (const d of contextDeltas(m1.systems[0]!, chainStore(m1.systems[0]!)))
+    for (const d of contextDeltas(theSystem(m1), chainStore(theSystem(m1))))
       seed[`${d.chain}:${d.module}`] = d.next;
     const m2 = await buildLoomModel(v2);
     return evolveSystem(m2, m2.systems[0]!, null, memorySnapshotStore(seed));

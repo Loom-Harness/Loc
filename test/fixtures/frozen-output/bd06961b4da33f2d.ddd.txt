@@ -44,7 +44,7 @@
 system NumericOperands {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         price: money
         count: int
@@ -100,37 +100,6 @@ system NumericOperands {
     dataSources: [salesState]
     serves: SalesApi
     port: 4000
-  }
-
-  test e2e "right-hand money/decimal operands evaluate over HYDRATED values" against d {
-    let o = api.orders.create({ qty: 3, price: money("2.50"), count: 2, factor: 2.5 })
-    let read = api.orders.getById(o)
-    // int * money
-    expect(decimal(read.lineTotal)).toBe(7.5)
-    // int + decimal
-    expect(read.adjusted).toBe(4.5)
-    // int < decimal — 2 < 2.5
-    expect(read.underTarget).toBe(true)
-    expect(read.sameAsGoal).toBe(false)
-
-    // Through the operation: count 2 → 3, now ABOVE the factor.
-    api.orders.restock(o, { by: 1 })
-    let restocked = api.orders.getById(o)
-    expect(restocked.adjusted).toBe(5.5)
-    expect(restocked.underTarget).toBe(false)
-    expect(restocked.sameAsGoal).toBe(false)
-
-    // int == decimal, the TRUE arm: count 3 against a factor of 3.
-    api.orders.update(o, { qty: 4, price: money("0.25"), count: 3, factor: 3 })
-    let equal = api.orders.getById(o)
-    expect(equal.sameAsGoal).toBe(true)
-    expect(equal.underTarget).toBe(false)
-    expect(decimal(equal.lineTotal)).toBe(1)
-    expect(equal.adjusted).toBe(6)
-
-    expect(api.orders.all().total).toBe(1)
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
   }
 }
 language Domain {

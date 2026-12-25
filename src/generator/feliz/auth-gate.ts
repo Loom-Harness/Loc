@@ -140,7 +140,7 @@ export function renderFelizGate(e: ExprIR, userVar: string): string {
     case "member":
       if (gateReadsSystemPrincipal(e)) return renderGateLiteral("bool", "false");
       // Claim access — `currentUser.role` → `currentUser.Role` (pascal-cased
-      // record field).  Chained access (`currentUser.org.tier`) pascals each hop.
+      // record field).  Chained access (`currentUser.tenant.tier`) pascals each hop.
       return `${renderFelizGate(e.receiver, userVar)}.${upperFirst(e.member)}`;
     case "method-call":
       // The only method the gate grammar admits is collection membership

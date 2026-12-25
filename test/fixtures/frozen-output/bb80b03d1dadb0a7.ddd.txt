@@ -1,12 +1,12 @@
 
   system JoinSys {
     subdomain Sales { context Orders has handlers {
-      aggregate Customer is softDeletable has crud {
+      aggregate Customer is softDeletable, optimisticallyConcurrent has crud {
         name: string
         signedUpAt: datetime
         discount: decimal
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         customerId: Customer id
       }

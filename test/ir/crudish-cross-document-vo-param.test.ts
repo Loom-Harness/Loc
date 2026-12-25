@@ -68,7 +68,7 @@ describe("crud update params resolve cross-document shared-kernel types", () => 
         import "./shared.ddd"
         system Demo {
           subdomain Sales { context Orders {
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
               reference: string
               price: Cost
               priority: Priority = Normal

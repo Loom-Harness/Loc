@@ -2,7 +2,7 @@
 system C7 {
   subdomain S {
     context Ord has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         quantity: int = 0
         destroy requires Rules.Fee(quantity) == 0 {

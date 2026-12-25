@@ -54,6 +54,11 @@ describe("retired macro names", () => {
       "disclosuresRoute",
       `system S { subdomain D { context C { aggregate A { n: int } } } api X has scaffoldDisclosuresApi(of: A) }`,
     ],
+    [
+      "softDeleteByDefault",
+      "softDelete",
+      `system S { subdomain D { context C has softDeleteByDefault { aggregate A { n: int } } } }`,
+    ],
   ] as const) {
     it(`refuses \`${old}\`, naming \`${replacement}\``, async () => {
       const { diagnostics } = await parseString(src);

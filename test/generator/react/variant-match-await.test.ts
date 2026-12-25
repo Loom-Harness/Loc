@@ -29,12 +29,11 @@ const STAGE2 = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.placeOrder() {
+          match await SalesApi.Order.placeOrder() {
             Order o => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -53,7 +52,7 @@ const STAGE2 = `
       platform: web
       design: mantine
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }
@@ -62,14 +61,14 @@ const STAGE2 = `
 describe("React variant-`match await` (MVU Stage 2)", () => {
   it("emits an async submit handler that awaits, reifies the error, and switches on result.type", async () => {
     const files = await generateSystemFiles(STAGE2);
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
     // The handler is async so it can `await`.
     expect(tsx).toContain("const submit = async () =>");
     // The mutation is hoisted off the route id and awaited.
-    expect(tsx).toContain('const orderPlaceOrder = usePlaceOrderOrder(id ?? "");');
-    expect(tsx).toContain("result = await orderPlaceOrder.mutateAsync({});");
+    expect(tsx).toContain('const placeOrder = usePlaceOrderOrder(id ?? "");');
+    expect(tsx).toContain("result = await placeOrder.mutateAsync({});");
     // A caught ApiError is reified into the error variant (its `type` re-stamped
     // to the statically-known error tag — the backend overwrote it with the URI).
     expect(tsx).toContain("if (e instanceof ApiError) {");
@@ -95,7 +94,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
 
     // The union-returning op hook parses + RETURNS the discriminated union.
     expect(api).toContain("export function usePlaceOrderOrder(id: string) {");
-    expect(api).toContain("return PlaceOrderOrderResponse.parse(r);");
+    expect(api).toContain("return PlaceOrderOrderResponse.parse(response);");
     // The discriminated-union DTO: success variant extends its response schema,
     // the error variant is its own tagged object.
     expect(api).toContain('export const PlaceOrderOrderResponse = z.discriminatedUnion("type", [');
@@ -119,7 +118,7 @@ const MULTI = `
       context Ordering has handlers {
         error Failed { reason: string }
         error Declined { code: int }
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           name: string
           operation confirm(): Order or Failed or Declined {
             fail Failed { reason: name }
@@ -130,12 +129,11 @@ const MULTI = `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.confirm() {
+          match await SalesApi.Order.confirm() {
             Order o    => { message := o.name }
             Failed f   => { message := f.reason }
             Declined d => { message := "declined" }
@@ -155,7 +153,7 @@ const MULTI = `
       platform: web
       design: mantine
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }
@@ -164,14 +162,14 @@ const MULTI = `
 describe("React variant-`match await` — multiple error variants", () => {
   it("maps the caught ProblemDetails `type` URI back to the matching error tag", async () => {
     const files = await generateSystemFiles(MULTI);
-    const tsx = files.get("web/src/pages/order_detail.tsx")!;
+    const tsx = files.get("web/src/pages/order-detail.tsx")!;
     expect(tsx).toBeDefined();
 
     // The reify inspects the ProblemDetails `type` URI and selects the tag — NOT
     // a single blind re-stamp — so both error arms route correctly.
-    expect(tsx).toContain("const __t = (e.body as Record<string, unknown>)?.type;");
-    expect(tsx).toContain('const __tag = __t === "/errors/failed" ? "Failed" : "Declined";');
-    expect(tsx).toContain("type: __tag } as ConfirmOrderResponse;");
+    expect(tsx).toContain("const t = (e.body as Record<string, unknown>)?.type;");
+    expect(tsx).toContain('const tag = t === "/errors/failed" ? "Failed" : "Declined";');
+    expect(tsx).toContain("type: tag } as ConfirmOrderResponse;");
     // Every variant (success + both errors) gets a switch case.
     expect(tsx).toContain('case "Order": {');
     expect(tsx).toContain('case "Failed": {');

@@ -168,7 +168,7 @@ describe("fix-hints", () => {
 
   it("web-deployable-missing-ui: appends `ui: <Name>` (single ui, round-trip clean)", async () => {
     const SYS = `system S {
-  context Sales { aggregate Order { total: int } }
+  context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
   ui Web has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
@@ -205,9 +205,40 @@ describe("fix-hints", () => {
     expect(after.some((d) => (d.data as { code?: string })?.code === "parsing-error")).toBe(false);
   });
 
+  it.each([
+    ["the bare mount", "ui: Web,", "ui: Web { SalesApi: api, AdminApi: api },"],
+    ["one entry short", "ui: Web { SalesApi: api }", "ui: Web { SalesApi: api, AdminApi: api }"],
+    ["`hosts:`, which has no block", "hosts: [Web]", "ui: Web { SalesApi: api, AdminApi: api }"],
+  ])("ui-binding-missing: writes the whole clause over %s", async (_label, mount, clause) => {
+    const src = `system S {
+  subdomain D { context Sales has handlers { aggregate Order has crud { total: int } } }
+  api SalesApi has routes(of: D)
+  api AdminApi has routes(of: D)
+  ui Web { page P { route: "/" body: Stack { Text { SalesApi.Order.all.isLoading }, Text { AdminApi.Order.all.isLoading } } } }
+  storage primary { type: postgres }
+  resource st { for: Sales, kind: state, use: primary }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: [SalesApi, AdminApi] port: 3000 }
+  deployable web { platform: web design: mantine targets: api ${mount} port: 3001 }
+}`;
+    const { doc, model, diagnostics } = await parseString(src);
+    const report = buildValidateReport({
+      modelPath: "m.ddd",
+      langiumDiagnostics: diagnostics,
+      doc,
+      irDiagnostics: [],
+      model,
+    });
+    const hint = report.diagnostics.find((d) => d.code === "loom.ui-binding-missing");
+    const applied = await applyPatches(src, [hint?.fixHint?.patch as ModelPatch]);
+    expect(applied.ok).toBe(true);
+    expect(applied.text).toBe(src.replace(mount, clause));
+    const { diagnostics: after } = await parseString(applied.text);
+    expect(after.filter((d) => d.severity === 1)).toEqual([]);
+  });
+
   it("deployable-missing-ui: offers a `choose` when several ui blocks exist", async () => {
     const SYS = `system S {
-  context Sales { aggregate Order { total: int } }
+  context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
   ui Web has scaffold(subdomains: [Sales]) {}
   ui Admin has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
@@ -307,7 +338,7 @@ describe("fix-hints", () => {
       `system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
     }
   }
   storage pg { type: postgres }
@@ -330,6 +361,33 @@ describe("fix-hints", () => {
       { kind: "replace-text", op: "replace" },
     );
     expect(fixed).toContain("Field { bind: draft }");
+  });
+
+  it("link-path-string: a path becomes the typed link to the page of that route", async () => {
+    const fixed = await closesTheLoop(
+      `system Shop {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  api ShopApi has routes(of: Sales)
+  ui Admin {
+    page Home { route: "/" body: Anchor { "Board", to: "/b/" + "one" } }
+    area Back {
+      page Board(id: string) { route: "/b/:id" body: Text { id } }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: Admin port: 3001 }
+}
+`,
+      "loom.link-path-string",
+      { kind: "replace-text", op: "replace" },
+    );
+    expect(fixed).toContain('to: Back.Board("one")');
   });
 
   it("unknown-name: no hint when the validator computed no suggestion", async () => {
@@ -485,7 +543,7 @@ describe("fix-hints", () => {
     // trailing `with …` clause and no longer parse.
     const report = await reportFor(`context Core {
   event Bumped { counter: Counter id, by: int }
-  aggregate Counter is auditable {
+  aggregate Counter is timestamped, attributed {
     total: int
     operation bump(by: int) { emit Bumped { counter: id, by: by } }
     apply(e: Bumped) { total += e.by }

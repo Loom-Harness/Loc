@@ -33,7 +33,7 @@ system Helpdesk {
   }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
       }
@@ -62,7 +62,7 @@ system Helpdesk {
   }
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
         open: bool
       }

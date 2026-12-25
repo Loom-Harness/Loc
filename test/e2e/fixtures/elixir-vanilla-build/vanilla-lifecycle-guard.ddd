@@ -30,7 +30,7 @@ system LifecycleGuardUi {
 
   subdomain Ops {
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
 
@@ -44,7 +44,7 @@ system LifecycleGuardUi {
 
       // Principal-ONLY guards: neither gate reads the row, so the emitted
       // `destroy_crate!/2` must not bind a record it never reads.
-      aggregate Crate {
+      aggregate Crate is optimisticallyConcurrent {
         label: string
 
         create(label: string) requires currentUser.role == manager {
@@ -89,7 +89,7 @@ system LifecycleGuardUi {
     contexts: [Warehouse]
     dataSources: [warehouseState]
     serves: WarehouseApi
-    ui: Console
+    ui: Console { WarehouseApi: phoenixApp }
     port: 4000
     auth: required
   }

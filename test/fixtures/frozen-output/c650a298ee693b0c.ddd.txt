@@ -2,7 +2,7 @@
 system SlotDemo {
   subdomain S {
     context Ops has handlers {
-      aggregate Job { name: string }
+      aggregate Job is optimisticallyConcurrent { name: string }
     }
   }
   ui App {

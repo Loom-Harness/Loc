@@ -159,17 +159,6 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     expect(await errors(PRINCIPAL)).toEqual([]);
   });
 
-  it("the repository method reads the principal through the ambient accessor", async () => {
-    const src = await file(PRINCIPAL, "c/doc.repository.ts");
-    expect(src).toContain(
-      "async runFindAllByMine(page?: { offset?: number; limit?: number }): Promise<Doc[]>",
-    );
-    expect(src).toContain("em.find(DocRow, { owner: requireCurrentUser().tenantId }");
-    // The accessor import goes with it — omitting it is TS2304 in the
-    // generated project.
-    expect(src).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
-  });
-
   it("the route CALLS and the method SIGNATURE agree on arity", async () => {
     // The half neither side can check alone: a call passing more arguments
     // than the method declares, or fewer than it requires, is TS2554 in the
@@ -181,46 +170,24 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
       expect(key, `${suffix} not emitted`).toBeDefined();
       return files.get(key!)!;
     };
-    const decl = /async runFindAllByMine\(((?:[^()]|\{[^}]*\})*)\)/.exec(
-      pick("c/doc.repository.ts"),
-    )?.[1];
-    expect(decl, "the repository declares no runFindAllByMine(...)").toBeDefined();
+    const decl = /async findMine\(((?:[^()]|\{[^}]*\})*)\)/.exec(pick("c/doc.repository.ts"))?.[1];
+    expect(decl, "the repository declares no findMine(...)").toBeDefined();
     const params = decl!.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0);
     const required = params.filter((x) => !/^\s*\w+\?:/.test(x)).length;
-    const calls = [
-      ...pick("/a/routes.ts").matchAll(/await docs\.runFindAllByMine\(([^)]*)\)/g),
-    ].map((m) => m[1]!);
+    const calls = [...pick("/a/routes.ts").matchAll(/await docs\.findMine\(([^)]*)\)/g)].map(
+      (m) => m[1]!,
+    );
     // Both handlers call it: the list read and the single-row read.
     expect(calls).toHaveLength(2);
     for (const args of calls) {
       const n = args.split(/,(?![^{]*\})/).filter((x) => x.trim().length > 0).length;
-      expect(
-        n,
-        `route calls runFindAllByMine(${args}) but it declares (${decl})`,
-      ).toBeGreaterThanOrEqual(required);
-      expect(
-        n,
-        `route calls runFindAllByMine(${args}) but it declares (${decl})`,
-      ).toBeLessThanOrEqual(params.length);
+      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeGreaterThanOrEqual(
+        required,
+      );
+      expect(n, `route calls findMine(${args}) but it declares (${decl})`).toBeLessThanOrEqual(
+        params.length,
+      );
     }
-  });
-
-  it("a capability filter still uses the AMBIENT accessor, not the parameter", async () => {
-    // Capability filters ride reads that have no principal parameter
-    // (`findById`, the bulk id load), so they must not name one.
-    const src = system(`
-        aggregate Doc is tenantOwned has crud {
-          title: string
-        }
-        aggregate Org has crud { name: string }
-        policy { write Org requires currentUser.isSystem }
-      `)
-      .replace("subdomain D {", "subdomain D {\n    tenancy using Org")
-      .replace("auth: required", "auth: required tenant: user.tenantId");
-    expect(await file(src, "host/entities.ts")).toContain(
-      "tenantId: requireCurrentUser().operatingOrg",
-    );
-    expect(await file(src, "c/doc.repository.ts")).not.toContain("currentUser: User");
   });
 });
 

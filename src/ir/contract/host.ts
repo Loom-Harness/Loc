@@ -9,6 +9,8 @@
 // serves the realtime wire are decisions a target renders and never
 // re-derives.
 
+import { noticeType } from "../../util/read-model-notice.js";
+import { announcedReadModels } from "../plan/read-model-notices.js";
 import type { DeployableIR, SystemIR, ThemeIR } from "../types/loom-ir.js";
 import { sourceLocaleOf } from "../types/loom-ir.js";
 import { backendServesRealtime, realtimeEventTypes } from "../util/channels.js";
@@ -87,7 +89,14 @@ export function buildFrontendHost(sys: SystemIR, deployable: DeployableIR): Fron
       served,
       credential: realtimeStreamCredential(deployable, target, sys.user),
       eventTypes: served
-        ? [...new Set(contexts.flatMap((c) => [...realtimeEventTypes(c)]))].sort()
+        ? [
+            ...new Set(
+              contexts.flatMap((c) => [
+                ...realtimeEventTypes(c),
+                ...announcedReadModels(c, sys).map(noticeType),
+              ]),
+            ),
+          ].sort()
         : [],
     },
   };

@@ -85,12 +85,12 @@ describe("phoenix generator — the `if` statement (M-T6.59)", () => {
   it("renders a value-producing `if` that REBINDS the threaded record", async () => {
     const files = await generateSystemFiles(sys(GRADE));
     const ctx = bySuffix(files, "lib/api/tracker.ex");
-    expect(uncheckedInt(ctx)).toContain("record = if record.score + bonus > 10 do");
+    expect(uncheckedInt(ctx)).toContain("task = if task.score + bonus > 10 do");
     // Each arm ends in the threaded variable, so the untaken branch is a no-op
     // rebind rather than `nil`.
-    expect(ctx).toContain(`record = %{record | tier: "gold"}`);
-    expect(ctx).toContain(`record = %{record | tier: "bronze"}`);
-    expect(ctx).toMatch(/\n\s+else\n\s+record = %\{record \| tier: "bronze"\}\n\s+record\n\s+end/);
+    expect(ctx).toContain(`task = %{task | tier: "gold"}`);
+    expect(ctx).toContain(`task = %{task | tier: "bronze"}`);
+    expect(ctx).toMatch(/\n\s+else\n\s+task = %\{task \| tier: "bronze"\}\n\s+task\n\s+end/);
   });
 
   it("persists the columns a BRANCH assigned — the half a compile gate cannot see", async () => {
@@ -99,8 +99,8 @@ describe("phoenix generator — the `if` statement (M-T6.59)", () => {
     // Before `opBodyStmtsDeep`, `persistPutBodies` scanned `op.statements` one
     // level deep, saw no assign, and emitted `change(%{})` with NO force_change
     // line — the branch computed the new struct and `Repo.update` wrote nothing.
-    expect(ctx).toContain("Ecto.Changeset.force_change(:tier, record.tier)");
-    expect(ctx).toContain("Ecto.Changeset.force_change(:score, record.score)");
+    expect(ctx).toContain("Ecto.Changeset.force_change(:tier, task.tier)");
+    expect(ctx).toContain("Ecto.Changeset.force_change(:score, task.score)");
   });
 
   it("synthesises the `else` arm for an `if` with no else (Elixir's `if` answers nil)", async () => {
@@ -113,10 +113,10 @@ describe("phoenix generator — the `if` statement (M-T6.59)", () => {
         }`),
     );
     const ctx = bySuffix(files, "lib/api/tracker.ex");
-    expect(ctx).toContain("record = if delta > 0 do");
+    expect(ctx).toContain("task = if delta > 0 do");
     // The synthesised arm — without it the false path would null `record`.
-    expect(ctx).toMatch(/\n\s+else\n\s+record\n\s+end/);
-    expect(ctx).toContain("Ecto.Changeset.force_change(:attempts, record.attempts)");
+    expect(ctx).toMatch(/\n\s+else\n\s+task\n\s+end/);
+    expect(ctx).toContain("Ecto.Changeset.force_change(:attempts, task.attempts)");
   });
 
   it("reaches the containment persist arm from inside a branch", async () => {
@@ -129,7 +129,7 @@ describe("phoenix generator — the `if` statement (M-T6.59)", () => {
         }`),
     );
     const ctx = bySuffix(files, "lib/api/tracker.ex");
-    expect(ctx).toContain("Ecto.Changeset.put_assoc(:notes, __put_assoc_parts(record.notes))");
+    expect(ctx).toContain("Ecto.Changeset.put_assoc(:notes, put_assoc_parts(task.notes))");
   });
 
   it("renders a TAIL `if` whose branches `return` in a tail-value domainService body", async () => {
@@ -153,7 +153,7 @@ describe("phoenix generator — the `if` statement (M-T6.59)", () => {
     expect(svc).toContain("    if points > 20 do");
     expect(svc).toContain(`      "premium"`);
     expect(svc).toContain(`      "standard"`);
-    expect(svc).not.toContain("record = if");
+    expect(svc).not.toMatch(/\w = if/);
   });
 });
 
@@ -178,9 +178,9 @@ describe("phoenix generator — an `if` that decides per path renders one body p
     // touching the score, and only the other path writes and persists it.
     expect(body).toMatch(/\n\s+if bonus > 0 do\n/);
     const [thenArm, elseArm] = body.split(/\n\s+else\n/);
-    expect(thenArm).not.toContain("record.score + bonus");
-    expect(elseArm).toContain("record = %{record | score: record.score + bonus}");
-    expect(elseArm).toContain("Ecto.Changeset.force_change(:score, record.score)");
+    expect(thenArm).not.toContain("task.score + bonus");
+    expect(elseArm).toContain("task = %{task | score: task.score + bonus}");
+    expect(elseArm).toContain("Ecto.Changeset.force_change(:score, task.score)");
   });
 
   it("a guard in a branch leads THAT path's `with` (a typed denial, not a raise)", async () => {
@@ -196,8 +196,8 @@ describe("phoenix generator — an `if` that decides per path renders one body p
     const fn = ctx.slice(ctx.indexOf("def grade_task("));
     const body = fn.slice(0, fn.indexOf("\n  end\n"));
     const [thenArm, elseArm] = body.split(/\n\s+else\n/);
-    expect(thenArm).toMatch(/\n\s+with :ok <- ensure\(record\.score > 0, \{:precondition_failed/);
-    expect(thenArm).toContain(`record = %{record | tier: "gold"}`);
+    expect(thenArm).toMatch(/\n\s+with :ok <- ensure\(task\.score > 0, \{:precondition_failed/);
+    expect(thenArm).toContain(`task = %{task | tier: "gold"}`);
     expect(elseArm).not.toContain("ensure(");
     expect(body).not.toContain("raise(");
   });
@@ -208,7 +208,7 @@ system Grading {
   subdomain Learning {
     context Tracker has handlers {
       event Graded { taskId: Task id }
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         score: int
         operation grade(bonus: int) {

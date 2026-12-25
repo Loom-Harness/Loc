@@ -22,7 +22,7 @@ const FIXTURE = `
 system Demo {
   subdomain Projects {
     context Catalog has handlers {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         description: string?
         externalId: guid?
@@ -72,7 +72,7 @@ describe("create-input contract — optionals are included", () => {
     expect(block).toMatch(
       /name:\s*z\.string\(\)\.refine\(\(s: string\) => !s\.includes\("\\u0000"\)\),/,
     );
-    expect(block).toMatch(/description:\s*z\.string\(\)\.nullish\(\)/);
+    expect(block).toMatch(/description:\s*z\.string\(\)\.refine\(.*\)\.nullish\(\)/);
     expect(block).toMatch(/externalId:\s*UuidString\.nullish\(\)/);
   });
 

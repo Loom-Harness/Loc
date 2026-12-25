@@ -1,0 +1,41 @@
+// A create whose body reads a parameter named by a word the host language
+// keeps for itself: the parameter and its reads take one escaped name, and the
+// wire keeps the declared one.
+system Filing {
+  subdomain Core {
+    context Desk has handlers {
+      event Filed { ticket: Ticket id, case: string, default: int }
+      aggregate Ticket has crud(updateOnly: true) {
+        case: string
+        default: int
+        create(case: string, default: int) {
+          precondition default > 0
+          emit Filed { ticket: id, case: case, default: default }
+        }
+      }
+    }
+  }
+  api DeskApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+  }
+
+  test e2e "a create reads its keyword-named parameters" against d {
+    let t = DeskApi.createTicket(case: "A-1", default: 2)
+    expect(DeskApi.getTicketById(id: t.id).case).toBe("A-1")
+    expect(DeskApi.createTicket(case: "A-2", default: 0)).toThrow(422)
+    DeskApi.updateTicket(id: t.id, case: "B-1", default: 3)
+    expect(DeskApi.getTicketById(id: t.id).default).toBe(3)
+    expect(DeskApi.listTickets().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

@@ -22,7 +22,7 @@ const model = (
 ) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       event Bumped { by: int }
       aggregate Audit { note: string }
       aggregate Ledger is appendOnly {
@@ -188,14 +188,6 @@ describe("observe checks", () => {
         observe: `observe onUpdate { emit Bumped { by: 1 } }`,
       }),
     ).toContain("loom.observe-event-log");
-  });
-
-  it("refuses an audited action on a changeAudited aggregate", async () => {
-    const audited = await codes({ aggHeader: "audited is changeAudited", observe: "" });
-    expect(audited).toContain("loom.observe-audited");
-    expect(await codes({ aggHeader: "is changeAudited", observe: "" })).not.toContain(
-      "loom.observe-audited",
-    );
   });
 
   it("refuses persisted in an onCreate observer", async () => {

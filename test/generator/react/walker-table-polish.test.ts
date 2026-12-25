@@ -18,11 +18,13 @@
 //   5. Tables without these props emit identically to the baseline output.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const buildAndGenerate = generateSystemFiles;
 
-const ordersTableBody = (tableBody: string, actions = "") => `
+const ordersTableBody = (tableBody: string, actions = "") =>
+  bindUiApis(`
   system S {
     api SalesApi has routes(of: Sales)
     subdomain Sales {
@@ -35,22 +37,23 @@ const ordersTableBody = (tableBody: string, actions = "") => `
       }
     }
     ui WebApp {
-      api Sales: SalesApi
       page OrdersList { route: "/orders"  ${actions}  body: ${tableBody} }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 describe("Table polish props", () => {
   it("striped: true adds `striped` to the <Table> opening tag", async () => {
     const files = await buildAndGenerate(
-      ordersTableBody(`Table { rows: Sales.Order.all, striped: true, Column { "ID", o => o.id } }`),
+      ordersTableBody(
+        `Table { rows: SalesApi.Order.all, striped: true, Column { "ID", o => o.id } }`,
+      ),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(/<Table[^>]*\bstriped\b/);
     expect(tsx).not.toMatch(/<Table[^>]*\bhighlightOnHover\b/);
     expect(tsx).not.toMatch(/<Table[^>]*\bstickyHeader\b/);
@@ -59,28 +62,30 @@ describe("Table polish props", () => {
   it("highlight: true adds `highlightOnHover`", async () => {
     const files = await buildAndGenerate(
       ordersTableBody(
-        `Table { rows: Sales.Order.all, highlight: true, Column { "ID", o => o.id } }`,
+        `Table { rows: SalesApi.Order.all, highlight: true, Column { "ID", o => o.id } }`,
       ),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(/<Table[^>]*\bhighlightOnHover\b/);
   });
 
   it("sticky: true adds `stickyHeader`", async () => {
     const files = await buildAndGenerate(
-      ordersTableBody(`Table { rows: Sales.Order.all, sticky: true, Column { "ID", o => o.id } }`),
+      ordersTableBody(
+        `Table { rows: SalesApi.Order.all, sticky: true, Column { "ID", o => o.id } }`,
+      ),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(/<Table[^>]*\bstickyHeader\b/);
   });
 
   it("all three style toggles combine without losing ordering", async () => {
     const files = await buildAndGenerate(
       ordersTableBody(
-        `Table { rows: Sales.Order.all, striped: true, highlight: true, sticky: true, Column { "ID", o => o.id } }`,
+        `Table { rows: SalesApi.Order.all, striped: true, highlight: true, sticky: true, Column { "ID", o => o.id } }`,
       ),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(/<Table striped highlightOnHover stickyHeader>/);
   });
 
@@ -88,13 +93,13 @@ describe("Table polish props", () => {
     const files = await buildAndGenerate(
       ordersTableBody(
         `Table {
-          rows: Sales.Order.all,
+          rows: SalesApi.Order.all,
           rowTestid: r => "orders-row-" + r.id,
           Column { "ID", o => o.id }
         }`,
       ),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(
       /<Table\.Tr key=\{ row\.id \} data-testid=\{ \("orders-row-" \+ row\.id\) \}>/,
     );
@@ -104,7 +109,7 @@ describe("Table polish props", () => {
     const files = await buildAndGenerate(
       ordersTableBody(
         `Table {
-          rows: Sales.Order.all,
+          rows: SalesApi.Order.all,
           rowTestid: r => "orders-row-" + r.id,
           onRowClick: openRow,
           Column { "ID", o => o.id }
@@ -112,16 +117,16 @@ describe("Table polish props", () => {
         `action openRow(o: Order) { navigate("/orders") }`,
       ),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // Both attrs land on the same opening tag.
     expect(tsx).toMatch(/<Table\.Tr[^>]*\bdata-testid=\{[^>]*\bonClick=\{/);
   });
 
   it("Table without style props still emits the baseline shape", async () => {
     const files = await buildAndGenerate(
-      ordersTableBody(`Table { rows: Sales.Order.all, Column { "ID", o => o.id } }`),
+      ordersTableBody(`Table { rows: SalesApi.Order.all, Column { "ID", o => o.id } }`),
     );
-    const tsx = files.get("web/src/pages/orders_list.tsx")!;
+    const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // No extra style props on <Table>; just the open tag.
     expect(tsx).toMatch(/<Table>\s/);
   });

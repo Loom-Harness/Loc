@@ -1,0 +1,2 @@
+d DELETE /api/shops/{id} (wrong state)
+d GET /api/flats/{id} (no row)

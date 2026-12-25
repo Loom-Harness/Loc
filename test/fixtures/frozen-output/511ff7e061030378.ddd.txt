@@ -2,7 +2,7 @@
     system S {
       subdomain Core {
         context Shop has handlers {
-          aggregate Cart {
+          aggregate Cart is optimisticallyConcurrent {
             note: string
             contains coupon: Coupon?
             contains items: CartLine[]

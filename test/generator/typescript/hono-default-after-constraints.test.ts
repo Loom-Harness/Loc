@@ -12,8 +12,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system Sys {
     subdomain Ops {
-      context Ops {
-        aggregate Widget has crud {
+      context Ops has handlers {
+        aggregate Widget is optimisticallyConcurrent, has crud {
           name: string
           rating: int = 3
           invariant rating >= 1

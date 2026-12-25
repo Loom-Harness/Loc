@@ -12,13 +12,18 @@ import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { EnrichedAggregateIR, FindIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { snake } from "../../../util/naming.js";
-import { tsImportSlot } from "../../_imports/ts.js";
-import { authModule } from "../layout.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { authModule, barrel } from "../layout.js";
+
+/** A Row entity class, as a reference: a repository that also names a model
+ *  type of that name imports the entity under an alias. */
+export const rowRef = (cls: string): string => ref(tsNamed(barrel("entities"), cls));
 
 /**
  * The `User` type-only import a `mask unless` aggregate's repository needs.
  *
- * Every MikroORM repository variant emits `toWireMaskedMethod(agg, ctx.payloads)` when the
+ * Every MikroORM repository variant emits `toWireMaskedMethod(agg, ctx)` when the
  * aggregate carries a `mask unless` field, and that method's signature is
  * `toWireMasked(root: T, currentUser: User | null)` — so the file names `User`
  * and must import it.  All four variants emitted the method without the import,

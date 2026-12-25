@@ -1,0 +1,12 @@
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Note is optimisticallyConcurrent has crud {
+      text: string
+    }
+    command C { text: string }
+    commandHandler H(cmd: C): int {
+      let n = Note.create(text: cmd.text) ignoring timestamped
+      return 1
+    }
+  } }
+}

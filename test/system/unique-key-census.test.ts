@@ -2,84 +2,46 @@
 //
 // The fields a `unique (…)` index covers are decided once, in
 // `src/ir/plan/unique-key.ts` (`uniqueKeyFields`): on a `tenantOwned`
-// aggregate the key is unique inside each org, so its index leads with
-// `tenant_id` unless the key says `ignoring tenantOwned`.  A renderer that reads
-// the key as written emits a global index where the migration chain emits a
-// per-org one, and the ORM schema then diffs against the migrated database.
-//
-// THE DETECTOR.  Every `<recv>.columns` property access in the renderers
-// (`src/generator/**`, `src/platform/**`, `src/system/**`) whose receiver's
-// STATIC TYPE is a `UniqueKeyIR`, verified with the real TypeScript checker.
-// There is no waiver list: a site is fixed by rendering
-// `uniqueKeyFields(agg, uk)` (or `uniqueKeyIndex`, which reads it).
+// aggregate the key is unique inside each tenant, so its index leads with
+// `tenant_id` unless the key says `ignoring tenantOwned`.  `tsc` keeps a
+// renderer from reading the key as written (`UniqueKeyIR` does not name it,
+// `src/ir/types/lowered.ts`).  What it cannot see is a renderer that stops
+// emitting the index, so this holds the files that must ask for the fields.
 
+import * as fs from "node:fs";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const RENDERERS = ["src/generator/", "src/platform/", "src/system/"];
-
-interface Scan {
-  /** `.columns` accesses scanned in the renderers. */
-  reads: number;
-  /** Accesses on a `UniqueKeyIR` receiver. */
-  sites: string[];
-  /** Files calling `uniqueKeyFields(`. */
-  consumers: Set<string>;
-}
-
-let cached: Scan | null = null;
-
-function scan(): Scan {
-  if (cached) return cached;
-  const configFile = ts.readConfigFile(path.join(repoRoot, "tsconfig.json"), ts.sys.readFile);
-  const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, repoRoot);
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  const checker = program.getTypeChecker();
-  const out: Scan = { reads: 0, sites: [], consumers: new Set() };
-  for (const sf of program.getSourceFiles()) {
-    if (sf.isDeclarationFile) continue;
-    const rel = path.relative(repoRoot, sf.fileName).replaceAll(path.sep, "/");
-    if (!rel.startsWith("src/")) continue;
-    const renderer = RENDERERS.some((r) => rel.startsWith(r));
-    const visit = (node: ts.Node): void => {
-      if (renderer && ts.isPropertyAccessExpression(node) && node.name.text === "columns") {
-        out.reads++;
-        const recv = checker.typeToString(
-          checker.getTypeAtLocation(node.expression),
-          undefined,
-          ts.TypeFormatFlags.NoTruncation,
-        );
-        if (/\bUniqueKeyIR\b/.test(recv)) {
-          const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-          out.sites.push(`${rel}:${line} \`${node.getText(sf)}\``);
-        }
-      }
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "uniqueKeyFields"
-      ) {
-        out.consumers.add(rel);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
-  }
-  cached = out;
-  return out;
+/** The calls of `uniqueKeyFields` in `file`: a comment or a string naming it
+ *  is not one. */
+function callsIn(file: string): number {
+  const source = ts.createSourceFile(
+    file,
+    fs.readFileSync(path.join(REPO_ROOT, file), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  let calls = 0;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "uniqueKeyFields"
+    ) {
+      calls += 1;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return calls;
 }
 
 describe("unique-key census — a unique index's fields come from src/ir/plan/unique-key.ts", () => {
-  it("scans the renderers' `.columns` reads", () => {
-    expectReach("`.columns` reads", scan().reads, 50);
-  });
-
   it("the migration chain, the ORM schemas and the TPH index name read the fact", () => {
-    const { consumers } = scan();
+    let total = 0;
     for (const f of [
       "src/system/migrations-builder.ts",
       "src/generator/typescript/emit/schema.ts",
@@ -87,16 +49,10 @@ describe("unique-key census — a unique index's fields come from src/ir/plan/un
       "src/ir/util/inheritance.ts",
       "src/ir/util/fk-index-fields.ts",
     ]) {
-      expect([...consumers], `${f} must call uniqueKeyFields`).toContain(f);
+      const calls = callsIn(f);
+      expect(calls, `${f} must call uniqueKeyFields`).toBeGreaterThan(0);
+      total += calls;
     }
-  });
-
-  it("reads no `UniqueKeyIR.columns` in a renderer", () => {
-    const { sites } = scan();
-    expect(
-      sites,
-      `${sites.join("\n")}\n— render the index over \`uniqueKeyFields(agg, uk)\` ` +
-        "(src/ir/plan/unique-key.ts) instead of the key as written.",
-    ).toEqual([]);
+    expectReach("calls of uniqueKeyFields", total, 5);
   });
 });

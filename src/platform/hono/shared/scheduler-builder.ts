@@ -97,124 +97,112 @@ export function anyTimerUsesCron(timers: readonly TimerSourceIR[]): boolean {
   return timers.some((ts) => ts.cadence.kind === "cron");
 }
 
-/** The raw-SQL seam between the two node persistence adapters.
- *
- *  `scheduler.ts` is the one emitted module whose database access is NOT domain
- *  persistence: a self-owned `_timer_runs` watermark table and the
- *  `_timer` period claim, both plain SQL.  Drizzle spells that
- *  `db.execute(sql`…`)` returning `{ rows }`; MikroORM spells it
- *  `em.getConnection().execute(sql, params)` returning the rows directly (the
- *  same idiom `emitMikroSeeds` uses).  Only these call sites diverge, so they
- *  are a leaf table rather than a duplicated builder. */
 /** Where each poll writes this process's clock reading into the claim: period
  *  maths reads the runtime's clock, which the test clock moves, not the
  *  database's. */
 const NOW_SLOT = "__NOW_MS__";
 
-interface TimerStore {
-  /** The `db` parameter's TypeScript type. */
-  readonly dbType: string;
-  /** Imports the store needs (adapter-specific). */
-  readonly imports: readonly string[];
-  /** `CREATE TABLE IF NOT EXISTS _timer_runs …`, at `  ` indent. */
-  readonly createWatermark: readonly string[];
-  /** Upsert the watermark to `now()` for `queue`. */
-  upsertWatermark(indent: string, conflict: "update" | "nothing"): readonly string[];
-  /** Read the watermark into `const last: Date | undefined` for `queue`. */
-  readWatermark(indent: string): readonly string[];
-  /** Run the period claim held in `claimSql` (one autocommitted statement),
-   *  binding `const claimed: boolean` — true only for the caller whose upsert
-   *  advanced the row. */
-  claim(indent: string): readonly string[];
+/** `platform/timers.store.ts`: the timers' own rows — the `cron:` catch-up
+ *  watermark and the `every:` period claim.  Both are platform rows, plain SQL
+ *  on either adapter: drizzle spells a statement `execute(sql`…`)` answering
+ *  `{ rows }`, MikroORM `execute(sql, params)` answering the
+ *  rows.  The scheduler names a timer; it never hands the store a statement. */
+export function renderTimerStore(
+  timers: readonly TimerSourceIR[],
+  usingMikro: boolean,
+  tables: SystemTables,
+): string {
+  const { cron, interval } = partitionByCadence(timers);
+  const runs = tables.ref("timerRuns");
+  // One statement over the timer named `queue`, or over none.
+  const rows = (text: string, conn = "conn"): string =>
+    usingMikro
+      ? `(await ${conn}.execute(${JSON.stringify(text.replace("${queue}", "?"))}${text.includes("${queue}") ? ", [queue]" : ""})) as unknown[]`
+      : `(await ${conn}.execute(${T.sql}\`${text}\`)).rows as unknown[]`;
+  const run = (text: string, conn?: string): string =>
+    rows(text, conn).replace(/^\((await .*)\)(?:\.rows)? as unknown\[\]$/s, "$1");
+  const schema = tables.schemaRef();
+  const ddl = [
+    ...(schema === undefined ? [] : [`CREATE SCHEMA IF NOT EXISTS ${schema}`]),
+    `CREATE TABLE IF NOT EXISTS ${runs} (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())`,
+  ];
+  const mark = `INSERT INTO ${runs} (timer, last_fired_at) VALUES (\${queue}, now()) ON CONFLICT (timer)`;
+  const claims = interval.flatMap((ts) =>
+    ts.cadence.kind === "every"
+      ? [
+          `  ${JSON.stringify(ts.name)}: ${JSON.stringify(timerClaimSql(ts.name, ts.cadence.everyMs, tables, NOW_SLOT))},`,
+        ]
+      : [],
+  );
+  const claimSql = `CLAIMS[timer].replace("${NOW_SLOT}", String(Date.now()))`;
+  return lines(
+    "// Auto-generated — the timers' own rows.",
+    "",
+    ...(claims.length > 0
+      ? [
+          "/** One upsert per `every:` timer; it answers a row only to the poll that",
+          " *  advanced the period. */",
+          "const CLAIMS = {",
+          ...claims,
+          "} as const;",
+          "",
+        ]
+      : []),
+    `export function openTimers(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
+    `  const conn = ${T.sqlOf}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`,
+    "  return {",
+    ...(cron.length > 0
+      ? [
+          "    /** Create the watermark table.  Self-owned, as pg-boss owns its schema, so",
+          "     *  it never enters a migration. */",
+          "    async prepare(): Promise<void> {",
+          // The table is DDL: it is created as the migrator, which the runtime role is not.
+          ...(usingMikro
+            ? ddl.map((d) => `      ${run(d)};`)
+            : [
+                `      await ${T.asMigrator}(conn, async (migrator) => {`,
+                ...ddl.map((d) => `        ${run(d, "migrator")};`),
+                "      });",
+              ]),
+          "    },",
+          "    /** Record that `queue` fired now. */",
+          "    async fired(queue: string): Promise<void> {",
+          `      ${run(`${mark} DO UPDATE SET last_fired_at = now()`)};`,
+          "    },",
+          "    /** Record now as `queue`'s first watermark, unless it has one. */",
+          "    async baseline(queue: string): Promise<void> {",
+          `      ${run(`${mark} DO NOTHING`)};`,
+          "    },",
+          "    async lastFired(queue: string): Promise<Date | undefined> {",
+          `      const seen = ${rows(`SELECT last_fired_at FROM ${runs} WHERE timer = \${queue}`)};`,
+          "      // The driver returns timestamptz as a string — coerce before compare.",
+          "      const raw = (seen[0] as { last_fired_at: string | Date } | undefined)?.last_fired_at;",
+          "      return raw != null ? new Date(raw) : undefined;",
+          "    },",
+        ]
+      : []),
+    ...(claims.length > 0
+      ? [
+          "    /** Claim the current period of `timer`; true for one caller per period. */",
+          "    async claim(timer: keyof typeof CLAIMS): Promise<boolean> {",
+          usingMikro
+            ? `      const won = (await conn.execute(${claimSql})) as unknown[];`
+            : `      const won = (await conn.execute(${T.sql}.raw(${claimSql}))).rows as unknown[];`,
+          "      return won.length > 0;",
+          "    },",
+        ]
+      : []),
+    "  };",
+    "}",
+    "",
+  );
 }
-
-const drizzleTimerStore = (tables: SystemTables): TimerStore => ({
-  dbType: "NodePgDatabase<typeof schema>",
-  imports: [
-    `import { sql } from "drizzle-orm";`,
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import type * as schema from "${barrel("schema")}";`,
-  ],
-  // The table is DDL: it is created as the migrator, which the runtime role is not.
-  createWatermark: [
-    `  await ${T.asMigrator}(db, async (db) => {`,
-    ...(tables.schemaRef() === undefined
-      ? []
-      : [
-          "    await db.execute(",
-          `      sql\`CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}\`,`,
-          "    );",
-        ]),
-    "    await db.execute(",
-    `      sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
-      " last_fired_at timestamptz NOT NULL DEFAULT now())`,",
-    "    );",
-    "  });",
-  ],
-  upsertWatermark: (indent, conflict) => [
-    `${indent}await db.execute(`,
-    `${indent}  sql\`INSERT INTO ${tables.ref("timerRuns")} (timer, last_fired_at) VALUES (\${queue}, now())` +
-      (conflict === "update"
-        ? " ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()`,"
-        : " ON CONFLICT (timer) DO NOTHING`,"),
-    `${indent});`,
-  ],
-  readWatermark: (indent) => [
-    `${indent}const seen = await db.execute(sql\`SELECT last_fired_at FROM ${tables.ref("timerRuns")} WHERE timer = \${queue}\`);`,
-    `${indent}// node-postgres returns timestamptz as a string — coerce before compare.`,
-    `${indent}const raw = (seen.rows[0] as { last_fired_at: string | Date } | undefined)?.last_fired_at;`,
-    `${indent}const last = raw != null ? new Date(raw) : undefined;`,
-  ],
-  claim: (indent) => [
-    `${indent}const claimed = (await db.execute(sql.raw(claimSql.replace("${NOW_SLOT}", String(Date.now()))))).rows.length > 0;`,
-  ],
-});
-
-const mikroTimerStore = (tables: SystemTables): TimerStore => ({
-  dbType: TT.EntityManager,
-  imports: [],
-  createWatermark: [
-    ...(tables.schemaRef() === undefined
-      ? []
-      : [
-          "  await db.getConnection().execute(",
-          `    'CREATE SCHEMA IF NOT EXISTS ${tables.schemaRef()}',`,
-          "  );",
-        ]),
-    "  await db.getConnection().execute(",
-    `    'CREATE TABLE IF NOT EXISTS ${tables.ref("timerRuns")} (timer text PRIMARY KEY,` +
-      " last_fired_at timestamptz NOT NULL DEFAULT now())',",
-    "  );",
-  ],
-  upsertWatermark: (indent, conflict) => [
-    `${indent}await db.getConnection().execute(`,
-    `${indent}  'INSERT INTO ${tables.ref("timerRuns")} (timer, last_fired_at) VALUES (?, now())` +
-      (conflict === "update"
-        ? " ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()',"
-        : " ON CONFLICT (timer) DO NOTHING',"),
-    `${indent}  [queue],`,
-    `${indent});`,
-  ],
-  readWatermark: (indent) => [
-    `${indent}const seen = (await db.getConnection().execute(`,
-    `${indent}  'SELECT last_fired_at FROM ${tables.ref("timerRuns")} WHERE timer = ?',`,
-    `${indent}  [queue],`,
-    `${indent})) as { last_fired_at: string | Date }[];`,
-    `${indent}// the pg driver returns timestamptz as a string — coerce before compare.`,
-    `${indent}const raw = seen[0]?.last_fired_at;`,
-    `${indent}const last = raw != null ? new Date(raw) : undefined;`,
-  ],
-  claim: (indent) => [
-    `${indent}const claimed = ((await db.getConnection().execute(claimSql.replace("${NOW_SLOT}", String(Date.now())))) as unknown[]).length > 0;`,
-  ],
-});
 
 /** The pg-boss durable block for the `cron:` timers (one queue + worker +
  *  schedule + coalesce-once catch-up per timer). */
 function cronBlock(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
-  store: TimerStore,
   testClock: boolean,
 ): string[] {
   const jobs = timers.flatMap((ts) => {
@@ -232,7 +220,7 @@ function cronBlock(
         `    await boss.createQueue(queue);`,
         `    await boss.work(queue, async () => {`,
         `      await events.dispatch(${struct});`,
-        ...store.upsertWatermark("      ", "update"),
+        `      await rows.fired(queue);`,
         `      baseLogger.info({ event: "timer_fired", timer: ${nameLit} });`,
         `    });`,
         `    // Durable schedule: single-fire across replicas + retry with backoff.`,
@@ -246,9 +234,9 @@ function cronBlock(
         `    {`,
         `      const prev = ${T.CronExpressionParser}.parse(${cronLit}, { currentDate: new Date() }).prev().toDate();`,
         `      const ageSec = (Date.now() - prev.getTime()) / 1000;`,
-        ...store.readWatermark("      "),
+        `      const last = await rows.lastFired(queue);`,
         `      if (!last) {`,
-        ...store.upsertWatermark("        ", "nothing"),
+        `        await rows.baseline(queue);`,
         `      } else if (ageSec >= 60 && last.getTime() < prev.getTime()) {`,
         `        await boss.send(queue, {}, { singletonKey: prev.toISOString() });`,
         `        baseLogger.info({ event: "timer_catchup", timer: ${nameLit}, boundary: prev.toISOString() });`,
@@ -263,7 +251,7 @@ function cronBlock(
               `        const boundary = ${T.CronExpressionParser}.parse(${cronLit}, { currentDate: new Date(to), tz: "UTC" }).prev().toDate();`,
               `        if (boundary.getTime() <= from) return;`,
               `        await events.dispatch(${struct});`,
-              ...store.upsertWatermark("        ", "update"),
+              `        await rows.fired(queue);`,
               `        baseLogger.info({ event: "timer_fired", timer: ${nameLit} });`,
               `      }),`,
               `    );`,
@@ -291,7 +279,7 @@ function cronBlock(
     "  // Watermark for the coalesce-once catch-up (pg-boss has no missed-window",
     "  // back-fill).  Self-owned — created here like pg-boss creates its own",
     "  // schema, so it never enters the domain MigrationsIR.",
-    ...store.createWatermark,
+    "  await rows.prepare();",
     "  disposers.push(async () => {",
     "    await boss.stop();",
     "  });",
@@ -305,7 +293,6 @@ function cronBlock(
 function intervalBlock(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
-  store: TimerStore,
   tables: SystemTables,
   testClock: boolean,
 ): string[] {
@@ -313,14 +300,12 @@ function intervalBlock(
     if (ts.cadence.kind !== "every") return [];
     const event = eventByName.get(ts.event);
     const struct = event ? tickStruct(event) : `{ type: "${ts.event}" }`;
-    const claimSql = timerClaimSql(ts.name, ts.cadence.everyMs, tables, NOW_SLOT);
     return [
       lines(
         `  // timerSource ${ts.name} { for: ${ts.event}, every: ${ts.cadence.everyMs}ms } — in-process`,
         `  {`,
         `    const tick = makeIntervalTick(`,
         `      ${JSON.stringify(ts.name)},`,
-        `      ${JSON.stringify(claimSql)},`,
         `      () => (${struct}),`,
         `    );`,
         `    const handle = setInterval(() => void tick(), ${timerPollMs(ts.cadence.everyMs)});`,
@@ -346,16 +331,12 @@ function intervalBlock(
     "  // only the poll whose upsert advanced the row fires, so the tick fires once",
     "  // per period across replicas and across deployables sharing the storage.",
     "  const makeIntervalTick = (",
-    "    name: string,",
-    "    claimSql: string,",
+    "    name: Parameters<typeof rows.claim>[0],",
     "    build: () => Events.DomainEvent,",
     "  ) =>",
     `    ${T.createIntervalTick}(`,
     "      name,",
-    "      async () => {",
-    ...store.claim("        "),
-    "        return claimed;",
-    "      },",
+    "      () => rows.claim(name),",
     "      build,",
     "      (event) => events.dispatch(event),",
     "    );",
@@ -371,16 +352,12 @@ function intervalBlock(
 export function renderTimerScheduler(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
-  /** `persistence: mikroorm` — run the watermark + period claim on the
-   *  EntityManager instead of Drizzle. */
-  usingMikro: boolean,
   /** Where the deployable keeps its system tables. */
   tables: SystemTables,
   /** The model's tests move time: each timer also answers an advance. */
   testClock: boolean,
 ): string {
   const { cron, interval } = partitionByCadence(timers);
-  const store = usingMikro ? mikroTimerStore(tables) : drizzleTimerStore(tables);
 
   return lines(
     "// Auto-generated — durable timer scheduler (scheduling.md).",
@@ -388,29 +365,24 @@ export function renderTimerScheduler(
     "// Emitted only when this deployable owns timerSources.",
     tsImportSlot("pg-boss"),
     tsImportSlot("cron-parser"),
-    // The persistence-adapter store's own imports.  Ordered as the drizzle path
-    // emitted them (sql, NodePgDatabase, … then `schema` after the domain
-    // imports) so the default output is byte-identical; the mikro store has a
-    // single import and no `schema` module to reference.
-    ...store.imports.filter((i) => !i.includes(barrel("schema"))),
     tsImportSlot(barrel("ids")),
     `import type * as Events from "${barrel("events")}";`,
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    ...store.imports.filter((i) => i.includes(barrel("schema"))),
     `import { baseLogger } from "${obsModule("log")}";`,
     "",
     "// Starts every owned timer.  Async: pg-boss boot is async, and the returned",
     "// disposer awaits a clean pg-boss shutdown.",
     "export async function startTimerScheduler(",
-    `  db: ${store.dbType},`,
+    `  db: ${TT.Db},`,
     `  events: ${TT.DomainEventDispatcher},`,
     '  opts: { infra?: "external" | "in-process" } = {},',
     "): Promise<() => Promise<void>> {",
     "  const disposers: Array<() => void | Promise<void>> = [];",
+    `  const rows = ${T.openTimers}(db, ${T.systemScope}("timers"));`,
     "",
-    ...(cron.length > 0 ? cronBlock(cron, eventByName, store, testClock) : []),
+    ...(cron.length > 0 ? cronBlock(cron, eventByName, testClock) : []),
     cron.length > 0 && interval.length > 0 ? "" : false,
-    ...(interval.length > 0 ? intervalBlock(interval, eventByName, store, tables, testClock) : []),
+    ...(interval.length > 0 ? intervalBlock(interval, eventByName, tables, testClock) : []),
     "",
     "  return async () => {",
     "    for (const dispose of disposers) await dispose();",

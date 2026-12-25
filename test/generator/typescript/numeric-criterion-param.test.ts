@@ -17,7 +17,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
 system Market {
   subdomain Commerce { context Store has handlers {
-    aggregate Order has crud { ref: string  total: money  amt: decimal  cap: decimal? }
+    aggregate Order is optimisticallyConcurrent, has crud { ref: string  total: money  amt: decimal  cap: decimal? }
     criterion BigOrder(min: money) of Order = this.total >= min
     criterion BigAmt(min: decimal) of Order = this.amt >= min
     criterion CapAbove(min: decimal?) of Order = this.cap > min
@@ -27,8 +27,8 @@ system Market {
     queryHandler ListCap(min: decimal?): Order[] { let r = Order.all(CapAbove(min))  return r }
     queryHandler ListLit(): Order[] { let r = Order.all(AmtOverLiteral)  return r }
 
-    abstract aggregate Account { owner: string }
-    aggregate Savings extends Account { balance: money  rate: decimal }
+    abstract aggregate Account is optimisticallyConcurrent { owner: string }
+    aggregate Savings extends Account is optimisticallyConcurrent { balance: money  rate: decimal }
     criterion RichSavings(floor: money, minRate: decimal) of Savings = this.balance >= floor && this.rate >= minRate
     queryHandler ListRich(floor: money, minRate: decimal): Savings paged { let r = Savings.all(RichSavings(floor, minRate))  return r }
   }}

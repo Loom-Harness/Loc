@@ -1,4 +1,314 @@
-// ---------------------------------------------------------------------------
+/** One entry per construct, in key order, so two new ones conflict only when
+ *  their keys are neighbours. */
+const SORTED = [
+  /** The registry rung's access record: a switch of the operating tenant to a
+   *  tenant other than the caller's home tenant needs a reason and writes the
+   *  built-in `AccessRecord` (`src/ir/plan/access-record.ts`). */
+  "aggregate:accessRecord@context",
+  /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
+   *  named anywhere in a context or a page: its reader and its operations'
+   *  runtime effects render on the live targets only. */
+  "aggregate:builtin@context",
+  /** `CreateForm { of: …, then: … }`: what the page does after a create,
+   *  in place of opening the new record. */
+  "arg:createFormThen@ui",
+  /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
+   *  `error:`, when the server refuses the read (403). */
+  "arm:forbidden@QueryView",
+  /** An audited create or operation inside a loop or a branch of a command
+   *  handler that saves the aggregate at its exit: one audit row per call,
+   *  written after that save (`queuedAuditSubjects`,
+   *  `src/ir/plan/handler-audit.ts`). */
+  "audit:nestedCall@commandHandler",
+  /** A `send` route's binding block (`{ payload: raw body, signature: header
+   *  "X-Signature" }`): the route reads the bound fields off the raw body and
+   *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
+  "binding:send@route",
+  /** A page action called with arguments where a control stands
+   *  (`onClick: ship(row.id)`): the control hands the action its payload at
+   *  render time. */
+  "call:actionArgs@page",
+  /** A call on an api operation from a page or component
+   *  (`SalesApi.shipOrder(…)`, `src/ir/plan/page-calls.ts`): the call is
+   *  resolved against the api's routed operations and rendered through the
+   *  operation's hooks. */
+  "call:apiOperation@page",
+  /** A call to an operation of an in-system api written as a statement in a
+   *  workflow or handler body (`orders.shipOrder(id)`), its answer discarded:
+   *  the typed call lowered into a `resource-call` statement. */
+  "call:bareRemoteApi@workflow",
+  /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
+   *  declares parameters: the call binds to the action's parameters and runs
+   *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
+  "call:createAction@eventLog",
+  /** A command handler or workflow body calling an operation whose `requires`
+   *  or `when` holds an in-app `exists`: the call evaluates the gate through
+   *  the quantified aggregate's repository (`guardedOpCalls`,
+   *  `src/ir/validate/checks/exists-checks.ts`). */
+  "call:guardedOp@body",
+  /** `isolation(<level>)` on a command handler: the handler's transaction pins
+   *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
+  "clause:isolation@commandHandler",
+  /** A `port` declared in a context (target-language.md §10): its adapter
+   *  binding, the calls on it and their effect key render on the live
+   *  targets only (`src/ir/plan/ports.ts`). */
+  "decl:port@context",
+  /** A default on a stored event's field: a logged payload lacking the field
+   *  reads it on replay (`src/ir/plan/stored-events.ts`). */
+  "default:storedEvent@replay",
+  /** The `signOut()` effect in a page or component `action` body: it ends the
+   *  session of a ui behind `auth: ui` through the generated session module
+   *  (`src/ir/util/sign-out-effect.ts`). */
+  "effect:signOut@action",
+  /** `exists <Agg>` over an aggregate of another context on the same database:
+   *  the subquery and the in-app gate read that context's rows inside its read
+   *  scope (`src/ir/validate/checks/exists-checks.ts`). */
+  "expr:existsCrossContext@query",
+  /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
+   *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
+  "expr:moneyDisplay@ui",
+  /** `Money.zero(c)` and a `.sum` over `Money` (`moneyZero`, `moneySumPlan`,
+   *  `src/ir/plan/money-ops.ts`). */
+  "expr:moneyFold@body",
+  /** An operator over the built-in `Money` (`src/util/money-algebra.ts`):
+   *  the currency check, then the amount arithmetic (`moneyOpPlan`,
+   *  `src/ir/plan/money-ops.ts`). */
+  "expr:moneyOp@body",
+  /** A query `where` with a leaf the parameters alone decide (`type == null`,
+   *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
+  "expr:paramTerm@query",
+  /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
+   *  snapshot record and the field-level difference of two. */
+  "expr:snapshot@body",
+  /** A command a workflow sends whose handler creates or removes a row behind
+   *  the aggregate's own `requires`: the handler, and the route it answers,
+   *  run that gate (`callGates` at the `request` door,
+   *  `src/ir/plan/gate-ladder.ts`). */
+  "gate:lifecycle@sentHandler",
+  /** A `rateLimited(…)` clause on a handler or command create
+   *  (`src/ir/plan/rate-limit.ts`): the database counter and the 429. */
+  "gate:rateLimited@entry",
+  /** `policy { read <resource> requires … }` — a read gate on a resource,
+   *  run ahead of a handler that reads it (`bodyReadResources`). */
+  "gate:read@resource",
+  /** A `requires` gate on a hand-written (`extern`) command or query handler
+   *  (its gates-only body) or `extern` operation: the wrapper checks it before
+   *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
+  "gate:requires@extern",
+  /** One deployable writing the audit (or provenance) history of contexts in
+   *  more than one schema: each context keeps its own history table in its
+   *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
+   *  one table per deployable. */
+  "history:multiSchema@deployable",
+  /** A projection `join` whose key is on an earlier join's row (`join Region as
+   *  r on c.region`), which no backend rendered before
+   *  (`src/ir/util/join-read.ts`). */
+  "join:chained@projection",
+  /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
+   *  across every tenant (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
+  "key:ignoringTenant@unique",
+  /** A `frame:` on a ui or an area, a `subframe:` on an area, or the `Frame` /
+   *  `Subframe` / `Nav` / `NavSection` / `NavLink` primitives in their markup or
+   *  a page or component body: the frame around every routed page, the sub-frame
+   *  inside it, and their menus (`src/ir/plan/page-frame.ts`). */
+  "markup:frame@ui",
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  "mask:projectionRow@projection",
+  /** An `Ok => …` match arm in a page: the success arm of an operation that
+   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+  "match:okArm@ui",
+  /** An `internal` or `secret` field of an event, a folded projection or a
+   *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
+   *  of the reference leave it out. */
+  "member:hiddenField@row",
+  /** An `internal` / `secret` field on a value object: the live serializers
+   *  leave it off every wire (`forApiRead` over the value object's fields). */
+  "member:hiddenField@valueObject",
+  /** An `observe` member on an aggregate: its body runs after the write of
+   *  its join points, in the save's transaction (`observersOf`,
+   *  `src/ir/plan/observers.ts`). */
+  "member:observe@aggregate",
+  /** An `observe onRead | onDisclose` member, on a context or an aggregate: its
+   *  body runs before an answer is sent (`readObserversAt`,
+   *  `src/ir/plan/read-observers.ts`). */
+  "member:observeRead@context",
+  /** A member named by a word only the one name rule admits: an operation,
+   *  function, `create` or enum value called by a grammar keyword or a
+   *  contract verb (`operation find()`, `enum E { import }`).  Only the live
+   *  targets are checked to spell them. */
+  "name:keyword@member",
+  /** A create param naming no field that the create's body reads: input only,
+   *  carried on the request and never stored (`inputOnlyCreateParams`,
+   *  `src/ir/plan/input-only-create.ts`). */
+  "param:inputOnly@create",
+  /** A link from a ui with a tenant switcher to a link-only route: the URL
+   *  carries the tenant in the query, which the route reads
+   *  (\`src/ir/plan/link-tenant.ts\`). */
+  "param:linkTenant@route",
+  /** A level rule that narrows (`own`, `when`, `where`) on an aggregate with no
+   *  tenant: its floor is every row, so the caller's reach is a filter of its
+   *  own (`AggregateIR.reachSlot`). */
+  "policy:levelWithoutTenant@context",
+  /** The registry rung (`allow [write] on <Registry> when …`): the callers
+   *  its `when` admits reach every tenant's registry row, an arm of the row scope
+   *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
+  "policy:registryRung@context",
+  /** `InstanceView { of: … }`: the state fields of the workflow instance a
+   *  routed read answers (`src/ir/plan/instance-view.ts`). */
+  "primitive:InstanceView@body",
+  /** The tenant switcher \`OrgSwitch {}\` in a page, component or frame
+   *  (\`src/ir/plan/tenant-switch.ts\`). */
+  "primitive:OrgSwitch@body",
+  /** A query handler reading an event-sourced row's stored events
+   *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
+   *  its `<Aggregate>Event` elements render on the live targets only. */
+  "read:eventStream@queryHandler",
+  /** An audited aggregate's history in a system with a `tenantMembership`
+   *  aggregate: each entry's actor is resolved when the trail is read, from the
+   *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
+  "read:historyActors@context",
+  /** A projection whose \`from\` source carries a \`mask unless\` field it does
+   *  not read (\`projectionMaskReads\`, \`src/ir/plan/projection-mask-reads.ts\`). */
+  "read:maskedSource@projection",
+  /** A `tenantMembership` aggregate: every request into a tenant needs the
+   *  caller's active membership there, and `currentUser.role` is that
+   *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
+  "read:membershipRole@principal",
+  /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
+   *  row's audit trail, a page at a time (`pagedRowRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedHistory@queryHandler",
+  /** A paged queryHandler over a workflow's instances (`W.instances()`) or a
+   *  projection's rows (`P.all()`), a page at a time (`returnedListRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedList@queryHandler",
+  /** A projection reading another context's aggregate under its read gate,
+   *  or joining an aggregate with a `mask unless` field: the read applies the
+   *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
+  "read:producerPolicy@projection",
+  /** A queryHandler body reading a query-time projection (`P.all()`,
+   *  `P.get()`, `P(args).all()`): the handler calls the reader the
+   *  projection's derived route calls.  The reads the `handlers` macro
+   *  writes are not refused: a frozen backend omits them and answers the slot
+   *  through the derived route (`src/system/deployable-view.ts`). */
+  "read:queryProjection@queryHandler",
+  /** `currentUser.permissions` in a system whose `roles { }` catalogue grants
+   *  permissions: a member's permissions are their role's grants, and without
+   *  membership the token role's grants join the token's
+   *  (`src/ir/plan/effective-permissions.ts`). */
+  "read:roleGrants@principal",
+  /** A broadcast event of a row-ruled source: a browser receives only its
+   *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
+  "realtime:rowRuledNotice@channel",
+  /** A `response <W>Instance` record that leaves out the state field its
+   *  workflow is keyed by: the instance is found by a key it is not answered
+   *  with (`instanceWireShape`, `src/ir/enrich/enrichments.ts`). */
+  "record:keylessInstance@workflow",
+  /** An `X id unchecked` field of an aggregate or part: the reference is
+   *  stored as given — no admission probe, no foreign key — and following it
+   *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
+  "ref:unchecked@aggregate",
+  /** A `softDeletable` tenant registry: its soft-deleted row is a closed tenant,
+   *  refused on every entry and dropped by delivery (`closableRegistry`,
+   *  `src/ir/plan/closed-tenant.ts`). */
+  "registry:closable@deployable",
+  /** A route's `reply { … }` block (`{ content: raw body "text/csv", name:
+   *  attachment }`): the route writes result-record fields to the raw body, the
+   *  response headers and the attachment's file name. */
+  "reply:route@api",
+  /** A command or query handler, or a workflow `create`, that answers from the
+   *  branches of its last statement: an `if let … else` whose branches
+   *  `return`, a `match` that does for a result with no expected failure, or a
+   *  `return` reading a `let` of its own arm (`terminalReturns`,
+   *  `src/language/handler-return.ts`; `branchAnswer`,
+   *  `src/ir/plan/branch-answer.ts`). */
+  "result:branchReturn@entry",
+  /** A hand-written (`extern`) command or query handler declaring a `T or E`
+   *  result: the wrapper rolls a declared error back and answers it at its
+   *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
+  "result:declaredError@externHandler",
+  /** A command or query handler answering an inline union with more than one
+   *  non-`error` variant (`int or string`, `int or Unsettled or string`): the
+   *  tagged `type` wire tells the variants apart, which the frozen backends'
+   *  handler results do not carry. */
+  "result:multiSuccess@handler",
+  /** A returned `match` of a union result with another `match` — written, or a
+   *  union-typed value re-dispatched — in one of its arms
+   *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
+  "result:nestedMatch@return",
+  /** A command or query handler, or a workflow `create`, whose answered
+   *  `return match { cond => value, …, else => value }` yields different
+   *  variants of a `T or E` result: each arm answers its own tag
+   *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
+  "result:perArmMatch@entry",
+  /** A named command `create` beside the workflow's own start, routed at
+   *  `/workflows/<workflow>/<name>` (`commandStarts`). */
+  "route:namedStart@workflow",
+  /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
+   *  catches, at a path other than that workflow's own command route: the
+   *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
+  "route:workflowStart@api",
+  /** A `send` of a query from a command or query handler. */
+  "send:query@handler",
+  /** A workflow `send` of a record whose one catcher is another workflow's
+   *  `create`: the send starts that workflow (`workflowStartFor`,
+   *  `src/ir/plan/workflow-start.ts`). */
+  "send:workflowStart@workflow",
+  /** `advance <duration>` in a `test e2e` body: the generated runtime carries
+   *  the test clock, moved through a hook the reference renders
+   *  (`src/ir/plan/test-clock.ts`). */
+  "stmt:advance@e2e",
+  /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
+   *  branch, a loop, an arm other statements follow): the body stops there,
+   *  rolls back and answers the error (`isEarlyFail`,
+   *  `src/language/handler-return.ts`).  A `fail` that is the body's last
+   *  answer renders everywhere. */
+  "stmt:earlyFail@entry",
+  /** `Agg.create(…) ignoring X`: the named capability's stamp is skipped for
+   *  that row, and the call supplies the fields
+   *  (`src/ir/plan/imported-stamps.ts`). */
+  "stmt:ignoring@create",
+  /** An `update` with `patch(…)` whose body does more than gates and the
+   *  patch: the frozen backends' update seam runs the patch alone. */
+  "stmt:patch@operationBody",
+  /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
+   *  body: the delivery hooks the reference renders
+   *  (`src/ir/plan/test-delivery.ts`). */
+  "stmt:settle@e2e",
+  /** An aggregate operation raising an event in another tenant (an `emit`
+   *  inside its `with currentTenant = …` block): the save checks it
+   *  against the partner rows and keeps its tenant
+   *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-tenant-emit.ts`). */
+  "stmt:withTenant@operation",
+  "stmt:withTenant@workflow",
+  /** A deployable that keeps state in more than one Postgres database
+   *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
+   *  database, each context's code on its own. */
+  "storage:severalDatabases@deployable",
+  /** Two or more `tenancy using` blocks: each deployable is generated from its
+   *  own tenancy's view of the system (`src/ir/util/tenancy-view.ts`). */
+  "tenancy:several@system",
+  /** A deployable whose `tenant:` source is a `header` or a `path`: the
+   *  request names its tenant and passes the tenant-switch gate with no home tenant
+   *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */
+  "tenant:namedSource@deployable",
+  /** A `bytes(max: N)` field on a request record: the request door reads it
+   *  as a raw body or a base64 JSON string and refuses one over its maximum. */
+  "type:bytes@record",
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  /** A payload-family record flowing into another one with the same fields
+   *  (`structuralCrossings`, `src/ir/plan/structural-crossings.ts`): a frozen
+   *  backend's host types keep the two records apart. */
+  "type:structuralRecord@body",
+  /** `on <Projection>.updated(k)`: a folded projection's completion notice. */
+  "ui:readModelNotice@ui",
+  /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
+  "verb:stats@queue",
+] as const; // ---------------------------------------------------------------------------
 // Constructs added after the target freeze — rendered on the live targets
 // only, refused on every frozen one.
 //
@@ -9,7 +319,7 @@
 // lands after the freeze is listed here and nowhere under a frozen target's
 // directory:
 //
-//   1. its key joins `PostFreezeConstruct` and `POST_FREEZE_CONSTRUCTS`;
+//   1. its key joins the list below, in key order;
 //   2. its detector joins `POST_FREEZE_ROWS`
 //      (`src/ir/validate/checks/frozen-target-checks.ts`) — a `Record` over the
 //      union, so the key cannot ship without one;
@@ -29,284 +339,10 @@
 
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
-export type PostFreezeConstruct =
-  | "stmt:withOrg@workflow"
-  /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
-   *  branch, a loop, an arm other statements follow): the body stops there,
-   *  rolls back and answers the error (`isEarlyFail`,
-   *  `src/language/handler-return.ts`).  A `fail` that is the body's last
-   *  answer renders everywhere. */
-  | "stmt:earlyFail@entry"
-  /** An audited create or operation inside a loop or a branch of a command
-   *  handler that saves the aggregate at its exit: one audit row per call,
-   *  written after that save (`queuedAuditSubjects`,
-   *  `src/ir/plan/handler-audit.ts`). */
-  | "audit:nestedCall@commandHandler"
-  /** `isolation(<level>)` on a command handler: the handler's transaction pins
-   *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
-  | "clause:isolation@commandHandler"
-  /** An aggregate operation raising an event in another org (an `emit`
-   *  inside its `with organizationContext.org = …` block): the save checks it
-   *  against the partner rows and keeps its org
-   *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-org-emit.ts`). */
-  | "stmt:withOrg@operation"
-  /** A projection reading another context's aggregate under its read gate,
-   *  or joining an aggregate with a `mask unless` field: the read applies the
-   *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
-  | "read:producerPolicy@projection"
-  /** A projection whose \`from\` source carries a \`mask unless\` field it does
-   *  not read (\`maskedProjectionSourceReads\`, \`src/ir/enrich/mask-taint.ts\`). */
-  | "read:maskedSource@projection"
-  /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
-   *  named anywhere in a context or a page: its reader and its operations'
-   *  runtime effects render on the live targets only. */
-  | "aggregate:builtin@context"
-  /** A `requires` gate on a hand-written (`extern`) command or query handler
-   *  (its gates-only body) or `extern` operation: the wrapper checks it before
-   *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
-  | "gate:requires@extern"
-  /** A deployable whose `tenant:` source is a `header` or a `path`: the
-   *  request names its org and passes the org-switch gate with no home org
-   *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */
-  | "tenant:namedSource@deployable"
-  /** A hand-written (`extern`) command or query handler declaring a `T or E`
-   *  result: the wrapper rolls a declared error back and answers it at its
-   *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
-  | "result:declaredError@externHandler"
-  /** A command or query handler answering an inline union with more than one
-   *  non-`error` variant (`int or string`, `int or Unsettled or string`): the
-   *  tagged `type` wire tells the variants apart, which the frozen backends'
-   *  handler results do not carry. */
-  | "result:multiSuccess@handler"
-  /** A command or query handler, or a workflow `create`, whose answered
-   *  `return match { cond => value, …, else => value }` yields different
-   *  variants of a `T or E` result: each arm answers its own tag
-   *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
-  | "result:perArmMatch@entry"
-  /** One deployable writing the audit (or provenance) history of contexts in
-   *  more than one schema: each context keeps its own history table in its
-   *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
-   *  one table per deployable. */
-  | "history:multiSchema@deployable"
-  /** A query handler reading an event-sourced row's stored events
-   *  (`Accounts.events(id)`, `src/util/event-stream.ts`): the stream read and
-   *  its `<Aggregate>Event` elements render on the live targets only. */
-  | "read:eventStream@queryHandler"
-  /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
-  | "verb:stats@queue"
-  /** A command a workflow sends whose handler creates or removes a row behind
-   *  the aggregate's own `requires`: the handler, and the route it answers,
-   *  run that gate (`callGates` at the `request` door,
-   *  `src/ir/plan/gate-ladder.ts`). */
-  | "gate:lifecycle@sentHandler"
-  /** An operator over the built-in `Money` (`src/util/money-algebra.ts`):
-   *  the currency check, then the amount arithmetic (`moneyOpPlan`,
-   *  `src/ir/plan/money-ops.ts`). */
-  | "expr:moneyOp@body"
-  /** `Money.zero(c)` and a `.sum` over `Money` (`moneyZero`, `moneySumPlan`,
-   *  `src/ir/plan/money-ops.ts`). */
-  | "expr:moneyFold@body"
-  /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
-   *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
-  | "expr:moneyDisplay@ui"
-  /** `policy { read <resource> requires … }` — a read gate on a resource,
-   *  run ahead of a handler that reads it (`bodyReadResources`). */
-  | "gate:read@resource"
-  /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
-   *  declares parameters: the call binds to the action's parameters and runs
-   *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
-  | "call:createAction@eventLog"
-  /** A command handler or workflow body calling an operation whose `requires`
-   *  or `when` holds an in-app `exists`: the call evaluates the gate through
-   *  the quantified aggregate's repository (`guardedOpCalls`,
-   *  `src/ir/validate/checks/exists-checks.ts`). */
-  | "call:guardedOp@body"
-  /** `exists <Agg>` over an aggregate of another context on the same database:
-   *  the subquery and the in-app gate read that context's rows inside its read
-   *  scope (`src/ir/validate/checks/exists-checks.ts`). */
-  | "expr:existsCrossContext@query"
-  /** The registry rung (`allow [write] on <Registry> when …`): the callers
-   *  its `when` admits reach every org's registry row, an arm of the row scope
-   *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
-  | "policy:registryRung@context"
-  /** A `tenantMembership` aggregate: every request into an org needs the
-   *  caller's active membership there, and `currentUser.role` is that
-   *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
-  | "read:membershipRole@principal"
-  /** `currentUser.permissions` in a system whose `roles { }` catalogue grants
-   *  permissions: a member's permissions are their role's grants, and without
-   *  membership the token role's grants join the token's
-   *  (`src/ir/plan/effective-permissions.ts`). */
-  | "read:roleGrants@principal"
-  /** The registry rung's access record: a switch of the operating org to an
-   *  org other than the caller's home org needs a reason and writes the
-   *  built-in `AccessRecord` (`src/ir/plan/access-record.ts`). */
-  | "aggregate:accessRecord@context"
-  /** An audited aggregate's history in a system with a `tenantMembership`
-   *  aggregate: each entry's actor is resolved when the trail is read, from the
-   *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
-  | "read:historyActors@context"
-  /** A `frame:` on a ui or an area, a `subframe:` on an area, or the `Frame` /
-   *  `Subframe` / `Nav` / `NavSection` / `NavLink` primitives in their markup or
-   *  a page or component body: the frame around every routed page, the sub-frame
-   *  inside it, and their menus (`src/ir/plan/page-frame.ts`). */
-  | "markup:frame@ui"
-  /** A queryHandler body reading a query-time projection (`P.all()`,
-   *  `P.get()`, `P(args).all()`): the handler calls the reader the
-   *  projection's derived route calls.  The reads the `handlers` macro
-   *  writes are not refused: a frozen backend omits them and answers the slot
-   *  through the derived route (`src/system/deployable-view.ts`). */
-  | "read:queryProjection@queryHandler"
-  /** The `signOut()` effect in a page or component `action` body: it ends the
-   *  session of a ui behind `auth: ui` through the generated session module
-   *  (`src/ir/util/sign-out-effect.ts`). */
-  | "effect:signOut@action"
-  /** The tenant switcher \`OrgSwitch {}\` in a page, component or frame
-   *  (\`src/ir/plan/org-switch.ts\`). */
-  | "primitive:OrgSwitch@body"
-  /** A link from a ui with a tenant switcher to a link-only route: the URL
-   *  carries the tenant in the query, which the route reads
-   *  (\`src/ir/plan/link-tenant.ts\`). */
-  | "param:linkTenant@route"
-  /** A `send` route's binding block (`{ payload: raw body, signature: header
-   *  "X-Signature" }`): the route reads the bound fields off the raw body and
-   *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
-  | "binding:send@route"
-  /** A route's `reply { … }` block (`{ content: raw body "text/csv", name:
-   *  attachment }`): the route writes result-record fields to the raw body, the
-   *  response headers and the attachment's file name. */
-  | "reply:route@api"
-  /** A `bytes(max: N)` field on a request record: the request door reads it
-   *  as a raw body or a base64 JSON string and refuses one over its maximum. */
-  | "type:bytes@record"
-  /** A workflow `send` of a record whose one catcher is another workflow's
-   *  `create`: the send starts that workflow (`workflowStartFor`,
-   *  `src/ir/plan/workflow-start.ts`). */
-  | "send:workflowStart@workflow"
-  /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
-   *  catches, at a path other than that workflow's own command route: the
-   *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
-  | "route:workflowStart@api"
-  /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
-   *  snapshot record and the field-level difference of two. */
-  | "expr:snapshot@body"
-  /** An `observe` member on an aggregate: its body runs after the write of
-   *  its join points, in the save's transaction (`observersOf`,
-   *  `src/ir/plan/observers.ts`). */
-  | "member:observe@aggregate"
-  /** A call on an api operation from a page or component
-   *  (`SalesApi.shipOrder(…)`, `src/ir/plan/page-calls.ts`): the call is
-   *  resolved against the api's routed operations and rendered through the
-   *  operation's hooks. */
-  | "call:apiOperation@page"
-  /** `InstanceView { of: … }`: the state fields of the workflow instance a
-   *  routed read answers (`src/ir/plan/instance-view.ts`). */
-  | "primitive:InstanceView@body"
-  /** A page action called with arguments where a control stands
-   *  (`onClick: ship(row.id)`): the control hands the action its payload at
-   *  render time. */
-  | "call:actionArgs@page"
-  /** An `X id unchecked` field of an aggregate or part: the reference is
-   *  stored as given — no admission probe, no foreign key — and following it
-   *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
-  | "ref:unchecked@aggregate"
-  /** A deployable that keeps state in more than one Postgres database
-   *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
-   *  database, each context's code on its own. */
-  | "storage:severalDatabases@deployable"
-  /** A `port` declared in a context (target-language.md §10): its adapter
-   *  binding, the calls on it and their effect key render on the live
-   *  targets only (`src/ir/plan/ports.ts`). */
-  | "decl:port@context"
-  /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
-   *  across every org (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
-  | "key:ignoringTenant@unique"
-  /** A create param naming no field that the create's body reads: input only,
-   *  carried on the request and never stored (`inputOnlyCreateParams`,
-   *  `src/ir/plan/input-only-create.ts`). */
-  | "param:inputOnly@create"
-  /** A member named by a word only the one name rule admits: an operation,
-   *  function, `create` or enum value called by a grammar keyword or a
-   *  contract verb (`operation find()`, `enum E { import }`).  Only the live
-   *  targets are checked to spell them. */
-  | "name:keyword@member"
-  /** `advance <duration>` in a `test e2e` body: the generated runtime carries
-   *  the test clock, moved through a hook the reference renders
-   *  (`src/ir/plan/test-clock.ts`). */
-  | "stmt:advance@e2e"
-  /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
-   *  body: the delivery hooks the reference renders
-   *  (`src/ir/plan/test-delivery.ts`). */
-  | "stmt:settle@e2e"
-  /** A broadcast event of a row-ruled source: a browser receives only its
-   *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
-  | "realtime:rowRuledNotice@channel"
-  /** A default on a stored event's field: a logged payload lacking the field
-   *  reads it on replay (`src/ir/plan/stored-events.ts`). */
-  | "default:storedEvent@replay"
-  /** `mask unless` on a folded projection's column: the projection's rows are
-   *  redacted where they leave (`projectionRowMasks`,
-   *  `src/ir/plan/mask-points.ts`). */
-  | "mask:projectionRow@projection";
+export type PostFreezeConstruct = (typeof SORTED)[number];
 
-/** Every post-freeze construct, in a stable order. */
-export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
-  "stmt:withOrg@workflow",
-  "stmt:earlyFail@entry",
-  "audit:nestedCall@commandHandler",
-  "clause:isolation@commandHandler",
-  "stmt:withOrg@operation",
-  "read:producerPolicy@projection",
-  "read:maskedSource@projection",
-  "aggregate:builtin@context",
-  "gate:requires@extern",
-  "gate:lifecycle@sentHandler",
-  "tenant:namedSource@deployable",
-  "result:declaredError@externHandler",
-  "result:multiSuccess@handler",
-  "result:perArmMatch@entry",
-  "history:multiSchema@deployable",
-  "read:eventStream@queryHandler",
-  "verb:stats@queue",
-  "gate:read@resource",
-  "expr:moneyOp@body",
-  "expr:moneyFold@body",
-  "expr:moneyDisplay@ui",
-  "call:createAction@eventLog",
-  "call:guardedOp@body",
-  "expr:existsCrossContext@query",
-  "policy:registryRung@context",
-  "read:membershipRole@principal",
-  "read:roleGrants@principal",
-  "aggregate:accessRecord@context",
-  "read:historyActors@context",
-  "markup:frame@ui",
-  "read:queryProjection@queryHandler",
-  "effect:signOut@action",
-  "primitive:OrgSwitch@body",
-  "param:linkTenant@route",
-  "binding:send@route",
-  "reply:route@api",
-  "type:bytes@record",
-  "ref:unchecked@aggregate",
-  "send:workflowStart@workflow",
-  "route:workflowStart@api",
-  "expr:snapshot@body",
-  "member:observe@aggregate",
-  "call:apiOperation@page",
-  "primitive:InstanceView@body",
-  "call:actionArgs@page",
-  "storage:severalDatabases@deployable",
-  "decl:port@context",
-  "key:ignoringTenant@unique",
-  "param:inputOnly@create",
-  "name:keyword@member",
-  "realtime:rowRuledNotice@channel",
-  "default:storedEvent@replay",
-  "mask:projectionRow@projection",
-  "stmt:advance@e2e",
-  "stmt:settle@e2e",
-];
+/** Every post-freeze construct, in key order. */
+export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = SORTED;
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
  *  does not declare them; the required-template gate asks them of the live

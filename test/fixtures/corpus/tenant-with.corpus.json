@@ -1,5 +1,5 @@
 {
-  "title": "`with organizationContext.org = x { … }` — a block enters the named org from a tenant-less reaction and from a request frame",
+  "title": "`with currentTenant = x { … }` — a block enters the named tenant from a tenant-less reaction and from a request frame",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -25,11 +25,18 @@
       "route:GET /api/plans/{id}": "getById",
       "route:DELETE /api/plans/{id}": "destroy",
       "route:POST /api/plans/{id}/update": "crudishUpdate",
-      "route:GET /api/plans": "autoFindAll"
+      "route:GET /api/plans": "autoFindAll",
+      "route:POST /api/heards": "create",
+      "route:GET /api/heards/{id}": "getById",
+      "route:DELETE /api/heards/{id}": "destroy",
+      "route:POST /api/heards/{id}/update": "crudishUpdate",
+      "route:POST /api/flyers": "create",
+      "route:GET /api/flyers/{id}": "getById",
+      "route:GET /api/flyers": "autoFindAll"
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each org reads only its own reminder).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each tenant reads only its own reminder).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -56,6 +63,27 @@
     "explicitHandler GET /api/reminders": "sharedTenancyIdentity",
     "explicitHandler GET /api/reminders/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/reminders/{id}": "sharedTenancyIdentity",
-    "explicitHandler POST /api/reminders/{id}/update": "sharedTenancyIdentity"
+    "explicitHandler POST /api/reminders/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/heards": "sharedTenancyIdentity",
+    "getById GET /api/heards/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/heards/{id}": "sharedTenancyIdentity",
+    "operation POST /api/heards/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/heards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/heards/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/heards/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/flyers": "sharedTenancyIdentity",
+    "getById GET /api/flyers/{id}": "sharedTenancyIdentity",
+    "find GET /api/flyers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/flyers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/flyers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/trail": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity"
   }
 }

@@ -40,7 +40,7 @@ import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { barrel, NODE_MODULES } from "./layout.js";
 import { renderTsType } from "./render-expr.js";
-import { wireProjectionValue } from "./repository-wire-builder.js";
+import { fileUrlExpr, wireProjectionValue } from "./repository-wire-builder.js";
 
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
@@ -58,10 +58,12 @@ export interface AnswerEnv {
   readonly owned: (kind: OwnedKind, name: string, expr: string) => string;
   /** Serialize one entry of an audit trail. */
   readonly auditEntry: (expr: string) => string;
+  /** The serializer's argument for a record whose reads are recorded, else "". */
+  readonly servedArg?: (record: string) => string;
 }
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
-function recordWireName(name: string): string {
+export function recordWireName(name: string): string {
   return `${DOMAIN_NAMES.ts.stem(name)}Wire`;
 }
 
@@ -78,7 +80,7 @@ const FILE_WIRE = "fileRefWire";
  *  scalar.  `expr` is evaluated more than once, so it is a name, not a call. */
 export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
   const declared = (name: string): string =>
-    `${ref(tsNamed(env.module, recordWireName(name)))}(${expr})`;
+    `${ref(tsNamed(env.module, recordWireName(name)))}(${expr}${env.servedArg?.(name) ?? ""})`;
   switch (t.kind) {
     case "primitive":
       switch (t.name) {
@@ -113,8 +115,10 @@ export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
       return declared(t.name);
     case "optional":
       return `(${expr} == null ? null : ${answerWire(t.inner, expr, env)})`;
-    case "array":
-      return `${kit("wireList")}(${expr}.map((e) => ${answerWire(t.element, "e", env)}))`;
+    case "array": {
+      const row = answerWire(t.element, "e", env);
+      return `${kit("wireList")}(${row === "e" ? expr : `${expr}.map((e) => ${row})`})`;
+    }
     case "genericInstance":
       switch (t.ctor) {
         case "paged":
@@ -129,6 +133,8 @@ export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
     case "entity":
       if (isPayloadDeclKind(t.declKind)) {
         const own = responseOwner(t, env.ctx);
+        const variants = env.ctx.payloads.find((p) => p.name === t.name)?.variants;
+        if (!own && variants) return answerWire({ kind: "union", variants }, expr, env);
         return own ? answerWire(own, expr, env) : declared(t.name);
       }
       switch (t.declKind) {
@@ -175,17 +181,20 @@ function responseOwner(t: TypeIR, ctx: BoundedContextIR): TypeIR | undefined {
 }
 
 /** One arm of a union, read off the tagged value `expr` holds in memory: a
- *  scalar sits under `value`, a record's fields beside `type`. */
+ *  record's fields sit beside `type`, anything else under `value` (a row keeps
+ *  its class there). */
 function taggedArmWire(v: TypeIR, expr: string, env: AnswerEnv): string {
   return answerArm(
     v,
-    v.kind === "entity" || v.kind === "valueobject" ? expr : `${expr}.value`,
+    v.kind === "valueobject" || (v.kind === "entity" && isPayloadDeclKind(v.declKind))
+      ? expr
+      : `${expr}.value`,
     env,
   );
 }
 
 /** One arm of a union, built from the bare value `expr` of variant `v`. */
-function answerArm(v: TypeIR, expr: string, env: AnswerEnv): string {
+export function answerArm(v: TypeIR, expr: string, env: AnswerEnv): string {
   const tag = JSON.stringify(variantTag(v));
   if (v.kind === "none") return `${kit("wireUnit")}(${tag})`;
   const value = answerWire(v, expr, env);
@@ -260,6 +269,9 @@ function collect(t: TypeIR, ctx: BoundedContextIR, into: Declared): void {
 export function renderRecordWires(
   answers: readonly TypeIR[],
   ctx: BoundedContextIR,
+  /** How the serializer of a record names the row it answers, where its reads are
+   *  recorded. */
+  servedOf: (record: string) => ServedLines | undefined = () => undefined,
 ): string | null {
   const declared: Declared = { records: new Map(), json: false, file: false };
   for (const t of answers) collect(t, ctx, declared);
@@ -272,12 +284,12 @@ export function renderRecordWires(
             wireType({ kind: "valueobject", name }, ctx),
             wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
           )
-        : recordWireFunction(recordWireName(name), fields, ctx),
+        : recordWireFunction(recordWireName(name), fields, ctx, undefined, servedOf(name)),
     );
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
     fns.push(
-      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: r.url, key: r.key, contentType: r.contentType, size: r.size });\n}`,
+      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
     );
   }
   if (declared.json) {
@@ -288,8 +300,20 @@ export function renderRecordWires(
   return fns.length === 0 ? null : lines(...fns.flatMap((f, i) => (i === 0 ? [f] : ["", f])), "");
 }
 
-function wireFunction(name: string, type: string, body: string): string {
-  return `export function ${name}(r: ${type}) {\n  return ${kit("wire")}(${body});\n}`;
+/** What a serializer of recorded reads takes beside its row, and the statements that
+ *  name the row `r` (`read-record.ts`). */
+export interface ServedLines {
+  readonly param: string;
+  readonly lines: readonly string[];
+}
+
+function wireFunction(name: string, type: string, body: string, served?: ServedLines): string {
+  return [
+    `export function ${name}(r: ${type}${served?.param ?? ""}) {`,
+    ...(served?.lines ?? []),
+    `  return ${kit("wire")}(${body});`,
+    "}",
+  ].join("\n");
 }
 
 /** One field of a value in its domain form. */
@@ -300,12 +324,21 @@ export function recordWireFunction(
   name: string,
   fields: readonly Member[],
   ctx: BoundedContextIR,
+  /** The value's type, where it has a declared one. */
+  type = `{ ${recordMembers(fields, ctx).join("; ")} }`,
+  served?: ServedLines,
 ): string {
   return wireFunction(
     name,
-    `{ ${fields.map((f) => memberType(f, ctx)).join("; ")} }`,
+    type,
     `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
+    served,
   );
+}
+
+/** The members of a record's type, its values in their domain form. */
+export function recordMembers(fields: readonly Member[], ctx: BoundedContextIR): string[] {
+  return fields.map((f) => memberType(f, ctx));
 }
 
 function memberType(f: Member, ctx: BoundedContextIR): string {
@@ -335,8 +368,8 @@ export function wireType(t: TypeIR, ctx: BoundedContextIR): string {
 
 /** One record field's wire expression.  An absent field is `null`, as an
  *  aggregate's is. */
-function memberWire(f: Member, ctx: BoundedContextIR): string {
-  const at = `r.${f.name}`;
+export function memberWire(f: Member, ctx: BoundedContextIR, record = "r"): string {
+  const at = `${record}.${f.name}`;
   const value = fieldWire(present(f.type), at, ctx);
   return absent(f) ? `${at} == null ? null : ${value}` : value;
 }

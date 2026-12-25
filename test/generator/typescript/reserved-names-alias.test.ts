@@ -49,24 +49,24 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   }
   if (variant === "aggregate") {
     for (const n of names) {
-      decls.push(`      aggregate ${n} has crud {\n${rich}\n      }`);
+      decls.push(`      aggregate ${n} is optimisticallyConcurrent, has crud {\n${rich}\n      }`);
       decls.push(``);
     }
   } else {
     const field = (n: string, i: number): string =>
       variant === "valueobject" ? `        f${i}: ${n}?` : `        f${i}: ${n}`;
     decls.push(
-      `      aggregate Holder has crud {\n${rich}\n${names.map(field).join("\n")}\n      }`,
+      `      aggregate Holder is optimisticallyConcurrent, has crud {\n${rich}\n${names.map(field).join("\n")}\n      }`,
       "     ",
     );
   }
   return `system Proof {
   subdomain S {
-    context C${scaffolded ? " has handlers" : ""} {
+    context C has handlers {
 ${decls.join("\n")}
     }
   }
-  api ProofApi ${scaffolded ? "has routes(of: S)" : "from S"}
+  api ProofApi${scaffolded ? " has routes(of: S)" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

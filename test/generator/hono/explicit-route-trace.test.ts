@@ -9,7 +9,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation rename(to: string) { code := to }
       }
@@ -31,12 +31,12 @@ describe("--trace on an api's routes", () => {
   it("logs the body's keys after the parse and the answer's keys before it is sent", async () => {
     const routes = routesOf(await generateSystemFiles(SRC, { emitTrace: true }));
     expect(routes).toMatch(
-      /const __body = httpCtx\.req\.valid\("json"\);\n\s*httpCtx\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(__body as Record<string, unknown>\) \}\);/,
+      /const requestBody = c\.req\.valid\("json"\);\n\s*c\.get\("log"\)\.trace\(\{ event: "wire_in", keys: Object\.keys\(requestBody as Record<string, unknown>\) \}\);/,
     );
     // The create answers `{ id }` and the by-id read the row: both log their
     // keys from the value they send.
     const outs = routes.match(
-      /const __wire = .*;\n\s*httpCtx\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(__wire as Record<string, unknown>\) \}\);\n\s*return httpCtx\.json\(__wire, \d+\);/g,
+      /const wire = .*;\n\s*c\.get\("log"\)\.trace\(\{ event: "wire_out", keys: Object\.keys\(wire\) \}\);\n\s*return answer\(c, wire, \d+\);/g,
     );
     expect(outs?.length ?? 0).toBeGreaterThanOrEqual(2);
   });

@@ -13,11 +13,12 @@
 // `collapse` / … + the theme.  This matches the in-repo HEEx daisyUI pack, so
 // the aesthetic stays consistent across the Feliz and Phoenix frontends.
 
-import { lowerFirst, upperFirst } from "../../util/naming.js";
+import { upperFirst } from "../../util/naming.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { giveUpText } from "../_walker/give-up.js";
 import { fsString } from "./fs-expr.js";
 import { fsIdent } from "./fs-ident.js";
+import { loadedName } from "./spell-names.js";
 
 type Ctx = Record<string, string | number | boolean | readonly string[] | undefined>;
 
@@ -368,8 +369,8 @@ function primitiveDataGrid(c: Ctx): string {
     ? `\n      Html.div [ prop.className "flex flex-wrap gap-3"; prop.children [\n` +
       `        yield! unbox<obj array> (table?getAllLeafColumns()) |> Array.map (fun col ->\n` +
       `          Html.label [ prop.className "flex items-center gap-1 text-sm"; prop.children [\n` +
-      `            Html.input [ prop.type' "checkbox"; prop.isChecked (unbox<bool> (col?getIsVisible())); prop.onChange (fun (_: bool) -> loomInvoke (col?toggleVisibility)) ]\n` +
-      `            Html.text (let __h = loomText (col?columnDef?header) in if __h = "" then unbox<string> (col?id) else __h) ] ])\n` +
+      `            Html.input [ prop.type' "checkbox"; prop.isChecked (unbox<bool> (col?getIsVisible())); prop.onChange (fun (_: bool) -> __invoke (col?toggleVisibility)) ]\n` +
+      `            Html.text (let __header = __cellText (col?columnDef?header) in if __header = "" then unbox<string> (col?id) else __header) ] ])\n` +
       `      ] ]`
     : "";
 
@@ -380,7 +381,7 @@ function primitiveDataGrid(c: Ctx): string {
   const filterByAria = String(c.filterByAriaValue ?? '"Filter"');
   const filterInput = c.hasFilters
     ? `\n                  if unbox<bool> (h?column?getCanFilter()) then\n` +
-      `                    Html.input [ prop.type' "search"; prop.className "input input-xs input-bordered mt-1 w-full"; prop.placeholder ${filterPlaceholder}; prop.ariaLabel ${filterByAria}; prop.value (loomText (h?column?getFilterValue())); prop.onChange (fun (v: string) -> loomHandle (h?column?setFilterValue) (box v)) ]`
+      `                    Html.input [ prop.type' "search"; prop.className "input input-xs input-bordered mt-1 w-full"; prop.placeholder ${filterPlaceholder}; prop.ariaLabel ${filterByAria}; prop.value (__cellText (h?column?getFilterValue())); prop.onChange (fun (v: string) -> __handleEvent (h?column?setFilterValue) (box v)) ]`
     : "";
 
   // `aria-sort` on the header cell is the a11y contract the JSX packs already
@@ -390,7 +391,7 @@ function primitiveDataGrid(c: Ctx): string {
     `        yield! unbox<obj array> (table?getHeaderGroups()) |> Array.map (fun hg ->\n` +
     `          Html.tr [ prop.children [\n` +
     `            yield! unbox<obj array> (hg?headers) |> Array.map (fun h ->\n` +
-    `              Html.th [ prop.custom("aria-sort", (match loomText (h?column?getIsSorted()) with | "asc" -> "ascending" | "desc" -> "descending" | _ -> "none")); prop.children [\n` +
+    `              Html.th [ prop.custom("aria-sort", (match __cellText (h?column?getIsSorted()) with | "asc" -> "ascending" | "desc" -> "descending" | _ -> "none")); prop.children [\n` +
     `                  ${headerBody}${filterInput}\n` +
     `                ] ]) ] ])\n` +
     `      ] ]`;
@@ -415,9 +416,9 @@ function primitiveDataGrid(c: Ctx): string {
     `("Page " + string (unbox<int> (table?getState()?pagination?pageIndex) + 1) + " of " + string (max (unbox<int> (table?getPageCount())) 1))`;
   const pager =
     `\n      Html.div [ prop.className "flex items-center justify-between"; prop.children [\n` +
-    `        Html.button [ prop.className "btn btn-xs"; prop.disabled (not (unbox<bool> (table?getCanPreviousPage()))); prop.onClick (fun _ -> loomInvoke (table?previousPage)); prop.text ${prevLabel} ]\n` +
+    `        Html.button [ prop.className "btn btn-xs"; prop.disabled (not (unbox<bool> (table?getCanPreviousPage()))); prop.onClick (fun _ -> __invoke (table?previousPage)); prop.text ${prevLabel} ]\n` +
     `        Html.span [ prop.className "text-sm"; prop.custom("aria-live", "polite"); prop.text ${pageOf} ]\n` +
-    `        Html.button [ prop.className "btn btn-xs"; prop.disabled (not (unbox<bool> (table?getCanNextPage()))); prop.onClick (fun _ -> loomInvoke (table?nextPage)); prop.text ${nextLabel} ]\n` +
+    `        Html.button [ prop.className "btn btn-xs"; prop.disabled (not (unbox<bool> (table?getCanNextPage()))); prop.onClick (fun _ -> __invoke (table?nextPage)); prop.text ${nextLabel} ]\n` +
     `      ] ]`;
 
   const table =
@@ -439,7 +440,7 @@ function primitiveIdLink(c: Ctx): string {
   const prefix = String(c.pathPrefix ?? "/");
   // Plain `link` (not `link-primary`) for AA colour contrast — see primitiveAnchor.
   const href = `Html.a [ prop.className "link"; prop.href ("${prefix}" + ${idExpr}); `;
-  // A referenced record with a `display` is labelled by the `LoomRefLabel`
+  // A referenced record with a `display` is labelled by the `RefLabel`
   // child the target wraps around the id text (its loading / error fallback).
   const open = String(c.refOpen ?? "");
   if (open !== "") {
@@ -965,7 +966,7 @@ function primitiveSticky(c: Ctx): string {
  *  `felizTarget.renderQueryDataAccess`. */
 function primitiveQueryView(c: Ctx): string {
   const field = String(c.queryExpr ?? "");
-  const binding = lowerFirst(field);
+  const binding = loadedName(field);
   const loading = oneLineEl(c.loadingJsx as string);
   const error = oneLineEl(c.errorJsx as string);
   const empty = oneLineEl(c.emptyJsx as string);

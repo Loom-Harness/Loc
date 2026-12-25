@@ -1,4 +1,4 @@
-// The `LoomRefLabel` module in `App.fs` — the Feliz twin of the React per-cell
+// The `RefLabel` module in `App.fs` — the Feliz twin of the React per-cell
 // reference label (`react/ref-label-runtime.ts` carries the rationale).
 //
 // Elmish has no query cache, so the module keeps its own: one in-flight
@@ -9,13 +9,13 @@
 // record has no non-empty `display`.
 
 /** The call-site marker a rendered view carries when it needs the module. */
-export const FELIZ_REF_LABEL_MARKER = "LoomRefLabel.view ";
+export const FELIZ_REF_LABEL_MARKER = "RefLabel.view ";
 
-export const FELIZ_REF_LABEL = `/// LoomRefLabel — labels a cross-aggregate reference link with the referenced
+export const FELIZ_REF_LABEL = `/// RefLabel — labels a cross-aggregate reference link with the referenced
 /// record's \`display\`, falling back to the id text.  A React child (the
 /// hooks cannot run in a table-row loop), backed by a per-URL promise cache so
 /// N rows referencing one record cost one request.
-module LoomRefLabel =
+module RefLabel =
   let private cache = System.Collections.Generic.Dictionary<string, float * JS.Promise<string option>>()
 
   let private load (url: string) : JS.Promise<string option> =

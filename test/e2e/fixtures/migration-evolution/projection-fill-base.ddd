@@ -4,7 +4,7 @@ system ShopFill {
   subdomain Core {
     context Sales has handlers {
       event OrderPlaced { order: Order id, total: int }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: int
       }
     }

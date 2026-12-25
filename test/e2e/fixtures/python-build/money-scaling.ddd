@@ -14,7 +14,7 @@
 system PyMoneyScaling {
   subdomain Pricing {
     context Pricing has handlers {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         label: string
         basePrice: money
         seats: int

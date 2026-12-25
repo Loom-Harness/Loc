@@ -6,9 +6,9 @@ system LeakFold {
   subdomain Core {
     tenancy using Org
     context Work has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == hr }
-      aggregate Bill is tenantOwned has crud {
+      aggregate Bill is tenantOwned, optimisticallyConcurrent has crud {
         code: string
         operation pay(amount: int) { emit Paid { bill: id, code: code, amount: amount } }
       }

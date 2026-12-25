@@ -98,8 +98,8 @@ language Domain { term Account { plural: Accounts } }
 describe("shared walker migration — files.put nested in a for-each body", () => {
   const SRC = `
     system Sys {
-      subdomain Sales { context Sales {
-        aggregate Order { name: string }
+      subdomain Sales { context Sales has handlers {
+        aggregate Order is optimisticallyConcurrent { name: string }
         criterion Named of Order = name != ""
         retrieval AllOrders of Order = Named
         workflow Archive {

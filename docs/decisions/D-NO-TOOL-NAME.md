@@ -1,5 +1,7 @@
 # D-NO-TOOL-NAME — generated output carries no tool name
 
+**Reference:** none — naming rule for generated artefacts; nothing a model says or means
+
 **Status:** PINNED — the rule, the reserved table namespace, the owner's rulings on root namespaces, CSS and the clean break, and the old→new mapping below (signed by the owner). A row marked *default* is the default the owner signed; the train that renames it may revise it. Each rename train repeats the exact old and new names it lands in its PR.
 
 **Problem.** A generated project is code a team owns. The compiler's name in its tables, types, headers, environment variables, helpers, file names and comments marks it as tool output, leaks into wire contracts between deployables and into persisted data, and takes names a user's model can collide with.
@@ -132,7 +134,7 @@ Every root namespace spelled with the tool name today, and its system-derived re
 |---|---|---|---|
 | `LoomEventEnvelope` | node, dotnet, java | `EventEnvelope` | yes |
 | `LoomOutbox`, `LoomOutboxRow`, `LoomOutboxMessage`, `LoomOutboxRepository`, `LoomEventOutbox` | elixir, dotnet, python, java | `Outbox`, `OutboxRow`, `OutboxMessage`, `OutboxRepository`, `EventOutbox` | yes — a user aggregate `Outbox` is the symbol plan's collision case |
-| `LoomIssue`, `LoomFieldError`, `LoomIssueParams` | every backend, react | `ProblemIssue`, `FieldError`, `IssueParams` | default; the owner may revise it in the train that renames it |
+| `LoomIssue`, `LoomFieldError`, `LoomIssueParams` | every backend, react | `ProblemIssue`, `CodedFieldError` (react-hook-form exports a `FieldError`), `IssueParams` | default; the owner may revise it in the train that renames it |
 | `LoomErrorHandler` | dotnet, elixir, java, python, angular | `ErrorHandler`; `AppErrorHandler` on Angular (its own `ErrorHandler` class) and wherever the symbol plan finds a framework type of that name | default; the owner may revise it in the train that renames it |
 | `LoomJsonFormatter`, `LoomJsonFormatMapperConfig` | dotnet, java | `JsonLineFormatter`, `JsonFormatMapperConfig` | yes |
 | `LoomWaitForDbAsync` | dotnet | `WaitForDatabaseAsync` | yes |
@@ -190,7 +192,7 @@ A helper drops the tool name. A name that becomes a common word takes the target
 | `__loom_uuid` | elixir | `__uuid` | yes |
 | `__loom_param_error` | elixir | `__param_error` | yes |
 | `loomOutbox` | node | `outbox` | yes |
-| `loomCode`, `loomValues`, `loomReads`, `loomPointed` (zod issue `params` keys) | node, react, vue, svelte, angular | `code`, `values`, `reads`, `pointed` (zod puts none of its own keys in a custom issue's `params`); React's field-error copies stay `loomCode` / `loomValues` until step 5, since an object field's error node is keyed by the user's field names | yes |
+| `loomCode`, `loomValues`, `loomReads`, `loomPointed` (zod issue `params` keys) | node, react, vue, svelte, angular | `code`, `values`, `reads`, `pointed` (zod puts none of its own keys in a custom issue's `params`); React's field-error copies are `messageCode` / `messageValues`, since an object field's error node is keyed by the user's field names | yes |
 | `__loom_money_range` | elixir | `__money_range` | yes |
 | `loom_invariant` | elixir | `invariant` (opts key) | yes |
 | `__loom_decimal_param` | elixir | `__decimal_param` | yes |

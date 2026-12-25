@@ -52,12 +52,18 @@
       "method": "GET",
       "path": "/api/projections/auto_claims_by_status",
       "status": 200,
-      "body": [
-        {
-          "claims": 2,
-          "status": "Intake"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "claims": 2,
+            "status": "Intake"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,

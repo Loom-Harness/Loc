@@ -132,7 +132,7 @@ const SITES: Record<string, Site> = {
     file: "/order.repository.ts",
     anchor: "async getByCode(",
     end: "\n  async ",
-    raises: ['if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");'],
+    raises: ['if (orderRows.length === 0) throw new AggregateNotFoundError("not_found");'],
     forbidden: [SPACE_SPELLING],
   },
   // The route sends the read's query record to the context's dispatch entry,
@@ -140,9 +140,9 @@ const SITES: Record<string, Site> = {
   "node `find(C)`": {
     platform: "node",
     file: "/c/dispatch.ts",
-    anchor: "export async function dispatchGetOrderByStatusQuery(",
+    anchor: "export async function dispatchGetOrderByStatus(",
     end: "\n}",
-    raises: ["if (x === null) {", 'throw new AggregateNotFoundError("not_found");'],
+    raises: ["if (order === null) {", 'throw new AggregateNotFoundError("not_found");'],
     forbidden: [SPACE_SPELLING],
   },
 
@@ -150,7 +150,7 @@ const SITES: Record<string, Site> = {
   "dotnet `getBy`": {
     platform: "dotnet",
     file: "Infrastructure/Repositories/OrderRepository.cs",
-    anchor: "public async Task<Order> GetByCode(",
+    anchor: "public async Task<Order> GetByCodeAsync(",
     end: "public async",
     raises: ['?? throw new AggregateNotFoundException("not_found");'],
     forbidden: [SPACE_SPELLING],
@@ -198,7 +198,7 @@ const SITES: Record<string, Site> = {
     platform: "python",
     file: "application/get_order_by_status.py",
     anchor: "async def get_order_by_status(",
-    raises: ["if x is not None:", 'raise AggregateNotFoundError("not_found")'],
+    raises: ["if order is not None:", 'raise AggregateNotFoundError("not_found")'],
     forbidden: [SPACE_SPELLING, "status_code=404"],
   },
 
@@ -218,7 +218,7 @@ const SITES: Record<string, Site> = {
     platform: "elixir",
     file: "handlers/get_order_by_status.ex",
     anchor: "def run(params)",
-    raises: ["if x != nil do", '{:error, {:not_found, "not_found"}}'],
+    raises: ["if order != nil do", '{:error, {:not_found, "not_found"}}'],
     forbidden: [SPACE_SPELLING, "not_found_response"],
   },
 };

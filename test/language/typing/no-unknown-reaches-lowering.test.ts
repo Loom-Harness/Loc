@@ -10,6 +10,7 @@ import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { isExpression, type Model } from "../../../src/language/generated/ast.js";
 import { tyKey, typingSession } from "../../../src/language/typing/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/index.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
@@ -27,7 +28,8 @@ async function typeOfText(src: string, text: string): Promise<string> {
   throw new Error(`no expression \`${text}\``);
 }
 
-const system = (ui: string, extra = "") => `system S {
+const system = (ui: string, extra = "") =>
+  bindUiApis(`system S {
   user { id: string  permissions: string[] }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain D {
@@ -44,10 +46,9 @@ const system = (ui: string, extra = "") => `system S {
   }
   api A has routes(of: D)
   ui Web {
-    api Api: A
     ${ui}
   }
-}`;
+}`);
 
 describe("ui expressions lowering reads are typed", () => {
   it("a closed-vocabulary walker argument is its string; `op:` names an operation", async () => {
@@ -104,11 +105,11 @@ describe("ui expressions lowering reads are typed", () => {
   it("a create mutation's body is the create's request; a query handle's error a message", async () => {
     const src = system(`page Home { route: "/" state { c: string = "" }
       body: Stack {
-        Button { "Save", onClick: e => { Api.Order.create.mutate({ code: c, total: 1 }) } },
-        Text { Api.Order.all.error }
+        Button { "Save", onClick: e => { A.Order.create.mutate({ code: c, total: 1 }) } },
+        Text { A.Order.all.error }
       } }`);
     expect(await typeOfText(src, "{ code: c, total: 1 }")).toBe("rec:__Request__");
-    expect(await typeOfText(src, "Api.Order.all.error")).toBe("p:string?");
+    expect(await typeOfText(src, "A.Order.all.error")).toBe("p:string?");
   });
 
   it("a component's lambda prop takes its declared action's parameter; a context names a read", async () => {
@@ -129,7 +130,7 @@ describe("ui expressions lowering reads are typed", () => {
 
   it("a shorthand projection's rows are its source aggregate's", async () => {
     const src = system(`page Home { route: "/" body: QueryView {
-      of: Api.Big,
+      of: A.Big,
       data: rows => Table { rows: rows, Column { "Code", o => o.code } }
     } }`);
     expect(await typeOfText(src, "o.code")).toBe("p:string");
@@ -137,7 +138,7 @@ describe("ui expressions lowering reads are typed", () => {
 
   it("an invented member on a shorthand projection's row is now reported", async () => {
     const src = system(`page Home { route: "/" body: QueryView {
-      of: Api.Big,
+      of: A.Big,
       data: rows => Table { rows: rows, Column { "Code", o => o.nope } }
     } }`);
     const { diagnostics } = await parseString(src, { validate: true });
@@ -160,7 +161,7 @@ describe("a principal claim with no `user { }` block", () => {
     const src = `system S {
       user { id: string }
       subdomain D { context C has handlers {
-        aggregate Post { author: string }
+        aggregate Post is optimisticallyConcurrent { author: string }
         criterion Mine of Post = author == currentUser.id
       } }
     }`;

@@ -15,21 +15,21 @@
 
 export const REACT_REF_LABEL_PATH = "src/lib/ref-label.tsx";
 
-export const REF_LABEL_MARKER = "<LoomRefLabel";
+export const REF_LABEL_MARKER = "<RefLabel";
 
 export const REACT_REF_LABEL = `// Auto-generated.  Do not edit by hand.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { api, seg } from "../api/client";
+import { api, pathSegment } from "../api/client";
 
 /** Labels a cross-aggregate reference with the referenced record's
  *  \`display\`; renders \`children\` (the truncated id) until — or unless —
  *  there is one. */
-export function LoomRefLabel({ path, id, children }: { path: string; id: string; children: ReactNode }) {
+export function RefLabel({ path, id, children }: { path: string; id: string; children: ReactNode }) {
   const ref = useQuery({
     queryKey: ["app-ref-label", path, id],
     enabled: !!id,
-    queryFn: async () => (await api.get(\`\${path}\${seg(id)}\`)) as { display?: unknown } | null,
+    queryFn: async () => (await api.get(\`\${path}\${pathSegment(id)}\`)) as { display?: unknown } | null,
   });
   const label = ref.data?.display;
   return <>{typeof label === "string" && label !== "" ? label : children}</>;

@@ -18,7 +18,7 @@ const SRC = `
   system S {
     subdomain M {
       context C {
-        aggregate Order { total: int }
+        aggregate Order is optimisticallyConcurrent { total: int }
         event OrderPlaced { order: Order id, at: datetime }
         channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         workflow OrderFulfillment {

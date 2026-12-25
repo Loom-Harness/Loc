@@ -42,11 +42,17 @@ import {
   rootBaseOf,
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
-import { AMBIENT_PRINCIPAL, whereToMikroFilter } from "./mikroorm-filter.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsNamed } from "../../_imports/ts.js";
+import { NODE_MODULES } from "../layout.js";
+import { whereToMikroFilter } from "./mikroorm-filter.js";
 
 /** Filter names a restriction without a capability provenance takes. */
 const BARE_FILTER_NAME = "loom.filter";
 const DENY_FILTER_NAME = "loom.deny";
+/** The filter that picks a built-in aggregate's rows out of the runtime table
+ *  it reads. */
+export const ROWS_FILTER_NAME = "loom.rows";
 
 /** A condition one concrete's own restriction contributes to a TPH root's
  *  filter, discriminator-guarded. */
@@ -99,7 +105,7 @@ export function mikroSchemaFilters(
   host: EnrichedAggregateIR,
   pool: readonly EnrichedAggregateIR[],
 ): MikroSchemaFilter[] {
-  const scope = rowScopeRestrictions(host, pool);
+  const scope = rowScopeRestrictions(host, pool, { split: true });
   const filters = new Map<string, MikroSchemaFilter>();
   const slot = (r: ReadRestriction): MikroSchemaFilter => {
     const name = filterName(r);
@@ -119,19 +125,14 @@ export function mikroSchemaFilters(
   // several declarations) are ONE filter: their conditions conjoin.
   for (const r of scope.restrictions) {
     if (r.predicate === undefined) continue;
-    slot(r).base.push(whereToMikroFilter(r.predicate, AMBIENT_PRINCIPAL, host.associations, pool));
+    slot(r).base.push(whereToMikroFilter(r.predicate, FILTER_USER, host.associations, pool));
   }
   if (isTphBase(host, pool)) {
     const concretes = tphConcreteAggregates(host, pool);
     for (const { discriminator, restriction } of scope.subtypeRestrictions) {
       if (restriction.predicate === undefined) continue;
       const owner = concretes.find((c) => discriminatorValue(c, pool) === discriminator) ?? host;
-      const cond = whereToMikroFilter(
-        restriction.predicate,
-        AMBIENT_PRINCIPAL,
-        owner.associations,
-        pool,
-      );
+      const cond = whereToMikroFilter(restriction.predicate, FILTER_USER, owner.associations, pool);
       slot(restriction).guarded.push({
         concrete: owner.name,
         cond: `{ $or: [{ kind: { $ne: ${JSON.stringify(discriminator)} } }, ${cond}] }`,
@@ -140,6 +141,18 @@ export function mikroSchemaFilters(
   }
   return [...filters.values()];
 }
+
+/** The user a filter compares with, as an expression inside its `cond`. */
+export const FILTER_USER = "filterUser(em)";
+
+/** `filterUser`, for the entities module: the caller of the repository that asks, or the
+ *  ambient user where the reader has no `work` yet. */
+export const FILTER_USER_FN: readonly string[] = [
+  "/** Who a row filter compares with: the caller of the repository that asks, or the",
+  " *  ambient user for a reader that names none. */",
+  `const filterUser = (em: { getFilterParams(name: string): unknown }) => ${ref(tsNamed(NODE_MODULES.callerFilters, "userOf"))}(em, requireCurrentUser);`,
+  "",
+];
 
 const conj = (conds: readonly string[]): string =>
   conds.length === 1 ? conds[0]! : `{ $and: [${conds.join(", ")}] }`;
@@ -156,7 +169,10 @@ export function mikroSchemaFilterLines(
   const entry = (f: MikroSchemaFilter): string => {
     const name = JSON.stringify(f.name);
     if (f.guarded.length === 0) {
-      return `    ${name}: { name: ${name}, cond: () => (${conj(f.base)}), default: true },`;
+      const cond = conj(f.base);
+      return cond.includes(FILTER_USER)
+        ? `    ${name}: { name: ${name}, args: false, cond: (_args, _type, em) => (${cond}), default: true },`
+        : `    ${name}: { name: ${name}, cond: () => (${cond}), default: true },`;
     }
     // The concretes' conditions join per queried entity (see `guarded`).
     const rootRow = JSON.stringify(rowOf(host.name));
@@ -165,7 +181,7 @@ export function mikroSchemaFilterLines(
       `      name: ${name},`,
       `      args: false,`,
       `      default: true,`,
-      `      cond: (_args, _type, _em, _options, entity) => {`,
+      `      cond: (_args, _type, em, _options, entity) => {`,
       `        const parts: object[] = [${f.base.join(", ")}];`,
       ...f.guarded.map(
         (g) =>

@@ -14,7 +14,7 @@
 system Catalog {
   subdomain Core {
     context Items has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         code: string
         status: string
 

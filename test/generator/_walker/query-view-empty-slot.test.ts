@@ -19,6 +19,7 @@
 // `SizedBox.shrink()`, and HEEx's own default loading/error/empty chrome.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -29,13 +30,13 @@ const UI = `
       route: "/"
       body: Stack {
         Heading { "Orders" },
-        QueryView { of: Sales.Order.all, data: rows => Table { rows: rows } }
+        QueryView { of: SalesApi.Order.all, paged: true, data: rows => Table { rows: rows.items } }
       }
     }
     page OrderDetail {
       route: "/orders/:id"
       body: QueryView {
-        of: Sales.Order.byId(id),
+        of: SalesApi.Order.byId(id),
         single: true,
         data: o => Stack { Heading { "Order" }, Text { o.customerId } }
       }
@@ -55,11 +56,11 @@ const DOMAIN = `
   resource ordersState { for: Orders, kind: state, use: primary }`;
 
 /** A `web` bundle frontend (react / vue / svelte / angular) beside a node backend. */
-const spa = (framework: string) => `
+const spa = (framework: string) =>
+  bindUiApis(`
 system Shop {${DOMAIN}
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
 ${UI}
   }
   deployable api {
@@ -69,14 +70,14 @@ ${UI}
     serves: SalesApi
     port: 8080
   }
-  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp { Sales: api } port: 3004 }
-}`;
+  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp port: 3004 }
+}`);
 
 /** A frontend whose deployable IS the platform (feliz / flutter). */
-const hosted = (platform: string) => `
+const hosted = (platform: string) =>
+  bindUiApis(`
 system Shop {${DOMAIN}
   ui WebApp {
-    api Sales: SalesApi
 ${UI}
   }
   deployable api {
@@ -86,17 +87,16 @@ ${UI}
     serves: SalesApi
     port: 8080
   }
-  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Sales: api } port: 3004 }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp port: 3004 }
+}`);
 
 /** Phoenix SELF-HOSTS the ui, so its deployable owns the contexts and `targets:`
  *  is a validator error on it (see render-degradation.test.ts's `retargetFixture`
  *  for why getting this wrong makes a whole leg assert nothing). */
-const selfHosted = `
+const selfHosted = bindUiApis(`
 system Shop {${DOMAIN}
   ui WebApp {
     framework: phoenixLiveView
-    api Sales: SalesApi
 ${UI}
   }
   deployable web {
@@ -105,10 +105,10 @@ ${UI}
     contexts: [Orders]
     dataSources: [ordersState]
     serves: SalesApi
-    ui: WebApp { Sales: web }
+    ui: WebApp
     port: 4000
   }
-}`;
+}`);
 
 const CASES = [
   { framework: "react", source: spa("react"), pages: /\/src\/pages\/.*\.tsx$/ },
@@ -146,12 +146,12 @@ describe("QueryView with no loading/error/empty slot", () => {
   }
 
   it("react KEEPS `null` — an empty JSX expression would not parse", async () => {
-    // `{ orderById.isLoading && ( ) }` is a syntax error, so react's absent slot
+    // `{ order.isLoading && ( ) }` is a syntax error, so react's absent slot
     // must stay a JS `null`.  This is the reason the fix is a target seam rather
     // than a change to the shared primitive's string.
     const pages = await pagesFor(CASES.find((c) => c.framework === "react")!);
-    const detail = pages.find((p) => p.includes("orderById.isLoading"))!;
-    expect(detail).toMatch(/\{ orderById\.isLoading && \(\s*null\s*\) \}/);
+    const detail = pages.find((p) => p.includes("order.isLoading"))!;
+    expect(detail).toMatch(/\{ order\.isLoading && \(\s*null\s*\) \}/);
   });
 
   it("flutter spells nothing `SizedBox.shrink()`", async () => {

@@ -23,7 +23,7 @@ async function lowered(src: string) {
 const handlerSys = (body: string) => `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice has crud { email: string }
+    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
     commandHandler Run(email: string): int {
       ${body}
       return 1
@@ -113,6 +113,24 @@ system S {
     ).toEqual([]);
   });
 
+  it.each([
+    "",
+    " persistedAs: eventLog",
+  ])("says how to move an effect out of a create that keeps an instance%s", async (stored) => {
+    const hits = await hints(
+      resourceSys(`workflow Track${stored} {
+          invoice: Invoice id
+          create(invoice: Invoice id, email: string) { mail.send(email, "Hi", "Body") }
+        }`),
+      CODE,
+    );
+    expect(hits.map((h) => h.message)).toEqual([
+      expect.stringMatching(
+        /'mail\.send\(…\)' in workflow 'Track' create .* a workflow without state that emits the result/,
+      ),
+    ]);
+  });
+
   it("names an effect in a reaction — an on reactor and an event-triggered create", async () => {
     const hits = await hints(
       resourceSys(`workflow Trail {
@@ -156,15 +174,15 @@ system S {
 system S {
   subdomain D {
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
     context Shipping has handlers {
-      aggregate Shipment has crud { code: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { code: string }
       workflow Place transactional {
         create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)
           let created = orders.createOrder({ code: code })
-          send CreateShipmentCommand { code: o.code }
+          send CreateShipment { code: o.code }
         }
       }
     }

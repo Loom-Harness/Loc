@@ -43,9 +43,9 @@ import { walkExprDeep, walkExprStmtsDeep, walkStmtsDeep } from "../../ir/util/wa
 import { humanize } from "../../util/naming.js";
 import { isDefaultNavPage } from "../_frontend/menu-emitter.js";
 import { sourceText } from "../_i18n/source-text.js";
-import { WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
+import { LIVE_WIRE_ERROR_MESSAGES, WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { type MessageEntry, pageNameEntry } from "./i18n-extract.js";
-import { implicitModelTextEntries } from "./model-text-sites.js";
+import { implicitModelTextEntries, type PickerLabels } from "./model-text-sites.js";
 import { gridHasFilterableColumn, gridHasSelection } from "./primitives/data-grid-shape.js";
 import type { WalkerAggregate, WalkerModel, WalkerWorkflow } from "./walker-model.js";
 
@@ -64,7 +64,7 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("apps")]: "Apps",
   // `OrgSwitch`'s own words.
   [chromeKey("switchTenant")]: "Switch tenant",
-  [chromeKey("yourTenants")]: "Your orgs",
+  [chromeKey("yourTenants")]: "Your tenants",
   [chromeKey("supportAccess")]: "Support access",
   [chromeKey("searchTenants")]: "Search tenants",
   [chromeKey("accessReason")]: "Access reason",
@@ -119,9 +119,15 @@ export const CHROME_MESSAGES: Record<string, string> = {
   [chromeKey("goBack")]: "Go back",
   [chromeKey("close")]: "Close",
   [chromeKey("closeDialog")]: "Close dialog",
+  // The toast after an operation, for a pack whose sentence list asks for it
+  // in place of the per-operation `operationSucceeded`.
+  [chromeKey("operationDone")]: "Done",
   // The accessible reason on a `when`-gated operation trigger while its
   // `GET /{id}/can_<op>` probe answers `{ allowed: false }`.
   [chromeKey("opNotAllowed")]: "Not available in the current state",
+  // The same, for a pack that asks for wording which holds whatever refused:
+  // the probe answers one boolean for the state gate and the caller together.
+  [chromeKey("opUnavailable")]: "You cannot do this now",
   // The default accessible name of a `Toolbar` that names none.
   [chromeKey("toolbarActions")]: "Actions",
   // The body of a page that declares none, on the targets that draw a
@@ -418,6 +424,9 @@ export interface FormSentenceScope {
   /** The rendering target's create form also shows OPTIONAL inputs (HEEx has
    *  no update flow to defer them to), so their labels are catalogued too. */
   readonly optionalCreateInputs?: boolean;
+  /** Whether the rendering frontends label a picker without the "Id"; unset,
+   *  none does. */
+  readonly pickerLabels?: PickerLabels;
   /** The rendering frontend draws its own session gate (sign-in prompt,
    *  forbidden view), so {@link AUTH_GATE_CHROME} belongs in the catalog. */
   readonly authGate?: boolean;
@@ -425,10 +434,16 @@ export interface FormSentenceScope {
    *  a sign-in screen and the forbidden view), so {@link SESSION_VIEW_CHROME}
    *  belongs in the catalog. */
   readonly sessionView?: boolean;
+  /** The session view says that a sign-in failed ({@link SIGN_IN_NOTICE_CHROME});
+   *  React only. */
+  readonly signInNotice?: boolean;
   /** The rendering frontend draws the crash panel (a page that crashed, its
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
   readonly crashPanel?: boolean;
+  /** The rendering frontend words the codes only live targets know, so
+   *  {@link LIVE_WIRE_ERROR_MESSAGES} belongs in the catalog. */
+  readonly liveProblems?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
   /** The rendering frontend labels an untitled page by its name, so that page's
@@ -492,6 +507,19 @@ function ofName(call: ExprIR & { kind: "call" }, argName: string): string | unde
   return undefined;
 }
 
+/** The chrome name of the toast after operation `op`: a pack that asks for
+ *  `operationDone` says `Done`, any other names the operation. */
+export function operationToastName(sentences: readonly string[] | undefined, op: string): string {
+  return sentences?.includes("operationDone")
+    ? "operationDone"
+    : sentenceChromeName("operationSucceeded", op);
+}
+
+/** The chrome name of the reason on a disabled `when`-gated trigger. */
+export function opGateReasonName(sentences: readonly string[] | undefined): string {
+  return sentences?.includes("opUnavailable") ? "opUnavailable" : "opNotAllowed";
+}
+
 /** A form call that supplies its own `onSubmit:` handler renders no default
  *  success toast, so it reads no `created` / `completed` sentence. */
 function hasCustomSubmit(call: ExprIR & { kind: "call" }): boolean {
@@ -533,6 +561,10 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
         const opRef = e.args.find((_, i) => !(e.argNames ?? [])[i]);
         if (opRef?.kind === "member" && wants("actionSucceeded"))
           names.add(sentenceChromeName("actionSucceeded", opRef.member));
+        const gated = [...aggregates.values()].some((a) =>
+          a.operations.some((o) => opRef?.kind === "member" && o.name === opRef.member && o.gated),
+        );
+        if (gated && wants("opUnavailable")) names.add("opUnavailable");
       } else if (e.name === "OperationForm") {
         const opArg = (e.argNames ?? []).indexOf("op");
         const named = opArg >= 0 ? e.args[opArg] : undefined;
@@ -543,13 +575,27 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
             : positional?.kind === "member"
               ? positional.member
               : "";
+        // `OperationForm { <Api>.<verb><Agg> }` names the operation through the api.
+        const apiOp =
+          positional?.kind === "call" && positional.callKind === "page-api-op"
+            ? positional.pageApiOp
+            : undefined;
+        if (
+          apiOp &&
+          wants("opUnavailable") &&
+          aggregates.get(apiOp.aggregate)?.operations.some((o) => o.name === apiOp.verb && o.gated)
+        )
+          names.add("opUnavailable");
         if (opName === "") return;
         if (wants("operationSucceeded"))
           names.add(sentenceChromeName("operationSucceeded", opName));
+        if (wants("operationDone")) names.add("operationDone");
         const owner = ofName(e, "of");
         for (const agg of owner ? [aggregates.get(owner)] : aggregates.values()) {
           for (const op of agg?.operations ?? []) {
-            if (op.name === opName) collectFormLeaves(op.params, vos, leaves);
+            if (op.name !== opName) continue;
+            collectFormLeaves(op.params, vos, leaves);
+            if (op.gated && wants("opUnavailable")) names.add("opUnavailable");
           }
         }
       } else if (e.name === "Table" || e.name === "DataGrid") {
@@ -783,12 +829,17 @@ export const SESSION_VIEW_CHROME: Record<string, string> = {
   [chromeKey("forbiddenBody")]: AUTH_GATE_CHROME[chromeKey("forbiddenBody")]!,
 };
 
+/** What the sign-in screen says after a sign-in that did not finish. */
+const SIGN_IN_NOTICE_CHROME: Record<string, string> = {
+  [chromeKey("signInFailed")]: "Signing in did not work. Please try again.",
+};
+
 /** The source-language text of a session-gate or session-view chrome string, as
  *  the emitted `t(key, default)` carries it (the translator's source override
  *  applies). */
 export function authGateMessage(name: string): string {
   const key = chromeKey(name);
-  const message = AUTH_GATE_CHROME[key] ?? SESSION_VIEW_CHROME[key];
+  const message = AUTH_GATE_CHROME[key] ?? SESSION_VIEW_CHROME[key] ?? SIGN_IN_NOTICE_CHROME[key];
   if (message === undefined) throw new Error(`i18n-chrome: unknown auth-gate string "${name}"`);
   return sourceText(key, message);
 }
@@ -883,7 +934,9 @@ export function chromeMergedWhenEnabled(
   };
   if (scope?.authGate) Object.assign(out, AUTH_GATE_CHROME);
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
+  if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
+  if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
   if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
   if (ui) {
     for (const name of sentenceChromeNamesForUi(ui, scope)) {
@@ -910,6 +963,7 @@ export function chromeMergedWhenEnabled(
     if (scope?.implicitModelText) {
       for (const { key, message } of implicitModelTextEntries(ui, scope.model, {
         optionalCreateInputs: scope.optionalCreateInputs === true,
+        pickerLabels: scope.pickerLabels,
       })) {
         out[key] = message;
       }

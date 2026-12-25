@@ -1,13 +1,13 @@
 
 system Fl {
-  subdomain S { context C {
-    aggregate Thing has crud { name: string }
+  subdomain S { context C has handlers {
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
   } }
   ui App {
     framework: flutter
-    page ThingList { route: "/things" body: Stack {
-      QueryView { of: Thing.all, data: rows => Table {
-        Column { "Id", r => IdLink { r.id, of: Thing } }, rows: rows
+    page ThingList { route: "/things" state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" } body: Stack {
+      QueryView { of: Thing.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+        Column { "Id", r => IdLink { r.id, of: Thing }, sortable: true, field: "id" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
       } }
     } }
     page ThingNew { route: "/things/new" body: Stack { CreateForm { of: Thing } } }
@@ -17,7 +17,8 @@ system Fl {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  api SApi has routes(of: S)
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: SApi }
   deployable web { platform: flutter targets: api ui: App port: 3001 }
 }
 

@@ -8,7 +8,7 @@
 system CrossDatabaseSend {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         bill: Billing.Bill id unchecked
       }
@@ -27,14 +27,28 @@ system CrossDatabaseSend {
       workflow Checkout {
         create(ref: string, amt: int) {
           let b = send Billing.OpenBill { ref: ref, amt: amt }
-          send CreateOrderCommand { ref: ref, bill: b }
+          send CreateOrder { ref: ref, bill: b }
+        }
+      }
+
+      // The answer is a money amount the body computes on: a re-run reads the
+      // same value back from the stored result.
+      workflow PriceTwice {
+        create(ref: string, cost: money): bool {
+          let p = send Billing.PriceBill { ref: ref, cost: cost }
+          return p + p > cost
         }
       }
     }
     context Billing has handlers {
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
+      }
+
+      published command PriceBill { ref: string, cost: money }
+      commandHandler PriceBillHandler(cmd: PriceBill): money {
+        return cmd.cost
       }
 
       published command OpenBill { ref: string, amt: int }
@@ -58,24 +72,25 @@ system CrossDatabaseSend {
   }
 
   test e2e "a send to another database commits there and its result is usable" against shop {
-    let bill = api.openOnly.run({ ref: "b0", amt: 3 })
-    expect(api.bills.getById(bill).amt).toBe(3)
-    api.checkout.run({ ref: "o1", amt: 5 })
-    let orders = api.orders.all({ sort: "ref", dir: "asc" })
+    let bill = ShopApi.startOpenOnly(ref: "b0", amt: 3)
+    expect(ShopApi.getBillById(id: bill).amt).toBe(3)
+    ShopApi.startCheckout(ref: "o1", amt: 5)
+    let orders = ShopApi.listOrders(sortKey: "ref", sortDir: "asc")
     expect(orders.items.length).toBe(1)
-    let bills = api.bills.all({ sort: "ref", dir: "asc" })
+    let bills = ShopApi.listBills(sortKey: "ref", sortDir: "asc")
     expect(bills.items.length).toBe(2)
-    expect(api.bills.getById(orders.items.first().bill).amt).toBe(5)
+    expect(ShopApi.getBillById(id: orders.items.first().bill).amt).toBe(5)
+    expect(ShopApi.startPriceTwice(ref: "b0", cost: "1.25")).toBe(true)
   }
 
   test e2e "each context's own routes run on its own database" against shop {
-    let b = api.bills.create({ ref: "x", amt: 1 })
-    api.bills.update(b, { amt: 2 })
-    let o = api.orders.create({ ref: "x", bill: b.id })
-    expect(api.orders.getById(o).ref).toBe("x")
-    api.orders.update(o, { ref: "y" })
-    api.orders.destroy(o)
-    api.bills.destroy(b)
+    let b = ShopApi.createBill(ref: "x", amt: 1)
+    ShopApi.updateBill(id: b.id, amt: 2)
+    let o = ShopApi.createOrder(ref: "x", bill: b.id)
+    expect(ShopApi.getOrderById(id: o.id).ref).toBe("x")
+    ShopApi.updateOrder(id: o.id, ref: "y")
+    ShopApi.destroyOrder(id: o.id)
+    ShopApi.destroyBill(id: b.id)
   }
 }
 
@@ -83,5 +98,6 @@ language Domain {
   term Order { plural: Orders }
   term OpenOnly { plural: OpenOnlies }
   term Checkout { plural: Checkouts }
+  term PriceTwice { plural: PriceTwices }
   term Bill { plural: Bills }
 }

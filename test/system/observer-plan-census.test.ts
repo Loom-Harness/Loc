@@ -15,44 +15,36 @@
 // never count): what it guards is an import discipline, which no booted tier
 // can observe.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const ROOT = join(__dirname, "..", "..");
 const SCANNED = ["src/generator", "src/platform", "src/system"];
-const FIELD = "observers";
+/** A save's observers, and a response's (`src/ir/plan/read-observers.ts`). */
+const FIELDS = new Set(["observers", "readObservers"]);
 
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...tsFiles(p));
-    else if (p.endsWith(".ts")) out.push(p);
-  }
-  return out;
-}
-
-/** Every read of `.observers` in `text`: a property access, a
+/** Every read of one of `FIELDS` in `text`: a property access, a
  *  string-keyed element access, or a destructuring binding. */
 function reads(path: string, text: string): string[] {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const out: string[] = [];
-  const at = (n: ts.Node) =>
-    `${path}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} reads .${FIELD}`;
+  const at = (n: ts.Node, field: string) =>
+    `${path}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} reads .${field}`;
   const visit = (n: ts.Node): void => {
-    if (ts.isPropertyAccessExpression(n) && n.name.text === FIELD) out.push(at(n));
+    if (ts.isPropertyAccessExpression(n) && FIELDS.has(n.name.text)) out.push(at(n, n.name.text));
     else if (
       ts.isElementAccessExpression(n) &&
       ts.isStringLiteralLike(n.argumentExpression) &&
-      n.argumentExpression.text === FIELD
+      FIELDS.has(n.argumentExpression.text)
     )
-      out.push(at(n));
+      out.push(at(n, n.argumentExpression.text));
     else if (ts.isBindingElement(n)) {
       const key = n.propertyName ?? n.name;
-      if (ts.isIdentifier(key) && key.text === FIELD) out.push(at(n));
+      if (ts.isIdentifier(key) && FIELDS.has(key.text)) out.push(at(n, key.text));
     }
     ts.forEachChild(n, visit);
   };
@@ -95,15 +87,15 @@ function appendReads(path: string, text: string): string[] {
 }
 
 describe("observer plan census", () => {
-  it("no emitter reads AggregateIR.observers outside src/ir/plan/observers.ts", () => {
-    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d)));
-    expectReach("emitter source files", files.length, 500);
+  it("no emitter reads the observers of a model outside the plan", () => {
+    const files = SCANNED.flatMap((d) => liveSourceFiles(join(ROOT, d)));
+    expectReach("emitter source files", files.length, 410);
     const offences = files.flatMap((p) => reads(relative(ROOT, p), readFileSync(p, "utf8")));
     expect(offences).toEqual([]);
   });
 
   it("no emitter finds an observer's appended rows outside observerAppends", () => {
-    const files = SCANNED.flatMap((d) => tsFiles(join(ROOT, d)));
+    const files = SCANNED.flatMap((d) => liveSourceFiles(join(ROOT, d)));
     const offences = files.flatMap((p) => appendReads(relative(ROOT, p), readFileSync(p, "utf8")));
     expect(offences).toEqual([]);
   });
@@ -126,6 +118,7 @@ describe("observer plan census", () => {
   it("bites on each read shape, and not on a comment or a string", () => {
     const seeded = [
       "const os = agg.observers;",
+      "const os = ctx.readObservers;",
       'const os = agg["observers"];',
       "const { observers } = agg;",
       "const { observers: os } = agg;",

@@ -1,0 +1,5 @@
+keyword-named-members.ddd d/words-api/origins.routes.ts repository lexicon/origins.repository
+keyword-named-members.ddd d/words-api/routes.ts host-schema host/schema
+keyword-named-members.ddd d/words-api/routes.ts repository lexicon/origins.repository
+keyword-named-members.ddd d/words-api/routes.ts repository lexicon/verbs.repository
+keyword-named-members.ddd d/words-api/verbs.routes.ts repository lexicon/verbs.repository

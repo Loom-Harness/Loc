@@ -7,7 +7,7 @@ system Banking {
         currency: string
         invariant amount >= 0
       }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: Cost
       }
@@ -34,6 +34,7 @@ system Banking {
           send CreateAccount { holder: source, balance: dest }
         }
       }
+      response AccountResponse { holder: string, balance: Cost, rowVersion: int }
     }
   }
   storage primary { type: postgres }

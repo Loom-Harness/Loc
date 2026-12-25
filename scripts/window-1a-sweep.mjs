@@ -27,10 +27,15 @@
 //   union       #828            named union `A | B` → `A or B`
 //   repository  #7147           `` deleted; `R.verb(` → `A.verb(`
 //   serves-none #6228 row       backend deployable without `serves:` gains `serves: none`
+//   auditable   #7277           `is auditable` / `ignoring auditable` → `timestamped, attributed`
+//   audited     #7277           header `audited` → `is changeAudited`; callable
+//                               `audited` removed, its aggregate marked instead
 //   sharing     #7197           `has shareable` → `has sharing`
 //   gates       #7657           a leading body `requires` run → header `requires` clauses;
 //                               `extern { requires e }` → `requires e extern;`
 //   disclosures #6228           `scaffoldDisclosures*` → the handler/route names
+//   optimistic  #7206           `versioned` → `optimisticallyConcurrent`, written on
+//                               every row-stored aggregate (it is no longer spliced)
 //
 // Not scripted here (hand or later pass; see the plan on #6228): `pages(of: [Api])`
 // + `home` (needs the api that serves each domain ref), workflow `step`/`undo`/`final`
@@ -65,6 +70,9 @@ const ALL_PASSES = [
   "sharing",
   "gates",
   "disclosures",
+  "auditable",
+  "audited",
+  "optimistic",
 ];
 const ROWS = new Set((opt("rows") ?? ALL_PASSES.join(",")).split(","));
 for (const r of ROWS) if (!ALL_PASSES.includes(r)) throw new Error(`unknown pass ${r}`);
@@ -103,6 +111,10 @@ const BACKEND_PLATFORMS = new Set(["node", "dotnet", "elixir", "java", "python"]
 const KEEP_OLD_SPELLING = new Set([
   "test/language/validation/requires-in-body.test.ts",
   "test/language/validation/planned-builtin-names.test.ts",
+  "test/language/validation/removed-auditable.test.ts",
+  "test/cli/codemod-binding-layout.test.ts",
+  "test/language/parsing/reserved-field-name-widening.test.ts",
+  "test/system/diagnostic-firing-census.test.ts",
 ]);
 const git = (c) =>
   execSync(c, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 })
@@ -467,6 +479,69 @@ function gatesPass(ast, text, edits, stats) {
   });
 }
 
+/** auditable: `is auditable` → `is timestamped, attributed`, and the same
+ *  split in an `ignoring` list.  A `capability auditable` the file declares
+ *  itself carries only the fields it writes, so it is reported, not moved. */
+const AUDITABLE_SPLIT = "timestamped, attributed";
+function auditablePass(ast, _text, edits, stats) {
+  walk(ast, (n) => {
+    if (n.$type === "MacroCall" && n.name === "auditable") {
+      const s = n.$cstNode.offset;
+      edits.push({
+        start: s,
+        end: s + "auditable".length,
+        text: AUDITABLE_SPLIT,
+        pass: "auditable",
+      });
+      stats.auditable = (stats.auditable ?? 0) + 1;
+    }
+    if (!n.bypass?.includes("auditable")) return;
+    for (const leaf of CstUtils.streamCst(n.$cstNode)) {
+      if (leaf.isLeaf && leaf.text === "auditable") {
+        edits.push({ ...span(leaf), text: AUDITABLE_SPLIT, pass: "auditable" });
+        stats.auditable = (stats.auditable ?? 0) + 1;
+      }
+    }
+  });
+}
+
+/** audited: the header flag becomes `is changeAudited`, a callable's flag is
+ *  dropped, and an aggregate that only flagged callables is marked too — it
+ *  then records its other writes as well, so those aggregates are reported. */
+function auditedPass(ast, text, edits, stats) {
+  const drop = (n) => {
+    for (const k of kw(n, "audited")) {
+      let a = k.offset;
+      while (a > 0 && text[a - 1] === " ") a--;
+      // a header flag takes its comma with it
+      const end = text[k.end] === "," ? k.end + 1 : k.end;
+      edits.push({ start: a, end, text: "", pass: "audited" });
+      stats.audited = (stats.audited ?? 0) + 1;
+    }
+  };
+  walk(ast, (n) => {
+    if (n.$type !== "Aggregate") {
+      if (n.audited === true) drop(n);
+      return;
+    }
+    const callables = (n.members ?? []).filter((m) => m.audited === true);
+    if (!n.audited && !callables.length) return;
+    if (n.audited) drop(n);
+    else stats.auditedWidened = (stats.auditedWidened ?? 0) + 1;
+    const brace = kw(n, "{")[0];
+    const first = n.header?.items?.find((i) => i.word === "is");
+    if (first) {
+      const at = first.call.$cstNode.offset;
+      edits.push({ start: at, end: at, text: "changeAudited, ", pass: "audited" });
+    } else {
+      // the header items start right after what precedes them
+      const head = n.header?.$cstNode.offset ?? brace.offset;
+      const tail = n.header ? "is changeAudited, " : "is changeAudited ";
+      edits.push({ start: head, end: head, text: tail, pass: "audited" });
+    }
+  });
+}
+
 /** A macro-call rename pass over a fixed old → new map. */
 function renamePass(map, pass) {
   return (ast, _text, edits, stats) => {
@@ -477,6 +552,47 @@ function renamePass(map, pass) {
       stats[pass] = (stats[pass] ?? 0) + 1;
     });
   };
+}
+
+/** optimistic: `versioned` takes its new name, and every row-stored aggregate
+ *  that relied on the default writes the capability last in its `is` list.  A
+ *  context that applies it already reaches its aggregates. */
+function optimisticPass(ast, _text, edits, stats) {
+  const NEW = "optimisticallyConcurrent";
+  const OLD = "versioned";
+  const rename = (cst) =>
+    edits.push({ start: cst.offset, end: cst.offset + OLD.length, text: NEW, pass: "optimistic" });
+  const items = (n) => n.header?.items ?? [];
+  const applies = (n) => items(n).some((i) => [OLD, NEW].includes(i.call.name));
+  const covered = new Set();
+  walk(ast, (n) => {
+    if (n.$type !== "Aggregate" && applies(n)) walk(n, (c) => covered.add(c));
+    for (const i of items(n)) if (i.call.name === OLD) rename(i.call.$cstNode);
+  });
+  walk(ast, (n) => {
+    if (n.$type !== "Aggregate" || n.persistedAs === "eventLog") return;
+    if (covered.has(n) || applies(n)) return;
+    let word;
+    let last;
+    for (const i of items(n)) {
+      word = i.word ?? word;
+      if (word === "is" || i.legacyWith) last = i;
+    }
+    let at;
+    let text;
+    if (last) {
+      at = last.call.$cstNode.end;
+      text = `, ${NEW}`;
+    } else if (n.header) {
+      at = n.header.$cstNode.offset;
+      text = `is ${NEW}, `;
+    } else {
+      at = kw(n, "{")[0].offset;
+      text = `is ${NEW} `;
+    }
+    edits.push({ start: at, end: at, text, pass: "optimistic" });
+    stats.optimistic = (stats.optimistic ?? 0) + 1;
+  });
 }
 
 const PASS_FNS = {
@@ -497,6 +613,9 @@ const PASS_FNS = {
   sharing: renamePass({ shareable: "sharing" }, "sharing"),
   gates: gatesPass,
   disclosures: renamePass(DISCLOSURE_RENAMES, "disclosures"),
+  auditable: auditablePass,
+  optimistic: optimisticPass,
+  audited: auditedPass,
 };
 
 // ---------------------------------------------------------------- driver
@@ -639,7 +758,14 @@ if (flag("write")) {
   for (const [file, changes] of fileEdits) {
     const abs = path.join(ROOT, file);
     let src = fs.readFileSync(abs, "utf8");
-    for (const c of changes.sort((a, b) => b.base - a.base)) {
+    // A template nested in another edited one is left for the next run: splicing
+    // both would cut the outer text short by the inner edit's growth.
+    const contains = (outer, inner) =>
+      outer !== inner &&
+      outer.base <= inner.base &&
+      inner.base + inner.oldText.length <= outer.base + outer.oldText.length;
+    const outermost = changes.filter((c) => !changes.some((o) => contains(o, c)));
+    for (const c of outermost.sort((a, b) => b.base - a.base)) {
       src = src.slice(0, c.base) + c.newText + src.slice(c.base + c.oldText.length);
     }
     fs.writeFileSync(abs, src);

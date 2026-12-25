@@ -1,13 +1,15 @@
-d: concurrency on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: mask on GET /api/members :: Member.name is not written by its create
 d: mask on GET /api/members/{id} :: Member.name is not written by its create
-d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies not currentUser.permissions.contains("core.found")
+d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
+d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
 d: requires on POST /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members :: no member of any role satisfies not currentUser.isSystem || currentUser.permissions.contains("core.membersManage")
-d: requires on POST /api/members/{id}/change_role :: no member of any role satisfies not currentUser.isSystem || currentUser.permissions.contains("core.membersManage")
+d: requires on POST /api/members/{id}/change_role :: a gate is outside what the generator evaluates: currentUser.isSystem || currentUser.permissions.contains("core.membersManage") && (currentUser.isSystem || currentUser.role == "admin" || (role != "admin" && role != "admin"))
+d: requires on POST /api/members/{id}/erase :: a gate is outside what the generator evaluates: currentUser.isSystem || currentUser.permissions.contains("core.membersManage") && (currentUser.isSystem || currentUser.role == "admin" || (role != "admin"))
 d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
-d: requires on POST /api/members/{id}/revoke :: no member of any role satisfies not currentUser.isSystem || currentUser.permissions.contains("core.membersManage")
-d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies not currentUser.permissions.contains("core.found")
-d: tenancy-floor on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
-d: tenancy-floor on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
+d: requires on POST /api/members/{id}/revoke :: a gate is outside what the generator evaluates: currentUser.isSystem || currentUser.permissions.contains("core.membersManage") && (currentUser.isSystem || currentUser.role == "admin" || (role != "admin"))
 d: tenancy-floor on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id

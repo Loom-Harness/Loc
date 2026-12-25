@@ -11,7 +11,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const SYS = `
   system Demo {
-    subdomain S { context C { aggregate Customer { name: string } } }
+    subdomain S { context C has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
     ui Web {
       page NewCustomer {
         route: "/new"

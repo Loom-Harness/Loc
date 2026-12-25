@@ -15,7 +15,7 @@
 system AbsentOptional {
   subdomain Work {
     context Tracking has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
         invariant estimateCannotNegative: estimate == null || estimate >= 0
@@ -35,8 +35,8 @@ system AbsentOptional {
 
   test e2e "a null-guard rule admits a create that omits the optional field" against d {
     // THE ROW THIS FIXTURE EXISTS FOR: no `estimate` key in the body.
-    let t = api.tickets.create({ title: "Ship it" })
-    let read = api.tickets.getById(t)
+    let t = TrackingApi.createTicket(title: "Ship it")
+    let read = TrackingApi.getTicketById(id: t.id)
     expect(read.title).toBe("Ship it")
     // …and the absent value round-trips as the wire's null, not as 0.
     //
@@ -47,30 +47,30 @@ system AbsentOptional {
     expect(read.estimate).toBeNull()
 
     // Present and satisfying the guarded half: unchanged behaviour.
-    let sized = api.tickets.create({ title: "Sized", estimate: 3 })
-    let readSized = api.tickets.getById(sized)
+    let sized = TrackingApi.createTicket(title: "Sized", estimate: 3)
+    let readSized = TrackingApi.getTicketById(id: sized.id)
     expect(readSized.estimate).toBe(3)
 
     // Present and violating it: still denied, with the rule text — the
     // rule is loosened for ABSENCE only, not switched off.
-    expect(api.tickets.create({ title: "Bad", estimate: -1 })).toThrow(422)
+    expect(TrackingApi.createTicket(title: "Bad", estimate: -1)).toThrow(422)
 
     // The same rule on the UPDATE carrier, with the same omission.
-    api.tickets.update(t, { title: "Shipped" })
-    let updated = api.tickets.getById(t)
+    TrackingApi.updateTicket(id: t.id, title: "Shipped")
+    let updated = TrackingApi.getTicketById(id: t.id)
     expect(updated.title).toBe("Shipped")
     expect(updated.estimate).toBeNull()
 
-    let listed = api.tickets.all()
+    let listed = TrackingApi.listTickets()
     expect(listed.items.length).toBe(2)
 
     // The last derived route (`api-caller-census`): DELETE, on the row whose
     // guarded optional was never sent — the shape a backend that read the
     // absent cell on the way to the delete would trip on — and the 404 the
     // by-id read then answers.
-    api.tickets.destroy(t)
-    expect(api.tickets.getById(t)).toThrow(404)
-    let remaining = api.tickets.all()
+    TrackingApi.destroyTicket(id: t.id)
+    expect(TrackingApi.getTicketById(id: t.id)).toThrow(404)
+    let remaining = TrackingApi.listTickets()
     expect(remaining.items.length).toBe(1)
   }
 }

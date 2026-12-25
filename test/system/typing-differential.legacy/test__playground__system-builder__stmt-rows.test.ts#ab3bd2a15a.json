@@ -1,6 +1,0 @@
-{
-  "test/playground/system-builder/stmt-rows.test.ts#ab3bd2a15a :: nobody-knows": 2,
-  "test/playground/system-builder/stmt-rows.test.ts#ab3bd2a15a :: unknown{no-rule}": 2,
-  "test/playground/system-builder/stmt-rows.test.ts#ab3bd2a15a :: unknown{unresolved-member}": 2,
-  "test/playground/system-builder/stmt-rows.test.ts#ab3bd2a15a :: unknown{unresolved-name}": 3
-}

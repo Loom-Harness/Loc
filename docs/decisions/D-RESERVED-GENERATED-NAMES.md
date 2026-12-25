@@ -1,5 +1,7 @@
 # D-RESERVED-GENERATED-NAMES — a domain type named like a name the generated code binds is refused
 
+**Reference:** [ch 01 § Names the generated code binds](../language-reference/01-lexical-structure.md#names-the-generated-code-binds)
+
 **Status:** DECIDED (owner rulings 341, 412, 413, 435, 373).
 
 **Question.** The generated code binds framework and runtime names in the
@@ -18,6 +20,16 @@ validator reports `loom.reserved-type-name` on every platform, so a model that
 validates stays portable across the backend matrix. Nothing is renamed or
 escaped, and shipped models that used a refused name were rewritten.
 
+- A name in a deployable's API contract cannot be spelled around: every client
+  imports it. A value object or enum that takes the name of a component the
+  generator derives (`CreateOrderRequest`, `OrderPaged`,
+  `PlaceOrderInstanceResponse`) is refused on every platform with
+  `loom.contract-name-taken`. Which names those are depends on the model, so
+  they are not in the table: `contractComponents`
+  (`src/ir/plan/contract-components.ts`) lists them, the validator reads that
+  list, the OpenAPI renderer publishes a derived component only from it, and
+  `test/conformance/contract-names-served.test.ts` holds the node server's own
+  schema names to it.
 - The table shrinks by fixing emitters, not by waiving entries (owner ruling
   412). Where a domain type shares a simple name with a framework or runtime
   type, the backend spells the framework side another way and the name is
@@ -25,7 +37,9 @@ escaped, and shipped models that used a refused name were rewritten.
   the platform type fully qualified; the python and node import finalizers
   alias the framework import (`from fastapi import Request as
   _fastapi_Request`) and keep the model's name bare, the events module
-  included; the .NET units write the BCL or project type `global::` and alias
+  included (`clashAliases` in `src/generator/_imports/ts.ts` is node's "spell
+  around" half: one order says which claimant of a name keeps it, and every
+  other takes an alias no word of the module uses); the .NET units write the BCL or project type `global::` and alias
   the domain type where a namespace takes its name, and spell a domain type
   named like a method of the unit's class `global::` where it is a static
   member's receiver (`All.FromStored(…)` inside a Dapper repository that

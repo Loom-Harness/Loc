@@ -70,7 +70,7 @@ import { JAVA_NUMERIC } from "../numeric-codec.js";
 // id — the stable consumer-side idempotency key across broker redeliveries.
 //
 // Java one-public-class-per-file: this module returns one rendered file per
-// class, all placed under the `config` category (the CatalogLog package);
+// class, all placed under the `config` category (the StructuredLog package);
 // the outbox entity/repository render separately (persistence categories).
 // ---------------------------------------------------------------------------
 
@@ -256,7 +256,7 @@ function javaRelayLoop(): string[] {
     `                    drain();`,
     `                    failures = 0;`,
     `                } catch (RuntimeException e) {`,
-    `                    CatalogLog.event(${javaLogEvent("outboxRelayError")}, "error", String.valueOf(e.getMessage()));`,
+    `                    StructuredLog.event(${javaLogEvent("outboxRelayError")}, "error", String.valueOf(e.getMessage()));`,
     `                    failures++;`,
     `                }`,
     `                var delay = failures == 0`,
@@ -274,7 +274,7 @@ function javaRelayLoop(): string[] {
 }
 
 /** All broker transport files for the deployable, keyed by file name (placed
- *  under the `config` category alongside CatalogLog). */
+ *  under the `config` category alongside StructuredLog). */
 export function renderJavaChannelFiles(
   basePkg: string,
   bindings: BrokerBinding[],
@@ -554,7 +554,7 @@ export function renderJavaChannelFiles(
         `                try {`,
         `                    envelope = LoomEventEnvelope.fromJson(message);`,
         `                } catch (RuntimeException e) {`,
-        `                    CatalogLog.event(${javaLogEvent("channelConsumeFailed")}, "address", address, "error", "malformed envelope");`,
+        `                    StructuredLog.event(${javaLogEvent("channelConsumeFailed")}, "address", address, "error", "malformed envelope");`,
         `                    return;`,
         `                }`,
         `                handler.accept(envelope);`,
@@ -710,7 +710,7 @@ export function renderJavaChannelFiles(
         `                        }`,
         `                    }`,
         `                }`,
-        `                CatalogLog.event(${javaLogEvent("channelReconnected")}, "transport", "rabbitmq",`,
+        `                StructuredLog.event(${javaLogEvent("channelReconnected")}, "transport", "rabbitmq",`,
         `                        "attempts", String.valueOf(attempt));`,
         `                break;`,
         `            } catch (Exception e) {`,
@@ -805,7 +805,7 @@ export function renderJavaChannelFiles(
         `                    // Malformed body: no retry can fix it — nack without`,
         `                    // requeue routes through the queue's DLX into the DLQ.`,
         `                    ch.basicNack(delivery.getDeliveryTag(), false, false);`,
-        `                    CatalogLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
+        `                    StructuredLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
         `                            "error", "malformed envelope");`,
         `                    return;`,
         `                }`,
@@ -821,7 +821,7 @@ export function renderJavaChannelFiles(
         `                    if (attempts >= MAX_ATTEMPTS) {`,
         `                        // Parked, not lost: the DLX routes it into the DLQ.`,
         `                        ch.basicNack(delivery.getDeliveryTag(), false, false);`,
-        `                        CatalogLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
+        `                        StructuredLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
         `                                "type", envelope.type(), "id", envelope.id(),`,
         `                                "attempts", String.valueOf(attempts), "error", String.valueOf(e.getMessage()));`,
         `                    } else {`,
@@ -984,7 +984,7 @@ export function renderJavaChannelFiles(
         `        } catch (InterruptedException e) {`,
         `            Thread.currentThread().interrupt();`,
         `        } catch (Exception e) {`,
-        `            CatalogLog.event(${javaLogEvent("channelConsumeFailed")}, "address", address,`,
+        `            StructuredLog.event(${javaLogEvent("channelConsumeFailed")}, "address", address,`,
         `                    "error", "dlq park failed: " + e.getMessage());`,
         `        }`,
         `    }`,
@@ -1035,7 +1035,7 @@ export function renderJavaChannelFiles(
         `                        } catch (RuntimeException e) {`,
         `                            // Malformed record: park + advance (v1 log + park).`,
         `                            park(address, record.key(), record.value());`,
-        `                            CatalogLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
+        `                            StructuredLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
         `                                    "error", "malformed envelope");`,
         `                            continue;`,
         `                        }`,
@@ -1045,7 +1045,7 @@ export function renderJavaChannelFiles(
         `                            // v1 log + park: keep the partition moving (a raw`,
         `                            // retry would stall every record behind this one).`,
         `                            park(address, record.key(), record.value());`,
-        `                            CatalogLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
+        `                            StructuredLog.event(${javaLogEvent("channelDeadLettered")}, "address", address,`,
         `                                    "type", envelope.type(), "id", envelope.id(),`,
         `                                    "error", String.valueOf(e.getMessage()));`,
         `                        }`,
@@ -1078,7 +1078,7 @@ export function renderJavaChannelFiles(
         `        // retrying either way.`,
         `        try {`,
         `            if (!assigned.await(30, TimeUnit.SECONDS)) {`,
-        `                CatalogLog.event(${javaLogEvent("channelSubscribeSlow")}, "address", address,`,
+        `                StructuredLog.event(${javaLogEvent("channelSubscribeSlow")}, "address", address,`,
         `                        "error", "no partition assignment within 30s");`,
         `            }`,
         `        } catch (InterruptedException e) {`,
@@ -1200,11 +1200,11 @@ export function renderJavaChannelFiles(
       ` *  with the Hono/Python/.NET drivers (datetimes as ISO-8601 round-trip`,
       ` *  strings, money as decimal strings, ids by string form). */`,
       `public final class ChannelCodec {`,
-      `    public static Map<String, Object> toData(DomainEvent ev) {`,
-      `        return switch (ev) {`,
+      `    public static Map<String, Object> toData(DomainEvent event) {`,
+      `        return switch (event) {`,
       ...toArms,
       `            default -> throw new IllegalStateException(`,
-      `                    "event not carried by a wired channel: " + ev.getClass().getSimpleName());`,
+      `                    "event not carried by a wired channel: " + event.getClass().getSimpleName());`,
       `        };`,
       `    }`,
       ``,
@@ -1416,10 +1416,10 @@ export function renderJavaChannelFiles(
       `        try {`,
       `            transports.forAddress(address).publish(address, envelope);`,
       `        } catch (RuntimeException e) {`,
-      `            CatalogLog.event(${javaLogEvent("channelPublishFailed")}, "address", address, "type", type, "id", envelope.id(), "error", String.valueOf(e.getMessage()));`,
+      `            StructuredLog.event(${javaLogEvent("channelPublishFailed")}, "address", address, "type", type, "id", envelope.id(), "error", String.valueOf(e.getMessage()));`,
       `            return;`,
       `        }`,
-      `        CatalogLog.event(${javaLogEvent("channelPublished")}, "address", address, "type", type, "id", envelope.id());`,
+      `        StructuredLog.event(${javaLogEvent("channelPublished")}, "address", address, "type", type, "id", envelope.id());`,
       `    }`,
       `}`,
       ``,
@@ -1452,7 +1452,7 @@ export function renderJavaChannelFiles(
         `            // The relay halts its pass on this and spends no attempt.`,
         `            throw new BrokerUnavailableException(e);`,
         `        }`,
-        `        CatalogLog.event(${javaLogEvent("channelPublished")}, "address", address, "type", type, "id", eventId);`,
+        `        StructuredLog.event(${javaLogEvent("channelPublished")}, "address", address, "type", type, "id", eventId);`,
         `        return true;`,
         `    }`,
         ``,
@@ -1504,8 +1504,8 @@ export function renderJavaChannelFiles(
       `                    envelope -> {`,
       `                        dispatch(envelope);`,
       hasKafka
-        ? `                        CatalogLog.event(${javaLogEvent("channelConsumed")}, "address", binding.address(),\n                                "type", envelope.type(), "id", envelope.id(),\n                                "key", String.valueOf(envelope.${JAVA_RUNTIME.envelopePartitionKey}()));`
-        : `                        CatalogLog.event(${javaLogEvent("channelConsumed")}, "address", binding.address(),\n                                "type", envelope.type(), "id", envelope.id());`,
+        ? `                        StructuredLog.event(${javaLogEvent("channelConsumed")}, "address", binding.address(),\n                                "type", envelope.type(), "id", envelope.id(),\n                                "key", String.valueOf(envelope.${JAVA_RUNTIME.envelopePartitionKey}()));`
+        : `                        StructuredLog.event(${javaLogEvent("channelConsumed")}, "address", binding.address(),\n                                "type", envelope.type(), "id", envelope.id());`,
       `                    });`,
     ];
     const loggedSubscribe = [
@@ -1513,10 +1513,10 @@ export function renderJavaChannelFiles(
       `                    envelope -> executor.submit(() -> {`,
       `                        try {`,
       `                            dispatch(envelope);`,
-      `                            CatalogLog.event(${javaLogEvent("channelConsumed")}, "address", binding.address(),`,
+      `                            StructuredLog.event(${javaLogEvent("channelConsumed")}, "address", binding.address(),`,
       `                                    "type", envelope.type(), "id", envelope.id());`,
       `                        } catch (RuntimeException e) {`,
-      `                            CatalogLog.event(${javaLogEvent("channelConsumeFailed")}, "address", binding.address(),`,
+      `                            StructuredLog.event(${javaLogEvent("channelConsumeFailed")}, "address", binding.address(),`,
       `                                    "type", envelope.type(), "error", String.valueOf(e.getMessage()));`,
       `                        }`,
       `                    }));`,
@@ -1999,7 +1999,7 @@ export function renderJavaOutboxFiles(pkgs: {
         `                }`,
         `                outbox.save(row);`,
         `                if (dead) {`,
-        `                    CatalogLog.event(${javaLogEvent("eventDeadLettered")}, "id", row.getId().toString(),`,
+        `                    StructuredLog.event(${javaLogEvent("eventDeadLettered")}, "id", row.getId().toString(),`,
         `                            "type", row.getType(),`,
         `                            "attempts", String.valueOf(row.getAttempts()),`,
         `                            "error", String.valueOf(e.getMessage()));`,
@@ -2228,7 +2228,7 @@ export function renderJavaStandaloneOutboxFiles(
         `                }`,
         `                outbox.save(row);`,
         `                if (dead) {`,
-        `                    CatalogLog.event(${javaLogEvent("eventDeadLettered")}, "id", row.getId().toString(),`,
+        `                    StructuredLog.event(${javaLogEvent("eventDeadLettered")}, "id", row.getId().toString(),`,
         `                            "type", row.getType(),`,
         `                            "attempts", String.valueOf(row.getAttempts()),`,
         `                            "error", String.valueOf(e.getMessage()));`,
@@ -2315,7 +2315,7 @@ export function renderJavaInboxPurgeService(configPkg: string): string {
     `            try {`,
     `                purge();`,
     `            } catch (RuntimeException e) {`,
-    `                CatalogLog.event(${javaLogEvent("outboxRelayError")}, "error", String.valueOf(e.getMessage()));`,
+    `                StructuredLog.event(${javaLogEvent("outboxRelayError")}, "error", String.valueOf(e.getMessage()));`,
     `            }`,
     // A start prunes at once, so a restart never waits a whole interval.
     `        }, 0, PURGE_INTERVAL_MS, TimeUnit.MILLISECONDS);`,

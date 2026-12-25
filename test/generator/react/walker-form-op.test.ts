@@ -18,7 +18,7 @@ const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -29,7 +29,6 @@ const SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-      api Sales: SalesApi
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
@@ -43,7 +42,7 @@ const SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3001
     }
   }
@@ -89,7 +88,7 @@ describe("scaffold detail page — operation modals", () => {
     // addLine(qty: int) → a NumberInput bound to the param.
     expect(tsx).toMatch(/orders-op-addLine-input-qty/);
     // Submit wired to the mutation + success notification.
-    expect(tsx).toMatch(/await mut\.mutateAsync\(vals\)/);
+    expect(tsx).toMatch(/await mut\.mutateAsync\(values\)/);
     expect(tsx).toMatch(/data-testid="orders-op-confirm-submit"/);
   });
 });
@@ -104,7 +103,7 @@ const COMPONENT_SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
@@ -113,7 +112,6 @@ const COMPONENT_SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       component OrderPanel(order: Order) {
         body: Modal { OperationForm { order.confirm }, trigger: Button { "Confirm" }, title: "Confirm" }
       }
@@ -126,7 +124,7 @@ const COMPONENT_SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp
       port: 3001
     }
   }
@@ -148,7 +146,7 @@ describe("instance-qualified op-form inside a component", () => {
     expect(tsx!).toMatch(/function openConfirmModal\(/);
     // Trigger button references the (now-defined) opener + hook.
     expect(tsx!).toMatch(/onClick=\{\(\) => openConfirmModal\(confirm\)\}/);
-    expect(tsx!).toMatch(/await mut\.mutateAsync\(vals\)/);
+    expect(tsx!).toMatch(/await mut\.mutateAsync\(values\)/);
   });
 });
 
@@ -163,7 +161,7 @@ const BARE_OPFORM_SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
@@ -172,11 +170,10 @@ const BARE_OPFORM_SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       page OrderConsole(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: Sales.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           single: true,
           empty: Empty { "not found" },
           data: o => Card { OperationForm { o.confirm } }
@@ -190,7 +187,7 @@ const BARE_OPFORM_SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3001
     }
   }
@@ -201,7 +198,7 @@ language Domain { term Order { plural: Orders } }
 describe("bare op-form (no enclosing Modal) in a hand-written page", () => {
   it("self-registers the modal-shell imports so the emitted component compiles", async () => {
     const files = await buildAndGenerate(BARE_OPFORM_SRC);
-    const tsx = files.get("web/src/pages/order_console.tsx");
+    const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page is generated").toBeDefined();
     // The module-scope form component is emitted...
     expect(tsx!).toMatch(/function ConfirmForm\(/);

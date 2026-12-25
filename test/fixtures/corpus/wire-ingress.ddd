@@ -24,7 +24,7 @@ system WireIngress {
   subdomain Shop {
     context Shop has handlers {
       valueObject Offer { price: money  note: string? }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         qty: int
@@ -46,47 +46,47 @@ system WireIngress {
   }
 
   test e2e "a malformed money is a 422 naming the field, not a 500" against d {
-    let p = api.products.create({ name: "Lamp", price: money("12.50"), qty: 3, best: { price: money("11.00") } })
-    let read = api.products.getById(p)
+    let p = ShopApi.createProduct(name: "Lamp", price: money("12.50"), qty: 3, best: { price: money("11.00") })
+    let read = ShopApi.getProductById(id: p.id)
     expect(decimal(read.price)).toBe(12.5)
     expect(decimal(read.best.price)).toBe(11)
 
     // Two malformed shapes on an operation param — a second decimal point and
     // no digits at all — each refused with the field's pointer.
-    expect(api.products.reprice(p, { newPrice: "1.2.3" })).toThrow(422)
-    expect(api.products.reprice(p, { newPrice: "twelve" })).toThrow(422)
+    expect(ShopApi.repriceProduct(id: p.id, newPrice: "1.2.3")).toThrow(422)
+    expect(ShopApi.repriceProduct(id: p.id, newPrice: "twelve")).toThrow(422)
     // A decimal COMMA is not the money grammar — never a thousands separator.
-    expect(api.products.reprice(p, { newPrice: "12,50" })).toThrow(422)
+    expect(ShopApi.repriceProduct(id: p.id, newPrice: "12,50")).toThrow(422)
     // An int past int32 is refused at the field, with the one range sentence
     // every backend sends (RS-42), on both sides of the range.
-    expect(api.products.restock(p, { n: 3000000000 })).toThrow(422)
-    expect(api.products.restock(p, { n: -3000000000 })).toThrow(422)
+    expect(ShopApi.restockProduct(id: p.id, n: 3000000000)).toThrow(422)
+    expect(ShopApi.restockProduct(id: p.id, n: -3000000000)).toThrow(422)
 
     // The crud create and update bodies, and a money leaf inside the value
     // object — each refused at the leaf's own pointer.
-    expect(api.products.create({ name: "Bad", price: "1.2.3", qty: 1, best: { price: money("1.00") } })).toThrow(422)
-    expect(api.products.create({ name: "Bad", price: money("1.00"), qty: 1, best: { price: "1.2.3" } })).toThrow(422)
+    expect(ShopApi.createProduct(name: "Bad", price: "1.2.3", qty: 1, best: { price: money("1.00") })).toThrow(422)
+    expect(ShopApi.createProduct(name: "Bad", price: money("1.00"), qty: 1, best: { price: "1.2.3" })).toThrow(422)
     // A well-formed money too large for its column is out of range inside a
     // value object too: the value object's leaf is a NUMERIC(19,4) column.
-    expect(api.products.create({ name: "Big", price: money("1.00"), qty: 1, best: { price: "1234567890123456789012345678901234567890" } })).toThrow(422)
-    expect(api.products.update(p, { name: "Lamp", price: "1.2.3", qty: 3, best: { price: money("11.00") } })).toThrow(422)
+    expect(ShopApi.createProduct(name: "Big", price: money("1.00"), qty: 1, best: { price: "1234567890123456789012345678901234567890" })).toThrow(422)
+    expect(ShopApi.updateProduct(id: p.id, name: "Lamp", price: "1.2.3", qty: 3, best: { price: money("11.00") })).toThrow(422)
 
     // Nothing above wrote anything.
-    let unchanged = api.products.getById(p)
+    let unchanged = ShopApi.getProductById(id: p.id)
     expect(decimal(unchanged.price)).toBe(12.5)
-    expect(api.products.all().total).toBe(1)
+    expect(ShopApi.listProducts().total).toBe(1)
 
     // The controls: the same route accepts a well-formed value, and so does
     // the update.
-    api.products.reprice(p, { newPrice: money("9.99") })
-    expect(decimal(api.products.getById(p).price)).toBe(9.99)
-    api.products.update(p, { name: "Lamp", price: money("8.00"), qty: 3, best: { price: money("7.50") } })
-    let updated = api.products.getById(p)
+    ShopApi.repriceProduct(id: p.id, newPrice: money("9.99"))
+    expect(decimal(ShopApi.getProductById(id: p.id).price)).toBe(9.99)
+    ShopApi.updateProduct(id: p.id, name: "Lamp", price: money("8.00"), qty: 3, best: { price: money("7.50") })
+    let updated = ShopApi.getProductById(id: p.id)
     expect(decimal(updated.price)).toBe(8)
     expect(decimal(updated.best.price)).toBe(7.5)
 
-    api.products.destroy(p)
-    expect(api.products.getById(p)).toThrow(404)
+    ShopApi.destroyProduct(id: p.id)
+    expect(ShopApi.getProductById(id: p.id)).toThrow(404)
   }
 }
 

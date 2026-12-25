@@ -1,6 +1,0 @@
-{
-  "test/generator/feliz/async-effect.test.ts#b49343ef40 :: ir-differs": {
-    "n": 3,
-    "why": "re-keyed: the document answers its error with `fail` (#6387)"
-  }
-}

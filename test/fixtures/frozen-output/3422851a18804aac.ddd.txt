@@ -1,10 +1,8 @@
 
     system Demo {
-      subdomain S { context C has handlers { aggregate Customer { name: string } } }
+      subdomain S { context C has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
       api CApi has routes(of: S)
       ui Web {
-        api C: CApi
-        
       page P {
         route: "/p"
         state { n: int = 0 }
@@ -22,7 +20,7 @@
         contexts: [C]
         dataSources: [cState]
         serves: CApi
-        ui: Web { C: phoenixApp }
+        ui: Web
         port: 4000
       }
     }

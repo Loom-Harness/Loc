@@ -1,12 +1,10 @@
 
 system P {
   subdomain S { context C has handlers {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
   } }
   api A has routes(of: S)
   ui WebApp {
-    api C: A
-    
     page Sched {
       route: "/s"
       state { until: datetime = now() }
@@ -17,7 +15,7 @@ system P {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 
 language Domain {

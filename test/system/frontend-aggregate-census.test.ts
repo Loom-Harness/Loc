@@ -8,7 +8,7 @@
 // its own way.  This census holds both shut:
 //   - `api-module.ts` and `page-objects-builder.ts` name no bounded context,
 //     enriched node or domain declaration type;
-//   - each frontend builds the model with the adapters its table row names.
+//   - each live frontend builds the model with the adapters its table row names.
 //     React, Vue, Svelte, Angular and Feliz build it from the Frontend
 //     Contract (`contractAggregate` / `frontendAggregatesOfContract`);
 //   - no source file defines an enriched-IR builder of a frontend fact
@@ -21,16 +21,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const repo = path.resolve(__dirname, "../..");
-
-function tsFiles(dir: string): string[] {
-  return fs.readdirSync(path.join(repo, dir), { withFileTypes: true }).flatMap((e) => {
-    const p = path.posix.join(dir, e.name);
-    if (e.isDirectory()) return tsFiles(p);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [p] : [];
-  });
-}
 
 function code(f: string): string {
   return (
@@ -59,13 +52,13 @@ describe("frontend aggregate model census", () => {
     expect(hits).toEqual([]);
   });
 
-  it("each frontend builds the model with the adapters its row names", () => {
-    const CONTRACT = ["react", "vue", "svelte", "angular", "feliz"];
+  it("each live frontend builds the model with the adapters its row names", () => {
+    const CONTRACT = ["react"];
     const calls = (f: string, fns: readonly string[]) =>
       fns.some((fn) => new RegExp(`\\b${fn}\\s*\\(`).test(code(f)));
     const modes: Record<string, string[]> = {};
     for (const target of CONTRACT) {
-      const files = tsFiles(`src/generator/${target}`);
+      const files = liveSourceFiles(`src/generator/${target}`);
       expectReach(`${target} files`, files.length, 5);
       const seen = new Set<string>();
       for (const f of files) {
@@ -73,13 +66,7 @@ describe("frontend aggregate model census", () => {
       }
       modes[target] = [...seen].sort();
     }
-    expect(modes).toEqual({
-      react: ["contract"],
-      vue: ["contract"],
-      svelte: ["contract"],
-      angular: ["contract"],
-      feliz: ["contract"],
-    });
+    expect(modes).toEqual({ react: ["contract"] });
   });
 
   it("no source file defines an enriched-IR builder of a frontend fact", () => {
@@ -89,7 +76,7 @@ describe("frontend aggregate model census", () => {
       "pageNamesOf",
       "workflowPageObjectsOf",
     ];
-    const files = tsFiles("src");
+    const files = liveSourceFiles("src");
     expectReach("src files", files.length, 500);
     const defines = new RegExp(
       `\\b(?:function|const|let)\\s+(${ENRICHED_BUILDERS.join("|")})\\b`,

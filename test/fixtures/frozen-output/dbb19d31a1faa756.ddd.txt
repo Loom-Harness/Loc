@@ -1,9 +1,9 @@
 
 system E {
   user { id: string  tier: Tier }
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     enum Tier { Gold, Silver }
-    aggregate Note has crud { body: string  operation pin() requires currentUser.tier == Gold { } }
+    aggregate Note is optimisticallyConcurrent, has crud { body: string  operation pin() requires currentUser.tier == Gold { } }
     policy { read Note requires true }
   } }
   storage pg { type: postgres }

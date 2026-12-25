@@ -4,7 +4,7 @@
   "doc": "auth",
   "backends": "ALL",
   "authzGate": {
-    "//": "Row rules / `when` / `own` (D-SHARING).  The ladder refuses a foreign tenant on Category's and Note's by-id read, update and destroy.  Products and shares carry a `Category id` foreign key, so a seed needs a second aggregate's row; the fixture's own `test e2e` refuses them (a foreign org reads, updates and loses its shares as 404s).",
+    "//": "Row rules / `when` / `own` (D-SHARING).  The ladder refuses a foreign tenant on Category's and Note's by-id read, update and destroy.  Products and shares carry a `Category id` foreign key, so a seed needs a second aggregate's row; the fixture's own `test e2e` refuses them (a foreign tenant reads, updates and loses its shares as 404s).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",

@@ -126,7 +126,7 @@ system Lifecycle {
         }
       }
       published event OrderPlaced { order: Order id, customerId: string, at: datetime }
-      event OrderPinged { order: Order id }
+      published event OrderPinged { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Pings { carries: OrderPinged  delivery: broadcast  retention: ephemeral }
     }
@@ -141,7 +141,7 @@ system Lifecycle {
           // A "poison" customer makes the reactor fail every delivery: the
           // consumer must retry it a bounded number of times, then park it.
           precondition p.customerId != "poison"
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
       // Writes one object through the object-store resource: the dev stack

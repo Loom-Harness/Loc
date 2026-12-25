@@ -14,13 +14,13 @@ const parse = (t: string): Model => parser.parse(t).value as Model;
 const SRC = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
     }
   }
   subdomain Billing {
     context Invoices {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
       }
     }
   }
@@ -58,14 +58,10 @@ describe("System builder — add target picker", () => {
     ).toBe("Orders");
   });
 
-  it("references an aggregate from the chosen context for a repository", () => {
-    const next = addConstructSource(SRC, "repository", { context: "Invoices" })!;
-    expect(next).toContain("for Invoice");
-    expect(next).not.toContain("for Order ");
-  });
-
   it("points an api at the chosen subdomain (first by default)", () => {
-    expect(addConstructSource(SRC, "api", { subdomain: "Billing" })!).toContain("from Billing");
-    expect(addConstructSource(SRC, "api")!).toContain("from Sales");
+    expect(addConstructSource(SRC, "api", { subdomain: "Billing" })!).toContain(
+      "routes(of: Billing)",
+    );
+    expect(addConstructSource(SRC, "api")!).toContain("routes(of: Sales)");
   });
 });

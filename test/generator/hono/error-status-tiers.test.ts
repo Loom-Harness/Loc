@@ -28,7 +28,7 @@ system S {
   roles { admin }
   subdomain M {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         invariant sku.length > 0
         operation cancel() requires currentUser.role == admin when sku.length > 0 {
@@ -59,7 +59,7 @@ describe("hono — two-tier error→status contract (validation-error-extension.
     )?.[1];
     expect(problem, "problem-details.ts").toBeDefined();
     // The defaultHook rejects bad input with 422 + the §3.2 errors[] extension.
-    expect(problem).toContain("status: 422");
+    expect(problem).toMatch(/answerProblem\(\s*c,\s*422,/);
     expect(problem).toContain("errors");
   });
 

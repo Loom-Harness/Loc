@@ -1,4 +1,4 @@
-// `is auditable` (built-in capability) on .NET — the audit-columns +
+// `is timestamped, attributed` (built-in capability) on .NET — the audit-columns +
 // create/update stamp bundle.  The capability types `createdBy`/`updatedBy` as
 // `User id`, the authentication PRINCIPAL's id — which is NOT a domain
 // aggregate, so it must lower to the principal's declared id scalar
@@ -11,7 +11,7 @@ system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent {
         code: string
       }
     }

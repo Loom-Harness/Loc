@@ -42,7 +42,7 @@ export function buildSvelteRealtimeHandlers(ui: UiIR, pack: LoadedPack): string 
     '  import { subscribeRealtime } from "$lib/api/realtime";',
     ...importLines.map((l) => `  ${l}`),
     "",
-    ...(needsQc ? ["  const qc = useQueryClient();", ""] : []),
+    ...(needsQc ? ["  const queryClient = useQueryClient();", ""] : []),
     "  $effect(() => {",
     "    return subscribeRealtime((event) => {",
     "      switch (event.type) {",

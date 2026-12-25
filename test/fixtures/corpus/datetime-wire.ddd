@@ -37,14 +37,14 @@
 system DatetimeWire {
   subdomain Scheduling {
     context Booking has handlers {
-      aggregate Venue is softDeletable has softDelete, crud {
+      aggregate Venue is softDeletable, optimisticallyConcurrent has softDelete, crud {
         name: string
         openedAt: datetime
         capacity: int
         fee: decimal
       }
 
-      aggregate Slot has crud {
+      aggregate Slot is optimisticallyConcurrent, has crud {
         label: string
         startsAt: datetime
         venueId: Venue id
@@ -63,7 +63,7 @@ system DatetimeWire {
         label: string
         until: datetime?
       }
-      aggregate Roster has crud {
+      aggregate Roster is optimisticallyConcurrent, has crud {
         name: string
         windows: Window[]
         main: Window?
@@ -103,40 +103,40 @@ system DatetimeWire {
   }
 
   test e2e "a datetime crosses the wire in milliseconds, and an absent join is null" against d {
-    let hall = api.venues.create({ name: "Hall", openedAt: "2024-03-01T10:20:30Z", capacity: 40, fee: 2.5 })
-    let annex = api.venues.create({ name: "Annex", openedAt: "2024-03-01T08:00:00.500Z", capacity: 12, fee: 1.25 })
+    let hall = BookingApi.createVenue(name: "Hall", openedAt: "2024-03-01T10:20:30Z", capacity: 40, fee: 2.5)
+    let annex = BookingApi.createVenue(name: "Annex", openedAt: "2024-03-01T08:00:00.500Z", capacity: 12, fee: 1.25)
 
     // A whole second keeps RS-4's form — no `.000`.
-    expect(api.venues.getById(hall).openedAt).toBe("2024-03-01T10:20:30Z")
-    expect(api.venues.getById(annex).openedAt).toBe("2024-03-01T08:00:00.500Z")
+    expect(BookingApi.getVenueById(id: hall.id).openedAt).toBe("2024-03-01T10:20:30Z")
+    expect(BookingApi.getVenueById(id: annex.id).openedAt).toBe("2024-03-01T08:00:00.500Z")
 
-    let a = api.slots.create({ label: "A", startsAt: "2024-03-01T10:20:30.120Z", venueId: hall.id })
-    let b = api.slots.create({ label: "B", startsAt: "2024-03-01T10:20:30.9996Z", venueId: annex.id })
+    let a = BookingApi.createSlot(label: "A", startsAt: "2024-03-01T10:20:30.120Z", venueId: hall.id)
+    let b = BookingApi.createSlot(label: "B", startsAt: "2024-03-01T10:20:30.9996Z", venueId: annex.id)
 
     // Exactly three digits when a fraction is present, trailing zero kept.
-    expect(api.slots.getById(a).startsAt).toBe("2024-03-01T10:20:30.120Z")
+    expect(BookingApi.getSlotById(id: a.id).startsAt).toBe("2024-03-01T10:20:30.120Z")
     // Truncated at ingress, not rounded into the next second.
-    expect(api.slots.getById(b).startsAt).toBe("2024-03-01T10:20:30.999Z")
+    expect(BookingApi.getSlotById(id: b.id).startsAt).toBe("2024-03-01T10:20:30.999Z")
 
     // The operation-parameter ingress path.
-    api.slots.reschedule(a, { at: "2024-03-02T09:00:00.050Z" })
-    expect(api.slots.getById(a).startsAt).toBe("2024-03-02T09:00:00.050Z")
+    BookingApi.rescheduleSlot(id: a.id, at: "2024-03-02T09:00:00.050Z")
+    expect(BookingApi.getSlotById(id: a.id).startsAt).toBe("2024-03-02T09:00:00.050Z")
 
-    let listed = api.slots.all({ sort: "label", dir: "asc" })
+    let listed = BookingApi.listSlots(sortKey: "label", sortDir: "asc")
     expect(listed.total).toBe(2)
 
     // The join target goes ABSENT: `softDelete` hides the annex from its own
     // repository, so slot B's joined `venueOpenedAt` has no row to read.
-    api.venues.softDelete(annex)
-    let board = api.slotBoard.list()
-    expect(board.count()).toBe(2)
-    let rowA = board.where(r => r.label == "A").first()
+    BookingApi.softDeleteVenue(id: annex.id)
+    let board = BookingApi.listSlotBoard()
+    expect(board.items.count()).toBe(2)
+    let rowA = board.items.where(r => r.label == "A").first()
     expect(rowA.startsAt).toBe("2024-03-02T09:00:00.050Z")
     expect(rowA.venueOpenedAt).toBe("2024-03-01T10:20:30Z")
     expect(rowA.venueCapacity).toBe(40)
     expect(rowA.venueName).toBe("Hall")
     expect(rowA.venueFee).toBe(2.5)
-    let rowB = board.where(r => r.label == "B").first()
+    let rowB = board.items.where(r => r.label == "B").first()
     expect(rowB.startsAt).toBe("2024-03-01T10:20:30.999Z")
     expect(rowB.venueOpenedAt).toBe(null)
     // The VALUE-TYPED joined member — .NET's `default!` read `0` here.
@@ -150,38 +150,38 @@ system DatetimeWire {
     expect(rowB.venueFee).toBe(null)
 
     // The venue list no longer carries the soft-deleted row.
-    let venues = api.venues.all()
+    let venues = BookingApi.listVenues()
     expect(venues.total).toBe(1)
 
     // The rest of the route surface, so every derived route has a caller —
     // and the UPDATE ingress path truncates like create and the op param do.
     // `restore()` cannot reach the soft-deleted row it is for — the SAME RS-27
     // shape `projection-agg-filters` records — so it answers 404 here.
-    expect(api.venues.restore(annex)).toThrow(404)
-    api.venues.update(hall, { name: "Hall", openedAt: "2024-03-01T08:00:00.2509Z", capacity: 40, fee: 2.5 })
-    expect(api.venues.getById(hall).openedAt).toBe("2024-03-01T08:00:00.250Z")
-    api.slots.update(b, { label: "B", startsAt: "2024-03-01T10:20:31Z", venueId: hall.id })
-    expect(api.slots.getById(b).startsAt).toBe("2024-03-01T10:20:31Z")
-    api.slots.destroy(b)
-    api.slots.destroy(a)
-    api.venues.destroy(hall)
-    expect(api.venues.getById(hall)).toThrow(404)
+    expect(BookingApi.restoreVenue(id: annex.id)).toThrow(404)
+    BookingApi.updateVenue(id: hall.id, name: "Hall", openedAt: "2024-03-01T08:00:00.2509Z", capacity: 40, fee: 2.5)
+    expect(BookingApi.getVenueById(id: hall.id).openedAt).toBe("2024-03-01T08:00:00.250Z")
+    BookingApi.updateSlot(id: b.id, label: "B", startsAt: "2024-03-01T10:20:31Z", venueId: hall.id)
+    expect(BookingApi.getSlotById(id: b.id).startsAt).toBe("2024-03-01T10:20:31Z")
+    BookingApi.destroySlot(id: b.id)
+    BookingApi.destroySlot(id: a.id)
+    BookingApi.destroyVenue(id: hall.id)
+    expect(BookingApi.getVenueById(id: hall.id)).toThrow(404)
 
-    let rost = api.rosters.create({ name: "R", windows: [
+    let rost = BookingApi.createRoster(name: "R", windows: [
       { label: "whole", until: "2027-12-31T00:00:00Z" },
       { label: "ms", until: "2027-12-31T10:11:12.345Z" },
       { label: "open" }
-    ], main: { label: "m", until: "2027-12-31T10:11:12.345Z" } })
-    let roster = api.rosters.getById(rost)
+    ], main: { label: "m", until: "2027-12-31T10:11:12.345Z" })
+    let roster = BookingApi.getRosterById(id: rost.id)
     expect(roster.windows.where(w => w.label == "whole").first().until).toBe("2027-12-31T00:00:00Z")
     expect(roster.windows.where(w => w.label == "ms").first().until).toBe("2027-12-31T10:11:12.345Z")
     expect(roster.windows.where(w => w.label == "open").first().until).toBe(null)
     expect(roster.main.until).toBe("2027-12-31T10:11:12.345Z")
-    api.rosters.update(rost, { name: "R2", windows: [{ label: "late", until: "2028-01-02T03:04:05.006Z" }] })
-    expect(api.rosters.getById(rost).windows.first().until).toBe("2028-01-02T03:04:05.006Z")
-    expect(api.rosters.all().total).toBe(1)
-    api.rosters.destroy(rost)
-    expect(api.rosters.getById(rost)).toThrow(404)
+    BookingApi.updateRoster(id: rost.id, name: "R2", windows: [{ label: "late", until: "2028-01-02T03:04:05.006Z" }])
+    expect(BookingApi.getRosterById(id: rost.id).windows.first().until).toBe("2028-01-02T03:04:05.006Z")
+    expect(BookingApi.listRosters().total).toBe(1)
+    BookingApi.destroyRoster(id: rost.id)
+    expect(BookingApi.getRosterById(id: rost.id)).toThrow(404)
   }
 }
 

@@ -23,13 +23,14 @@ const generateSystemFiles = (src: string, ...rest: unknown[]) =>
     ...rest,
   );
 
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
   subdomain S {
     context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         tier: Tier
         operation activate() { tier := Gold }
@@ -43,12 +44,12 @@ const DOMAIN = `
 const PAGES = `
     page Rows {
       route: "/rows"
-      body: QueryView { of: Shop.Customer.all, data: rows =>
-        Table { rows: rows, Column { "Act", o => Action { o.activate } } } }
+      body: QueryView { of: ShopApi.Customer.all, paged: true, data: rows =>
+        Table { rows: rows.items, Column { "Act", o => Action { o.activate } } } }
     }
     page Items {
       route: "/items"
-      body: QueryView { of: Shop.Customer.all, data: rows =>
+      body: QueryView { of: ShopApi.Customer.all, data: rows =>
         For { each: rows, o => Action { o.activate, then: toast("activated") } } }
     }`;
 
@@ -176,24 +177,23 @@ function systemFor(cell: Cell): string {
     cell.platform === "elixir"
       ? `deployable phoenixApp {
       platform: elixir, contexts: [C], dataSources: [st], serves: ShopApi,
-      design: "${cell.pack}", ui: Web { Shop: phoenixApp }, port: 4000
+      design: "${cell.pack}", ui: Web { ShopApi: phoenixApp }, port: 4000
     }`
       : `deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${cell.platform}
       ${cell.pack ? `design: "${cell.pack}"` : designClauseFor(cell.platform)}
       targets: api
-      ui: Web { Shop: api }
+      ui: Web { ShopApi: api }
       port: 3005
     }`;
-  return `system RowAction {${DOMAIN}
+  return bindUiApis(`system RowAction {${DOMAIN}
   ui Web {
     ${cell.framework ? `framework: ${cell.framework}` : ""}
-    api Shop: ShopApi
 ${PAGES}
   }
   ${deployables}
-}`;
+}`);
 }
 
 const missing = (src: string, wants: readonly (string | RegExp)[]): string[] =>

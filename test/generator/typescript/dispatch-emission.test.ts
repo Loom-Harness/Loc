@@ -75,29 +75,31 @@ describe("in-process event dispatch emission", () => {
   });
 
   it("create starter loads-or-allocates (typed defaults), on continuation routes-or-drops+logs", async () => {
-    const wf = (await generate("test/fixtures/dispatch-sample.ddd")).get("host/workflows.ts") ?? "";
-    // load/save helpers + the row type.
-    expect(wf).toContain(
+    const files = await generate("test/fixtures/dispatch-sample.ddd");
+    const wf = files.get("host/workflows.ts") ?? "";
+    // The instances' store: load/save + the row type.
+    const store = files.get("host/workflows.store.ts") ?? "";
+    expect(store).toContain(
       "type OrderFulfillmentState = typeof schema.orderFulfillments.$inferInsert;",
     );
-    expect(wf).toMatch(/eq\(schema\.orderFulfillments\.orderId, key\)/);
-    expect(wf).toMatch(/\.onConflictDoUpdate\(\{ target: schema\.orderFulfillments\.orderId/);
+    expect(store).toMatch(/eq\(schema\.orderFulfillments\.orderId, key\)/);
+    expect(store).toMatch(/\.onConflictDoUpdate\(\{ target: schema\.orderFulfillments\.orderId/);
 
     // create: load-or-allocate with a TYPED default for the required saga
     // state (`attempts: int` → 0), no cast; saves the row.
     const start = wf.slice(wf.indexOf("orderFulfillmentStartOrderPlaced"));
-    expect(start).toMatch(/const __key = p\.order;/);
+    expect(start).toMatch(/const key = p\.order;/);
     expect(start).toMatch(
-      /const state = \(await loadOrderFulfillment\(db, __key\)\) \?\? \{ orderId: __key, attempts: 0 \};/,
+      /const state: OrderFulfillmentState = \(await run\.load\(key\)\) \?\? \{ orderId: key, attempts: 0 \};/,
     );
-    expect(start).toContain("await saveOrderFulfillment(db, state);");
+    expect(start).toContain("await run.save(state);");
 
     // on: route-to-existing, else drop + log `event_unrouted`.
     const onH = wf.slice(wf.indexOf("orderFulfillmentOnShipmentRequested"));
-    expect(onH).toMatch(/const state = await loadOrderFulfillment\(db, __key\);/);
+    expect(onH).toMatch(/const state = await run\.load\(key\);/);
     expect(onH).toMatch(/if \(!state\) \{/);
     expect(onH).toMatch(
-      /requestLog\(\)\.warn\(\{ event: "event_unrouted", workflow: "OrderFulfillment", event_type: "ShipmentRequested", key: __key \}\);/,
+      /requestLog\(\)\.warn\(\{ event: "event_unrouted", workflow: "OrderFulfillment", event_type: "ShipmentRequested", key: key \}\);/,
     );
     // The `requestLog` import is wired at the file top.
     expect(wf).toContain('import { requestLog } from "../platform/obs/als";');

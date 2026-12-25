@@ -1,0 +1,61 @@
+{
+  "title": "a field of a `persistedAs: eventLog` aggregate starts at its default, `null` or its type's zero, and an applier's `+=` / `-=` on a number is arithmetic",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: on the frozen backends a field of an event-sourced aggregate is unset until assigned (#7803); their legs boot it as a tracked expected failure",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` of the gate `note == null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/tallies/{id}/can_add": "gateProbe",
+      "route:GET /api/tallies/{id}/can_shut": "gateProbe",
+      "route:GET /api/tallies/{id}/events": "eventStream"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7803",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation `inspect` is refused on .NET; behind it, a field of an event-sourced aggregate is unset until assigned"
+      },
+      "dapper": {
+        "issue": "#7803",
+        "expect": "error",
+        "match": "loom.dotnet-name-collision",
+        "reason": "the operation `inspect` is refused on .NET; behind it, a field of an event-sourced aggregate is unset until assigned"
+      },
+      "java": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "every field has a value before an event assigns it": "GET \\S+/api/tallies/\\S+ → 500",
+          "arithmetic in an applier folds onto the start value": "POST \\S+/add → 409"
+        },
+        "reason": "a field of an event-sourced aggregate is unset until assigned"
+      },
+      "python": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "every field has a value before an event assigns it": "expected false to be true",
+          "arithmetic in an applier folds onto the start value": "POST \\S+/add → 409"
+        },
+        "reason": "a field of an event-sourced aggregate is unset until assigned"
+      },
+      "elixir": {
+        "issue": "#8510",
+        "expect": "error",
+        "match": "has no action can_add",
+        "reason": "the OpenAPI annotations expect a gate probe the controller of an event-sourced aggregate does not have; behind it, a field of an event-sourced aggregate is unset until assigned (#7803)"
+      }
+    }
+  }
+}

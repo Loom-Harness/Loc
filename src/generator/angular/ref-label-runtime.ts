@@ -9,7 +9,7 @@
 export const ANGULAR_REF_LABEL_PATH = "src/lib/ref-label.ts";
 
 /** The class a page registers in its standalone `imports: []`. */
-export const ANGULAR_REF_LABEL_CLASS = "LoomRefLabel";
+export const ANGULAR_REF_LABEL_CLASS = "RefLabel";
 
 export const ANGULAR_REF_LABEL = `// Auto-generated.  Do not edit by hand.
 import { HttpClient } from "@angular/common/http";
@@ -25,7 +25,7 @@ import { API_BASE_URL } from "../api/config";
   selector: "app-ref-label",
   template: \`@if (label(); as l) {<ng-container>{{ l }}</ng-container>} @else {<ng-content />}\`,
 })
-export class LoomRefLabel {
+export class RefLabel {
   readonly path = input.required<string>();
   readonly refId = input.required<string | null | undefined>();
   private readonly http = inject(HttpClient);

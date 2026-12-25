@@ -23,18 +23,20 @@ system PolicyReadBeforeWrite {
 
   subdomain Core {
     tenancy using Org
-    context Direct has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Item is tenantOwned has crud {
+      policy { write Org requires currentUser.role == agent }
+    }
+    context Direct has handlers, multitenancy {
+      aggregate Item is optimisticallyConcurrent has crud {
         name: string
         hits: int
         operation bump() requires currentUser.role == agent || currentUser.role == clerk {
           hits := hits + 1
         }
       }
-      policy { write Org requires currentUser.role == agent }
       policy {
         read Item requires currentUser.role == agent
         allow local on Item as i where i.name != "hidden"
@@ -43,8 +45,8 @@ system PolicyReadBeforeWrite {
   }
 
   subdomain Handled {
-    context Scaffolded has handlers {
-      aggregate Task is tenantOwned has crud {
+    context Scaffolded has handlers, multitenancy {
+      aggregate Task is optimisticallyConcurrent has crud {
         name: string
         hits: int
         operation bump() requires currentUser.role == agent || currentUser.role == clerk {
@@ -61,12 +63,13 @@ system PolicyReadBeforeWrite {
   api DirectApi has routes(of: Core)
   api HandledApi has routes(of: Handled)
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource directState { for: Direct, kind: state, use: primary }
   resource handledState { for: Scaffolded, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Direct, Scaffolded]
-    dataSources: [directState, handledState]
+    contexts: [Directory, Direct, Scaffolded]
+    dataSources: [directoryState, directState, handledState]
     serves: [DirectApi, HandledApi]
     port: 4000
     auth: required
@@ -75,62 +78,62 @@ system PolicyReadBeforeWrite {
 
   test e2e "a caller the read gate refuses is refused every write of the row, before the write gates" against d {
     as { id: "mia", tenantId: "acme", role: "agent" }
-    let item = api.items.create({ name: "tick", hits: 0 })
+    let item = DirectApi.createItem(name: "tick", hits: 0)
 
     // A clerk passes bump's own gate and fails the read gate: the by-id read's
     // 403 answers the operation, the generic update and the destroy.
     as { id: "carl", tenantId: "acme", role: "clerk" }
-    expect(api.items.getById(item)).toThrow(403)
-    expect(api.items.bump(item)).toThrow(403)
-    expect(api.items.update(item, { name: "changed", hits: 9 })).toThrow(403)
-    expect(api.items.destroy(item)).toThrow(403)
-    expect(api.items.all()).toThrow(403)
+    expect(DirectApi.getItemById(id: item.id)).toThrow(403)
+    expect(DirectApi.bumpItem(id: item.id)).toThrow(403)
+    expect(DirectApi.updateItem(id: item.id, name: "changed", hits: 9)).toThrow(403)
+    expect(DirectApi.destroyItem(id: item.id)).toThrow(403)
+    expect(DirectApi.listItems()).toThrow(403)
 
     // The row is unchanged, and the agent may bump it.
     as { id: "mia", tenantId: "acme", role: "agent" }
-    expect(api.items.getById(item).hits).toBe(0)
-    expect(api.items.getById(item).name).toBe("tick")
-    api.items.bump(item)
-    expect(api.items.getById(item).hits).toBe(1)
+    expect(DirectApi.getItemById(id: item.id).hits).toBe(0)
+    expect(DirectApi.getItemById(id: item.id).name).toBe("tick")
+    DirectApi.bumpItem(id: item.id)
+    expect(DirectApi.getItemById(id: item.id).hits).toBe(1)
 
     // A row that is gone answers the read gate's 403 to the refused caller,
     // never a 404, and the agent's own 404.
-    let spare = api.items.create({ name: "spare", hits: 0 })
-    api.items.destroy(spare)
-    expect(api.items.bump(spare)).toThrow(404)
+    let spare = DirectApi.createItem(name: "spare", hits: 0)
+    DirectApi.destroyItem(id: spare.id)
+    expect(DirectApi.bumpItem(id: spare.id)).toThrow(404)
     as { id: "carl", tenantId: "acme", role: "clerk" }
-    expect(api.items.bump(spare)).toThrow(403)
+    expect(DirectApi.bumpItem(id: spare.id)).toThrow(403)
   }
 
   test e2e "a row outside the caller's read rule is a 404 for its writes" against d {
     as { id: "mia", tenantId: "acme", role: "agent" }
-    let item = api.items.create({ name: "tick", hits: 0 })
-    api.items.update(item, { name: "hidden", hits: 0 })
-    expect(api.items.getById(item)).toThrow(404)
-    expect(api.items.bump(item)).toThrow(404)
-    expect(api.items.update(item, { name: "shown", hits: 5 })).toThrow(404)
-    expect(api.items.destroy(item)).toThrow(404)
+    let item = DirectApi.createItem(name: "tick", hits: 0)
+    DirectApi.updateItem(id: item.id, name: "hidden", hits: 0)
+    expect(DirectApi.getItemById(id: item.id)).toThrow(404)
+    expect(DirectApi.bumpItem(id: item.id)).toThrow(404)
+    expect(DirectApi.updateItem(id: item.id, name: "shown", hits: 5)).toThrow(404)
+    expect(DirectApi.destroyItem(id: item.id)).toThrow(404)
   }
 
   test e2e "the same order through scaffolded handlers" against d {
     as { id: "mia", tenantId: "acme", role: "agent" }
-    let task = api.tasks.create({ name: "tick", hits: 0 })
+    let task = HandledApi.createTask(name: "tick", hits: 0)
 
     as { id: "carl", tenantId: "acme", role: "clerk" }
-    expect(api.tasks.getById(task)).toThrow(403)
-    expect(api.tasks.bump(task)).toThrow(403)
-    expect(api.tasks.update(task, { name: "changed", hits: 9 })).toThrow(403)
-    expect(api.tasks.destroy(task)).toThrow(403)
-    expect(api.tasks.all()).toThrow(403)
+    expect(HandledApi.getTaskById(id: task.id)).toThrow(403)
+    expect(HandledApi.bumpTask(id: task.id)).toThrow(403)
+    expect(HandledApi.updateTask(id: task.id, name: "changed", hits: 9)).toThrow(403)
+    expect(HandledApi.destroyTask(id: task.id)).toThrow(403)
+    expect(HandledApi.listTasks()).toThrow(403)
 
     as { id: "mia", tenantId: "acme", role: "agent" }
-    expect(api.tasks.getById(task).hits).toBe(0)
-    api.tasks.bump(task)
-    expect(api.tasks.getById(task).hits).toBe(1)
+    expect(HandledApi.getTaskById(id: task.id).hits).toBe(0)
+    HandledApi.bumpTask(id: task.id)
+    expect(HandledApi.getTaskById(id: task.id).hits).toBe(1)
 
-    api.tasks.update(task, { name: "hidden", hits: 1 })
-    expect(api.tasks.bump(task)).toThrow(404)
-    expect(api.tasks.destroy(task)).toThrow(404)
+    HandledApi.updateTask(id: task.id, name: "hidden", hits: 1)
+    expect(HandledApi.bumpTask(id: task.id)).toThrow(404)
+    expect(HandledApi.destroyTask(id: task.id)).toThrow(404)
   }
 }
 

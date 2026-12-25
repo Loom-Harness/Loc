@@ -1,0 +1,308 @@
+{
+  "case": "value-object-answer",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/offers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/offers/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "terms": {
+          "fallback": null,
+          "price": "4.5000",
+          "window": {
+            "factor": 1.5,
+            "from": "<timestamp>"
+          }
+        },
+        "title": "A"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/offers/{id}/terms",
+      "status": 200,
+      "body": {
+        "fallback": null,
+        "price": "4.5000",
+        "window": {
+          "factor": 1.5,
+          "from": "<timestamp>"
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/offers/{id}/fallback",
+      "status": 200,
+      "body": null
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/offers/{id}/quote",
+      "status": 200,
+      "body": {
+        "note": null,
+        "terms": {
+          "fallback": null,
+          "price": "4.5000",
+          "window": {
+            "factor": 1.5,
+            "from": "<timestamp>"
+          }
+        },
+        "total": "4.5000"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/offers/{id}/agree",
+      "status": 200,
+      "body": {
+        "fallback": null,
+        "price": "4.5000",
+        "window": {
+          "factor": 1.5,
+          "from": "<timestamp>"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/deal/instances/{id}",
+      "status": 200,
+      "body": {
+        "agreed": {
+          "fallback": null,
+          "price": "4.5000",
+          "window": {
+            "factor": 1.5,
+            "from": "<timestamp>"
+          }
+        },
+        "offer": "<uuid>",
+        "total": "4.5000"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/deal/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "agreed": {
+              "fallback": null,
+              "price": "4.5000",
+              "window": {
+                "factor": 1.5,
+                "from": "<timestamp>"
+              }
+            },
+            "offer": "<uuid>",
+            "total": "4.5000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/offers/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/offers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "terms": {
+              "fallback": null,
+              "price": "5.0000",
+              "window": {
+                "factor": 1.5,
+                "from": "<timestamp>"
+              }
+            },
+            "title": "B"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/offers/{id}/terms",
+      "status": 200,
+      "body": {
+        "fallback": null,
+        "price": "5.0000",
+        "window": {
+          "factor": 1.5,
+          "from": "<timestamp>"
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "method": "DELETE",
+      "path": "/api/offers/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/offers/{id}/terms",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Offer {id} not found",
+        "instance": "/api/offers/{id}/terms",
+        "params": {
+          "type": "Offers.Offer"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "PATCH",
+      "path": "/api/offers",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/offers",
+        "instance": "/api/offers",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/offers",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/offers",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/workflows/deal/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Deal {id} not found",
+        "instance": "/api/workflows/deal/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/offers/{id}/agree",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Offer {id} not found",
+        "instance": "/api/offers/{id}/agree",
+        "params": {
+          "type": "Offers.Offer"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/offers/{id}/agree",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Offer {id} not found",
+        "instance": "/api/offers/{id}/agree",
+        "params": {
+          "type": "Offers.Offer"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/offers/{id}/agree",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Offer {id} not found",
+        "instance": "/api/offers/{id}/agree",
+        "params": {
+          "type": "Offers.Offer"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

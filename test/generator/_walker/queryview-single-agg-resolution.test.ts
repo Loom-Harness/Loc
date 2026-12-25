@@ -17,6 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -29,7 +30,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const sys = (framework: string, query: string) => `
+const sys = (framework: string, query: string) =>
+  bindUiApis(`
 system QvSingle {
   subdomain S {
     context Ops has handlers {
@@ -42,7 +44,6 @@ system QvSingle {
   }
   ui App {
     framework: ${framework}
-    api Ops: OpsApi
     page Kitchen {
       route: "/kitchen/:id"
       body: Stack {
@@ -61,8 +62,8 @@ system QvSingle {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App { Ops: api } port: 3007 }
-}`;
+  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
+}`);
 
 /** The PAGE the frontend renders — not the whole project.  Scoped deliberately:
  *  the generated api module declares `useActivateItem` whatever the page does
@@ -101,7 +102,7 @@ describe.each([
   "flutter",
 ])("%s — single QueryView over `.all`", (framework) => {
   it("types the data-lambda binding, so the operation form survives", async () => {
-    const src = await rendered(framework, "Ops.Item.all");
+    const src = await rendered(framework, "OpsApi.Item.all");
     expect(src, `${framework}: the op form degraded to a comment`).not.toMatch(NOT_IN_SCOPE);
     // …and the operation actually reached the emitted app.  Every target
     // spells the mutation hook `useActivateItem` / `activateItem`; assert the
@@ -110,7 +111,7 @@ describe.each([
   });
 
   it("still resolves the `byId(...)` shape it always did", async () => {
-    const src = await rendered(framework, "Ops.Item.byId(id)");
+    const src = await rendered(framework, "OpsApi.Item.byId(id)");
     expect(src).not.toMatch(NOT_IN_SCOPE);
   });
 });
@@ -119,7 +120,7 @@ it("flutter: the instance-qualified op form renders the generated widget", async
   // Flutter's `renderOperationForm` now resolves the instance shape through
   // `ctx.paramTypes` and emits the `<Op><Agg>Form` widget `forms-emit.ts`
   // builds — the same widget the by-name shape gets, addressed by the route id.
-  const src = await rendered("flutter", "Ops.Item.all");
+  const src = await rendered("flutter", "OpsApi.Item.all");
   expect(src).toContain("ActivateItemForm(id: id)");
   // Never the fall-through: a `null` return would reach the shared walker's
   // `primitive-modal`, which the procedural Flutter pack answers with a Dart
@@ -137,7 +138,7 @@ it("does not step past a verb that is itself a declared aggregate", async () => 
 system VerbName {
   subdomain S {
     context Ops has handlers {
-      aggregate All {
+      aggregate All is optimisticallyConcurrent {
         name: string
         operation touch() { name := name }
       }
@@ -145,11 +146,10 @@ system VerbName {
   }
   ui App {
     framework: react
-    api Ops: OpsApi
     page Kitchen {
       route: "/kitchen/:id"
       body: Stack {
-        QueryView { of: Ops.All.byId(id), single: true, data: row => OperationForm { row.touch } }
+        QueryView { of: OpsApi.All.byId(id), single: true, data: row => OperationForm { row.touch } }
       }
     }
   }
@@ -157,7 +157,7 @@ system VerbName {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web design: mantine targets: api ui: App { Ops: api } port: 3007 }
+  deployable app { platform: web design: mantine targets: api ui: App { OpsApi: api } port: 3007 }
 }`);
   const page = [...files].find(([p]) => /kitchen\.tsx$/.test(p))?.[1] ?? "";
   expect(page).not.toBe("");

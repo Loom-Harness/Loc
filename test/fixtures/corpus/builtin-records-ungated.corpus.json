@@ -11,6 +11,12 @@
     "python",
     "vanilla"
   ],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "a bare `null` literal compared with an optional read (`find(…) == null`): the pass types it never?, the IR's untyped null literal carries the field-type placeholder"
+    }
+  },
   "authzLadder": {
     "//": "No gate names who may read either record, so both harness principals are refused every read.",
     "seed": {
@@ -39,6 +45,10 @@
         "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1/discard",
         "body": {}
       },
+      { "label": "dead-letter read through a domain service", "method": "GET", "path": "/api/ops/stuck_via/{id}" },
+      { "label": "dead-letter read in a handler body", "method": "GET", "path": "/api/ops/stuck_direct/{id}" },
+      { "label": "dead-letter read in a workflow precondition", "method": "POST", "path": "/api/workflows/recount", "body": { "kind": "ladder" } },
+      { "label": "audit trail read through a domain service", "method": "GET", "path": "/api/audit/trail_via/{id}" },
       { "label": "audit trail list read", "method": "GET", "path": "/api/audit_entries" },
       { "label": "audit trail handler read", "method": "GET", "path": "/api/audit/trail" },
       {

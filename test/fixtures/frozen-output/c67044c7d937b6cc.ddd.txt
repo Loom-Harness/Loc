@@ -1,7 +1,7 @@
 system J { subdomain Core { context Core has handlers {
   valueObject Addr { street: string }
-  aggregate Tag has crud { label: string }
-  aggregate Post has crud { title: string  tags: Tag id[]  related: Tag id[]  addrs: Addr[] }
+  aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+  aggregate Post is optimisticallyConcurrent, has crud { title: string  tags: Tag id[]  related: Tag id[]  addrs: Addr[] }
    } }
   api A has routes(of: Core)  storage primary { type: postgres }
   resource s { for: Core, kind: state, use: primary }

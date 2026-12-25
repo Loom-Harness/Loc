@@ -197,7 +197,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     // dotnet/elixir were `targets` until verified: .NET binds the declared
     // value as a create-record positional default (`bool Active = true`), Phoenix
-    // as an Ecto schema default + changeset `__default(:active, true)`. Both are
+    // as an Ecto schema default + changeset `put_default(:active, true)`. Both are
     // pinned statically by test/conformance/create-input-default-parity.test.ts
     // and behaviourally by the `field-defaults` corpus case (its e2e asserts
     // `read.active` is true after a create omitting it; the wire golden records
@@ -317,10 +317,10 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   },
   {
     id: "RS-11",
-    title: "A created `versioned` aggregate reads back at version 1",
-    trigger: "a `versioned` aggregate created via POST, then read back",
+    title: "A created `optimisticallyConcurrent` aggregate reads back at version 1",
+    trigger: "an `optimisticallyConcurrent` aggregate created via POST, then read back",
     observable:
-      "the optimistic-concurrency `version` on the first read is 1 — the `versioned` capability declares `version: int token = 1` (src/macros/prelude.ts), mirrored to `version INTEGER NOT NULL DEFAULT 1`. All five backends honor it: elixir carries the Ecto `default: 1`, and node/dotnet/java/python seed it in the domain `create` factory (`constructionSeededFields`) since a `token` field is dropped from the create body — node additionally stamps it in its versioned save, which is why it read back at 1 even while its factory left the in-memory aggregate at 0 (M-T6.63).",
+      "the optimistic-concurrency `version` on the first read is 1 — the `optimisticallyConcurrent` capability declares `version: int token = 1` (src/macros/prelude.ts), mirrored to `version INTEGER NOT NULL DEFAULT 1`. All five backends honor it: elixir carries the Ecto `default: 1`, and node/dotnet/java/python seed it in the domain `create` factory (`constructionSeededFields`) since a `token` field is dropped from the create body — node additionally stamps it in its versioned save, which is why it read back at 1 even while its factory left the in-memory aggregate at 0 (M-T6.63).",
     // Canonical value is 1 per the capability's `= 1` default — NOT a majority
     // vote (three backends agreed on the WRONG value).  Closed by M-T6.11
     // (#2255); re-verified per-PR by the M-T9.11 wire-golden gate, which pins
@@ -348,7 +348,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title: "Money wire scale is consistent across backends",
     trigger: "a money-typed field serialized to the wire (e.g. `costFloor`)",
     observable:
-      'a money-typed field serializes at a FIXED scale of 4 on every backend — the canonical NUMERIC(19,4) storage scale (`MONEY_WIRE_SCALE`, src/generator/money-scale.ts). `12.5`, `12.50` and `12` all read back as `"12.5000"`, stored or derived. The quantize is HALF-EVEN (banker rounding) on the exact value: `0.12345` reads back as `"0.1234"`, `0.12355` as `"0.1236"`. Each backend quantizes at the wire boundary: node `.toFixed(4, Decimal.ROUND_HALF_EVEN)`, .NET `Math.Round(x, 4, MidpointRounding.ToEven).ToString("F4")`, Java `setScale(4, RoundingMode.HALF_EVEN)`, Python `quantize(1e-4, ROUND_HALF_EVEN)`, Elixir `Decimal.round(x, 4, :half_even)` (`__money_round/1`).',
+      'a money-typed field serializes at a FIXED scale of 4 on every backend — the canonical NUMERIC(19,4) storage scale (`MONEY_WIRE_SCALE`, src/generator/money-scale.ts). `12.5`, `12.50` and `12` all read back as `"12.5000"`, stored or derived. The quantize is HALF-EVEN (banker rounding) on the exact value: `0.12345` reads back as `"0.1234"`, `0.12355` as `"0.1236"`. Each backend quantizes at the wire boundary: node `.toFixed(4, Decimal.ROUND_HALF_EVEN)`, .NET `Math.Round(x, 4, MidpointRounding.ToEven).ToString("F4")`, Java `setScale(4, RoundingMode.HALF_EVEN)`, Python `quantize(1e-4, ROUND_HALF_EVEN)`, Elixir `Decimal.round(x, 4, :half_even)` (`round_money/1`).',
     // Owner decision (2026-07-27, refined 07-28): fixed scale 4, NOT "preserve
     // the submitted scale" — node's decimal.js normalizes at parse time and so
     // cannot echo a submitted scale at all, making a fixed scale the only
@@ -403,7 +403,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     id: "RS-14",
     title: "`rowVersion` increments on every persisted mutation, document shapes included",
     trigger:
-      "a `versioned` aggregate with `shape: document` (jsonb-stored): create, invoke an operation, read back",
+      "an `optimisticallyConcurrent` aggregate with `shape: document` (jsonb-stored): create, invoke an operation, read back",
     observable:
       "the optimistic-concurrency `version` reads back 1 + one per persisted mutation, for EVERY `shape:`. every backend now does. Historically the other three each dropped the bump on a DIFFERENT shape, which is why no single fixture caught it — document `Cart` / embedded `Wishlist` / plain `Order` (2 / 2 / 3 canonical) read back 1 / 2 / 3 on dotnet+java and 2 / 1 / 1 on elixir. dotnet/java: the ORM concurrency token is bound to a mapped column and a document aggregate's `version` lives inside the jsonb blob — the `dapper` persistence adapter (raw Npgsql, same .NET emitters, hand-rolled document SQL) increments correctly, which localizes the gap to the EF/JPA mapping rather than the .NET/Java wire emitters. elixir: the mirror image — the document path bumps, but an operation on an embedded/plain aggregate persists without touching `version` at all.",
     // RS-11 covered version at CREATE only; this is the INCREMENT path, and it
@@ -620,7 +620,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     id: "RS-20",
     title: "`rowVersion` counts persisted mutations, not entity-graph dirtiness",
     trigger:
-      "a `versioned` aggregate whose mutation touches only a CHILD (a single `contains`), whose create also writes a value-object collection, or whose command re-assigns a value the row already holds",
+      "an `optimisticallyConcurrent` aggregate whose mutation touches only a CHILD (a single `contains`), whose create also writes a value-object collection, or whose command re-assigns a value the row already holds",
     observable:
       "`version` is 1 at create and +1 per persisted mutation, independent of WHICH part of the aggregate graph changed (RS-11 + RS-14) and of whether any column value actually differs. Java diverged in BOTH directions: a `ship` op mutating a single containment read back 1 where the canonical value is 2 (the bump is missed), a create carrying a value-object collection read back 2 where the canonical value is 1 (an extra bump), and an idempotent command read back 2 where the canonical value is 3.",
     // Root cause was one mechanism, not three bugs: java mapped `version` to JPA
@@ -791,12 +791,12 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // vanilla emitter chose a string.  Jason's `Decimal` encoder emits a JSON
     // string, so every `%Decimal{}` that reached the serializer un-transformed
     // shipped quoted.  That is exactly right for money (RS-12 wants the string,
-    // and `__money_round/1` leaves it a Decimal) and exactly wrong for a plain
+    // and `round_money/1` leaves it a Decimal) and exactly wrong for a plain
     // decimal — the same accident produced the correct answer for one type and
     // the wrong one for the other, which is why reading the emitter would never
     // have found it.
     //
-    // Fixed with a `__decimal_num/1` helper (`Decimal.to_float/1`) applied to
+    // Fixed with a `decimal_to_number/1` helper (`Decimal.to_float/1`) applied to
     // plain-decimal wire entries — property, DERIVED, and `decimal[]` element
     // alike.  `to_float` reproduces the ORACLE exactly rather than merely
     // narrowing the gap: node's value is a float64 to begin with.
@@ -804,7 +804,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     provenance: [
       'found 2026-08-01 by the M-T9.11 golden gate on the elixir leg: value-collections #1 GET /api/invoices/{id} at $.lineItems[*].amount — golden 9.99 / 5 vs "9.99" / "5"',
       'root-caused by running Jason.encode!(%{a: Decimal.new("9.99")}) against the real library rather than reading the emitter',
-      "fixed (elixir): src/generator/elixir/vanilla/wire-serialize.ts __decimal_num/1",
+      "fixed (elixir): src/generator/elixir/vanilla/wire-serialize.ts decimal_to_number/1",
       "#2563 / #2575 (dotnet): a response `decimal` is a `double`, not a `System.Decimal` — the rule is not just 'a number', it is the SAME number, and .NET's ~15-significant-digit type could not reproduce the oracle's double",
       "amended 2026-08-24 by the numeric-types audit F9 (#2644) / M-T6.46: java conformed only PARTIALLY — the wire was a JSON number, but the VALUE carried up to 34 significant digits (domain `BigDecimal`, `MathContext.DECIMAL128` division) against everyone else's ≤17.  Only the projection `avg` arm was double-parity, and only by the provider's accident of typing an average as a `Double`",
       "fixed (java): src/generator/java/emit/wire.ts response-direction `double` + `.doubleValue()`, plus the JPQL aggregate / GROUP-BY-key coercions, the SSE realtime frame and the explicit-handler scalar return",
@@ -977,7 +977,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // so only a route-scoped assertion can pin it.
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     provenance: [
-      'found 2026-08-04 by the api-caller-census drain: adding `api.orders.destroy(id)` + `expect(api.orders.getById(id)).toThrow(404)` to corpus/core-domain made the python leg diverge from the node golden at $.detail — golden "not_found" vs python "Order <uuid> not found"',
+      'found 2026-08-04 by the api-caller-census drain: adding a destroy followed by a by-id read that expects 404 to corpus/core-domain made the python leg diverge from the node golden at $.detail — golden "not_found" vs python "Order <uuid> not found"',
       "fixed (node): the getById and history routes raise `new AggregateNotFoundError(`<Agg> ${id} not found`)` — the message `repo.getById` would have thrown — src/platform/hono/shared/routes-builder.ts",
       "fixed (dotnet): the getById action throws AggregateNotFoundException instead of returning `NotFound()`, so it routes through DomainExceptionFilter like every other .NET 404 (which also puts it back inside RS-22) — src/generator/dotnet/emit/api.ts",
       'THIRD offender found 2026-08-04 by the behavioural-java leg on PR #2429 (NOT by the emitter survey, which had cleared java by reading the repository): core-domain #9 GET /api/orders/{id} — golden {…RFC-9457…} vs java "" (404, empty body)',
@@ -1575,7 +1575,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // custom format (truncating) with `.000Z` dropped + ingress tick truncation;
     // java `javaInstantWire` (`truncatedTo(MILLIS)`) + `WireFormatException.instant`
     // truncation; python `iso()` (`timespec="milliseconds"`) + `pyWireToDomain`
-    // truncation; elixir the `Loom.Datetime` Ecto type (µs `timestamptz`, values
+    // truncation; elixir the `<App>.Datetime` Ecto type (µs `timestamptz`, values
     // normalised to `{ms * 1000, 3}` / `{0, 0}`, which `to_iso8601` prints as the
     // canonical form).
     //
@@ -1644,7 +1644,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       'An optimistic-concurrency 409 carries the sentence `"<Aggregate> <id> was modified by another request"`',
     trigger:
-      "`concurrency-conflict.ddd`: a `versioned` aggregate's `update` sent with a stale `If-Match` (the version the row had before an accepted update)",
+      "`concurrency-conflict.ddd`: an `optimisticallyConcurrent` aggregate's `update` sent with a stale `If-Match` (the version the row had before an accepted update)",
     observable:
       'the write is refused with 409, `title` "Conflict", and the RFC 9457 `detail` is the sentence `"<Aggregate> <id> was modified by another request"` — the aggregate\'s PascalCase name, the conflicting row\'s id, no trailing punctuation — on every backend; the row keeps the accepted write.',
     // THE RULING (M-T6.91): node's sentence is canonical (the C3F rule), the
@@ -1677,7 +1677,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     targets: ["elixir"],
     provenance: [
       "M-T6.91 (#3858), found by #3224's `transactional-workflow-event-rollback` golden",
-      "the witness is test/fixtures/corpus/concurrency-conflict.ddd, whose golden is test/behavioral/wire-golden/concurrency-conflict.json — a stale `If-Match` driven through the e2e call's `{ ifMatch: v }` third argument (loom.e2e-call-options)",
+      "the witness is test/fixtures/corpus/concurrency-conflict.ddd, whose golden is test/behavioral/wire-golden/concurrency-conflict.json — a stale `If-Match` driven through the e2e call's `ifMatch` argument",
     ],
     observedBy: ["wire", "emitted-text"],
     gates: [
@@ -1698,7 +1698,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // `max(version)` at append time, so two loads of one stream both appended
     // and a `precondition` decided on a stale fold was kept; the key only caught
     // two appends racing between their read and their insert.  The stream is
-    // the event-sourced aggregate's concurrency control (why `versioned` is not
+    // the event-sourced aggregate's concurrency control (why `optimisticallyConcurrent` is not
     // spliced onto it), so it is checked against what the handle saw.  Document
     // shape: java had no write-time guard (M-T6.95) and EF compared against the
     // re-read, already-advanced tracked row.
@@ -1834,7 +1834,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
   {
     id: "RS-46",
     title:
-      "Every named operation of a `versioned` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409",
+      "Every named operation of an `optimisticallyConcurrent` aggregate reads `If-Match`, and two writers carrying one tag yield exactly one 409",
     trigger:
       "`concurrency-two-writers.ddd`: a stale `If-Match` on a void operation, a value-returning operation and a `shape: document` aggregate's operation; then the wire tier's two-writer probe replays the first checked write as pairs of simultaneous requests carrying the same tag",
     observable:

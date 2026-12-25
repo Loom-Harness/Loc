@@ -28,9 +28,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -54,9 +53,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -65,21 +63,18 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "deny",
-                "target": "Payment",
-                "crossTenant": false
+                "target": "Payment"
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "deny",
                 "verb": "write",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               }
             ],
             "params": []
@@ -119,34 +114,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "EventDecl",
-            "name": "Tick",
-            "fields": [
-              {
-                "$type": "Property",
-                "name": "at",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "crossTenant": false,
-            "published": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -155,34 +124,17 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "verb": "write",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               }
             ],
             "params": []
-          }
-        ]
-      },
-      {
-        "$type": "System",
-        "name": "S",
-        "members": [
-          {
-            "$type": "TimerSource",
-            "name": "Nightly",
-            "event": {
-              "$ref": "Tick"
-            },
-            "cron": "0 0 * * *",
-            "overlap": true
           }
         ]
       }
@@ -219,9 +171,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -230,16 +181,14 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               },
               {
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "verb": "write",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               }
             ],
             "params": []
@@ -296,9 +245,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -427,7 +375,6 @@
               "bypass": [],
               "bypassAll": false
             },
-            "legacyColon": false,
             "loads": [],
             "params": [],
             "sort": []
@@ -511,7 +458,6 @@
                 "direction": "desc"
               }
             ],
-            "legacyColon": false,
             "loads": []
           }
         ]
@@ -549,9 +495,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PolicyDecl",
@@ -560,8 +505,7 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               }
             ],
             "params": []
@@ -574,8 +518,7 @@
                 "$type": "PolicyReadRule",
                 "effect": "allow",
                 "level": "local",
-                "target": "Claim",
-                "crossTenant": false
+                "target": "Claim"
               }
             ],
             "params": []
@@ -742,16 +685,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PayloadDecl",
@@ -776,7 +711,6 @@
                 "unchecked": false
               }
             ],
-            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -802,10 +736,10 @@
                 }
               }
             ],
-            "audited": false,
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -832,8 +766,7 @@
                     }
                   }
                 ]
-              },
-              "legacyWith": false
+              }
             }
           ]
         },
@@ -962,16 +895,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },
@@ -1073,6 +998,20 @@
               {
                 "$type": "BoundedContext",
                 "name": "C",
+                "header": {
+                  "$type": "DeclHeader",
+                  "items": [
+                    {
+                      "$type": "HeaderItem",
+                      "word": "has",
+                      "call": {
+                        "$type": "MacroCall",
+                        "name": "handlers",
+                        "args": []
+                      }
+                    }
+                  ]
+                },
                 "members": [
                   {
                     "$type": "Aggregate",
@@ -1087,8 +1026,7 @@
                             "$type": "MacroCall",
                             "name": "tenantRegistry",
                             "args": []
-                          },
-                          "legacyWith": false
+                          }
                         },
                         {
                           "$type": "HeaderItem",
@@ -1097,8 +1035,7 @@
                             "$type": "MacroCall",
                             "name": "crud",
                             "args": []
-                          },
-                          "legacyWith": false
+                          }
                         }
                       ]
                     },
@@ -1140,9 +1077,8 @@
                         }
                       }
                     ],
-                    "audited": false,
-                    "crossTenant": false,
-                    "isAbstract": false
+                    "isAbstract": false,
+                    "limits": []
                   },
                   {
                     "$type": "Aggregate",
@@ -1157,8 +1093,7 @@
                             "$type": "MacroCall",
                             "name": "tenantOwned",
                             "args": []
-                          },
-                          "legacyWith": false
+                          }
                         },
                         {
                           "$type": "HeaderItem",
@@ -1167,8 +1102,7 @@
                             "$type": "MacroCall",
                             "name": "crud",
                             "args": []
-                          },
-                          "legacyWith": false
+                          }
                         }
                       ]
                     },
@@ -1191,23 +1125,8 @@
                         "unchecked": false
                       }
                     ],
-                    "audited": false,
-                    "crossTenant": false,
-                    "isAbstract": false
-                  },
-                  {
-                    "$type": "Repository",
-                    "name": "Orgs",
-                    "aggregate": {
-                      "$ref": "Org"
-                    }
-                  },
-                  {
-                    "$type": "Repository",
-                    "name": "Docs",
-                    "aggregate": {
-                      "$ref": "Doc"
-                    }
+                    "isAbstract": false,
+                    "limits": []
                   }
                 ]
               }
@@ -1241,110 +1160,6 @@
             "hosts": [],
             "origins": [],
             "serves": []
-          }
-        ]
-      }
-    ],
-    "imports": [],
-    "versions": []
-  },
-  "link": {
-    "$type": "Model",
-    "members": [
-      {
-        "$type": "BoundedContext",
-        "name": "C",
-        "members": [
-          {
-            "$type": "Aggregate",
-            "name": "Order",
-            "members": [
-              {
-                "$type": "Property",
-                "name": "code",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
-          }
-        ]
-      },
-      {
-        "$type": "Ui",
-        "name": "U",
-        "members": [
-          {
-            "$type": "Page",
-            "name": "Detail",
-            "props": [
-              {
-                "$type": "RouteProp",
-                "value": "/detail"
-              },
-              {
-                "$type": "BodyProp",
-                "expr": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "hi"
-                      }
-                    }
-                  ]
-                }
-              }
-            ],
-            "params": []
-          },
-          {
-            "$type": "MenuBlock",
-            "legacySpelling": true,
-            "sections": [
-              {
-                "$type": "MenuSection",
-                "label": "Main",
-                "links": [
-                  {
-                    "$type": "MenuLink",
-                    "page": {
-                      "$ref": "Detail"
-                    },
-                    "props": []
-                  },
-                  {
-                    "$type": "MenuLink",
-                    "externalLabel": "Docs",
-                    "externalUrl": "https://example.com",
-                    "props": []
-                  }
-                ]
-              }
-            ]
           }
         ]
       }
@@ -1553,22 +1368,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -1640,7 +1447,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -1932,22 +1738,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -2019,7 +1817,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -2311,22 +2108,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -2398,7 +2187,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -2690,22 +2478,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -2777,7 +2557,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -3069,22 +2848,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -3156,7 +2927,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -3448,22 +3218,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -3535,7 +3297,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -3827,22 +3588,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -3914,7 +3667,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -4206,22 +3958,14 @@
                     ]
                   }
                 ],
-                "audited": false,
                 "extern": false,
+                "limits": [],
                 "params": [],
                 "private": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "Criterion",
@@ -4293,7 +4037,6 @@
                 "unchecked": false
               }
             ],
-            "crossTenant": false,
             "published": false
           },
           {
@@ -4390,6 +4133,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -4413,16 +4170,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PayloadDecl",
@@ -4447,7 +4196,6 @@
                 "unchecked": false
               }
             ],
-            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -4473,10 +4221,10 @@
                 }
               }
             ],
-            "audited": false,
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -4503,8 +4251,7 @@
                     }
                   }
                 ]
-              },
-              "legacyWith": false
+              }
             }
           ]
         },
@@ -4541,351 +4288,9 @@
             ]
           },
           {
-            "$type": "Layout",
-            "legacySpelling": true,
-            "name": "Frame",
-            "slots": [
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "header",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "h"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$type": "LayoutMainSlot"
-              },
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "footer",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "f"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
-              {
-                "$type": "Page",
-                "name": "Home",
-                "props": [
-                  {
-                    "$type": "RouteProp",
-                    "value": "/"
-                  },
-                  {
-                    "$type": "BodyProp",
-                    "expr": {
-                      "$type": "BuilderCall",
-                      "type": "Text",
-                      "entries": [
-                        {
-                          "$type": "BuilderEntry",
-                          "value": {
-                            "$type": "StringLit",
-                            "value": "hi"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ],
-                "params": []
-              }
-            ]
-          },
-          {
-            "$type": "Deployable",
-            "name": "api",
-            "platform": "node",
-            "contextRefs": [
-              {
-                "$ref": "C"
-              }
-            ],
-            "port": 3000,
-            "servesNone": true,
-            "adapters": [],
-            "apps": [],
-            "channelRefs": [],
-            "dataSourceRefs": [],
-            "gathers": [],
-            "hosts": [],
-            "origins": [],
-            "serves": []
-          },
-          {
-            "$type": "Deployable",
-            "name": "web",
-            "platform": "web",
-            "targets": {
-              "$ref": "api"
-            },
-            "uiSugar": {
-              "$type": "UiSugarBinding",
-              "ref": {
-                "$ref": "Web"
-              }
-            },
-            "port": 3001,
-            "adapters": [],
-            "apps": [],
-            "channelRefs": [],
-            "contextRefs": [],
-            "dataSourceRefs": [],
-            "gathers": [],
-            "hosts": [],
-            "origins": [],
-            "serves": [],
-            "servesNone": false
-          }
-        ]
-      }
-    ],
-    "imports": [],
-    "versions": []
-  },
-  "layout": {
-    "$type": "Model",
-    "members": [
-      {
-        "$type": "BoundedContext",
-        "name": "C",
-        "members": [
-          {
-            "$type": "Aggregate",
-            "name": "Order",
-            "members": [
-              {
-                "$type": "Property",
-                "name": "code",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
-          },
-          {
-            "$type": "PayloadDecl",
-            "kind": "command",
-            "name": "PlaceCmd",
-            "fields": [
-              {
-                "$type": "Property",
-                "name": "code",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "legacyBar": false,
-            "published": false,
-            "variants": []
-          },
-          {
-            "$type": "CommandHandler",
-            "name": "place",
-            "params": [
-              {
-                "$type": "Parameter",
-                "name": "cmd",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "NamedType",
-                    "target": {
-                      "$ref": "PlaceCmd"
-                    }
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                }
-              }
-            ],
-            "audited": false,
-            "body": [],
-            "extern": false,
-            "gates": [],
-            "private": false
-          }
-        ]
-      },
-      {
-        "$type": "Api",
-        "name": "OrdApi",
-        "header": {
-          "$type": "DeclHeader",
-          "items": [
-            {
-              "$type": "HeaderItem",
-              "word": "has",
-              "call": {
-                "$type": "MacroCall",
-                "name": "routes",
-                "args": [
-                  {
-                    "$type": "MacroArg",
-                    "name": "of",
-                    "value": {
-                      "$type": "MacroArgRef",
-                      "ref": "C"
-                    }
-                  }
-                ]
-              },
-              "legacyWith": false
-            }
-          ]
-        },
-        "routes": [
-          {
-            "$type": "Route",
-            "method": "POST",
-            "path": "/place",
-            "target": {
-              "$type": "HandlerRef",
-              "context": {
-                "$ref": "C"
-              },
-              "handler": "place"
-            },
-            "binds": [],
-            "replies": []
-          }
-        ],
-        "statuses": []
-      },
-      {
-        "$type": "System",
-        "name": "S",
-        "members": [
-          {
-            "$type": "ThemeBlock",
-            "props": [
-              {
-                "$type": "ThemeProp",
-                "name": "primary",
-                "value": "#3b82f6"
-              }
-            ]
-          },
-          {
-            "$type": "Layout",
-            "legacySpelling": true,
-            "name": "Frame",
-            "slots": [
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "header",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "h"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$type": "LayoutMainSlot"
-              },
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "footer",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "f"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "$type": "Ui",
-            "name": "Web",
-            "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -4972,6 +4377,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -4995,16 +4414,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PayloadDecl",
@@ -5029,7 +4440,6 @@
                 "unchecked": false
               }
             ],
-            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -5055,10 +4465,10 @@
                 }
               }
             ],
-            "audited": false,
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5085,8 +4495,7 @@
                     }
                   }
                 ]
-              },
-              "legacyWith": false
+              }
             }
           ]
         },
@@ -5123,60 +4532,9 @@
             ]
           },
           {
-            "$type": "Layout",
-            "legacySpelling": true,
-            "name": "Frame",
-            "slots": [
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "header",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "h"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$type": "LayoutMainSlot"
-              },
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "footer",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "f"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -5263,6 +4621,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -5286,16 +4658,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PayloadDecl",
@@ -5320,7 +4684,6 @@
                 "unchecked": false
               }
             ],
-            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -5346,10 +4709,10 @@
                 }
               }
             ],
-            "audited": false,
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5376,8 +4739,7 @@
                     }
                   }
                 ]
-              },
-              "legacyWith": false
+              }
             }
           ]
         },
@@ -5414,60 +4776,9 @@
             ]
           },
           {
-            "$type": "Layout",
-            "legacySpelling": true,
-            "name": "Frame",
-            "slots": [
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "header",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "h"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$type": "LayoutMainSlot"
-              },
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "footer",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "f"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -5554,6 +4865,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -5577,16 +4902,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           },
           {
             "$type": "PayloadDecl",
@@ -5611,7 +4928,6 @@
                 "unchecked": false
               }
             ],
-            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -5637,10 +4953,10 @@
                 }
               }
             ],
-            "audited": false,
             "body": [],
             "extern": false,
             "gates": [],
+            "limits": [],
             "private": false
           }
         ]
@@ -5667,8 +4983,7 @@
                     }
                   }
                 ]
-              },
-              "legacyWith": false
+              }
             }
           ]
         },
@@ -5705,60 +5020,9 @@
             ]
           },
           {
-            "$type": "Layout",
-            "legacySpelling": true,
-            "name": "Frame",
-            "slots": [
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "header",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "h"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "$type": "LayoutMainSlot"
-              },
-              {
-                "$type": "LayoutNamedSlot",
-                "name": "footer",
-                "body": {
-                  "$type": "BuilderCall",
-                  "type": "Text",
-                  "entries": [
-                    {
-                      "$type": "BuilderEntry",
-                      "value": {
-                        "$type": "StringLit",
-                        "value": "f"
-                      }
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -5892,8 +5156,7 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -5920,16 +5183,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },
@@ -6011,8 +5266,7 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6039,16 +5293,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },
@@ -6130,8 +5376,7 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6158,16 +5403,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },
@@ -6249,8 +5486,7 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6277,16 +5513,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },
@@ -6368,8 +5596,7 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6396,135 +5623,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
-          }
-        ]
-      },
-      {
-        "$type": "System",
-        "name": "S",
-        "members": [
-          {
-            "$type": "Deployable",
-            "name": "site",
-            "platform": "web",
-            "port": 3002,
-            "adapters": [],
-            "apps": [],
-            "channelRefs": [],
-            "contextRefs": [],
-            "dataSourceRefs": [],
-            "gathers": [],
-            "hosts": [],
-            "origins": [],
-            "serves": [],
-            "servesNone": false
-          }
-        ]
-      }
-    ],
-    "versions": []
-  },
-  "repository": {
-    "$type": "Model",
-    "imports": [
-      {
-        "$type": "ImportStmt",
-        "path": "./other.ddd"
-      }
-    ],
-    "members": [
-      {
-        "$type": "BoundedContext",
-        "name": "C",
-        "members": [
-          {
-            "$type": "EnumDecl",
-            "name": "Kind",
-            "values": [
-              {
-                "$type": "EnumValue",
-                "name": "a"
-              },
-              {
-                "$type": "EnumValue",
-                "name": "b"
-              }
-            ],
-            "published": false
-          },
-          {
-            "$type": "Aggregate",
-            "isAbstract": true,
-            "name": "Base",
-            "members": [
-              {
-                "$type": "Property",
-                "name": "kind",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "NamedType",
-                    "target": {
-                      "$ref": "Kind"
-                    }
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "audited": false,
-            "crossTenant": false
-          },
-          {
-            "$type": "Aggregate",
-            "name": "Order",
-            "superType": {
-              "$ref": "Base"
-            },
-            "members": [
-              {
-                "$type": "Property",
-                "name": "code",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },
@@ -6606,8 +5706,7 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false
+            "limits": []
           },
           {
             "$type": "Aggregate",
@@ -6634,16 +5733,8 @@
                 "unchecked": false
               }
             ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orders",
-            "aggregate": {
-              "$ref": "Order"
-            }
+            "isAbstract": false,
+            "limits": []
           }
         ]
       },

@@ -22,11 +22,15 @@ system ServicePrincipal {
   subdomain Shop {
     tenancy using Org
     permissions { ordersRead  ordersArchive }
-    context Sales has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Order is tenantOwned has crud {
+
+      policy { write Org requires currentUser.role == janitor }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Order is optimisticallyConcurrent has crud {
         title: string
         archived: bool immutable = false
 
@@ -57,8 +61,6 @@ system ServicePrincipal {
         }
         return 1
       }
-
-      policy { write Org requires currentUser.role == janitor }
     }
   }
   api ShopApi has routes(of: Shop) {
@@ -67,11 +69,12 @@ system ServicePrincipal {
     route POST "/orders/sweep-as-cause" send Sales.SweepCause
   }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Sales, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Sales]
-    dataSources: [state]
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, state]
     serves: ShopApi
     port: 4000
     auth: required
@@ -80,13 +83,13 @@ system ServicePrincipal {
 
   test e2e "a block run as the service principal holds its role's grants in the caller's tenant" against d {
     as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.orders.archive(o)).toThrow(403)
-    expect(api.sales.sweepAsCaller({ order: o.id })).toThrow(403)
-    expect(api.sales.sweepAsCause({ order: o.id })).toThrow(403)
-    expect(api.orders.getById(o).archived).toBe(false)
-    expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.archiveOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.sweepAsCaller(order: o.id)).toThrow(403)
+    expect(ShopApi.sweepAsCause(order: o.id)).toThrow(403)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(false)
+    expect(ShopApi.sweepAsJanitor(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
 }
 

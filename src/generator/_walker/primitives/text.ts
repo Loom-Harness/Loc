@@ -3,7 +3,7 @@
 // renders through the active design pack; KeyValueRow recurses into a
 // value child via the shared `walk`.
 
-import { moneyDisplayValue } from "../../../ir/plan/money-ops.js";
+import { moneyDisplayOptional, moneyDisplayValue } from "../../../ir/plan/money-ops.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { isMoneyLocaleFormatCall } from "../../../ir/util/money-locale-format.js";
 import { rowShapeByKey } from "../../_frontend/optional-member.js";
@@ -125,7 +125,9 @@ export function emitMoney(
   // A built-in `Money` value shows its amount with its own currency code.
   const moneyValue = moneyDisplayValue(call);
   const moneyText = moneyValue ? emitExpr(moneyValue, ctx) : undefined;
-  const valueExpr = moneyText ? `${moneyText}.amount` : value ? emitExpr(value, ctx) : "0";
+  // An absent one reads as no amount, which the pack shows as its dash.
+  const dot = moneyValue && moneyDisplayOptional(moneyValue) ? "?." : ".";
+  const valueExpr = moneyText ? `${moneyText}${dot}amount` : value ? emitExpr(value, ctx) : "0";
   const currency = moneyText ? undefined : stringNamed(call, "currency");
   const decimals = numericNamed(call, "decimals");
   const localeFormat = moneyLocaleFormat(call);
@@ -134,7 +136,7 @@ export function emitMoney(
   return renderPrimitive(ctx, "primitive-money", {
     valueExpr,
     hasCurrency: currency !== undefined || moneyText !== undefined,
-    currency: moneyText ? `${moneyText}.currency` : currencyLit,
+    currency: moneyText ? `${moneyText}${dot}currency` : currencyLit,
     currencyDynamic: moneyText !== undefined,
     hasDecimals: decimals !== undefined,
     decimals: decimalsLit,
@@ -145,7 +147,7 @@ export function emitMoney(
     // The positional tail the call-style packs append to `formatMoney(value…)`:
     // `(currency?, decimals?, localized?)`, trimmed of trailing gaps.
     moneyTail: positionalTail([
-      moneyText ? `${moneyText}.currency` : currency !== undefined ? currencyLit : undefined,
+      moneyText ? `${moneyText}${dot}currency` : currency !== undefined ? currencyLit : undefined,
       decimals !== undefined ? decimalsLit : undefined,
       localeFormat ? "true" : undefined,
     ]),

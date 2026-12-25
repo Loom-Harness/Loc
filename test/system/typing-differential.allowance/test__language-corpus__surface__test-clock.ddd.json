@@ -1,6 +1,3 @@
 {
-  "test/language-corpus/surface/test-clock.ddd :: unknown{unresolved-name}": {
-    "n": 2,
-    "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
-  }
+  "test/language-corpus/surface/test-clock.ddd :: unknown{unresolved-name}": {"n": 2, "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"}
 }

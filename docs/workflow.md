@@ -11,7 +11,7 @@ context Sales has handlers {
 
   enum OrderStatus { Draft, Confirmed, Shipped }
 
-  aggregate Customer {
+  aggregate Customer is optimisticallyConcurrent {
     name: string
     creditLimit: decimal
     derived display: string = name
@@ -29,7 +29,7 @@ context Sales has handlers {
     }
   }
 
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime
@@ -44,7 +44,7 @@ context Sales has handlers {
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
       let customer = Customer.get(customerId)
-      let order: Order id = send CreateOrderCommand {
+      let order: Order id = send CreateOrder {
         customerId: customerId, status: Draft, placedAt: placedAt
       }
       emit OrderPlaced { order: order, at: placedAt }
@@ -55,8 +55,8 @@ context Sales has handlers {
   workflow transferCredit transactional {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
-      send DeductCreditCustomerCommand { id: src, amount: amount }
-      send AddCreditCustomerCommand { id: dst, amount: amount }
+      send DeductCreditCustomer { id: src, amount: amount }
+      send AddCreditCustomer { id: dst, amount: amount }
     }
   }
 }
@@ -85,14 +85,14 @@ for the operation, or one of your own:
 
 ```ddd
 workflow Finish {
-  create(id: Order id) { send CloseOrderCommand { id: id } }
+  create(id: Order id) { send CloseOrder { id: id } }
 }
 ```
 
 ```ts
 // node — host/workflows.ts
 await db.transaction(async (tx) => {
-  await dispatchCloseOrderCommand(tx, __deferred, { id: id });
+  await dispatchCloseOrder(tx, deferredEvents, { id: id });
 });
 ```
 
@@ -147,7 +147,7 @@ retrieval Due(asOf: datetime) of Ticket { where DueOpen(asOf) }
 
 // in the workflow / timer body
 let due = Ticket.all(Due(now()))
-for t in due { send FlagBreachedTicketCommand { id: t.id } }
+for t in due { send FlagBreachedTicket { id: t.id } }
 ```
 
 A criterion that selects only `dueAt < asOf` would also pick up tickets
@@ -168,7 +168,7 @@ workflow scheduleWorkOrder transactional {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
     let tech = Technician.get(assignTo)   // ERROR — `Technician` is Directory's
     let wo   = WorkOrder.get(workOrderId) // fine — Dispatch's own
-    send AssignWorkOrderCommand { id: wo.id }
+    send AssignWorkOrder { id: wo.id }
   }
 }
 ```
@@ -191,7 +191,7 @@ criterion ForTech(t: Technician id) of TechReplica = tech == t
 workflow replicateTechs {
   tech: Technician id                       // the correlation field
   create(e: TechnicianRegistered) by e.tech {
-    send CreateTechReplicaCommand { tech: e.tech, skills: e.skills }
+    send CreateTechReplica { tech: e.tech, skills: e.skills }
   }
 }
 workflow assign {
@@ -218,7 +218,7 @@ or branch on a nullable, so the lookup and the branch are one construct —
 workflow ReserveSeat {
   create(c: ReserveSeat) {
     if let seat = Seat.find(AvailableSeat) {
-      send ReserveSeatCommand { id: seat.id, holder: c.holder }   // `seat` is non-null here
+      send ReserveSeat { id: seat.id, holder: c.holder }   // `seat` is non-null here
     } else {
       emit NoSeatAvailable { event: c.event }
     }
@@ -258,7 +258,7 @@ commandHandler EscalateOpen(customer: string) {
 
 ```ts
 // node (Hono)
-const t = (await tickets.runFindAllByOpenFor(customer, { limit: 1 }))[0] ?? null;
+const t = (await tickets.findOpenFor(customer, { limit: 1 }))[0] ?? null;
 if (t !== null) {
   t.escalate();
   await tickets.save(t);
@@ -271,8 +271,8 @@ if (t !== null) {
 # elixir (Phoenix) — the branch evaluates to the tagged miss; the hit runs
 # `escalate` on the struct and saves it once at the branch's end
 if t != nil do
-  with {:ok, t} <- Context.__apply_escalate_ticket(t, %{}),
-       {:ok, _} <- Context.__save_ticket(t) do
+  with {:ok, t} <- Support.apply_escalate_ticket(t, %{}),
+       {:ok, _} <- Support.save_ticket(t) do
     {:ok, t}
   else
     err -> err
@@ -339,7 +339,7 @@ workflow FulfillOrder {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
 
   create(orderId: Order id, priority: int) {
-    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(priority) }   // ← call
+    send ScheduleShipmentOrder { id: orderId, days: slaDays(priority) }   // ← call
   }
 }
 ```
@@ -354,17 +354,17 @@ per-backend-cased name.  The Hono/TS backend:
 // generated api/http/workflows.ts
 function fulfillOrderSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // … inside the create handler:
-await dispatchScheduleShipmentOrderCommand(tx, __deferred, { id: orderId, days: fulfillOrderSlaDays(priority) });
+await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
 ```
 
 and the Python/FastAPI backend:
 
 ```py
-# generated api/app/host/workflows_routes.py
+# generated api/app/host/workflow_routes.py
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:
-await dispatch_schedule_shipment_order_command(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfill_order_sla_days(priority)))
+await handle_schedule_shipment_order(session, ScheduleShipmentOrder(id=order_id, days=fulfill_order_sla_days(priority)))
 ```
 
 Both body forms an aggregate `function` supports are allowed, identically — the
@@ -401,15 +401,15 @@ published OpenAPI response carries its schema.
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    let account: Account id = send CreateAccount { owner: owner, number: number, balance: 0 }
     return account
   }
 }
 
 workflow transfer transactional {
   create(fromAccount: Account id, toAccount: Account id, amount: int): int {
-    send WithdrawAccountCommand { id: fromAccount, amount: amount }
-    send DepositAccountCommand { id: toAccount, amount: amount }
+    send WithdrawAccount { id: fromAccount, amount: amount }
+    send DepositAccount { id: toAccount, amount: amount }
     let source = Account.get(fromAccount)
     return source.balance          // read inside the tx, answered after commit
   }
@@ -425,17 +425,17 @@ Generated (node, `host/workflows.ts`):
 
 ```ts
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }, … },
-async (httpCtx) => {
+async (c) => {
   …
   let workflowResult!: number;
   await db.transaction(async (tx) => {
-    const accounts = new AccountRepository(tx, __deferred);
-    await dispatchWithdrawAccountCommand(tx, __deferred, { id: fromAccount, amount: amount });
-    await dispatchDepositAccountCommand(tx, __deferred, { id: toAccount, amount: amount });
+    const accounts = new AccountRepository(tx, deferredEvents);
+    await dispatchWithdrawAccount(tx, deferredEvents, { id: fromAccount, amount: amount });
+    await dispatchDepositAccount(tx, deferredEvents, { id: toAccount, amount: amount });
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
-  return httpCtx.json(workflowResult, 200);
+  return c.json(workflowResult, 200);
 }
 ```
 
@@ -458,8 +458,8 @@ Rules (all compile-time errors):
 | `return this` needs a correlated workflow (an id-shaped state field) | `loom.workflow-return-this-uncorrelated` |
 | The returned value is assignable to `T` | `loom.workflow-return-type-mismatch` |
 | `: T` needs a terminal `return`; a `return` needs `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
-| `return` is the last top-level statement — or, for `T or E`, the last statement of every arm of a terminal `match`, reading no arm-local `let` | `loom.workflow-return-not-last` |
-| Only the create the `POST` serves — not `create(e: E) by …`, not a named create beside the unnamed one | `loom.workflow-return-no-caller` |
+| `return` is the last top-level statement — or the last statement of every branch of a final `if let … else` or `match` | `loom.workflow-return-not-last` |
+| Only a command-triggered create, not `create(e: E) by …` | `loom.workflow-return-no-caller` |
 | Not on an `persistedAs: eventLog` workflow (its create may only `emit`) | `loom.workflow-return-event-sourced` |
 
 ### `return this` — the instance state
@@ -467,6 +467,9 @@ Rules (all compile-time errors):
 A correlated workflow's create may answer the workflow itself: the 200 body
 is the instance state in the `<Wf>InstanceResponse` shape
 `GET /api/workflows/<wf>/instances/{id}` serves, read after the body's saves.
+Where the context declares its own `response <Wf>Instance` record, that shape is
+the state the record names
+([record forms](language-reference/09-payloads-and-unions.md#record-forms--the-five-intents)).
 
 ```ddd
 workflow Hold {
@@ -483,7 +486,7 @@ workflow Hold {
 ```ts
 // node — the 200 is the saga row in the instance shape
 workflowResult = state;
-return httpCtx.json(workflowResult as z.infer<typeof HoldInstanceResponse>, 200);
+return holdInstanceWire({ ...workflowResult, holdOf: Ids.AccountId(workflowResult.holdOf) });
 ```
 
 ### Expected failures — `create(…): T or E`
@@ -499,7 +502,7 @@ or from the `return` / `fail` ending each arm of its terminal `match`; a
 ```ddd
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let r = send WithdrawAccountCommand { id: account, amt: amt }
+    let r = send WithdrawAccount { id: account, amt: amt }
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
@@ -510,13 +513,13 @@ workflow Pay transactional {
 
 ```ts
 // node — one transaction; the error leaves it by throwing the rollback marker
-if (workflowResult.type === "PaymentDeclined") throw __rollback;
+if (workflowResult.type === "PaymentDeclined") throw rollback;
 …
 if (workflowResult.type === "PaymentDeclined") {
-  return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
+  return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
 }
 for (const ev of workflowEvents) await events.dispatch(ev);
-return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return c.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
 ```
 
 `commandHandler` / `queryHandler` take the same `T or E` result.  Per-backend
@@ -658,17 +661,23 @@ effect key and the handler's result is stored under it in the target database,
 so a re-run of the block returns the stored result instead of running the
 command twice; the `loom.effect-in-transaction` hint marks the line.  The write
 stays committed when the block later fails for good, and a client retry
-without `Idempotency-Key` is a new request.  A `transactional` workflow refuses
+without `Idempotency-Key` is a new request.  The key belongs to the caller and
+the workflow: another caller's request, or another workflow that reacts to the
+same event, sends on its own.  A stored result is kept as long as what it
+answers: 24 hours for a request, `OUTBOX_RETENTION_DAYS` (default 7, never less
+than 24 hours) for an event.  A dead letter retried after that window sends
+again.  A `transactional` workflow refuses
 a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).
 
-The two forms differ in when the transaction opens:
+The forms differ in when the transaction opens:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
-| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes the state row and the outbox rows, and commits | committed rows |
+| plain `workflow W { … }` with state | one, held from loading the instance, at the connection's default level; every send joins it | what the sent handlers wrote |
+| plain `workflow W { … }` without state that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
+| plain `workflow W { … }` without state that sends none | none while the body runs; at its end one short transaction writes the outbox rows, and commits | committed rows |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
 Either way the operations' events are buffered while the transaction is open
@@ -690,13 +699,13 @@ workflow Settle {
 // node — host/workflows.ts
 if (n === 0) {
   workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
-  throw __rollback;
+  throw rollback;
 }
 await db.transaction(async (tx) => {
-  const after = (await dispatchCredit(tx, __deferred, { acct: target, n: n })) as unknown as number;
+  const after = (await dispatchCredit(tx, deferredEvents, { acct: target, n: n })) as unknown as number;
   if (after > 100) {
     workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
-    throw __rollback;
+    throw rollback;
   }
   workflowResult = { type: "int", value: after };
 });
@@ -704,7 +713,55 @@ await db.transaction(async (tx) => {
 
 <!-- gate: `test/fixtures/corpus/workflow-block-transaction.ddd` -->
 
-A plain body holds no transaction while it reads.  `transactional` holds it from
+A workflow with state loads its instance, computes from it and writes it back, so
+the blocks of one instance take turns: the second of two requests, or a request
+and a reaction, waits until the first has committed and then sees its result.
+The turn is taken on the instance's name (workflow, tenant and key), so it
+holds for a start, which has no row or event yet, and for an event-sourced
+workflow too.  Other instances are not affected.
+
+An outside call in such a block (a port, an `api` resource, a mailer) is made while
+its transaction is open, and costs what the call takes:
+
+- the block holds one pooled database connection until the call has answered.  On
+  node a pool has 10 connections, so ten such blocks waiting at once leave none, and
+  every other request that reads the database waits for one of them.  A port call
+  is cut off after 10 seconds;
+- the next block of the same instance waits the call out, on a connection of its
+  own, before it starts.
+
+Measured on node and Postgres with a call that takes 9.5 seconds: the second of two
+requests for one instance answers after 19.0 seconds; with ten instances in flight
+all ten connections are held, and a plain read waited 8.5 seconds for one.  Without
+the turn both requests answered after 9.5 seconds, and one of their two payments was
+lost: each had computed its new state from the row it read before the call.
+
+`loom.effect-in-transaction` marks the call; it is a hint, and the model is legal.
+Where the call can be slow, make it in a workflow without state, which holds no
+transaction while it runs, and let the workflow with state continue from the
+result.  A command handler is no way out: it is one transaction itself.
+
+```ddd
+event Charged { order: Order id, amount: int }
+workflow TakePayment {
+  create(orderId: Order id, amount: int) {
+    PaymentGateway.charge(token: "t", amount: amount)   // no transaction is open here
+    emit Charged { order: orderId, amount: amount }
+  }
+}
+workflow Pay {
+  orderId: Order id
+  paid: int
+  create(e: Charged) by e.order { paid := paid + e.amount }
+}
+```
+
+The request then answers before `Pay` has run, and a crash between the call and the
+`emit` loses the result.  A client that sent an `Idempotency-Key` and retries with
+it makes the call under the same effect key, so a provider that honours the key
+answers the first charge again.
+
+A plain body without state holds no transaction while it reads.  `transactional` holds it from
 the first read, for a body whose reads must hold until its writes commit
 (check-then-act across rows), and takes the isolation level that needs:
 `transactional(serializable)`.  Each `on(...)` handler is always its own
@@ -720,7 +777,7 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 
 ```ts
 // node — ledger/dispatch.ts
-const __response = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
+const result = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
 ```
 
 A sent handler runs in the block's open transaction, whose level is already
@@ -734,7 +791,7 @@ what a sent command did to it; the read runs in the same transaction:
 ```ddd
 workflow TouchThenCheck {
   create(o: Order id) {
-    send TouchOrderCommand { id: o }          // qty + 1
+    send TouchOrder { id: o }          // qty + 1
     let touched = Order.get(o)
     precondition touched.qty < 10                // the touched row; a refusal undoes the touch
   }
@@ -744,8 +801,8 @@ workflow TouchThenCheck {
 ```ts
 // node — host/workflows.ts
 await db.transaction(async (tx) => {
-  const orders = new OrderRepository(tx, __deferred);
-  await dispatchTouchOrderCommand(tx, __deferred, { id: o });
+  const orders = new OrderRepository(tx, deferredEvents);
+  await dispatchTouchOrder(tx, deferredEvents, { id: o });
   const touched = await orders.getById(o);
   if (!(touched.qty < 10)) throw new DomainError(…);
 });
@@ -857,7 +914,7 @@ A workflow that declares no state field keeps no instance, so its `on(e: Event)`
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
+  on(e: OrderPlaced) { send CreateShipment { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -870,7 +927,7 @@ the failed reaction leaves **no effects** of its own, and the backend logs one
 `reactor_failed` line (`handler`, `event_type`, `event_id`, `error`):
 
 ```ddd
-aggregate Ticket has crud {
+aggregate Ticket is optimisticallyConcurrent, has crud {
   email: string
   status: string
   operation resolve() {
@@ -883,7 +940,7 @@ workflow AskForRating {
   ticket: Ticket id
   create(e: TicketResolved) by e.ticket {
     precondition e.email != "boom@example.test"
-    send CreateSurveyCommand { ticket: e.ticket, email: e.email }
+    send CreateSurvey { ticket: e.ticket, email: e.email }
   }
 }
 ```
@@ -910,7 +967,7 @@ How each backend gets there:
 | node | after the repository's transaction commits | `createInProcessDispatcher(db, { isolateReactorFailures: true })` on the request path; each handler is caught on its own and runs in its own transaction |
 | .NET | after `SaveChangesAsync` | `InProcessDomainEventDispatcher` catches by default and detaches the EF changes the failed reaction staged; each handler runs through `IUnitOfWork.RunInTransactionAsync` (the scope's open transaction, else its own) |
 | elixir | after the op's `Repo.update` | the request path calls `<Ctx>.Dispatcher.AfterCommit` (rescue + catch); each handler runs in `Repo.transaction`, so its saga row rolls back with it |
-| java | `@TransactionalEventListener(AFTER_COMMIT)` | `<Ctx>Dispatcher.ReactorListener` runs each handler in its own `REQUIRES_NEW` transaction |
+| java | `@TransactionalEventListener(AFTER_COMMIT)` | `<Ctx>EventListener.AfterCommitListener` runs each handler in its own `REQUIRES_NEW` transaction |
 | python | after the request transaction commits (`PostCommitDispatcher` queues it on the request's post-commit list) | the deferred work runs in a fresh transaction on the same session; each reaction runs in a SAVEPOINT (`session.begin_nested()`) |
 
 **No inline retry.** A reaction's side effects, such as an email already sent,
@@ -956,7 +1013,7 @@ host/app.ts                   — mounts the workflows router under /workflows
 
 A plain workflow's handler reads on the request's `db` handle and opens
 `db.transaction(async (tx) => {...})` at the first command it sends; each send
-is a call of the target context's `dispatch<Record>(tx, __deferred, {...})`, and
+is a call of the target context's `dispatch<Record>(tx, deferredEvents, {...})`, and
 the state row and the durable outbox rows are written on the same `tx`.  The
 buffered events are flushed after the commit.  A `transactional` workflow holds
 one `db.transaction` around the whole body.
@@ -1038,7 +1095,7 @@ expression (`paid.amount == "x"` is a type error).  These transport
 types are in scope **only** in `create` parameter positions (and a
 `commandHandler` / `queryHandler` contract) —
 elsewhere a bare event/payload name stays unresolved.  See the
-[language reference](language.md#type-references).
+[language reference](language-reference/04-type-system.md#named-types).
 
 ### There is no `handle`
 

@@ -34,7 +34,7 @@ import type { PackManifest } from "./loader.js";
 import { flattenRequired, REQUIRED_PRIMITIVES } from "./required-primitives.js";
 
 /** True for a built-in design-pack family the freeze holds. */
-function isBuiltinFrozenPack(name: unknown): boolean {
+export function isBuiltinFrozenPack(name: unknown): boolean {
   return typeof name === "string" && Object.hasOwn(PACK_FAMILY_FACTS, name)
     ? PACK_FAMILY_FACTS[name as BuiltinPackFamily].frozen
     : false;

@@ -13,7 +13,7 @@
 system VariantMatchPlacement {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         note: string?
         function noteLabel(): string {

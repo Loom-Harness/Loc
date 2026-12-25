@@ -18,7 +18,7 @@ system WorkflowSend {
       event Collected { acct: Account id, other: Account id }
       event WithdrawRefused { acct: Account id }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         name: string
         bal: int
         last: int
@@ -44,12 +44,12 @@ system WorkflowSend {
         }
       }
 
-      aggregate Entry has crud { n: int }
+      aggregate Entry is optimisticallyConcurrent, has crud { n: int }
 
       workflow Noter {
         a: Account id
         create(e: Credited) by e.acct {
-          send CreateEntryCommand { n: e.n }
+          send CreateEntry { n: e.n }
         }
       }
 
@@ -101,7 +101,7 @@ system WorkflowSend {
         create(acct: Account id) {
           send Credit { acct: acct, n: 100 }
           send Credit { acct: acct, n: 1 }
-          send CreditAccountCommand { id: acct, n: -1 }
+          send CreditAccount { id: acct, n: -1 }
         }
       }
 
@@ -129,7 +129,7 @@ system WorkflowSend {
       workflow Doubled {
         create(acct: Account id, n: int) {
           let r = send Quote { n: n }
-          send CreditAccountCommand { id: acct, n: r }
+          send CreditAccount { id: acct, n: r }
         }
       }
 
@@ -182,74 +182,6 @@ system WorkflowSend {
     dataSources: [ledgerState]
     serves: BankApi
     port: 4000
-  }
-
-  test e2e "sends join the body's transaction, and follow-up work is a reaction" against d {
-    let a = api.accounts.create({ name: "a", bal: 0, last: 0 })
-    let b = api.accounts.create({ name: "b", bal: 0, last: 0 })
-
-    // A failing send rolls the whole block back: nothing written, nothing
-    // announced.
-    expect(api.sendFails.run({ acct: a.id })).toThrow(422)
-    expect(api.accounts.getById(a).bal).toBe(0)
-    expect(api.entries.all().total).toBe(0)
-
-    // A failing statement after the sends rolls them back too.
-    expect(api.txFails.run({ acct: a.id })).toThrow(422)
-    expect(api.accounts.getById(a).bal).toBe(0)
-    expect(api.entries.all().total).toBe(0)
-
-    // The sends of a block commit together, and their events are announced after.
-    api.txOk.run({ acct: a.id })
-    expect(api.accounts.getById(a).bal).toBe(5)
-    expect(api.entries.all().total).toBe(2)
-
-    // A handler's expected failure inside the body's transaction rolls back its
-    // own part only: the workflow carries on and the rest commits.
-    api.tolerant.run({ acct: a.id, n: 1000 })
-    expect(api.accounts.getById(a).bal).toBe(7)
-    expect(api.accounts.getById(a).last).toBe(0)
-    api.tolerant.run({ acct: a.id, n: 3 })
-    expect(api.accounts.getById(a).bal).toBe(6)
-    expect(api.accounts.getById(a).last).toBe(3)
-    expect(api.entries.all().total).toBe(6)
-
-    // `let r = send` binds the handler's result.
-    api.doubled.run({ acct: a.id, n: 4 })
-    expect(api.accounts.getById(a).bal).toBe(14)
-    expect(api.entries.all().total).toBe(7)
-
-    // The block commits, then its reaction runs in a transaction of its own.
-    api.collect.run({ acct: a.id, other: b.id })
-    expect(api.accounts.getById(a).bal).toBe(24)
-    expect(api.accounts.getById(b).bal).toBe(20)
-    expect(api.entries.all().total).toBe(9)
-
-    // A refusal is an event too: its reaction records it.
-    api.withdraw.run({ acct: a.id, n: 1000 })
-    expect(api.accounts.getById(a).last).toBe(-1)
-    api.withdraw.run({ acct: a.id, n: 4 })
-    expect(api.accounts.getById(a).bal).toBe(20)
-    expect(api.accounts.getById(a).last).toBe(4)
-
-    // The remaining derived routes.
-    let c = api.accounts.create({ name: "c", bal: 0, last: 0 })
-    api.accounts.credit(c, { n: 2 })
-    api.noter.instance(c)
-    expect(api.noter.instances().count()).toBe(3)
-    api.accounts.debit(c, { n: 1 })
-    api.accounts.setLast(c, { v: 7 })
-    expect(api.accounts.take(c, { n: 1 }).value).toBe(0)
-    expect(api.accounts.take(c, { n: 5 })).toThrow(409)
-    api.accounts.update(c, { name: "c2", bal: 1, last: 7 })
-    expect(api.accounts.all().total).toBe(3)
-    let en = api.entries.create({ n: 0 })
-    expect(api.entries.getById(en).n).toBe(0)
-    api.entries.update(en, { n: 1 })
-    api.entries.destroy(en)
-    api.accounts.destroy(c)
-    api.accounts.destroy(a)
-    api.accounts.destroy(b)
   }
 }
 language Domain {

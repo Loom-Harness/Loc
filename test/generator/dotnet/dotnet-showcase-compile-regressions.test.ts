@@ -31,7 +31,7 @@ const SRC = `
 
         criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
-        aggregate Project has crud {
+        aggregate Project is optimisticallyConcurrent, has crud {
           name: string
           description: string?
           active: bool
@@ -46,7 +46,7 @@ const SRC = `
         workflow touchActive {
           create(needle: string) {
               if let p = Project.find(ActiveNamed(needle)) {
-                  send AddTagProjectCommand { id: p.id, t: "found" }
+                  send AddTagProject { id: p.id, t: "found" }
               } else {
                   precondition needle.length > 0
               }
@@ -121,8 +121,8 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
           }
           operation addTag(t: string) {`,
     ).replace(
-      "aggregate Project has crud {",
-      "aggregate Project has crud {\n          entity Step { label: string }",
+      "aggregate Project is optimisticallyConcurrent, has crud {",
+      "aggregate Project is optimisticallyConcurrent, has crud {\n          entity Step { label: string }",
     );
     const files = await generateSystemFiles(src);
     const carrier = find(files, "Domain/Projects/ProjectOrProjectNotFound.cs");

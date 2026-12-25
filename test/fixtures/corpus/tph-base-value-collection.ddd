@@ -1,0 +1,60 @@
+// A value-object list declared on the BASE of a shared-table hierarchy.  Every
+// concrete inherits the field and keeps its own child table (`customer_tags`,
+// `sponsor_tags`), so a row of the shared table finds its elements through the
+// table its kind names: two concretes, each with a list, and the base's own
+// polymorphic read over both.
+system TphBaseLines {
+  subdomain Registry {
+    context Parties has handlers {
+      valueObject Tag { label: string  weight: int }
+      abstract aggregate Party is optimisticallyConcurrent { name: string  tags: Tag[] }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { rating: int }
+      aggregate Sponsor extends Party is optimisticallyConcurrent, has crud { budget: int }
+    }
+  }
+  api PartiesApi has routes(of: Registry)
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Parties]
+    dataSources: [partiesState]
+    serves: PartiesApi
+    port: 4000
+  }
+
+  test e2e "each concrete keeps the base's value list in its own child table" against d {
+    let c = PartiesApi.createCustomer(name: "Acme", rating: 3, tags: [{ label: "a", weight: 2 }, { label: "b", weight: 1 }])
+    let s = PartiesApi.createSponsor(name: "Bolt", budget: 9, tags: [{ label: "z", weight: 7 }])
+    let customer = PartiesApi.getCustomerById(id: c.id)
+    expect(customer.tags.length).toBe(2)
+    expect(customer.tags.first().label).toBe("a")
+    expect(PartiesApi.getSponsorById(id: s.id).tags.first().weight).toBe(7)
+
+    PartiesApi.updateCustomer(id: c.id, tags: [{ label: "c", weight: 5 }])
+    let updated = PartiesApi.getCustomerById(id: c.id)
+    expect(updated.tags.length).toBe(1)
+    expect(updated.tags.first().label).toBe("c")
+    expect(PartiesApi.getSponsorById(id: s.id).tags.length).toBe(1)
+
+    expect(PartiesApi.listCustomers().items.first().tags.length).toBe(1)
+    expect(PartiesApi.listSponsors().items.first().tags.length).toBe(1)
+    // The base reads both rows.
+    let parties = PartiesApi.listParties().items.sortBy(p => p.name)
+    expect(parties.map(p => p.name).join("|")).toBe("Acme|Bolt")
+    expect(parties.first().tags.length).toBe(1)
+    expect(PartiesApi.getPartyById(id: s.id).name).toBe("Bolt")
+
+    PartiesApi.updateSponsor(id: s.id, budget: 10)
+    expect(PartiesApi.getSponsorById(id: s.id).tags.length).toBe(1)
+    PartiesApi.destroySponsor(id: s.id)
+    PartiesApi.destroyCustomer(id: c.id)
+    expect(PartiesApi.getCustomerById(id: c.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Sponsor { plural: Sponsors }
+}

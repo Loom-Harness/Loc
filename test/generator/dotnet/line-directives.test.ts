@@ -24,7 +24,7 @@ system SourceMapDemo {
         order: Order id
       }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerName: string
         total: Cost
         operation confirm() {
@@ -33,7 +33,7 @@ system SourceMapDemo {
         }
       }
 
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: int
         operation discontinue() { }

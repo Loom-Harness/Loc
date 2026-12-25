@@ -16,7 +16,7 @@ describe("tenancy — AST validation", () => {
         tenancy by user.orgId of Organization
         subdomain Billing {
           context Accounts {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
       }
@@ -33,8 +33,8 @@ describe("tenancy — AST validation", () => {
         user { id: guid  email: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts {
-            aggregate Organization { name: string }
+          context Accounts has handlers {
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
         deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.orgId serves: none }
@@ -52,7 +52,7 @@ describe("tenancy — AST validation", () => {
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
-            aggregate Invoice is tenantOwned { number: string }
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
           }
         }
       }
@@ -70,7 +70,7 @@ describe("tenancy — AST validation", () => {
         user { id: guid  tenantId: string }
         subdomain Billing {
           context Accounts {
-            aggregate Organization { field: tenantId }
+            aggregate Organization is optimisticallyConcurrent { field: tenantId }
           }
         }
       }
@@ -86,9 +86,9 @@ describe("tenancy — AST validation", () => {
         user { id: guid  email: string  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts {
-            aggregate Organization { name: string }
-            aggregate Invoice is tenantOwned { number: string }
+          context Accounts has handlers {
+            aggregate Organization is optimisticallyConcurrent { name: string }
+            aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
           }
         }
         deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }

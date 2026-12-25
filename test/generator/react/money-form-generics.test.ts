@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../../_helpers/api-reads.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
@@ -32,14 +33,13 @@ system MoneyForm {
       }
       workflow IssueInvoice transactional {
         create(ref: string, total: ${totalType}) {
-          send CreateInvoiceCommand { ref: ref, total: total }
+          send CreateInvoice { ref: ref, total: total }
         }
       }
     }
   }
   api OpsApi has routes(of: Ops)
   ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) {
-    api ops: OpsApi
     page Issue {
       route: "/issue"
       body: WorkflowForm(runs: IssueInvoice)
@@ -57,14 +57,14 @@ system MoneyForm {
   deployable web {
     platform: web
     targets: svc
-    ui: Web { ops: svc }
+    ui: Web { OpsApi: svc }
     port: 3000\n    design: "${design ?? "mantine"}"
   }
 }
 `;
 
 async function build(totalType: string, design?: string): Promise<Map<string, string>> {
-  return generateSystemFiles(withPlurals(system(totalType, design)));
+  return generateSystemFiles(forReferencePair(withPlurals(system(totalType, design))));
 }
 
 describe("money forms use RHF's three-generic useForm", () => {

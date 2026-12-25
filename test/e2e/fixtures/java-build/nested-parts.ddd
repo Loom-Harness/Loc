@@ -14,7 +14,7 @@
 system NestedParts {
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         contains shipment: Shipment?
         // Inline nested construction: build the shipment WITH its nested label +

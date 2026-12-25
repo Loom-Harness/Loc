@@ -18,6 +18,7 @@ import {
 } from "../../../src/ir/plan/index.js";
 import type { EventSubscriptionIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures/corpus");
@@ -25,8 +26,8 @@ const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 const TWO_CONTEXTS = `
 system Acme {
   subdomain Sales {
-    context Orders {
-      aggregate Order has crud { status: string }
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { status: string }
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
       channel Lifecycle { carries: [OrderPlaced, OrderCancelled] delivery: queue retention: work }
@@ -36,8 +37,8 @@ system Acme {
         on(e: OrderPlaced) { n += 1 }
       }
     }
-    context Billing {
-      aggregate Invoice has crud { orderRef: Orders.Order id }
+    context Billing has handlers {
+      aggregate Invoice is optimisticallyConcurrent, has crud { orderRef: Orders.Order id }
       workflow Bill {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
@@ -59,8 +60,8 @@ system Acme {
 const SIBLING_HOST = `
 system SagaRedelivery {
   subdomain Catalog {
-    context Catalog {
-      aggregate Product has crud {
+    context Catalog has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         operation record() { emit ProductLogged { product: id } }
       }
@@ -69,8 +70,8 @@ system SagaRedelivery {
     }
   }
   subdomain Admin {
-    context AdminFeed {
-      aggregate Note has crud { text: string }
+    context AdminFeed has handlers {
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
       projection Tally keyed by product {
         product: Catalog.Product id
         seen: int
@@ -118,7 +119,7 @@ describe("consumer inbox key", () => {
     // Two `on(…: OrderPlaced)` in one workflow are not refused by the
     // validator, so the ordinal keeps them apart.
     const loom = await buildLoomModel(TWO_CONTEXTS);
-    const sys = loom.systems[0];
+    const sys = theSystem(loom);
     const [orders, billing] = sys.subdomains[0].contexts;
     // A deployable hosting both emits them merged under the first name.
     const merged = { ...billing, name: orders.name };
@@ -144,7 +145,7 @@ describe("consumer inbox key", () => {
           "",
         ).replace("        on(p: Orders.OrderPlaced)", `${extra}        on(p: Orders.OrderPlaced)`),
       );
-      const sys = loom.systems[0];
+      const sys = theSystem(loom);
       const billing = sys.subdomains[0].contexts[1];
       const subs = billing.eventSubscriptions.filter((s) => !s.projection);
       return subs
@@ -163,7 +164,7 @@ describe("consumer inbox key", () => {
 
   it("the migrations create the inbox for every context whose consumers claim", async () => {
     const loom = await buildLoomModel(SIBLING_HOST);
-    expect(inboxDisagreements(loom.systems[0])).toEqual([]);
+    expect(inboxDisagreements(theSystem(loom))).toEqual([]);
   });
 
   it("no two handlers of one event share a key, across the whole corpus", async () => {
@@ -186,7 +187,7 @@ describe("consumer inbox key", () => {
       } catch {
         continue; // a fixture the node backend refuses has no node handlers
       }
-      for (const sys of loom.systems) {
+      for (const sys of systemsOf(loom)) {
         disagreements.push(...inboxDisagreements(sys).map((d) => `${feature}: ${d}`));
         const seen = new Map<string, string>();
         for (const ctx of sys.subdomains.flatMap((d) => d.contexts)) {

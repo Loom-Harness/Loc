@@ -27,7 +27,7 @@ import { parseString } from "../../_helpers/index.js";
 const ONE = `
 system Alpha {
   subdomain S { context Ops {
-    aggregate Job { name: string }
+    aggregate Job is optimisticallyConcurrent { name: string }
   } }
 }`;
 

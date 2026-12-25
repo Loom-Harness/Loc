@@ -7,28 +7,6 @@ const ENDPOINTS: Record<string, string> = {
   web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
 
-// One routed-handler call.  `body` is omitted for a bodyless method (GET /
-// DELETE), whose params are all path- or query-bound — `fetch` refuses a body
-// there, and the e2e renderer refuses the call rather than dropping an
-// argument silently.  The thrown message carries `→ <status>`, the shape
-// `expect(...).toThrow(N)` matches on.
-async function __route(method: string, url: string, body?: unknown): Promise<__WireBody> {
-  const headers: Record<string, string> = { ...__authHeaders() };
-  const init: RequestInit = { method, headers };
-  if (body !== undefined) {
-    headers["content-type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
-  const r = await fetch(url, init);
-  const text = await r.text();
-  if (!r.ok) throw new Error(`${method} ${url} → ${r.status} ${r.statusText}${text ? ": " + text : ""}`);
-  try {
-    return text ? JSON.parse(text) : {};
-  } catch {
-    throw new Error(`${method} ${url} → ${r.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
-  }
-}
-
 // The parsed JSON body of one generated call.  A generated assertion reads
 // DECLARED wire fields straight off it (`read.code`, `page.items[0].total`),
 // and this project has no DTO types to import — the wire schemas live inside
@@ -40,7 +18,7 @@ async function __route(method: string, url: string, body?: unknown): Promise<__W
 // project did not type-check for any system, which nothing noticed because
 // nothing compiled it.
 // biome-ignore lint/suspicious/noExplicitAny: the boundary of an untyped JSON wire; narrowing it would require importing the backend's DTOs, which is exactly the coupling this suite avoids.
-type __WireBody = any;
+type WireBody = any;
 
 // When the target system requires auth, every request must carry a principal
 // or the backend rejects it 401 before the assertion's real path
@@ -53,7 +31,7 @@ type __WireBody = any;
 //     verifier merges over its built-in identity.  This is the exact mechanism
 //     the tenancy-e2e isolation harness uses.  `E2E_DEV_CLAIMS` is the raw JSON;
 //     an unset/empty value sends no header (auth-less systems ignore it anyway).
-function __authHeaders(): Record<string, string> {
+function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = process.env.E2E_BEARER_TOKEN;
   if (token) headers.authorization = `Bearer ${token}`;
@@ -88,10 +66,10 @@ function __authHeaders(): Record<string, string> {
 //
 // `E2E_RESET=off` turns it off entirely, for a suite whose blocks are written
 // to accumulate on purpose.
-const __RESET_PATH = "/__test/reset";
-const __RESET_HEADER = "x-test-reset-token";
+const RESET_PATH = "/__test/reset";
+const RESET_HEADER = "x-test-reset-token";
 
-function __isLoopbackBase(base: string): boolean {
+function isLoopbackBase(base: string): boolean {
   let host: string;
   try {
     host = new URL(base).hostname.toLowerCase();
@@ -109,11 +87,11 @@ function __isLoopbackBase(base: string): boolean {
 }
 
 // Bases already reset in this process, for the default per-file mode.
-const __resetOnce = new Set<string>();
+const resetOnce = new Set<string>();
 // Bases that answered 404 — warned about once, then left alone.
-const __resetUnavailable = new Set<string>();
+const resetUnavailable = new Set<string>();
 // Whether the "no reset token, shared state" warning has printed.
-let __resetTokenWarned = false;
+let resetTokenWarned = false;
 
 /** Print a warning without ever being the reason a suite fails.
  *
@@ -129,7 +107,7 @@ let __resetTokenWarned = false;
  *
  *  So: try stderr, fall back to console, and swallow anything either throws.
  *  A diagnostic must never become the fault it was describing. */
-function __warnOnce(message: string): void {
+function warnOnce(message: string): void {
   try {
     const err = typeof process !== "undefined" ? process.stderr : undefined;
     if (err && typeof err.write === "function") {
@@ -169,18 +147,18 @@ function __warnOnce(message: string): void {
  *  creates, so a count assertion no longer depends on block ORDER — and is
  *  worth opting into for a suite written that way.  It costs one extra round
  *  trip per block (measured: median 6.0 ms against a local Postgres). */
-async function __resetState(base: string): Promise<void> {
+async function resetState(base: string): Promise<void> {
   const mode = process.env.E2E_RESET ?? "per-file";
   if (mode === "off") return;
-  if (mode !== "per-test" && __resetOnce.has(base)) return;
-  if (!__isLoopbackBase(base)) return;
+  if (mode !== "per-test" && resetOnce.has(base)) return;
+  if (!isLoopbackBase(base)) return;
   // Opt-in: no token, no reset — never truncate a stack nobody pointed this
   // suite at on purpose (finding H-30 erased a dev database exactly so).
   const token = process.env.TEST_RESET_TOKEN ?? "";
   if (token === "") {
-    if (!__resetTokenWarned) {
-      __resetTokenWarned = true;
-      __warnOnce(
+    if (!resetTokenWarned) {
+      resetTokenWarned = true;
+      warnOnce(
         [
           "",
           "[e2e] No state reset: TEST_RESET_TOKEN is not set — these tests SHARE a database.",
@@ -197,28 +175,28 @@ async function __resetState(base: string): Promise<void> {
     }
     return;
   }
-  __resetOnce.add(base);
-  const url = `${base}${__RESET_PATH}`;
-  let r: Response;
+  resetOnce.add(base);
+  const url = `${base}${RESET_PATH}`;
+  let response: Response;
   try {
-    r = await fetch(url, {
+    response = await fetch(url, {
       method: "POST",
-      headers: { ...__authHeaders(), [__RESET_HEADER]: token },
+      headers: { ...authHeaders(), [RESET_HEADER]: token },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     throw new Error(`E2E state reset could not reach ${url}: ${message}`);
   }
-  if (r.ok) return;
-  const detail = await r.text().catch(() => "");
-  if (r.status === 404) {
+  if (response.ok) return;
+  const detail = await response.text().catch(() => "");
+  if (response.status === 404) {
     // NOT fatal: the suite holds a token but this backend was not started with
     // the reset switched on (it answers 404 having touched nothing).  Degrade
     // to shared state and SAY SO once, rather than surfacing it later as a
     // bare `expected 6 to be 2` in whichever block happened to count rows.
-    if (!__resetUnavailable.has(base)) {
-      __resetUnavailable.add(base);
-      __warnOnce(
+    if (!resetUnavailable.has(base)) {
+      resetUnavailable.add(base);
+      warnOnce(
         [
           "",
           `[e2e] No state reset at ${base} (404) — these tests SHARE a database.`,
@@ -236,9 +214,9 @@ async function __resetState(base: string): Promise<void> {
   // a proxy in the way — and silently carrying on would hide it.
   throw new Error(
     [
-      `E2E state reset failed: POST ${url} → ${r.status}${detail ? ": " + detail.slice(0, 200) : ""}`,
+      `E2E state reset failed: POST ${url} → ${response.status}${detail ? ": " + detail.slice(0, 200) : ""}`,
       "",
-      r.status === 403
+      response.status === 403
         ? "The backend refused the token: TEST_RESET_TOKEN here must equal the one the backend was started with."
         : "",
       "Without it this suite is NOT idempotent — it passes on a fresh database",
@@ -254,70 +232,61 @@ async function __resetState(base: string): Promise<void> {
   );
 }
 
-async function __post(url: string, body: unknown): Promise<__WireBody> {
-  const r = await fetch(url, {
+async function post(url: string, body: unknown): Promise<WireBody> {
+  const response = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", ...__authHeaders() },
+    headers: { "content-type": "application/json", ...authHeaders() },
     body: JSON.stringify(body ?? {}),
   });
-  const text = await r.text();
+  const text = await response.text();
   // Check the status BEFORE parsing: a 404 (or any error) often carries a
   // non-JSON body (e.g. Hono's "404 Not Found"), and parsing it first would
   // mask the real status behind an opaque "JSON Parse error".
-  if (!r.ok) throw new Error(`POST ${url} → ${r.status} ${r.statusText}${text ? ": " + text : ""}`);
+  if (!response.ok) throw new Error(`POST ${url} → ${response.status} ${response.statusText}${text ? ": " + text : ""}`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`POST ${url} → ${r.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
+    throw new Error(`POST ${url} → ${response.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
   }
 }
 
-async function __get(url: string): Promise<__WireBody> {
-  const r = await fetch(url, { headers: __authHeaders() });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`GET ${url} → ${r.status} ${r.statusText}${text ? ": " + text : ""}`);
+async function get(url: string): Promise<WireBody> {
+  const response = await fetch(url, { headers: authHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`GET ${url} → ${response.status} ${response.statusText}${text ? ": " + text : ""}`);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(`GET ${url} → ${r.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
+    throw new Error(`GET ${url} → ${response.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
   }
-}
-
-async function __getQuery(url: string, params: Record<string, unknown>): Promise<__WireBody> {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params ?? {})) {
-    if (v != null) qs.set(k, String(v));
-  }
-  const full = qs.toString().length > 0 ? `${url}?${qs}` : url;
-  return __get(full);
 }
 
 describe("Acme e2e", () => {
   it("create a product, look it up by id against api", async () => {
     const base = ENDPOINTS.api;
-    await __resetState(base);
-    const p = await __post(`${base}/api/products`, ({ sku: "WIDGET-1", price: ({ amount: "9.99", currency: "USD" }) }));
-    const read = await __get(`${base}/api/products/${p.id}`);
+    await resetState(base);
+    const p = await post(`${base}/api/products`, { sku: "WIDGET-1", price: { amount: "9.99", currency: "USD" } });
+    const read = await get(`${base}/api/products/${p.id}`);
     expect(read.sku).toBe("WIDGET-1");
   });
 
   it("create then confirm an order with one line against api", async () => {
     const base = ENDPOINTS.api;
-    await __resetState(base);
-    const prod = await __post(`${base}/api/products`, ({ sku: "WIDGET-2", price: ({ amount: "5.00", currency: "USD" }) }));
-    const ord = await __post(`${base}/api/orders`, ({ customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" }));
-    await __post(`${base}/api/orders/${ord.id}/add_line`, ({ productId: prod.id, qty: 3 }));
-    await __post(`${base}/api/orders/${ord.id}/confirm`, {});
-    const read = await __get(`${base}/api/orders/${ord.id}`);
+    await resetState(base);
+    const prod = await post(`${base}/api/products`, { sku: "WIDGET-2", price: { amount: "5.00", currency: "USD" } });
+    const ord = await post(`${base}/api/orders`, { customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" });
+    await post(`${base}/api/orders/${ord.id}/add_line`, { productId: prod.id, qty: 3 });
+    await post(`${base}/api/orders/${ord.id}/confirm`, {});
+    const read = await get(`${base}/api/orders/${ord.id}`);
     expect(read.status).toBe("Confirmed");
     expect(read.lines.length).toBe(1);
   });
 
   it("by_customer query returns matching orders against api", async () => {
     const base = ENDPOINTS.api;
-    await __resetState(base);
-    await __post(`${base}/api/orders`, ({ customerId: "cust-002", status: "Draft", placedAt: "2024-01-02T00:00:00Z" }));
-    const list = await __route("GET", `${base}/api/orders/by_customer/${encodeURIComponent(String("cust-002"))}`);
+    await resetState(base);
+    await post(`${base}/api/orders`, { customerId: "cust-002", status: "Draft", placedAt: "2024-01-02T00:00:00Z" });
+    const list = await get(`${base}/api/orders/by_customer/${encodeURIComponent(String("cust-002"))}`);
     expect(list.length).toBeGreaterThanOrEqual(1);
   });
 

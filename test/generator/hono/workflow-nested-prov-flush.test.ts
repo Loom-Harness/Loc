@@ -15,7 +15,7 @@ const model = `
 system OrderingSystem {
   subdomain Ordering {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         total: int provenanced
         create(reference: string, total: int)
@@ -58,7 +58,7 @@ async function dispatchOf(record: string): Promise<string> {
 }
 
 const FLUSH =
-  "o\\.reprice\\(cmd\\.price\\);\\s*await orders\\.save\\(o\\);\\s*const __prov\\d+ = o\\.drainProv\\(\\);\\s*const __provCtx\\d+ = requestContext\\(\\);\\s*for \\(const t of __prov\\d+\\) \\{\\s*await tx\\.insert\\(schema\\.provenanceRecordsOf\\.Ordering\\.Order\\)";
+  "o\\.reprice\\(cmd\\.price\\);\\s*await orders\\.save\\(o\\);\\s*await openOrderHistory\\(tx\\)\\.lineage\\(o\\);";
 
 describe("node command handler — provenance flush for a save inside a block", () => {
   it.each([

@@ -12,8 +12,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const BUTTON_SOURCE = `
   system Smoke {
     subdomain Sales {
-      context Orders {
-        aggregate Order has crud { total: int }
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent, has crud { total: int }
       }
     }
     ui Web {
@@ -76,8 +76,8 @@ describe("angular generator — Button + event-handler seam", () => {
 const INLINE_SOURCE = `
   system Smoke {
     subdomain Sales {
-      context Orders {
-        aggregate Order has crud { total: int }
+      context Orders has handlers {
+        aggregate Order is optimisticallyConcurrent, has crud { total: int }
       }
     }
     ui Web {

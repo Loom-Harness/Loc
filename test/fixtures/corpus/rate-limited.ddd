@@ -1,0 +1,176 @@
+// `rateLimited(n, per: …, by: …)`: an entry admits `n` calls per window for one
+// value of its key, then answers 429.  The gates of the header run first, so a
+// call they refuse uses no quota.  The count is taken ahead of the body's
+// transaction, so a call whose body fails still counts.  It is taken where the
+// request enters: a counted handler a workflow sends to is not counted again.
+// A limit on an operation is counted by the handler a route reaches it through;
+// on an aggregate header it is one bucket shared by its operations.
+system RateLimited {
+  roles { agent visitor }
+  user { id: string  role: string }
+  subdomain Ops {
+    context Desk has handlers {
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
+      aggregate Report rateLimited(2, per: days(1), by: currentUser.id) is optimisticallyConcurrent {
+        title: string
+        open: bool = true
+        create(title: string) { title := title }
+        operation rename(to: string) requires currentUser.role == agent { title := to }
+        operation retitle(to: string) { title := to }
+        operation close(final: string) requires currentUser.role == agent rateLimited(1, per: days(1), by: currentUser.id) {
+          title := final
+          open := false
+        }
+      }
+
+      payload Receipt { key: string }
+      error Closed { reason: string }
+
+      command ImportNotesCommand { key: string, n: int }
+      commandHandler ImportNotes(cmd: ImportNotesCommand)
+          requires currentUser.role == agent rateLimited(2, per: days(1), by: cmd.key) {
+        precondition cmd.n > 0
+        let x = Note.create(text: cmd.key)
+      }
+
+      command SettleNotesCommand { key: string, open: bool }
+      commandHandler SettleNotes(cmd: SettleNotesCommand): Receipt or Closed
+          rateLimited(1, per: days(1), by: cmd.key) {
+        if !cmd.open { fail Closed { reason: "shut" } }
+        return Receipt { key: cmd.key }
+      }
+
+      command StampNoteCommand { key: string }
+      commandHandler StampNote(cmd: StampNoteCommand): string
+          requires currentUser.role == agent rateLimited(1, per: days(1), by: cmd.key) extern;
+
+      workflow Submit {
+        create(key: string)
+            requires currentUser.role == agent rateLimited(1, per: days(1), by: key) {
+          send CreateNote { text: key }
+        }
+      }
+
+      workflow Bulk {
+        create(key: string) {
+          send ImportNotesCommand { key: key, n: 1 }
+        }
+      }
+
+      query PingDeskQuery { key: string }
+      queryHandler PingDesk(q: PingDeskQuery): string
+          rateLimited(1, per: days(1), by: currentUser.id) {
+        return q.key
+      }
+    }
+  }
+  api DeskApi has routes(of: Ops) {
+    route POST "/desk/import" -> Desk.ImportNotes
+    route POST "/desk/settle" -> Desk.SettleNotes
+    route POST "/desk/stamp" -> Desk.StampNote
+    route GET "/desk/ping/{key}" -> Desk.PingDesk
+    httpStatus Closed -> 409
+  }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a refused caller uses no quota and each key has its own bucket" against d {
+    as { id: "vic", role: "visitor" }
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(403)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(403)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(403)
+    as { id: "ann", role: "agent" }
+    DeskApi.importNotes(key: "a", n: 1)
+    DeskApi.importNotes(key: "a", n: 1)
+    expect(DeskApi.importNotes(key: "a", n: 1)).toThrow(429)
+    DeskApi.importNotes(key: "b", n: 1)
+    expect(DeskApi.listNotes().total).toBe(3)
+  }
+
+  test e2e "a call whose body fails is counted, and writes nothing" against d {
+    expect(DeskApi.importNotes(key: "c", n: 0)).toThrow(422)
+    expect(DeskApi.importNotes(key: "c", n: 0)).toThrow(422)
+    expect(DeskApi.importNotes(key: "c", n: 1)).toThrow(429)
+  }
+
+  test e2e "a call that answers a declared error is counted" against d {
+    expect(DeskApi.settleNotes(key: "s", open: false)).toThrow(409)
+    expect(DeskApi.settleNotes(key: "s", open: true)).toThrow(429)
+  }
+
+  test e2e "a hand-written handler is counted after its gates" against d {
+    as { id: "vic", role: "visitor" }
+    expect(DeskApi.stampNote(key: "h")).toThrow(403)
+    as { id: "ann", role: "agent" }
+    expect(DeskApi.stampNote(key: "h")).toBe("stamped h")
+    expect(DeskApi.stampNote(key: "h")).toThrow(429)
+  }
+
+  test e2e "a workflow start is counted after its gates" against d {
+    as { id: "vic", role: "visitor" }
+    expect(DeskApi.startSubmit(key: "w")).toThrow(403)
+    as { id: "ann", role: "agent" }
+    DeskApi.startSubmit(key: "w")
+    expect(DeskApi.startSubmit(key: "w")).toThrow(429)
+    DeskApi.startSubmit(key: "v")
+  }
+
+  test e2e "a handler a workflow sends to is not counted" against d {
+    DeskApi.startBulk(key: "m")
+    DeskApi.startBulk(key: "m")
+    DeskApi.startBulk(key: "m")
+    DeskApi.importNotes(key: "m", n: 1)
+  }
+
+  test e2e "an aggregate's operations share its quota, and a refused caller uses none" against d {
+    as { id: "ada", role: "visitor" }
+    let r = DeskApi.createReport(title: "one")
+    expect(DeskApi.renameReport(id: r.id, to: "x")).toThrow(403)
+    expect(DeskApi.renameReport(id: r.id, to: "x")).toThrow(403)
+    expect(DeskApi.renameReport(id: r.id, to: "x")).toThrow(403)
+    as { id: "ada", role: "agent" }
+    DeskApi.renameReport(id: r.id, to: "two")
+    DeskApi.retitleReport(id: r.id, to: "three")
+    expect(DeskApi.retitleReport(id: r.id, to: "four")).toThrow(429)
+    expect(DeskApi.renameReport(id: r.id, to: "four")).toThrow(429)
+    expect(DeskApi.getReportById(id: r.id).title).toBe("three")
+    expect(DeskApi.listReports().total).toBe(1)
+  }
+
+  test e2e "an operation with its own clause has its own bucket" against d {
+    as { id: "bea", role: "agent" }
+    let r = DeskApi.createReport(title: "one")
+    DeskApi.closeReport(id: r.id, final: "done")
+    expect(DeskApi.closeReport(id: r.id, final: "done")).toThrow(429)
+    DeskApi.retitleReport(id: r.id, to: "two")
+    DeskApi.retitleReport(id: r.id, to: "three")
+    expect(DeskApi.retitleReport(id: r.id, to: "four")).toThrow(429)
+  }
+
+  test e2e "a route with no clause has no limit" against d {
+    let n = DeskApi.createNote(text: "one")
+    DeskApi.updateNote(id: n.id, text: "two")
+    DeskApi.updateNote(id: n.id, text: "three")
+    expect(DeskApi.getNoteById(id: n.id).text).toBe("three")
+    DeskApi.destroyNote(id: n.id)
+    expect(DeskApi.getNoteById(id: n.id)).toThrow(404)
+  }
+
+  test e2e "each caller has its own quota" against d {
+    as { id: "ann", role: "agent" }
+    expect(DeskApi.pingDesk(key: "x")).toBe("x")
+    expect(DeskApi.pingDesk(key: "y")).toThrow(429)
+    as { id: "ben", role: "agent" }
+    expect(DeskApi.pingDesk(key: "z")).toBe("z")
+  }
+}
+
+language Domain { term Note { plural: Notes } term Report { plural: Reports } }

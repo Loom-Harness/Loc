@@ -11,13 +11,13 @@ system HistoryStore {
     tenancy using Org
     sensitivity { pii }
     context People has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Account audited is tenantOwned {
+      aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent {
         label: string
-        phone: string? sensitive(pii) mask unless currentUser.role == admin
+        phone: string? sensitive(pii) of this mask unless currentUser.role == admin
         total: int provenanced = 0
         create(label: string, phone: string?) {
           label := label
@@ -25,7 +25,7 @@ system HistoryStore {
         }
         operation charge(n: int) { total := total + n }
       }
-      aggregate Tariff audited {
+      aggregate Tariff is changeAudited, optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
       }

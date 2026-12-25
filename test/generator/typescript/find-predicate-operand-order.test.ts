@@ -65,17 +65,17 @@ async function repo(src: string): Promise<string> {
   return files.get(key!)!;
 }
 
-/** The predicate criterion `crit`'s read (`runFindAllBy<crit>`) narrows by:
+/** The predicate criterion `crit`'s read (`find<crit>`) narrows by:
  *  the emitted read line, or — where drizzle reifies the criterion into a
  *  module-level `<crit>Criterion` fn the line calls — that fn's body. */
 function readLine(src: string, crit: string): string {
   const lines = src.split("\n");
-  const idx = lines.findIndex((l) => l.includes(`async runFindAllBy${crit}(`));
+  const idx = lines.findIndex((l) => l.includes(`async find${crit}(`));
   expect(idx, `read of ${crit} not emitted`).toBeGreaterThan(-1);
   const line = lines
     .slice(idx + 1, idx + 6)
     .find(
-      (l) => l.includes("this.db.select()") || l.includes("em.find(") || l.includes("em.findOne("),
+      (l) => l.includes("conn.select()") || l.includes("em.find(") || l.includes("em.findOne("),
     );
   expect(line, `no read emitted for ${crit}`).toBeDefined();
   const reified = /\.where\((\w+Criterion)\(\)\)/.exec(line!);
@@ -234,7 +234,7 @@ describe("drizzle: the other lowering positions commute", () => {
     expect(src).not.toContain("gt(schema.items.qty, 0)");
     const byId = src
       .split("\n")
-      .find((l) => l.includes("const rootRows") && l.includes("itemScope()"));
+      .find((l) => l.includes("const itemRows") && l.includes("itemScope()"));
     expect(byId, "findById does not call the scope helper").toBeDefined();
   });
 

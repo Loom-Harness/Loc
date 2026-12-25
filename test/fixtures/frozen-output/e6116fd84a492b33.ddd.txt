@@ -3,12 +3,12 @@ system PS {
   user { id: string  tenantId: string }
   subdomain D {
     tenancy using Org
-    context Orgs {
-      aggregate Org has crud { name: string  derived display: string = name }
+    context Orgs has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
-    context Shop {
-      aggregate Thing is tenantOwned, auditable has crud {
+    context Shop has handlers {
+      aggregate Thing is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         name: string
         derived display: string = name
       }

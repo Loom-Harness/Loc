@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseValid } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -18,9 +19,9 @@ const MONEY_ARGS = `currency: "EUR", format: "locale"`;
 function system(framework: string, money: string): string {
   const host =
     framework === "feliz" || framework === "flutter"
-      ? `deployable web { platform: ${framework}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`
-      : `deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api } }`;
-  return `
+      ? `deployable web { platform: ${framework}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { SalesApi: api } }`
+      : `deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { SalesApi: api } }`;
+  return bindUiApis(`
 system W {
   subdomain Sales {
     context Orders has handlers {
@@ -32,13 +33,12 @@ system W {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     page X { route: "/x"  title: "X"  body: Stack { ${money} } }
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
   ${host}
 }
-`;
+`);
 }
 
 /** Every generated frontend source file, concatenated. */
@@ -77,11 +77,11 @@ describe('Money format: "locale" — emission per target', () => {
   });
 
   it("a HEEx ui is refused with an honest diagnostic rather than silently verbatim", async () => {
-    const src = `
+    const src = bindUiApis(`
 system W {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer has crud { name: string  spend: money }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  spend: money }
     }
   }
   api SalesApi has routes(of: Sales)
@@ -89,12 +89,11 @@ system W {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: phoenixLiveView
-    api Sales: SalesApi
     page X { route: "/x"  title: "X"  body: Stack { ${withFormat} } }
   }
-  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }
+  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp, port: 4000 }
 }
-`;
+`);
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(src))));
     const refusals = diags.filter((d) => d.code === "loom.target-unsupported");
     expect(refusals).toHaveLength(1);

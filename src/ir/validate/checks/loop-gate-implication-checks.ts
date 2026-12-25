@@ -27,13 +27,19 @@
 //
 // SCOPE.  A `for-each` whose iterable is a local bound by `let x =
 // Repo.all(<Criterion | Retrieval>)` (`repo-run`), in a workflow, a
-// commandHandler or a queryHandler body; the gated call is an `op-call` on the
-// loop variable, at any depth inside the loop body.
+// commandHandler or a queryHandler body.  At any depth inside the loop body, the
+// gated call is an `op-call` on the loop variable, or a `send` of a record whose
+// one handler does nothing but run an operation on the looped row (`handlerAction`)
+// — the form a workflow uses, since it changes aggregates only through commands.
+// Only the context's own records count: a handler loads its own context's
+// aggregates, and the looped rows are this context's.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { sentHandler } from "../../plan/route-handler.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { eachContextBody, entryName } from "../../util/bodies.js";
+import { handlerAction, loadedById } from "../../util/handler-action.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -100,6 +106,30 @@ function bodies(ctx: BoundedContextIR): { label: string; statements: readonly Wo
   return out;
 }
 
+/** `<Aggregate>.<operation>` that `st` runs on the row `loopVar` holds, or
+ *  undefined when it runs none. */
+function operationOnRow(
+  st: WorkflowStmtIR,
+  loopVar: string,
+  ctx: BoundedContextIR,
+): string | undefined {
+  if (st.kind === "op-call") return st.target === loopVar ? `${st.aggName}.${st.op}` : undefined;
+  if (st.kind !== "send" || st.context !== ctx.name) return undefined;
+  const handler = sentHandler(ctx, st.record)?.handler;
+  const action = handler && handlerAction(handler, ctx);
+  if (action?.kind !== "operation") return undefined;
+  // The record field the handler loads its row by must carry the looped row's id.
+  const loadedBy = loadedById(handler!);
+  if (loadedBy?.kind !== "member") return undefined;
+  const sent = st.fields.find((f) => f.name === loadedBy.member)?.value;
+  const isRowId =
+    sent?.kind === "member" &&
+    sent.member === "id" &&
+    sent.receiver.kind === "ref" &&
+    sent.receiver.name === loopVar;
+  return isRowId ? `${action.aggregate.name}.${action.operation.name}` : undefined;
+}
+
 export function validateLoopGateImplication(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const retrievals = new Map((ctx.retrievals ?? []).map((r) => [r.name, r] as const));
   const gates = new Map<string, { when: ExprIR; whenSource?: string }>();
@@ -130,8 +160,8 @@ export function validateLoopGateImplication(ctx: BoundedContextIR, diags: LoomDi
       const seen = new Set<string>();
       for (const st of loop.body) {
         walkWorkflowStmtsDeep(st, (n) => {
-          if (n.kind !== "op-call" || n.target !== loop.var) return;
-          const key = `${n.aggName}.${n.op}`;
+          const key = operationOnRow(n, loop.var, ctx);
+          if (key === undefined) return;
           const gate = gates.get(key);
           if (!gate || seen.has(key)) return;
           seen.add(key);
@@ -144,7 +174,7 @@ export function validateLoopGateImplication(ctx: BoundedContextIR, diags: LoomDi
               where: body.label,
               loopVar: loop.var,
               source: sourceName,
-              op: `${n.aggName}.${n.op}`,
+              op: key,
               gate: gate.whenSource ?? "its `when` gate",
             }),
             source: `${ctx.name}/${body.label}`,

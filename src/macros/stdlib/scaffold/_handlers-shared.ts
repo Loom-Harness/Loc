@@ -17,9 +17,10 @@ import { contextMembers } from "../../../language/builtin-libraries.js";
 //
 // `destroy` is deliberately NOT emitted here — see the note on `handlerTargets`.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
+import { projectSystemMembers } from "../../../language/composed-roots.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -56,14 +57,13 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
-import {
-  astProjectionReadShape,
-  astProjectionWireShape,
-} from "../../../language/typing/projection-shape.js";
+import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
-import { plural, snake, upperFirst } from "../../../util/naming.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { createInputProperties } from "../../api/index.js";
+import { createInputProperties, entityPartNames } from "../../api/index.js";
 /** The id parameter name a generated handler takes, and the path parameter
  * its route binds: `id`, the spelling the derived surface serves, so a
  * scaffolded route and a frozen backend's derived route declare the same
@@ -248,6 +248,8 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
   }
   for (const agg of (ctx.members ?? []).filter(isAggregate)) {
     claim(`${agg.name}Response`, `the response record of ${agg.name}`);
+    for (const part of entityPartNames(agg))
+      claim(`${part}Response`, `the response record of ${part}`);
   }
   for (const { agg } of listReadTargets(ctx)) {
     claim(listHandlerName(agg), `the list read of ${agg.name}`);
@@ -328,7 +330,7 @@ function isOwnTableSubtype(agg: Aggregate): boolean {
 }
 
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
- *  through (`let r = <Repo>.all()  return r`): the relational ones, `sharedTable`
+ *  through (`let result = <Repo>.all()  return result`): the relational ones, `sharedTable`
  *  subtypes included, whose list read orders and slices in SQL — the ones
  *  enrichment pages `all` for.  An event-log, a non-relational saving shape, an
  *  `ownTable` subtype or an abstract base is left out. */
@@ -345,7 +347,7 @@ export function listReadTargets(
 
 /** The served concrete aggregates whose list read is not paged in SQL — an
  *  event-log, document-shape or `ownTable` subtype one: its `List<Aggs>`
- *  handler answers every row unpaged (`let r = <Repo>.all()  return r`, returning `<Agg>[]`). */
+ *  handler answers every row unpaged (`let result = <Repo>.all()  return result`, returning `<Agg>[]`). */
 export function unpagedListTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
@@ -380,17 +382,16 @@ export function canHandlerName(opName: string, aggName: string): string {
   return `can${upperFirst(opName)}${upperFirst(aggName)}`;
 }
 
-/** `Can<Op><Agg>Query` — the record a permission query takes (`ship` on
- *  `Order` → `CanShipOrderQuery`), carrying the aggregate's `id`. */
+/** The record a permission query takes (`ship` on `Order` → `CanShipOrder`),
+ *  carrying the aggregate's `id`. */
 export function canRecordName(opName: string, aggName: string): string {
   return queryRecordName(canHandlerName(opName, aggName));
 }
 
-/** `<Handler>Query` — the record a scaffolded read handler takes
- *  (`ListOrderByInRegion` → `ListOrderByInRegionQuery`,
- *  `GetOrderByCode` → `GetOrderByCodeQuery`). */
+/** The record a scaffolded read handler takes, named like the handler
+ *  (`ListOrdersByInRegion`, `GetOrderByCode`). */
 export function queryRecordName(handlerName: string): string {
-  return `${upperFirst(handlerName)}Query`;
+  return upperFirst(handlerName);
 }
 
 /** The parameter a scaffolded read handler names its query record by. */
@@ -468,13 +469,25 @@ export function createRequestMembers(
 ): readonly (Property | Parameter)[] {
   if (agg.persistedAs === "eventLog") return create.params;
   const fields = createInputProperties(agg, { inherited: true });
-  // A param naming no field is input only (the create's body reads it, which
-  // `loom.create-param-not-a-field` holds): the request carries it too.
-  const named = new Set(
-    agg.members.flatMap((m) => (m.$type === "Property" ? [(m as Property).name] : [])),
+  // Every declared param not among those fields travels too: an input-only one
+  // (the create's body reads it, which `loom.create-param-not-a-field` holds),
+  // and one naming a field a macro added, which the field list above leaves
+  // out although the factory takes it.  The aggregate's own fields keep their
+  // declaration order, as the derived route's request lists them; inherited
+  // ones lead and input-only params trail.
+  const listed = new Set(fields.map((f) => f.name));
+  const all = [...fields, ...create.params.filter((p) => !listed.has(p.name))];
+  const declared = agg.members.flatMap((m) =>
+    m.$type === "Property" ? [(m as Property).name] : [],
   );
-  for (const f of fields) named.add(f.name);
-  return [...fields, ...create.params.filter((p) => !named.has(p.name))];
+  const inherited = fields.filter((f) => !declared.includes(f.name));
+  const own = all
+    .filter((f) => declared.includes(f.name))
+    .sort((x, y) => declared.indexOf(x.name) - declared.indexOf(y.name));
+  const inputOnly = all.filter(
+    (f) => !declared.includes(f.name) && !inherited.includes(f as Property),
+  );
+  return [...inherited, ...own, ...inputOnly];
 }
 
 /** The derived handler name for a target — the single source of truth both
@@ -507,11 +520,11 @@ export function targetHandlerName(t: HandlerTarget | RequestTarget): string {
 
 /** The request record a target's handler takes and its route sends — the
  * single source of truth for the record name, which `_contracts-shared`
- * declares, the handler's one parameter types, and `routes` sends:
- * `<Handler>Command` for a write, `<Handler>Query` for the get-by-id read
- * (`CancelOrderCommand`, `GetOrderByIdQuery`). */
+ * declares, the handler's one parameter types, and `routes` sends.  A record
+ * and its handler share a name (`command CancelOrder` +
+ * `commandHandler CancelOrder`). */
 export function targetRecordName(t: HandlerTarget | RequestTarget): string {
-  return `${targetHandlerName(t)}${t.kind === "getById" ? "Query" : "Command"}`;
+  return targetHandlerName(t);
 }
 
 /** Whether a target's record carries the aggregate's `id`: every kind that
@@ -640,11 +653,17 @@ export function projectionReadTargets(
   return out;
 }
 
-/** Every query-time projection of the context a body can read: unkeyed, with
- *  parameters of a kind the query string carries as one scalar (`isQueryStringParam`).  A projection answering rows is read with
+/** A `keyed by` query-time projection (a source, no fold): rows, read with
+ *  `P.all()`. */
+function isKeyedQueryTime(p: Projection): boolean {
+  return p.key !== undefined && p.source !== undefined && !p.members.some(isProjectionOn);
+}
+
+/** Every query-time projection of the context a body can read, with
+ *  parameters of a kind the query string carries (`isQueryStringParam`).  A projection answering rows is read with
  *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
  *  by `Get<P>`; a parameterised one takes its parameters from a
- *  `<Handler>Query` record.  Both are routed at the derived path
+ *  record named like the handler.  Both are routed at the derived path
  *  (`/projections/<p>`), which the derived surface yields to them. */
 export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   readonly projection: Projection;
@@ -660,8 +679,8 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   }[] = [];
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
-    const shape = astProjectionReadShape(projection);
-    if (shape === undefined || shape !== astProjectionWireShape(projection)) continue;
+    const shape = isKeyedQueryTime(projection) ? "many" : astProjectionReadShape(projection);
+    if (shape === undefined) continue;
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({
@@ -691,11 +710,12 @@ const QUERY_STRING_PRIMITIVES = [
   "guid",
 ];
 
-/** A parameter type the query string carries as one scalar: a primitive of
- *  `QUERY_STRING_PRIMITIVES`, an `X id`, or an enum of the context, optionally
- *  `T?`.  An array or value-object parameter has no query-string spelling. */
+/** A parameter type the query string carries: a primitive of
+ *  `QUERY_STRING_PRIMITIVES`, an `X id`, or an enum of the context, or a list of
+ *  one of those, optionally `T?`.  A value-object parameter has no query-string
+ *  spelling.  The AST twin of `isQueryStringType`. */
 function isQueryStringParam(t: TypeRef, enums: ReadonlySet<string>): boolean {
-  if (t.array || (t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0) return false;
+  if ((t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0) return false;
   if (t.base.$type === "IdType") return true;
   if (t.base.$type === "NamedType") {
     const target = (t.base as { target?: { $refText: string } }).target;
@@ -753,19 +773,16 @@ export function isCorrelationCandidate(p: Property): boolean {
   );
 }
 
-/** `<W>Instance` — the record a workflow instance is answered as: the
- *  correlation field first, then the other state fields in declaration order
- *  (the instance wire's order). */
-export function instanceRecordName(workflow: string): string {
-  return `${upperFirst(workflow)}Instance`;
-}
+export { instanceRecordName };
 
-/** The fields of `<W>Instance`, mirroring the workflow's state fields. */
+/** The fields of `<W>Instance`: the workflow's state fields a read discloses. */
 export function instanceRecordFields(
   workflow: Workflow,
   key: Property,
 ): readonly { readonly name: string; readonly type: TypeRef }[] {
-  const rest = workflow.members.filter(isProperty).filter((p) => p !== key && p.type);
+  const rest = workflow.members
+    .filter(isProperty)
+    .filter((p) => p !== key && p.type && p.access !== "internal" && p.access !== "secret");
   return [key, ...rest].map((p) => ({ name: p.name, type: p.type! }));
 }
 
@@ -785,44 +802,60 @@ export function instanceRoutePath(workflow: string): string {
   return `/workflows/${snake(workflow)}/instances`;
 }
 
-/** Every workflow of the context whose primary `create` (unnamed, not an
- *  event's `by` start) a route can start, with the record it catches: the
- *  implicit `Start<W>` of a positional create, or the declared `command`
- *  record of `create(cmd: StartX)`.  The scaffold routes it at
- *  `POST /workflows/<w>`. */
+/** Every `create` a route can start (not an event's `by` start), with the
+ *  record it catches: the implicit record of a positional create, or the
+ *  declared `command` record of `create(cmd: StartX)`.  The scaffold routes the
+ *  workflow's own at `POST /workflows/<w>` and each further named one at
+ *  `POST /workflows/<w>/<name>`. */
 export function workflowStartTargets(ctx: BoundedContext): readonly {
   readonly workflow: Workflow;
   readonly record: string;
   readonly createName: string | undefined;
+  /** The workflow's own start, the one its page submits. */
+  readonly primary: boolean;
 }[] {
-  const commands = new Set(
-    (ctx.members ?? [])
-      .filter(isPayloadDecl)
-      .filter((p) => p.kind === "command")
-      .map((p) => p.name),
-  );
-  const out: { workflow: Workflow; record: string; createName: string | undefined }[] = [];
+  const out: {
+    workflow: Workflow;
+    record: string;
+    createName: string | undefined;
+    primary: boolean;
+  }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
     const creates = workflow.members.filter(isWorkflowCreateDecl);
     // The create the command route serves: the unnamed command create, else the
     // first create when it is a named command create.
-    const create =
+    const primary =
       creates.find((c) => !c.name && !c.correlation) ??
       (creates[0]?.name && !creates[0].correlation ? creates[0] : undefined);
-    if (!create) continue;
-    const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
-    const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
-    const declared =
-      named !== undefined && commands.has(named) && !sole?.array && !sole?.optional
-        ? named
-        : undefined;
-    out.push({
-      workflow,
-      record: declared ?? workflowStartRecordName(workflow.name, create.name),
-      createName: create.name || undefined,
-    });
+    // Each further named command create has its own route beside it.
+    const beside = creates.filter((c) => c !== primary && c.name && !c.correlation);
+    for (const create of [...(primary ? [primary] : []), ...beside]) {
+      const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
+      const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
+      const declared =
+        named !== undefined && namesCommand(ctx, named) && !sole?.array && !sole?.optional
+          ? named
+          : undefined;
+      out.push({
+        workflow,
+        record: declared ?? workflowStartRecordName(workflow.name, create.name),
+        createName: create.name || undefined,
+        primary: create === primary,
+      });
+    }
   }
   return out;
+}
+
+/** Whether `name`, written in `ctx`, names a `command` record: the context's
+ *  own declaration of that name, else one of the project's system or root
+ *  level, which every context sees.  Read by name, as a macro expands before
+ *  linking. */
+function namesCommand(ctx: BoundedContext, name: string): boolean {
+  const named = (m: AstNode): boolean => (m as { name?: unknown }).name === name;
+  const local = (ctx.members ?? []).find(named);
+  const decl = local ?? projectSystemMembers(ctx).find((m) => isPayloadDecl(m) && named(m));
+  return decl !== undefined && isPayloadDecl(decl) && decl.kind === "command";
 }
 
 /** `Start<W>` / `<Name><W>` — the implicit record a positional workflow
@@ -834,4 +867,25 @@ function workflowStartRecordName(workflow: string, createName?: string | null): 
 /** `/workflows/<w>` — a workflow's command route path. */
 export function workflowStartRoutePath(workflow: string, createName?: string): string {
   return `/workflows/${snake(workflow)}${createName ? `/${snake(createName)}` : ""}`;
+}
+
+/** The names a generated handler function declares itself. */
+const HANDLER_NAMES: ReadonlySet<string> = new Set([
+  "cmd",
+  "query",
+  "result",
+  "db",
+  "events",
+  "tx",
+  "deferredEvents",
+]);
+
+/** The name a handler binds the record it works on to: the aggregate's own
+ *  (`order.confirm()`).  An aggregate called like a word `let` refuses, or like a
+ *  name the generated handler function declares itself (its parameters, its
+ *  transaction, its `result`), binds `record`. */
+export function recordLocal(aggName: string): string {
+  const name = lowerFirst(aggName);
+  const refused = isGrammarKeyword(name) && !isSoftKeyword(name);
+  return HANDLER_NAMES.has(name) || refused ? "record" : name;
 }

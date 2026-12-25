@@ -126,7 +126,9 @@ export const PAGED_META_MEMBERS: ReadonlySet<string> = new Set(
 function genericArgName(arg: TypeIR): string {
   switch (arg.kind) {
     case "primitive":
-      return upperFirst(arg.name);
+      // The built-in record of a history read shares its name with the built-in
+      // audit store aggregate, whose own page is `AuditEntryPaged`.
+      return arg.name === "AuditEntry" ? "AuditEntryHistory" : upperFirst(arg.name);
     case "id":
       return `${upperFirst(arg.targetName)}Id`;
     case "enum":
@@ -178,6 +180,10 @@ export const PAGED_DEFAULT_PAGE_SIZE = 20;
  *  `(PAGED_MAX_PAGE - 1) * PAGED_MAX_PAGE_SIZE` ≈ 5·10⁸ < 2³¹. */
 export const PAGED_MAX_PAGE = 1_000_000;
 export const PAGED_MAX_PAGE_SIZE = 500;
+
+/** The values a paged read's `dir` parameter admits.  `""` is ascending, like
+ *  its twin in `sort`: a list page whose sort state is still empty sends both. */
+export const PAGED_DIRECTIONS: readonly string[] = ["asc", "desc", ""];
 
 export { PAGED_QUERY_PARAMS } from "../../util/paged-query.js";
 

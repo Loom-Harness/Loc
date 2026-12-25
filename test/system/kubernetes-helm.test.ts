@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -21,7 +22,7 @@ const SRC = `
 system Shop {
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   storage primary { type: postgres }
@@ -29,7 +30,7 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   ui Storefront has scaffold(subdomains: [Catalog], api: [ShopApi]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: Storefront { ShopApi: api } port: 3000 }
 }
 language Domain { term Product { plural: Products } }
 `;
@@ -67,12 +68,14 @@ describe("kubernetes / helm emitter", () => {
     expect(dep).toContain("DATABASE_URL");
     // The dev connection string is NOT baked into the deployment.
     expect(dep).not.toContain("postgres://postgres:postgres@db");
-    // The Secret carries the (placeholder) url via values.
+    // The Secret carries the url the operator sets.
     const secret = files.get("helm/templates/secret.yaml")!;
     expect(secret).toContain("kind: Secret");
     expect(secret).toContain(".Values.api.database.url");
-    // values.yaml keeps the dev-compose string as the placeholder default.
-    expect(files.get("helm/values.yaml")!).toContain("postgres://postgres:postgres@db:5432/api");
+    // values.yaml shows the shape and holds no value.
+    expect(files.get("helm/values.yaml")!).toContain(
+      '    # postgres://postgres:<password>@<host>:5432/api\n    migratorUrl: ""',
+    );
   });
 
   it("makes backends ClusterIP and only frontends get an (off-by-default) Ingress", async () => {
@@ -136,7 +139,7 @@ const JAVA_SRC = `
 system Shop {
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   storage primary { type: postgres }
@@ -189,8 +192,8 @@ describe("kubernetes / helm — secret widening + probe alignment", () => {
 const BROKER_SRC = `
 system Acme {
   subdomain Sales {
-    context Orders {
-      aggregate Order has crud {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -209,7 +212,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id unchecked
         status: string
       }
@@ -225,6 +228,7 @@ system Acme {
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderRef: Orders.Order id, status: string, rowVersion: int }
     }
   }
   storage primary { type: postgres }
@@ -246,6 +250,7 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     const broker = files.get("helm/templates/bus-broker.yaml") ?? "";
     expect(broker).toContain("{{- if .Values.brokers.bus.enabled }}");
     expect(broker).toContain("image: apache/kafka:4.1.0");
+    expect(broker).toMatch(/readinessProbe:\n {12}tcpSocket:\n {14}port: 9092\n/);
     // SASL/PLAIN on the client listener; advertised host = the release-
     // prefixed broker Service.
     expect(broker).toContain(
@@ -254,12 +259,14 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     expect(broker).toContain(
       'value: {{ printf "CLIENT://%[1]s-bus:9092,PLAINTEXT://%[1]s-bus:9094" (include "acme.fullname" .) | quote }}',
     );
+    // Each deployable keeps its own password, derived from the operator's.
     expect(broker).toContain(
-      'user_sales_api=\\"dev-bus-sales_api\\" user_ship_api=\\"dev-bus-ship_api\\"',
+      'user_sales_api="{{ include `acme.brokerPassword` (list . `bus` `sales_api`) }}" user_ship_api="{{ include `acme.brokerPassword` (list . `bus` `ship_api`) }}"',
     );
     const values = files.get("helm/values.yaml") ?? "";
     expect(values).toContain("brokers:");
     expect(values).toContain("  bus:\n    enabled: true");
+    expect(values).toContain('    password: ""');
     // Per-deployable channels override knob, empty by default.
     expect(values).toContain('    CHANNEL_LIFECYCLE_BUS_URL: ""');
   });
@@ -268,7 +275,10 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     const files = await filesFor(BROKER_SRC, true);
     const secret = files.get("helm/templates/secret.yaml") ?? "";
     expect(secret).toContain(
-      'sales-api-channel-lifecycle-bus-url: {{ .Values.salesApi.channels.CHANNEL_LIFECYCLE_BUS_URL | default (printf "kafka://sales_api:dev-bus-sales_api@%s-bus:9092" (include "acme.fullname" .)) | quote }}',
+      "{{- if and (not .Values.salesApi.channels.CHANNEL_LIFECYCLE_BUS_URL) .Values.brokers.bus.enabled }}",
+    );
+    expect(secret).toContain(
+      'sales-api-channel-lifecycle-bus-url: "kafka://sales_api:{{ include `acme.brokerPassword` (list . `bus` `sales_api`) }}@{{ include `acme.fullname` . }}-bus:9092"',
     );
     const deployment = files.get("helm/templates/sales-api-deployment.yaml") ?? "";
     expect(deployment).toContain("- name: CHANNEL_LIFECYCLE_BUS_URL");
@@ -281,20 +291,26 @@ describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => 
     expect(broker).toContain("image: apache/kafka:4.1.0");
     expect(broker).toContain('value: "CLIENT://bus:9092,PLAINTEXT://bus:9094"');
     const secret = files.get("k8s/secret.yaml") ?? "";
+    // Raw manifests have no value of their own: the comment shows the shape.
     expect(secret).toContain(
-      'sales-api-channel-lifecycle-bus-url: "kafka://sales_api:dev-bus-sales_api@bus:9092"',
+      '  # kafka://sales_api:<password>@bus:9092\n  sales-api-channel-lifecycle-bus-url: ""',
     );
+    expect(broker).toContain('user_sales_api="" user_ship_api=""');
   });
 
-  it("mounts the generated rabbit definitions via a ConfigMap on a rabbitmq storage", async () => {
+  it("mounts the generated rabbit definitions, which hold passwords, from a Secret on a rabbitmq storage", async () => {
     const rabbitSrc = BROKER_SRC.replace("type: kafka", "type: rabbitmq")
       .replace("delivery: broadcast", "delivery: queue")
       .replace("retention: log", "retention: work");
     const files = await filesFor(rabbitSrc, true);
     const broker = files.get("helm/templates/bus-broker.yaml") ?? "";
     expect(broker).toContain("kind: ConfigMap");
-    expect(broker).toContain("definitions.json: |");
-    expect(broker).toContain('"hashing_algorithm": "rabbit_password_hashing_sha256"');
+    expect(broker).toMatch(/kind: Secret[\s\S]*?definitions\.json: \|-/);
+    expect(broker).toContain(
+      '"password": "{{ include `acme.brokerPassword` (list . `bus` `sales_api`) }}"',
+    );
+    expect(broker).not.toContain("password_hash");
+    expect(broker).toContain("secretName: ");
     expect(broker).toContain("mountPath: /etc/rabbitmq/definitions.json");
     expect(broker).toContain("image: rabbitmq:4-management-alpine");
   });
@@ -327,19 +343,51 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
       'ORDERS_URL: "http://orders-svc:4000"',
     );
     expect(files.get("helm/templates/shipping-svc-config.yaml")).toContain(
-      "ORDERS_URL: {{ .Values.shippingSvc.wiring.ORDERS_URL | quote }}",
+      'ORDERS_URL: {{ .Values.shippingSvc.wiring.ORDERS_URL | default (printf "http://%s-orders-svc:4000" ',
     );
+    // The chart prefixes its Services with the release, so the plain name the
+    // raw manifests use must not be the chart's default.
     expect(files.get("helm/values.yaml")).toMatch(
-      /shippingSvc:[\s\S]*?wiring:[\s\S]*?ORDERS_URL: "http:\/\/orders-svc:4000"/,
+      /shippingSvc:[\s\S]*?wiring:[\s\S]*?ORDERS_URL: ""/,
     );
+  });
+
+  it("gives a declared env(…) client secret a Secret slot, never a ConfigMap value", async () => {
+    const src = SRC.replace(
+      "system Shop {",
+      `system Shop {
+  user { id: string }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") clientSecret: env("SHOP_IDP_SECRET") }
+  }`,
+    ).replace("port: 8080 }", "port: 8080 auth: required }");
+    const files = await filesFor(src, true);
+    expect(files.get("helm/values.yaml")).toMatch(
+      /\napi:[\s\S]*?\n {2}secrets:[\s\S]*?\n {4}SHOP_IDP_SECRET: ""/,
+    );
+    expect(files.get("helm/templates/secret.yaml")).toContain(
+      'api-shop-idp-secret: {{ required "set api.secrets.SHOP_IDP_SECRET" .Values.api.secrets.SHOP_IDP_SECRET | quote }}',
+    );
+    expect(files.get("k8s/secret.yaml")).toContain('api-shop-idp-secret: ""');
+    for (const dir of ["k8s", "helm/templates"]) {
+      expect(files.get(`${dir}/api-deployment.yaml`)).toContain("- name: SHOP_IDP_SECRET");
+      expect(files.get(`${dir}/api-config.yaml`)).not.toContain("SHOP_IDP_SECRET");
+    }
   });
 
   it("refuses the install until a sidecar-only endpoint is set", async () => {
     const files = await filesFor(corpusOnNode("resources"), true);
-    expect(files.get("k8s/d-config.yaml")).toContain('MAIL_URL: ""');
-    expect(files.get("helm/templates/d-config.yaml")).toContain(
-      'MAIL_URL: {{ required "set d.wiring.MAIL_URL" .Values.d.wiring.MAIL_URL | quote }}',
+    // A mail URL can carry credentials, so it is a Secret entry.
+    expect(files.get("k8s/secret.yaml")).toContain('d-mail-url: ""');
+    expect(files.get("helm/templates/secret.yaml")).toContain(
+      'd-mail-url: {{ required "set d.wiring.MAIL_URL" .Values.d.wiring.MAIL_URL | quote }}',
     );
+    for (const dir of ["k8s", "helm/templates"]) {
+      expect(files.get(`${dir}/d-config.yaml`)).not.toContain("MAIL_URL");
+      expect(files.get(`${dir}/d-deployment.yaml`)).toContain("- name: MAIL_URL");
+    }
   });
 });
 
@@ -347,9 +395,10 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 // `helm template` evaluates (the opt-in k8s-validate tier renders the default
 // replica count, which passes).
 describe("kubernetes / helm — inMemory by-id cache", () => {
-  const cached = (storageType: string) => `
+  const cached = (storageType: string) =>
+    bindUiApis(`
 system Shop {
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { name: string } } }
   storage primary { type: postgres }
   storage hot { type: ${storageType} }
   resource st { for: Products, kind: state, use: primary }
@@ -358,7 +407,7 @@ system Shop {
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
 }
 language Domain { term Product { plural: Products } }
-`;
+`);
 
   it("refuses to render more than one replica of a deployable whose cache lives in its process", async () => {
     const deployment = (await filesFor(cached("inMemory"), true)).get(
@@ -373,5 +422,157 @@ language Domain { term Product { plural: Products } }
       "helm/templates/api-deployment.yaml",
     )!;
     expect(deployment).not.toContain("{{- fail ");
+  });
+});
+
+// String pins: a rollout, a second release in a namespace and an ingress host
+// are only observable on a cluster, and the cluster smoke installs one release
+// of one backend once.
+describe("kubernetes / helm — running in production", () => {
+  const selectorBlocks = (yaml: string): string[] =>
+    [...yaml.matchAll(/(?:matchLabels|selector):\n((?: +app\.kubernetes\.io\/.*\n)+)/g)].map(
+      (m) => m[1]!,
+    );
+
+  it("puts the release name in every selector and pod label", async () => {
+    const files = await filesFor(BROKER_SRC, true);
+    let seen = 0;
+    for (const [path, body] of files) {
+      if (!path.startsWith("helm/templates/")) continue;
+      for (const block of selectorBlocks(body)) {
+        seen++;
+        expect(block, path).toContain("app.kubernetes.io/instance: {{ .Release.Name }}");
+      }
+      if (!body.includes("kind: Deployment")) continue;
+      expect(body, path).toMatch(
+        / {6}labels:\n {8}app\.kubernetes\.io\/name: .*\n {8}app\.kubernetes\.io\/instance: /,
+      );
+    }
+    expect(seen).toBeGreaterThanOrEqual(6);
+  });
+
+  it("restarts the pods when only the ConfigMap or the Secret changed", async () => {
+    const files = await filesFor(SRC, true);
+    const api = files.get("helm/templates/api-deployment.yaml")!;
+    expect(api).toContain(
+      'checksum/config: {{ include (print $.Template.BasePath "/api-config.yaml") . | sha256sum }}',
+    );
+    expect(api).toContain(
+      'checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}',
+    );
+    // A frontend reads no Secret, so another workload's never restarts it.
+    expect(files.get("helm/templates/web-deployment.yaml")).not.toContain("checksum/secret");
+  });
+
+  it("lets a pod migrate for as long as startupSeconds before liveness counts", async () => {
+    const files = await filesFor(SRC, true);
+    expect(files.get("helm/values.yaml")).toContain("  startupSeconds: 1800");
+    expect(files.get("helm/templates/api-deployment.yaml")).toMatch(
+      /startupProbe:\n {12}httpGet:\n {14}path: \/health\n.*\n {12}periodSeconds: 5\n {12}failureThreshold: \{\{ max 1 \(div \(int \.Values\.api\.startupSeconds\) 5\) \}\}/,
+    );
+    expect(files.get("k8s/api-deployment.yaml")).toContain("failureThreshold: 360");
+  });
+
+  it("keeps serving for a moment after the pod is told to stop", async () => {
+    const files = await filesFor(SRC, true);
+    for (const dir of ["k8s", "helm/templates"]) {
+      for (const w of ["api", "web"]) {
+        expect(files.get(`${dir}/${w}-deployment.yaml`)).toMatch(
+          /preStop:\n {14}exec:\n {16}command: \["sleep", "5"\]/,
+        );
+      }
+    }
+  });
+
+  it("refuses the install until each secret is set, and ships no dev value", async () => {
+    const elixir = JAVA_SRC.replace("platform: java", "platform: elixir design: coreComponents");
+    const rabbit = BROKER_SRC.replace("type: kafka", "type: rabbitmq")
+      .replace("delivery: broadcast", "delivery: queue")
+      .replace("retention: log", "retention: work");
+    for (const [src, knobs] of [
+      [SRC, ["database.url", "database.migratorUrl", "secrets.SCRAPE_TOKEN"]],
+      [JAVA_SRC, ["database.url", "secrets.SPRING_DATASOURCE_PASSWORD"]],
+      [elixir, ["database.url", "secrets.SECRET_KEY_BASE"]],
+      [BROKER_SRC, []],
+      [rabbit, []],
+      [
+        BROKER_SRC.replace("type: kafka", "type: redis").replace(
+          "retention: log",
+          "retention: ephemeral",
+        ),
+        [],
+      ],
+    ] as const) {
+      const files = await filesFor(src, true);
+      const secret = files.get("helm/templates/secret.yaml")!;
+      for (const knob of knobs) {
+        expect(secret).toContain(`{{ required "set api.${knob}" .Values.api.${knob} | quote }}`);
+        expect(files.get("helm/README.md")).toContain(`\`api.${knob}\``);
+      }
+      // The compose file has these; no cluster artefact may.
+      const compose = files.get("docker-compose.yml")!;
+      const dev = [...compose.matchAll(/(?:SCRAPE_TOKEN|SECRET_KEY_BASE): "([^"]+)"/g)].map(
+        (m) => m[1]!,
+      );
+      for (const [path, body] of files) {
+        if (!/^(helm|k8s)\//.test(path)) continue;
+        for (const value of [...dev, ":postgres@", "Password=postgres", "_runtime@", "dev-bus"]) {
+          expect(body, path).not.toContain(value);
+        }
+      }
+    }
+  });
+
+  it("lets a sign-in return to the hosts of the Ingresses in front of the backend", async () => {
+    const src = SRC.replace(
+      "system Shop {",
+      `system Shop {
+  user { id: string }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
+  }`,
+    ).replace("port: 8080 }", "port: 8080 auth: required }");
+    const config = (await filesFor(src, true)).get("helm/templates/api-config.yaml")!;
+    expect(config).toContain("{{- if and .Values.web.enabled .Values.web.ingress.enabled }}");
+    expect(config).toContain('OIDC_RETURN_ORIGINS: {{ join "," (uniq $origins) | quote }}');
+    // A backend that signs nobody in gets no such setting.
+    expect((await filesFor(SRC, true)).get("helm/templates/api-config.yaml")).not.toContain(
+      "OIDC_RETURN_ORIGINS",
+    );
+  });
+
+  it("bounds the Erlang VM's port table, which the open-file limit would size", async () => {
+    const elixir = JAVA_SRC.replace("platform: java", "platform: elixir design: coreComponents");
+    const files = await filesFor(elixir, true);
+    for (const dir of ["k8s", "helm/templates"]) {
+      expect(files.get(`${dir}/api-config.yaml`)).toContain('ERL_MAX_PORTS: "65536"');
+    }
+  });
+
+  it("prints --set flags that helm accepts", async () => {
+    const notes = (await filesFor(SRC, true)).get("helm/templates/NOTES.txt")!;
+    expect(notes).toContain(
+      "--set web.ingress.enabled=true \\\n  --set web.ingress.host=app.example.com",
+    );
+  });
+
+  it("says in the chart's README what an older release needs before its upgrade", async () => {
+    const readme = (await filesFor(SRC, true)).get("helm/README.md")!;
+    expect(readme).toContain("kubectl delete deployment -l app.kubernetes.io/part-of=shop");
+  });
+});
+
+// String pins: the host check and the config loader are the static server's
+// own settings; the smoke tests reach the page as localhost on a writable disk.
+describe("web image on the shadcn pack", () => {
+  it("answers for any hostname and writes no file", async () => {
+    const files = await filesFor(SRC.replace("design: mantine", "design: shadcn"), false);
+    expect(files.get("web/vite.config.ts")).toMatch(/preview: \{[^\n]*allowedHosts: true/);
+    expect(files.get("web/vite.config.ts")).not.toMatch(/server: \{[^\n]*allowedHosts/);
+    // `native` runs the config as a module, where `__dirname` does not exist.
+    expect(files.get("web/vite.config.ts")).not.toContain("__dirname");
+    expect(files.get("web/Dockerfile")).toContain('"--configLoader", "native"');
   });
 });

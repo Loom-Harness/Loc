@@ -39,6 +39,7 @@ import type {
   PageIR,
   ParamIR,
   ProjectionIR,
+  ReadObserverIR,
   StmtIR,
   StoreIR,
   TestIR,
@@ -49,8 +50,10 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
+import { loweredAggregate, loweredProjection, loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
-import type { SystemIR } from "../types/system.js";
+import type { DeclaredSystemIR } from "../types/system.js";
+import { uiContextsByPrecedence } from "../util/ui-contexts.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -91,6 +94,9 @@ interface ContextIndex {
    *  two contexts maps to `undefined`: no claim is made about it. */
   modelWide: {
     aggregates: ReadonlyMap<string, AggregateIR | undefined>;
+    /** The base each aggregate `extends`, looked up in its own context: a ui
+     *  over several contexts has no context of its own to look in. */
+    bases: ReadonlyMap<AggregateIR, AggregateIR>;
     parts: ReadonlyMap<string, EntityPartIR | undefined>;
     valueObjects: ReadonlyMap<string, ValueObjectIR | undefined>;
     /** Every context's enums (a sibling context's are folded in only at
@@ -118,8 +124,16 @@ function mergedEnums(enums: readonly EnumIR[]): Map<string, Set<string>> {
 function indexModel(model: LoomModel): ContextIndex["modelWide"] {
   const ctxs = allContexts(model);
   const aggregates = ctxs.flatMap((c) => c.aggregates);
+  const bases = new Map<AggregateIR, AggregateIR>();
+  for (const c of ctxs) {
+    for (const a of c.aggregates) {
+      const base = c.aggregates.find((b) => b.name === a.extendsAggregate);
+      if (base) bases.set(a, base);
+    }
+  }
   return {
     aggregates: uniqueByName(aggregates),
+    bases,
     parts: uniqueByName(aggregates.flatMap((a) => a.parts)),
     valueObjects: uniqueByName([...model.rootValueObjects, ...ctxs.flatMap((c) => c.valueObjects)]),
     enums: mergedEnums([...model.rootEnums, ...ctxs.flatMap((c) => c.enums)]),
@@ -158,7 +172,7 @@ function aggregateChain(agg: AggregateIR, index: ContextIndex): AggregateIR[] {
   for (let a: AggregateIR | undefined = agg; a && !seen.has(a.name); ) {
     seen.add(a.name);
     chain.push(a);
-    a = a.extendsAggregate ? index.aggregates.get(a.extendsAggregate) : undefined;
+    a = index.modelWide.bases.get(a);
   }
   return chain;
 }
@@ -227,6 +241,8 @@ interface BodyScope {
   /** Set for an `observe` body, the one body `command` and
    *  `currentUser.copy` name. */
   observer?: boolean;
+  /** Set for a read observer's body, the one body `served` names. */
+  served?: boolean;
 }
 
 /** What a ui (or test) body may name beyond its own bindings.  The page walker
@@ -422,6 +438,9 @@ function verifyRef(
       return;
     case "persisted":
       if (!scope.persisted) miss("stored row (outside a save-time precondition)");
+      return;
+    case "served":
+      if (!scope.served) miss("served row (outside an `observe onRead | onDisclose` body)");
       return;
     case "command":
     case "principal-copy":
@@ -622,6 +641,7 @@ export function verifyLoweredModel(model: LoomModel): LoweringViolation[] {
   for (const ctx of allContexts(model)) {
     const index = indexContext(model, ctx, modelWide);
     for (const agg of ctx.aggregates) verifyAggregate(agg, index, out);
+    verifyReadObservers(ctx.readObservers, ctx.name, index, out);
     for (const vo of ctx.valueObjects) verifyValueObject(vo, index, `${ctx.name}.${vo.name}`, out);
     for (const wf of ctx.workflows) verifyWorkflow(wf, index, out);
     for (const repo of ctx.repositories) {
@@ -742,7 +762,7 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
     agg.fields.map((f) => f.default),
     out,
   );
-  for (const p of agg.savePreconditions)
+  for (const p of loweredAggregate(agg).savePreconditions)
     verifyBody(
       { ...base(`precondition on${p.event}`, [], p.origin), persisted: true },
       [],
@@ -760,7 +780,34 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
       [o.guard],
       out,
     );
+  verifyReadObservers(agg.readObservers, `${index.ctx.name}.${agg.name}`, index, out);
   for (const part of agg.parts) verifyPart(part, index, out);
+}
+
+/** A read observer has no host row: it names `served`, `command` and the
+ *  caller, and no member of anything. */
+function verifyReadObservers(
+  observers: readonly ReadObserverIR[] | undefined,
+  where: string,
+  index: ContextIndex,
+  out: LoweringViolation[],
+): void {
+  for (const o of observers ?? [])
+    verifyBody(
+      {
+        where: `${where}.observe on ${o.events.join(",")}`,
+        index,
+        params: new Set(),
+        functions: new Set(),
+        operations: new Set(),
+        ...(o.origin ? { origin: o.origin } : {}),
+        observer: true,
+        served: true,
+      },
+      o.body,
+      [o.guard],
+      out,
+    );
 }
 
 function verifyPart(part: EntityPartIR, index: ContextIndex, out: LoweringViolation[]): void {
@@ -810,6 +857,12 @@ function verifyValueObject(
   }
   for (const d of vo.derived) verifyBody(base(d.name, []), [], [d.expr], out);
   verifyBody(base("invariants", []), [], invariantExprs(vo.invariants), out);
+  verifyBody(
+    base("field defaults", []),
+    [],
+    vo.fields.map((f) => f.default),
+    out,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -888,7 +941,7 @@ function verifyWorkflowStmt(
     case "variant-match":
     case "send":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return;
     default: {
       const _exhaustive: never = st;
@@ -927,7 +980,7 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "if":
     case "assign":
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = s;
@@ -1004,7 +1057,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "variant-match":
       return [...s.arms.map((a) => a.body), s.elseBody ?? []];
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return [s.body];
     case "precondition":
     case "requires":
@@ -1055,7 +1108,7 @@ function checkWorkflowBlocks(block: readonly WorkflowStmtIR[], report: Report): 
 // ---------------------------------------------------------------------------
 
 /** The ui facet of `sys`: each aggregate's operations and finds. */
-function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
+function uiFacet(model: LoomModel, sys: DeclaredSystemIR | undefined): UiFacet {
   const operations = new Map<string, Set<string>>();
   const ctxs = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
   for (const ctx of [...ctxs, ...model.contexts]) {
@@ -1074,7 +1127,7 @@ function uiFacet(model: LoomModel, sys: SystemIR | undefined): UiFacet {
 
 function verifyUiBodies(
   model: LoomModel,
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
@@ -1082,9 +1135,15 @@ function verifyUiBodies(
   if (ctxs.length === 0 || sys.uis.length === 0) return;
   // A ui spans every context of its system; the model-wide maps resolve its
   // receivers' types.
-  const index = indexContext(model, ctxs[0]!, modelWide);
+  const base = indexContext(model, ctxs[0]!, modelWide);
   const ui = uiFacet(model, sys);
   for (const u of sys.uis) {
+    const aggregates = uiContextsByPrecedence(sys, u.name).flatMap((c) => c.aggregates);
+    const index: ContextIndex = {
+      ...base,
+      aggregates: new Map(aggregates.map((a) => [a.name, a])),
+      parts: new Map(aggregates.flatMap((a) => a.parts.map((p) => [p.name, p] as const))),
+    };
     const functions = names(u.functions);
     const hosts: (PageIR | ComponentIR | StoreIR)[] = [...u.pages, ...u.components, ...u.stores];
     for (const h of hosts) {
@@ -1123,6 +1182,18 @@ function verifyUiBodies(
           ...derived.map((d) => d.name),
         ]);
     }
+    // Listener toasts name the listener's binding: the event, or the row's key.
+    for (const n of [...(u.notifications ?? []), ...(u.readModelListeners ?? [])]) {
+      const scope: BodyScope = {
+        where: `${u.name}.on ${"source" in n ? n.source : n.eventType}`,
+        index,
+        params: new Set([n.bind]),
+        functions,
+        operations: new Set(),
+        ui,
+      };
+      verifyBody(scope, [], n.toasts, out);
+    }
   }
 }
 
@@ -1135,11 +1206,11 @@ function verifyTests(
   modelWide: ContextIndex["modelWide"],
   out: LoweringViolation[],
 ): void {
-  const systemOf = new Map<BoundedContextIR, SystemIR>();
+  const systemOf = new Map<BoundedContextIR, DeclaredSystemIR>();
   for (const sys of model.systems)
     for (const c of sys.subdomains.flatMap((sd) => sd.contexts)) systemOf.set(c, sys);
-  const facets = new Map<SystemIR | undefined, UiFacet>();
-  const facetFor = (sys: SystemIR | undefined): UiFacet => {
+  const facets = new Map<DeclaredSystemIR | undefined, UiFacet>();
+  const facetFor = (sys: DeclaredSystemIR | undefined): UiFacet => {
     let f = facets.get(sys);
     if (!f) {
       f = uiFacet(model, sys);
@@ -1210,12 +1281,12 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
         where: `${where}.on ${h.event}`,
         index,
         self,
-        params: names([...p.params, { name: h.param }]),
+        params: names([...loweredProjection(p).params, { name: h.param }]),
         functions: new Set(),
         operations: new Set(),
         origin: p.origin,
       },
-      h.statements,
+      loweredProjectionOn(h).statements,
       [h.correlation],
       out,
     );
@@ -1230,8 +1301,10 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       where: `${where}.query`,
       index,
       self: sourceSelf,
-      params: names(p.params),
-      functions: new Set(),
+      params: names(loweredProjection(p).params),
+      // A call through the `from` alias (`p.initials()`) is a self-call on the
+      // source row, so it names one of the source aggregate's functions.
+      functions: sourceFunctions(q, index),
       operations: new Set(),
       origin: p.origin,
     },
@@ -1245,10 +1318,23 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       ...(q.selects ?? []).map((s) => (s.aggregate ? aggregateArg(s.aggregate) : s.expr)),
       ...(q.groupBy ?? []),
       ...q.joins.map((j) => j.idRef),
-      ...paramDefaults(p.params),
+      ...paramDefaults(loweredProjection(p).params),
     ],
     out,
     [...(q.sourceAlias ? [q.sourceAlias] : []), ...q.joins.map((j) => j.alias)],
+  );
+}
+
+/** The functions of the aggregate a projection query selects from, inherited
+ *  ones included; a workflow or projection source has none a row can call. */
+function sourceFunctions(
+  q: NonNullable<ProjectionIR["query"]>,
+  index: ContextIndex,
+): ReadonlySet<string> {
+  if (!q.source || q.sourceKind !== "aggregate") return new Set();
+  const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+  return new Set(
+    agg ? aggregateChain(agg, index).flatMap((a) => a.functions.map((f) => f.name)) : [],
   );
 }
 

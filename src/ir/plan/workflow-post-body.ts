@@ -12,8 +12,10 @@
 //   2. audit-flush            the audit rows staged by inline `audited`
 //                             operation calls are written, after the saves
 //                             they describe.
-//   3. state-row-save         the workflow's own correlation row is saved, so a
-//                             later `on` reactor for the same key routes to it.
+//   3. state-row-save         the workflow's own instance is saved, so a later
+//                             `on` reactor for the same key routes to it: its
+//                             correlation row, or — event-sourced, on a live
+//                             backend — the events it folds, on its stream.
 //   4. provenance-flush       the lineage the saved aggregates accumulated is
 //                             written, after the saves that produced it.
 //   5. durable-capture        the outbox rows of the workflow's durable `emit`s
@@ -41,8 +43,13 @@
 import type { BoundedContextIR, WorkflowIR } from "../types/loom-ir.js";
 import { opHasProvSite } from "../util/prov-id.js";
 import { workflowEmits } from "../util/walk.js";
-import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
+import {
+  commandCreateEntryResult,
+  commandCreateResult,
+  emitsCommandRoute,
+} from "../util/workflow-command-route.js";
 import { commandCreateCorrelationParam } from "../util/workflow-own-state.js";
+import { foldedEventNames } from "./event-log.js";
 import { callsAuditedOp } from "./workflow-needs.js";
 import { parentFirstSaves } from "./workflow-parent-saves.js";
 import type { SaveEntry } from "./workflow-saves.js";
@@ -89,6 +96,15 @@ export function provenancedExitSaves(wf: WorkflowIR, ctx: BoundedContextIR): Sav
   });
 }
 
+/** True when the event-sourced `wf`'s command body emits an event it folds, so
+ *  its start owes its stream an append.  Without a parameter that names the
+ *  instance there is no stream to append to, which phase ⑦ refuses. */
+export function commandStartAppends(wf: WorkflowIR): boolean {
+  if (!wf.eventSourced || !emitsCommandRoute(wf)) return false;
+  const folded = foldedEventNames(wf);
+  return workflowEmits(wf.statements).some((e) => folded.includes(e.eventName));
+}
+
 /** The steps the workflow's command route runs after its body, in the order
  *  every backend runs them.  `ctx` is the workflow's owning context.  This is
  *  the route of a body whose saves commit where they are reached: the frozen
@@ -106,13 +122,16 @@ export function postBodySteps(
   ctx: BoundedContextIR,
   inTx: boolean,
   durable?: ReadonlySet<string>,
+  /** An event-sourced start appends to its stream here (`state-row-save`). */
+  appendsStream = false,
 ): PostBodyStep[] {
   const entry = commandCreateEntryResult(wf) !== undefined;
   const steps: PostBodyStep[] = [];
   const exitSaves = parentFirstSaves(wf.statements, wf.savesAtExit).remaining;
   if (exitSaves.length > 0) steps.push({ kind: "exit-saves", saves: exitSaves });
   if (callsAuditedOp(ctx, wf.statements)) steps.push({ kind: "audit-flush" });
-  if (commandCreateCorrelationParam(wf)) steps.push({ kind: "state-row-save" });
+  if (commandCreateCorrelationParam(wf) || (appendsStream && commandStartAppends(wf)))
+    steps.push({ kind: "state-row-save" });
   const prov = provenancedExitSaves(wf, ctx);
   if (prov.length > 0) steps.push({ kind: "provenance-flush", saves: prov });
   if (inTx && workflowEmitsDurable(wf, ctx, durable)) steps.push({ kind: "durable-capture" });

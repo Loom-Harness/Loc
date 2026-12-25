@@ -2,7 +2,7 @@
 system Tasks {
   subdomain Productivity {
     context Tracker has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
 
@@ -15,8 +15,8 @@ system Tasks {
         create(initialTitle: string) requires true {
           precondition initialTitle.length > 0
           let normalised = initialTitle
-          let t: Task id = send CreateTaskCommand { title: normalised, done: false }
-          send MarkDoneTaskCommand { id: t }
+          let t: Task id = send CreateTask { title: normalised, done: false }
+          send MarkDoneTask { id: t }
         }
       }
     }

@@ -8,7 +8,7 @@
 //
 // Each fixture below reaches a different way a shared module used to name a
 // context: the read-scope hook (tenancy, capability filters), the auth
-// middleware's registry gate (organizationContext) and an id-typed user claim.
+// middleware's registry gate (currentTenant) and an id-typed user claim.
 
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";

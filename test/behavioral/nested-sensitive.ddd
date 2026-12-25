@@ -1,0 +1,64 @@
+// A `sensitive(…)` value below the top of an aggregate: inside a
+// value object, a list of them, a value object in a value object, and a
+// contained part.  `nested-sensitive.mjs` boots it and looks for the values in
+// every answer it gives and every event it pushes.
+system NestedSensitive {
+  roles { admin  clerk }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+
+      published valueObject Home { zip: string  street: string sensitive(pii) of this }
+      published valueObject Contact { city: string  phone: string sensitive(pii) of this  rank: int sensitive(pii) of this  home: Home }
+
+      published event Moved is tenantOwned { account: Account id  label: string  contact: Contact internal }
+
+      aggregate Account is tenantOwned {
+        label: string
+        secretRank: int sensitive(pii) of this mask unless currentUser.role == admin
+        contact: Contact provenanced mask unless currentUser.role == admin
+        others: Contact[] mask unless currentUser.role == admin
+        score: int provenanced = 0 mask unless currentUser.role == admin
+        entity Note { text: string  body: string sensitive(pii) of this mask unless currentUser.role == admin }
+        contains notes: Note[]
+
+        create(label: string, secretRank: int, contact: Contact)
+        operation relabel(to: string) { label := to }
+        operation move(to: Contact) {
+          contact := to
+          emit Moved { account: this.id, label: label, contact: to }
+        }
+        operation also(c: Contact) { others += c }
+        operation note(text: string, body: string) { notes += Note { text: text, body: body } }
+        operation rate() { score := contact.rank * 2 + secretRank }
+      }
+      channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  storage bus { type: inMemory }
+  resource state { for: People, kind: state, use: primary }
+  channelSource moves { for: Moves, use: bus }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    channels: [moves]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+}

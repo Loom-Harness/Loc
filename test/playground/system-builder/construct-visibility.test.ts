@@ -63,10 +63,10 @@ const SRC = `system Shop {
       payload OrderResult = OrderOk or OrderFailed
       event Placed is tenantOwned {
       }
-      aggregate Tenant {
+      aggregate Tenant is optimisticallyConcurrent {
         title: string
       }
-      aggregate Order is trackable {
+      aggregate Order is trackable, optimisticallyConcurrent {
         sku: string
         status: string
         secretNote: string mask unless currentUser.id == "root"
@@ -90,7 +90,6 @@ const SRC = `system Shop {
         test "confirming an order" {
         }
       }
-      repository Orders for Order { }
       criterion OrdersById(id: int) of Order = this.id == id
       criterion OrdersOpen of Order = true
       projection OrderRow(limit: int) keyed by sku requires permissions.read {
@@ -158,6 +157,8 @@ const SRC = `system Shop {
           let g = 5
         }
       }
+      response TenantResponse { title: string, trackedAt: string, rowVersion: int }
+      response OrderResponse { sku: string, status: string, secretNote: string, trackedAt: string, rowVersion: int }
     }
   }
   deployable api { platform: node, contexts: [Sales], port: 3000, tenant: user.orgId, serves: none
@@ -194,7 +195,7 @@ describe("Model v2 — context-level constructs render as nodes", () => {
   it("surfaces every declaration-shelf ContextMember kind exactly once", () => {
     const kinds = children(ctxGraph())
       .map((n) => n.kind)
-      .filter((k) => !["aggregate", "valueobject", "event", "repository", "workflow"].includes(k));
+      .filter((k) => !["aggregate", "valueobject", "event", "workflow"].includes(k));
     expect([...new Set(kinds)].sort()).toEqual(
       [
         "channel",
@@ -489,7 +490,7 @@ describe("Model v2 — aggregate-level completeness", () => {
   it("renders unique, the header capabilities, filter / stamp / test", () => {
     const g = aggGraph();
     expect(byId(g, "unique:0").name).toBe("(sku)");
-    expect(byId(g, "with:0").summary).toEqual(["is trackable"]);
+    expect(byId(g, "with:0").summary).toEqual(["is trackable", "is optimisticallyConcurrent"]);
     expect(byId(g, "filter:0").name).toBe('this.status != "void"');
     expect(byId(g, "stamp:0").name).toBe("onCreate");
     expect(byId(g, "test:0").name).toBe("confirming an order");
@@ -660,7 +661,7 @@ describe("Model v2 — edits on the plainly-named read-only constructs", () => {
     expect(parseRawOk(next)).toBe(true);
     // The whole declaration — and nothing but it — left the source. (Matching
     // on its own CST text rather than on the name: `capability trackable`'s
-    // name also appears in `aggregate Order is trackable {`, which must
+    // name also appears in `aggregate Order is trackable, optimisticallyConcurrent {`, which must
     // survive the splice.)
     const declText = (target as AstNode).$cstNode?.text as string;
     expect(next).not.toContain(declText);

@@ -62,14 +62,11 @@ system M {
 }`;
 
 describe("MikroORM timerSource scheduling", () => {
-  it("emits scheduler.ts against the EntityManager, with no drizzle imports", async () => {
-    const sched = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get("d/host/scheduler.ts");
-    expect(sched, "scheduler.ts was not emitted on the mikroorm adapter").toBeDefined();
-    const src = sched as string;
-    expect(src).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(src).toContain("export async function startTimerScheduler(\n  db: EntityManager,");
-    expect(src).not.toContain('from "drizzle-orm"');
-    expect(src).not.toContain('from "./schema"');
+  it("emits a scheduler that names neither persistence library", async () => {
+    const src = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get(
+      "d/host/scheduler.ts",
+    ) as string;
+    expect(src).not.toMatch(/drizzle-orm|@mikro-orm|\/schema"/);
     // pg-boss is adapter-independent (it takes DATABASE_URL directly).
     expect(src).toContain('import { PgBoss } from "pg-boss";');
     expect(src).toContain(
@@ -77,38 +74,32 @@ describe("MikroORM timerSource scheduling", () => {
     );
   });
 
-  it("runs the _timer_runs watermark through the mikro connection", async () => {
-    const src = (await emit(sys("mikroorm", 'cron: "*/5 * * * *"'))).get(
-      "d/host/scheduler.ts",
-    ) as string;
-    // create — self-owned, never in the domain MigrationsIR.
-    expect(src).toContain("await db.getConnection().execute(");
-    expect(src).toContain(
-      `'CREATE TABLE IF NOT EXISTS "d".__timer_runs (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())',`,
-    );
-    // fire upsert (positional `?` params, the emitMikroSeeds idiom).
-    expect(src).toContain(
-      `'INSERT INTO "d".__timer_runs (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()',`,
-    );
-    // catch-up read — rows come back as a plain array here, not `{ rows }`.
-    expect(src).toContain("'SELECT last_fired_at FROM \"d\".__timer_runs WHERE timer = ?',");
-    expect(src).toContain("const raw = seen[0]?.last_fired_at;");
-    expect(src).not.toContain("seen.rows[0]");
-    // first-boot baseline insert.
-    expect(src).toContain(
-      `'INSERT INTO "d".__timer_runs (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO NOTHING',`,
-    );
+  // The store's statements, spelled for MikroORM: positional `?` parameters, and
+  // rows answered as a plain array.  String checks, because no leg boots a timer
+  // on this adapter.
+  const store = async (cadence: string) =>
+    (await emit(sys("mikroorm", cadence))).get("d/platform/timers.store.ts") as string;
+
+  it("keeps the _timer_runs watermark through the mikro connection", async () => {
+    const src = await store('cron: "*/5 * * * *"');
+    expect(src).not.toContain("drizzle-orm");
+    const runs = '\\"d\\".__timer_runs';
+    for (const statement of [
+      `execute("CREATE TABLE IF NOT EXISTS ${runs} (timer text PRIMARY KEY, last_fired_at timestamptz NOT NULL DEFAULT now())")`,
+      `execute("INSERT INTO ${runs} (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO UPDATE SET last_fired_at = now()", [queue])`,
+      `execute("INSERT INTO ${runs} (timer, last_fired_at) VALUES (?, now()) ON CONFLICT (timer) DO NOTHING", [queue])`,
+      `(await conn.execute("SELECT last_fired_at FROM ${runs} WHERE timer = ?", [queue])) as unknown[]`,
+    ]) {
+      expect(src).toContain(statement);
+    }
+    expect(src).not.toContain(".rows");
   });
 
   it("claims the period on the EntityManager connection and maps the claim table", async () => {
-    // Spelling: the claim is the mikro raw-SQL idiom (no drizzle import on this
-    // adapter), over the `_timer` table the entity maps.  Behaviour (one
-    // fire per period) is the booted leg's.
-    const files = await emit(sys("mikroorm", "every: 30s"));
-    const src = files.get("d/host/scheduler.ts") as string;
-    expect(src).toContain(
-      'const claimed = ((await db.getConnection().execute(claimSql.replace("__NOW_MS__", String(Date.now())))) as unknown[]).length > 0;',
+    expect(await store("every: 30s")).toContain(
+      '(await conn.execute(CLAIMS[timer].replace("__NOW_MS__", String(Date.now())))) as unknown[]',
     );
+    const files = await emit(sys("mikroorm", "every: 30s"));
     expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer",');
   });
 
@@ -159,19 +150,12 @@ describe("MikroORM timerSource scheduling", () => {
     expect(noTimers.get("d/host/scheduler.ts")).toBeUndefined();
   });
 
-  it("leaves the drizzle scheduler byte-identical", async () => {
+  it("renders one scheduler for both adapters", async () => {
     for (const cadence of ['cron: "*/5 * * * *"', "every: 30s"]) {
-      const src = (await emit(sys("drizzle", cadence))).get("d/host/scheduler.ts") as string;
-      expect(src).toContain("  db: NodePgDatabase<typeof schema>,");
-      expect(src).toContain('import { sql } from "drizzle-orm";');
-      expect(src).toContain('import type * as schema from "./schema";');
-      expect(src).not.toContain("EntityManager");
-      expect(src).not.toContain("getConnection()");
+      const on = async (adapter: "drizzle" | "mikroorm") =>
+        (await emit(sys(adapter, cadence))).get("d/host/scheduler.ts");
+      expect(await on("drizzle")).toBe(await on("mikroorm"));
     }
-    const drz = (await emit(sys("drizzle", "every: 30s"))).get("d/host/scheduler.ts") as string;
-    expect(drz).toContain(
-      'const claimed = (await db.execute(sql.raw(claimSql.replace("__NOW_MS__", String(Date.now()))))).rows.length > 0;',
-    );
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {
@@ -204,7 +188,7 @@ system M {
   api A has routes(of: Ops)
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string firedAt: datetime }
+      aggregate Sweep is optimisticallyConcurrent { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }

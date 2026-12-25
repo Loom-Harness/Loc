@@ -56,6 +56,7 @@ system S {
       aggregate Order has crud {
         sku: string
         note: string?
+        tags: string[]
         placedAt: datetime
         price: Cost
         invariant sku.matches("^[A-Z]+$")
@@ -77,13 +78,13 @@ system S {
   subdomain D {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         placedAt: datetime
       }
       workflow Pay {
         create(total: Cost) {
-          send CreateOrderCommand { sku: "x", placedAt: now() }
+          send CreateOrder { sku: "x", placedAt: now() }
         }
       }
     }
@@ -110,6 +111,28 @@ describe("node — a zod refine the OpenAPI emitter cannot see", () => {
     const create = routes.split("\n").find((l) => l.trim().startsWith("sku:"));
     expect(create, "the sku field is not emitted").toBeDefined();
     expect(create as string).toContain(REFINE);
+  });
+
+  // A claim no booted tier can make: a `.ddd` string literal has no escape for
+  // U+0000, so no `test e2e` can send one.
+  it("leaves no plain request string unguarded: an optional, a list element, a value object's", async () => {
+    const files = await generateSystemFiles(src("node"));
+    const routes = [...files]
+      .filter(([k]) => k.includes("/a/") && k.endsWith(".ts"))
+      .map(([, v]) => v)
+      .join("\n");
+    const schemas = [
+      ...routes.matchAll(/const (?:CreateOrderRequest|CostSchema) = z\.object\(\{[\s\S]*?\n\}\)/g),
+    ].map((m) => m[0]);
+    expect(schemas).toHaveLength(2);
+    for (const field of ["note", "tags", "currency"]) {
+      const line = schemas
+        .join("\n")
+        .split("\n")
+        .find((l) => l.trim().startsWith(`${field}:`));
+      expect(line, field).toBeDefined();
+      expect(line!.replaceAll(`z.string()${REFINE}`, ""), field).not.toContain("z.string()");
+    }
   });
 
   it("appends the guard AFTER a declared regex — the zod-3 ZodEffects trap", async () => {

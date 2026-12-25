@@ -1,11 +1,13 @@
 # D-SHARING — visibility composes from the tenancy default; row rules and shares add to it; relations are predicates
 
+**Reference:** [ch 17 § Sharing — `shareable`](../language-reference/17-auth.md#sharing--shareable), [ch 17 § Row rules, `when` and `own`](../language-reference/17-auth.md#row-rules-when-and-own)
+
 **Status:** PINNED (owner ruling, 2026-11-09). Builds on D-TENANCY-FLAT.
 Implementation is tracked on GitHub (the tenancy & identity epic).
 
 **Problem.** With hierarchical data levels gone (D-TENANCY-FLAT), a row is
-visible to its own org and nothing else. Real models need more, and need it
-explicitly: a manager shares one record with another org; a category shared
+visible to its own tenant and nothing else. Real models need more, and need it
+explicitly: a manager shares one record with another tenant; a category shared
 with a subsidiary brings its products along; a private note is visible to its
 author only; an operator role reads every tenant. Each of these is a widening
 or narrowing of the tenancy default, and each must stay compilable to one SQL
@@ -24,10 +26,10 @@ already renders.
    | Source | Term |
    |---|---|
    | capability filters, author `filter`s | **Base** |
-   | `is tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating org |
-   | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `auditable`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
+   | `is tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating tenant |
+   | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `attributed`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
    | `allow [write] on X as x where <row predicate>` | **Shares**: rows shown whatever the reach, each through a share record (point 8) |
-   | `allow [write] on <Registry> when …` | the registry rung: every org's registry row for callers the `when` admits, so they may switch into any org; `when` is mandatory, and the target is the `is tenantRegistry` aggregate only |
+   | `allow [write] on <Registry> when …` | the registry rung: every tenant's registry row for callers the `when` admits, so they may switch into any tenant; `when` is mandatory, and the target is the `is tenantRegistry` aggregate only |
    | `deny [write] on X`, `mask unless` | **Deny** removes rows / fields; always wins |
 
    Every rule but a share and the registry rung only narrows. A row shared
@@ -36,7 +38,7 @@ already renders.
 
 2. **`when` and `where` are different things.**
    - `when <expr>` — a condition on the **caller** only (`currentUser`,
-     `organizationContext`, `permissions.*`), evaluated before any query. Several
+     `currentTenant`, `permissions.*`), evaluated before any query. Several
      level rules for one aggregate may coexist, each with its own `when`
      (manager vs clerk); the rules OR together.
    - `where <expr>` — a predicate on the **row**, bound by `as x`, compiled into
@@ -61,30 +63,30 @@ already renders.
    reference a row the caller cannot read: its id is returned, and a dereferenced
    read of the target yields nothing, like any read of an invisible row.
 
-5. **`sharing` is a marker macro that emits plain Loom beside its host.**
-   `has sharing` on aggregate `X` tags `X` and emits (`src/macros/stdlib/sharing/`) an ordinary share aggregate (`XShare`), two policy
+5. **`sharing` is a macro that emits plain Loom beside its host.**
+   `has sharing` on aggregate `X` writes `is shareable` on `X` and emits (`src/macros/stdlib/sharing/`) an ordinary share aggregate (`XShare`), two policy
    functions (`XGranteeIsMe`, `XSharedWithMe`) and two rules (grantees read the
    shares addressed to them; `X` is readable where `XSharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
    Every emitted name carries `X`, so two shareable aggregates never collide; the
    grantee-kind enum `ShareGranteeKind` is a stdlib built-in.
-   - A plain `shareable` stays in the row's org: its share names one person
-     (`user`), and counts only while that person operates in the row's org.
-   - `sharing(partners: P)` is what leaves the org. Its grantee is a
+   - A plain `shareable` stays in the row's tenant: its share names one person
+     (`user`), and counts only while that person operates in the row's tenant.
+   - `sharing(partners: P)` is what leaves the tenant. Its grantee is a
      **kind**, not an include-below flag, so every kind carries exactly the
-     data it needs: `org` (that one org, a partner of the sharer's org), `user`
-     (a person of the row's org). The protection is `allow share on X`, write
-     access to the row in the sharer's own org, a share counting only when it
-     sits in the row's own org, and an org share counting only while the two
-     orgs are partners.
+     data it needs: `tenant` (that one tenant, a partner of the sharer's tenant), `user`
+     (a person of the row's tenant). The protection is `allow share on X`, write
+     access to the row in the sharer's own tenant, a share counting only when it
+     sits in the row's own tenant, and a tenant share counting only while the two
+     tenants are partners.
    - Write shares count only for the write scope.
    - Rules on *dependent* aggregates ("products follow their category") are
      written by the author — whether a relation follows is a domain decision.
 
 6. **Who may share, and what a share opens.**
    - Creating or revoking a share needs `allow share on X [when …]` **and**
-     write access to that row in the sharer's operating org — the unfold's
+     write access to that row in the sharer's operating tenant — the unfold's
      `requires exists X for write as x where x.id == <x> && x.tenantId ==
-     organizationContext.org` (403). A grantee cannot re-share.
+     currentTenant` (403). A grantee cannot re-share.
    - A grant opens the row only: `mask unless` still applies by the grantee's
      own principal.
    - Shares are state-stored (never inside an event stream), co-hosted with
@@ -94,21 +96,21 @@ already renders.
 
 7. **Generated surface of a shareable aggregate.**
    The share aggregate's own derived surface — `POST /api/<x>_shares`,
-   `GET /api/<x>_shares` (the caller org's shares and the ones addressed to
+   `GET /api/<x>_shares` (the caller tenant's shares and the ones addressed to
    it), `POST /api/<x>_shares/{id}/revoke` (OpenAPI and api clients included):
    a share is an ordinary aggregate, so it needs no routing of its own, and a
    revoked share stays on record. Beside it, a scaffolded **Share…** action on the detail page of every frontend and
-   HEEx: a grantee-kind radio (Org / Org and below / User), an org picker over the
-   registry, a user picker over the caller org's memberships (an id input when
+   HEEx: a grantee-kind radio (Org / Org and below / User), a tenant picker over the
+   registry, a user picker over the caller tenant's memberships (an id input when
    the system has none), read/write, and the current grants with Revoke.
 
 8. **A share is proven from the rule itself.** No marker names a share
    record: the compiler proves it. A share's every alternative holds an
    `exists S as s where …` whose `S`
-   - sits in the shared row's own org — `s.tenantId == x.tenantId` is a conjunct;
+   - sits in the shared row's own tenant — `s.tenantId == x.tenantId` is a conjunct;
    - names the caller — a conjunct compares a column of `s` with `currentUser`
-     or `organizationContext`;
-   - is written only by its own org — `S` is `tenantOwned` and no rule widens
+     or `currentTenant`;
+   - is written only by its own tenant — `S` is `tenantOwned` and no rule widens
      who may write it.
 
    A rule on `S` itself that names the caller is the grantee reading its
@@ -122,20 +124,20 @@ already renders.
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has sharing { name: string }
-  aggregate Product is tenantOwned { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable { body: string }
+  aggregate Category is tenantOwned, optimisticallyConcurrent has sharing { name: string }
+  aggregate Product is tenantOwned, optimisticallyConcurrent { name: string  category: Category id }
+  aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent { body: string }
 
   // what `has sharing` on Category unfolds to:
-  aggregate CategoryShare is tenantOwned {
+  aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
     category: Category id
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool
     revoked: bool = false
-    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org {
+    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenantId == currentTenant {
       emit CategoryShared { share: id, category: category }
     }
-    operation revoke() requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org {
+    operation revoke() requires exists Category for write as x where x.id == category && x.tenantId == currentTenant {
       revoked := true
       emit CategoryUnshared { share: id, category: category }
     }
@@ -143,7 +145,7 @@ context Catalog {
   event CategoryShared { share: CategoryShare id  category: Category id }
   event CategoryUnshared { share: CategoryShare id  category: Category id }
   policy CategoryGranteeIsMe(s: CategoryShare): bool =
-    !s.revoked && (s.user == currentUser.id && s.tenantId == organizationContext.org)
+    !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
   policy CategorySharedWithMe(x: Category): bool =
     exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && CategoryGranteeIsMe(s)
   policy CategorySharing {
@@ -164,26 +166,26 @@ context Catalog {
 ```
 
 ```sql
--- Product read for a caller in operating org $org, user $u.
+-- Product read for a caller in operating tenant $tenant, user $u.
 -- CategoryGranteeIsMe(s) inlines to:
---   NOT s.revoked AND s.user = $u AND s.tenant_id = $org
+--   NOT s.revoked AND s.user = $u AND s.tenant_id = $tenant
 SELECT p.* FROM products p
-WHERE p.tenant_id = $org                                       -- Product's tenancy default
+WHERE p.tenant_id = $tenant                                       -- Product's tenancy default
    OR EXISTS (SELECT 1 FROM categories c                       -- Category's own read scope applies
               WHERE c.id = p.category
                 AND EXISTS (SELECT 1 FROM category_shares s
                             WHERE s.category = c.id
-                              AND s.tenant_id = c.tenant_id    -- the share sits in the row's org
+                              AND s.tenant_id = c.tenant_id    -- the share sits in the row's tenant
                               AND CategoryGranteeIsMe(s)));
 ```
 
 A share row belongs to the **sharer's** tenant. The unfold's
 `allow read on CategoryShare … where CategoryGranteeIsMe(s)` is what lets a grantee in
-another org see the share rows addressed to it — and therefore what lets the
+another tenant see the share rows addressed to it — and therefore what lets the
 `exists` inside `CategorySharedWithMe` find them under the scoping rule of item 3. No
 special case: the share aggregate is read through its own rules like any other.
-A share counts only when it sits in the shared row's own org
-(`s.tenantId == x.tenantId`): a share another org writes for a row it does not
+A share counts only when it sits in the shared row's own tenant
+(`s.tenantId == x.tenantId`): a share another tenant writes for a row it does not
 own — or a grantee's re-share — opens nothing.
 
 **Validation (new `loom.*` codes; catalog text in the owning family).**
@@ -220,13 +222,13 @@ rules: it under-shows a grantee's rows and never leaks one.
 - **Default visibility declared on the aggregate** — visibility stays per role in
   `policy` (the established D-POLICY-STYLE / ladder shape); the aggregate only
   opts into *capabilities* (`shareable`).
-- **An include-below flag on an org grantee** — a meaningless `user` + flag
+- **An include-below flag on a tenant grantee** — a meaningless `user` + flag
   combination becomes representable; a kind does not.
 - **An info hint for references to shareable aggregates without a rule** — most
   references must not follow (Invoice → Customer), so it would fire everywhere
   and need a per-reference silencing annotation.
 - **Hierarchical levels** (`deep` / `inherited` / `global`) — removed by
-  D-TENANCY-FLAT; reach beyond one's org is explicit.
+  D-TENANCY-FLAT; reach beyond one's tenant is explicit.
 
 **Consequences.**
 
@@ -236,7 +238,7 @@ rules: it under-shows a grantee's rows and never leaks one.
 - Every backend renders the composed scope from the one `readScope` /
   `writeScope` fact; `exists` and inlined policy functions are its only new
   shapes.
-- Cross-org reporting is code: a handler reads `X.all(C) ignoring tenantOwned`
+- Cross-tenant reporting is code: a handler reads `X.all(C) ignoring tenantOwned`
   behind a permission, rather than a rung on tenant data or a projection.
 
 **Affects.** `docs/auth.md` (policy block, named policy functions, read gates),

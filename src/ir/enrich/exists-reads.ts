@@ -46,6 +46,7 @@ import { inAppExists } from "../util/in-app-exists.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { isDenyFilter } from "../util/tenant-stance.js";
 import { mapExprChildren, walkExprDeep } from "../util/walk.js";
+import { withoutOrigin } from "./mask-flow.js";
 
 type ExistsIR = Extract<ExprIR, { kind: "exists" }>;
 
@@ -58,8 +59,9 @@ const CURRENT_USER: ExprIR = {
   type: { kind: "entity", name: "__User__", declKind: "principal" },
 };
 
-/** Nodes whose write scope has been ANDed in. */
-const DERIVED = new WeakSet<ExistsIR>();
+/** Nodes whose write scope has been ANDed in, with the `where` each was written
+ *  with. */
+const DERIVED = new WeakMap<ExistsIR, ExprIR>();
 
 /** Both derivations over every context of one system.  A quantified aggregate
  *  resolves in the enclosing context first, then in any other context of the
@@ -96,9 +98,9 @@ function deriveContext(
     if (expr.kind !== "exists") return;
     any = true;
     if (!expr.forWrite || DERIVED.has(expr)) return;
-    DERIVED.add(expr);
     const target = aggregateOf(expr.aggregate);
     if (target?.writeScopeFilter) {
+      DERIVED.set(expr, expr.where);
       expr.where = and(expr.where, rebindThis(target.writeScopeFilter, expr));
     }
   });
@@ -106,26 +108,37 @@ function deriveContext(
 
   for (const host of ctx.aggregates) {
     for (const op of membersOf(host)) {
-      inAppExists(op).forEach((x, i) => {
+      for (const x of inAppExists(op)) {
         const target = aggregateOf(x.aggregate);
         const owner = ownerCtx(x.aggregate);
         const repo = owner?.repositories.find((r) => r.aggregateName === x.aggregate);
-        if (!target || !owner || !repo) return;
-        const name = `existsFor${host.name}${pascal(op.name)}${i}`;
-        const derived = existsFind(name, x, target);
-        if (!derived) return;
+        if (!target || !owner || !repo) continue;
+        const byRepo = additions.get(owner.name) ?? new Map<string, FindIR[]>();
+        const list = byRepo.get(repo.name) ?? [];
+        const draft = existsFind("", x, target);
+        if (!draft) continue;
+        const derived = {
+          ...draft,
+          find: named(
+            draft.find,
+            [matchedName(x, target), `findFor${host.name}${pascal(op.name)}`],
+            [...repo.finds, ...list],
+          ),
+        };
         // A find whose filter keeps a principal term takes the request
         // principal as its last parameter, like every principal-reading find.
         const args = findUsesCurrentUser(derived.find)
           ? [...derived.args, CURRENT_USER]
           : derived.args;
-        x.read = { repository: repo.name, find: name, args } satisfies ExistsReadIR;
-        const byRepo = additions.get(owner.name) ?? new Map<string, FindIR[]>();
-        const list = byRepo.get(repo.name) ?? [];
-        if (!list.some((f) => f.name === name)) list.push(derived.find);
+        x.read = {
+          repository: repo.name,
+          find: derived.find.name,
+          args,
+        } satisfies ExistsReadIR;
+        if (!list.includes(derived.find)) list.push(derived.find);
         byRepo.set(repo.name, list);
         additions.set(owner.name, byRepo);
-      });
+      }
     }
   }
 }
@@ -141,6 +154,70 @@ function withFinds(
     return add.length ? { ...r, finds: [...r.finds, ...add] } : r;
   });
   return { ...ctx, repositories };
+}
+
+/** `find` under the first of the names `wants` that is free.  A read already on
+ *  the repository with the same parameters and filter is that read; one with
+ *  another filter keeps the name, and this one takes the next: the last name is
+ *  numbered from its second use. */
+function named(
+  find: FindIR,
+  wants: readonly [string | undefined, string],
+  existing: readonly FindIR[],
+): FindIR {
+  const names = wants.filter((name) => name !== undefined);
+  for (let n = 0; ; n++) {
+    const name = names[n] ?? `${wants[1]}${n - names.length + 2}`;
+    const holder = existing.find((f) => f.name === name);
+    if (!holder) return { ...find, name };
+    if (holder.synthesized && sameRead(holder, find)) return holder;
+  }
+}
+
+/** The name an `exists` reads by: the fields it matches
+ *  (`findByTargetAndGrantee`), among the rows the caller may write
+ *  (`findWritableById`) when it asks for those.  Undefined when its condition is
+ *  more than a few matches, or is the repository's own `findById`. */
+function matchedName(x: ExistsIR, target: AggregateIR): string | undefined {
+  const written = DERIVED.get(x);
+  const asked = written ? existsFind("", { ...x, where: written }, target) : undefined;
+  const fields = matchedFields((asked ?? existsFind("", x, target))?.find.filter);
+  if (!fields) return undefined;
+  const by = fields.map(pascal).join("And");
+  if (written) return `findWritableBy${by}`;
+  return by === "Id" ? undefined : `findBy${by}`;
+}
+
+const MATCHED_FIELDS_IN_A_NAME = 3;
+
+/** The fields a conjunction of `this.<field> == <value>` compares, or
+ *  undefined when the filter is anything else. */
+function matchedFields(filter: ExprIR | undefined): string[] | undefined {
+  const fields: string[] = [];
+  const visit = (e: ExprIR | undefined): boolean => {
+    if (e?.kind === "paren") return visit(e.inner);
+    if (e?.kind !== "binary") return false;
+    if (e.op === "&&") return visit(e.left) && visit(e.right);
+    if (e.op !== "==") return false;
+    const sides = [e.left, e.right].map(ownField);
+    // A field against a field is no lookup value.
+    if ((sides[0] === undefined) === (sides[1] === undefined)) return false;
+    fields.push((sides[0] ?? sides[1])!);
+    return true;
+  };
+  if (!visit(filter) || fields.length > MATCHED_FIELDS_IN_A_NAME) return undefined;
+  return new Set(fields).size === fields.length ? fields : undefined;
+}
+
+function ownField(e: ExprIR): string | undefined {
+  if (e.kind === "paren") return ownField(e.inner);
+  return e.kind === "member" && e.receiver.kind === "this" ? e.member : undefined;
+}
+
+/** Two reads that ask the same, wherever each is written. */
+function sameRead(a: FindIR, b: FindIR): boolean {
+  const read = (f: FindIR): string => JSON.stringify({ ...f, name: "" }, withoutOrigin);
+  return read(a) === read(b);
 }
 
 /** The members whose gates the application layer evaluates. */
@@ -163,12 +240,31 @@ function existsFind(
   const params: ParamIR[] = [];
   const args: ExprIR[] = [];
   let ok = true;
-  const lift = (e: ExprIR, hint: TypeIR | undefined): ExprIR => {
+  /** The name `e` reads by, when it is a plain read. */
+  const nameOf = (e: ExprIR | undefined): string | undefined =>
+    e?.kind === "member"
+      ? e.member
+      : e?.kind === "ref" && (e.refKind === "this-prop" || e.refKind === "param")
+        ? e.name
+        : undefined;
+  const taken = (name: string): boolean => params.some((p) => p.name === name);
+  /** A parameter is called after the field it is compared with; a second one
+   *  on that field, after the value passed for it. */
+  const paramName = (compared: ExprIR | undefined, passed: ExprIR): string => {
+    const field = nameOf(compared) ?? "value";
+    if (!taken(field)) return field;
+    const value = nameOf(passed);
+    if (value !== undefined && !taken(value)) return value;
+    let n = 2;
+    while (taken(`${field}${n}`)) n++;
+    return `${field}${n}`;
+  };
+  const lift = (e: ExprIR, hint: TypeIR | undefined, compared?: ExprIR): ExprIR => {
     if (!readsAnyRow(e)) {
       // A term that reads only the request principal (`currentUser.role ==
-      // "manager"`, `organizationContext.org`) stays in the find: every find
+      // "manager"`, `currentTenant`) stays in the find: every find
       // renderer binds it from the principal exactly as a read scope does,
-      // including the operating-org-vs-id-column text comparison an argument
+      // including the operating-tenant-vs-id-column text comparison an argument
       // of type `string` would lose.
       if (isInline(e) || readsOnlyPrincipal(e)) return e;
       const type = typeOf(e) ?? hint;
@@ -176,7 +272,7 @@ function existsFind(
         ok = false;
         return e;
       }
-      const p = `arg${params.length}`;
+      const p = paramName(compared, e);
       params.push({ name: p, type });
       args.push(e);
       return { kind: "ref", name: p, refKind: "param", type };
@@ -185,8 +281,8 @@ function existsFind(
     if (e.kind === "binary") {
       return {
         ...e,
-        left: lift(e.left, typeOf(e.right) ?? e.rightType),
-        right: lift(e.right, typeOf(e.left) ?? e.leftType),
+        left: lift(e.left, typeOf(e.right) ?? e.rightType, e.right),
+        right: lift(e.right, typeOf(e.left) ?? e.leftType, e.left),
       };
     }
     return mapExprChildren(e, (c) => lift(c, undefined));

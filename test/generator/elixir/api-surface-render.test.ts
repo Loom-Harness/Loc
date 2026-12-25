@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { BoundedContextIR, LoomModel } from "../../../src/ir/types/loom-ir.js";
-import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../../src/ir/util/derived-operations.js";
 import { elixirDocumentedOperations } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
@@ -32,7 +32,7 @@ system P {
   subdomain D {
     context Orders has handlers {
       error Missing { resource: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }

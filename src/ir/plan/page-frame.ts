@@ -21,6 +21,13 @@ export function frameOfPage(ui: UiIR, page: Pick<PageIR, "area">): FrameIR | und
   return best;
 }
 
+/** Whether the ui draws its own frame, in place of the generated shell: a
+ *  `frame:` on the ui itself.  Nothing then renders the shell's sidebar or its
+ *  sign-out control. */
+export function replacesShell(ui: Pick<UiIR, "frames">): boolean {
+  return (ui.frames ?? []).some((f) => f.area.length === 0);
+}
+
 /** The frame key a generator names a frame by: `""` for the ui's own frame,
  *  the area path joined by `_` for an area's. */
 export function frameKey(frame: FrameIR): string {

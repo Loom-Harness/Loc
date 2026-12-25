@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { formNumber } from "../lib/form-text";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, ifMatch, seg } from "./client";
+import { api, ifMatch, pathSegment } from "./client";
 
 
 export const CreateCustomerRequest = z.object({
@@ -27,14 +27,14 @@ export type UpdateCustomerFormState = z.input<typeof UpdateCustomerRequest>;
 /** Post-parse payload shape (z.output) — money fields are Decimal. */
 export type UpdateCustomerPayload = z.output<typeof UpdateCustomerRequest>;
 
-export const AllQuery = z.object({
+export const CustomerListQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
   pageSize: z.coerce.number().int().min(1).max(500).default(20),
   sort: z.string().default("id"),
   dir: z.string().default("asc"),
 });
-export type AllQuery = z.infer<typeof AllQuery>;
-export type AllQueryInput = z.input<typeof AllQuery>;
+export type CustomerListQuery = z.infer<typeof CustomerListQuery>;
+export type CustomerListQueryInput = z.input<typeof CustomerListQuery>;
 
 export const CustomerResponse = z.object({
   id: z.string(),
@@ -50,27 +50,27 @@ export type CustomerListResponse = z.infer<typeof CustomerListResponse>;
 export const CustomerPaged = z.object({ items: z.array(CustomerResponse), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() });
 export type CustomerPaged = z.infer<typeof CustomerPaged>;
 
-export function useAllCustomers(query: AllQueryInput = {}) {
-  const q = AllQuery.parse(query);
+export function useCustomerList(query: CustomerListQueryInput = {}) {
+  const params = CustomerListQuery.parse(query);
   return useQuery({
-    queryKey: ["customers", "list", q],
+    queryKey: ["customers", "list", params],
     queryFn: async () => {
-      const qs = new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)])).toString();
-      const r = await api.get(`/customers${qs ? "?" + qs : ""}`);
-      return CustomerPaged.parse(r);
+      const search = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
+      const response = await api.get(`/customers${search ? "?" + search : ""}`);
+      return CustomerPaged.parse(response);
     },
   });
 }
 
-export function useCustomersOptions() {
+export function useCustomerOptions() {
   return useQuery({
     queryKey: ["customers", "options"],
     queryFn: async () => {
       const rows: CustomerResponse[] = [];
       for (let page = 1; ; page++) {
-        const r = CustomerPaged.parse(await api.get(`/customers?page=${page}&pageSize=500`));
-        rows.push(...r.items);
-        if (page >= r.totalPages) return rows;
+        const batch = CustomerPaged.parse(await api.get(`/customers?page=${page}&pageSize=500`));
+        rows.push(...batch.items);
+        if (page >= batch.totalPages) return rows;
       }
     },
   });
@@ -81,43 +81,43 @@ export function useCustomerById(id: string | undefined) {
     queryKey: ["customers", id],
     enabled: !!id,
     queryFn: async () => {
-      const r = await api.get(`/customers/${seg(id)}`);
-      return CustomerResponse.parse(r);
+      const response = await api.get(`/customers/${pathSegment(id)}`);
+      return CustomerResponse.parse(response);
     },
   });
 }
 
 export function useCreateCustomer() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateCustomerRequest) => {
-      const r = await api.post(`/customers`, input);
-      return z.object({ id: z.string() }).parse(r);
+      const response = await api.post(`/customers`, input);
+      return z.object({ id: z.string() }).parse(response);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["customers"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["customers"] }),
   });
 }
 
 export function useDeleteCustomer() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      await api.delete(`/customers/${seg(id)}`);
+      await api.delete(`/customers/${pathSegment(id)}`);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["customers"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["customers"] }),
   });
 }
 
 export function useUpdateCustomer(id: string) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: UpdateCustomerRequest) => {
-      const loaded = qc.getQueryData<CustomerResponse>(["customers", id]);
-      await api.post(`/customers/${seg(id)}/update`, input, ifMatch(loaded?.rowVersion));
+      const loaded = queryClient.getQueryData<CustomerResponse>(["customers", id]);
+      await api.post(`/customers/${pathSegment(id)}/update`, input, ifMatch(loaded?.rowVersion));
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["customers", id] });
-      qc.invalidateQueries({ queryKey: ["customers"] });
+      queryClient.invalidateQueries({ queryKey: ["customers", id] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
     },
   });
 }

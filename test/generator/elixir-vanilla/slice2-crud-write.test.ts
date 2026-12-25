@@ -20,7 +20,7 @@ const VANILLA_SOURCE = `
 system Tasks {
   subdomain Productivity {
     context Tracker has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
       }
@@ -54,7 +54,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     // Only `title` is required INPUT: `done: bool` carries the language's
     // implicit `false` default and `version: int token = 1` an explicit one, so
     // both are omittable on the wire (as they already were on the other four
-    // backends) and are supplied by `__default/3` instead.
+    // backends) and are supplied by `put_default/3` instead.
     expect(cs).toContain("@required_fields [:title]");
     expect(cs).toContain("def base_changeset");
     // `title` is a string: it is cast with `empty_values: []` and checked for
@@ -63,7 +63,7 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     expect(cs).toContain("|> cast(attrs, @all_fields -- @string_fields)");
     expect(cs).toContain("|> cast(attrs, @string_fields, empty_values: [])");
     expect(cs).toContain("|> validate_required(@required_fields -- @required_strings)");
-    expect(cs).toContain("|> __require_present(@required_strings)");
+    expect(cs).toContain("|> require_present(@required_strings)");
     expect(cs).not.toContain("Ash.Changeset");
   });
 
@@ -86,13 +86,13 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     )!;
     expect(repo).toContain("def insert(attrs)");
     expect(repo).toContain(
-      "def update(%Api.Tracker.Task{} = record, attrs, expected_version \\\\ nil)",
+      "def update(%Api.Tracker.Task{} = task, attrs, expected_version \\\\ nil)",
     );
-    expect(repo).toContain("def delete(%Api.Tracker.Task{} = record)");
+    expect(repo).toContain("def delete(%Api.Tracker.Task{} = task)");
     expect(repo).toContain("Api.Tracker.TaskChangeset.base_changeset");
     expect(repo).toContain("|> RepoRecords.insert()");
     expect(repo).toContain("|> RepoRecords.update(force: true)");
-    expect(repo).toContain("Repo.delete(record)");
+    expect(repo).toContain("Repo.delete(task)");
     expect(repo).toContain("{:error, Ecto.Changeset.t()}");
   });
 
@@ -100,8 +100,8 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
     const ctx = files.get([...files.keys()].find((k) => k.endsWith("lib/api/tracker.ex"))!)!;
     expect(ctx).toContain("defdelegate create_task(attrs)");
-    expect(ctx).toContain("defdelegate update_task(record, attrs, expected_version \\\\ nil)");
-    expect(ctx).toContain("defdelegate delete_task(record)");
+    expect(ctx).toContain("defdelegate update_task(task, attrs, expected_version \\\\ nil)");
+    expect(ctx).toContain("defdelegate delete_task(task)");
     expect(ctx).toContain("as: :insert");
     expect(ctx).toContain("as: :update");
     expect(ctx).toContain("as: :delete");
@@ -115,8 +115,8 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     expect(ctl).toContain('def delete(conn, %{"id" => id})');
     // Write-path returns:
     expect(ctl).toContain("Tracker.create_task(params)");
-    expect(ctl).toContain("Tracker.update_task(record, attrs, expected_version)");
-    expect(ctl).toContain("Tracker.delete_task(record)");
+    expect(ctl).toContain("Tracker.update_task(task, attrs, expected_version)");
+    expect(ctl).toContain("Tracker.delete_task(task)");
     // Status codes:
     expect(ctl).toContain("put_status(201)");
     expect(ctl).toContain("send_resp(conn, 204");

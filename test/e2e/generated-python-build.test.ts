@@ -64,7 +64,7 @@ const CASES: Array<[fixture: string, project: string, flags?: string]> = [
   // `auth: required` — User dataclass + verifier registry + middleware,
   // requires-guarded op/workflow, currentUser-scoped find.
   ["test/e2e/fixtures/python-build/auth.ddd", "api"],
-  // `is auditable` — lifecycle stamps applied before persist: created_at /
+  // `is timestamped, attributed` — lifecycle stamps applied before persist: created_at /
   // updated_at via now(), created_by / updated_by via the request principal id.
   ["test/e2e/fixtures/python-build/auditable.ddd", "api"],
   // Per-operation `audited` (audit-and-logging.md): an audited op stages a

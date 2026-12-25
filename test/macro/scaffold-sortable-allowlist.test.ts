@@ -16,7 +16,7 @@ system SortShop {
   user { id: string  role: string }
   subdomain Sales { context Orders has handlers {
     enum Tier { Gold, Silver }
-    aggregate Customer is versioned has crud {
+    aggregate Customer is optimisticallyConcurrent has crud {
       name: string
       tier: Tier
       salary: money mask unless currentUser.role == admin
@@ -32,9 +32,9 @@ system SortShop {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080, auth: required }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3000 }
+  deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3000 }
 }`;
 
 describe("scaffold list sortable columns = server sort whitelist (F4)", () => {

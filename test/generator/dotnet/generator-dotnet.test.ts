@@ -13,6 +13,7 @@ import {
   generateSystemFiles,
 } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -293,28 +294,28 @@ describe(".NET generator", () => {
     it("DomainExceptionFilter threads the trace id onto the RFC 7807 response", async () => {
       const files = await salesFiles();
       const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
-      // trace_id pulled off the ambient Activity (set by ASP.NET on
+      // traceId pulled off the ambient Activity (set by ASP.NET on
       // every request).  Empty string when no Activity is active.
-      expect(filter).toMatch(/var trace_id = Activity\.Current\?\.TraceId\.ToString\(\) \?\? "";/);
+      expect(filter).toMatch(/var traceId = Activity\.Current\?\.TraceId\.ToString\(\) \?\? "";/);
       // Trace correlation now rides the x-request-id response header (off
       // the RFC 7807 body); each arm returns a ProblemDetails via Problem(...).
       expect(filter).toMatch(/Response\.Headers\["x-request-id"\] = traceId;/);
       // No dev-stub verifier here, so the 403 body is the constant `Forbidden`
       // (ruling D4, #20) — the gate text stays in the log line.
       expect(filter).toMatch(
-        /Problem\(context, 403, "Forbidden", "Forbidden", trace_id, "problem\.forbidden"\)/,
+        /Problem\(context, 403, "Forbidden", "Forbidden", traceId, "problem\.forbidden"\)/,
       );
       expect(filter).toMatch(
-        /Problem\(context, 422, "Unprocessable Entity", de\.Message, trace_id, "problem\.domain-floor"\)/,
+        /Problem\(context, 422, "Unprocessable Entity", domainError\.Message, traceId, "problem\.domain-floor"\)/,
       );
       expect(filter).toMatch(
-        /Problem\(context, 404, "Not Found", nf\.Message, trace_id, "problem\.not-found", TypeParams\(context\)\)/,
+        /Problem\(context, 404, "Not Found", notFound\.Message, traceId, "problem\.not-found", TypeParams\(context\)\)/,
       );
       // Both 500 arms — the extern wrapper and the catch-all — now send the
       // same sanitized detail (RS-26), so this asserts the trace id threads
       // onto it rather than onto a message.
       expect(filter).toMatch(
-        /Problem\(context, 500, "Internal Server Error", "internal", trace_id, "problem\.internal", new System\.Collections\.Generic\.Dictionary<string, object\?> \{ \["requestId"\] = trace_id \}\)/,
+        /Problem\(context, 500, "Internal Server Error", "internal", traceId, "problem\.internal", new System\.Collections\.Generic\.Dictionary<string, object\?> \{ \["requestId"\] = traceId \}\)/,
       );
     });
 
@@ -325,13 +326,13 @@ describe(".NET generator", () => {
       // query is the same shape cross-backend.
       const filter = dotnetFile(await salesFiles(), "Api/DomainExceptionFilter.cs")!;
       expect(filter).toContain(
-        '_log.LogWarning("{Event} message={Message} status={Status}", "forbidden", fe.Message, 403);',
+        '_log.LogWarning("{Event} message={Message} status={Status}", "forbidden", forbidden.Message, 403);',
       );
       expect(filter).toContain(
-        '_log.LogWarning("{Event} message={Message} status={Status}", "disallowed", dx.Message, 409);',
+        '_log.LogWarning("{Event} message={Message} status={Status}", "disallowed", disallowed.Message, 409);',
       );
       expect(filter).toContain(
-        '_log.LogWarning("{Event} message={Message} status={Status}", "domain_error", de.Message, 422);',
+        '_log.LogWarning("{Event} message={Message} status={Status}", "domain_error", domainError.Message, 422);',
       );
       expect(filter).toContain('_log.LogWarning("{Event} status={Status}", "not_found", 404);');
     });
@@ -346,7 +347,7 @@ describe(".NET generator", () => {
       system S {
         subdomain Sales {
           context Orders has handlers, getHandler(of: ByCode) {
-            aggregate Order { code: string }
+            aggregate Order is optimisticallyConcurrent { code: string }
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
@@ -444,7 +445,7 @@ describe(".NET generator", () => {
     // 5. The auto Mediator handler calls the aggregate method DIRECTLY — no
     //    injected `_user`, no HandleAsync dispatch, no ExternHandlerException.
     const handler = dotnetFile(files, "Application/Orders/Commands/ConfirmHandler.cs")!;
-    expect(handler).toMatch(/aggregate\.Confirm\(\);/);
+    expect(handler).toMatch(/order\.Confirm\(\);/);
     expect(handler).not.toMatch(/_user\.HandleAsync/);
     expect(handler).not.toMatch(/IConfirmOrderHandler/);
 
@@ -475,24 +476,24 @@ describe(".NET generator", () => {
       const files = await salesFiles();
       const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
       // ExternHandlerException arm exists and lands on a 500 ProblemDetails.
-      expect(filter).toMatch(/context\.Exception is ExternHandlerException xh/);
+      expect(filter).toMatch(/context\.Exception is ExternHandlerException externFailure/);
       // RS-26 — the body is the same sanitized "internal" every other 500 arm
-      // sends.  This previously pinned `xh.Message`, whose intent was to name
+      // sends.  This previously pinned `externFailure.Message`, whose intent was to name
       // the offending op + aggregate; but that message interpolates the INNER
       // exception the user handler threw (driver text, URLs, connection
       // strings) into a public response.  The operator-facing half is
       // unaffected — the LogError below still carries all three.
       expect(filter).toMatch(
-        /Problem\(context, 500, "Internal Server Error", "internal", trace_id, "problem\.internal", new System\.Collections\.Generic\.Dictionary<string, object\?> \{ \["requestId"\] = trace_id \}\)/,
+        /Problem\(context, 500, "Internal Server Error", "internal", traceId, "problem\.internal", new System\.Collections\.Generic\.Dictionary<string, object\?> \{ \["requestId"\] = traceId \}\)/,
       );
-      expect(filter).not.toMatch(/"Internal Server Error", xh\.Message/);
+      expect(filter).not.toMatch(/"Internal Server Error", externFailure\.Message/);
       // Logs the inner cause server-side via the neutral log-event
       // catalog (Phase 8 .NET).  Template uses `{Event}` head + per-field
       // `{Pascal}` placeholders so a Serilog/structured sink can filter
       // on `Event = "extern_handler_threw"` — same identity the Hono
       // pino payload's `event` key carries.
       expect(filter).toMatch(
-        /_log\.LogError\(xh, "\{Event\} aggregate=\{Aggregate\} op=\{Op\} error=\{Error\}", "extern_handler_threw", xh\.AggName, xh\.OpName, xh\.Message\);/,
+        /_log\.LogError\(externFailure, "\{Event\} aggregate=\{Aggregate\} op=\{Op\} error=\{Error\}", "extern_handler_threw", externFailure\.AggName, externFailure\.OpName, externFailure\.Message\);/,
       );
       // Fallback 500 — same catalog idiom, internal_error event.
       expect(filter).toMatch(
@@ -569,11 +570,11 @@ describe(".NET generator", () => {
       // 5. Aggregate ops get value_computed + precondition_evaluated.
       const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
       // precondition_evaluated — bound temp + trace + conditional throw.
-      expect(order).toMatch(/var __pre_\d+_ok = \(/);
+      expect(order).toMatch(/var preconditionHolds\d* = \(/);
       expect(order).toMatch(
-        /DomainLog\.LogTrace\("\{Event\} aggregate=\{Aggregate\} op=\{Op\} expr=\{Expr\} passed=\{Passed\}", "precondition_evaluated", "Order", "[a-zA-Z]+", "[^"]+", __pre_\d+_ok\);/,
+        /DomainLog\.LogTrace\("\{Event\} aggregate=\{Aggregate\} op=\{Op\} expr=\{Expr\} passed=\{Passed\}", "precondition_evaluated", "Order", "[a-zA-Z]+", "[^"]+", preconditionHolds\d*\);/,
       );
-      expect(order).toMatch(/if \(!__pre_\d+_ok\) throw new DomainException\(/);
+      expect(order).toMatch(/if \(!preconditionHolds\d*\) throw new DomainException\(/);
       // value_computed — appended after each scalar assign (the
       // Confirm op assigns Status = OrderStatus.Confirmed).
       expect(order).toMatch(
@@ -605,7 +606,7 @@ describe(".NET generator", () => {
       expect(program).toMatch(/app\.UseMiddleware<.+\.Middleware\.RequestContextMiddleware>\(\);/);
       const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
       expect(order).not.toMatch(/DomainLog\./);
-      expect(order).not.toMatch(/__pre_\d+_ok/);
+      expect(order).not.toMatch(/preconditionHolds\d*/);
       expect(order).not.toMatch(/precondition_evaluated/);
       expect(order).not.toMatch(/value_computed/);
     });
@@ -625,7 +626,7 @@ describe(".NET generator", () => {
       // Bound to a local first — an inline constant `new[] { … }` argument
       // trips CA1861 under /warnaserror.
       expect(controller).toContain(
-        'var __wireInKeys = new[] { "productId", "qty", "price" };\n        _log.LogTrace("{Event} keys={Keys}", "wire_in", __wireInKeys);',
+        'var wireInKeys = new[] { "productId", "qty", "price" };\n        _log.LogTrace("{Event} keys={Keys}", "wire_in", wireInKeys);',
       );
       // And `confirm()` has zero params — Array.Empty<string>() is
       // the safe empty form (the implicit `new[] { }` is a compile
@@ -650,24 +651,24 @@ describe(".NET generator", () => {
       expect(controller).not.toMatch(/System\.Array\.Empty<string>/);
     });
 
-    it("--trace on: AssertInvariants gains an __op param + emits invariant_evaluated per check", async () => {
+    it("--trace on: AssertInvariants gains an operation param + emits invariant_evaluated per check", async () => {
       // Phase 8 .NET invariants v1 — mirrors Hono Phase 6b.  Invariants
       // run from a shared helper (`AssertInvariants`) that otherwise
       // has no view of the calling op; under --trace the helper takes
-      // a `string __op` parameter threaded by every call site (ctor /
+      // a `string operation` parameter threaded by every call site (ctor /
       // hydration → "<init>", each public op → its own name), and
       // each invariant body becomes a bound-temp + LogTrace +
       // conditional throw triple.
       const files = await salesFiles({ emitTrace: true });
       const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
 
-      // Signature carries the __op param with the "<init>" default so the
+      // Signature carries the operation param with the "<init>" default so the
       // event-sourcing applier / hydration can call AssertInvariants() without
       // args.  (Private since extern (b) Phase 2 — no external caller.)
-      expect(order).toMatch(/void AssertInvariants\(string __op = "<init>"\)/);
+      expect(order).toMatch(/void AssertInvariants\(string operation = "<init>"\)/);
       // Hydration + Create factory pass "<init>"; each op passes its
       // own name.
-      expect(order).toMatch(/e\.AssertInvariants\("<init>"\);/);
+      expect(order).toMatch(/order\.AssertInvariants\("<init>"\);/);
       expect(order).toMatch(/AssertInvariants\("confirm"\);/);
 
       // GUARDED invariant on Order — `lines.count > 0 when status ==
@@ -675,26 +676,26 @@ describe(".NET generator", () => {
       // INSIDE the guard's if-body so an inapplicable invariant
       // doesn't pollute the stream.
       expect(order).toMatch(
-        /if \(this\.Status == OrderStatus\.Confirmed\)[\s\S]+?var __inv_\d+_ok = \(this\.Lines\.Count > 0\);[\s\S]+?DomainLog\.LogTrace\([^)]+"invariant_evaluated", "Order", __op,/,
+        /if \(this\.Status == OrderStatus\.Confirmed\)[\s\S]+?var invariantHolds\d* = \(this\.Lines\.Count > 0\);[\s\S]+?DomainLog\.LogTrace\([^)]+"invariant_evaluated", "Order", operation,/,
       );
 
       // OrderLine's unguarded invariant `quantity > 0` — straight
       // triple, no guard wrap.
       const orderLine = dotnetFile(files, "Domain/Orders/OrderLine.cs")!;
-      expect(orderLine).toMatch(/var __inv_\d+_ok = \(this\.Quantity > 0\);/);
+      expect(orderLine).toMatch(/var invariantHolds\d* = \(this\.Quantity > 0\);/);
       expect(orderLine).toMatch(
-        /DomainLog\.LogTrace\([^)]+"invariant_evaluated", "OrderLine", __op, "quantity > 0", __inv_\d+_ok\);/,
+        /DomainLog\.LogTrace\([^)]+"invariant_evaluated", "OrderLine", operation, "quantity > 0", invariantHolds\d*\);/,
       );
     });
 
     it("--trace off: AssertInvariants stays parameterless + emits the original if-throw shape", async () => {
       const files = await salesFiles(); // no emitTrace
       const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
-      // No __op, no temp binding, no LogTrace.
+      // No operation, no temp binding, no LogTrace.
       expect(order).toMatch(/void AssertInvariants\(\)/);
-      expect(order).not.toMatch(/__inv_\d+_ok/);
+      expect(order).not.toMatch(/invariantHolds\d*/);
       expect(order).not.toMatch(/invariant_evaluated/);
-      expect(order).not.toMatch(/string __op/);
+      expect(order).not.toMatch(/string operation/);
       // Original guarded-and-throw shape preserved.
       expect(order).toMatch(
         /if \(\(this\.Status == OrderStatus\.Confirmed\) && !\(this\.Lines\.Count > 0\)\) throw new DomainException/,
@@ -711,18 +712,18 @@ describe(".NET generator", () => {
       const files = await salesFiles({ emitTrace: true });
       const repo = dotnetFile(files, "Infrastructure/Repositories/OrderRepository.cs")!;
       expect(repo).toMatch(
-        /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "tx_begin", "Order", aggregate\.Id\.Value\);/,
+        /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "tx_begin", "Order", order\.Id\.Value\);/,
       );
       expect(repo).toMatch(
-        /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "tx_commit", "Order", aggregate\.Id\.Value\);/,
+        /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "tx_commit", "Order", order\.Id\.Value\);/,
       );
       expect(repo).toMatch(
-        /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\} error=\{Error\}", "tx_rollback", "Order", aggregate\.Id\.Value, __txErr\.Message\);/,
+        /_log\.LogTrace\("\{Event\} aggregate=\{Aggregate\} id=\{Id\} error=\{Error\}", "tx_rollback", "Order", order\.Id\.Value, exception\.Message\);/,
       );
       // try/catch shape — rollback path re-throws so the seam's call
       // sites still see the original exception.
-      expect(repo).toMatch(/try\s*\n\s*\{[\s\S]+?catch \(Exception __txErr\)/);
-      expect(repo).toMatch(/__txErr\.Message[\s\S]+?throw;/);
+      expect(repo).toMatch(/try\s*\n\s*\{[\s\S]+?catch \(Exception exception\)/);
+      expect(repo).toMatch(/exception\.Message[\s\S]+?throw;/);
     });
 
     it("--trace off: SaveAsync stays at the original one-liner SaveChangesAsync shape", async () => {
@@ -731,10 +732,10 @@ describe(".NET generator", () => {
       expect(repo).not.toMatch(/tx_begin/);
       expect(repo).not.toMatch(/tx_commit/);
       expect(repo).not.toMatch(/tx_rollback/);
-      expect(repo).not.toMatch(/__txErr/);
+      expect(repo).not.toMatch(/exception/);
       // The bare SaveChangesAsync + LogDebug stays exactly as before.
       expect(repo).toMatch(
-        /await _db\.SaveChangesWithAsync\(__db, cancellationToken\);\n\s+_log\.LogDebug\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "repository_save", "Order", aggregate\.Id\.Value\);/,
+        /await _db\.SaveChangesWithAsync\(tracker, cancellationToken\);\n\s+_log\.LogDebug\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "repository_save", "Order", order\.Id\.Value\);/,
       );
     });
 
@@ -759,13 +760,13 @@ describe(".NET generator", () => {
       );
       // repository_save fires after the EF transaction commits.
       expect(repo).toMatch(
-        /_log\.LogDebug\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "repository_save", "Order", aggregate\.Id\.Value\);/,
+        /_log\.LogDebug\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "repository_save", "Order", order\.Id\.Value\);/,
       );
       // event_dispatched per drained event — `ev.GetType().Name` is the
       // concrete subclass name (same shape as Hono's
       // (event as object).constructor.name).
       expect(repo).toMatch(
-        /_log\.LogInformation\("\{Event\} event_type=\{EventType\} aggregate=\{Aggregate\} id=\{Id\}", "event_dispatched", ev\.GetType\(\)\.Name, "Order", aggregate\.Id\.Value\);/,
+        /_log\.LogInformation\("\{Event\} event_type=\{EventType\} aggregate=\{Aggregate\} id=\{Id\}", "event_dispatched", ev\.GetType\(\)\.Name, "Order", order\.Id\.Value\);/,
       );
       // find_executed — the paged collection read logs its page's row count.
       // (A single-row read's `rows=` value is pinned by single-find-rows-log.)
@@ -870,7 +871,7 @@ describe(".NET generator", () => {
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          send DeductCreditCustomer { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -907,8 +908,8 @@ describe(".NET generator", () => {
     // (canonical C# decimal literal) — still valid C#, just more
     // type-honest than the old implicit-conversion form.
     expect(handler).toMatch(/if \(!\(command\.Amount > 0m\)\) throw new DomainException/);
-    expect(handler).toMatch(/_workflowEvents\.Add\(new OrderPlaced\(/);
-    const drainIdx = handler.indexOf("foreach (var ev in _workflowEvents)");
+    expect(handler).toMatch(/newEvents\.Add\(new OrderPlaced\(/);
+    const drainIdx = handler.indexOf("foreach (var ev in newEvents)");
     expect(drainIdx).toBeGreaterThan(handler.indexOf("CreateOrder"));
     // The block is one transaction at the connection's own level.
     expect(handler).toContain("BeginTransactionAsync(cancellationToken)");
@@ -964,7 +965,7 @@ describe(".NET generator", () => {
 
   it("auto Mediator handler for a parameterized extern calls the aggregate method with domain args", async () => {
     // extern (b) Phase 2: the extern op flows through the regular command path,
-    // so the handler calls `aggregate.AddLine(command.ProductId, ...)` with the
+    // so the handler calls `order.AddLine(command.ProductId, ...)` with the
     // DOMAIN-typed command params — no wire `<Op><Agg>Request`, no HandleAsync.
     const files = await generateBackendFiles(
       withPlurals(`
@@ -988,9 +989,7 @@ describe(".NET generator", () => {
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Orders/Commands/AddLineHandler.cs")!;
-    expect(handler).toMatch(
-      /aggregate\.AddLine\(command\.ProductId, command\.Qty, command\.Price\);/,
-    );
+    expect(handler).toMatch(/order\.AddLine\(command\.ProductId, command\.Qty, command\.Price\);/);
     expect(handler).not.toMatch(/HandleAsync/);
     expect(handler).not.toMatch(/AddLineOrderRequest/);
     // And the aggregate declares the partial hook + implements it (scaffold-once).
@@ -1019,27 +1018,27 @@ describe(".NET generator", () => {
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1072,7 +1071,7 @@ describe(".NET generator", () => {
     const files = await salesFiles();
     const filter = dotnetFile(files, "Api/DomainExceptionFilter.cs")!;
     expect(filter).toMatch(
-      /Problem\(context, 404, "Not Found", nf\.Message, trace_id, "problem\.not-found", TypeParams\(context\)\)/,
+      /Problem\(context, 404, "Not Found", notFound\.Message, traceId, "problem\.not-found", TypeParams\(context\)\)/,
     );
   });
 
@@ -1090,7 +1089,7 @@ describe(".NET generator", () => {
       const { enrichLoomModel } = await import("../../../src/ir/enrich/enrichments.js");
       const { generateDotnetForContexts } = await import("../../../src/generator/dotnet/index.js");
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "dotnet")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       const ns = dep.name[0]!.toUpperCase() + dep.name.slice(1);
@@ -1109,7 +1108,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1135,7 +1134,7 @@ describe(".NET generator", () => {
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         deployable api {
@@ -1180,7 +1179,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == admin {  status := "cancelled" }
             }
@@ -1266,7 +1265,7 @@ describe(".NET generator", () => {
         user { id: string  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() requires currentUser.role == admin {
@@ -1388,7 +1387,7 @@ describe(".NET generator", () => {
       const { lowerModel } = await import("../../../src/ir/lower/lower.js");
       const { enrichLoomModel } = await import("../../../src/ir/enrich/enrichments.js");
       const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
-      const sys = loom.systems[0]!;
+      const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "dotnet")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
       const platform = (await import("../../../src/platform/dotnet.js")).default;
@@ -1414,7 +1413,7 @@ describe(".NET generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1445,13 +1444,13 @@ describe(".NET generator", () => {
       // ladder (ir/plan/gate-ladder.ts) runs it before the load, and before
       // the call.
       const handler = [...files.entries()].find(
-        ([p, c]) => p.includes("Commands/") && c.includes("aggregate.Cancel("),
+        ([p, c]) => p.includes("Commands/") && c.includes("order.Cancel("),
       )?.[1];
       expect(handler, "the Cancel command handler").toBeDefined();
       expect(handler).toMatch(/throw new ForbiddenException\(/);
-      const load = handler!.indexOf("var aggregate = await _repo.");
+      const load = handler!.indexOf("var order = await _orders.");
       const gate = handler!.indexOf("throw new ForbiddenException(");
-      const call = handler!.indexOf("aggregate.Cancel(");
+      const call = handler!.indexOf("order.Cancel(");
       expect(gate).toBeLessThan(load);
       expect(load).toBeLessThan(call);
     });
@@ -1629,9 +1628,9 @@ describe(".NET generator", () => {
         withPlurals(`
         system S {
           subdomain D {
-            context Roster {
-              aggregate Pokemon has crud { species: string }
-              aggregate Trainer has crud {
+            context Roster has handlers {
+              aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
+              aggregate Trainer is optimisticallyConcurrent, has crud {
                 name: string
                 party: Pokemon id[]
               }
@@ -1653,13 +1652,13 @@ describe(".NET generator", () => {
         .filter(([p]) => p.endsWith(".cs"))
         .map(([, s]) => s)
         .join("\n");
-      expect(read).toContain("RunFindAllByTrainersHoldingInPartyAsync(");
+      expect(read).toContain("FindHoldingInPartyAsync(");
       // The membership filter reaches the query as an EXISTS-style subquery
       // against the join entity, never as the ignored navigation.
       expect(read).not.toContain("ToExpression() => candidate => (candidate.Party)");
       expect(read).not.toContain("new TrainersHoldingInPartyCriterion(");
       expect(read).toMatch(
-        /TrainerParty\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
+        /TrainerParty\.Any\(link => link\.TrainerId == \w+\.Id && link\.PokemonId == pokemon\)/,
       );
     });
   });

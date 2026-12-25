@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `system S {
   subdomain Core {
     context C has handlers {
-      aggregate Squad is softDeletable has crud {
+      aggregate Squad is softDeletable, optimisticallyConcurrent has crud {
         name: string
         apiKey: string secret
       }

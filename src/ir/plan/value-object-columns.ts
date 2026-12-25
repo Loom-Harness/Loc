@@ -12,7 +12,7 @@
 // A value-object COLLECTION is not flattened here: it is a child table keyed by
 // `(parent_fk, ordinal)` (`valueCollectionsFor`, `ir/util/value-collections.ts`).
 
-import { snake } from "../../util/naming.js";
+import { nestedKey, snake } from "../../util/naming.js";
 import type { TypeIR } from "../types/loom-ir.js";
 import {
   findValueObjectInScope,
@@ -26,7 +26,7 @@ export type ValueObjectScope = TypeScope<ScopeEnum, ScopeValueObject>;
 
 /** One leaf column behind a value-object field. */
 export interface VoLeaf {
-  /** The `_`-joined field chain (`st_atTime`) — the row PROP name the node
+  /** The joined field chain (`stAtTime`) — the row PROP name the node
    *  mappings declare. */
   readonly prop: string;
   /** The column the shared schema names for it (`st_at_time`). */
@@ -75,7 +75,7 @@ function leavesOf(prop: string, column: string, t: TypeIR, scope: ValueObjectSco
   return vo.fields.flatMap((f): VoLeaf[] => {
     const { inner: fi, optional: fo } = unwrap(f.type);
     const selfOptional = fo || !!f.optional;
-    const childProp = prop ? `${prop}_${f.name}` : f.name;
+    const childProp = prop ? nestedKey(prop, f.name) : f.name;
     const childColumn = column ? `${column}_${snake(f.name)}` : snake(f.name);
     const nested = leavesOf(childProp, childColumn, fi, scope);
     if (nested.length > 0) {

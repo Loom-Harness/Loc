@@ -13,7 +13,7 @@
 system HandlerPagedRun {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         region: string
       }
@@ -56,39 +56,39 @@ system HandlerPagedRun {
   }
 
   test e2e "a paged queryHandler pages the criterion's match" against d {
-    api.orders.create({ code: "E-3", region: "EU" })
-    api.orders.create({ code: "E-1", region: "EU" })
-    let na = api.orders.create({ code: "N-1", region: "NA" })
+    SalesApi.createOrder(code: "E-3", region: "EU")
+    SalesApi.createOrder(code: "E-1", region: "EU")
+    let na = SalesApi.createOrder(code: "N-1", region: "NA")
 
-    let eu = api.ordering.listInRegion("EU")
+    let eu = SalesApi.listInRegion(rgn: "EU")
     expect(eu.items.length).toBe(2)
     expect(eu.total).toBe(2)
     expect(eu.page).toBe(1)
     expect(eu.totalPages).toBe(1)
-    expect(api.ordering.listInRegion("SA").total).toBe(0)
-    expect(api.ordering.listInRegion("SA").items.length).toBe(0)
-    let byRecord = api.ordering.listByRegion({ rgn: "EU" })
+    expect(SalesApi.listInRegion(rgn: "SA").total).toBe(0)
+    expect(SalesApi.listInRegion(rgn: "SA").items.length).toBe(0)
+    let byRecord = SalesApi.listByRegion(rgn: "EU")
     expect(byRecord.total).toBe(2)
     expect(byRecord.items.length).toBe(2)
     expect(byRecord.items.where(o => o.code == "N-1").length).toBe(0)
-    expect(api.ordering.listByRegion({ rgn: "NA" }).total).toBe(1)
+    expect(SalesApi.listByRegion(rgn: "NA").total).toBe(1)
 
     // A write the criterion reads moves the row into the match.
-    api.orders.update(na, { code: "N-1", region: "EU" })
-    expect(api.orders.getById(na).region).toBe("EU")
-    expect(api.ordering.listInRegion("EU").total).toBe(3)
-    expect(api.ordering.listByRegion({ rgn: "EU" }).total).toBe(3)
-    expect(api.orders.all().total).toBe(3)
-    let every = api.ordering.pagedOrders()
+    SalesApi.updateOrder(id: na.id, code: "N-1", region: "EU")
+    expect(SalesApi.getOrderById(id: na.id).region).toBe("EU")
+    expect(SalesApi.listInRegion(rgn: "EU").total).toBe(3)
+    expect(SalesApi.listByRegion(rgn: "EU").total).toBe(3)
+    expect(SalesApi.listOrders().total).toBe(3)
+    let every = SalesApi.pagedOrders()
     expect(every.total).toBe(3)
     expect(every.items.length).toBe(3)
     expect(every.page).toBe(1)
     expect(every.totalPages).toBe(1)
     expect(every.items.where(o => o.code == "N-1").first().region).toBe("EU")
-    api.orders.destroy(na)
-    expect(api.orders.getById(na)).toThrow(404)
-    expect(api.ordering.listInRegion("EU").total).toBe(2)
-    expect(api.ordering.pagedOrders().total).toBe(2)
+    SalesApi.destroyOrder(id: na.id)
+    expect(SalesApi.getOrderById(id: na.id)).toThrow(404)
+    expect(SalesApi.listInRegion(rgn: "EU").total).toBe(2)
+    expect(SalesApi.pagedOrders().total).toBe(2)
   }
 }
 

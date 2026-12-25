@@ -90,7 +90,9 @@ pairs a renamed table with its new self, so every later step — a dropped
 indexes/columns (which unblocks table drops) → drop tables in **reverse-topological (child-first)** order
 so a parent is never dropped while a child still references it → create tables in
 **topological (parent-first)** order (Kahn's sort with an alphabetical tiebreak) so
-an inline `REFERENCES` never points at a not-yet-created table → add columns (their
+an inline `REFERENCES` never points at a not-yet-created table (when two aggregates
+refer to each other, node adds the key that points forward as an `ALTER TABLE` once
+every table exists) → add columns (their
 FK targets now exist) → alter columns → add indexes. `CHECK` constraints bracket
 the column work — dropped first (a Postgres constraint keeps its columns alive,
 so it must go before they can be dropped or renamed) and added last (every column
@@ -114,15 +116,26 @@ once, when the generation is recorded, and the chain entry records it
 such flag.
 
 The flag accepts losing data. It does not record SQL that cannot run: a NOT NULL
-column add with no backfill and no default fails on any table with rows and
-leaves the service restarting, so it is refused with or without the flag, and the
-message spells out the block to add:
+column add with no backfill and no default fails on any table with rows, and an
+optional column made required fails on any row that holds NULL. Either leaves the
+service restarting, so it is refused with or without the flag, and the message
+spells out the block to add:
 
 ```ddd
 migration "backfill-priority" { Task.priority := 0 }
 ```
 
-A default on the field, or making it optional, clears it too.
+For a column made required, the backfill fills only the rows that hold NULL. A
+backfill names an aggregate's own field; for a column of an entity part or a
+value object's member, write the statement yourself, and naming the column
+clears the refusal:
+
+```ddd
+migration "backfill-memo" { sql before "UPDATE sales.line SET memo = '' WHERE memo IS NULL" }
+```
+
+Making the field optional clears either refusal, and a default clears an added
+column's: it says nothing about rows that already hold NULL.
 
 - **A removed context.** A context whose chain is recorded but which the model no
   longer declares derives a `dropTable` for each table its chain's head holds, and
@@ -193,7 +206,7 @@ A default on the field, or making it optional, clears it too.
   rename, so no FK is re-emitted. Guarded on baseline existence, so it is a no-op
   once baked in. Derived FK-index names embed the renamed table/column, so the
   diff renames them **in place** via a `renameIndex` step (`ALTER INDEX … RENAME
-  TO`; Ecto `execute/1`) — the same index (columns/uniqueness/predicate/opclasses
+  TO`; Ecto `execute/1`) — the same index (columns/uniqueness/predicate/access method
   match after mapping through the generation's column renames), just a new name,
   zero drop/create (M-T2.1 a). Renaming an aggregate that is the **target** of a
   *sibling* aggregate's reference collection (`Other.xs: Old id[]`) also renames
@@ -208,6 +221,10 @@ A default on the field, or making it optional, clears it too.
     Order -> PurchaseOrder
   }
   ```
+  An entity part, and a list field with a table of its own (`Tax[]`, `X id[]`),
+  are renamed on their aggregate: `Shopper.Note -> Memo`, `Basket.friends ->
+  buddies`. Two fields that trade names in one block (`Shopper.first -> last
+  Shopper.last -> first`) have their values exchanged.
   The old table name is read from the chain, so the old name needs no term.
   A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
   is a table rename too, derived with no step.
@@ -308,16 +325,15 @@ A default on the field, or making it optional, clears it too.
   `NUMERIC(19,4)` — rounds >4-dp rows and stays behind `--allow-destructive`
   as a deliberate, reviewed step. Note `(19,4) → (19,8)` is a *narrowing in
   disguise*: scale grows but integer digits shrink 15 → 11, so it is gated too.
+  The refusal names the column and both types, and prints a query that lists the
+  stored values that do not read as the new type, plus the `sql before` line
+  that rewrites them.
 - **Required-column adds.** A NOT-NULL `addColumn` with no default on a
   previously-existing table fails on any populated table → blocked unless a
   **backfill step** covers it (see § Data migrations — add-with-DEFAULT for a
-  constant value, the safe sequence with a real `UPDATE` for an expression, no
-  flag needed either way), the field carries a **scalar-literal
-  default** (below), or `migrate add` passes `--allow-destructive`.
-  Under the flag it is rewritten into the safe sequence with a
-  `-- TODO backfill …` comment in place of the `UPDATE`: add the column
-  *nullable* → TODO → `SET NOT NULL` (`alterColumnNullable`). Fill in the
-  backfill before applying to real data.
+  constant value, the safe sequence with a real `UPDATE` for an expression) or
+  the field carries a **scalar-literal default** (below). `--allow-destructive`
+  does not record it.
 - **The first TPH subtype's `kind`.** A `sharedTable` base with no shared-table
   subtype owns a plain table with no `kind` column ([inheritance](inheritance.md#storage-strategies)).
   When the first subtype arrives, `kind TEXT NOT NULL` is added with no flag and
@@ -382,9 +398,9 @@ A default on the field, or making it optional, clears it too.
   | Capability | NOT NULL column | Existing rows | On a populated table |
   |---|---|---|---|
   | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | added `DEFAULT false`, the default dropped in the same migration, as a field default (above). No flag, no block |
-  | `versioned` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
+  | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
-  | `auditable` | `created_at`/`updated_at`/`created_by`/`updated_by` | unknown: the real creation time and author are lost | **refused**, same |
+  | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
 
   The nullable one (`deleted_at`) needs nothing. A declared
   `migration "…" { Agg.field := <value> }` block still wins over the automatic
@@ -398,6 +414,7 @@ A default on the field, or making it optional, clears it too.
   fails at apply time on any row holding NULL, so the flip is classified
   destructive too — unless a backfill step covers the column, in which case
   it becomes `UPDATE … WHERE … IS NULL` → `SET NOT NULL`, non-destructive.
+  `--allow-destructive` does not record one without it.
 - **Default changes.** An `alterColumnDefault` (G2.5) — a column's default
   literal added, removed, or edited with its type/nullability unchanged — is
   **never destructive**: it only changes what future `INSERT`s without an
@@ -406,7 +423,7 @@ A default on the field, or making it optional, clears it too.
 
 ```bash
 ddd migrate add drop-legacy app.ddd                       # aborts on a destructive delta
-ddd migrate add drop-legacy app.ddd --allow-destructive   # records it (drops; NOT-NULL → 3-step)
+ddd migrate add drop-legacy app.ddd --allow-destructive   # records it (drops)
 ```
 
 ### The inferred rename announces itself — `loom.migration-rename-inferred`
@@ -431,7 +448,7 @@ loom.migration-rename-inferred warning: migration for module "Cat": inferred a R
   nullability, no backfill and no default). If these are unrelated columns, the old column's
   data will land under the new name. Declare the intent either way:
     migration "rename-…" { <Aggregate>.<oldField> -> <newField> }   // yes, a rename
-    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get
+    migration "backfill-…" { <Aggregate>.<newField> := <value> }     // no — a new column, and this is what its existing rows get
 ```
 
 It is a **warning**, deliberately, and it does not gate the exit code: the
@@ -750,6 +767,9 @@ columns: generation 1 adds the new column and fills it from the old
 (`Order.totalCents = total * 100`); generation 2 drops the old column
 (destructive-gated, deliberate). An in-place `alterColumnType` keeps the
 blind `USING col::type` cast — Postgres fails loudly on impossible casts.
+A scalar that becomes a list of the same type (`note: string` →
+`note: string[]`) is not cast but wrapped: each stored value becomes a
+one-element list, NULL stays NULL, and no flag is needed.
 
 **TPH concrete renames.** Renaming a TPH concrete changes no DDL, but its
 rows keep the old `kind` discriminator — the rename cascade emits a ledgered
@@ -796,8 +816,10 @@ not come up, and every later generation queues behind it. So `generate system`
 warns, at derivation time, beside the other phase-⑨ advisories:
 
 ```text
-loom.migration-unique-on-existing-table warning: migration for module "Retail": adds unique index accounts_number_uq on existing table banking.accounts (number). Rows already stored may violate it — … dedupe them AHEAD of the index in this same generation (declaring one silences this warning):
-    migration "dedupe-…" { sql before "UPDATE <schema>.<table> SET … WHERE …" }
+loom.migration-unique-on-existing-table warning: migration for module "Retail": adds unique index accounts_number_uq on existing table banking.accounts (number). Rows already stored may violate it — … List the duplicates:
+    SELECT "number", count(*) FROM "banking"."accounts" GROUP BY "number" HAVING count(*) > 1;
+If there are any, dedupe them AHEAD of the index in this same generation (declaring one silences this warning):
+    migration "dedupe-…" { sql before "UPDATE banking.accounts SET number = … WHERE …" }
 1 warning(s) in derived migrations.
 ```
 
@@ -832,7 +854,7 @@ says what the stored values become. Three things do:
 
 ```ddd
 enum EmploymentType { permanent }          // was { permanent, contractor }
-aggregate Employee { kind: EmploymentType }
+aggregate Employee is optimisticallyConcurrent { kind: EmploymentType }
 ```
 
 ```text
@@ -853,6 +875,42 @@ enum gains or loses a member, so the generation records a comment step instead,
 and the chain's baseline moves with the model. A baseline recorded before member
 lists were kept has nothing to compare against, so its first generation is not
 checked on those columns.
+
+### Data stored as JSON changes like a column — `loom.migration-stored-json`
+
+A `shape: document` aggregate is one JSONB value, and `shape: embedded` folds its
+parts and value objects into JSONB columns. A chain's snapshot records the shape
+of each such column (`storedJson`), and a change inside one is treated as the
+same change to a relational column is:
+
+| Change | What `migrate add` does |
+|---|---|
+| a new optional field | records it |
+| a new field with a constant default, or a new list | records it, and fills the stored rows |
+| `migration "…" { Receipt.store -> shop }` on a document's own field | records it, and moves the key in the stored rows |
+| a new required field, a removed or renamed field, an optional one made required, a retype, an enum value removed | refuses, and prints the statement to complete |
+
+```ddd
+aggregate Receipt { store: string  till: int = 1  contains lines: Line[] … }   // shape: document
+```
+```sql
+UPDATE shop.receipts SET data = jsonb_build_object('till', '1'::jsonb) || data WHERE data IS NOT NULL;
+```
+
+A `sql` step that names the table is the author's answer: the printed statement,
+completed. A chain whose head predates the recorded shapes has them added by its
+next entry, and `generate system` does not wait for that.
+
+### A shared table's subtypes — `loom.migration-shared-table-rows`
+
+Under `inheritanceUsing: { Base: sharedTable }` every concrete's own column is
+nullable, and its rows are told apart by `kind`, so the table alone does not show
+two changes the snapshot therefore records per concrete:
+
+- a field a concrete newly requires is null in the rows it has: declare
+  `migration "…" { Card.issuer := "bank" }`, or give the field a default;
+- a concrete that is gone leaves rows no reader selects: declare the rename
+  (`Giro -> Transfer`), or delete its rows in a `sql` step.
 
 ### A stored event changes only compatibly — `loom.migration-stored-event`
 
@@ -936,6 +994,31 @@ written `exposed(…)`. The same holds for a field's backfill. A step that canno
 be honoured is `loom.projection-fill-invalid`. `--allow-destructive` does not
 answer the refusal; `empty` does. A chain's first generation needs no fill.
 
+### A new field on a folded projection
+
+The rows already there fold no old event again, so `ddd migrate add` fills the
+new column in the same migration:
+
+```ddd
+migration "add-board" {
+  OrderBoard := from Order as o select order = o.id, total = o.total, doubled = o.total * 2
+}
+```
+
+```sql
+ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
+UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
+  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
+```
+
+A field the projection's fill step selects is computed from the stored row under
+the key. Every other row, and every field with no fill, gets what a new row
+starts with (the field's default, else its type's zero), and the command says so
+(`loom.migration-projection-column-start`): a counter that starts at 0 for old
+rows is not the true count. An optional field with no default stays `NULL`. A
+required field whose default has no SQL form is refused.
+
 ### Enum value renames — `Enum.Old -> New`
 
 A stored enum value is the value's **name** (`status = 'Draft'`), so renaming a
@@ -1015,7 +1098,7 @@ false`), so a live row may reuse a soft-deleted row's key. The index name
 (`<table>_<cols>_uq`) depends only on the table and the columns, so flipping the
 capability keeps the name and changes only the predicate. The index diff
 compares the whole index (columns after renames, uniqueness, predicate,
-opclasses), not only the name: a same-named index whose shape changed is
+access method), not only the name: a same-named index whose shape changed is
 **rebuilt**, as a `DROP INDEX` + `CREATE … INDEX`, because Postgres cannot alter
 an index predicate. The drop rides the leading index-drop bucket and the create
 the trailing index-add bucket, so a predicate that names `is_deleted` is created
@@ -1025,7 +1108,7 @@ render the shared Postgres SQL.
 
 ```ddd
 // generation 1: aggregate Account has crud { number: string  unique (number) }
-aggregate Account is softDeletable has crud { number: string  owner: string  unique (number) }
+aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
@@ -1186,8 +1269,23 @@ dedicated **`MigrationShapeChangeError`** (`loom.migration-shape-change`) instea
 of the generic destructive listing. Under `--allow-destructive` there is **no
 drop**: the old table is renamed to `<table>__pre_reshape` (kept for the data
 move), the new shape is created empty, and a `-- TODO reshape …` recipe marks the
-`INSERT … SELECT` the operator runs. The backup is recorded in the written
-snapshot, so its cleanup drop is destructive-gated the *next* generation.
+`INSERT … SELECT` the operator runs.
+
+**The backup waits for you.** It is recorded in the written snapshot and holds the
+only copy of the rows, so its drop is never a pending change by itself and never
+rides along with another entry, a destructive one included. Release the reshape,
+copy the rows, then record the drop as an entry of its own:
+
+```bash
+ddd migrate add reshape app.ddd --allow-destructive       # release this
+ddd migrate status app.ddd                                # "Held from a reshape: …"
+# copy the rows on every database, then, with no other change pending:
+ddd migrate add drop-backup app.ddd --allow-destructive   # and release that
+```
+
+A backup keeps no foreign key into a live table, so it does not refuse a delete
+the running app makes meanwhile. Reshaping the same table again before the drop
+names the second backup `<table>__pre_reshape_2`.
 
 The same goes for every **owned child table** the new shape no longer has. A
 relational aggregate keeps its parts, value collections and `X id[]` join tables
@@ -1197,12 +1295,12 @@ to a backed-up table (directly, or through another child) is renamed to
 `<table>__pre_reshape` beside the root, with its own TODO recipe; the gate's
 listing names them. Its FK follows the root's rename (Postgres and Ecto carry an
 FK across `RENAME`), so the backups still join to each other for the copy, and
-the next generation's cleanup drops the children before the root. An `X id`
+the entry that drops the backups drops the children before the root. An `X id`
 reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
 ```ddd
-aggregate Cart {
+aggregate Cart is optimisticallyConcurrent {
   owner: string
   lines: Line[]                    // value collection → cart_lines
   contains items: Item[]           // part → items
@@ -1219,9 +1317,9 @@ ALTER TABLE "carts" RENAME TO "carts__pre_reshape";
 ALTER TABLE "cart_lines" RENAME TO "cart_lines__pre_reshape";
 ALTER TABLE "items" RENAME TO "items__pre_reshape";
 CREATE TABLE "carts" ("id" UUID NOT NULL, "data" JSONB NOT NULL, "version" INTEGER NOT NULL, PRIMARY KEY ("id"));
--- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
--- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
--- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup under --allow-destructive
+-- TODO reshape (carts: saving shape relational → document): copy data from carts__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
+-- TODO reshape (carts: saving shape relational → document): copy data from cart_lines__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
+-- TODO reshape (carts: saving shape relational → document): copy data from items__pre_reshape into the new shape (e.g. INSERT … SELECT), then drop the backup with a `ddd migrate add <name> <file.ddd> --allow-destructive` of its own
 ```
 
 ## The migration chain — `migrations/` beside the source
@@ -1269,7 +1367,7 @@ ddd migrate add initial app.ddd             # first recorded generation: each ch
 ddd migrate add rename-order-qty app.ddd    # every later schema change, kebab-case name, in each chain it touches
 ddd migrate status app.ddd [--json]         # each chain's head, what is not recorded yet, and whether recording it is destructive
 ddd migrate remove app.ddd                  # delete the newest entry of any chain (one no database has applied)
-ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other
+ddd migrate rebase app.ddd                  # after a merge leaves a chain with two heads, re-record one on top of the other (--allow-destructive when the merge drops something)
 ddd generate system app.ddd -o out          # renders the chains; never records anything
 ```
 
@@ -1348,7 +1446,8 @@ once merged. `generate system` and `migrate status` then refuse the chains
 later-recorded branch's entries in every forked chain (`--move <version>` picks
 the other side) and records the merged model's changes again on top of the
 remaining heads, under the moved migration's name (`--name` to change it) and
-with its `--allow-destructive` decision. The same error covers a missing
+with its `--allow-destructive` decision, or the command's own: a merged model that
+drops what the other branch recorded needs the flag here. The same error covers a missing
 predecessor, an entry numbered at or below the one it follows, a file whose
 path does not match its contents, two entries of one chain sharing a name, and
 unparseable JSON (an unresolved merge conflict).
@@ -1430,7 +1529,7 @@ spelling (`routeSegmentFor`).  The order matters for a name that ends in an acro
 
 ```ddd
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     placedAt: datetime
     customer: Customer id
     status: OrderStatus
@@ -1473,8 +1572,9 @@ the target's primary key, with no tenant column: ids are globally unique and
 admission confines a tenant-scoped reference to the caller's tenant. The chain
 orders a referenced table before its referrers; a reference that carries no key
 (different database, `unchecked`, a frozen target) is an id-only column.
-Toggling a field between checked and `unchecked`, or moving a context to another
-database, is recorded as `addForeignKey` / `dropForeignKey`:
+Toggling a field between checked and `unchecked`, naming another aggregate, or
+moving a context to another database is recorded as `addForeignKey` /
+`dropForeignKey`. A reference within one context is recorded the same way:
 
 ```sql
 ALTER TABLE "sales"."orders" ADD CONSTRAINT "orders_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "catalog"."products" ON DELETE RESTRICT NOT VALID;
@@ -1483,14 +1583,17 @@ ALTER TABLE "sales"."orders" VALIDATE CONSTRAINT "orders_product_id_fkey";
 
 `addForeignKey` renders `NOT VALID` then `VALIDATE` (no long ACCESS EXCLUSIVE
 scan) and is destructive: rows that dangle fail the validate, so it needs
-`--allow-destructive`. `dropForeignKey` is compatible for data. Ecto refuses both ops.
+`--allow-destructive`; the refusal prints a query that lists them and the
+`sql before` line that repairs them. `dropForeignKey` is compatible for data; it finds the key
+by its column, because a constraint keeps its old name when the table or column
+is renamed. Ecto refuses both ops.
 
 **Value objects → flattened columns.** A `price: Money` field destructures into
 `price_amount`, `price_currency` (recursively for nested VOs), each tagged with a
 `voGroup`. Every other table, on every backend, has the
 columns as they are.
 
-<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/elixir-records-seam-census.test.ts` -->
+<!-- gate: `test/system/shared-database-layout-census.test.ts`, `test/system/frozen-emitter-census.test.ts` -->
 
 **Renaming a value-object field renames its leaf columns.** A value object is
 its leaf columns on every backend, so a leaf rename (`street` → `road`) is a
@@ -1510,7 +1613,7 @@ path). The builder emits one `CheckShape` per optional VO *node*:
 ```ddd
 valueObject Geo  { lat: decimal  lng: decimal }
 valueObject Addr { line1: string  line2: string?  city: string  geo: Geo? }
-aggregate Order { shipTo: Addr? }
+aggregate Order is optimisticallyConcurrent { shipTo: Addr? }
 ```
 
 ```sql
@@ -1584,7 +1687,7 @@ serving data its own published contract forbids.
 
 ```ddd
 enum Skill { physio, gp, dentist }
-aggregate Appt { skill: Skill  backup: Skill? }
+aggregate Appt is optimisticallyConcurrent { skill: Skill  backup: Skill? }
 ```
 
 ```sql
@@ -1626,7 +1729,7 @@ there is no `ordinal` column. Read-back order is a read-time projection — ever
 backend orders the rows by the target FK id.
 
 ```ddd
-aggregate Order { items: Product id[] }
+aggregate Order is optimisticallyConcurrent { items: Product id[] }
 ```
 
 ```sql
@@ -1665,13 +1768,11 @@ event_id, received_at)` on node ([D-CONSUMER-INBOX](decisions/D-CONSUMER-INBOX.m
 The Node behavioral harness proves every ORM-mapped column is migrated on each
 case.
 
-**Optimistic concurrency (`versioned`).** Every aggregate is versioned by
-default — the macro layer splices the `versioned` capability into each one that
-is not event-sourced (`persistedAs: eventLog`, whose `(stream_id, version)`
-stream already is its concurrency control) — so a plain aggregate gains a
-`row_version INTEGER NOT NULL DEFAULT 1` state column (the `rowVersion`
-member; `version` stays free for domain data); writing `is versioned` is
-redundant. Every backend's save path emits
+**Optimistic concurrency (`optimisticallyConcurrent`).** An aggregate that
+applies the capability gains a `row_version INTEGER NOT NULL DEFAULT 1` state
+column (the `rowVersion` member; `version` stays free for domain data).  It is
+refused on a `persistedAs: eventLog` aggregate, whose `(stream_id, version)`
+stream already is its concurrency control.  Every backend's save path emits
 a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
 HTTP **409** when zero rows match — a lost-update guard. See
 [`capabilities.md`](capabilities.md).
@@ -1684,6 +1785,32 @@ above. The advisory `loom.index-suggestion` lint (D-INDEX-SUGGEST) points at
 filtered columns that lack one; it never emits an index on its own. See
 [`resources.md`](resources.md).
 
+**File indexes.** On a live host that serves uploaded files, each JSON column
+holding a `File` gets a derived GIN index, `<table>_<column>_file_idx`. It serves
+one question: which rows hold a key
+([`resources.md`](resources.md#who-reads-an-uploaded-file)).
+
+```ddd
+aggregate Doc is optimisticallyConcurrent, has crud { title: string  body: File? }
+```
+```sql
+CREATE INDEX "docs_body_file_idx" ON "work"."docs" USING gin ("body" jsonb_path_ops);
+```
+
+| Stored as | Index |
+|---|---|
+| a `File` column, a part, a list of value objects | one per column |
+| `shape: document` | one on `data` |
+| `shape: embedded` | one per `File` field and per containment column |
+| `persistedAs: eventLog` | one on the context log's `data`, partial on the events that record a file |
+| a table with a `File[]` field | none on that table: the list is a `jsonb[]`, which no index can search, so the table is read whole |
+
+A frozen host gets none, because its download is answered from the key alone and
+asks no row. A database recorded before the index gains it as one
+`CREATE INDEX CONCURRENTLY`, which `ddd diff` classifies as compatible. As with
+every schema change, `generate system` refuses until `ddd migrate add` records it.
+<!-- gate: `test/system/file-index.test.ts` -->
+
 **Schema qualification.** Each table is stamped with its owning context's Postgres
 schema (`snake(context.name)` by default, or the dataSource `schema:` override).
 The SQL renderer emits `CREATE SCHEMA IF NOT EXISTS` and qualifies table/FK/index
@@ -1692,7 +1819,7 @@ references. `undefined` means the unqualified `public` schema.
 ## Workflow instances under a tenancy
 
 Under a tenancy the `node` backend keys a workflow's instance table by
-`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-org)).
+`(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
 On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
 drops the primary key and adds the composite one. No other table's key is
 replaced.
@@ -1716,6 +1843,30 @@ eventLog` stream keeps its bare key and no tenant): no read answers it and no
 event continues it. An event that would have continued it is dropped, or starts
 a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
 matter before upgrading.
+
+## Renamed fields of the stored caller copy
+
+The [copy of the caller](auth.md#the-copy-of-the-caller--principalcopy) is
+stored as JSON, so renaming one of its fields is a data step of the chain. For
+the stores the compiler owns (the audit log's `actor`, and the origin in an
+outbox row and its payload), `ddd migrate add` records the step once per chain
+and keeps every value (`src/system/caller-copy-renames.ts`).
+
+**Upgrade note: `homeOrg` is now `homeTenant`.** A model that stores
+`currentUser.copy` in a `json` field of its own renames the key there itself:
+the compiler does not search a model's own columns.
+
+```ddd
+aggregate Trail { action: string  actor: json }
+// …
+migration "trail-home-tenant" {
+  sql "UPDATE sales.trails SET actor = (actor - 'homeOrg') || jsonb_build_object('homeTenant', actor->'homeOrg') WHERE jsonb_exists(actor, 'homeOrg')"
+}
+```
+
+A query, report or log filter outside the model that reads `homeOrg` from these
+columns or from the `audit_recorded` log line has to read `homeTenant` too.
+<!-- gate: `test/system/caller-copy-renames.test.ts` -->
 
 ## The Postgres SQL renderer
 
@@ -1758,7 +1909,7 @@ database could not replay them; `generate system` refuses them with
 | .NET / EF Core | `Migrations/<chain>/<slug>.cs` (`migrationBuilder.Sql(...)`), plus the chain's migrations DbContext `<Name>ContextMigrations` / `<Name>DeployableMigrations` and its registration extension | `Database.Migrate()` on each chain's DbContext | `"<schema>".__EFMigrationsHistory` (`MigrationsHistoryTable`) |
 | .NET / Dapper | `Migrations/<chain>/<slug>.cs` (a `SchemaMigration` with its `Chain` and `Statements`) | `DbSchema.EnsureAsync` (see below) | `"<schema>"._migrations` |
 | Phoenix / Ecto | `priv/repo/migrations/<chain>/<ts>_create_<table>.exs` | `Release.migrate()` (the release's boot, and the project's `mix ecto.migrate` alias): `Ecto.Migrator.run(…, prefix: <schema>)` per chain | `"<schema>".schema_migrations` |
-| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationCatalogConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
+| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationLoggingConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
 | Python / FastAPI | `migrations/<chain>/<tag>.sql`; `migrations/chains.json` | `run_migrations()` from the FastAPI lifespan, chain by chain | `"<schema>"._migrations` |
 
 The .NET migrations DbContexts map no entity: each owns its chain's migrations
@@ -1784,13 +1935,13 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with an audited
-target keeps its own `audit_records`, and each context with a `provenanced`
-field its own `provenance_records`, in the context's schema and chain
+[system tables](#system-tables). The history tables belong to a context: each context with a `provenanced`
+field keeps its own `provenance_records`, and on a frozen backend each context with a
+change-audited aggregate its own `audit_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a
 context's history moves with it. A row goes to the table of its target
 aggregate's context. On node the schema module declares one table per schema
-and a lookup by context and aggregate (`auditRecordsOf.Sales.Order`) every writer and reader goes
+and a lookup by context and aggregate (`provenanceRecordsOf.Sales.Order`) every writer and reader goes
 through; the frozen backends map one history table per deployable, in its
 context's schema, and refuse a deployable whose audit or provenance history
 spans more than one context schema (`loom.target-frozen-unsupported`).
@@ -1913,6 +2064,13 @@ That makes `when` load-bearing in a way a filename is not. Three requirements:
 3. **strictly greater**, for a newly appended entry, than for every entry already
    applied — otherwise the watermark hides it forever.
 
+An entry **replaced** after a database applied it (`migrate remove`, `migrate
+rebase`) sits at a position that database has already passed, so it would be
+skipped. The journal and the ledger therefore also hold each entry's identity, a
+hash of its recorded steps (`entry`), and the runner refuses to start when the two
+disagree at an applied position. A ledger row written before the column existed is
+not judged.
+
 `when` is therefore the entry's **position in its chain's order**:
 `when = epochMillis(BASE_VERSION) + ordinal * 2`. The chain only grows at its
 head, with a version above every existing one, so an entry's position never
@@ -1998,7 +2156,7 @@ of which stored values were computed rather than entered.
 [RS-38](conformance-semantics.md) (wave C5 moment 5b, ledger `F2-W-06`) moved
 the Phoenix backend's declared `datetime` columns from `:utc_datetime` — Ecto's
 `timestamp(0)`, SECOND precision — to `timestamptz`, the microsecond column the
-other four backends already used, read through the `Loom.Datetime` Ecto type
+other four backends already used, read through the `<App>.Datetime` Ecto type
 (milliseconds on the wire). The MigrationsIR did not change: the column is still
 a `datetime`, and phase ⑨ derives **no** migration step for it. What changed is
 how the elixir migration emitter *renders* that column type, so:
@@ -2017,7 +2175,7 @@ how the elixir migration emitter *renders* that column type, so:
   ```
 
   for every declared `datetime` column (the stamped `created_at` / `updated_at`
-  of an `auditable` aggregate included), the `at` of `audit_records` and
+  of a `timestamped` aggregate included), the `at` of `audit_records` and
   `provenance_records`, and the event-log `occurred_at`. Loom
   emits no such step: a type change that does not move the IR is invisible to
   the diff that would have to produce it — the same limit the RS-37 note above

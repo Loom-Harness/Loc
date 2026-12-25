@@ -403,6 +403,8 @@ export interface ChartDataSpec {
   /** The already-rendered `of:` projection read — a JSX query-hook variable, a
    *  Feliz `Remote<'T list>` Model field, a Flutter provider read. */
   queryExpr: string;
+  /** The rows of a JSX query hook, `[]` until they arrive. */
+  rowsExpr: string;
   /** Row field the category axis keys on (`x: r => r.status` → `"status"`). */
   dataKey: string;
   /** Row field the series plots (`y: r => r.revenue` → `"revenue"`). */
@@ -581,7 +583,7 @@ export interface DataGridChild {
  *    HEEx: emit `MyApp.Sales.create_customer!(args)` inline; no
  *          hoisting — LiveView reads in `mount/3` / `handle_event`. */
 export interface ApiCallSite {
-  /** The local UI api parameter name (e.g. "Sales"). */
+  /** The api the read names (e.g. "SalesApi"). */
   apiHandle: string;
   /** The aggregate accessed off the api handle (e.g. "Customer"). */
   aggregateName: string;
@@ -658,6 +660,9 @@ export interface VariantMatchSpec {
   /** Pre-rendered `else`-arm body statements (the `match … { … else => … }`
    *  fallthrough), or undefined when the source had no `else`. */
   elseBody?: readonly string[];
+  /** The operation answers nothing: the `Ok` arm's statements, run when the
+   *  write succeeds, and `elseBody` when it is refused.  No result is read. */
+  okBody?: readonly string[];
 }
 
 /** The binding a target makes for one data access a body performs, produced by
@@ -997,6 +1002,11 @@ export interface WalkerTarget {
    *  `string` and Dart's interpolation would print `undefined` / `null`, so
    *  those targets read it. */
   renderInterpolation(jsExpr: string, exprType?: TypeIR, absent?: InterpolationAbsence): string;
+
+  /** The text of a `json` value, for a target whose markup takes no arbitrary
+   *  value as a child: React types one as `ReactNode`.  An absent value has no
+   *  text.  Omitted, the value is interpolated as it is. */
+  renderJsonText?(jsExpr: string): string;
 
   /** A RICH-TEXT sentence in child position — `Text { "Read the ", Bold { "terms" },
    *  " first" }`.  The message is ONE catalog entry whose emphasis is carried as
@@ -1990,6 +2000,21 @@ export interface WalkerTarget {
     e: Extract<ExprIR, { kind: "binary" }>,
   ): string | null;
 
+  /** A comparison with `null`, where the target types a cell that holds
+   *  nothing yet apart from one that was cleared (`undefined`, `null`): the
+   *  test has to admit both.  Return `null` to fall through to `exprBinary`. */
+  exprNullTest?(
+    left: string,
+    right: string,
+    e: Extract<ExprIR, { kind: "binary" }>,
+    ctx: WalkContext,
+  ): string | null;
+
+  /** A value handed to an action, an extern function or a component, where the
+   *  target types an empty cell apart from the value the callee declares.
+   *  Omitted → the value as rendered. */
+  renderArgument?(value: string, e: ExprIR, ctx: WalkContext): string;
+
   /** Scalar-intrinsic renderer (`src/util/intrinsics.ts` — `s.toUpper()`,
    *  `n.abs()`, `d.round(2)`, …).  Loom's intrinsic SPELLING is its own; every
    *  backend translates it through a per-language snippet table, and a target
@@ -2029,7 +2054,7 @@ export interface WalkerTarget {
  */
 export interface LiveWalkerSeams {
   /** The markup for \`OrgSwitch { mine:, others: }\`, the tenant switcher
-   *  (\`src/ir/plan/org-switch.ts\`). */
+   *  (\`src/ir/plan/tenant-switch.ts\`). */
   renderOrgSwitch(call: ExprIR, ctx: WalkContext, depth: number): string;
 }
 

@@ -16,7 +16,7 @@ system Demo {
   subdomain S {
     context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
           fail OrderMissing { missingRef: customerId }
@@ -26,11 +26,10 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     page Orders {
       route: "/orders"
       body: QueryView {
-        of: C.Order.all,
+        of: A.Order.all,
         loading: Text { "loading" },
         error: Text { "err" },
         empty: Text { "none" },
@@ -41,7 +40,7 @@ system Demo {
       route: "/orders/:id"
       state { draftName: string = "" }
       action reserveNow() {
-        match await C.Order.reserve() {
+        match await A.Order.reserve() {
           Order o => { draftName := o.customerId }
           else    => { draftName := "unavailable" }
         }
@@ -52,7 +51,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { A: api } port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -136,7 +135,7 @@ system Demo {
     context C has handlers {
       error Rejected { reason: string }
       error Blocked { until: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
           fail Rejected { reason: note }
@@ -146,12 +145,11 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     page Detail(id: Order id) {
       route: "/orders/:id"
       state { message: string = "" }
       action confirm() {
-        match await C.Order.confirm("hi") {
+        match await A.Order.confirm("hi") {
           Order o    => { message := o.code }
           Rejected r => { message := r.reason }
           Blocked b  => { message := "blocked" }
@@ -163,7 +161,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: Web { C: api } port: 3001 }
+  deployable web { platform: feliz design: corporate targets: api ui: Web { A: api } port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
 `;

@@ -28,12 +28,12 @@ const src = (body: string) => `
   system S { subdomain M { context C {
     enum Priority { Low, High }
     event Done { at: datetime }
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       total: int
       priority: Priority
       operation bump() { total := total + 1 }
     }
-    aggregate Widget {
+    aggregate Widget is optimisticallyConcurrent {
       size: int
       operation grow() { size := size + 1 }
     }

@@ -1,7 +1,7 @@
 
   system S {
     subdomain M { context C has handlers {
-      aggregate Order has crud { customer: string  derived display: string = this.customer }
+      aggregate Order is optimisticallyConcurrent, has crud { customer: string  derived display: string = this.customer }
     } }
     api A has routes(of: M)
     ui WebApp {

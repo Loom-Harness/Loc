@@ -16,12 +16,12 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 const SCAFFOLDED = withPlurals(`system Shop {
   subdomain Sales {
-    context Orders {
-      aggregate Order {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
         total: int
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }

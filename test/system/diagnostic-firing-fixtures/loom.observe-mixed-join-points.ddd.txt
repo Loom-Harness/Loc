@@ -1,0 +1,9 @@
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud {
+      qty: int
+      observe onRead, onUpdate { let n = 1 }
+    }
+   
+  } }
+}

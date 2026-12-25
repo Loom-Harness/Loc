@@ -1,8 +1,8 @@
 # 11. Capabilities, filters & stamps
 
-A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
+A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Six capabilities ship built in — `timestamped`, `attributed`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `optimisticallyConcurrent` (opt-in: a row-version check on every write) — alongside the `softDelete` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
-> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.capability-event-sourced`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 A `capability` is a *pure* mixin: its body is only `Property` / `FilterDecl` / `StampDecl` — never operations or structure (those stay macros, §[Relationship to macros](#relationship-to-macros)). Applying it is a pre-link, AST→AST splice in the macro expander, so everything downstream (scope, lower, enrich, validate, codegen) sees the spliced members as if hand-written. All examples are generated from one scratch `system` (`user { id  tenantId }`, `auth: required`, a `Sales.Order` and an `Inventory.Item`) once per backend pin; output is excerpted.
 
@@ -25,7 +25,7 @@ system Shop {
 
   subdomain D {
     context Sales {
-      aggregate Order is tenantScoped has crud {  // gains the fields, the filter, AND the stamps
+      aggregate Order is tenantScoped, optimisticallyConcurrent has crud {  // gains the fields, the filter, AND the stamps
         subject: string
         total: decimal
       }
@@ -47,7 +47,7 @@ Drizzle has no global query filter, so the repository builder AND-s the predicat
 // <context>/order.repository.ts
 import { requireCurrentUser } from "../../auth/middleware";
 
-const rootRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
 const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
 ```
 == dotnet
@@ -112,23 +112,23 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ## `stamp onCreate|onUpdate { … }` — lifecycle assignments
 
-`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks (`stamp onCreate { updatedAt := now() }` and `stamp onUpdate { updatedAt := now() }`). The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
+`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks, or in one that lists both events, `stamp onCreate, onUpdate { updatedAt := now() }`; `onUpdate` alone does not fire on insert. The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
 
 ::: tabs backend
 == node
-Persist-time, in the Drizzle upsert: `db/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient `ctx.actorId`; a save outside a request scope (seed / system) is left unstamped:
+Persist-time, in the Drizzle upsert: `platform/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient actor id. A save with no signed-in user (seed, timer, reactor) takes the user whose request caused the work, else the all-zero system id:
 ```ts
-// db/audit-stamp.ts
+// platform/audit-stamp.ts
 export function stampInsertOrder<T extends Record<string, unknown>>(row: T): T {
   const ctx = requestContext();
-  if (!ctx) return row;
-  return { ...row, createdAt: new Date(), touchedAt: new Date(), createdBy: ctx.actorId, updatedAt: new Date(), updatedBy: ctx.actorId };
+  const actorId = ctx?.actorId ?? "00000000-0000-0000-0000-000000000000";
+  return { ...row, createdAt: new Date(), touchedAt: new Date(), createdBy: actorId, updatedAt: new Date(), updatedBy: actorId };
 }
 export function stampUpdateOrder<T extends Record<string, unknown>>(row: T): Partial<T> {
   const ctx = requestContext();
-  if (!ctx) return row;
+  const actorId = ctx?.actorId ?? "00000000-0000-0000-0000-000000000000";
   const { createdAt: _createdAt, createdBy: _createdBy, ...rest } = row;
-  return { ...rest, touchedAt: new Date(), updatedAt: new Date(), updatedBy: ctx.actorId } as unknown as Partial<T>;
+  return { ...rest, touchedAt: new Date(), updatedAt: new Date(), updatedBy: actorId } as unknown as Partial<T>;
 }
 // <context>/order.repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }))
 ```
@@ -166,7 +166,7 @@ def _stamp_on_create(self) -> None:
     self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
-# app/<api>/<segment>.py:  created._stamp_on_create()  …  found._stamp_on_update()
+# app/<api>/<segment>.py:  ticket._stamp_on_create()  …  ticket._stamp_on_update()
 ```
 == elixir
 `Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
@@ -182,7 +182,7 @@ def _stamp_on_update(self) -> None:
 A stamp belongs to its host: one declared on an aggregate (directly or through a capability it implements) stamps only that aggregate's rows, and a context-level stamp stamps every aggregate in the context. Because `this` is in scope, a stamp value may read the host's fields, derived values and `function`s; it is evaluated against the instance being persisted:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   priority: Priority
   dueAt: datetime managed
   function slaHours(): int = match { priority == Urgent => 4, else => 72 }
@@ -191,7 +191,7 @@ aggregate Ticket {
 ```
 
 ```ts
-// node — db/audit-stamp.ts: the save site passes the domain instance
+// node — platform/audit-stamp.ts: the save site passes the domain instance
 export function stampInsertTicket<T extends Record<string, unknown>>(row: T, aggregate: Ticket): T {
   const ctx = requestContext();
   if (!ctx) return row;
@@ -202,8 +202,8 @@ export function stampInsertTicket<T extends Record<string, unknown>>(row: T, agg
 ```elixir
 # elixir — lib/api/ticketing/ticket_repository.ex: the changeset with its changes applied
 |> then(fn cs ->
-  record = Ecto.Changeset.apply_changes(cs)
-  Ecto.Changeset.put_change(cs, :due_at, Loom.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(record)) * 3600000), :millisecond)))
+  ticket = Ecto.Changeset.apply_changes(cs)
+  Ecto.Changeset.put_change(cs, :due_at, Api.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(ticket)) * 3600000), :millisecond)))
 end)
 ```
 
@@ -216,7 +216,8 @@ Three model-level refusals (each reads only the model — the old per-backend `l
 - `loom.stamp-reads-aggregate-unsupported` — the backend gap: a stamp value that reads the aggregate (see above) on a **document-shaped** aggregate hosted by an **elixir** deployable. That write seam merges stamps into the request attributes before any record exists; compute the value in the create/operation body, or store the aggregate relationally.
 
 - `loom.stamp-principal-without-auth` — a `currentUser` stamp on a deployable **without** `auth: required` / a system `user {}` (no principal to stamp from; use `now()`-only stamps or add auth).
-- `loom.stamp-on-event-sourced-invalid` — a lifecycle stamp on a `persistedAs: eventLog` aggregate (there is no row to stamp; the truth is the stream). The `tenantOwned` capability's own `tenantId` stamp is not one: it stamps the stream's tenant metadata ([`tenancy.md` § Event-sourced aggregates](../tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)).
+- `loom.capability-event-sourced` — a capability whose member needs a stored row (`timestamped`, `softDeletable`, `optimisticallyConcurrent`, or your own capability with a stamp) on a `persistedAs: eventLog` aggregate, written on the aggregate or on its context; the message names the capability, the member and the aggregate.
+- `loom.stamp-on-event-sourced-invalid` — a lifecycle stamp written on a `persistedAs: eventLog` aggregate (there is no row to stamp; the truth is the stream). The `tenantOwned` capability's own `tenantId` stamp is not one: it stamps the stream's tenant metadata ([`tenancy.md` § Event-sourced aggregates](../tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)).
 - `loom.stamp-read-before-flush` — on a stamping aggregate, a `create` body that *reads* any of the four audit columns (`createdAt` / `createdBy` / `updatedAt` / `updatedBy`), or an `operation` body that reads `updatedAt` / `updatedBy`: the value lands only when the unit of work flushes, so the body would observe the prior value (an operation may read `createdAt` / `createdBy` — the create flush already set them).
 
 ## `precondition onUpdate|onDelete` — a save-time guard
@@ -269,7 +270,7 @@ Validation:
 `observe onCreate|onUpdate|onDelete [, …] [when <expr>] { … }` runs after the write of its join points, in the save's transaction, as an aggregate, context or capability member. Inside, `this` is the row after the write, `persisted` the row before it, with `command`, `currentUser` and `now()`. A failing observer fails the command.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   name: string
   qty: int
   observe onCreate, onUpdate when qty > 2 {
@@ -282,8 +283,8 @@ aggregate Order {
 An observer appends a row with `X.create(…)` written as a statement of its own, with the same positional or named arguments as any factory call. The row is built by `X`'s factory (its defaults, create body and invariants run) and written by `X`'s repository on the observed save's transaction, after the observed write, so a refused row fails the command and rolls the write back with it. Only an aggregate that refuses every update and delete (`is appendOnly`) takes an appended row.
 
 ```ddd
-aggregate Ledger is appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
-aggregate Order has crud {
+aggregate Ledger is appendOnly, optimisticallyConcurrent { note: string  qty: int  create(note: string, qty: int) { } }
+aggregate Order is optimisticallyConcurrent, has crud {
   title: string
   qty: int
   observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
@@ -295,11 +296,11 @@ On node the observer method returns the rows and the repository writes them in t
 ```ts
 // order.ts
 _observeOnUpdate(persisted: Order): Ledger[] {
-  const __appended: Ledger[] = [];
+  const appended: Ledger[] = [];
   if (this._qty !== persisted.qty) {
-    __appended.push(Ledger.create({ note: this._title, qty: this._qty }));
+    appended.push(Ledger.create({ note: this._title, qty: this._qty }));
   }
-  return __appended;
+  return appended;
 }
 
 // order.repository.ts, inside `save`'s `db.transaction(async (tx) => …)`
@@ -315,14 +316,14 @@ private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<
 
 ### `command` and `currentUser.copy`
 
-An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
+An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. The copy is `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`; a delivery between tenants carries only the system and the sending tenant. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
 
 ```ddd
-aggregate Trail is appendOnly {
+aggregate Trail is appendOnly, optimisticallyConcurrent {
   action: string  cmd: string  actor: json?
   create(action: string, cmd: string, actor: json?) { }
 }
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   title: string
   observe onCreate, onUpdate, onDelete when command.isPublic {
     Trail.create(action: command.name, cmd: command.id, actor: currentUser.copy)
@@ -335,11 +336,11 @@ On node each write route runs as one command through its middleware, and the eve
 ```ts
 // order.ts
 _observeOnCreate(): Trail[] {
-  const __appended: Trail[] = [];
+  const appended: Trail[] = [];
   if (currentCommand().isPublic) {
-    __appended.push(Trail.create({ action: currentCommand().name, cmd: currentCommand().id, actor: currentPrincipalCopy() }));
+    appended.push(Trail.create({ action: currentCommand().name, cmd: currentCommand().id, actor: currentPrincipalCopy() }));
   }
-  return __appended;
+  return appended;
 }
 
 // order.routes.ts
@@ -357,14 +358,119 @@ Validation:
 - an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
-- an aggregate that is both `changeAudited` and `audited` → `loom.observe-audited`.
+
+### `observe onRead` / `onDisclose` — what an answer serves
+
+Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per data subject. Both run after every filter, gate, row rule and mask, so they see only what leaves.
+
+Node renders them. The other backends refuse one (`loom.target-frozen-unsupported`), and so does a node deployable on `persistence: mikroorm` (`loom.observe-persistence-unsupported`), so no read is served unrecorded.
+
+```ddd
+context Wards is disclosureAudited has handlers {
+  policy { read AuditEntry requires currentUser.role == auditor }
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) of this mask unless currentUser.role == medic }
+  aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
+  aggregate Visit is readAudited, optimisticallyConcurrent has crud {
+    patient: Patient id
+    doctor: Doctor id
+    notes: string sensitive(phi) of patient mask unless currentUser.role == medic
+  }
+}
+```
+
+`readAudited` and `disclosureAudited` are prelude source, which `unfold` prints. `readAudited` is written as both observers:
+
+```ddd
+observe onRead {
+  AuditEntry.create(kind: read, targetType: served.shape, targetId: served.id, action: command.name,
+    commandId: command.id, fields: served.fields, actor: currentUser.copy, at: now())
+}
+observe onDisclose {
+  AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id, action: command.name,
+    commandId: command.id, fields: served.fields, subjectType: served.subjectType,
+    subjectId: served.subjectId, actor: currentUser.copy, at: now())
+}
+```
+
+The row's serializer names what it serves, and `recordingReads` writes it before the answer goes out. An exit that forgets the wrapper has no `served` to pass, so the generated project does not compile:
+
+```ts
+// a/routes.ts — GET /visits
+return answer(c, await recordingReads({ db, events }, "ListVisits", async (served) =>
+  wirePage(result, (item) => visitWire(item, viewer, served))), 200);
+
+// wards/visit.wire.ts
+export function visitWire(visit: Visit, currentUser: User | null, served: ServedRows) {
+  const answered = wire(visitShown(visit, currentUser));
+  served.add(recordWardsReads, {
+    shape: "Visit",
+    id: visit.id as string,
+    fields: ["id", "patient", "doctor", ...(currentUser !== null && (currentUser.role === "medic") ? ["notes"] : [])],
+    disclosed: [
+      ...(currentUser !== null && (currentUser.role === "medic") ? [disclosed("notes", ["phi"], ["Patient", visit.patient as string])] : []),
+    ],
+  });
+  return answered;
+}
+```
+
+**When.** All the entries of one answer are one `INSERT`, committed before the response: there is no answer without its entry. A command that answers a row writes the entry in its own transaction, whoever wrote its body: a hand-written (`extern`) command and a workflow's `create` too. When an observer fails the read answers 500, whatever the observer raised, and a command rolls back. A repeated request (`idempotency-key`) gets the stored answer and no second entry.
+
+- `onRead` fires for every served row, tagged fields or not.
+- `onDisclose` fires only for a field that **passed its mask**. An empty value counts: that there is nothing is a fact about the person. A masked field is in neither entry's `fields`.
+- A row the answer holds twice is recorded once. A body that only computes on a row it loaded answers none, so it records none.
+- A row's history shows values as recorded, so each value it shows of a tagged field is disclosed, about whomever each version of the row names.
+
+**Who.** `currentUser.copy` is the person who asked, also where a block runs as a service principal for them (`with currentUser = Janitor`). A read with nobody behind it (a reaction, a fold, the relay) records nothing. Under a tenancy an entry belongs to the tenant of the row it is about.
+
+**Cache.** An aggregate whose reads are recorded is not cached (`loom.cache-read-uncached`, a warning); its neighbours in the context are.
+
+**Body.** There is no host row, so the body reads `served` in place of `this`:
+
+| Member | Is |
+|---|---|
+| `served.shape` | the aggregate, projection or workflow the row belongs to |
+| `served.id` | the row's id, or its key |
+| `served.fields` | the names of the fields served; in `onDisclose`, of the disclosed ones |
+| `served.subjectType`, `served.subjectId` | whose data was disclosed, in `onDisclose` only |
+
+`command`, `currentUser`, `currentUser.copy` and `now()` read as in any observer. `onDisclose(phi, …)` fires only for fields carrying one of the listed tags.
+
+**Reach.** One declared on a context, or brought by a capability the context takes, reaches every shape the context serves: aggregates, projections and workflow instances. One on an aggregate reaches that aggregate's rows wherever they are served, a projection that joins it in another context included, and an abstract base hands its own to every concrete. The same observer reached both ways runs once. The built-in stores fire none, so reading the trail adds nothing to it. A row that sums up many (`group by`, `count()`) is no row of the shape and fires no `onRead`.
+
+**Whose data.** A disclosure names a person, not only a row. Each tagged field says whose data it is, `of <reference>` or `of this` ([`sensitive(...)`](03-domain-modeling.md#sensitive)): `Visit.notes` above could be about the patient or the doctor, so it says `of patient`.
+
+Validation, besides the body rules above:
+
+- one member lists join points of a save or of a response, not both → `loom.observe-mixed-join-points`;
+- a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
+- the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
+- `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
+- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row, its tenant or the person, nor in a workflow's instance whose `<W>Instance` record leaves out its key → `loom.disclosure-unnamed`;
+- a read of a dead letter is not recorded, so a context that records disclosures does not open its dead letters (`read DeadLetter`) while one can show a `sensitive(…)` event field → `loom.disclosure-dead-letter-unsupported`.
+
+A part answered by itself, refused: `text` is about the visit's patient, and a `Finding` alone does not hold that reference.
+
+```ddd
+aggregate Visit is readAudited has crud {
+  patient: Patient id
+  entity Finding { text: string sensitive(phi) of patient mask unless currentUser.role == medic }
+  contains findings: Finding[]
+}
+queryHandler Findings(visit: Visit id): FindingResponse[] {   // loom.disclosure-unnamed
+  let v = Visit.get(visit)
+  return v.findings
+}
+```
+
+Answer the `Visit`, or put the reference on the part (`about: Patient id`, `sensitive(phi) of about`). Every served row of a recorded aggregate is recorded. A part inside another part cannot name its aggregate, so on such an aggregate it is refused by itself whether or not it holds a `sensitive(…)` field: the read would go unrecorded. So is a row of a query-time projection that a hand-written handler builds, which does not say which source row it shows, and a part read `ignoring tenantOwned`, which cannot name the tenant whose trail the entry belongs in. Answer the aggregate.
 
 ## `appendOnly` — rows written once
 
 `is appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
 
 ```ddd
-aggregate Ledger is appendOnly {
+aggregate Ledger is appendOnly, optimisticallyConcurrent {
   entry: string
   create(entry: string) { }
 }
@@ -372,6 +478,7 @@ aggregate Ledger is appendOnly {
 
 - An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Agg>.remove(…)` of it are compile errors → `loom.append-only-write`. `has crud` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
+- On node with the default Drizzle persistence, migration also revokes the refused `UPDATE` / `DELETE` on the table from the runtime role (`migrations/runtime-grants.json`).
 
 ## `changeAudited` — every row change recorded
 
@@ -403,16 +510,15 @@ On node each observer returns the entry it appends, and the repository writes it
 
 ```ts
 _observeOnUpdate(persisted: Order): AuditEntry[] {
-  const __appended: AuditEntry[] = [];
+  const appended: AuditEntry[] = [];
   if (currentCommand().isPublic) {
-    __appended.push(AuditEntry.create({ kind: AuditKind.change, targetType: "Order", targetId: this.id, action: currentCommand().name, commandId: currentCommand().id, before: persisted.toSnapshot(), after: this.toSnapshot(), actor: currentPrincipalCopy(), at: new Date() }));
+    appended.push(AuditEntry.create({ kind: AuditKind.change, targetType: "Order", targetId: this.id, action: currentCommand().name, commandId: currentCommand().id, before: persisted.toSnapshot(), after: this.toSnapshot(), actor: currentPrincipalCopy(), at: new Date() }));
   }
-  return __appended;
+  return appended;
 }
 ```
 
 - `AuditEntry.create(…)` is the one write Loom code makes to the built-in store, and only as an observer's append; anywhere else it is refused → `loom.builtin-readonly`. The append is also what gives the context its `audit_entries` table.
-- A `changeAudited` aggregate that is also `audited` (or has an `audited` action) would record each write twice → `loom.observe-audited`.
 - `typeName(x)` over anything but an aggregate row → `loom.snapshot-operand`.
 - The frozen targets refuse an `observe` member, so they refuse `changeAudited` too (`loom.target-frozen-unsupported`).
 
@@ -421,9 +527,9 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 One header after the declaration name lists what the declaration is made of: `is` names capabilities, `has` names macros (with their arguments). Items come in any order, either word may repeat, and a bare name after a comma continues the previous word. The formatter prints one canonical form — the `is` items first, then the `has` items, each word once.
 
 ```ddd
-aggregate Order is softDeletable, auditable has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
 // the same header, a word on every item (the formatter prints the form above):
-aggregate Order is softDeletable, auditable has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
 ```
 
 An `is` item applies a capability: the expander deep-clones its members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. A `has` item runs a macro, and never changes a declaration outside its host (a context's aggregates are inside it); a macro that needs a capability on its host adds the `is` item itself, and `unfold` prints it in the header. An `event` header takes `is` items only.
@@ -442,7 +548,23 @@ An `is` item naming no declared capability is `loom.unknown-capability`; a `has`
 | `filter <expr>` / `stamp <event> {…}` / `precondition <event> <expr>` at **context** scope | every aggregate in the context |
 | `is <Cap>` at **context** scope | the capability is applied to every aggregate in the context |
 
-Inheritance does **not** propagate: an abstract base's capability contributes its columns to the subtypes, but the stamp / filter / tenancy stance stay on the aggregate that declared them ([chapter 8](08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)).
+A capability on an abstract base applies to every aggregate that `extends` it, transitively: its fields, filters, stamps and tags (`tenantOwned` included), so `ignoring <Cap>` works on a subtype too ([chapter 8](08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)).
+
+```ddd
+capability tagged { tag: string = "x"  filter this.tag != "hidden" }
+
+context Orders {
+  abstract aggregate Vehicle is tagged { plate: string }
+  aggregate Car extends Vehicle has crud { doors: int }
+}
+```
+
+```ts
+// node — <context>/read-scopes.ts: Car's reads carry the base's filter
+drops(use, "tagged") ? undefined : ne(schema.vehicle.tag, "hidden"),
+```
+
+Some capability and inheritance pairs are refused until a behavioural test proves them, `softDeletable` among them (`loom.target-unsupported`).
 
 ## `Self id` — self-reference inside a capability
 
@@ -464,7 +586,16 @@ static create(input: { subject: string; /* … */ parent?: Ids.OrderId | null })
 
 ## `ignoring` — bypassing a filter at a read site
 
-The clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring auditable`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
+On a read the clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
+
+A read that drops the tenant floor draws the warning `loom.tenancy-filter-bypass`.
+
+A `create(…)` call takes the clause too, and there it skips the named capability's stamp for that row. The call then sets every field the capability stamps (`loom.ignoring-create-missing-field`). A create cannot skip `tenantOwned` (`loom.ignoring-create-tenant`), and a `send` takes no clause (`loom.ignoring-send`).
+
+```ddd
+let r = Reminder.create(note: cmd.note, createdAt: cmd.at, createdBy: cmd.by,
+                        updatedAt: cmd.at, updatedBy: cmd.by) ignoring timestamped, attributed
+```
 
 ```ddd
 criterion Big of Order = this.total > 1000
@@ -473,19 +604,22 @@ criterion Big of Order = this.total > 1000
 
 ## The built-in capabilities
 
-Six capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). Five are opt-in (`appendOnly` is described [above](#appendonly--rows-written-once)); `versioned` is default-on.
+Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usable by name with nothing declared. A user `capability` of the same name wins (the prelude is a default, not an override). All are opt-in (`appendOnly` is described [above](#appendonly--rows-written-once)); no aggregate is given a version counter it does not ask for.
 
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|
-| **`auditable`** | `createdAt` / `updatedAt` (`managed datetime`), `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }`, `stamp onUpdate { updatedAt := now()  updatedBy := currentUser }` |
+| **`timestamped`** | `createdAt` / `updatedAt` (`managed datetime`) | `stamp onCreate { createdAt := now()  updatedAt := now() }`, `stamp onUpdate { updatedAt := now() }` |
+| **`attributed`** | `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdBy := currentUser  updatedBy := currentUser }`, `stamp onUpdate { updatedBy := currentUser }`. Needs a principal (`loom.stamp-principal-without-auth`) |
 | **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's tenant claim (the deployables' `tenant: user.<claim>`) in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
-| **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of orgs; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
-| **`versioned`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). **Applied by default** to every aggregate that is not `persistedAs: eventLog` (the event stream is its own concurrency control) — the expander splices it last, so an explicit `is versioned` is an idempotent no-op. `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+| **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
+| **`optimisticallyConcurrent`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+
+Nothing retries a lost version race or a refused serializable commit inside a request: the client gets the error and decides. The language has no lock construct; concurrency control is the row-version check.
 
 ```ddd
 context Inventory {
-  aggregate Item is auditable, softDeletable, versioned has softDelete, crud {   // `versioned` is redundant — it is on by default
+  aggregate Item is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete, crud {
     name: string
   }
 }
@@ -497,7 +631,7 @@ The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is
 == node
 ```ts
 // <context>/item.repository.ts — !isDeleted AND-ed into every read
-const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
+const itemRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
 ```csharp
@@ -522,13 +656,13 @@ query = from(record in Api.Inventory.Item, where: not record.is_deleted)
 ```
 ::: end
 
-The `auditable` stamps thread `currentUser` — each backend through its own stamping seam (§[`stamp`](#stamp-oncreateonupdate-----lifecycle-assignments)):
+The `attributed` stamps thread `currentUser` — each backend through its own stamping seam (§[`stamp`](#stamp-oncreateonupdate-----lifecycle-assignments)):
 
 ::: tabs backend
 == node
 ```ts
-// db/audit-stamp.ts — createdBy / updatedBy from the ambient actor id
-return { ...row, createdAt: new Date(), createdBy: ctx.actorId, updatedAt: new Date(), updatedBy: ctx.actorId };
+// platform/audit-stamp.ts — createdBy / updatedBy from the ambient actor id
+return { ...row, createdAt: new Date(), createdBy: actorId, updatedAt: new Date(), updatedBy: actorId };
 ```
 == dotnet
 ```csharp
@@ -561,7 +695,7 @@ case Item e:
 # app/<context>/domain.py
 def _stamp_on_create(self, current_user: User) -> None: …
 def _stamp_on_update(self, current_user: User) -> None: …
-# app/<api>/<segment>.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
+# app/<api>/<segment>.py:  ticket._stamp_on_create(current_user)  /  ticket._stamp_on_update(current_user)
 ```
 == elixir
 ```elixir
@@ -591,7 +725,7 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so `auditable`'s columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDelete` on a context (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. Audit is the capability [`changeAudited`](#changeaudited--every-row-change-recorded); there is no `audited` modifier on an aggregate, `operation`, `create` or `destroy`. See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 
@@ -600,6 +734,6 @@ A `capability` subsumes the field/filter/stamp surface; **operations and structu
 - A capability's `filter` / `stamp` body type-checks against **each** implementing aggregate — e.g. a `stamp onCreate { createdBy := currentUser }` requires every implementor to carry a `createdBy` field; a missing field is an IR-validation error. A `filter` outside the queryable subset → `loom.criterion-not-selectable`.
 - `Self id` outside a capability → `loom.self-outside-capability`.
 - A principal-referencing `filter` or `stamp` on a deployable with no auth → `loom.context-filter-no-principal` / `loom.stamp-principal-without-auth`; a lifecycle stamp on an event-sourced aggregate (other than `tenantOwned`'s stream-tenant stamp) → `loom.stamp-on-event-sourced-invalid`; reading a stamp field in the stamped body → `loom.stamp-read-before-flush`.
-- A user field colliding with a built-in's flag → `loom.softdelete-field-collision` (a non-`bool` `isDeleted` under `softDeletable`), `loom.version-field-collision` (a non-`int` `rowVersion`, or a `row_version` / `RowVersion` field, on any non-event-sourced aggregate — `versioned` is default-on, so this fires without any `with`).
+- A user field colliding with a built-in's flag → `loom.softdelete-field-collision` (a non-`bool` `isDeleted` under `softDeletable`), `loom.version-field-collision` (a non-`int` `rowVersion`, or a `row_version` / `RowVersion` field, on an aggregate that `is optimisticallyConcurrent`).
 - `tenantOwned` outside a tenant system (no `tenancy using` block) → `loom.tenant-owned-without-tenancy`; a non-`string` tenancy claim → `loom.tenant-owned-claim-type`; `tenantRegistry` written by hand → `loom.tenant-registry-authored`.
 - `ignoring` placement / target → `loom.ignoring-clause-placement`, `loom.filter-bypass-unknown-capability`, `loom.filter-bypass-no-filter`.

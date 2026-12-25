@@ -2,15 +2,15 @@
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Provider has crud { name: string }
+      aggregate Provider is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  ui App has scaffold(aggregates: [Provider]) { api Shop: ShopApi }
+  ui App has scaffold(aggregates: [Provider]) { }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {

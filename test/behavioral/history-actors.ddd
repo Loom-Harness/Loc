@@ -5,16 +5,24 @@
 //   - `Account` is audited and tenant-owned; its history is the subject.
 //   - `Member` is the membership aggregate; its `name` and `email` are masked
 //     from a caller without an email (`MemberProfileReader`).
-//   - `Org` is the flat registry: `A1`, `A2` and `B1` are three orgs.  A caller
-//     with the `staff` claim reads every org, so may switch into any; a switch
-//     to an org other than its home org needs a reason (unless a membership
-//     admits it) and leaves an `AccessRecord` in the operating org.
-//   - A caller with an active membership in an org may switch into it whatever
-//     its home org: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
+//   - `Org` is the flat registry: `A1`, `A2` and `B1` are three tenants.  A caller
+//     with the `staff` claim, or of the support tenant `C1`, reads every tenant, so
+//     may switch into any (an event's cause keeps its tenant, not `staff`); a switch
+//     to a tenant other than its home tenant needs a reason (unless a membership
+//     admits it) and leaves an `AccessRecord` in the operating tenant.
+//   - A caller with an active membership in a tenant may switch into it whatever
+//     its home tenant: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
 //   - `Janitor` is a service principal: `SweepAccount` relabels an account as
-//     it, and its entry names it `service:Janitor` with its role.
+//     it, and its entry names it `service:Janitor` with its role.  So does
+//     `SweepLoaded`, whose account is loaded ahead of the Janitor's block.
+//     `SweepChanged` changes the account as the caller first.
+//   - `ChangeElsewhere` changes an account, then again in another tenant.
+//   - `OpenElsewhere` creates an account in another tenant (`with currentTenant`).
+//   - `Board.announce` raises a shared event, whose reaction opens an account in the
+//     tenant it names.
+//   - `RelabelAsCause` changes an account as the cause of the running command.
 //
-// Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
+// Not a corpus `test e2e`: the pseudonym arm needs the `x-tenant-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 system HistoryActors {
   roles { admin grants [membersManage]  janitor }
@@ -26,18 +34,18 @@ system HistoryActors {
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
         create(name: string) { name := name }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned {
+      aggregate Member is tenantOwned, optimisticallyConcurrent {
         operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
-      aggregate Account audited is tenantOwned has crud {
+      aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent has crud {
         label: string
         operation relabel(to: string) { label := to }
       }
@@ -49,7 +57,64 @@ system HistoryActors {
         }
         return 1
       }
-
+      command SweepLoaded { account: Account id  label: string }
+      commandHandler SweepLoadedAsJanitor(cmd: SweepLoaded): int {
+        let a = Account.get(cmd.account)
+        with currentUser = Janitor { a.relabel(cmd.label) }
+        return 1
+      }
+      command SweepChanged { account: Account id  first: string  then: string }
+      commandHandler SweepChangedAsJanitor(cmd: SweepChanged): int {
+        let a = Account.get(cmd.account)
+        a.relabel(cmd.first)
+        with currentUser = Janitor { a.relabel(cmd.then) }
+        return 1
+      }
+      criterion Labelled(label: string) of Account = this.label == label
+      command SweepTurns { account: Account id  perAccount: string }
+      commandHandler SweepTurnsAsJanitor(cmd: SweepTurns): int {
+        let a = Account.get(cmd.account)
+        let turns = Account.all(Labelled(cmd.perAccount))
+        for t in turns {
+          with currentUser = Janitor { a.relabel("swept in turn") }
+          a.relabel("mine in turn")
+        }
+        return 1
+      }
+      command ChangeElsewhere { account: Account id  tenant: string  first: string  then: string }
+      commandHandler ChangeElsewhereHandler(cmd: ChangeElsewhere): int {
+        let a = Account.get(cmd.account)
+        a.relabel(cmd.first)
+        with currentTenant = cmd.tenant { a.relabel(cmd.then) }
+        return 1
+      }
+      command OpenElsewhere { tenant: string  label: string }
+      commandHandler OpenElsewhereHandler(cmd: OpenElsewhere): int {
+        with currentTenant = cmd.tenant { let a = Account.create(label: cmd.label) }
+        return 1
+      }
+      // Shared data: a board belongs to no tenant, nor does what it announces, so
+      // the reaction enters the tenant the event names.
+      aggregate Board is optimisticallyConcurrent has crud {
+        title: string
+        operation announce(tenant: string, label: string) {
+          emit Announced { tenant: tenant, label: label }
+        }
+      }
+      event Announced { tenant: string  label: string }
+      workflow openAnnounced {
+        on(e: Announced) {
+          with currentTenant = e.tenant { send CreateAccount { label: e.label } }
+        }
+      }
+      command RelabelAsCause { account: Account id  label: string }
+      commandHandler RelabelAsCauseHandler(cmd: RelabelAsCause): int {
+        with currentUser = cause {
+          let a = Account.get(cmd.account)
+          a.relabel(cmd.label)
+        }
+        return 1
+      }
 
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
@@ -64,17 +129,25 @@ system HistoryActors {
         Member { id: "00000000-0000-4000-8000-0000000000a7", tenantId: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a8", tenantId: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }
         Member { id: "00000000-0000-4000-8000-0000000000a9", tenantId: "a0000000-0000-4000-8000-000000000001", user: "lea", role: "clerk", name: "Lea Left", status: "left" }
+        Member { id: "00000000-0000-4000-8000-0000000000b1", tenantId: "b0000000-0000-4000-8000-000000000001", user: "olga-91c", role: "clerk", name: "Olga Other", status: "active" }
       }
 
       policy {
         write Org requires currentUser.tenantId == "root"
-        allow on Org when currentUser.staff == true
+        allow on Org when currentUser.staff == true || currentUser.tenantId == "c0000000-0000-4000-8000-000000000001"
         read AccessRecord requires currentUser.role == admin
+        read AuditEntry requires currentUser.id != ""
       }
     }
   }
   api PeopleApi has routes(of: Core) {
     route POST "/sweep-account" send People.SweepAccount
+    route POST "/sweep-loaded" send People.SweepLoaded
+    route POST "/sweep-changed" send People.SweepChanged
+    route POST "/sweep-turns" send People.SweepTurns
+    route POST "/change-elsewhere" send People.ChangeElsewhere
+    route POST "/open-elsewhere" send People.OpenElsewhere
+    route POST "/relabel-as-cause" send People.RelabelAsCause
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
@@ -93,6 +166,8 @@ language Domain {
   term Org { plural: Orgs }
   term Member { plural: Members }
   term Account { plural: Accounts }
+  term Board { plural: Boards }
+  term openAnnounced { plural: openAnnounceds }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }

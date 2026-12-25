@@ -10,7 +10,7 @@ import { parseRaw as parse } from "../../_helpers/index.js";
 const SRC = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
     }
   }

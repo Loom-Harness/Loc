@@ -1,0 +1,27 @@
+// Surface fixture: the read join points no shipped model writes — `observe
+// onRead` and `onDisclose` with a tag list, and `sensitive(…) of <field>`.
+version 0
+
+system Clinic {
+  subdomain Care {
+    sensitivity { phi }
+    context Records has handlers {
+      event RowServed { shape: string }
+      event NoteDisclosed { about: string }
+
+      aggregate Patient is optimisticallyConcurrent, has crud { name: string }
+      aggregate Visit is optimisticallyConcurrent, has crud {
+        patient: Patient id
+        doctor: Patient id
+        notes: string sensitive(phi) of patient internal
+        observe onRead { emit RowServed { shape: served.shape } }
+        observe onDisclose(phi) { emit NoteDisclosed { about: served.subjectId } }
+      }
+    }
+  }
+}
+
+language Domain {
+  term Patient { plural: Patients }
+  term Visit { plural: Visits }
+}

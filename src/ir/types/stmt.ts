@@ -14,7 +14,7 @@ export type StmtIR = (
       source: string;
       /** Set on the write gate enrichment prepends to an operation that
        *  assigns a caller-supplied value to a `mask unless` field
-       *  (`applyMaskWriteGates`, `src/ir/enrich/mask-taint.ts`) — the masked
+       *  (`applyMaskWriteGates`, `src/ir/enrich/mask-gates.ts`) — the masked
        *  field's name.  It authorizes the WRITE of that one field only, so it
        *  is not the operation's own exposure gate (`validateDefaultDeny`) and
        *  not a client-evaluable action gate. */
@@ -51,10 +51,10 @@ export type StmtIR = (
       kind: "emit";
       eventName: string;
       fields: { name: string; value: ExprIR }[];
-      /** The org the event is raised in, when the emit sits in an aggregate
-       *  operation's `with organizationContext.org = <org> { … }` block
-       *  (docs/tenancy.md → "Events between orgs").  Every emit of one block
-       *  shares the one lowered `<org>` node.  Absent: the event is raised in
+      /** The tenant the event is raised in, when the emit sits in an aggregate
+       *  operation's `with currentTenant = <tenant> { … }` block
+       *  (docs/tenancy.md → "Events between tenants").  Every emit of one block
+       *  shares the one lowered `<tenant>` node.  Absent: the event is raised in
        *  the operation's own frame. */
       inOrg?: ExprIR;
     }
@@ -186,6 +186,9 @@ export interface ProvSited {
 export interface ReturnVariantIR {
   variantTag: string;
   variantShape: "record" | "scalar" | "none";
+  /** Set where the arm's value is itself a `match`: that match's own per-arm
+   *  variants.  `variantTag` is then empty. */
+  arms?: ReturnVariantIR[];
 }
 
 /**

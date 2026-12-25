@@ -1,10 +1,11 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { LIVE_FENCES } from "../_helpers/live-fences.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // No capability-NAME gates in the emitters.
@@ -81,29 +82,6 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   ),
   "src/generator/_walker/walker-model-enriched.ts#walkerOperationOf#aggregateIsVersioned":
     versioned("The walker's If-Match flag"),
-  "src/generator/dotnet/emit/efcore.ts#renderConfiguration#aggregateIsVersioned": versioned(
-    "The EF concurrency-token mapping",
-  ),
-  "src/generator/java/emit/entity.ts#renderJavaEntity#aggregateIsVersioned":
-    versioned("The JPA @Version column"),
-  "src/generator/java/emit/entity.ts#renderJavaAbstractBaseEntity#aggregateIsVersioned": versioned(
-    "The JPA @Version column on a base entity",
-  ),
-  "src/generator/python/repository-document-builder.ts#buildPyDocumentRepositoryFile#aggregateIsVersioned":
-    versioned("The document repository"),
-  "src/generator/python/repository-document-builder.ts#findMethod#aggregateIsVersioned":
-    versioned("The document read"),
-  "src/generator/python/repository-document-builder.ts#entityFromDoc#aggregateIsVersioned":
-    versioned("The document hydration"),
-  "src/generator/python/repository-eventsourced-builder.ts#buildPyEventSourcedRepositoryFile#aggregateIsVersioned":
-    versioned("The event-sourced repository"),
-  "src/generator/python/repository-eventsourced-builder.ts#buildPyEventSourcedRepositoryFile#aggregateIsVersioned$2":
-    versioned("The event-sourced repository"),
-  "src/generator/python/routes-builder.ts#versionedSave#aggregateIsVersioned":
-    versioned("The FastAPI 409 route"),
-  "src/generator/python/routes-builder.ts#operationRoute#aggregateIsVersioned": versioned(
-    "The FastAPI If-Match route",
-  ),
   // -- softDeletable --------------------------------------------------------
   "src/generator/typescript/emit/mikroorm-entities.ts#mikroUniquesLines#softDeletable":
     softDeletable("The MikroORM partial unique index"),
@@ -113,8 +91,6 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/generator/typescript/emit/schema.ts#indexedColumnsFor#fkIndexedFields": softDeletable(
     "The Drizzle FK index set",
   ),
-  "src/generator/dotnet/emit/efcore.ts#renderConfiguration#fkIndexedFields":
-    softDeletable("The EF FK index set"),
   // -- tenantOwned / tenantRegistry -----------------------------------------
   "src/ir/plan/ref-scope.ts#refScopeOf#hasTenantOwned": tenantOwned("The ref-scope plan"),
   "src/ir/plan/event-org.ts#sharedContexts#eventOrg": tenantOwned("The shared-context list"),
@@ -158,20 +134,6 @@ interface Site {
   file: string;
   line: number;
   gate: string;
-}
-
-function listTs(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = path.join(dir, name);
-    if (statSync(p).isDirectory()) {
-      if (name === "generated" || name === "node_modules") continue;
-      out.push(...listTs(p));
-    } else if (name.endsWith(".ts") && !name.endsWith(".d.ts")) {
-      out.push(p);
-    }
-  }
-  return out;
 }
 
 function parse(abs: string): ts.SourceFile {
@@ -298,14 +260,14 @@ const inScope = (abs: string): boolean => {
   const rel = path.relative(repoRoot, abs).split(path.sep).join("/");
   return SCANNED_ROOTS.some((r) => rel.startsWith(`${r}/`));
 };
-const allSrc = listTs(path.join(repoRoot, "src"));
+const allSrc = liveSourceFiles(path.join(repoRoot, "src"));
 const scanned = allSrc.filter(inScope);
 const helpers = collectHelpers(allSrc.filter((f) => !inScope(f)));
 const sites = collectSites(scanned, helpers);
 
 describe("capability-name gate census", () => {
   it("reaches the emitters, the platform layer and the plan library", () => {
-    expectReach("source files", scanned.length, 820);
+    expectReach("source files", scanned.length, 520);
     // The helpers the detector derives today; losing them means the helper
     // scan stopped reaching `src/ir/util/`.
     expect([...helpers]).toEqual(

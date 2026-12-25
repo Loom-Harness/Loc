@@ -3,12 +3,12 @@ system Sales {
   subdomain Core {
     context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Shipped }
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         email: string
         unique (email)
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
         status: OrderStatus
       }

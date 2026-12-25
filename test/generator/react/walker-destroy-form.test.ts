@@ -5,10 +5,12 @@
 // via `then: navigate(<Page>)`).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
-const sys = (body: string, aggExtras = ""): string => `
+const sys = (body: string, aggExtras = ""): string =>
+  bindUiApis(`
   system S {
     subdomain M { context C has handlers {
       aggregate Order has crud { customer: string  derived display: string = this.customer ${aggExtras} }
@@ -28,12 +30,12 @@ const sys = (body: string, aggExtras = ""): string => `
       ui: WebApp
       port: 3001 }
   }
-`;
+`);
 
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {
     const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { of: Order }`)));
-    const page = files.get("web/src/pages/order_admin.tsx")!;
+    const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.
     expect(page).toContain('import { useParams, useNavigate } from "react-router";');
@@ -60,7 +62,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     const files = await generateSystemFiles(
       withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { of: Order } }`)),
     );
-    const page = files.get("web/src/pages/order_admin.tsx")!;
+    const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
     expect(page).toContain('t("chrome.deleteEntity.Order", "Delete Order")');
   });
@@ -76,7 +78,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
       withPlurals(`
       system S {
         subdomain M { context C has handlers {
-          aggregate Note { text: string }
+          aggregate Note is optimisticallyConcurrent { text: string }
         } }
         ui WebApp {
           page NoteAdmin {
@@ -96,7 +98,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     `),
       "the give-up branch under test is only reachable from a model loom.destroy-form-of-unresolved rejects",
     );
-    const page = files.get("web/src/pages/note_admin.tsx")!;
+    const page = files.get("web/src/pages/note-admin.tsx")!;
     expect(page).toContain("DestroyForm(of: Note): no canonical destroy");
   });
 });

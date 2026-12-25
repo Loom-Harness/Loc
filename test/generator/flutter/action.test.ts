@@ -11,7 +11,7 @@ const SRC = `
 system Shop {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Product {
+    aggregate Product is optimisticallyConcurrent {
       name: string  active: bool
       operation activate() { active := true }
       operation discount(percent: int) requires percent > 0 { }
@@ -21,18 +21,17 @@ system Shop {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     page ProductDetail {
       route: "/products/:id"
       body: QueryView {
-        of: Shop.Product.byId(id), single: true,
+        of: A.Product.byId(id), single: true,
         loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
         data: p => Stack { Heading { p.name, level: 1 }, Action { p.activate } }
       }
     }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006 }
 }
 `;
 

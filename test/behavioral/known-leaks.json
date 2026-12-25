@@ -40,6 +40,101 @@
       "app": "inheritance-read-restrictions/d",
       "finding": "tenancy read Car GET /api/cars/by_plate_any_tenant",
       "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Flat GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "projection-abstract-base/d",
+      "finding": "tenancy read Shop GET /api/projections/units_ever",
+      "why": "the projection reads `ignoring *`"
+    },
+    {
+      "app": "exists-read-gate/d",
+      "finding": "existence read Booking GET /api/occupied",
+      "why": "the criterion asks for a booking inside `exposed(…)`: whether a desk is booked may be seen"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "reference write Refund.order POST /api/refunds",
+      "why": "`Refund.order` is `unchecked`: a refund may name an order its writer cannot read"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Memo GET /api/memos/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/memos/anywhere",
+      "why": "the memo's creator id, who also created the order; the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring/d",
+      "finding": "tenancy read Order GET /api/orders/unfiltered",
+      "why": "the handler reads `ignoring *`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "row-rules-ignoring-stream/d",
+      "finding": "tenancy read Entry GET /api/entries/anywhere",
+      "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
+    },
+    {
+      "app": "read-audit-tenant/d",
+      "finding": "tenancy read Order GET /api/orders/anywhere/{title}",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "read-audit-tenant/d",
+      "finding": "tenancy read Org GET /api/audit_entries",
+      "why": "the row's tenant sees who read it: B reads A's order through `ignoring tenantOwned`, and the entry in A's trail names the tenant the reader stood in (docs/audit.md)"
+    },
+    {
+      "app": "read-audit-tenant/d",
+      "finding": "tenancy read Org GET /api/trail/{row}",
+      "why": "the row's tenant sees who read it: B reads A's order through `ignoring tenantOwned`, and the entry in A's trail names the tenant the reader stood in (docs/audit.md)"
+    },
+    {
+      "app": "row-rules-without-tenant-history/d",
+      "finding": "row read Order GET /api/audit_entries",
+      "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"
+    },
+    {
+      "app": "row-rules-without-tenant-history/d",
+      "finding": "row read Order GET /api/audit_entries/{id}",
+      "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/foundings",
+      "why": "the founding row names the owner the create request gave; the founder's invite stores the same words as their email"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/foundings/{id}",
+      "why": "the founding row names the owner the create request gave; the founder's invite stores the same words as their email"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/invite_logs",
+      "why": "the model's listener copies the invited email into its own log row, which has no mask"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/invite_logs/{id}",
+      "why": "the model's listener copies the invited email into its own log row, which has no mask"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "mask read Member.email GET /api/members",
+      "why": "the sweep founds a tenant with a caller's id as the owner, so the invite's email equals that member's `user`; `email` itself is null in the answer"
     }
   ],
   "refused": [
@@ -78,12 +173,12 @@
       "why": "the browser event stream is runtime infrastructure outside the document"
     },
     {
-      "route": "POST /files",
-      "why": "the file upload is mounted outside the api and its document (#6280)"
+      "route": "POST /api/files",
+      "why": "the file upload is not in the served document (#6280)"
     },
     {
-      "route": "GET /files/{key}",
-      "why": "the file download is mounted outside the api and its document (#6280)"
+      "route": "GET /api/files/{key}",
+      "why": "the file download is not in the served document (#6280)"
     }
   ],
   "gaps": [

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { onBackend } from "../../_helpers/backend-system.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
@@ -61,7 +62,7 @@ describe("react generator", () => {
   it("emits typed React Query hooks per HTTP route", async () => {
     const files = await buildFiles("examples/acme.ddd");
     const orderApi = files.get("web_app/src/api/order.ts")!;
-    expect(orderApi).toMatch(/export function useAllOrders/);
+    expect(orderApi).toMatch(/export function useOrderList/);
     expect(orderApi).toMatch(/export function useOrderById/);
     expect(orderApi).toMatch(/export function useCreateOrder/);
     // One hook per public DSL operation.
@@ -285,18 +286,18 @@ describe("react generator", () => {
       expect(app).toMatch(/\.app-skip-link:focus/);
     });
 
-    it("sidebar groups Aggregates / Workflows with Dividers + active highlighting", async () => {
+    it("sidebar groups pages under their context's name, with active highlighting", async () => {
       const files = await buildFiles("examples/acme.ddd");
       const app = files.get("web_app/src/App.tsx")!;
       // Section headers (the one cross-pack section-label style).
       // Headings and labels the scaffold's page `menu:` metadata authors read
       // through their catalog keys (acme is i18n-enabled).
-      expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "Aggregates"\)\}<\/div>/,
+      // The context `Orders` is named like its aggregate's plural, so the heading shares that key.
+      expect(app).toContain(
+        `<div className="app-nav-section">{t("Orders.Order.name.other", "Orders")}</div>`,
       );
-      expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.\w+\.menu\.section\.\w+", "Workflows"\)\}<\/div>/,
-      );
+      // The workflow entries stand under their context's heading.
+      expect(app).not.toMatch(/section\.\w+", "(Aggregates|Workflows)"/);
       // Per-aggregate NavLink with active prop wired through useLocation.
       expect(app).toMatch(
         /<NavLink component=\{RouterLink\} to="\/orders" label=\{t\("Orders\.Order\.name\.other", "Orders"\)\} active=\{isActive\("\/orders"\)\}/,
@@ -304,7 +305,7 @@ describe("react generator", () => {
       // Index-page NavLinks use exact-match so /workflows doesn't
       // shadow /workflows/<slug>.
       expect(app).toMatch(
-        /to="\/workflows" label="All workflows" active=\{isActive\("\/workflows", \{ exact: true \}\)\}/,
+        /to="\/workflows" label=\{t\("[\w.]+", "All workflows"\)\} active=\{isActive\("\/workflows", \{ exact: true \}\)\}/,
       );
       // useLocation + useDisclosure wired up.
       expect(app).toMatch(/import \{ useDisclosure \} from "@mantine\/hooks"/);
@@ -317,14 +318,15 @@ describe("react generator", () => {
         `
         system Plain {
           subdomain M {
-            context C {
-              aggregate Thing { name: string  derived display: string = name }
+            context C has handlers {
+              aggregate Thing is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+          api MApi has routes(of: M)
+          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -332,7 +334,7 @@ describe("react generator", () => {
       );
       const app = files.get("web/src/App.tsx")!;
       expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "Aggregates"\)\}</,
+        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "C"\)\}</,
       );
       // No workflows section emitted.
       expect(app).not.toMatch(/label="Workflows"/);
@@ -357,7 +359,8 @@ describe("react generator", () => {
     // module + api + ui + react deployable + hono deployable — so
     // the react generator runs end-to-end.  Each test adds one
     // explicit page under test.
-    const buildSrc = (page: string): string => `
+    const buildSrc = (page: string): string =>
+      bindUiApis(`
         system Acme {
           subdomain Sales {
             context S has handlers {
@@ -366,7 +369,6 @@ describe("react generator", () => {
           }
           api SalesApi has routes(of: Sales)
           ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-            api Sales: SalesApi
             ${page}
           }
           storage primarySql { type: postgres }
@@ -381,11 +383,11 @@ describe("react generator", () => {
             platform: web
             design: mantine
             targets: api
-            ui: WebApp { Sales: api }
+            ui: WebApp
             port: 5173
           }
         }
-      `;
+      `);
 
     it("emits the AppShell layout-route with a lazy outlet inside the error boundary", async () => {
       const { generateSystemFiles } = await import("../../_helpers/index.js");
@@ -451,14 +453,15 @@ describe("react generator", () => {
         `
         system Untheme {
           subdomain M {
-            context C {
-              aggregate A { name: string  derived display: string = name }
+            context C has handlers {
+              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
+          api MApi has routes(of: M)
+          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -596,7 +599,7 @@ describe("react generator", () => {
 
     it("emits a per-workflow form page with typed inputs reusing the v4 form helpers", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const page = files.get("web_app/src/pages/workflows/place_order.tsx")!;
+      const page = files.get("web_app/src/pages/workflows/place-order.tsx")!;
       // RHF + zodResolver wiring matches the aggregate-operation pattern.
       expect(page).toMatch(/import \{ Controller, useForm \} from "react-hook-form"/);
       expect(page).toMatch(/zodResolver\(PlaceOrderRequest\)/);
@@ -608,13 +611,13 @@ describe("react generator", () => {
         /<TextInput label=\{ t\("Orders\.placeOrder\.field\.customerId", "Customer Id"\) \}/,
       );
       expect(page).toMatch(
-        /<Select label=\{ t\("Orders\.placeOrder\.field\.productId", "Product Id"\) \}[\s\S]+?__products\.data/,
+        /<Select label=\{ t\("Orders\.placeOrder\.field\.productId", "Product Id"\) \}[\s\S]+?products\.data/,
       );
       expect(page).toMatch(
         /<TextInput label=\{ t\("Orders\.placeOrder\.field\.quantity", "Quantity"\) \}[^>]*inputMode="numeric"/,
       );
       // useProductsOptions pulled in for the Product id Select.
-      expect(page).toMatch(/import \{ useProductsOptions \} from "\.\.\/\.\.\/api\/product"/);
+      expect(page).toMatch(/import \{ useProductOptions \} from "\.\.\/\.\.\/api\/product"/);
       // Submit button + success/error toast.
       expect(page).toMatch(/data-testid="workflow-place_order-submit"/);
       expect(page).toMatch(
@@ -632,7 +635,7 @@ describe("react generator", () => {
         /const WorkflowsIndex = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/index"\)\)/,
       );
       expect(app).toMatch(
-        /const PlaceOrderWorkflowPage = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/place_order"\)\)/,
+        /const PlaceOrderWorkflowPage = React\.lazy\(\(\) => import\("\.\/pages\/workflows\/place-order"\)\)/,
       );
       // Routes — index + per-workflow.
       expect(app).toMatch(/<Route path="\/workflows" element=\{<WorkflowsIndex \/>\} \/>/);
@@ -642,7 +645,7 @@ describe("react generator", () => {
       // Sidebar entry — "All workflows" parent NavLink + one
       // NavLink per workflow (navbar redesign).
       expect(app).toMatch(
-        /<NavLink component=\{RouterLink\} to="\/workflows" label="All workflows"[\s\S]*?data-testid="nav-workflows"/,
+        /<NavLink component=\{RouterLink\} to="\/workflows" label=\{t\("[\w.]+", "All workflows"\)\}[\s\S]*?data-testid="nav-workflows"/,
       );
       expect(app).toMatch(
         /<NavLink component=\{RouterLink\} to="\/workflows\/place_order" label=\{t\("Orders\.placeOrder\.name\.one", "Place Order"\)\}[\s\S]*?data-testid="nav-workflow-place_order"/,
@@ -653,7 +656,7 @@ describe("react generator", () => {
   describe("DSL e2e for ui.workflows.*", () => {
     it("emits a Playwright page object per workflow", async () => {
       const files = await buildFiles("examples/acme.ddd");
-      const po = files.get("web_app/e2e/pages/workflows/place_order.ts")!;
+      const po = files.get("web_app/e2e/pages/workflows/place-order.ts")!;
       expect(po).toMatch(/export class PlaceOrderWorkflowPage/);
       // Typed `fill` accepting Partial<PlaceOrderRequest>.
       expect(po).toMatch(/async fill\(input: Partial<PlaceOrderRequest>\): Promise<this>/);
@@ -672,7 +675,7 @@ describe("react generator", () => {
       const ui = files.get("web_app/e2e/Acme.ui.spec.ts")!;
       // Page-object import.
       expect(ui).toMatch(
-        /import \{ PlaceOrderWorkflowPage \} from "\.\/pages\/workflows\/place_order"/,
+        /import \{ PlaceOrderWorkflowPage \} from "\.\/pages\/workflows\/place-order"/,
       );
       // The workflow call lowers to `await new <Cap>WorkflowPage(page).run({...})`.
       expect(ui).toMatch(/await new PlaceOrderWorkflowPage\(page\)\.run\(/);
@@ -689,14 +692,15 @@ describe("react generator", () => {
         `
         system Demo {
           subdomain M {
-            context C {
-              aggregate A { name: string  derived display: string = name }
+            context C has handlers {
+              aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
           ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
+          api MApi has routes(of: M)
+          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           test e2e "bad" against web {
@@ -800,8 +804,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Auth {
-                aggregate User has crud {
+              context Auth has handlers {
+                aggregate User is optimisticallyConcurrent, has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -811,7 +815,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
@@ -828,8 +833,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Auth {
-                aggregate User has crud {
+              context Auth has handlers {
+                aggregate User is optimisticallyConcurrent, has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -839,7 +844,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
@@ -861,8 +867,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Catalog {
-                aggregate Product has crud {
+              context Catalog has handlers {
+                aggregate Product is optimisticallyConcurrent, has crud {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
@@ -872,7 +878,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
@@ -896,8 +903,8 @@ describe("react generator", () => {
         `
           system Acme {
             subdomain M {
-              context Acct {
-                aggregate User has crud {
+              context Acct has handlers {
+                aggregate User is optimisticallyConcurrent, has crud {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3
@@ -907,7 +914,8 @@ describe("react generator", () => {
             ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: none
+            api MApi has routes(of: M)
+            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }

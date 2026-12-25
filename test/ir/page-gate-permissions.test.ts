@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -36,7 +37,8 @@ async function irErrors(source: string) {
   );
 }
 
-const sys = (subdomains: string) => `
+const sys = (subdomains: string) =>
+  bindUiApis(`
 system X {
   user { id: string  permissions: string[] }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
@@ -54,12 +56,12 @@ ${subdomains}
   deployable api { platform: node, contexts: [C], dataSources: [r], auth: required, port: 3000, serves: none }
   deployable web { platform: web design: mantine, targets: api, ui: Web, auth: ui, port: 3001 }
 }
-`;
+`);
 
 const ONE_SUBDOMAIN = sys(`  subdomain S {
     permissions { read }
-    context C {
-      aggregate Thing has crud { name: string  derived display: string = name }
+    context C has handlers {
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
   }`);
 
@@ -67,14 +69,14 @@ const ONE_SUBDOMAIN = sys(`  subdomain S {
  *  from a ui, so it must NOT resolve to either one. */
 const AMBIGUOUS = sys(`  subdomain S {
     permissions { read }
-    context C {
-      aggregate Thing has crud { name: string  derived display: string = name }
+    context C has handlers {
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
   }
   subdomain T {
     permissions { read }
     context D {
-      aggregate Other has crud { tag: string  derived display: string = tag }
+      aggregate Other is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
     }
   }`);
 
@@ -99,7 +101,7 @@ describe("a page `requires` gate resolves `permissions.<name>`", () => {
     const diags = await irErrors(AMBIGUOUS);
     expect(diags.map((d) => d.code)).toContain("loom.unknown-permission");
     const d = diags.find((x) => x.code === "loom.unknown-permission")!;
-    expect(d.source).toContain("page[Secret].requires");
+    expect(d.source).toContain("Web/Secret");
     expect(d.message).toMatch(/ambiguous/);
   });
 
@@ -107,5 +109,96 @@ describe("a page `requires` gate resolves `permissions.<name>`", () => {
     const typo = ONE_SUBDOMAIN.replace("permissions.read", "permissions.raed");
     const diags = await irErrors(typo);
     expect(diags.map((d) => d.code)).toContain("loom.unknown-permission");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Every position that can name a permission.  An unresolved name is a string no
+// principal holds, so a position the check does not reach is a gate that always
+// refuses, with nothing said.
+// ---------------------------------------------------------------------------
+
+const TYPO = "currentUser.permissions.contains(permissions.nope)";
+
+const inContext = (member: string, ui = "") =>
+  bindUiApis(`
+system M {
+  user { id: guid  role: string  permissions: string[] }
+  subdomain D {
+    permissions { edit }
+    context C has handlers {
+      aggregate Item has crud { name: string }
+      event Made { item: Item id }
+      command Cmd { n: int }
+      query Q { n: int }
+      ${member}
+    }
+  }
+  api A { with routes(of: D) }
+  ${ui}
+}`);
+
+const inAggregate = (member: string) =>
+  inContext("").replace("name: string }", `name: string  ${member} }`);
+
+const inUi = (member: string) => inContext("", `ui U { ${member} }`);
+
+const HOME = 'page Home { route: "/" body: Stack { } }';
+
+const POSITIONS: Record<string, string> = {
+  "operation gate": inAggregate(`operation o() requires ${TYPO} { name := "a" }`),
+  "operation `when`": inAggregate(`operation o() when ${TYPO} { name := "a" }`),
+  "operation parameter default": inAggregate(`operation o(b: bool = ${TYPO}) { name := "a" }`),
+  "field default": inAggregate(`flag: bool = ${TYPO}`),
+  "field mask": inAggregate(`secret: string mask unless ${TYPO}`),
+  stamp: inAggregate(`f: bool  stamp onCreate { f := ${TYPO} }`),
+  filter: inAggregate(`filter ${TYPO}`),
+  observer: inAggregate(`observe onCreate when ${TYPO} { let a = 1 }`),
+  criterion: inContext(`criterion K of Item = ${TYPO}`),
+  "domain service": inContext(`domainService S { operation o(): bool { return ${TYPO} } }`),
+  "command handler gate": inContext(`commandHandler H(c: Cmd) requires ${TYPO} { }`),
+  "command handler body": inContext(`commandHandler H(c: Cmd) requires true { let a = ${TYPO} }`),
+  "query handler answer": inContext(`queryHandler H(q: Q): bool requires true { return ${TYPO} }`),
+  "workflow `on` body": inContext(
+    `workflow W { key: Item id  create(m: Made) by m.item { } on(m: Made) by m.item { let a = ${TYPO} } }`,
+  ),
+  "workflow function": inContext(
+    `workflow W { key: Item id  function f(): bool = ${TYPO}  create(m: Made) by m.item { } }`,
+  ),
+  "workflow read gate": inContext(
+    `workflow W requires ${TYPO} { key: Item id  create(m: Made) by m.item { } }`,
+  ),
+  "projection gate": inContext(
+    `projection P requires ${TYPO} { n: int from Item select n = count() }`,
+  ),
+  "projection fold": inContext(
+    `projection P keyed by item { item: Item id  n: int  on(m: Made) { let a = ${TYPO} } }`,
+  ),
+  "policy gate": inContext(`policy { read Item requires ${TYPO} }`),
+  seed: inContext(`seed { Item { name: ${TYPO} ? "a" : "b" } }`),
+  "page state": inUi(`page Home { route: "/" state { s: bool = ${TYPO} } body: Stack { } }`),
+  "component body": inUi(`component K() { body: Stack { Text { permissions.nope } } } ${HOME}`),
+  "store state": inUi(`store St { state { s: bool = ${TYPO} } } ${HOME}`),
+  frame: inUi(`frame: Frame { banner: Text { permissions.nope } } ${HOME}`),
+};
+
+async function unknownPermissions(source: string) {
+  return (await irErrors(source)).filter((d) => d.code === "loom.unknown-permission");
+}
+
+describe("an undeclared `permissions.<name>` is reported in every position", () => {
+  it.each(Object.entries(POSITIONS))("%s, once", async (_position, source) => {
+    expect(await unknownPermissions(source)).toHaveLength(1);
+  });
+
+  it("two written occurrences are two reports", async () => {
+    const two = inAggregate(`operation o() { let a = ${TYPO}  let b = ${TYPO} }`);
+    expect(await unknownPermissions(two)).toHaveLength(2);
+  });
+
+  it.each(Object.entries(POSITIONS))("%s: a declared name is accepted", async (_p, source) => {
+    expect(
+      await unknownPermissions(source.replaceAll("permissions.nope", "permissions.edit")),
+    ).toEqual([]);
   });
 });

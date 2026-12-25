@@ -6,10 +6,10 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor, factsFor, frontendPlatformNames } from "../../../platform/metadata.js";
-import type { DeployableIR, SystemIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-export function validateGatewayParts(sys: SystemIR, diags: LoomDiagnostic[]): void {
+export function validateGatewayParts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const byName = new Map(sys.deployables.map((d) => [d.name, d]));
   const gatewaysOf = new Map<string, string[]>();
   for (const gw of sys.deployables) {
@@ -63,7 +63,7 @@ export function validateGatewayParts(sys: SystemIR, diags: LoomDiagnostic[]): vo
 /** A gathered part is a frontend: every frontend's build serves under a base
  *  path.  False (with the diagnostic pushed) when it is not. */
 function checkPartPlatform(
-  sys: SystemIR,
+  sys: DeclaredSystemIR,
   gw: DeployableIR,
   part: DeployableIR,
   diags: LoomDiagnostic[],

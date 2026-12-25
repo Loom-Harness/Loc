@@ -4,14 +4,14 @@ import { useNavigate, Link as RouterLink } from "react-router";
 import { t } from "../../i18n";
 import { DateTimeValue, IdValue } from "../../lib/format";
 import { Alert, Anchor, Badge, Breadcrumbs, Button, Center, Group, Paper, Skeleton, Stack, Table, Text, Title } from "@mantine/core";
-import { useAllOrders } from "../../api/order";
+import { useOrderList } from "../../api/order";
 
 export default function OrderList() {
   const navigate = useNavigate();
   const [sortKey, setSortKey] = useState<string>("");
   const [sortDir, setSortDir] = useState<string>("");
   const [pageNum, setPageNum] = useState<number>(1);
-  const orderAll = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+  const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
   return (
     <Stack gap="md" data-testid="orders-list">
       <Breadcrumbs>
@@ -23,20 +23,20 @@ export default function OrderList() {
         <Button onClick={() => navigate("/orders/new")} data-testid="orders-list-create">{t("WebApp.page.List.button.i38a1x", "New order")}</Button>
       </Group>
       <>
-        { orderAll.isLoading && (
+        { orders.isLoading && (
           <Stack gap="xs" aria-hidden="true">
     { Array.from({ length: 5 }).map((_, i) => (
     <Skeleton key={i} height={ 28 } radius="sm" />
     )) }
     </Stack>
         ) }
-        { orderAll.isError && (
+        { orders.isError && (
           <Alert color="red" variant="light">{t("WebApp.page.List.alert.cpshqe", "Couldn't load orders")}</Alert>
         ) }
-        { orderAll.data && orderAll.data.items.length === 0 && (
+        { orders.data && orders.data.items.length === 0 && (
           <Center mih={200}><Text c="dimmed">{t("WebApp.page.List.empty.louti1", "No orders yet.")}</Text></Center>
         ) }
-        { orderAll.data && orderAll.data.items.length > 0 && (
+        { orders.data && orders.data.items.length > 0 && (
           <Paper p="md">
             <><div className="app-table-scroll" style={{ width: "100%", overflowX: "auto" }}><Table striped highlightOnHover stickyHeader>
               <Table.Thead>
@@ -48,7 +48,7 @@ export default function OrderList() {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                { orderAll.data.items.map((row) => (
+                { orders.data.items.map((row) => (
                   <Table.Tr key={ row.id } data-testid={ ("orders-row-" + row.id) }>
                     <Table.Td><RouterLink to={`/orders/${ row.id }`}><IdValue id={ row.id } /></RouterLink></Table.Td>
                     <Table.Td><Text>{row.customerId}</Text></Table.Td>
@@ -58,7 +58,7 @@ export default function OrderList() {
                 )) }
               </Table.Tbody>
             </Table></div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }} data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, orderAll.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, orderAll.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.75rem" }} data-testid="pager"><button type="button" disabled={pageNum <= 1} onClick={() => setPageNum(pageNum - 1)}>{t("chrome.prev", "Prev")}</button><span>{t("chrome.pageOf", "Page {page} of {pages}", { page: pageNum, pages: Math.max(1, orders.data.totalPages) })}</span><button type="button" disabled={pageNum >= Math.max(1, orders.data.totalPages)} onClick={() => setPageNum(pageNum + 1)}>{t("chrome.next", "Next")}</button></div></>
           </Paper>
         ) }
       </>

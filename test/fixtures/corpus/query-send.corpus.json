@@ -1,0 +1,55 @@
+{
+  "title": "a query sent from a command handler, a query handler or a workflow reads another context under the caller's principal",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The producer's `requires` and mask apply to the sender's caller, and the binding types from the producer's declared result.  The frozen backends refuse a handler `send` with `loom.target-frozen-unsupported` (`send:query@handler`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzGate": {
+    "//": "The masked `cost` redacts inside a 200 and refuses nothing.",
+    "find GET /api/products": "maskIsNotAStatus",
+    "getById GET /api/products/{id}": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": "Neither harness principal is a manager or holds `shop.unmask`, so both the producer's `requires` route and a write of the masked field are refused.",
+    "seed": {
+      "path": "/api/products",
+      "body": {
+        "name": "Ladder",
+        "price": 1,
+        "cost": 1
+      }
+    },
+    "gated": [
+      {
+        "label": "the producer's requires, on its own route",
+        "method": "GET",
+        "path": "/api/catalog/manager/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "mask write gate \u2014 a new value for the masked field is refused",
+        "method": "POST",
+        "path": "/api/products/{id}/update",
+        "body": {
+          "cost": 2
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ]
+  }
+}

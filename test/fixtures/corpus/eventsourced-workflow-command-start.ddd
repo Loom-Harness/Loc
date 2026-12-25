@@ -1,0 +1,48 @@
+// A command starts an event-sourced workflow: what its `create` emits is
+// appended to the instance's stream, so the instance reads back as their fold.
+system EventsourcedWorkflowCommandStart {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Item is optimisticallyConcurrent { code: string  create(code: string) { code := code } }
+      valueObject Place { row: int  shelf: string  invariant row > 0 }
+      event Counted { item: Item id, n: int, place: Place, cost: money }
+      workflow Tally persistedAs: eventLog {
+        itemId: Item id
+        total: int
+        place: Place
+        cost: money
+        create(itemId: Item id, n: int, place: Place, cost: money) {
+          emit Counted { item: itemId, n: n, place: place, cost: cost }
+        }
+        apply(c: Counted) { total := total + c.n  place := c.place  cost := cost + c.cost }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a command-started event-sourced workflow folds what its create emits" against d {
+    let item = ShopApi.createItem(code: "a")
+    ShopApi.startTally(itemId: item.id, n: 4, place: { row: 2, shelf: "b" }, cost: "5")
+    expect(ShopApi.listTallyInstances().items.count()).toBe(1)
+    let tally = ShopApi.getTallyInstance(id: item.id)
+    expect(tally.total).toBe(4)
+    expect(tally.place.shelf).toBe("b")
+    expect(tally.cost).toBe("5.0000")
+    expect(ShopApi.getItemById(id: item.id).code).toBe("a")
+    expect(ShopApi.listItems().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+  term Tally { plural: Tallies }
+}

@@ -1,0 +1,67 @@
+// A part inside a part, in an aggregate stored as one document (`Plan`) and in
+// one whose parts are embedded in its row (`Sheet`): each part is read back
+// under the part that contains it.
+system Drawings {
+  subdomain Core {
+    context Studio has handlers {
+      aggregate Plan has crud {
+        title: string
+        contains layers: Layer[]
+        entity Layer { name: string  contains notes: Note[] }
+        entity Note { text: string }
+        operation layer(name: string, text: string) { layers += Layer { name: name, notes: [Note { text: text }] } }
+      }
+      aggregate Sheet has crud {
+        title: string
+        contains cells: Cell[]
+        entity Cell { name: string  contains marks: Mark[] }
+        entity Mark { text: string }
+        operation cell(name: string, text: string) { cells += Cell { name: name, marks: [Mark { text: text }] } }
+      }
+    }
+  }
+  api StudioApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource studioState { for: Studio, kind: state, use: pg, shape: { Plan: document, Sheet: embedded } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Studio]
+    dataSources: [studioState]
+    serves: StudioApi
+    port: 4000
+  }
+
+  test e2e "nested parts survive a write and a read" against d {
+    let plan = StudioApi.createPlan(title: "P")
+    StudioApi.layerPlan(id: plan.id, name: "l1", text: "a")
+    StudioApi.layerPlan(id: plan.id, name: "l2", text: "b")
+    let p = StudioApi.getPlanById(id: plan.id)
+    expect(p.layers.count()).toBe(2)
+    expect(p.layers.first().notes.first().text).toBe("a")
+    let sheet = StudioApi.createSheet(title: "S")
+    StudioApi.cellSheet(id: sheet.id, name: "c1", text: "x")
+    StudioApi.cellSheet(id: sheet.id, name: "c2", text: "y")
+    let s = StudioApi.getSheetById(id: sheet.id)
+    expect(s.cells.count()).toBe(2)
+    expect(s.cells.first().marks.first().text).toBe("x")
+    StudioApi.updatePlan(id: plan.id, title: "P2")
+    StudioApi.updateSheet(id: sheet.id, title: "S2")
+    expect(StudioApi.getPlanById(id: plan.id).layers.first().notes.first().text).toBe("a")
+    expect(StudioApi.getSheetById(id: sheet.id).cells.first().marks.first().text).toBe("x")
+    expect(StudioApi.listPlans().length).toBe(1)
+    expect(StudioApi.listSheets().length).toBe(1)
+    StudioApi.destroyPlan(id: plan.id)
+    StudioApi.destroySheet(id: sheet.id)
+    expect(StudioApi.getPlanById(id: plan.id)).toThrow(404)
+    expect(StudioApi.getSheetById(id: sheet.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Plan { plural: Plans }
+  term Sheet { plural: Sheets }
+  term Layer { plural: Layers }
+  term Note { plural: Notes }
+  term Cell { plural: Cells }
+  term Mark { plural: Marks }
+}

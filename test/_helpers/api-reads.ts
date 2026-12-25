@@ -1,31 +1,84 @@
-// Rewrites the aggregate-shaped reads of a ui model (`Shop.Customer.all`,
-// `Shop.Product.byId(id)`, headed by the ui's api param `Shop: ShopApi`) into the api
+// Rewrites the aggregate-shaped reads and awaited calls of a ui model (`ShopApi.Customer.all`,
+// `ShopApi.Product.byId(id)`) into the api
 // reads the reference pair (React on the shadcn pack) renders (`ShopApi.listCustomer()`,
 // `ShopApi.getProductById(id: id)`).  A model shared across frontends keeps its
 // aggregate-shaped reads for every other target; this is applied only to the reference pair's.
 
+import { bindUiApis } from "./bind-ui-apis.js";
+
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The list operation's paging arguments, in the order `.all(…)` takes them. */
+const PAGE_ARGS = ["page", "pageSize", "sortKey", "sortDir"];
+
+/** A form names the api's write instead of the aggregate. */
+function apiForms(src: string, api: string): string {
+  return src
+    .replace(
+      /\b(CreateForm|DestroyForm)(\s*[({]\s*)of:\s*(\w+)/g,
+      (_m, form: string, open: string, agg: string) =>
+        `${form}${open}${api}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
+    )
+    .replace(
+      /\b(WorkflowForm)(\s*[({]\s*)runs:\s*(\w+)/g,
+      (_m, form: string, open: string, wf: string) => `${form}${open}${api}.start${wf}`,
+    )
+    .replace(
+      /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,
+      (_m, form: string, open: string, agg: string, op: string) =>
+        `${form}${open}${api}.${op}${agg}`,
+    );
+}
+
 export function apiReads(src: string, whole: string = src): string {
-  const handles = [...src.matchAll(/\bapi\s+(\w+)\s*:\s*(\w+)\b/g)];
-  if (handles.length === 0) return src;
-  let out = src;
-  for (const [, param, api] of handles as unknown as [string, string, string][]) {
+  const declared = [...whole.matchAll(/\bapi\s+(\w+)\s+(?:has\b|\{)/g)].map((m) => m[1]!);
+  // A fragment whose model is elsewhere names its api at the root of a read.
+  const roots = [...src.matchAll(/(?<![\w.])([A-Z]\w*)(?=\.[A-Z]\w*\.[a-z])/g)].map((m) => m[1]!);
+  const apis = [...new Set(declared.length > 0 ? declared : roots)];
+  const named = apis.filter((a) => new RegExp(`(?<![\\w.])${a}\\.`).test(src));
+  const first = named[0] ?? declared[0];
+  if (first === undefined) return src;
+  let out = apiForms(src, first);
+  const projections = [...whole.matchAll(/^\s*projection\s+(\w+)\s*\{/gm)].map((m) => m[1]);
+  for (const api of named) {
     out = out
+      // A projection read, which has no operation of its own.
       .replace(
-        new RegExp(`\\b${param}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),
+        new RegExp(`(?<![\\w.])${api}\\.(${projections.join("|") || "(?!)"})\\b`, "g"),
+        (_m, name: string) => {
+          // A grouped projection answers rows and is routed as `list<Name>`.
+          const head = new RegExp(`\\bprojection\\s+${name}\\s*\\{[^}]*\\}`).exec(whole)?.[0] ?? "";
+          return `${api}.${/\bgroup\s+by\b/.test(head) ? "list" : "get"}${name}()`;
+        },
+      )
+      // An awaited operation with no arguments of its own, on the page's record.
+      .replace(
+        new RegExp(`\\bmatch\\s+await\\s+${api}\\.(\\w+)\\.(\\w+)\\(\\)`, "g"),
+        (_m, agg: string, op: string) => `match await ${api}.${op}${upper(agg)}(id: id)`,
+      )
+      .replace(
+        new RegExp(`(?<![\\w.])${api}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),
         (_m, agg: string, id: string) => `${api}.get${upper(agg)}ById(id: ${id})`,
       )
-      .replace(new RegExp(`\\b${param}\\.(\\w+)\\.all\\b(\\(\\))?`, "g"), (_m, agg: string) => {
-        const name = upper(agg);
-        // The list read takes the declared plural, or the name as written.
-        const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(
-          whole,
-        )?.[1];
-        return `${api}.list${many ?? name}()`;
-      })
       .replace(
-        new RegExp(`\\b${param}\\.(\\w+)\\.findAllBy(\\w+)\\(([^)]*)\\)`, "g"),
+        new RegExp(`(?<![\\w.])${api}\\.(\\w+)\\.all\\b(?:\\(([^()]*)\\))?`, "g"),
+        (_m, agg: string, args?: string) => {
+          const name = upper(agg);
+          // The list read takes the declared plural, or the name as written.
+          const many = new RegExp(`\\bterm\\s+${name}\\s*\\{[^}]*?\\bplural:\\s*(\\w+)`).exec(
+            whole,
+          )?.[1];
+          // The page a paged table passes, by name.
+          const paging = (args ?? "")
+            .split(",")
+            .map((a) => a.trim())
+            .filter(Boolean)
+            .map((v, i) => `${PAGE_ARGS[i]}: ${v}`);
+          return `${api}.list${many ?? name}(${paging.join(", ")})`;
+        },
+      )
+      .replace(
+        new RegExp(`(?<![\\w.])${api}\\.(\\w+)\\.findAllBy(\\w+)\\(([^)]*)\\)`, "g"),
         (_m, agg: string, crit: string, args: string) => {
           // The criterion's parameters name the positional arguments.
           const params = new RegExp(`criterion\\s+${crit}\\(([^)]*)\\)`)
@@ -47,6 +100,15 @@ export function apiReads(src: string, whole: string = src): string {
       );
   }
   return out;
+}
+
+/** A detail link written as a path to a scaffolded page (`"/employees/" + e.id`) names the page
+ *  there: only the reference pair's scaffold declares the page's `id` for a link to pass. */
+function typedDetailLinks(block: string): string {
+  return block.replace(
+    /\bto:\s*"\/(\w+)\/"\s*\+\s*([\w.]+)(?=\s*[,}])/g,
+    (_m, area: string, id: string) => `to: ${upper(area)}.Detail(${id})`,
+  );
 }
 
 function blockEnd(src: string, open: number): number {
@@ -83,9 +145,11 @@ export function forReferencePair(src: string): string {
     const open = head.index + head[0].length - 1;
     const close = blockEnd(out, open);
     const block = out.slice(head.index, close + 1);
-    const rewritten = apiReads(block, src);
+    const rewritten = typedDetailLinks(apiReads(block, src));
     if (rewritten !== block) any = true;
     out = out.slice(0, head.index) + rewritten + out.slice(close + 1);
   }
-  return any ? out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {") : out;
+  if (!any) return out;
+  // A form that named the aggregate names an api now, which the host binds.
+  return bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {"));
 }

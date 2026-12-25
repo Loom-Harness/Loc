@@ -121,11 +121,17 @@
       "method": "GET",
       "path": "/api/workflows/receiving/instances",
       "status": 200,
-      "body": [
-        {
-          "crateId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "crateId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -138,58 +144,6 @@
     },
     {
       "seq": 13,
-      "method": "GET",
-      "path": "/api/crates/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "C-1",
-              "before": null,
-              "field": "label"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "release",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingOrg": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
-    },
-    {
-      "seq": 14,
       "method": "GET",
       "path": "/api/crates",
       "status": 200,
@@ -213,7 +167,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 14,
       "method": "GET",
       "path": "/api/shipments",
       "status": 200,
@@ -233,14 +187,14 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 15,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 16,
       "method": "GET",
       "path": "/api/crates/{id}",
       "status": 404,
@@ -257,7 +211,55 @@
       }
     },
     {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
       "seq": 18,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "C-1",
+                "before": null,
+                "field": "label"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
       "method": "PATCH",
       "path": "/api/shipments",
       "status": 405,
@@ -271,7 +273,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -285,7 +287,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "POST",
       "path": "/api/shipments",
       "status": 400,
@@ -299,7 +301,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "GET",
       "path": "/api/workflows/receiving/instances/{id}",
       "status": 404,
@@ -313,30 +315,13 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "permissions": []
-      }
-    },
-    {
-      "seq": 23,
-      "method": "POST",
-      "path": "/api/crates/{id}/release",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Crate {id} not found",
-        "instance": "/api/crates/{id}/release",
-        "params": {
-          "type": "Warehouse.Crate"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -376,6 +361,23 @@
     {
       "seq": 26,
       "method": "POST",
+      "path": "/api/crates/{id}/release",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Crate {id} not found",
+        "instance": "/api/crates/{id}/release",
+        "params": {
+          "type": "Warehouse.Crate"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
       "path": "/api/shipments/{id}/restock",
       "status": 422,
       "body": {
@@ -395,7 +397,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -404,7 +406,60 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crates/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "authz ladder probe",
+                "before": null,
+                "field": "label"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
       "method": "POST",
       "path": "/api/shipments",
       "status": 403,
@@ -418,7 +473,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 32,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -427,7 +482,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 33,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -441,14 +496,14 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 34,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 32,
+      "seq": 35,
       "method": "POST",
       "path": "/api/shipments",
       "status": 422,
@@ -472,7 +527,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 36,
       "method": "POST",
       "path": "/api/shipments",
       "status": 422,
@@ -496,7 +551,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 37,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -505,7 +560,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 38,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 403,
@@ -519,7 +574,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 39,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 204,

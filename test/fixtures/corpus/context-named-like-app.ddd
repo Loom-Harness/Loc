@@ -16,7 +16,7 @@ system Claims {
     context Claims has handlers {
       enum ClaimStatus { Open, Closed }
 
-      aggregate Clm has crud {
+      aggregate Clm is optimisticallyConcurrent, has crud {
         ref: string
         status: ClaimStatus
         operation relink(r: string) {

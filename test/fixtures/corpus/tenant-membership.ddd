@@ -10,21 +10,21 @@
 // token carries that e-mail, verified, binds the row (case-insensitively).
 //
 // `currentUser.role` is the role of the caller's active membership row in the
-// operating org, never a token claim, and a caller with no active membership
+// operating tenant, never a token claim, and a caller with no active membership
 // there is refused on every request, except the own-memberships feed and the
-// session probe, which read the role as null.  Each org's first administrator is seeded:
+// session probe, which read the role as null.  Each tenant's first administrator is seeded:
 // the membership table cannot bootstrap itself.
 //
 // A membership is `audited`, and its history names each entry's actor when it
 // is READ, from the viewed tenant's membership rows: a member by name (masked
 // as the profile is), anyone else as the stored copy with no name.  The name is
-// never in the audit row.  An actor from outside the tenant's top org is shown
+// never in the audit row.  An actor from outside the tenant's top tenant is shown
 // as a pseudonym.
 //
 // A `shareable` row shared with a person: with membership, the grantee must be
-// an active member of the sharing org (403 otherwise), and a clerk reads only
+// an active member of the sharing tenant (403 otherwise), and a clerk reads only
 // the docs they created until one is shared with them.  The entry's `actor` is an open object the `test e2e`
-// vocabulary cannot read into, and the pseudonym arm needs an org switch it
+// vocabulary cannot read into, and the pseudonym arm needs a tenant switch it
 // cannot send; the wire golden holds the resolved actors of the reads below, and
 // `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
 system Mem {
@@ -40,19 +40,24 @@ system Mem {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     sensitivity { pii }
     permissions { membersManage }
-    context People has handlers {
-      aggregate Org has crud {
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+    context People has handlers, multitenancy {
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member audited is tenantOwned {
+      aggregate Member is changeAudited, optimisticallyConcurrent {
         operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
 
-      aggregate Doc is tenantOwned, auditable has sharing, crud {
+      aggregate Doc is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
       }
       policy {
@@ -69,17 +74,27 @@ system Mem {
       }
 
       policy {
-        write Org requires currentUser.tenantId == "root"
+        // The trail is the tenant's own: an admin reads their tenant's entries.
+        read AuditEntry requires currentUser.role == admin
+      }
+      criterion AboutRow(row: string) of AuditEntry = targetId == row
+      query TrailQuery { row: string }
+      queryHandler Trail(query: TrailQuery): AuditEntryResponse paged {
+        let r = AuditEntries.all(AboutRow(query.row))
+        return r
       }
     }
   }
-  api MemApi has routes(of: Core)
+  api MemApi has routes(of: Core) {
+    route GET "/audit/trail" -> People.Trail
+  }
   storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: People, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [People]
-    dataSources: [state]
+    contexts: [Directory, People]
+    dataSources: [directoryState, state]
     serves: MemApi
     port: 4000
     auth: required
@@ -88,191 +103,280 @@ system Mem {
 
   test e2e "erase-everywhere blanks every membership the user holds" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let a = api.members.create({ email: "bob@x.test", role: "clerk" })
+    let a = MemApi.createMember(email: "bob@x.test", role: "clerk")
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
-    let g = api.members.create({ email: "bob@x.test", role: "owner" })
+    let g = MemApi.createMember(email: "bob@x.test", role: "owner")
     as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
-    api.memberErasures.create({ user: "bob" })
+    let request = MemApi.createMemberErasure(user: "bob")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let ra = api.members.getById(a)
-    expect(ra.status).toBe("erased")
+    let ra = MemApi.getMemberById(id: a.id)
+    expect(ra.status).toBe(erased)
     expect(ra.name).toBe("")
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
-    let rg = api.members.getById(g)
-    expect(rg.status).toBe("erased")
+    let rg = MemApi.getMemberById(id: g.id)
+    expect(rg.status).toBe(erased)
     expect(rg.email).toBe(null)
-    // The fan-out workflow has no header gate and a shared event starts it: its
-    // instance has no org, so nobody reads it.
-    expect(api.memberEraseEverywhere.instances().count()).toBe(0)
-    expect(api.memberEraseEverywhere.instance(api.memberErasures.all().items.first().id)).toThrow(404)
+    // A shared event starts the fan-out workflow, so its instance has no tenant
+    // and no reader: its instance reads are closed.
+    expect(MemApi.listMemberEraseEverywhereInstances()).toThrow(403)
+    expect(MemApi.getMemberEraseEverywhereInstance(id: request.id)).toThrow(403)
+  }
+
+  test e2e "nobody reads another person's erasure request, in any tenant" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    MemApi.createMember(email: "bob@x.test", role: "clerk")
+    as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
+    let request = MemApi.createMemberErasure(user: "bob")
+    // The requests are shared data, one per person who asked to be erased:
+    // with no `read MemberErasure` line their reads are refused, to the person
+    // who filed one and to every tenant's admin alike.
+    expect(MemApi.listMemberErasures()).toThrow(403)
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    expect(MemApi.listMemberErasures()).toThrow(403)
+    expect(MemApi.getMemberErasureById(id: request.id)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(MemApi.getMemberErasureById(id: request.id)).toThrow(403)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let a = api.members.create({ email: "carol@x.test", role: "clerk" })
-    expect(api.members.getById(a).email).toBe("carol@x.test")
+    let a = MemApi.createMember(email: "carol@x.test", role: "clerk")
+    expect(MemApi.getMemberById(id: a.id).email).toBe("carol@x.test")
     as { id: "anon", tenantId: "acme" }
-    expect(api.members.getById(a).email).toBe(null)
+    expect(MemApi.getMemberById(id: a.id).email).toBe(null)
   }
 
   test e2e "an invite binds on the invitee's first request with that e-mail, verified, in any case" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let h = api.members.create({ email: "Hana@X.test", role: "clerk" })
-    expect(api.members.getById(h).status).toBe("invited")
+    let h = MemApi.createMember(email: "Hana@X.test", role: "clerk")
+    expect(MemApi.getMemberById(id: h.id).status).toBe(invited)
     as { id: "hana", tenantId: "globex", email: "hana@x.test", emailVerified: true }
-    let mine = api.people.myMemberships()
+    let mine = MemApi.myMemberships()
     expect(mine.count()).toBe(1)
-    expect(mine.first().org).toBe("acme")
+    expect(mine.first().tenant).toBe("acme")
     expect(mine.first().role).toBe("clerk")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.getById(h).status).toBe("active")
-    expect(api.members.getById(h).user).toBe("hana")
+    expect(MemApi.getMemberById(id: h.id).status).toBe(active)
+    expect(MemApi.getMemberById(id: h.id).user).toBe("hana")
   }
 
   test e2e "an unverified e-mail does not bind" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let i = api.members.create({ email: "ivy@x.test", role: "clerk" })
+    let i = MemApi.createMember(email: "ivy@x.test", role: "clerk")
     as { id: "ivy", tenantId: "acme", email: "ivy@x.test", emailVerified: false }
-    expect(api.members.getById(i)).toThrow(403)
-    expect(api.people.myMemberships().count()).toBe(0)
+    expect(MemApi.getMemberById(id: i.id)).toThrow(403)
+    expect(MemApi.myMemberships().count()).toBe(0)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.getById(i).status).toBe("invited")
+    expect(MemApi.getMemberById(id: i.id).status).toBe(invited)
   }
 
   test e2e "inviting, re-roling and revoking need the manage permission" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let c = api.members.create({ email: "cy@x.test", role: "clerk" })
+    let c = MemApi.createMember(email: "cy@x.test", role: "clerk")
     as { id: "cy", tenantId: "acme", email: "cy@x.test", emailVerified: true }
-    expect(api.members.create({ email: "dan@x.test", role: "clerk" })).toThrow(403)
-    expect(api.members.changeRole(c, { role: "admin" })).toThrow(403)
+    expect(MemApi.createMember(email: "dan@x.test", role: "clerk")).toThrow(403)
+    expect(MemApi.changeRoleMember(id: c.id, role: "admin")).toThrow(403)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.create({ role: "clerk" })).toThrow(422)
-    api.members.changeRole(c, { role: "admin" })
+    expect(MemApi.createMember(role: "clerk")).toThrow(422)
+    MemApi.changeRoleMember(id: c.id, role: "admin")
     as { id: "cy", tenantId: "acme", email: "cy@x.test", emailVerified: true }
-    let d = api.members.create({ email: "dan@x.test", role: "clerk" })
+    let d = MemApi.createMember(email: "dan@x.test", role: "clerk")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    api.members.revoke(d)
-    expect(api.members.getById(d).status).toBe("revoked")
-    api.members.revoke(c)
+    MemApi.revokeMember(id: d.id)
+    expect(MemApi.getMemberById(id: d.id).status).toBe(revoked)
+    MemApi.revokeMember(id: c.id)
     as { id: "cy", tenantId: "acme", email: "cy@x.test", emailVerified: true }
-    expect(api.members.getById(d)).toThrow(403)
+    expect(MemApi.getMemberById(id: d.id)).toThrow(403)
+  }
+
+  test e2e "a tenant holds one invite or membership of an address, whatever its case" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let p = MemApi.createMember(email: "pat@x.test", role: "clerk")
+    // Pending: a second invite is refused and changes nothing.
+    expect(MemApi.createMember(email: "PAT@x.test", role: "admin")).toThrow(409)
+    expect(MemApi.getMemberById(id: p.id).role).toBe("clerk")
+    // Active: the same.
+    as { id: "pat", tenantId: "acme", email: "pat@x.test", emailVerified: true }
+    expect(MemApi.myMemberships().count()).toBe(1)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(MemApi.createMember(email: "Pat@X.test", role: "admin")).toThrow(409)
+    // A row that has ended does not block a new invite, and another tenant's never does.
+    MemApi.revokeMember(id: p.id)
+    let again = MemApi.createMember(email: "pat@x.test", role: "clerk")
+    expect(MemApi.getMemberById(id: again.id).status).toBe(invited)
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let elsewhere = MemApi.createMember(email: "pat@x.test", role: "clerk")
+    expect(MemApi.getMemberById(id: elsewhere.id).status).toBe(invited)
+  }
+
+  test e2e "a member sees an invite into a second tenant in their feed, and one membership per tenant binds" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    MemApi.createMember(email: "kit@x.test", role: "clerk")
+    as { id: "kit", tenantId: "acme", email: "kit@x.test", emailVerified: true }
+    expect(MemApi.myMemberships().count()).toBe(1)
+    // Active in acme, invited to globex afterwards: the feed binds it.
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    MemApi.createMember(email: "kit@x.test", role: "clerk")
+    // Invited again to acme under another address Kit also verifies: Kit is
+    // already active there, so that invite never becomes a second membership.
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let second = MemApi.createMember(email: "kit@work.test", role: "admin")
+    as { id: "kit", tenantId: "acme", email: "kit@x.test", emailVerified: true }
+    expect(MemApi.myMemberships().count()).toBe(2)
+    as { id: "kit", tenantId: "acme", email: "kit@work.test", emailVerified: true }
+    let mine = MemApi.myMemberships()
+    expect(mine.count()).toBe(2)
+    expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(MemApi.getMemberById(id: second.id).status).toBe(invited)
   }
 
   test e2e "leave is the member's own act" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let a = api.members.create({ email: "dave@x.test", role: "clerk" })
+    let a = MemApi.createMember(email: "dave@x.test", role: "clerk")
     as { id: "dave", tenantId: "acme", email: "dave@x.test", emailVerified: true }
-    expect(api.people.myMemberships().count()).toBe(1)
+    expect(MemApi.myMemberships().count()).toBe(1)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.leave(a)).toThrow(403)
+    expect(MemApi.leaveMember(id: a.id)).toThrow(403)
     as { id: "dave", tenantId: "acme", email: "dave@x.test", emailVerified: true }
-    api.members.leave(a)
+    MemApi.leaveMember(id: a.id)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.getById(a).status).toBe("left")
+    expect(MemApi.getMemberById(id: a.id).status).toBe(left)
   }
 
   test e2e "the role is the membership row's, not the token's" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let t = api.members.create({ email: "tess@x.test", role: "admin" })
-    api.members.create({ email: "cleo@x.test", role: "clerk" })
+    let t = MemApi.createMember(email: "tess@x.test", role: "admin")
+    MemApi.createMember(email: "cleo@x.test", role: "clerk")
     as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
-    api.members.rename(t, { to: "Tessa" })
-    expect(api.members.getById(t).name).toBe("Tessa")
+    MemApi.renameMember(id: t.id, to: "Tessa")
+    expect(MemApi.getMemberById(id: t.id).name).toBe("Tessa")
     as { id: "cleo", tenantId: "acme", email: "cleo@x.test", emailVerified: true }
-    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    expect(MemApi.renameMember(id: t.id, to: "Nope")).toThrow(403)
   }
 
-  test e2e "a caller with no active membership in the org is refused on every request" against d {
+  test e2e "a caller with no active membership in the tenant is refused on every request" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let t = api.members.create({ email: "tom@x.test", role: "admin" })
-    let l = api.members.create({ email: "lee@x.test", role: "admin" })
+    let t = MemApi.createMember(email: "tom@x.test", role: "admin")
+    let l = MemApi.createMember(email: "lee@x.test", role: "admin")
     as { id: "lee", tenantId: "acme", email: "lee@x.test", emailVerified: true }
-    api.members.leave(l)
-    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    MemApi.leaveMember(id: l.id)
+    expect(MemApi.renameMember(id: t.id, to: "Nope")).toThrow(403)
     as { id: "tom", tenantId: "globex", email: "tom@x.test", emailVerified: true }
-    expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
+    expect(MemApi.renameMember(id: t.id, to: "Nope")).toThrow(403)
     as { id: "zed", tenantId: "acme", email: "zed@x.test", emailVerified: true }
-    expect(api.members.getById(t)).toThrow(403)
-    expect(api.members.create({ email: "zed@x.test", role: "admin" })).toThrow(403)
+    expect(MemApi.getMemberById(id: t.id)).toThrow(403)
+    expect(MemApi.createMember(email: "zed@x.test", role: "admin")).toThrow(403)
   }
 
-  test e2e "the feed lists the caller's own active memberships in every org" against d {
+  test e2e "the feed lists the caller's own active memberships in every tenant" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    api.members.create({ email: "bob@x.test", role: "clerk" })
-    api.members.create({ email: "eve@x.test", role: "owner" })
+    MemApi.createMember(email: "bob@x.test", role: "clerk")
+    MemApi.createMember(email: "eve@x.test", role: "owner")
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
-    api.members.create({ email: "bob@x.test", role: "owner" })
+    MemApi.createMember(email: "bob@x.test", role: "owner")
     as { id: "admin", tenantId: "initech", email: "a@initech.test" }
-    let l = api.members.create({ email: "bob@x.test", role: "clerk" })
+    let l = MemApi.createMember(email: "bob@x.test", role: "clerk")
     as { id: "bob", tenantId: "initech", email: "bob@x.test", emailVerified: true }
-    api.members.leave(l)
+    MemApi.leaveMember(id: l.id)
     as { id: "bob", tenantId: "acme", email: "bob@x.test", emailVerified: true }
-    let mine = api.people.myMemberships()
+    let mine = MemApi.myMemberships()
     expect(mine.count()).toBe(2)
-    expect(mine.where(m => m.org == "acme").first().role).toBe("clerk")
-    expect(mine.where(m => m.org == "globex").first().role).toBe("owner")
-    expect(mine.where(m => m.org == "initech").count()).toBe(0)
+    expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
+    expect(mine.where(m => m.tenant == "globex").first().role).toBe("owner")
+    expect(mine.where(m => m.tenant == "initech").count()).toBe(0)
     as { id: "eve", tenantId: "acme", email: "eve@x.test", emailVerified: true }
-    let hers = api.people.myMemberships()
+    let hers = MemApi.myMemberships()
     expect(hers.count()).toBe(1)
     expect(hers.first().role).toBe("owner")
   }
 
-  test e2e "a caller with no membership in the operating org still reaches the own-memberships feed" against d {
+  test e2e "a caller with no membership in the operating tenant still reaches the own-memberships feed" against d {
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
-    api.members.create({ email: "nina@x.test", role: "clerk" })
+    MemApi.createMember(email: "nina@x.test", role: "clerk")
     as { id: "nina", tenantId: "acme", email: "nina@x.test", emailVerified: true }
-    expect(api.members.all()).toThrow(403)
-    let mine = api.people.myMemberships()
+    expect(MemApi.listMembers()).toThrow(403)
+    let mine = MemApi.myMemberships()
     expect(mine.count()).toBe(1)
-    expect(mine.first().org).toBe("globex")
+    expect(mine.first().tenant).toBe("globex")
   }
 
-  test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {
+  test e2e "history reads for an admin, before and after the actor's membership is erased, and for nobody else" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let t = api.members.create({ email: "tess@x.test", role: "admin" })
-    as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
-    api.members.rename(t, { to: "Tessa" })
+    let t = MemApi.createMember(email: "tia@x.test", role: "admin")
+    as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
+    MemApi.renameMember(id: t.id, to: "Tessa")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.history(t).count).toBe(2)
+    expect(MemApi.getMemberHistory(id: t.id).total).toBe(2)
     as { id: "anon", tenantId: "acme" }
-    expect(api.members.history(t).count).toBe(2)
-    as { id: "tess", tenantId: "acme", email: "tess@x.test", emailVerified: true }
-    api.memberErasures.create({ user: "tess" })
+    expect(MemApi.getMemberHistory(id: t.id)).toThrow(403)
+    as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
+    MemApi.createMemberErasure(user: "tia")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(api.members.history(t).where(e => e.action == "rename").count).toBe(1)
+    expect(MemApi.getMemberHistory(id: t.id).items.where(e => e.action == "rename").count).toBe(1)
   }
 
   test e2e "an operator erases one membership through its own route" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    let m = api.members.create({ email: "fay@x.test", role: "clerk" })
-    api.members.erase(m)
-    let erased = api.members.getById(m)
-    expect(erased.status).toBe("erased")
-    expect(erased.name).toBe("")
+    let m = MemApi.createMember(email: "fay@x.test", role: "clerk")
+    MemApi.eraseMember(id: m.id)
+    let after = MemApi.getMemberById(id: m.id)
+    expect(after.status).toBe(erased)
+    expect(after.name).toBe("")
   }
 
-  test e2e "a person grantee must be an active member of the sharing org" against d {
+  test e2e "erasing a membership needs the manage permission" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    api.members.create({ email: "gus@x.test", role: "clerk" })
-    let l = api.members.create({ email: "lou@x.test", role: "clerk" })
-    let doc = api.docs.create({ title: "Plan" })
+    let c = MemApi.createMember(email: "cal@x.test", role: "clerk")
+    let v = MemApi.createMember(email: "vic@x.test", role: "viewer")
+    // A member without it erases nobody, their own row included: their own
+    // erasure is the request they file (`memberErasures`).
+    as { id: "cal", tenantId: "acme", email: "cal@x.test", emailVerified: true }
+    expect(MemApi.eraseMember(id: v.id)).toThrow(403)
+    expect(MemApi.eraseMember(id: c.id)).toThrow(403)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(MemApi.getMemberById(id: v.id).status).toBe(invited)
+  }
+
+  test e2e "a person grantee must be an active member of the sharing tenant" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    MemApi.createMember(email: "gus@x.test", role: "clerk")
+    let l = MemApi.createMember(email: "lou@x.test", role: "clerk")
+    let doc = MemApi.createDoc(title: "Plan")
     // Each invitee's first verified request binds their row.
     as { id: "gus", tenantId: "acme", email: "gus@x.test", emailVerified: true }
-    expect(api.people.myMemberships().count()).toBe(1)
+    expect(MemApi.myMemberships().count()).toBe(1)
     as { id: "lou", tenantId: "acme", email: "lou@x.test", emailVerified: true }
-    api.members.leave(l)
+    MemApi.leaveMember(id: l.id)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     // No membership in acme, or one that has ended: no share.
-    expect(api.doc_shares.create({ doc: doc.id, user: "zed", write: false })).toThrow(403)
-    expect(api.doc_shares.create({ doc: doc.id, user: "lou", write: false })).toThrow(403)
+    expect(MemApi.createDocShare(doc: doc.id, user: "zed", write: false)).toThrow(403)
+    expect(MemApi.createDocShare(doc: doc.id, user: "lou", write: false)).toThrow(403)
     as { id: "gus", tenantId: "acme", email: "gus@x.test" }
-    expect(api.docs.getById(doc)).toThrow(404)
+    expect(MemApi.getDocById(id: doc.id)).toThrow(404)
     // An active member: the share opens the doc to them.
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    api.doc_shares.create({ doc: doc.id, user: "gus", write: false })
+    MemApi.createDocShare(doc: doc.id, user: "gus", write: false)
     as { id: "gus", tenantId: "acme", email: "gus@x.test" }
-    expect(api.docs.getById(doc).title).toBe("Plan")
+    expect(MemApi.getDocById(id: doc.id).title).toBe("Plan")
+  }
+
+  // Every entry belongs to the tenant of the row it is about, so an admin reads
+  // none of another tenant's, and each carries the tenant and request it was
+  // written in.
+  test e2e "the trail holds the operating tenant and is read per tenant" against d {
+    as { id: "admin", tenantId: "globex", email: "a@globex.test" }
+    let theirs = MemApi.createMember(email: "theirs@x.test", role: "clerk")
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    let ours = MemApi.createMember(email: "ours@x.test", role: "clerk")
+    let mine = MemApi.trail(row: ours.id)
+    expect(mine.total).toBe(1)
+    expect(mine.items.first().operatingTenant).toBe("acme")
+    expect(mine.items.where(e => e.correlationId == null).count()).toBe(0)
+    expect(MemApi.trail(row: theirs.id).total).toBe(0)
+    // A viewer of the tenant is refused the trail.
+    as { id: "anon", tenantId: "acme", email: "anon@acme.test" }
+    expect(MemApi.trail(row: ours.id)).toThrow(403)
   }
 }
 

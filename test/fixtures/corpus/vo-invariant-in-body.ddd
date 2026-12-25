@@ -26,7 +26,7 @@ system VoInBody {
         text: string
         invariant text.length > 0
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         qty: Qty
         label: Label
@@ -42,7 +42,7 @@ system VoInBody {
       }
       workflow bump {
         create(orderId: Order id, n: int) {
-          send ResizeOrderCommand { id: orderId, n: n }
+          send ResizeOrder { id: orderId, n: n }
         }
       }
     }
@@ -59,14 +59,14 @@ system VoInBody {
   }
 
   test e2e "a value object refused inside a body answers 422 with an errors[] entry" against d {
-    let o = api.orders.create({ code: "O1", qty: { value: 2 }, label: { text: "first" } })
-    api.orders.resize(o, { n: 5 })
-    let resized = api.orders.getById(o)
+    let o = ShopApi.createOrder(code: "O1", qty: { value: 2 }, label: { text: "first" })
+    ShopApi.resizeOrder(id: o.id, n: 5)
+    let resized = ShopApi.getOrderById(id: o.id)
     expect(resized.qty.value).toBe(5)
     // The named rule: 422, the rule text, its identity-key `code`.
-    expect(api.orders.resize(o, { n: 0 })).toThrow(422)
+    expect(ShopApi.resizeOrder(id: o.id, n: 0)).toThrow(422)
     // The refused write left the row as it was.
-    let kept = api.orders.getById(o)
+    let kept = ShopApi.getOrderById(id: o.id)
     expect(kept.qty.value).toBe(5)
     // The UNNAMED rule's refusal is NOT exercised at runtime here: its
     // text is each backend's derived default, and elixir's value-object carrier
@@ -75,21 +75,21 @@ system VoInBody {
     // same native-chain split the WIRE rung has for unnamed rules, which
     // the golden would record as a divergence.  `relabel` is still compiled on
     // all five by the corpus tier, and a valid relabel round-trips.
-    api.orders.relabel(o, { t: "second" })
-    let relabelled = api.orders.getById(o)
+    ShopApi.relabelOrder(id: o.id, t: "second")
+    let relabelled = ShopApi.getOrderById(id: o.id)
     expect(relabelled.label.text).toBe("second")
     // The canonical update carries value objects in the REQUEST body — the
     // wire rung, not the body rung — so a valid one simply round-trips.
-    api.orders.update(o, { code: "O1B", qty: { value: 6 }, label: { text: "third" } })
-    let listed = api.orders.all()
+    ShopApi.updateOrder(id: o.id, code: "O1B", qty: { value: 6 }, label: { text: "third" })
+    let listed = ShopApi.listOrders()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
-    let updated = api.orders.getById(o)
+    let updated = ShopApi.getOrderById(id: o.id)
     expect(updated.qty.value).toBe(6)
     // The workflow router answers the same breach the same way.
-    expect(api.bump.run({ orderId: o.id, n: -1 })).toThrow(422)
-    api.bump.run({ orderId: o.id, n: 7 })
-    let bumped = api.orders.getById(o)
+    expect(ShopApi.startBump(orderId: o.id, n: -1)).toThrow(422)
+    ShopApi.startBump(orderId: o.id, n: 7)
+    let bumped = ShopApi.getOrderById(id: o.id)
     expect(bumped.qty.value).toBe(7)
   }
 
@@ -97,11 +97,11 @@ system VoInBody {
   // 404 problem+json, from the GET route, an operation route, and a workflow
   // step alike.
   test e2e "a getById miss answers the declared 404 on every load path" against d {
-    let o = api.orders.create({ code: "O2", qty: { value: 1 }, label: { text: "gone" } })
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-    expect(api.orders.resize(o, { n: 3 })).toThrow(404)
-    expect(api.bump.run({ orderId: o.id, n: 3 })).toThrow(404)
+    let o = ShopApi.createOrder(code: "O2", qty: { value: 1 }, label: { text: "gone" })
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
+    expect(ShopApi.resizeOrder(id: o.id, n: 3)).toThrow(404)
+    expect(ShopApi.startBump(orderId: o.id, n: 3)).toThrow(404)
   }
 }
 

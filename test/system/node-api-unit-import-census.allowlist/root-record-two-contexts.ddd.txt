@@ -1,0 +1,5 @@
+root-record-two-contexts.ddd d/shop-api/lead.routes.ts repository sales/lead.repository
+root-record-two-contexts.ddd d/shop-api/routes.ts host-schema host/schema
+root-record-two-contexts.ddd d/shop-api/routes.ts repository sales/lead.repository
+root-record-two-contexts.ddd d/shop-api/routes.ts repository stock/vendor.repository
+root-record-two-contexts.ddd d/shop-api/vendor.routes.ts repository stock/vendor.repository

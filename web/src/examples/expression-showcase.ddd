@@ -42,7 +42,7 @@ system ExpressionShowcase {
       // per-target `default:` degradation arm (`_walker/primitives/
       // timeline.ts`), so it is what makes the `not yet supported on
       // <framework>` sentinel reachable instead of theoretical.
-      aggregate Product audited {
+      aggregate Product is changeAudited, optimisticallyConcurrent {
         name: string
         sku: string
         note: string
@@ -69,6 +69,7 @@ system ExpressionShowcase {
         // `Timeline` on `ProductHistory` would have nothing to bind.
         operation restock(by: int) { quantity := quantity + by }
       }
+      policy { read AuditEntry requires true }
 
     }
   }
@@ -80,8 +81,6 @@ system ExpressionShowcase {
 
   ui Showcase {
     framework: react
-    api Catalog: CatalogApi
-
     // ---- component params: a non-string param must type as a non-string ---
     component TierBadge(label: string, level: int) {
       body: Stack {
@@ -112,7 +111,7 @@ system ExpressionShowcase {
     // The THIRD shape — a READ-BEARING component — lives here now.  It used to
     // be barred from this fixture because it did not compile on React / Vue /
     // Svelte: the component walk was handed an EMPTY api-param list where the
-    // page shell passes the ui's real one, so `Catalog.Product.all` resolved to
+    // page shell passes the ui's real one, so `CatalogApi.Product.all` resolved to
     // nothing and the body emitted `/* unresolved: Catalog */ undefined.Product
     // .all.isLoading` — a guaranteed TypeError, and TS18050 under
     // `generated-react-build`.  The three emitters now thread `ui.apiParams`
@@ -125,7 +124,7 @@ system ExpressionShowcase {
     component RecentProducts(title: string) {
       body: Stack {
         Heading { title, level: 3 },
-        QueryView { of: Catalog.Product.all, data: rows => Stack {
+        QueryView { of: CatalogApi.Product.all, data: rows => Stack {
           For { each: rows, p => Text { p.name } }
         } }
       }
@@ -244,12 +243,14 @@ system ExpressionShowcase {
     // ---- list/table lambdas + api reads ----------------------------------
     page ProductList {
       route: "/products"
-      body: QueryView { of: Catalog.Product.all, data: rows => Table {
-        Column { "Name", p => p.name },
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: QueryView { of: CatalogApi.Product.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+        Column { "Name", p => p.name, sortable: true, field: "name" },
         Column { "Shout", p => p.shoutName },
         Column { "Sku head", p => p.skuHead },
         Column { "Qty", p => string(p.quantity) },
-        rows: rows
+        rows: rows.items,
+        page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
       } }
     }
 
@@ -276,14 +277,14 @@ system ExpressionShowcase {
     // delete one `case` from `_walker/primitives/timeline.ts` and this page
     // starts carrying the comment.
     //
-    // NOTE the BARE `Product.history(id)` — not `Catalog.Product.history(id)`
+    // NOTE the BARE `Product.history(id)` — not `CatalogApi.Product.history(id)`
     // like every other read in this file.  The derived history read is added
     // in phase ⑥ enrichment, but `checkApiBodyRefs`'s allowlist
     // (`listValidApiOperations`, a phase-④ AST validator) is built from
     // DECLARED finds + operations only, so the api-handle spelling is rejected
     // with "Operation 'history' is not declared on aggregate 'Product'".  The
     // scaffolded History section never hits it because a scaffolded ui has no
-    // `api X: Y` param and the check returns early on `apiByParam.size === 0`.
+    // `` param and the check returns early on `apiByParam.size === 0`.
     // The bare form is the same one the scaffold emits and the walker's
     // `isEntityHistoryRead` explicitly accepts; teaching the AST allowlist
     // about the derived read is its own slice.
@@ -309,14 +310,14 @@ system ExpressionShowcase {
       body: Stack {
         Heading { "Catalog entry" },
         Text { slug },
-        Anchor { "Permalink", to: "/catalog/" + slug }
+        Anchor { "Permalink", to: ProductBySlug(slug) }
       }
     }
 
     // ---- route `id` + detail scope ---------------------------------------
     page ProductDetail {
       route: "/products/:id"
-      body: QueryView { of: Catalog.Product.byId(id), single: true, data: p => Stack {
+      body: QueryView { of: CatalogApi.Product.byId(id), single: true, data: p => Stack {
         Heading { p.name },
         // an intrinsic on a WIRE field, in the detail scope
         Stat { "Upper", p.name.toUpper() },
@@ -338,7 +339,7 @@ system ExpressionShowcase {
     design: mantine
     targets: api
     port: 3001
-    ui: Showcase { Catalog: api }
+    ui: Showcase { CatalogApi: api }
   }
 }
 

@@ -1,5 +1,5 @@
 // `filter` / `stamp` / `implements` are hard keywords only at aggregate /
-// context member position (`FilterDecl` / `StampDecl` / `ImplementsDecl`).
+// context member position (`FilterDecl` / `StampDecl` ).
 // They are soft everywhere `LooseName` / `Property.name` are used, so a
 // pre-existing field, parameter, or call-arg named `filter` / `stamp` /
 // `implements` keeps parsing (previously they parsed as state fields and in
@@ -39,7 +39,7 @@ describe("filter / stamp / implements as ordinary identifiers", () => {
       `
       system S {
         subdomain D { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             filter: string
             stamp: int
             implements: bool
@@ -71,7 +71,7 @@ describe("filter / stamp / implements as assignment targets (LValueIdent)", () =
       `
       system S {
         subdomain D { context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             filter: string
             stamp: int
             operation touch(s: string, n: int) {

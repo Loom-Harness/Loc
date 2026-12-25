@@ -8,6 +8,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { EMPTY_CHAIN, type MigrationChain } from "../../src/system/migration-chain.js";
 import { recordPendingMigrations } from "../../src/system/migration-diff.js";
+import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseValid } from "../_helpers/parse.js";
 
@@ -23,8 +24,8 @@ ${opts.step ? `migration "add-board" { ${opts.step} }` : ""}
 system Shop {
   ${opts.tenancy ? "user { id: string  tenantId: string }" : ""}
   subdomain Core {
-    ${opts.tenancy ? "tenancy using Org\n    context Orgs { aggregate Org { name: string } }" : ""}
-    context Sales ${opts.tenancy ? "has multitenancy " : ""}{
+    ${opts.tenancy ? "tenancy using Org\n    context Orgs has handlers { aggregate Org { name: string } }" : ""}
+    context Sales has ${opts.tenancy ? "multitenancy, " : ""}handlers {
       event OrderPlaced { order: Order id, total: int }
       aggregate Order ${opts.tenancy ? "is tenantOwned " : ""}{ total: int  ref: string }
       aggregate Note persistedAs: eventLog { n: int  create() { } apply(e: OrderPlaced) { n := e.total } }
@@ -138,5 +139,58 @@ describe("a fill step the model cannot honour", () => {
     const parsed = await parseValid(model({ projection: BOARD, step: FILL }));
     const printed = printStructural(parsed.members.find((m) => m.$type === "Migration")!);
     expect(printed).toContain(FILL);
+  });
+});
+
+// A new FIELD on a projection that already holds rows: each old row gets the
+// value the fill computes from the stored row under its key, else what a new
+// row starts with.
+describe("a field added to a folded projection a chain already records", () => {
+  const WIDE = `projection OrderBoard keyed by order {
+        order: Order id
+        total: int = 0
+        label: string?
+        seen: int
+        ref: string = "none"
+        stamped: datetime = now()
+        note: string?
+        on(e: OrderPlaced) { total := e.total }
+      }`;
+  const base = () => record(EMPTY_CHAIN, model({ projection: BOARD }), "initial");
+  const updates = async (step?: string): Promise<string[]> =>
+    sqlOf(await record(await base(), model({ projection: WIDE, step }), "wider")).filter((s) =>
+      s.startsWith("UPDATE"),
+    );
+
+  it("starts old rows where a new row starts, and leaves an optional field empty", async () => {
+    expect(await updates()).toEqual([
+      'UPDATE "sales"."order_board" SET "seen" = 0 WHERE "seen" IS NULL',
+      'UPDATE "sales"."order_board" SET "stamped" = now() WHERE "stamped" IS NULL',
+    ]);
+  });
+
+  it("says which fields start at their start value", async () => {
+    const warnings: MigrationWarning[] = [];
+    recordPendingMigrations(await buildLoomModel(model({ projection: WIDE })), await base(), {
+      name: "wider",
+      now: "20261222000000",
+      warnings,
+    });
+    expect(warnings.map((w) => w.code)).toContain("loom.migration-projection-column-start");
+    expect(warnings.map((w) => w.message).join()).toContain("'seen', 'ref', 'stamped'");
+  });
+
+  it("copies from the source first and starts only what it did not reach", async () => {
+    const sql = await updates(
+      "OrderBoard := from Order as o where o.total > 0 select order = o.id, total = o.total, label = null, seen = o.total * 2, ref = o.ref, stamped = now(), note = o.ref",
+    );
+    const from =
+      'FROM "sales"."order" AS "__src" WHERE ("id") = "sales"."order_board"."order" AND (("total" > 0))';
+    expect(sql).toContain(
+      `UPDATE "sales"."order_board" SET "seen" = (SELECT ("total" * 2) ${from} LIMIT 1) WHERE EXISTS (SELECT 1 ${from})`,
+    );
+    expect(sql).toContain('UPDATE "sales"."order_board" SET "seen" = 0 WHERE "seen" IS NULL');
+    // An optional field is computed too, and nothing else is written to it.
+    expect(sql.filter((s) => s.includes('SET "note"'))).toHaveLength(1);
   });
 });

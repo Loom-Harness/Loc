@@ -1,10 +1,9 @@
 // node MikroORM adapter — folded-projection read parity.
 //
 // A FOLDED projection emits a `<Proj>Row` read-model table, a fold upsert per
-// carried event, and `GET /projections/<snake>[/{key}]` read routes.  The
-// MikroORM adapter previously emitted NONE of it (a read 404'd); it now mirrors
-// the adapter's WORKFLOW SAGA-STATE persistence — an `EntitySchema` read-model
-// Row, an `em.upsert` fold, and `em.find`/`em.findOne` read routes.  The runtime
+// carried event, and `GET /projections/<snake>[/{key}]` read routes.  Under
+// MikroORM the row is an `EntitySchema` entity and the projection store reads
+// and upserts it through the EntityManager.  The runtime
 // proof is `test/behavioral/run-mikroorm.mjs projection`; the compile proof is
 // `tsc --noEmit` on the generated tree (LOOM_TS_BUILD).
 
@@ -23,7 +22,7 @@ system M {
   subdomain O {
     context O has handlers {
       enum BoardStatus { Placed Shipped }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -69,51 +68,6 @@ describe("MikroORM folded-projection read model", () => {
     expect(entities).toMatch(/export const entities = \[[^\]]*OrderBoardRowSchema[^\]]*\];/);
   });
 
-  it("folds via the EntityManager (findOne/upsert), not drizzle", async () => {
-    const proj = (await emit(sys("mikroorm"))).get("api/host/projections.ts")!;
-    expect(proj).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
-    expect(proj).toContain('import { OrderBoardRow as _OrderBoardRow } from "./entities";');
-    // no drizzle imports on the mikro path.
-    expect(proj).not.toContain('from "drizzle-orm"');
-    expect(proj).not.toContain("import * as schema");
-    // load/save over the EntityManager.
-    expect(proj).toContain("const row = await db.findOne(_OrderBoardRow, { orderRef: key });");
-    expect(proj).toContain("await db.upsert(_OrderBoardRow, state);");
-    // the fold allocates a fresh typed Row on a not-yet-seen key (no cast), then
-    // applies the carried assigns.
-    expect(proj).toContain(
-      "const state = (await loadOrderBoard(__em, __key)) ?? Object.assign(new _OrderBoardRow(), { orderRef: __key });",
-    );
-    // no type-erasing cast on the allocate.
-    expect(proj).not.toContain("as unknown as OrderBoardState");
-    expect(proj).toContain("state.status = BoardStatus.Placed;");
-    expect(proj).toContain("state.status = BoardStatus.Shipped;");
-  });
-
-  it("reads the projection over the EntityManager (find/findOne)", async () => {
-    const proj = (await emit(sys("mikroorm"))).get("api/host/projections.ts")!;
-    expect(proj).toContain("export function projectionsRoutes(db: EntityManager): OpenAPIHono {");
-    // The queries live in the readers the routes call.
-    expect(proj).toContain(
-      "export async function readOrderBoardRows(db: EntityManager): Promise<OrderBoardRow[]> {",
-    );
-    expect(proj).toContain("return (await db.fork().find(_OrderBoardRow, {})) as OrderBoardRow[];");
-    expect(proj).toContain(
-      "export async function readOrderBoardRow(db: EntityManager, key: string): Promise<OrderBoardRow | undefined> {",
-    );
-    expect(proj).toContain(
-      "return ((await db.fork().findOne(_OrderBoardRow, { orderRef: key })) ?? undefined) as OrderBoardRow | undefined;",
-    );
-    const files = await emit(sys("mikroorm"));
-    const routes = files.get("api/a/routes.ts")!;
-    expect(routes).toContain('path: "/projections/order_board",');
-    expect(routes).toContain("const r = await readOrderBoardRows(db);");
-    expect(routes).toContain('path: "/projections/order_board/{key}",');
-    expect(files.get("api/o/dispatch.ts")!).toContain(
-      "const r = await readOrderBoardRow(db, query.key);",
-    );
-  });
-
   it("mounts /projections + composes the fold tee on the mikro dispatcher", async () => {
     const app = (await emit(sys("mikroorm"))).get("api/host/app.ts")!;
     expect(app).toContain(
@@ -123,17 +77,19 @@ describe("MikroORM folded-projection read model", () => {
     expect(app).toContain('app.route("/api/projections", projectionsRoutes(db));');
   });
 
-  it("stays byte-identical to drizzle's projection routes on the default adapter", async () => {
-    const drizzle = await emit(sys("drizzle"));
-    const proj = drizzle.get("api/host/projections.ts")!;
-    expect(drizzle.get("api/a/routes.ts")!).toContain("const r = await readOrderBoardRows(db);");
-    // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    // `Lifecycle` is the only carrier and it is ephemeral, so the fold runs inline
-    // with no inbox claim and needs no `sql`.
-    expect(proj).toContain('import { eq } from "drizzle-orm";');
-    expect(proj).toContain(
-      "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
-    );
-    expect(proj).not.toContain("EntityManager");
+  // Absence, which no booted leg can see: the store is the only reader of the
+  // rows, and it holds only its own adapter's client.
+  it("keeps each adapter's client out of the other's store, and both out of the folds", async () => {
+    for (const [persistence, other] of [
+      ["mikroorm", "drizzle-orm"],
+      ["drizzle", "@mikro-orm"],
+    ] as const) {
+      const files = await emit(sys(persistence));
+      expect(files.get("api/host/projections.store.ts")!).not.toContain(other);
+      const folds = files.get("api/host/projections.ts")!;
+      expect(folds).not.toContain("drizzle-orm");
+      expect(folds).not.toContain("@mikro-orm");
+      expect(folds).not.toMatch(/from "\.\/(schema|entities)"/);
+    }
   });
 });

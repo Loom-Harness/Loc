@@ -4,7 +4,7 @@ system L {
     context Stock has handlers {
       error NotFound { resource: string }
       event Adjusted { sku: string, delta: int }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         sku: string
         quantity: int
         operation adjust(delta: int): Item or NotFound requires quantity + delta >= 0 {

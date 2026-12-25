@@ -8,7 +8,7 @@
 system CrossContextFk {
   subdomain Shop {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         item: string
         product: Catalog.Product id
         spare: Catalog.Product id?
@@ -16,7 +16,7 @@ system CrossContextFk {
     }
 
     context Catalog has handlers {
-      aggregate Product has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
     }
   }
 
@@ -34,31 +34,31 @@ system CrossContextFk {
   }
 
   test e2e "a product another context's row names cannot be deleted" against d {
-    let lamp = api.products.create({ name: "Lamp" })
-    let desk = api.products.create({ name: "Desk" })
-    let chair = api.products.create({ name: "Chair" })
-    let order = api.orders.create({ item: "lamp", product: lamp.id, spare: chair.id })
+    let lamp = ShopApi.createProduct(name: "Lamp")
+    let desk = ShopApi.createProduct(name: "Desk")
+    let chair = ShopApi.createProduct(name: "Chair")
+    let order = ShopApi.createOrder(item: "lamp", product: lamp.id, spare: chair.id)
 
     // Both columns carry the constraint: the required one and the optional one.
-    expect(api.products.destroy(lamp)).toThrow(409)
-    expect(api.products.destroy(chair)).toThrow(409)
+    expect(ShopApi.destroyProduct(id: lamp.id)).toThrow(409)
+    expect(ShopApi.destroyProduct(id: chair.id)).toThrow(409)
     // An unreferenced product deletes.
-    api.products.destroy(desk)
-    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(2)
+    ShopApi.destroyProduct(id: desk.id)
+    expect(ShopApi.listProducts(sortKey: "name", sortDir: "asc").total).toBe(2)
 
     // The reads agree with what the constraint left standing.
-    expect(api.orders.getById(order).product).toBe(lamp.id)
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
-    expect(api.products.getById(lamp).name).toBe("Lamp")
-    api.products.update(lamp, { name: "Lantern" })
-    expect(api.products.getById(lamp).name).toBe("Lantern")
+    expect(ShopApi.getOrderById(id: order.id).product).toBe(lamp.id)
+    expect(ShopApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(1)
+    expect(ShopApi.getProductById(id: lamp.id).name).toBe("Lamp")
+    ShopApi.updateProduct(id: lamp.id, name: "Lantern")
+    expect(ShopApi.getProductById(id: lamp.id).name).toBe("Lantern")
 
     // Once the referencing row stops naming it, the product deletes.
-    api.orders.update(order, { spare: null })
-    api.products.destroy(chair)
-    api.orders.destroy(order)
-    api.products.destroy(lamp)
-    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
+    ShopApi.updateOrder(id: order.id, spare: null)
+    ShopApi.destroyProduct(id: chair.id)
+    ShopApi.destroyOrder(id: order.id)
+    ShopApi.destroyProduct(id: lamp.id)
+    expect(ShopApi.listProducts(sortKey: "name", sortDir: "asc").total).toBe(0)
   }
 }
 

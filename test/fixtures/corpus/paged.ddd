@@ -2,7 +2,7 @@
 system PagedShop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order has crud { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  region: string }
       criterion OrdersInRegion(region: string) of Order = this.region == region
       queryHandler ListOrdersInRegion(region: string): Order paged {
         let r = Order.all(OrdersInRegion(region))
@@ -24,9 +24,9 @@ system PagedShop {
   }
 
   test e2e "paged find returns the envelope" against d {
-    let p1 = api.orders.create({ code: "P1", region: "NA" })
-    api.orders.create({ code: "P2", region: "NA" })
-    let p = api.orders.all()
+    let p1 = OrdersApi.createOrder(code: "P1", region: "NA")
+    OrdersApi.createOrder(code: "P2", region: "NA")
+    let p = OrdersApi.listOrders()
     expect(p.items.length).toBe(2)
 
     // The canonical `update` moves one row across the `inRegion` predicate —
@@ -34,10 +34,10 @@ system PagedShop {
     // move through BOTH envelopes (one row in EU, one left in the unfiltered
     // page) proves the write reached the column the WHERE clause reads, not
     // just that the route answered 204.
-    api.orders.update(p1, { code: "P1", region: "EU" })
-    let moved = api.orders.getById(p1)
+    OrdersApi.updateOrder(id: p1.id, code: "P1", region: "EU")
+    let moved = OrdersApi.getOrderById(id: p1.id)
     expect(moved.region).toBe("EU")
-    let eu = api.orders.listOrdersInRegion("EU")
+    let eu = OrdersApi.listOrdersInRegion(region: "EU")
     expect(eu.items.length).toBe(1)
     expect(eu.total).toBe(1)
 
@@ -45,7 +45,7 @@ system PagedShop {
     // finds.  Same envelope, different derivation — `all` is synthesized in
     // enrichment and mounted at the bare root, so nothing here shared a code
     // path with `recent`/`inRegion` above.
-    let all = api.orders.all({ sort: "code", dir: "asc" })
+    let all = OrdersApi.listOrders(sortKey: "code", sortDir: "asc")
     expect(all.items.length).toBe(2)
     expect(all.total).toBe(2)
     // …and the PAGE WINDOW itself, which no caller in the repo had ever
@@ -53,7 +53,7 @@ system PagedShop {
     // keep describing the whole set.  A backend that paged in memory after
     // loading everything still passes; one that forgot the count query, or
     // applied LIMIT to the count too, cannot.
-    let firstPage = api.orders.all({ page: 1, pageSize: 1, sort: "code", dir: "asc" })
+    let firstPage = OrdersApi.listOrders(page: 1, pageSize: 1, sortKey: "code", sortDir: "asc")
     expect(firstPage.items.length).toBe(1)
     expect(firstPage.total).toBe(2)
     expect(firstPage.totalPages).toBe(2)
@@ -61,12 +61,12 @@ system PagedShop {
     // DELETE, then re-read through the by-id route AND through the declared
     // find whose predicate the row still satisfies — a delete that only
     // detached the row would keep answering the filtered page.
-    api.orders.destroy(p1)
-    expect(api.orders.getById(p1)).toThrow(404)
-    let goneFromEu = api.orders.listOrdersInRegion("EU")
+    OrdersApi.destroyOrder(id: p1.id)
+    expect(OrdersApi.getOrderById(id: p1.id)).toThrow(404)
+    let goneFromEu = OrdersApi.listOrdersInRegion(region: "EU")
     expect(goneFromEu.items.length).toBe(0)
     expect(goneFromEu.total).toBe(0)
-    let left = api.orders.all()
+    let left = OrdersApi.listOrders()
     expect(left.items.length).toBe(1)
     expect(left.total).toBe(1)
 
@@ -76,19 +76,19 @@ system PagedShop {
     // row moves its tuple to the end of the heap, so an order by the key
     // alone answers the rows in a different order.  The tied rows differ
     // only in `id`, so the pages are compared by id.
-    let t1 = api.orders.create({ code: "T", region: "TIE" })
-    let t2 = api.orders.create({ code: "T", region: "TIE" })
-    let t3 = api.orders.create({ code: "T", region: "TIE" })
-    api.orders.update(t1, { code: "T", region: "TIE" })
-    let r1 = api.orders.getById(t1)
-    let r2 = api.orders.getById(t2)
-    let r3 = api.orders.getById(t3)
+    let t1 = OrdersApi.createOrder(code: "T", region: "TIE")
+    let t2 = OrdersApi.createOrder(code: "T", region: "TIE")
+    let t3 = OrdersApi.createOrder(code: "T", region: "TIE")
+    OrdersApi.updateOrder(id: t1.id, code: "T", region: "TIE")
+    let r1 = OrdersApi.getOrderById(id: t1.id)
+    let r2 = OrdersApi.getOrderById(id: t2.id)
+    let r3 = OrdersApi.getOrderById(id: t3.id)
     // The remaining "NA" row sorts first ascending, last descending.
-    expect(api.orders.all({ page: 2, pageSize: 1, sort: "region", dir: "asc" }).items.first().id).toBe(r1.id)
-    expect(api.orders.all({ page: 3, pageSize: 1, sort: "region", dir: "asc" }).items.first().id).toBe(r2.id)
-    expect(api.orders.all({ page: 4, pageSize: 1, sort: "region", dir: "asc" }).items.first().id).toBe(r3.id)
-    expect(api.orders.all({ page: 1, pageSize: 1, sort: "region", dir: "desc" }).items.first().id).toBe(r1.id)
-    expect(api.orders.all({ page: 3, pageSize: 1, sort: "region", dir: "desc" }).items.first().id).toBe(r3.id)
+    expect(OrdersApi.listOrders(page: 2, pageSize: 1, sortKey: "region", sortDir: "asc").items.first().id).toBe(r1.id)
+    expect(OrdersApi.listOrders(page: 3, pageSize: 1, sortKey: "region", sortDir: "asc").items.first().id).toBe(r2.id)
+    expect(OrdersApi.listOrders(page: 4, pageSize: 1, sortKey: "region", sortDir: "asc").items.first().id).toBe(r3.id)
+    expect(OrdersApi.listOrders(page: 1, pageSize: 1, sortKey: "region", sortDir: "desc").items.first().id).toBe(r1.id)
+    expect(OrdersApi.listOrders(page: 3, pageSize: 1, sortKey: "region", sortDir: "desc").items.first().id).toBe(r3.id)
   }
 }
 

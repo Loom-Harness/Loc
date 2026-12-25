@@ -1,0 +1,46 @@
+// A projection computes a column through a `function` of the row it selects from,
+// one calling another included.
+system ProjectionSourceFunction {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
+        code: string
+        function tagged(prefix: string): string = prefix + code
+        function short(): string = tagged("#")
+      }
+      projection OrderLines {
+        code: string
+        tag: string
+        from Order as o
+        select code = o.short(), tag = o.tagged("t-") + "!"
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a projection column calls a function of its source row" against d {
+    let order = ShopApi.createOrder(code: "A1")
+    ShopApi.updateOrder(id: order.id, code: "A2")
+    expect(ShopApi.getOrderById(id: order.id).code).toBe("A2")
+    expect(ShopApi.listOrders().items.length).toBe(1)
+    let rows = ShopApi.listOrderLines()
+    expect(rows.items.length).toBe(1)
+    expect(rows.items.first().code).toBe("#A2")
+    expect(rows.items.first().tag).toBe("t-A2!")
+    ShopApi.destroyOrder(id: order.id)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderLines { plural: OrderLines }
+}

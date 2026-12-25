@@ -6,6 +6,7 @@
 //   • loom.collection-op-in-ui  — `avg` has no renderable page-body form.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const codesOf = (diags: { code?: unknown }[]): string[] =>
@@ -22,16 +23,16 @@ const wrapAgg = (body: string) => `
 
 // `avg` in a UI component body — a numeric-array component param resolves to
 // `int[]`, so the receiver typechecks and only the UI-position gate fires.
-const uiAvg = (proj: string) => `
+const uiAvg = (proj: string) =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order has crud { customerId: string }
+        aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
       }
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       component Averaged(amounts: int[]) {
         body: Heading { amounts.avg(${proj}), level: 3 }
       }
@@ -40,8 +41,8 @@ const uiAvg = (proj: string) => `
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  port: 3000 }
-    deployable webApp { platform: web design: mantine  targets: api  ui: WebApp { Sales: api }  port: 3001 }
-  }`;
+    deployable webApp { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }
+  }`);
 
 describe("validator — avg(λ) numeric projection gate (loom.avg-non-numeric)", () => {
   it("flags `avg(λ)` over a string projection", async () => {

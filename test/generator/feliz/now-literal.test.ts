@@ -16,28 +16,30 @@ import { describe, expect, it } from "vitest";
 import { FS_LEAVES, FS_NOW, renderFsExpr } from "../../../src/generator/feliz/fs-expr.js";
 import { generateFelizForContexts } from "../../../src/generator/feliz/index.js";
 import { buildFrontendContract } from "../../../src/ir/contract/frontend-contract.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
-const sys = (pages: string) => `
+const sys = (pages: string) =>
+  bindUiApis(`
 system P {
   subdomain S { context C has handlers {
     aggregate Order { name: string }
   } }
   api A has routes(of: S)
   ui WebApp {
-    api C: A
     ${pages}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3005 }
-}`;
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}`);
 
 /** Generate `src/App.fs` for a feliz-hosted ui with these pages. */
 async function app(pages: string): Promise<string> {
   const model = await buildLoomModel(sys(pages));
-  const s = model.systems[0]!;
+  const s = theSystem(model);
   const web = s.deployables.find((d) => d.name === "web")!;
   return generateFelizForContexts(s.subdomains[0]!.contexts, s, web, {
     frontendContract: buildFrontendContract(model, s),

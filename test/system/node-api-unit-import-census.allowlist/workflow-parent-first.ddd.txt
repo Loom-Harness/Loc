@@ -1,0 +1,7 @@
+workflow-parent-first.ddd d/fanout-api/batch.routes.ts repository fanout/batch.repository
+workflow-parent-first.ddd d/fanout-api/line.routes.ts repository fanout/line.repository
+workflow-parent-first.ddd d/fanout-api/routes.ts host-schema host/schema
+workflow-parent-first.ddd d/fanout-api/routes.ts repository fanout/batch.repository
+workflow-parent-first.ddd d/fanout-api/routes.ts repository fanout/line.repository
+workflow-parent-first.ddd d/fanout-api/routes.ts repository fanout/seed.repository
+workflow-parent-first.ddd d/fanout-api/seed.routes.ts repository fanout/seed.repository

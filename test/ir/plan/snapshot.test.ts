@@ -15,6 +15,7 @@ import { snapshotMembers, snapshottedAggregates } from "../../../src/ir/plan/sna
 import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseValid } from "../../_helpers/index.js";
+import { systemsOf } from "../../_helpers/system-view.js";
 
 const system = (platform: string, body: string): string => `
 system S {
@@ -25,8 +26,9 @@ system S {
     context Clinic has handlers {
       aggregate Patient has handlers {
         name: string
-        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
+        diagnosis: string sensitive(health) of this mask unless currentUser.role == doctor
         note: string internal = ""
+        pin: string secret = ""
         create(name: string, diagnosis: string) { name := name  diagnosis := diagnosis }
         operation touch() { ${body} }
       }
@@ -56,7 +58,7 @@ describe("the snapshot plan", () => {
     const loom = await enriched("node", USES);
     const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
     const patient = ctx.aggregates.find((a) => a.name === "Patient")!;
-    const members = snapshotMembers(ctx.payloads, patient);
+    const members = snapshotMembers(ctx, patient);
     expect(members.map((m) => [m.name, m.sensitive])).toEqual([
       ["name", false],
       ["diagnosis", true],
@@ -75,7 +77,7 @@ describe("the frozen refusal", () => {
   const refused = async (platform: string) => {
     const loom = await enriched(platform, USES);
     const out: LoomDiagnostic[] = [];
-    for (const sys of loom.systems) validateFrozenTargets(sys, out);
+    for (const sys of systemsOf(loom)) validateFrozenTargets(sys, out);
     return out.filter((d) => d.message.includes("`snapshot(x)` and `changes(a, b)`"));
   };
   it("is raised on a frozen backend and not on node", async () => {

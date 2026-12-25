@@ -5,6 +5,9 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.rate-limit-placement": "13-workflows.md#rate-limits",
+  "loom.rate-limit-never-counted": "13-workflows.md#rate-limits",
+  "loom.rate-limit-invalid": "13-workflows.md#rate-limits",
   "loom.command-sensitive-result":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
@@ -39,7 +42,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.workflow-changes-aggregate": "13-workflows.md#body-vocabulary",
   "loom.workflow-send-isolation": "13-workflows.md#transactional--isolation",
   "loom.workflow-correlation-required": "13-workflows.md#workflow--state",
+  "loom.workflow-event-create-without-by": "13-workflows.md#one-event--the-event-reactor",
   "loom.workflow-create-correlation-unsupplied": "13-workflows.md#workflow--state",
+  "loom.workflow-create-event-param": "13-workflows.md#create--starters",
   "loom.workflow-create-position": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-write": "13-workflows.md#workflow--state",
   "loom.workflow-explicit-save": "13-workflows.md#body-vocabulary",

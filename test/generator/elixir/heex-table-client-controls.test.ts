@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -18,7 +19,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 //      built from the `phx-value-key` payload;
 //   3. the pager counts the FILTERED rows, not the sliced page;
 //   4. the handlers write the assigns and do NOT refetch;
-//   5. the `LoomTable` module is emitted exactly when a client control needs
+//   5. the `DataTable` module is emitted exactly when a client control needs
 //      it — and not otherwise;
 //   6. a SERVER-paged table is untouched by any of it.
 // ---------------------------------------------------------------------------
@@ -32,7 +33,7 @@ const CLIENT_SRC = `
 system Sales {
   subdomain M {
     context C has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: money
         derived display: string = code
@@ -41,39 +42,25 @@ system Sales {
   }
   api SalesApi has routes(of: M)
   ui SalesUi has scaffold(subdomains: [M], api: [SalesApi]) { }
+  ui SalesWeb has scaffold(subdomains: [M], api: [SalesApi]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
-    ui: SalesUi, port: 4000
+    ui: SalesUi { SalesApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: SalesUi, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: SalesWeb { SalesApi: phoenixApp }, port: 3000
   }
 }
 `;
 
-/** A hand-written page with `Table { filter: q }` over a plain-array read —
- *  the shape `auto-paged-table.ts` leaves alone (it upgrades a table over a
- *  PAGED read, not over an array), so the filter reaches the walker. */
-const FILTER_SRC = `
-system Shop {
-  subdomain M {
-    context C has handlers {
-      aggregate Product {
-        sku: string
-        name: string
-        derived display: string = sku
-      }
-    }
-  }
-  api ShopApi has routes(of: M)
-  ui ShopUi {
+/** The page below in a ui of its own: LiveView and React each need one. */
+const filterUi = (name: string): string => `  ui ${name} {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that
     // gate this fixture emitted undefined into the page while
     // ddd generate system reported success.
-    api ShopApi: ShopApi
     page Listing {
       route: "/listing"
       state { q: string = "" }
@@ -88,24 +75,40 @@ system Shop {
       )
     }
   }
-  storage loomDb { type: postgres }
+`;
+
+/** A hand-written page with `Table { filter: q }` over a plain-array read:
+ *  a client-side table, so the filter reaches the walker. */
+const FILTER_SRC = bindUiApis(`
+system Shop {
+  subdomain M {
+    context C has handlers {
+      aggregate Product is optimisticallyConcurrent {
+        sku: string
+        name: string
+        derived display: string = sku
+      }
+    }
+  }
+  api ShopApi has routes(of: M)
+${filterUi("ShopUi")}${filterUi("ShopWeb")}  storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
-    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
+    ui: ShopUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb, port: 3000
   }
 }
-`;
+`);
 
 /** Scaffolded list over a PAGED `all` — the server leg, unchanged. */
 const SERVER_SRC = `
 system Depot {
   subdomain M {
     context C has handlers {
-      aggregate Crate {
+      aggregate Crate is optimisticallyConcurrent {
         code: string
         derived display: string = code
       }
@@ -117,7 +120,7 @@ system Depot {
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DepotApi,
-    ui: DepotUi, port: 4000
+    ui: DepotUi { DepotApi: phoenixApp }, port: 4000
   }
 }
 `;
@@ -142,8 +145,8 @@ describe("HEEx client table controls — the rows expression", () => {
     // Slice OUTSIDE sort: sorting the page window instead of the list would
     // order ten arbitrary rows and call it a sorted table.
     expect(live).toContain(
-      "rows={PhoenixAppWeb.Components.LoomTable.page_rows(" +
-        "PhoenixAppWeb.Components.LoomTable.sort_rows(@items, @sort_key, @sort_dir, ",
+      "rows={PhoenixAppWeb.Components.DataTable.page_rows(" +
+        "PhoenixAppWeb.Components.DataTable.sort_rows(@items, @sort_key, @sort_dir, ",
     );
     expect(live).toContain("), @page_num, 10)}");
   });
@@ -156,7 +159,7 @@ describe("HEEx client table controls — the rows expression", () => {
     // The sort key arrives as `phx-value-key` from the browser.  Turning it
     // into an atom at runtime is an unbounded atom-table leak from an
     // unauthenticated event; the emitter's whitelist is what prevents it.
-    const loomTable = await one(CLIENT_SRC, "/loom_table.ex");
+    const loomTable = await one(CLIENT_SRC, "/data_table.ex");
     expect(loomTable).not.toContain("String.to_atom");
     expect(loomTable).not.toContain("String.to_existing_atom");
     expect(loomTable).toContain("List.keyfind(fields, to_string(key), 0)");
@@ -165,7 +168,7 @@ describe("HEEx client table controls — the rows expression", () => {
   it("renders the pager over the WHOLE list, not the sliced page", async () => {
     const live = await one(CLIENT_SRC, "/order_list_live.ex");
     expect(live).toContain(
-      "<.pager page={@page_num} total_pages={PhoenixAppWeb.Components.LoomTable.total_pages(@items, 10)} />",
+      "<.pager page={@page_num} total_pages={PhoenixAppWeb.Components.DataTable.total_pages(@items, 10)} />",
     );
   });
 
@@ -205,7 +208,7 @@ describe("HEEx client table controls — the handlers", () => {
     expect(live).toContain('def handle_event("__page", %{"page" => page}, socket) do');
     const clauses = live.slice(live.indexOf('"__sort"'));
     expect(clauses).toContain("|> assign(:sort_key, key)");
-    expect(clauses).toContain("assign(socket, :page_num, page_num)");
+    expect(clauses).toContain("assign(socket, :page_num, page)");
     // No reload in either clause — the template re-derives the window.
     expect(clauses).not.toContain("list_orders");
   });
@@ -213,7 +216,7 @@ describe("HEEx client table controls — the handlers", () => {
   it("still clamps a crafted page payload", async () => {
     const live = await one(CLIENT_SRC, "/order_list_live.ex");
     expect(live).toContain("case Integer.parse(to_string(page)) do");
-    expect(live).toContain("{n, _} when n > 0 -> n");
+    expect(live).toContain("{number, _} when number > 0 -> number");
   });
 });
 
@@ -231,7 +234,7 @@ describe("HEEx `Table { filter: … }` — M-T1.1, the last frontend", () => {
 
   it("filters the rows the table renders", async () => {
     const live = await one(FILTER_SRC, "/listing_live.ex");
-    expect(live).toContain("rows={PhoenixAppWeb.Components.LoomTable.filter_rows(@items, @q)}");
+    expect(live).toContain("rows={PhoenixAppWeb.Components.DataTable.filter_rows(@items, @q)}");
   });
 
   it("uses the same testid the react seam does, so one selector drives both", async () => {
@@ -245,17 +248,17 @@ describe("HEEx `Table { filter: … }` — M-T1.1, the last frontend", () => {
   });
 });
 
-describe("HEEx client table controls — the LoomTable module", () => {
+describe("HEEx client table controls — the DataTable module", () => {
   it("is emitted once, and only when a client control uses it", async () => {
-    const client = await maybe(CLIENT_SRC, "/loom_table.ex");
+    const client = await maybe(CLIENT_SRC, "/data_table.ex");
     expect(client).toBeDefined();
     // A server-paged project needs none of it.
-    const server = await maybe(SERVER_SRC, "/loom_table.ex");
+    const server = await maybe(SERVER_SRC, "/data_table.ex");
     expect(server).toBeUndefined();
   });
 
   it("compares decimals and datetimes by value, not by struct term order", async () => {
-    const loomTable = await one(CLIENT_SRC, "/loom_table.ex");
+    const loomTable = await one(CLIENT_SRC, "/data_table.ex");
     // Erlang term order on a %Decimal{} compares `coef` before `exp`, so
     // 1.5 (coef 15) sorts above 2 (coef 2); on a %DateTime{} it compares
     // `:calendar`, then `:day`, before `:year`.  Both are silently wrong
@@ -268,7 +271,7 @@ describe("HEEx client table controls — the LoomTable module", () => {
   });
 
   it("leaves the rows alone on an unknown sort key or a non-list", async () => {
-    const loomTable = await one(CLIENT_SRC, "/loom_table.ex");
+    const loomTable = await one(CLIENT_SRC, "/data_table.ex");
     expect(loomTable).toContain("def sort_rows(rows, _key, _dir, _fields), do: rows");
     expect(loomTable).toContain("def filter_rows(rows, _query), do: rows");
     expect(loomTable).toContain("def page_rows(rows, _page, _size), do: rows");
@@ -280,10 +283,10 @@ describe("HEEx server table controls — untouched", () => {
   it("keeps the server reload and emits no client transform", async () => {
     const live = await one(SERVER_SRC, "/crate_list_live.ex");
     expect(live).toContain(
-      '<.table id="data-table" sort_key={@sort_key} sort_dir={@sort_dir} rows={@items.items}>',
+      '<.table id="data-table" sort_key={@sort_key} sort_dir={@sort_dir} rows={@crate_page.items}>',
     );
-    expect(live).toContain("<.pager page={@page_num} total_pages={@items.totalPages} />");
-    expect(live).not.toContain("LoomTable");
+    expect(live).toContain("<.pager page={@page_num} total_pages={@crate_page.totalPages} />");
+    expect(live).not.toContain("DataTable");
     const sortClause = live.slice(live.indexOf('"__sort"'), live.indexOf('"__page"'));
     expect(sortClause).toContain("list_crates(socket.assigns.page_num");
   });

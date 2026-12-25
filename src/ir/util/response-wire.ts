@@ -1,9 +1,9 @@
 // The API-read wire rows of an aggregate or entity part, read from its
 // declared `<Agg>Response` / `<Part>Response` record.
 //
-// The record is the read contract: every exposed context carries one per
-// aggregate and part (`handlers`, the splice for a
-// context a deployable hosts directly, or a hand-written record).  A serializer
+// The record is the read contract: a context a deployable hosts declares one per
+// aggregate and part (`has handlers`, or written by hand), and one that does not
+// is refused (`loom.hosted-context-without-records`).  A serializer
 // walks rows, not records, so this turns the record into the row list it
 // renders:
 //   - a leading `id` row (the record cannot declare `id`, a reserved name);
@@ -32,6 +32,8 @@ import type {
   WireField,
 } from "../types/loom-ir.js";
 import { declaredResponseFor } from "./declared-response.js";
+import { fieldMask, wireMask } from "./mask-of.js";
+import { forApiRead } from "./wire-access.js";
 
 /** The API-read wire rows of `ent`, read from its declared response record.
  *  Throws when `ent` has no declared record. */
@@ -56,7 +58,8 @@ export function responseWireFor(
   ];
   for (const f of record.fields) {
     const containment = ent.contains.find((c) => c.name === f.name);
-    const mask = f.maskUnless ? { maskUnless: f.maskUnless } : {};
+    const seenWhen = fieldMask(f);
+    const mask = seenWhen ? { maskUnless: seenWhen } : {};
     if (containment) {
       const part: TypeIR = { kind: "entity", name: containment.partName, declKind: "part" };
       rows.push({
@@ -119,8 +122,11 @@ export function responseMaskPlan(
   const inner = new Set([...seen, ent.name]);
   const rows = responseWireFor(payloads, ent);
   const fields = rows
-    .filter((r) => r.maskUnless !== undefined && r.source !== "containment")
-    .map((r) => ({ name: r.name, pred: r.maskUnless! }));
+    .filter((r) => r.source !== "containment")
+    .flatMap((r) => {
+      const pred = wireMask(r);
+      return pred ? [{ name: r.name, pred }] : [];
+    });
   const nested: WireMaskPlan["nested"] = [];
   for (const r of rows) {
     if (r.source !== "containment") continue;
@@ -160,10 +166,11 @@ export function responseWireIn(sys: SystemIR, agg: AggregateIR | EntityPartIR): 
  *  — it crosses inside the record of whatever holds it — so its declaration
  *  is its wire.  A field keeps its domain type: a value object has no row and
  *  no write-site instrumentation, so no backend emits a lineage carrier for a
- *  VO member. */
+ *  VO member.  An `internal` / `secret` field is not on it: a read of the
+ *  value object discloses no more than a read of an aggregate does. */
 export function valueObjectWire(vo: ValueObjectIR): WireField[] {
   return [
-    ...vo.fields.map(
+    ...forApiRead(vo.fields).map(
       (f): WireField => ({
         name: f.name,
         type: f.type,

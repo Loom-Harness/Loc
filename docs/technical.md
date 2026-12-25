@@ -26,7 +26,7 @@ them was costing readers an accurate mental model.
                                          linked
          │
          ▼   ② AST macro expansion          src/macros/expander.ts
-   AST'                                ─ `is auditable`,
+   AST'                                ─ `is timestamped`,
                                          `is softDeletable`,
                                          `has scaffold(...)` etc.
                                          splice synthesised members
@@ -165,8 +165,8 @@ shared IR vocabulary are exempt), and
 - `src/macros/api/` — the `defineMacro(...)` authoring API.
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
-  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
-  The `auditable` / `softDeletable` capabilities are prelude mixins
+  `scaffoldWorkflow`), `softDelete` (aggregate and context), `crud`.
+  The `timestamped` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
   loads the stdlib once and registers the `DocumentState.IndexedContent`
@@ -612,7 +612,7 @@ the IR consumers need.  The derivations, in order:
    backend's response-DTO emitter calls the same helpers:
 
    - Hono `routes-builder` → `<Agg>Response = z.object({ ... })` zod schema
-   - Hono `repository-builder` → `repo.toWire(root)` JS object literal
+   - Hono `aggregate-wire` → the `<agg>Wire(root)` serializer in `<agg>.wire.ts`
    - .NET `dto-mapping` → `<Agg>Response(...)` C# record + projection
    - React `api-builder` → matching response Zod schema
 
@@ -658,6 +658,13 @@ the IR consumers need.  The derivations, in order:
    a module with no owner gets no migrations.  Which deployables carry
    and apply them is a property of the database
    (`src/ir/util/databases.ts`).
+
+The pass also places the gates a `mask unless` field puts on reads and writes
+(`src/ir/enrich/mask-gates.ts`): a read shaped by a masked field, and an
+operation that changes one, require the mask.  What a value was computed from
+is answered by one flow, `src/ir/enrich/mask-flow.ts`, which phase ⑦ also asks
+to refuse a value that leaves where its mask does not follow
+([D-MASK-FLOW](decisions/D-MASK-FLOW.md)).
 
 **Idempotent** — `enrich(enrich(m))` deep-equals `enrich(m)`.
 Asserted by `test/ir/enrichments.test.ts` ("enrichLoomModel is
@@ -853,7 +860,7 @@ emitters that the registered package calls.
 | `platform/hono/shared/emit.ts` | Project shell + per-context orchestration: package.json, tsconfig, Dockerfile, certs/ dir, route mount, calls into the shared emitters below. |
 | `platform/hono/v5/pins.ts` | Dependency version pins owned by the registered Hono package (hono / zod / drizzle / pg / pino + dev deps). |
 | `platform/hono/shared/routes-builder.ts` | OpenAPIHono router per aggregate — full Zod schemas via wire-shape, routes for create / get-by-id / find-all / per-op / per-find, domain-error handler. |
-| `platform/hono/shared/workflow-builder.ts` | OpenAPIHono router + handler per declared workflow. |
+| `platform/hono/shared/workflow-builder.ts` + `workflow/*.ts` | OpenAPIHono router + handler per declared workflow. The builder assembles the files; `workflow/` holds one module per part: the route, the statements, the reactors, the state row, the instance readers, the outbox, the exits and the request schemas. |
 | `platform/hono/shared/auth-emit.ts` | JWT verifier hook + middleware when any deployable declares `auth: required`. |
 | `platform/hono/shared/observability-builder.ts` | Wires the `_obs/render-hono` instrumentation into the per-aggregate routes. |
 | `generator/typescript/emit.ts` | Top-level barrel called from `platform/hono/shared/emit.ts`. |
@@ -865,11 +872,32 @@ emitters that the registered package calls.
 | `generator/typescript/emit/routes.ts` | `host/app.ts` composer (CORS + sub-router mount + `/openapi.json`). |
 | `generator/typescript/emit/tests.ts` | Per-aggregate vitest spec when `test` blocks present. |
 | `generator/typescript/emit/migrations.ts` | Per-module Drizzle SQL migration file from the `MigrationsIR` slice. |
-| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering), `toWire` serializer. |
+| `generator/typescript/repository-builder.ts` | Per-aggregate repository — find-by-id (load + hydrate), get-by-id (throws), save (upsert + diff-sync + dispatch), find-all + user finds (with Drizzle `where`-clause lowering). Its `toWire` / `toWireMasked` methods call the serializer module. |
+| `generator/typescript/aggregate-wire.ts` | `<context>/<agg>.wire.ts` — the aggregate's pure serializers ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)). |
+| `platform/hono/shared/*-store-builder.ts` | Store modules (`*.store.ts`) for rows that are not an aggregate's: folded projections, files, and the platform tables. |
+| `generator/typescript/restricted-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
+| `kit/node/platform/` | Real TypeScript copied into the generated app, such as `store.ts` and `wire.ts`, tested in `test/kit/`. |
 | `generator/typescript/repository-imports-builder.ts` | Imports the per-aggregate repository needs (drizzle ops, id types, etc.). |
 | `generator/typescript/extern-builder.ts` | Generated handler stubs for `extern` operations. |
 | `generator/zod-refine.ts` | Shared helpers for emitting Zod `refine` chains from wire-translatable invariants. |
 | `generator/typescript/render-expr.ts` / `render-stmt.ts` | IR → idiomatic TS for invariants / preconditions / op bodies. |
+
+#### Serializers and stores in the generated node app
+
+Among the rules the generator checks on every file it writes, reading the
+finished import lines (`restricted-imports.ts`), two hold the row and the
+answer:
+
+- **Serializer modules** (`*.wire.ts`, `record-wires.ts`) are the only ones that
+  may mark a value as serialized, and a handler route's `answer()` takes only a
+  marked value or a scalar ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+- **Store modules** (`*.store.ts`, `*.repository.ts`) are the ones that name a
+  table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). The
+  modules that also query are listed in `store-imports.ts`. Both rules are rows
+  of the one table in `restricted-imports.ts`.
+
+A module that breaks either rule makes generation fail with an `internal:`
+error, so it cannot reach a user's project.
 
 ### .NET backend (`src/generator/dotnet/`)
 
@@ -1091,10 +1119,10 @@ calls.  Per-call dispatch:
 
 | DSL form (api) | Lowered to (vitest+fetch) |
 | --- | --- |
-| `api.<aggregate>.create({...})` | `__post(\`${base}/api/<plural>\`, {...})` |
-| `api.<aggregate>.getById(idExpr)` | `__get(\`${base}/api/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known let-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `__post(\`${base}/api/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `__getQuery(\`${base}/api/<plural>/<find_snake>\`, args)` |
+| `SalesApi.createOrder(…)` | `post(\`${base}/api/orders\`, {…})` |
+| `SalesApi.getOrderById(id: o.id)` | `get(\`${base}/api/orders/${o.id}\`)` |
+| `SalesApi.confirmOrder(id: o.id)` | `post(\`${base}/api/orders/${o.id}/confirm\`, {})` |
+| `SalesApi.<handler>(…)` | `route("<METHOD>", …)`, on the path the api writes |
 
 | DSL form (ui — target is react) | Lowered to (Playwright via page objects) |
 | --- | --- |

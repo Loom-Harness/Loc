@@ -1,0 +1,5 @@
+system S {
+  subdomain Sub { context C has handlers {
+    error OutOfStock { type: string }
+  } }
+}
