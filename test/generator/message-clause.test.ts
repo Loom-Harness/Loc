@@ -3,7 +3,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
 // Custom validation messages — a rule name (and its `locales/en` text) on
-// invariant / check / precondition (M-T1.11 foundation slice, Hono/React
+// invariant / check / precondition (the Hono/React
 // vertical).  A named rule renders through the wire refine carrier (with
 // the rule text + a stable `code` issue param) and the domain floor; an unnamed
 // rule keeps its native chain byte-identical.
@@ -39,11 +39,11 @@ const SOURCE = `
       }
     }
     api CatApi has routes(of: Sales)
-    ui Web { page P { route: "/" body: CreateForm { of: Product } } }
+    ui Web { page P { route: "/" body: CreateForm { CatApi.createProduct } } }
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
-    deployable web { platform: web design: mantine targets: api ui: Web port: 3000 }
+    deployable web { platform: web design: shadcn targets: api ui: Web { CatApi: api } port: 3000 }
   }
 `;
 

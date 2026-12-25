@@ -1,29 +1,29 @@
 // ---------------------------------------------------------------------------
 // IdLink labels a cross-aggregate reference with the referenced record's
-// `display` — cross-frontend gate (fleet slice B).
+// `display` — cross-frontend gate.
 //
-// A scaffolded `project: Project id` used to render as a truncated-UUID link
-// (`01a0ebe8…`) on every list and detail page, even when `Project` declares
-// `derived display` and the create/update picker already labels its options by
-// it.  The label could not be a `useProjectById` in the page — the link sits in
-// a table-row loop, and a hook per row breaks the rules-of-hooks — so each
-// target wraps the pack's truncated-id label in a per-cell CHILD that owns the
-// read (TanStack / Riverpod / a promise cache dedupe repeated ids), with the
+// The label cannot be a `useProjectById` in the page — the link sits in a
+// table-row loop, and a hook per row breaks the rules-of-hooks — so each target
+// wraps the pack's truncated-id label in a per-cell CHILD that owns the read
+// (TanStack / Riverpod / a promise cache dedupe repeated ids), with the
 // truncated id kept as the loading / error / no-display fallback.
 //
 // What this pins, per frontend:
-//   1. a reference to a `display`-carrying aggregate is wrapped, in BOTH the
-//      list cell and the detail row, with the truncated id INSIDE the wrap;
+//   1. a reference to a `display`-carrying aggregate is wrapped, in BOTH a table
+//      cell and a record's own field, with the truncated id INSIDE the wrap;
 //   2. the child's runtime file is emitted and the page imports it;
-//   3. the row's link to ITSELF (the scaffold's id column) is NOT wrapped;
-//   4. a link to an aggregate WITHOUT `display` keeps today's bytes — no wrap,
-//      no runtime file.
+//   3. the row's link to ITSELF (an id column) is NOT wrapped;
+//   4. a link to an aggregate WITHOUT `display` has no wrap and no runtime file.
+//
+// React's pages are scaffolded from the api; the other frontends show records
+// handed to a component or held in page state.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
+import { recordMarkup } from "./record-markup.js";
 
 /** feliz and flutter host their own framework; the other frontends are a
  *  `platform: web` bundle rendering the framework the ui names. */
@@ -48,7 +48,15 @@ const displaySystem = (target: string): string =>
         }
       }
     }
-    ui WebApp has pages(of: [CoreApi]), home { ${frameworkClause(target)} }
+    ui WebApp ${
+      target === "react"
+        ? "has pages(of: [CoreApi]), home { framework: react }"
+        : `{ ${frameworkClause(target)} ${recordMarkup(target, "Task", {
+            columns: `Column { "Id", o => IdLink { o.id, of: Task } },
+              Column { "Project", o => IdLink { o.project, of: Project } }`,
+            record: "IdLink { entry.project, of: Project }",
+          })} }`
+    }
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
     api CoreApi has routes(of: Core)
@@ -93,8 +101,8 @@ interface Case {
   runtime: string;
   /** The wrapped list cell — the truncated id must sit INSIDE the wrap. */
   listWrap: RegExp;
-  /** The wrapped detail row. */
-  detailWrap: RegExp;
+  /** The wrapped field of one record. */
+  recordWrap: RegExp;
   /** The page-side import of the child. */
   importLine: RegExp;
   /** A wrap around the row's own `id` link (must NOT appear). */
@@ -109,7 +117,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/ref-label.tsx",
     listWrap:
       /<RefLabel path="\/projects\/" id=\{ row\.project \}><IdValue id=\{ row\.project \} \/><\/RefLabel>/,
-    detailWrap:
+    recordWrap:
       /<RefLabel path="\/projects\/" id=\{ task\.data\.project \}><IdValue id=\{ task\.data\.project \} \/><\/RefLabel>/,
     importLine: /import \{ RefLabel \} from "\.\.\/\.\.\/lib\/ref-label";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
@@ -120,8 +128,8 @@ const CASES: readonly Case[] = [
     runtime: "web/src/components/RefLabel.vue",
     listWrap:
       /<RefLabel path="\/projects\/" :id="row\.project">\{\{ shortId\(row\.project\) \}\}<\/RefLabel>/,
-    detailWrap: /<RefLabel path="\/projects\/" :id="task\.data\.project">/,
-    importLine: /import RefLabel from "\.\.\/\.\.\/components\/RefLabel\.vue";/,
+    recordWrap: /<RefLabel path="\/projects\/" :id="entry\.project">/,
+    importLine: /import RefLabel from "\.\/RefLabel\.vue";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
     token: "RefLabel",
   },
@@ -130,7 +138,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/components/RefLabel.svelte",
     listWrap:
       /<RefLabel path="\/projects\/" id=\{ row\.project \}><code[^>]*>\{formatId\(row\.project\)\}<\/code><\/RefLabel>/,
-    detailWrap: /<RefLabel path="\/projects\/" id=\{ task\.data\.project \}>/,
+    recordWrap: /<RefLabel path="\/projects\/" id=\{ entry\.project \}>/,
     importLine: /import RefLabel from "\$lib\/components\/RefLabel\.svelte";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
     token: "RefLabel",
@@ -140,7 +148,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/ref-label.ts",
     listWrap:
       /<app-ref-label path="\/projects\/" \[refId\]='row\.project'>\{\{ shortId\(row\.project\) \}\}<\/app-ref-label>/,
-    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='task\.data\(\)!\.project'>/,
+    recordWrap: /<app-ref-label path="\/projects\/" \[refId\]='entry\.project'>/,
     importLine:
       /import \{ RefLabel \} from "\.\.\/\.\.\/lib\/ref-label";[\s\S]*imports: \[[^\]]*\bRefLabel\b/,
     selfWrap: /<app-ref-label path="\/tasks\/"/,
@@ -151,7 +159,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/App.fs",
     listWrap:
       /prop\.children \[ RefLabel\.view "\/projects\/" \(row\.project\) \(Html\.text \(string \(row\.project\)\)\) \]/,
-    detailWrap: /RefLabel\.view "\/projects\/" \(task\.project\)/,
+    recordWrap: /RefLabel\.view "\/projects\/" \(entry\.project\)/,
     importLine: /module RefLabel =/,
     selfWrap: /RefLabel\.view "\/tasks\/"/,
     token: "RefLabel",
@@ -161,7 +169,7 @@ const CASES: readonly Case[] = [
     runtime: "web/lib/ref_label.dart",
     listWrap:
       /child: RefLabel\(path: '\/projects\/\$\{row\.project\}', fallback: Text\(row\.project\.toString\(\)\)\)/,
-    detailWrap: /RefLabel\(path: '\/projects\/\$\{task\.project\}'/,
+    recordWrap: /RefLabel\(path: '\/projects\/\$\{entry\.project\}'/,
     importLine: /import '\.\.\/ref_label\.dart';/,
     selfWrap: /RefLabel\(path: '\/tasks\//,
     token: "RefLabel",
@@ -176,11 +184,11 @@ function allFiles(files: Map<string, string>): string {
 
 describe("IdLink — a reference to a `display`-carrying aggregate renders its label", () => {
   for (const c of CASES) {
-    it(`${c.target}: list + detail wrap the truncated id in the per-cell label child`, async () => {
+    it(`${c.target}: a cell and a record field wrap the truncated id in the per-cell label child`, async () => {
       const files = await generateSystemFiles(displaySystem(c.target));
       const out = allFiles(files);
       expect(out).toMatch(c.listWrap);
-      expect(out).toMatch(c.detailWrap);
+      expect(out).toMatch(c.recordWrap);
       expect(out).toMatch(c.importLine);
       // The runtime is emitted, and it reads the wire `display`.
       expect(files.get(c.runtime), `${c.runtime} emitted`).toBeDefined();

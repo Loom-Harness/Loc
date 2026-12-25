@@ -1,15 +1,21 @@
-// `FileUpload` UI primitive (M-T1.2 slice 4a, React) — the two surfaces the
+// `FileUpload` UI primitive (React) — the two surfaces the
 // React generator emits:
 //   (a) an in-form `File` field → the pack's `field-input-file` template
-//       (RHF `<Controller>` whose `onChange` uploads via `api.upload` and
+//       (a form field whose `onChange` uploads via `api.upload` and
 //       binds the returned `FileRef` with `field.onChange`), and
 //   (b) a standalone `FileUpload { bind: … }` → the `primitive-file-upload`
-//       template (uploads via `api.upload`, writes back through the setter).
+//       template (uploads through the client, writes back through the setter).
 // Plus the shared `api.upload` multipart helper in the generated client.
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+
+/** The in-form surface calls the api, which only the reference pack renders. */
+const CREATE_PAGE = `page NewAttachment {
+      route: "/new"
+      body: Stack { Heading { "New", level: 1 }, CreateForm { DocsApi.createAttachment } }
+    }`;
 
 const SRC = (design: string) => `
 system Docs {
@@ -27,10 +33,7 @@ system Docs {
   resource docState { for: Documents, kind: state, use: db }
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
-    page NewAttachment {
-      route: "/new"
-      body: Stack { Heading { "New", level: 1 }, CreateForm { of: Attachment } }
-    }
+    ${design === "shadcn" ? CREATE_PAGE : ""}
     page Uploader {
       route: "/upload"
       state { doc: File }
@@ -43,44 +46,50 @@ system Docs {
 `;
 
 async function files(design: string): Promise<Map<string, string>> {
-  return generateSystemFiles(forReferencePair(SRC(design)));
+  return generateSystemFiles(bindUiApis(SRC(design)));
 }
 
 describe("react FileUpload — surface (a): in-form File field", () => {
-  it("emits a Controller-wrapped file input that uploads + binds the FileRef", async () => {
-    const tsx = (await files("mantine")).get("web/src/pages/new-attachment.tsx")!;
-    // Wrapped in a Controller bound to the `attachment` field.
-    expect(tsx).toContain("<Controller");
-    expect(tsx).toContain('name="attachment"');
+  it("emits a controlled file input that uploads + binds the FileRef", async () => {
+    const tsx = (await files("shadcn")).get("web/src/pages/new-attachment.tsx")!;
+    // A form field bound to `attachment` (File is a compound, non-DOM-event value,
+    // so it is controlled, never registered).
+    expect(tsx).toMatch(
+      /<FormField\s+control=\{form\.control\}\s+name="attachment"[\s\S]*?<Input type="file"/,
+    );
+    expect(tsx).not.toContain('register("attachment")');
     // Uploads through the multipart helper and binds the returned FileRef.
     expect(tsx).toContain('api.upload("/files", fd)');
     expect(tsx).toContain("field.onChange(await api.upload");
     // The null default (no file yet) seeds the RHF form.
     expect(tsx).toContain("attachment: null");
-    // Controller import is forced (File is a compound, non-DOM-event value).
-    expect(tsx).toMatch(/import \{[^}]*\bController\b[^}]*\} from "react-hook-form"/);
-  });
-
-  it("uploads to /files across every React pack", async () => {
-    for (const design of ["mantine", "shadcn", "mui", "chakra"]) {
-      const tsx = (await files(design)).get("web/src/pages/new-attachment.tsx")!;
-      expect(tsx, design).toContain('api.upload("/files", fd)');
-    }
   });
 });
 
 describe("react FileUpload — surface (b): standalone primitive", () => {
+  it("uploads to /files across every React pack from the standalone primitive", async () => {
+    for (const design of ["mantine", "mui", "chakra"]) {
+      const tsx = (await files(design)).get("web/src/pages/uploader.tsx")!;
+      expect(tsx, design).toContain('api.upload("/files", fd)');
+    }
+    // The shadcn pack goes through the client's `uploadFile`, which posts there.
+    const live = await files("shadcn");
+    expect(live.get("web/src/pages/uploader.tsx")!).toContain("api.uploadFile(f)");
+    expect(live.get("web/src/api/client.ts")!).toMatch(
+      /uploadFile:[\s\S]*?rawUpload\("\/files"|uploadFile\([\s\S]*?"\/files"/,
+    );
+  });
+
   it("emits a bound file input that uploads + writes back through the setter", async () => {
-    const tsx = (await files("mantine")).get("web/src/pages/uploader.tsx")!;
-    expect(tsx).toContain('api.upload("/files", fd)');
-    expect(tsx).toContain("setDoc(await api.upload");
+    const tsx = (await files("shadcn")).get("web/src/pages/uploader.tsx")!;
+    expect(tsx).toContain("setDoc(await api.uploadFile(f))");
     expect(tsx).toContain('import { api } from "../api/client"');
   });
 });
 
 describe("react FileUpload — multipart client helper", () => {
   it("emits `api.upload` + a `rawUpload` that omits content-type", async () => {
-    const client = (await files("mantine")).get("web/src/api/client.ts")!;
+    const client = (await files("shadcn")).get("web/src/api/client.ts")!;
     expect(client).toContain("upload:");
     expect(client).toContain("async function rawUpload(path: string, form: FormData)");
     // The browser sets the multipart boundary — no hardcoded content-type.

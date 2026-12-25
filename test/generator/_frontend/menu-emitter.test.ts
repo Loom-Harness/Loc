@@ -44,11 +44,12 @@ const HEAD = `
 
 // Custom pages over the whole matrix an entry can be: an area-qualified page
 // with a title, an untitled one, one whose route takes a parameter (never
-// linked), and a scaffold's slotted pages.
-const CUSTOM = bindUiApis(`
+// linked), and the slotted pages `pages(of:)` writes.
+const custom = (scaffold: string) =>
+  bindUiApis(`
 system Shop {
 ${HEAD}
-  ui WebApp has pages(of: [SalesApi]), home {
+  ui WebApp${scaffold} {
     area Ops {
       page Dashboard { route: "/ops/dashboard" title: "Ops dashboard" body: Heading { "Ops" } }
     }
@@ -58,6 +59,12 @@ ${HEAD}
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }
 `);
+
+const CUSTOM = custom(" has pages(of: [SalesApi]), home");
+
+// The same custom pages with no `frame:`, so the emitter derives the shell and
+// its sidebar.
+const HAND_BUILT = custom("");
 
 // Scaffold-only: every page is a slotted archetype, so the fallback driver has
 // nothing eligible and the caller must get its default grouping back.
@@ -152,7 +159,7 @@ describe("deriveSidebarFromUi — custom pages", () => {
   });
 
   it("a page-NAME fallback carries the page's `name` key for a caller that catalogs it", async () => {
-    const ui = await loadUi(CUSTOM);
+    const ui = await loadUi(HAND_BUILT);
     const secret = ui.pages.find((p) => p.name === "Secret")!;
     const entries = (
       deriveSidebarFromUi(ui, CTX, false, [], { nameLabelKeys: true }) ?? []
@@ -165,6 +172,8 @@ describe("deriveSidebarFromUi — custom pages", () => {
     expect(entries.find((e) => e.to === "/ops/dashboard")?.labelKey?.split(".")[3]).toBe("title");
     const named = navPageNameFallbacks(ui, CTX).map((p) => p.name);
     expect([named.includes("Secret"), named.includes("Dashboard")]).toEqual([true, false]);
+    // A ui that writes its own `frame:` derives no sidebar, so nothing to catalog.
+    expect(navPageNameFallbacks(await loadUi(CUSTOM), CTX)).toEqual([]);
   });
 
   it("test ids: AREA-QUALIFIED for a custom page", async () => {

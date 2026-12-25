@@ -1,4 +1,4 @@
-// `CreateForm { of: T, then: … }` replaces the default of opening the new
+// `CreateForm { CoreApi.createT, then: … }` replaces the default of opening the new
 // record.  The scaffold writes it for the tenant registry, whose new record the
 // caller may not read.  String tier: the redirect has no wire effect.
 
@@ -52,21 +52,14 @@ describe("scaffolded tenant-registry create page", () => {
     expect(plan).toContain("navigate(`/plans/${created.id}`)");
   });
 
-  it("writes only the explanation on a frozen target, which has no `then:`", async () => {
-    const files = await generateSystemFiles(SRC("mantine"));
-    const registry = page(files, "web/src/pages/organizations/new.tsx");
-    expect(registry).toContain("This creates a separate organization.");
-    expect(registry).toContain("navigate(`/organizations/${created.id}`)");
-  });
-
   it("refuses a hand-written `then:` on a frozen target", async () => {
     const src = SRC("mantine").replace(
-      "pages(of: [CoreApi]), home {",
-      'pages(of: [CoreApi]), home { page Add { route: "/add" body: CreateForm { of: Plan, then: navigate("/") } }',
+      "ui Web has pages(of: [CoreApi]), home {",
+      'ui Web { page Add { route: "/add" body: CreateForm { CoreApi.createPlan, then: navigate("/") } }',
     );
     const refused = validateLoomModel(await buildLoomModel(src))
       .filter((d) => d.code === "loom.target-frozen-unsupported")
       .map((d) => d.message);
-    expect(refused.join("\n")).toContain("`CreateForm`'s `then:`");
+    expect(refused.join("\n")).toContain("Web/Add uses `CreateForm`'s `then:`");
   });
 });

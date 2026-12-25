@@ -1,11 +1,8 @@
-// Button accepts `disabled:` and `loading:` named
-// args.  Closes the gap that forced architecture-integration test
-// to remove `disabled: customerCreate.isPending` from its assertions.
+// Button accepts `disabled:` and `loading:` named args, each a bool expression:
 //
-//   Button {"Save",
-//     disabled: customer.create.isPending,
-//     loading:  customer.create.isPending,
-//     onClick:  e => { customer.create.mutate({...}) }}
+//   Button { "Save", disabled: busy, loading: busy, onClick: save }
+//
+// `loading:` is asserted on the Mantine pack, whose Button has the prop.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
@@ -39,7 +36,7 @@ describe("Button disabled: + loading: named args", () => {
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `),
     );
@@ -78,11 +75,9 @@ describe("Button disabled: + loading: named args", () => {
         ui WebApp {
           page X {
             route: "/x"
-            state { name: string = "" }
-            body: Button {"Save",
-              disabled: SalesApi.Customer.create.isPending,
-              loading:  SalesApi.Customer.create.isPending,
-              onClick: e => { SalesApi.Customer.create.mutate({ name: name }) }}
+            state { busy: bool = false }
+            action save() { busy := true }
+            body: Button { "Save", disabled: busy, loading: busy, onClick: save }
           }
         }
         storage loomDb { type: postgres }
@@ -93,13 +88,9 @@ describe("Button disabled: + loading: named args", () => {
     `),
     );
     const content = files.get("web/src/pages/x.tsx")!;
-    // Hook injected at page top.
-    expect(content).toMatch(/const createCustomer = useCreateCustomer\(\);/);
-    // Button has all three attrs: onClick wired to the mutation,
-    // disabled + loading both bound to .isPending.
-    expect(content).toMatch(/createCustomer\.mutate\(/);
-    expect(content).toMatch(/disabled=\{createCustomer\.isPending\}/);
-    expect(content).toMatch(/loading=\{createCustomer\.isPending\}/);
+    expect(content).toMatch(
+      /<Button onClick=\{save\} disabled=\{busy\} loading=\{busy\}>\{t\("[^"]*", "Save"\)\}<\/Button>/,
+    );
   });
 
   it("Button without disabled/loading is unaffected (no extra attrs)", async () => {
@@ -113,7 +104,7 @@ describe("Button disabled: + loading: named args", () => {
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `),
     );
@@ -139,7 +130,7 @@ describe("Button disabled: + loading: named args", () => {
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `),
     );

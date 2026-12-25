@@ -12,11 +12,9 @@
 //   * a ui made entirely of parameterised pages must still produce a spec with
 //     at least one test, for the same non-zero-exit reason.
 //
-// NOTE on the selection rule.  The wave brief described this as "one assertion
-// per NON-HIDDEN page"; the module does not consult the `hidden` menu metadata at
-// all, and should not — `hidden` means "absent from the SIDEBAR", not
-// "unreachable", and a hidden page is still a route the app must serve.  The
-// actual rule, pinned below, is: skip a page with route PARAMS or a `:` in its
+// NOTE on the selection rule.  The module does not ask whether the sidebar links
+// a page, and should not — a page the nav leaves out is still a route the app
+// must serve.  The rule, pinned below, is: skip a page with route PARAMS or a `:` in its
 // route (it would need a seeded entity — that is the per-page specs' job), and
 // emit one navigation assertion for every other page.
 
@@ -104,10 +102,11 @@ describe("smokeSpec — one navigation assertion per param-less route", () => {
     expect(titles(spec)).not.toContain("OrderDetail loads");
   });
 
-  it("still covers a page the scaffold hides from the sidebar — hidden is a SIDEBAR fact, not a route fact", async () => {
+  it("still covers a page the frame's nav leaves out — hidden is a SIDEBAR fact, not a route fact", async () => {
     const ui = await loadUi();
-    const created = ui.pages.find((p) => p.route === "/orders/new");
-    expect(created?.menuMeta?.entries.some((e) => e.name === "hidden")).toBe(true);
+    const nav = JSON.stringify(ui.frames);
+    expect(nav).toContain('"/orders"');
+    expect(nav).not.toContain('"/orders/new"');
     expect(gotos(smokeSpec(ui, CTX))).toContain("/orders/new");
   });
 

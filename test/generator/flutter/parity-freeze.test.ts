@@ -1,58 +1,35 @@
-// Flutter parity FREEZE test (proposal `flutter-parity-and-native-gates.md`,
-// mission M-E).
+// Flutter parity FREEZE test.
 //
 // The plain parity test (`parity.test.ts`) proves the lint FINDS a marker and
 // reports a clean bill for a gap-free ui.  That's necessary but not sufficient:
-// it passes only because its showcase avoids the primitives/form-fields the
-// Flutter target still drops, so on its own it would silently tolerate EVERY
-// gap.  This test closes that hole.
+// its showcase is small, so on its own it would silently tolerate a gap in any
+// primitive it does not name.  This test closes that hole.
 //
-// It generates a fixture that DELIBERATELY exercises the four form-field shapes
-// that used to be dropped (nested-VO sub-field, value-object array with a
-// non-scalar sub-field, bool element array, enum element array), then asserts
-// the parity findings equal a PINNED allowlist — each entry carrying a reason
-// and the owning follow-up mission.  The discipline mirrors
+// It generates a page of the static primitives the Flutter target renders, then
+// asserts the parity findings equal a PINNED allowlist — each entry carrying a
+// reason and the owning follow-up mission.  The discipline mirrors
 // pipeline-layering / walker-stdlib-completeness:
 //   - a NEW gap (a finding not on the list) fails CI — it must be rendered or
 //     explicitly pinned with a reason,
 //   - CLOSING a gap (a real widget lands, so a marker disappears) ALSO fails
 //     here — delete the entry, a welcome direction.
-// The known gaps stay a reviewed decision, never silent drift.
 //
-// The allowlist is now EMPTY: ledger row `flutter-form-field-drops` closed all
-// four with real Dart widgets (recursive VO flattening, per-cell bool / enum /
-// datetime row editors, bool and enum element arrays — `forms-emit.ts`).  An
-// empty freeze is the strongest form of this test: ANY marker the fixture
-// provokes is now a regression.  The rendered shapes are asserted in
-// `nested-vo-field.test.ts`, `object-array.test.ts` and
-// `bool-enum-array.test.ts`; this file guards that NONE of them degrades back
-// to a comment.
+// The allowlist is EMPTY, the strongest form of this test: ANY marker the
+// fixture provokes is a regression.
 
 import { describe, expect, it } from "vitest";
 import { analyzeFlutterParity } from "../../../src/generator/flutter/parity.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-// A flutter ui whose CreateForm's aggregate carries the four shapes that used to
-// be form-field drop sites: a VO nested inside a VO (`addr.geo`), a VO array
-// with a non-scalar sub-field (`lines`, whose `LineItem.active` is a bool), a
-// bool element array (`flags`) and an enum element array (`colors`).  All four
-// now render, so the fixture must produce ZERO findings — and the vacuity test
-// below asserts the shapes really reached the emitted Dart.
+// A flutter ui of static primitives: display, layout, bound fields, a modal, and
+// a Table and a For over rows held in page state.  The vacuity test below asserts
+// the shapes really reached the emitted Dart.
 const GAP_EXERCISER = `
 system Par {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    valueObject Geo { lat: decimal  lng: decimal }
-    valueObject Addr { line: string  geo: Geo }
-    valueObject LineItem { sku: string  active: bool }
-    enum Color { red  green }
-    aggregate Item is optimisticallyConcurrent, has crud {
-      name: string
-      addr: Addr
-      lines: LineItem[]
-      flags: bool[]
-      colors: Color[]
-    }
+    valueObject LineItem { sku: string  qty: int }
+    aggregate Item has crud { name: string }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -60,9 +37,24 @@ system Par {
     framework: flutter
     page Home {
       route: "/"
-      body: Stack { Heading { "H", level: 1 } }
+      state { lines: LineItem[]  q: string = ""  count: int = 0  notes: string = ""  secret: string = ""  stage: string = "a"  open: bool = false  receipt: File  sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }
+      action toggle() { open := !open }
+      body: Container {
+        Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Here" } },
+        Toolbar { Heading { "H", level: 1 }, Button { "Toggle", onClick: toggle, icon: "check" } },
+        Grid { Card { "Card", Text { "in" } }, Paper { Badge { "b" }, Bold { "b" }, Italic { "i" }, InlineCode { "c" } } },
+        Group { Avatar { src: "/a.png", alt: "A" }, Image { "/l.png", alt: "L" }, Icon { name: "check" }, Loader { }, Skeleton { } },
+        Tabs { Tab { "One", Text { "1" } }, Tab { "Two", Text { "2" } } },
+        Section { Stat { "Count", count }, Divider { }, KeyValueRow { "K", Text { "v" } }, Alert { "careful" }, Empty { "none" }, CodeBlock { "x = 1" } },
+        Money { 1999, currency: "USD" }, EnumBadge { "Draft" },
+        Field { "Q", bind: q }, NumberField { "Count", bind: count }, PasswordField { "Secret", bind: secret },
+        MultilineField { "Notes", bind: notes }, SelectField { "Stage", bind: stage, options: ["a", "b"] }, Toggle { "Open", bind: open },
+        FileUpload { "Receipt", bind: receipt },
+        For { each: lines, l => Text { l.sku } },
+        Table(Column("Sku", l => l.sku, sortable: true), Column("Qty", l => l.qty, sortable: true), rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q),
+        Modal { Text { "Editing" }, open: open, title: "Editing" }
+      }
     }
-    page NewItem { route: "/new" body: Stack { Heading { "New", level: 1 }, CreateForm { of: Item } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App port: 3006 }
@@ -72,25 +64,17 @@ system Par {
  *  keyed by the exact marker message the lint reports, each with WHY it's still a
  *  gap and the mission that owns closing it.
  *
- *  EMPTY, and that is the point: all four entries (nested-VO sub-field,
- *  value-object array with a non-scalar sub-field, bool element array, enum
- *  element array) were closed by real Dart widgets — the ledger row
- *  `flutter-form-field-drops`.  A re-added entry is a regression, not a
- *  deferral: the fixture below still carries every one of those shapes, so
- *  anything the lint reports here is a form-field that stopped rendering.
+ *  EMPTY: a re-added entry is a regression, not a deferral.
  *
  *    M-A — the drop is LOUD: the emitter marks it instead of silently omitting.
  *    M-B — closing the gap means emitting a real Dart widget.
  *    M-C — auth-gate parity (not exercised by this fixture; listed for the enum). */
-//  REGISTERED in `test/platform/allowlist-ratchet.test.ts` at `max: 0` (wave
-//  C2 packet 2j).  The 2026-07-13 sweep that built that register missed this
-//  construct, and M-T1.18 recorded the omission in prose rather than fixing it;
-//  the two gates now catch opposite failures — the equality below fails on a
-//  pin with no matching finding, the count-ratchet fails on a new pin quietly
-//  added beside a new degradation.
+//  REGISTERED in `test/platform/allowlist-ratchet.test.ts` at `max: 0`: the
+//  equality below fails on a pin with no matching finding, the count-ratchet on a
+//  new pin added beside a new degradation.
 const KNOWN_FLUTTER_GAPS: Record<string, { reason: string; mission: "M-A" | "M-B" | "M-C" }> = {};
 
-describe("flutter parity freeze (M-E)", () => {
+describe("flutter parity freeze", () => {
   it("the parity findings equal the pinned known-gap allowlist", async () => {
     const files = await generateSystemFiles(GAP_EXERCISER);
     const actual = analyzeFlutterParity(files)
@@ -106,23 +90,24 @@ describe("flutter parity freeze (M-E)", () => {
     }
   });
 
-  it("the fixture really exercises all four shapes (the empty freeze is not vacuous)", async () => {
+  it("the fixture really reaches the emitted Dart (the empty freeze is not vacuous)", async () => {
     // With the allowlist empty, "no findings" would also be the answer if the
-    // fixture stopped producing a form at all — so assert the four shapes are
-    // present IN THE EMITTED DART, each by the state declaration only its own
-    // renderer emits.  Without this the freeze would pass on an empty
-    // `forms.dart`.
+    // fixture stopped producing a page at all.
     const files = await generateSystemFiles(GAP_EXERCISER);
-    const forms = [...files.entries()].find(([k]) => k.endsWith("lib/forms.dart"));
-    expect(forms, "no forms.dart — the freeze would be vacuous").toBeDefined();
-    const src = forms![1];
-    // 1. nested VO sub-field: `addr.geo.lat` flattened to its own controller.
-    expect(src).toContain("_addrGeoLatController");
-    // 2. VO array with a non-scalar (bool) sub-field: a row-slot list.
-    expect(src).toContain("final List<List<dynamic>> _linesRows = [];");
-    // 3. bool element array + 4. enum element array: their value lists.
-    expect(src).toContain("final List<bool> _flagsValues = [];");
-    expect(src).toContain("final List<String> _colorsValues = [];");
+    const page = [...files.entries()].find(([k]) => k.endsWith("lib/pages/home_page.dart"));
+    expect(page, "no home_page.dart — the freeze would be vacuous").toBeDefined();
+    const src = page![1];
+    for (const widget of [
+      "AppModalHost(", // Modal
+      "DefaultTabController(length: 2", // Tabs
+      "DropdownButtonFormField<String>(", // SelectField
+      "FilePicker.platform.pickFiles(", // FileUpload
+      "Chip(", // Badge, EnumBadge
+      "...state.lines.map((l) =>", // For
+      "t('chrome.tableFilterAria', 'Filter table')", // Table
+    ]) {
+      expect(src, `no ${widget} in the page`).toContain(widget);
+    }
   });
 
   it("NO pack no-renderer diagnostic fires (every primitive renders)", async () => {

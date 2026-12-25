@@ -1,13 +1,7 @@
-// M-T1.3 Phase 1 — a page READS a query-time projection.
+// A page READS a query-time projection.
 //
-// Before this, projections were backend-only read models: each owned an HTTP
-// route no generated frontend ever called.  A page that tried validated clean
-// and emitted `/* unresolved: Sales */ undefined.SalesTotals.isLoading` — a
-// runtime TypeError AND a build break — because `lower-ui.ts` had no projection
-// arm and `_frontend/api-module.ts` emitted no client.
-//
-// The three pieces that close it, each pinned below: detector Pattern H
-// (`<apiHandle>.<Projection>`), the `src/api/projections.ts` client, and the
+// Three pieces, each pinned below: the row schemas in `src/api/projections.ts`, the
+// route client the page's hook comes from (`src/api/routes.ts`), and the
 // single-record binding a singleton needs (one object out, so the collection
 // semantics would read `.length` on an object and render nothing).
 
@@ -46,7 +40,7 @@ system Shop {
       title: "Dashboard"
       body: Stack {
         QueryView {
-          of: SalesApi.SalesTotals,
+          of: SalesApi.getSalesTotals(),
           empty: Text { "No data" },
           data: t => Group {
             Stat { "Orders", t.orders },
@@ -88,9 +82,9 @@ describe("react projection client", () => {
 
   it("hits the projection's own route with no arguments", async () => {
     // A singleton read takes no id and no query — the projection IS the row.
-    const m = (await files()).get("src/api/projections.ts")!;
-    expect(m).toContain("export function useSalesTotals() {");
-    expect(m).toContain('queryKey: ["projections", "sales_totals"],');
+    const m = (await files()).get("src/api/routes.ts")!;
+    expect(m).toContain("export function useGetSalesTotals() {");
+    expect(m).toContain('queryKey: ["route", "getSalesTotals", ],');
     expect(m).toContain("await api.get(`/projections/sales_totals`)");
     expect(m).toContain("return SalesTotalsResponse.parse(response);");
   });
@@ -118,9 +112,8 @@ describe("react projection client", () => {
 describe("react projection read in a page", () => {
   it("resolves the read to a hoisted hook — no unresolved receiver", async () => {
     const page = (await files()).get("src/pages/dash.tsx")!;
-    expect(page).toContain('import { useSalesTotals } from "../api/projections";');
-    expect(page).toContain("const salesTotals = useSalesTotals();");
-    // The defect this closes.
+    expect(page).toContain('import { useGetSalesTotals } from "../api/routes";');
+    expect(page).toContain("const getSalesTotals = useGetSalesTotals();");
     expect(page).not.toContain("unresolved");
     expect(page).not.toContain("undefined.SalesTotals");
   });
@@ -130,12 +123,12 @@ describe("react projection read in a page", () => {
     // `.length` on an object — always undefined, so the body would never
     // render.  Derived from the query, not from an author-written `single:`.
     const page = (await files()).get("src/pages/dash.tsx")!;
-    expect(page).toContain("{ salesTotals.data && (");
-    expect(page).not.toContain("salesTotals.data.length");
+    expect(page).toContain("{ getSalesTotals.data && (");
+    expect(page).not.toContain("getSalesTotals.data.length");
   });
 
   it("reads row fields straight off `.data`", async () => {
-    expect((await files()).get("src/pages/dash.tsx")!).toContain("salesTotals.data.orders");
+    expect((await files()).get("src/pages/dash.tsx")!).toContain("getSalesTotals.data.orders");
   });
 });
 
@@ -143,16 +136,14 @@ describe("Stat with a nested display primitive", () => {
   it("renders a money value through `Money` instead of dropping it", async () => {
     // A `money` deserialises client-side to a decimal.js `Decimal`: a bare
     // React child is `TS2322: Type 'Decimal' is not assignable to ReactNode`.
-    // Wrapping it used to render EMPTY — the text path coerced the nested call
-    // away — which left no way at all to put a currency figure on a KPI card.
     const page = (await files()).get("src/pages/dash.tsx")!;
-    expect(page).toContain("<MoneyValue value={ salesTotals.data.revenue } />");
+    expect(page).toContain("<MoneyValue value={ getSalesTotals.data.revenue } />");
   });
 
   it("leaves a plain expression value on the text path", async () => {
     // The nested-primitive branch must not disturb the ordinary slot.
     expect((await files()).get("src/pages/dash.tsx")!).toContain(
-      ">{salesTotals.data.orders}</Text>",
+      ">{getSalesTotals.data.orders}</p>",
     );
   });
 });
@@ -163,13 +154,8 @@ describe("Stat with a nested display primitive", () => {
 // `projection BigOrders { from Order as o where Confirmed }` — no declared row
 // fields, no `select` — returns the filtered SOURCE ROWS: a JSON array whose
 // element shape is the source aggregate's own wire shape.  It is UNKEYED, so
-// `isSingletonProjection` answers true, and the client's array-vs-object
-// decision used to be made from `isGroupedProjection` alone.  Result: a
-// `z.object` client for a route that returns an array — a `.parse` that throws
-// on the first load, on every frontend, from a model with no diagnostic at all.
-//
-// The fix moved the question to `projectionReadShape`, which asks "is this the
-// whole-table aggregation" rather than "is this grouped".
+// "is this grouped" does not answer array-vs-object; "is this the whole-table
+// aggregation" does (`projectionReadShape`).
 // ---------------------------------------------------------------------------
 
 const SHORTHAND = SRC.replace(
@@ -178,14 +164,14 @@ const SHORTHAND = SRC.replace(
       projection SalesTotals {`,
 ).replace(
   `        QueryView {
-          of: SalesApi.SalesTotals,`,
+          of: SalesApi.getSalesTotals(),`,
   `        QueryView {
-          of: SalesApi.BigOrders,
+          of: SalesApi.listBigOrders(),
           empty: Text { "No big orders" },
-          data: rows => Table(Column("Code", o => o.code), rows: rows)
+          data: rows => Text { "{rows.count} big orders" }
         },
         QueryView {
-          of: SalesApi.SalesTotals,`,
+          of: SalesApi.getSalesTotals(),`,
 );
 
 describe("shorthand projection client", () => {
@@ -199,7 +185,8 @@ describe("shorthand projection client", () => {
 
   it("binds it with the COLLECTION arms, not the singleton object check", async () => {
     const page = (await files(SHORTHAND)).get("src/pages/dash.tsx")!;
-    expect(page).toContain("bigOrders.data.length === 0");
-    expect(page).not.toContain("bigOrders.data.orders");
+    expect(page).toContain("listBigOrders.data && listBigOrders.data.items.length === 0");
+    expect(page).toContain("listBigOrders.data && listBigOrders.data.items.length > 0");
+    expect(page).not.toContain("!listBigOrders.data &&");
   });
 });

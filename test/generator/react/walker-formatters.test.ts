@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const buildAndGenerate = generateSystemFiles;
 
-function pageWithBody(body: string): string {
+function pageWithBody(body: string, design = "shadcn"): string {
   return bindUiApis(`
     system S {
       subdomain M { context C has handlers { } }
@@ -38,7 +38,7 @@ function pageWithBody(body: string): string {
 }
       deployable web {
         platform: web
-        design: shadcn
+        design: ${design}
         targets: api
         ui: WebApp
         port: 3001
@@ -47,8 +47,8 @@ function pageWithBody(body: string): string {
   `);
 }
 
-async function emit(body: string): Promise<string> {
-  const files = await buildAndGenerate(pageWithBody(body));
+async function emit(body: string, design?: string): Promise<string> {
+  const files = await buildAndGenerate(pageWithBody(body, design));
   const tsx = files.get("web/src/pages/p.tsx");
   if (!tsx) throw new Error(`expected web/src/pages/p.tsx; got: ${[...files.keys()].join(", ")}`);
   return tsx;
@@ -88,7 +88,7 @@ describe("formatter primitives", () => {
   });
 
   it("EnumBadge color: lands as a Mantine color={…} prop", async () => {
-    const tsx = await emit(`EnumBadge { "active", color: "green" }`);
+    const tsx = await emit(`EnumBadge { "active", color: "green" }`, "mantine");
     expect(tsx).toMatch(/<Badge color="green"[^>]*>\{ "active" \}<\/Badge>/);
   });
 

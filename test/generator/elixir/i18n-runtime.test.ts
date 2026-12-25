@@ -16,7 +16,6 @@
 // No Elixir is compiled here; `elixir-vanilla-build.yml` owns "is the Elixir
 // real" (`mix compile --warnings-as-errors`).
 
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { collectUiMessages } from "../../../src/generator/_walker/i18n-extract.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -392,15 +391,14 @@ describe("Phoenix HEEx i18n — CLDR number and date formatting", () => {
           "aggregate Order has crud { status: string }",
           "aggregate Order has crud { status: string  total: int provenanced }",
         )
-        .replace('page Home {\n      route: "/"', 'page Home(id: Order id) {\n      route: "/:id"')
         .replace(
-          'body: Heading { "Orders" }',
-          'body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }',
+          "page Home {",
+          'component Total(order: Order) { body: ProvenanceInfo(of: order, field: "total") }\n    page Home {',
         ),
     );
     const files = await generateSystemFiles(src);
     const po = fileEndingWith(files, "priv/gettext/en/LC_MESSAGES/default.po")!;
-    const live = fileEndingWith(files, "live/home_live.ex")!;
+    const live = fileEndingWith(files, "components/ui_components.ex")!;
     for (const [key, english] of [
       ["chrome.provenanceHowComputed", "How this value was computed"],
       ["chrome.provenanceRule", "Rule"],
@@ -419,13 +417,17 @@ describe("Phoenix HEEx i18n — CLDR number and date formatting", () => {
 // through the catalog at all (absence of the raw humanized literal).
 describe("Phoenix HEEx i18n — Action button label", () => {
   it("renders the operation label through the op identity key", async () => {
-    const src = readFileSync(
-      new URL("../../behavioral/heex-i18n/heex-i18n.ddd", import.meta.url),
-      "utf8",
+    const src = SYSTEM(
+      `Heading { "Orders" }`,
+      "",
+      `component Actions(order: Order) { body: Action { order.reprice } }`,
+    ).replace(
+      "has crud { status: string }",
+      "has crud { status: string  operation reprice() { } }",
     );
     const files = await generateSystemFiles(src);
-    const live = [...files.entries()].find(([k]) => k.endsWith("invoice_live.ex"))![1];
-    expect(live).toContain('<%= pgettext("Invoicing.Invoice.op.reprice", "Reprice") %></.button>');
+    const live = fileEndingWith(files, "components/ui_components.ex")!;
+    expect(live).toContain('<%= pgettext("Sales.Order.op.reprice", "Reprice") %></.button>');
     expect(live).not.toContain(">Reprice</.button>");
   });
 });

@@ -1,19 +1,16 @@
-// Flutter — model names in the positions `reserved-local-names.test.ts` left
-// bare, found by building the generated app (`flutter analyze`):
+// Flutter — model names in the positions `reserved-local-names.test.ts` leaves out,
+// each a shape only `flutter analyze` would reject:
 //   - page / store / component ACTION names are Dart METHODS (`void class()`,
-//     `void switch()`, `Future<void> do(…)`), plus the page shell's tear-off
-//     (`final class = notifier.class;`) and the store-action call / binding
-//     (`ref.read(cartProvider.notifier).switch()`, `final while = …`);
+//     `void switch()`), plus the page shell's tear-off
+//     (`final class = notifier.class;`) and the store-action call
+//     (`ref.read(cartProvider.notifier).switch()`);
 //   - a component PARAM named after a widget / `State` member (`key`,
 //     `context`, `widget`, `mounted`, `setState`, `build`) — a widget field
 //     clashing with `Widget.key`, a `State` getter overriding `State.context`
-//     (`invalid_override`) or `setState` (`conflicting_field_and_method`);
-//   - a `let` in an action that shares a state cell's name: the later read fell
-//     through to `state.count`, leaving the local dead (a silent wrong value).
+//     (`invalid_override`) or `setState` (`conflicting_field_and_method`).
 // Reserved / Object-member names take `dartMember`'s `<name>_`; component
 // scope additionally respells the widget/`State` members (`dartComponentMember`),
-// call sites included.  Match-arm binders in an async action (`Order class`)
-// are pinned too — they were changed earlier but never compiled.
+// call sites included.
 
 import { describe, expect, it } from "vitest";
 import { dartComponentMember } from "../../../src/generator/flutter/dart-member.js";
@@ -64,20 +61,9 @@ system Shop {
         Button { "switch", onClick: switch }
       }
     }
-    page Detail(id: Order id) {
-      route: "/o/:id"
-      state { message: string = "" }
-      action do() {
-        match await ShopApi.Order.confirm() {
-          Order class => { message := class.code }
-          Rejected var => { message := var.reason }
-        }
-      }
-      body: Stack { Text { message }, Button { "go", onClick: do } }
-    }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }`;
 
 const files = async () => {
@@ -85,7 +71,6 @@ const files = async () => {
   const get = (suffix: string) => [...f.entries()].find(([k]) => k.endsWith(suffix))![1];
   return {
     home: get("lib/pages/home_page.dart"),
-    detail: get("lib/pages/detail_page.dart"),
     stores: get("lib/stores.dart"),
     components: get("lib/components.dart"),
   };
@@ -101,12 +86,38 @@ describe("dartComponentMember", () => {
 });
 
 describe("flutter — reserved action names", () => {
-  it("an async-effect action: method, id-capturing closure, and match-arm binders", async () => {
-    const { detail } = await files();
-    expect(detail).toContain("Future<void> do_(String id) async {");
-    expect(detail).toContain("final do_ = () => notifier.do_(id);");
-    expect(detail).toContain("final class_ = Order.fromJson(result);");
-    expect(detail).toContain("state = state.copyWith(message: class_.code);");
-    expect(detail).toContain("final var_ = Rejected.fromJson(result);");
+  it("a page action: method, tear-off and the button that calls it", async () => {
+    const { home } = await files();
+    expect(home).toContain("  void class_() {");
+    expect(home).toContain("  void default_(int do_) {");
+    expect(home).toContain("final class_ = notifier.class_;");
+    expect(home).toContain("onPressed: () { class_(); }");
+    expect(home).not.toMatch(/void (class|default|switch)\(/);
+  });
+
+  it("a store action: method, call from a page action and binding on the page", async () => {
+    const { home, stores } = await files();
+    expect(stores).toContain("  void switch_() {");
+    expect(stores).toContain("  void default_(int case_) {");
+    expect(stores).toContain("    final class_ = (case_ + 1);");
+    expect(home).toContain("ref.read(cartProvider.notifier).switch_();");
+    expect(home).toContain("final while_ = ref.read(cartProvider.notifier).while_;");
+  });
+
+  it("a component: params named after widget/State members, and its action", async () => {
+    const { home, components } = await files();
+    expect(components).toContain("required this.key_, required this.context_");
+    expect(components).toContain("int get setState_ => widget.setState_;");
+    expect(components).toContain("  void new_() {");
+    expect(home).toContain(
+      "Tag(key_: 'a', context_: 2, widget_: 'w', mounted_: true, setState_: 3, build_: 'b')",
+    );
+  });
+
+  it("a `let` that shares a state cell's name reads the local", async () => {
+    const { home } = await files();
+    expect(home).toMatch(
+      /void shadow\(\) \{\s*final count = 100;\s*state = state\.copyWith\(count: \(count \+ 1\)\);/,
+    );
   });
 });

@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { livePages } from "../../_helpers/live-pages.js";
 
-const BASE = (authUi: boolean, design?: string) =>
+// A frozen pack renders no api call, so its ui is a static page: the guard under test
+// wraps the whole app and does not depend on what a page reads.
+const BASE = (authUi: boolean, design = "shadcn") =>
   livePages(`
 system Helpdesk {
   user { id: string role: string }
@@ -26,8 +28,12 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp has pages(of: [SupportApi]), home { }
-  deployable web { platform: web targets: api ui: WebApp { SupportApi: api } port: 3001 design: ${design ?? "mantine"}${authUi ? " auth: ui" : ""} }
+  ${
+    design === "shadcn"
+      ? "ui WebApp has pages(of: [SupportApi]), home { }"
+      : 'ui WebApp { page Home { route: "/"  body: Heading { "Helpdesk" } } }'
+  }
+  deployable web { platform: web targets: api ui: WebApp${design === "shadcn" ? " { SupportApi: api }" : ""} port: 3001 design: ${design}${authUi ? " auth: ui" : ""} }
 }
 `);
 

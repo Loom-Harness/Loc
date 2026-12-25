@@ -4,21 +4,20 @@
 // declared `CreateAccountCommand` record says so; the folded state fields
 // (`balance`, set by `apply`) are never sent.  Every frontend reads the create
 // request through `createRequestFields` (`src/ir/plan/create-request.ts`), so
-// the request schema, the create form and the page object ask for `owner`
+// the request schema, and React's create form and page object, ask for `owner`
 // alone.
 //
 // The form-spec UI probe (`test/behavioral/form-spec-ui.mjs`,
 // `judgeEventSourcedCreate`) submits the built create form; here the emitted
-// schema is EXECUTED, and the absence of a `balance` input on every target is
-// checked over the whole generated tree (an absence no booted leg observes on
-// the targets that leg does not boot).
+// schema is EXECUTED, and the absence of a `balance` input is checked over the
+// whole generated tree, the page object included.
 
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
-import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
+import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** Evaluate the emitted `CreateAccountRequest` with the repo's zod. */
 function createRequestSchema(api: string): z.ZodObject {
@@ -29,10 +28,9 @@ function createRequestSchema(api: string): z.ZodObject {
   return new Function("z", `return ${expr};`)(z) as z.ZodObject;
 }
 
-const WEB_FRAMEWORKS = ["react", "vue", "svelte", "angular"];
-const isWeb = (frontend: string) => WEB_FRAMEWORKS.includes(frontend);
-
-const source = (frontend: string, backend = "node") =>
+/** React carries the api's own pages; Vue, whose pages call no api, carries a
+ *  static one beside the same generated api module. */
+const source = (frontend: "react" | "vue") =>
   bindUiApis(`
 system L {
   subdomain S {
@@ -54,13 +52,20 @@ system L {
   api A has routes(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
-  ui W has pages(of: [A]), home { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}}
-  deployable api { platform: ${platformSource(backend)} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W " : ""}port: 3000 }
-  ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W port: 3001 }`}
+  ${
+    frontend === "react"
+      ? "ui W has pages(of: [A]), home { framework: react }"
+      : `ui W { framework: ${frontend} page Home { route: "/" body: Heading { "Ledger" } } }`
+  }
+  deployable api { platform: node contexts: [Ledger] dataSources: [log] serves: A port: 3000 }
+  deployable web { platform: web${designClauseFor(frontend)} targets: api ui: W port: 3001 }
 }`);
 
 describe("an event-sourced create request is the create action's params", () => {
-  it.each(["react", "vue"])("%s: CreateAccountRequest takes owner, not balance", async (fe) => {
+  it.each([
+    "react",
+    "vue",
+  ] as const)("%s: CreateAccountRequest takes owner, not balance", async (fe) => {
     const files = await generateSystemFiles(withPlurals(source(fe)));
     const api = files.get("web/src/api/account.ts");
     expect(api, "web/src/api/account.ts").toBeDefined();
@@ -69,25 +74,15 @@ describe("an event-sourced create request is the create action's params", () => 
     expect(schema.safeParse({ owner: "ada" }).success).toBe(true);
   });
 
-  // Absence: no create form or page object on any target asks for `balance`.
-  // Flutter's form has no test ids, so its create form is read for the field.
-  it.each([
-    ["react", "node", /accounts-new-input-balance/],
-    ["vue", "node", /accounts-new-input-balance/],
-    ["svelte", "node", /accounts-new-input-balance/],
-    ["angular", "node", /accounts-new-input-balance/],
-    ["feliz", "node", /accounts-new-input-balance/],
-    ["flutter", "node", /'balance'|_balanceController/],
-    ["liveview", "elixir", /accounts-new-input-balance/],
-  ] as const)("%s: no create form or page object asks for balance", async (fe, be, balanceInput) => {
-    const files = await generateSystemFiles(withPlurals(source(fe, be)));
-    const owner = fe === "flutter" ? /'owner'|_ownerController/ : /accounts-new-input-owner/;
-    const forms = [...files].filter(([p]) => /new|App\.fs|forms\.dart|e2e\/pages/.test(p));
+  // Absence: neither the create form nor its page object asks for `balance`.
+  it("react: no create form or page object asks for balance", async () => {
+    const files = await generateSystemFiles(withPlurals(source("react")));
+    const forms = [...files].filter(([p]) => /new|e2e\/pages/.test(p));
     expect(
-      forms.some(([, c]) => owner.test(c)),
+      forms.some(([, c]) => /accounts-new-input-owner/.test(c)),
       "the create form asks for owner",
     ).toBe(true);
-    const asking = forms.filter(([, c]) => balanceInput.test(c)).map(([p]) => p);
+    const asking = forms.filter(([, c]) => /accounts-new-input-balance/.test(c)).map(([p]) => p);
     expect(asking).toEqual([]);
   });
 });

@@ -7,7 +7,10 @@
 // target:
 //
 //   supported — the witness validates clean and `generate system` renders it
-//               with no `loom:unrendered` give-up (and no throw).
+//               with no `loom:unrendered` give-up (and no throw).  Where a
+//               check over the whole ui refuses the witness first, the cell
+//               asserts that refusal instead (`refusedFirst`): a page's api call
+//               on a frozen frontend, and an aggregate named on a page.
 //   refused   — the witness draws `loom.target-unsupported` with the row's own
 //               `loom.target-unsupported#<slug>` message.
 //   owned     — the witness draws the owning check's code.
@@ -80,7 +83,7 @@ system W {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: ${framework}
-    page X { route: "/x/:id"  title: "X"  body: ${body} }
+    page X(id: Customer id) { route: "/x/:id"  title: "X"  body: ${body} }
   }
   ${uiTopology(framework, "WebApp")}
 }
@@ -90,12 +93,12 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "primitive:DataGrid@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(Column("Name", o => o.name, sortable: true), rows: rows) }`,
+      `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid(Column("Name", o => o.name, sortable: true), rows: rows) }`,
     ),
   "primitive:Chart@body": (fw) =>
     uiWitness(
       fw,
-      `Stack { Chart { kind: "bar", of: SalesApi.SpendByTier, x: r => r.tier, y: r => r.spend } }`,
+      `Stack { Chart { kind: "bar", of: SalesApi.listSpendByTier(), x: r => r.tier, y: r => r.spend } }`,
       `projection SpendByTier {
         tier: Tier  spend: money
         from Customer as c
@@ -111,7 +114,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "primitive:Money-locale-format@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: SalesApi.Customer.byId(id), data: c => Money { c.spend, currency: "EUR", format: "locale" } }`,
+      `QueryView { of: SalesApi.getCustomerById(id: id), data: c => Money { c.spend, currency: "EUR", format: "locale" } }`,
     ),
   "read:entity-history@body": (fw) =>
     uiWitness(
@@ -126,7 +129,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       workflow Place { create(lines: Line[]) { send NewCustomer { name: "x" } } }
       command NewCustomer { name: string }
       commandHandler NewCustomer(cmd: NewCustomer) { let c = Customer.create(name: cmd.name) }`,
-      body: `WorkflowForm { runs: Place }`,
+      body: `WorkflowForm { SalesApi.startPlace }`,
     }),
   "stmt:match-await-standard-op@action": (fw) =>
     ownedWitness(fw, {
@@ -147,7 +150,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       contextExtra: `response Snap { note: string }
       error Bad { resource: string }`,
       aggBody: `operation snap(): Snap or Bad { return Snap { note: "a" } }`,
-      body: `Text { SalesApi.Customer.all.isLoading }`,
+      body: `Text { SalesApi.listCustomer().isLoading }`,
     }),
 };
 
@@ -191,7 +194,7 @@ system W {
   ui WebApp {
     framework: ${framework}
     ${spec.uiExtra ?? ""}
-    page X {
+    page X(id: Customer id) {
       route: "/x/:id"
       title: "X"
       ${spec.pageExtra ?? ""}
@@ -207,33 +210,33 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
   "stmt:match-await@component-action": (fw) =>
     ownedWitness(fw, {
       aggBody: `operation reserve(): Customer { return this }`,
-      uiExtra: `component Confirmer(customer: Customer) {
+      uiExtra: `component Confirmer(customer: Customer id) {
       state { note: string = "" }
       action go() {
-        match await SalesApi.Customer.reserve() {
+        match await SalesApi.reserveCustomer(id: customer) {
           Customer o => { note := o.name }
           else => { note := "x" }
         }
       }
       body: Button { "Go", onClick: go }
     }`,
-      body: `Confirmer(customer: SalesApi.Customer.byId(id))`,
+      body: `Confirmer(customer: id)`,
     }),
   "read:projection@body": (fw) =>
     ownedWitness(fw, {
       contextExtra: `projection Totals { n: int  from Customer as c  select n = count }`,
-      body: `QueryView { of: SalesApi.Totals, data: t => Stat { "N", t.n } }`,
+      body: `QueryView { of: SalesApi.getTotals(), data: t => Stat { "N", t.n } }`,
     }),
   "primitive:Table-filter@body": (fw) =>
     ownedWitness(fw, {
       pageExtra: `state { q: string = ""  pageNum: int = 1 }`,
-      body: `QueryView { of: SalesApi.Customer.all, paged: true, data: rows => Table { rows: rows.items, page: pageNum, totalPages: rows.totalPages, filter: q, Column { "Name", o => Text { o.name } } } }`,
+      body: `QueryView { of: SalesApi.listCustomer(page: pageNum, pageSize: 20), paged: true, data: rows => Table { rows: rows.items, page: pageNum, totalPages: rows.totalPages, filter: q, Column { "Name", o => Text { o.name } } } }`,
     }),
   "primitive:Modal-open-op-form@body": (fw) =>
     ownedWitness(fw, {
       aggBody: `operation activate() { }`,
       pageExtra: `state { showModal: bool = false }`,
-      body: `Tabs { Tab { "Ops", Modal { open: showModal, title: "Activate", OperationForm { of: Customer, op: activate } } } }`,
+      body: `Tabs { Tab { "Ops", Modal { open: showModal, title: "Activate", OperationForm { SalesApi.activateCustomer } } } }`,
     }),
   "decl:extern-component@ui": (fw) =>
     ownedWitness(fw, {
@@ -968,6 +971,24 @@ async function validateSource(src: string, lenient = false) {
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
+/** Constructs a page can only spell by naming an aggregate, with the code every
+ *  ui refuses that spelling with. */
+const AGGREGATE_SPELLED: Partial<Record<UiConstruct, string>> = {
+  "read:entity-history@body": "loom.ui-read-api-shaped",
+  "stmt:match-await-standard-op@action": "loom.ui-call-api-shaped",
+};
+
+/** The refusal of the whole ui that a `supported` cell's witness meets first. */
+function refusedFirst(cell: Cell): string | undefined {
+  const [framework, construct] = cell.id.split("|") as [string, UiConstruct];
+  if (!(ALL_UI_CONSTRUCTS as readonly string[]).includes(construct)) return undefined;
+  const callsApi = /\bSalesApi\.[a-z]\w*/.test(cell.source);
+  return (
+    AGGREGATE_SPELLED[construct] ??
+    (callsApi && framework !== "react" ? "loom.target-frozen-unsupported" : undefined)
+  );
+}
+
 const OWNED_CODES = (): string[] =>
   cells().flatMap((c) => (c.verdict.verdict === "owned" ? [c.verdict.code] : []));
 
@@ -1034,7 +1055,14 @@ describe("capability table — every cell is implemented (with a witness) or ref
 
   for (const cell of cells()) {
     const v = cell.verdict;
-    if (v.verdict === "supported") {
+    const first = refusedFirst(cell);
+    if (v.verdict === "supported" && first) {
+      it(`${cell.id}: supported — the ui is refused first, with ${first}`, async () => {
+        const codes = (await validateSource(cell.source)).map((d) => d.code);
+        expect(codes).toContain(first);
+        expect(codes).not.toContain("loom.target-unsupported");
+      });
+    } else if (v.verdict === "supported") {
       it(`${cell.id}: supported — validates clean and renders with no give-up`, async () => {
         const diags = await validateSource(cell.source);
         expect(diags.filter((d) => d.code === "loom.target-unsupported")).toEqual([]);

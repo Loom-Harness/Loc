@@ -97,7 +97,8 @@ const TARGETS: readonly Target[] = [
     source: spaSystem("react"),
     page: /\/src\/pages\/gallery\.tsx$/,
     dynamicImage: /src=\{\("\/img\/" \+ slug\)\}/,
-    refAvatar: /<Avatar src=\{slug\} alt="User" \/>/,
+    // The pack wraps a plain `<img>` in a `<span>`.
+    refAvatar: /<img[^>]* src=\{slug\} alt="User" \/>/,
     staticImage: /src="\/logo\.png"/,
     mustNotContain: ["src=`${slug}`", "src=slug "],
   },
@@ -106,8 +107,6 @@ const TARGETS: readonly Target[] = [
     source: spaSystem("svelte"),
     page: /\+page\.svelte$/,
     dynamicImage: /src=\{\("\/img\/" \+ slug\)\}/,
-    // Svelte's Avatar pack wraps a plain `<img>` in a `<span>` (no literal
-    // `<Avatar>` tag), unlike React's Mantine component.
     refAvatar: /<img[^>]* src=\{slug\}/,
     staticImage: /src="\/logo\.png"/,
     mustNotContain: ["src=`${slug}`"],
@@ -167,11 +166,11 @@ describe("Image/Avatar src:/alt: — computed values and route-param refs (M-T1.
 // language — not just match a regex. `nav-destination-cross-target.test.ts`
 // established the same discipline for `to:`; this is `src:`'s twin.
 describe("the fixed react output is syntactically valid JSX (not just regex-shaped)", () => {
-  it('`<Avatar src={slug} alt="User" />` parses under the TSX grammar', async () => {
+  it('`<img … src={slug} alt="User" />` parses under the TSX grammar', async () => {
     const t = TARGETS.find((x) => x.name === "react")!;
     const content = await renderGallery(t);
-    const match = content.match(/<Avatar src=\{[^}]+\} alt="User" \/>/);
-    expect(match, "no Avatar element with a braced src matched").not.toBeNull();
+    const match = content.match(/<img[^>]* src=\{[^}]+\} alt="User" \/>/);
+    expect(match, "no avatar image with a braced src matched").not.toBeNull();
     // A bare, unbraced backtick (the pre-fix shape) fails to even parse as
     // JSX — confirmed directly against `tsc` while building this fix.
     expect(content).not.toMatch(/src=`[^`]*`/);

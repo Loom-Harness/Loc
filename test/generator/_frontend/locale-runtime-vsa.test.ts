@@ -21,7 +21,6 @@ const system = (
   design: string,
   uiBody = UI_BODY,
   i18n = "",
-  scaffold = " has pages(of: [DemoApi]), home",
 ): string =>
   bindUiApis(`
   system Demo {${i18n}
@@ -31,7 +30,7 @@ const system = (
       }
     }
     api DemoApi has routes(of: S)
-    ui Web${scaffold} {
+    ui Web {
       framework: ${framework}
       ${uiBody}
     }
@@ -394,8 +393,7 @@ describe("one locale for text, formatting and the API", () => {
       const off = `
       page Home { route: "/home" state { q: string = "" } body: Stack { Text { q } } }`;
       const design = { vue: "vuetify", svelte: "flowbite", angular: "angularMaterial" }[framework];
-      // The scaffold's own pages carry text, so use a hand-written ui.
-      const src = system(framework, design, off, "", "");
+      const src = system(framework, design, off);
       const files = await generateSystemFiles(src);
       expect(file(files, "src/lib/locale.ts")).toBeUndefined();
       expect(file(files, "src/lib/locale.svelte.ts")).toBeUndefined();
@@ -427,7 +425,7 @@ describe("LocaleSwitcher primitive", () => {
     ["angular", "angularMaterial", "src/lib/locale-switcher.ts"],
   ] as const) {
     it(`${framework}: ships the locale runtime when the switcher is the only i18n-relevant thing`, async () => {
-      const src = system(framework, design, alone, "", "");
+      const src = system(framework, design, alone);
       const files = await generateSystemFiles(src);
       expect(file(files, runtime)).toBeDefined();
       expect(file(files, "i18n.ts")).toBeDefined();

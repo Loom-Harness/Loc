@@ -13,9 +13,7 @@
 //     callback — loud, findable, and caught by `tsc --noEmit`;
 //   * where inference is weaker, `(x.data?.items ?? [])` evaluates to `[]`
 //     WITHOUT throwing.  The dropdown renders zero options, the form cannot be
-//     submitted, and nothing in any log reports a problem.  Feliz and Flutter
-//     are worse still: both compile clean and fail only at RUNTIME, on the
-//     decode.
+//     submitted, and nothing in any log reports a problem.
 //
 // The wire contract is the model's; the page emitter is the half that asks:
 // `isPagedAllRead` (`src/ir/util/paged-all.ts`), one detector, same fact the
@@ -28,16 +26,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** A system whose workflow takes a `Doc id` — so every frontend renders the
+/** A system whose workflow takes a `Doc id` — so its run page renders the
  *  picker — with `Doc`'s `all` either a bare array (`unpaged`: a
  *  document-shaped aggregate) or the paged envelope. */
-function system(frontend: string, design: string | null, unpaged: boolean): string {
+function system(unpaged: boolean): string {
   const layout = unpaged ? ", shape: { Doc: document }" : "";
-  const selfHosted = frontend === "feliz" || frontend === "flutter";
-  const framework = selfHosted ? "" : `framework: ${frontend}`;
-  const platform = selfHosted ? frontend : "web";
   return bindUiApis(`
 system FindAllShape {
   user { id: string  role: string }
@@ -48,7 +42,7 @@ system FindAllShape {
       workflow touch { create(doc: Doc id) { let d = Doc.get(doc) } }
     }
   }
-  ui Web has pages(of: [SApi]), home { ${framework} }
+  ui Web has pages(of: [SApi]), home { }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary${layout} }
   api SApi has routes(of: S)
@@ -57,69 +51,46 @@ system FindAllShape {
   serves: SApi
   }
   deployable web {
-    platform: ${platform} targets: api ui: Web auth: ui port: 3001${design ? ` design: ${design}` : designClauseFor(platform)}
+    platform: web targets: api ui: Web auth: ui port: 3001 design: shadcn
   }
 }`);
 }
 
 const all = (files: Map<string, string>) => [...files.values()].join("\n");
 
-describe("the X id picker reads the target's ACTUAL list shape", () => {
-  it.each([
-    ["react", "mantine"],
-    ["vue", "shadcnVue"],
-    ["svelte", "shadcnSvelte"],
-    ["angular", "angularMaterial"],
-  ] as const)(
-    "%s: a bare-array `all` picker maps the array, not `.items`",
-    async (frontend, design) => {
-      const src = all(await generateSystemFiles(system(frontend, design, true)));
-      // The picker's own option source — matched by the testid the page object
-      // also uses, so the assertion cannot drift onto some other `.items`.
-      const picker = src
-        .split("\n")
-        .filter((l) => l.includes("workflow-touch-input-doc"))
-        .join("\n");
-      expect(picker, `${frontend}: no picker emitted at all`).not.toBe("");
-      expect(
-        picker,
-        `${frontend}: the picker still reads \`.items\` off a route that serves a bare ` +
-          `array — a compile error on a typed client, a silently EMPTY dropdown elsewhere`,
-      ).not.toMatch(/\.items/);
-    },
-    180_000,
-  );
+/** The picker's own markup, trigger to last option — matched by the testid the
+ *  page object also uses, so the assertion cannot drift onto some other
+ *  `.items`. */
+const pickerOf = (src: string) =>
+  /<SelectTrigger data-testid="workflow-touch-input-doc"[\s\S]*?<\/SelectContent>/.exec(src)?.[0] ??
+  "";
 
-  it.each([
-    ["react", "mantine"],
-    ["vue", "shadcnVue"],
-    ["svelte", "shadcnSvelte"],
-    ["angular", "angularMaterial"],
-  ] as const)(
-    "%s: the paged `all` picker reads the Options hook's bare array, not `.items`",
-    async (frontend, design) => {
-      const src = all(await generateSystemFiles(system(frontend, design, false)));
-      const picker = src
-        .split("\n")
-        .filter((l) => l.includes("workflow-touch-input-doc"))
-        .join("\n");
-      // The `use<Plural>Options()` hook unwraps the `{items, …}` envelope
-      // itself and hands the picker a bare array, so the page never reads it.
-      expect(
-        picker,
-        `${frontend}: the picker must read the Options hook's bare array (\`.data ?? []\`)`,
-      ).toMatch(/\.data\(?\)? \?\? \[\]/);
-    },
-    180_000,
-  );
+describe("the X id picker reads the target's ACTUAL list shape", () => {
+  it("a bare-array `all` picker maps the array, not `.items`", async () => {
+    const picker = pickerOf(all(await generateSystemFiles(system(true))));
+    expect(picker, "no picker emitted at all").toContain("<SelectItem");
+    expect(
+      picker,
+      "the picker still reads `.items` off a route that serves a bare array — a compile " +
+        "error on a typed client, a silently EMPTY dropdown elsewhere",
+    ).not.toMatch(/\.items/);
+  }, 180_000);
+
+  it("the paged `all` picker reads the Options hook's bare array, not `.items`", async () => {
+    const picker = pickerOf(all(await generateSystemFiles(system(false))));
+    // The `use<Plural>Options()` hook unwraps the `{items, …}` envelope itself
+    // and hands the picker a bare array, so the page never reads it.
+    expect(picker, "the picker must read the Options hook's bare array (`.data ?? []`)").toMatch(
+      /\.data\(?\)? \?\? \[\]/,
+    );
+  }, 180_000);
 });
 
 // ---------------------------------------------------------------------------
 // The pack ratchet.  The shape is a MODEL fact, so no pack template may decide
 // it — every `field-input-id-select.hbs` splices the pre-resolved
-// `optionsExpr` instead.  Twelve packs shipped the hard-coded `.items`; a
-// thirteenth written by copy-paste would ship it again, and the defect is
-// invisible on the paged-by-default corpus every build gate compiles.
+// `optionsExpr` instead.  A template with a hard-coded `.items` is invisible on
+// the paged-by-default corpus every build gate compiles.
 // ---------------------------------------------------------------------------
 
 describe("no design pack re-spells the list shape", () => {

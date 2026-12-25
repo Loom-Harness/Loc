@@ -1,20 +1,16 @@
-// A generated client update form leaves a `mask unless` field out (#4845).
+// A generated client update form leaves a `mask unless` field out.
 //
 // The merge-patch `update` refuses a body that carries a masked key from a
 // caller who cannot read it (the visibility taint's write gate), and keeps the
-// stored value when the key is absent.  A form that asked for every field sent
-// the masked one blank on every submit — once a silent overwrite, now a 403 —
-// so every frontend's form (and the request schema, and the e2e page object)
-// takes `operationFormParams`, which drops the masked keys.
+// stored value when the key is absent.  A form that asked for every field would
+// send the masked one blank on every submit and be refused with a 403, so the
+// form (and the e2e page object) takes `operationFormParams`, which drops the
+// masked keys, and every frontend's request type leaves the key optional.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
-
-/** The static-bundle frameworks render on `platform: web`, named by the ui's
- *  `framework:`; feliz and flutter are their own platforms. */
-const isWeb = (frontend: string) => frontend !== "feliz" && frontend !== "flutter";
 
 const source = (frontend: string) =>
   bindUiApis(`
@@ -33,9 +29,13 @@ system R {
   api A has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W has pages(of: [A]), home { ${isWeb(frontend) ? `framework: ${frontend}` : ""} }
+  ${
+    frontend === "react"
+      ? "ui W has pages(of: [A]), home { framework: react }"
+      : `ui W { framework: ${frontend} page Home { route: "/" body: Heading { "Patients" } } }`
+  }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
-  deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W port: 3001 }
+  deployable web { platform: web${designClauseFor(frontend)} targets: api ui: W port: 3001 }
 }`);
 
 async function webFiles(frontend: string): Promise<string> {
@@ -46,17 +46,15 @@ async function webFiles(frontend: string): Promise<string> {
     .join("\n");
 }
 
-describe("generated update forms omit masked fields (#4845)", () => {
-  it.each([
-    "react",
-    "vue",
-    "svelte",
-    "angular",
-  ])("%s: no update input for the masked field, and the request key is optional", async (fe) => {
-    const web = await webFiles(fe);
+describe("generated update forms omit masked fields", () => {
+  it("react: no update input for the masked field", async () => {
+    const web = await webFiles("react");
     expect(web).not.toContain("op-update-input-insuranceNo");
     // The unmasked field keeps its input.
     expect(web).toContain("op-update-input-fullName");
-    expect(web).toMatch(/insuranceNo(?:\?: string;|: z\.string\(\)\.optional\(\))/);
+  });
+
+  it.each(["react", "vue", "svelte", "angular"])("%s: the request key is optional", async (fe) => {
+    expect(await webFiles(fe)).toMatch(/insuranceNo(?:\?: string;|: z\.string\(\)\.optional\(\))/);
   });
 });

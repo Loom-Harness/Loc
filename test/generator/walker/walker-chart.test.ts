@@ -1,14 +1,12 @@
-// M-T1.3 Phase 4 — the `Chart` primitive on react + mantine v9.
+// The `Chart` primitive on react + shadcn.
 //
-// `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r =>
-// r.revenue }` plots a GROUPED query-time projection's LIST response.  What
+// `Chart { kind: "bar", of: SalesApi.listSalesByStatus(), x: r => r.status, y: r
+// => r.revenue }` plots a GROUPED query-time projection's LIST response.  What
 // this pins, per piece:
 //
-//   - the `of:` member rides the detector's Pattern H, so the projection hook
-//     is HOISTED (`useSalesByStatus()`) and the chart reads the hook variable
-//     — never an unresolved receiver;
-//   - the data binding is `.data ?? []` (the parsed `z.array` response; an
-//     empty chart mid-load, not a crash);
+//   - the `of:` read is HOISTED (`useListSalesByStatus(…)`) and the chart reads
+//     the hook variable — never an unresolved receiver;
+//   - the data binding falls back to `[]` (an empty chart mid-load, not a crash);
 //   - the `x:`/`y:` lambdas unwrap to accessor field STRINGS — the chart's
 //     `dataKey` and series name;
 //   - the kind discriminator picks `<BarChart>` vs `<LineChart>`, and the
@@ -51,8 +49,8 @@ system Shop {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
-        Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue },
-        Chart { kind: "line", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.orders, testid: "orders-chart" }
+        Chart { kind: "bar", of: SalesApi.listSalesByStatus(), x: r => r.status, y: r => r.revenue },
+        Chart { kind: "line", of: SalesApi.listSalesByStatus(), x: r => r.status, y: r => r.orders, testid: "orders-chart" }
       }
     }
   }
@@ -70,39 +68,36 @@ async function dashPage(): Promise<string> {
   return page!;
 }
 
-describe("Chart walker emit (react + mantine v9)", () => {
-  it("hoists the projection hook and binds `.data ?? []`", async () => {
+describe("Chart walker emit (react + shadcn)", () => {
+  it("hoists the projection read and binds its rows, `[]` while it loads", async () => {
     const page = await dashPage();
-    expect(page).toContain('import { useSalesByStatus } from "../api/projections";');
-    expect(page).toContain("const salesByStatus = useSalesByStatus();");
+    expect(page).toContain('import { useListSalesByStatus } from "../api/routes";');
+    expect(page).toMatch(/const listSalesByStatus = useListSalesByStatus\([^)]*\);/);
+    // One hook for the two charts over the same read.
+    expect(page.match(/= useListSalesByStatus\(/g)).toHaveLength(1);
     // The row is projected to the two plotted columns, with the SERIES coerced
-    // to a number.  Both halves are load-bearing, and neither was in the
-    // original Phase 4 emit: a `money` field parses client-side into a
-    // `Decimal`, which no chart library can plot — `@mui/x-charts` rejects it
-    // at compile time while recharts / `@mantine/charts` accept it and then
-    // render nothing.  Projecting (rather than spreading `...r`) also drops
-    // sibling money columns that would fail the same dataset type.
+    // to a number: a `money` field parses client-side into a `Decimal`, which
+    // recharts accepts and then renders nothing.  Projecting (rather than
+    // spreading `...r`) also drops the sibling money columns.
     expect(page).toContain(
-      "data={ (salesByStatus.data ?? []).map((r) => ({ status: r.status, revenue: Number(r.revenue) })) }",
+      "data={ (listSalesByStatus.data?.items ?? []).map((r) => ({ status: r.status, revenue: Number(r.revenue) })) }",
     );
-    // The pre-Phase-4 failure mode this closes.
     expect(page).not.toContain("unresolved");
-    expect(page).not.toContain("undefined.SalesByStatus");
+    expect(page).not.toContain("undefined.");
   });
 
   it("discriminates the kind — <BarChart> for bar, <LineChart> for line", async () => {
     const page = await dashPage();
-    expect(page).toContain("<BarChart");
-    expect(page).toContain("<LineChart");
-    expect(page).toContain('import { BarChart, LineChart } from "@mantine/charts";');
+    expect(page).toContain("<BarChart data=");
+    expect(page).toContain("<LineChart data=");
+    expect(page).toMatch(/import \{[^}]*\bBarChart\b[^}]*\bLineChart\b[^}]*\} from "recharts";/);
   });
 
   it("unwraps x/y accessor lambdas to the dataKey and series field strings", async () => {
     const page = await dashPage();
-    expect(page).toContain('dataKey="status"');
-    expect(page).toContain('series={[{ name: "revenue" }]}');
-    expect(page).toContain('series={[{ name: "orders" }]}');
-    expect(page).toContain("h={300}");
+    expect(page).toContain('<XAxis dataKey="status"');
+    expect(page).toContain('<Bar dataKey="revenue"');
+    expect(page).toContain('dataKey="orders"');
   });
 
   it("wraps the chart in role=img with a derived aria-label", async () => {
@@ -116,10 +111,9 @@ describe("Chart walker emit (react + mantine v9)", () => {
     expect(await dashPage()).toContain('data-testid="orders-chart"');
   });
 
-  it("adds the chart dependency to package.json only for chart-using apps", async () => {
+  it("adds the chart dependency to package.json", async () => {
     const all = await generateSystemFiles(SRC);
     const pkg = all.get("web/package.json")!;
-    expect(pkg).toContain('"@mantine/charts"');
     expect(pkg).toContain('"recharts"');
   });
 });

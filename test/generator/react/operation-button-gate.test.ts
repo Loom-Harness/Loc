@@ -59,7 +59,7 @@ system Helpdesk {
     page OrderConsole {
       route: "/console/:id"
       ${opts.pageGate ?? ""}body: QueryView {
-        of: SalesApi.Order.byId(id),
+        of: SalesApi.getOrderById(id: id),
         single: true,
         loading: Loader {},
         empty: Empty { "Order not found" },

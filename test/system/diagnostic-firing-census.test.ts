@@ -98,33 +98,33 @@ system S {
 }`);
 
 const uiWith = (clause: string, word: "is" | "has" = "has") =>
-  bindUiApis(`
+  `
 system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
   ui WebApp ${word} ${clause} { }
-}`);
+}`;
 
 const repoOnly = (body: string) =>
-  bindUiApis(`
+  `
 system S {
   subdomain Sub { context C has handlers {
 ${body}
   } }
-}`);
+}`;
 
 /** One context `C` holding `body`, bound by a `resource` of `kind` carrying `layout`
  *  (the binding's `shape: { … }` / `inheritanceUsing: { … }` clause). */
 const layoutSystem = (body: string, layout?: string, kind = "state") =>
-  bindUiApis(`
+  `
 system S {
   subdomain Sub { context C has handlers {
     ${body}
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: ${kind}, use: pg${layout ? `, ${layout}` : ""} }
-}`);
+}`;
 
 const ES_ACCOUNT = `event Opened is tenantOwned { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
@@ -158,7 +158,7 @@ system S {
 /** A deployable-bearing system — needed by the checks that read the deployment
  *  side (auth wiring, persistence mode) rather than the declaration alone. */
 const deployed = (agg: string) =>
-  bindUiApis(`
+  `
 system P {
   subdomain D {
     context Orders has handlers {
@@ -168,14 +168,14 @@ ${agg}
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
-}`);
+}`;
 
 /** A frontend SPA deployable that declares no `ui:` — the four
  *  `loom.<platform>-deployable-missing-ui` codes differ only in the platform
  *  they name, and stay four codes because the fix-hint registry dispatches on
  *  them per platform (`src/language/fix-hints.ts` → `missingUiFix`). */
 const spaMissingUi = (platform: string) =>
-  bindUiApis(`
+  `
 system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { name: string }
@@ -184,38 +184,38 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
   deployable web { platform: ${platform}${designClauseFor(platform)} targets: api port: 3001 }
-}`);
+}`;
 
 /** A system whose SYSTEM-SCOPE members are the defect — the five
  *  name-uniqueness rules and the api → subdomain resolution rule that
  *  `ddd-validator.ts` owns (M-T9.56). */
 const systemScope = (members: string): string =>
-  bindUiApis(`
+  `
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
 ${members}
-}`);
+}`;
 
 /** One aggregate whose MEMBERS are the defect, for the `structural.ts` shape
  *  rules (M-T9.56).  `modifiers`
  *  goes on the aggregate itself (`audited`). */
 const aggShape = (modifiers: string, members: string): string =>
-  bindUiApis(`
+  `
 system S {
   subdomain D { context C has handlers {
     aggregate Thing ${modifiers} {
 ${members}
     }
   } }
-}`);
+}`;
 
 /** One context plus a relational AND a key-value storage, so the
  *  `datasource.ts` drain (M-T9.56) can state a `resource` whose kind, knob or
  *  storage is the mismatch under test. */
 const resourced = (resources: string): string =>
-  bindUiApis(`
+  `
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
@@ -223,23 +223,23 @@ system S {
   storage pg { type: postgres }
   storage kv { type: redis }
   ${resources}
-}`);
+}`;
 
 /** Top-level `requirement` declarations (they are Model members, not system
  *  members) over a minimal system, for the `traceability.ts` drain. */
 const requirements = (decls: string): string =>
-  bindUiApis(`
+  `
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
 }
-${decls}`);
+${decls}`;
 
 /** One in-process `test … for <Aggregate>` block holding a single `expect`,
  *  for the matcher-vocabulary half of the `match.ts` drain (M-T9.56). */
 const matcherTest = (expectStmt: string): string =>
-  bindUiApis(`
+  `
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string  total: int }
@@ -247,13 +247,13 @@ system S {
       ${expectStmt}
     }
   } }
-}`);
+}`;
 
 /** One aggregate with a field of every kind the `types.ts` drain (M-T9.56)
  *  type-checks against — a string, an int, a bool and a value object — so each
  *  fixture is the single member whose TYPE is wrong. */
 const orderTypes = (member: string): string =>
-  bindUiApis(`
+  `
 system P {
   subdomain D { context Orders has handlers {
     valueObject Tag { label: string }
@@ -265,13 +265,13 @@ system P {
       ${member}
     }
   } }
-}`);
+}`;
 
 /** A system whose only content is a `theme { … }` block carrying one bad
  *  property — the shape every `theme` rule in the `ui.ts` drain (M-T9.56)
  *  needs, and nothing else. */
 const themed = (props: string): string =>
-  bindUiApis(`
+  `
 system S {
   theme {
     ${props}
@@ -279,7 +279,7 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
-}`);
+}`;
 
 /** A `ui { … }` whose members ARE the defect, over a minimal module + api so
  *  an `api <P>: SubApi` parameter resolves. */
@@ -301,7 +301,7 @@ system S {
  *  an event to `emit` — so each fixture is one line: the member whose body IS
  *  the defect. */
 const orderOps = (members: string): string =>
-  bindUiApis(`
+  `
 system P {
   subdomain D { context Orders has handlers {
     valueObject Tag { label: string }
@@ -315,7 +315,7 @@ system P {
       ${members}
     }
   } }
-}`);
+}`;
 
 /**
  * The shared base for the `deployable.ts` drain (M-T9.56): one clean backend
@@ -341,7 +341,7 @@ function topology(
     duplicateResource?: boolean;
   } = {},
 ): string {
-  return bindUiApis(`
+  return `
 system P {
   subdomain D {
     context Orders has handlers {
@@ -372,7 +372,7 @@ system P {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
 ${extra}
-}`);
+}`;
 }
 
 /**
@@ -456,7 +456,7 @@ function throwKindProbe(opts: {
   e2eTest?: string;
   precondMessage?: string;
 }): string {
-  return bindUiApis(`
+  return `
 system Probe {
   subdomain Ops {
     context Work has handlers {
@@ -519,13 +519,13 @@ ${opts.e2eTest}
     serves: WorkApi
     port: 4000
   }
-}`);
+}`;
 }
 
 /** A bank context whose `workflow` members are the defect under test — the
  *  `create(…): T { … return x }` pairing rules (`loom.workflow-return-*`). */
 const workflowResult = (members: string, header = "") =>
-  bindUiApis(`
+  `
 system S {
   subdomain D { context Bank has handlers {
     aggregate Account has crud { number: string  balance: int }
@@ -534,7 +534,7 @@ system S {
       ${members}
     }
   } }
-}`);
+}`;
 
 /** What a fixture needs from the HOST beyond its source — the toolkit parses in
  *  memory and reads no disk, so a check that inspects a file the model names
@@ -554,7 +554,7 @@ const principalSys = (opts: {
   e2e?: string;
   extra?: string;
 }): string =>
-  bindUiApis(`
+  `
 system P {
 ${opts.user ?? "  user { id: guid  role: string  level: int  nick: string? }"}
 ${opts.extra ?? ""}
@@ -567,12 +567,12 @@ ${opts.ctxTest ?? ""}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 ${opts.e2e ?? ""}
-}`);
+}`;
 
 /** Two contexts: `Ordering`'s workflow `Place` sends `body` from its create;
  *  `Billing` is hosted by the same deployable, or by its own when `remote`. */
 const sendModel = (body: string, remote = false, header = ""): string =>
-  bindUiApis(`
+  `
 system S {
   subdomain M {
     context Ordering has handlers {
@@ -604,7 +604,7 @@ system S {
   resource bs { for: Billing, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000, serves: none }
   ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
-}`);
+}`;
 
 /** A tenant system whose deployable and tests are the knobs of the `tenant:` /
  *  `in { tenant }` firing arms.  The registry's seed row names the tenant `acme`. */
@@ -616,7 +616,7 @@ const tenantSourceSys = (opts: {
   e2e?: string;
   web?: string;
 }): string =>
-  bindUiApis(`
+  `
 system T {
   user { id: string  tenantId: string }
   subdomain D { ${opts.tenancy === false ? "" : "tenancy using Org "}context C has handlers {
@@ -633,7 +633,7 @@ ${opts.extra ?? ""}
   ${opts.deployable ?? 'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }'}
 ${opts.web ?? ""}
 ${opts.e2e ?? ""}
-}`);
+}`;
 
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
@@ -2898,10 +2898,10 @@ system P {
         for t in ts { t.close() }
       }
     }`),
-  "loom.macro-arg-duplicate": uiWith("scaffoldAggregate(of: Thing, of: Thing)"),
-  "loom.macro-arg-kind-mismatch": uiWith(`scaffoldAggregate(of: "Thing")`),
+  "loom.macro-arg-duplicate": uiWith("pages(of: [], of: [])"),
+  "loom.macro-arg-kind-mismatch": uiWith(`pages(of: "Thing")`),
 
-  "loom.macro-arg-missing": uiWith("scaffoldAggregate()"),
+  "loom.macro-arg-missing": uiWith("pages()"),
   "loom.macro-positional-arg":
     "system S { subdomain M { context C has handlers {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
   // `crud` is a macro: `is` names capabilities, so the wrong word is refused.
@@ -5858,13 +5858,13 @@ system S {
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
-  ui U has pages(of: [OneApi]), home { }
+  ui U { page New { route: "/new" body: Stack { CreateForm { of: Beta } } } }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }
   deployable apiOne { platform: node, contexts: [A], dataSources: [aState], port: 3000, serves: OneApi }
   deployable apiTwo { platform: node, contexts: [B], dataSources: [bState], port: 3001, serves: TwoApi }
-  deployable web { platform: web design: shadcn, targets: apiOne, ui: U { OneApi: apiOne }, port: 3002 }
+  deployable web { platform: web design: shadcn, targets: apiOne, ui: U, port: 3002 }
 }
 `,
   // The `<Api>.<Aggregate>.<op>` body chain — an aggregate the api's
@@ -7281,7 +7281,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   "loom.migration-destructive": "test/ir/migrations-capability-columns.test.ts",
   // B-20: the AST validator rejects any `sql <placement>` other than `before`.
   "loom.migration-sql-placement": "test/language/validation/migration-data-steps.test.ts",
-  "loom.page-primitive-target-gap": "test/generator/elixir/heex-standalone-op-form-marker.test.ts",
+  "loom.page-primitive-target-gap": "test/platform/flutter-pack-groundwork.test.ts",
 };
 
 const catalogueCodes = (): string[] => [

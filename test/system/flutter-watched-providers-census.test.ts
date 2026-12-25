@@ -25,31 +25,6 @@ const TRACKED: ReadonlyArray<{ path: string; floor: number }> = [
   { path: "test/e2e/fixtures/flutter-build/shorthand-projection.ddd", floor: 1 },
 ];
 
-/** A scaffolded ui over an observable workflow: the scaffold synthesises the
- *  `<Wf>InstancesList` / `<Wf>InstanceDetail` pages, which read
- *  `Book.instances.all` / `Book.instances.byId(id)`. */
-const WORKFLOW_INSTANCES = `
-system W {
-  subdomain Ops {
-    context Shipping has handlers {
-      aggregate Quote is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref  operation accept() { emit QuoteAccepted { quote: id } } }
-      aggregate Shipment is optimisticallyConcurrent, has crud { quote: Quote id }
-      event QuoteAccepted { quote: Quote id }
-      workflow Book {
-        quoteId: Quote id
-        create(e: QuoteAccepted) by e.quote { send CreateShipment { quote: e.quote } }
-      }
-    }
-  }
-  api OpsApi has routes(of: Ops)
-  ui Web has pages(of: [OpsApi]), home { }
-  storage db { type: postgres }
-  resource st { for: Shipping, kind: state, use: db }
-  deployable api { platform: node  contexts: [Shipping]  dataSources: [st]  serves: OpsApi  port: 3000 }
-  deployable web { platform: flutter  targets: api  ui: Web { OpsApi: api }  port: 3001 }
-}
-`;
-
 /** Each generated Flutter project root (the dir holding `pubspec.yaml`). */
 function flutterRoots(files: ReadonlyMap<string, string>): string[] {
   return [...files.keys()]
@@ -125,17 +100,4 @@ describe("generated Flutter apps define every provider and read model they use",
       expect(gaps).toEqual([]);
     }, 120_000);
   }
-
-  it("scaffolded workflow-instance pages watch providers providers.dart defines", async () => {
-    const files = await generateSystemFiles(WORKFLOW_INSTANCES);
-    const { roots, watched, gaps } = await audit(files);
-    expect(roots).toHaveLength(1);
-    expectReach("ref.watch provider bindings", watched, 5);
-    // Non-vacuity: the fixture reaches both instance reads, so a pass here
-    // means the providers were found, not that no page watched them.
-    const pages = [...files].filter(([p]) => p.includes("/lib/pages/book_instance"));
-    expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookAllProvider\)/);
-    expect(pages.map(([, s]) => s).join("\n")).toMatch(/ref\.watch\(bookProvider\(id\)\)/);
-    expect(gaps).toEqual([]);
-  }, 120_000);
 });

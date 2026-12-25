@@ -1,14 +1,7 @@
-// M-T1.3 Phase 4 — the GROUPED (`group by`) projection becomes frontend-
-// readable, with the LIST response shape.
-//
-// Phase 1's client was singleton-only: one object out, `z.object` response,
-// single-record `QueryView` binding.  A grouped projection returns one row
-// PER GROUP — a JSON array — so its client wraps the same wireShape row in
-// `z.array`, and the walker's query-shape derivation answers `single: false`
-// so a `QueryView` binding list-binds exactly like a find-all (the A4
-// decision: no new binding machinery — the existing collection arms read
-// `.length` of a real array).  Sibling of `projection-read.test.ts`, which
-// pins the singleton client byte-for-byte and is deliberately untouched.
+// The GROUPED (`group by`) projection read: one row PER GROUP, served a page at a
+// time.  The client's row schema mirrors the projection's row, the route client
+// reads the page envelope around it, and a `QueryView` or `Chart` binds the rows
+// as a list.  Sibling of `projection-read.test.ts`, which pins the singleton.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
@@ -57,7 +50,7 @@ system Shop {
 }
 `);
 
-const CHART_PAGE = `Chart { kind: "bar", of: SalesApi.SalesByStatus, x: r => r.status, y: r => r.revenue }`;
+const CHART_PAGE = `Chart { kind: "bar", of: SalesApi.listSalesByStatus(), x: r => r.status, y: r => r.revenue }`;
 
 /** The react deployable's files, path-prefixed off the system tree. */
 async function files(page = CHART_PAGE): Promise<Map<string, string>> {
@@ -71,8 +64,7 @@ async function files(page = CHART_PAGE): Promise<Map<string, string>> {
 
 describe("react grouped projection client", () => {
   it("wires the projections module for a grouped-only inventory", async () => {
-    // Grouped is readable now, so react/index emits the module even with no
-    // singleton in sight.
+    // A grouped projection alone is enough for the module.
     expect((await files()).has("src/api/projections.ts")).toBe(true);
   });
 
@@ -83,43 +75,46 @@ describe("react grouped projection client", () => {
     expect(m).toContain("revenue: moneySchema,");
     expect(m).toContain("export const SalesByStatusResponse = z.array(SalesByStatusRow);");
     // The enum KEY renders INLINE (`z.enum([...])`), never as a reference to a
-    // per-aggregate `<Enum>Schema` const this module doesn't import — the
-    // unimported-reference form was a real TS2304 in the generated app.
+    // per-aggregate `<Enum>Schema` const this module doesn't import.
     expect(m).toContain('status: z.enum(["Draft", "Confirmed"])');
     expect(m).not.toContain("OrderStatusSchema");
   });
 
-  it("hook hits the projection route and parses the array", async () => {
-    const m = (await files()).get("src/api/projections.ts")!;
-    expect(m).toContain("export function useSalesByStatus() {");
-    expect(m).toContain('queryKey: ["projections", "sales_by_status"],');
-    expect(m).toContain("await api.get(`/projections/sales_by_status`)");
-    expect(m).toContain("return SalesByStatusResponse.parse(response);");
+  it("hook hits the projection route and parses the page of rows", async () => {
+    const m = (await files()).get("src/api/routes.ts")!;
+    expect(m).toContain('import { SalesByStatusResponse } from "./projections";');
+    expect(m).toMatch(
+      /export function useListSalesByStatus\(page\?: [^,]+, pageSize\?: [^)]+\) \{/,
+    );
+    expect(m).toContain('queryKey: ["route", "listSalesByStatus", page, pageSize],');
+    expect(m).toMatch(/await api\.get\(`\/projections\/sales_by_status\$\{search/);
+    expect(m).toMatch(
+      /return z\.object\(\{ items: SalesByStatusResponse, [^\n]*\}\)\.parse\(response\);/,
+    );
   });
 });
 
 describe("grouped projection bindings in a page", () => {
   it("binds through Chart — hook hoisted, list data, no unresolved receiver", async () => {
     const page = (await files()).get("src/pages/dash.tsx")!;
-    expect(page).toContain('import { useSalesByStatus } from "../api/projections";');
-    expect(page).toContain("const salesByStatus = useSalesByStatus();");
+    expect(page).toContain('import { useListSalesByStatus } from "../api/routes";');
+    // A chart plots every group, so it asks for the largest page.
+    expect(page).toContain("const listSalesByStatus = useListSalesByStatus(null, 500);");
     // The hook's LIST data reaches the chart projected to its two plotted
     // columns, with the series coerced to a number — a `money` series parses
     // into a `Decimal` no chart library can plot (see walker-chart.test.ts).
-    expect(page).toContain("(salesByStatus.data ?? []).map((r) => ({");
+    expect(page).toContain("(listSalesByStatus.data?.items ?? []).map((r) => ({");
     expect(page).toContain("Number(r.revenue)");
     expect(page).not.toContain("unresolved");
     expect(page).not.toContain("undefined.SalesByStatus");
   });
 
-  it("list-binds through QueryView like a find-all (the A4 decision)", async () => {
-    // `queryShape` answers `single: false, paged: false` for a grouped read,
-    // so the COLLECTION arms render: emptiness is `.data.length === 0` of a
-    // real array — not the singleton's `.data &&` object check, whose
-    // one-object parse would have rejected the list wire.
+  it("list-binds through QueryView like an aggregate list read", async () => {
+    // The COLLECTION arms render: emptiness is the page's `items.length === 0`,
+    // not the singleton's `.data &&` object check.
     const page = (
       await files(
-        `QueryView { of: SalesApi.SalesByStatus,
+        `QueryView { of: SalesApi.listSalesByStatus(),
           empty: Text { "No data" },
           data: rows => Table(
             Column("Status", o => o.status),
@@ -127,9 +122,9 @@ describe("grouped projection bindings in a page", () => {
             rows: rows) }`,
       )
     ).get("src/pages/dash.tsx")!;
-    expect(page).toContain("const salesByStatus = useSalesByStatus();");
-    expect(page).toContain("salesByStatus.data && salesByStatus.data.length === 0");
-    expect(page).toContain("salesByStatus.data && salesByStatus.data.length > 0");
+    expect(page).toContain("const listSalesByStatus = useListSalesByStatus();");
+    expect(page).toContain("listSalesByStatus.data && listSalesByStatus.data.items.length === 0");
+    expect(page).toContain("listSalesByStatus.data && listSalesByStatus.data.items.length > 0");
     expect(page).not.toContain("unresolved");
   });
 });

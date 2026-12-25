@@ -337,7 +337,7 @@ const SYSTEM = (design: string, heading: string) =>
     }
     api SalesApi has routes(of: Sales)
     ui Web {
-      page Home { route: "/" body: Stack { ${heading}CreateForm { of: Order } } }
+      page Home { route: "/" state { status: string = "" } body: Stack { ${heading}Text { status } } }
     }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
@@ -383,13 +383,12 @@ describe("pack-declared chrome — catalogs and emission", () => {
     expect(format).toContain('import { t } from "../i18n";');
   });
 
-  // An operation dialog is the one pack fragment rendered OUTSIDE the walk —
-  // the page shell splices it in, and on React/Svelte it did so AFTER the
-  // import block had been serialized.  So the binding and its `t` are asserted
-  // together, per frontend, on a scaffolded detail page (where op dialogs
-  // actually appear) whose aggregate has an array field.
-  const OP_DIALOG_SYSTEM = (framework: string, design: string) =>
-    bindUiApis(`
+  // An operation dialog is the one pack fragment rendered OUTSIDE the walk — the
+  // page shell splices it in, so its pack chrome needs the `t` import placed on
+  // the page's own import block.  The binding and its `t` are asserted together,
+  // on a scaffolded detail page (where op dialogs appear) whose aggregate has an
+  // array field.
+  const OP_DIALOG_SYSTEM = bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
@@ -402,7 +401,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has pages(of: [SalesApi]), home { framework: ${framework}  }
+    ui Web has pages(of: [SalesApi]), home { framework: react }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api {
@@ -412,24 +411,18 @@ describe("pack-declared chrome — catalogs and emission", () => {
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web targets: api ui: Web design: ${design} port: 3100 }
+    deployable web { platform: web targets: api ui: Web design: shadcn port: 3100 }
   }
 
 language Domain { term Order { plural: Orders } }
 `);
 
-  for (const [framework, design, family, suffix, importLine] of [
-    ["react", "mantine", "mantine", "pages/orders/detail.tsx", 'from "../../i18n"'],
-    ["vue", "vuetify", "vuetify", "pages/orders/detail.vue", 'from "../../lib/locale"'],
-    ["svelte", "flowbite", "flowbite", "orders/[id]/+page.svelte", 'from "$lib/locale.svelte"'],
-  ] as const) {
-    it(`${framework}: an op dialog's pack chrome binds AND the page imports its \`t\``, async () => {
-      const files = await generateSystemFiles(OP_DIALOG_SYSTEM(framework, design));
-      const page = fileEndingWith(files, suffix);
-      expect(page).toContain(`t("pack.${family}.removeItem.`);
-      expect(page).toContain(importLine);
-    });
-  }
+  it("react: an op dialog's pack chrome binds AND the page imports its `t`", async () => {
+    const files = await generateSystemFiles(OP_DIALOG_SYSTEM);
+    const page = fileEndingWith(files, "pages/orders/detail.tsx");
+    expect(page).toContain('t("pack.shadcn.removeItem.');
+    expect(page).toContain('import { t } from "../../i18n"');
+  });
 
   it("a string-less UI stays byte-identical — pack chrome never flips i18n on", async () => {
     // No authored text anywhere: the `Heading` is gone, so `collectUiMessages`

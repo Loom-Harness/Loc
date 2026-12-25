@@ -132,12 +132,9 @@ describe("react sidebar-link gate", () => {
 });
 
 // ---------------------------------------------------------------------------
-// M-T3.15-C3 — the DEFAULT sidebar's scaffolded entries must gate too.  The default entries were assumed to be scaffold pages with no
-// `requires`; `scaffold/_pages.ts` now CLONES the aggregate's
-// read gate (`policy { read T requires … }`) onto the scaffolded List page — the gate that
-// guards the very read that page makes — so the ungated sidebar advertised a
-// route the backend answers with 403.  Angular's default branch was already
-// the reference implementation.
+// The menu `pages(of:)` writes gates too: a list page carries the aggregate's read
+// gate (`policy { read T requires … }`), so an ungated entry would link a route
+// the backend answers with 403.
 // ---------------------------------------------------------------------------
 
 const DEFAULT_NAV_SYS = (authUi: boolean, gated: boolean) => `
@@ -166,9 +163,11 @@ describe("React default sidebar honours the list page's requires gate", () => {
   it("wraps the default aggregate nav entry in the gate when auth: ui", async () => {
     const files = await generateSystemFiles(DEFAULT_NAV_SYS(true, true));
     const shell = find(files, "web/src/App.tsx");
-    expect(shell).toContain('currentUser.role === "agent"');
-    expect(shell).toContain('data-testid="nav-tickets"');
-    expect(shell).toContain('{(currentUser.role === "agent") ? <NavLink');
+    expect(shell).toMatch(
+      /\{currentUser\.role === "agent" \? \(\s*<NavLink to="\/tickets" data-testid="nav-tickets">/,
+    );
+    // The heading over that one link hides with it.
+    expect(shell).toMatch(/\{\(currentUser\.role === "agent"\) \? \(\s*<NavSection /);
   });
 
   it("an ungated aggregate leaves the entry (and the session binding) alone", async () => {

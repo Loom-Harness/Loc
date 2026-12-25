@@ -31,7 +31,7 @@ system Par {
   deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006 }
 }`;
 
-// A plain display + form ui with no deferred constructs → fully renders.
+// A plain display + state ui with no deferred constructs → fully renders.
 const CLEAN = `
 system Par {
   api A has routes(of: D)
@@ -49,7 +49,6 @@ system Par {
       action inc() { n := n + 1 }
       body: Stack { Heading { "H", level: 1 }, Banner(label: "hi"), Text { \`n: {n}\` }, Button { "+", onClick: inc } }
     }
-    page NewItem { route: "/new" body: Stack { Heading { "New", level: 1 }, CreateForm { of: Item } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App port: 3006 }

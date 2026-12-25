@@ -107,7 +107,7 @@ describe("Card keeps every body child", () => {
   it("a single-child Card is unchanged — one child, no separator", async () => {
     const src = await panelSource("react", `Card { "T", Slot { } }`);
     expect(src).toContain("{children}");
-    expect(src).toMatch(/<Card[^>]*>\n\s+<Title order=\{3\}>/);
+    expect(src).toContain("<CardContent>{children}</CardContent>");
   });
 
   it("a titleless Card renders all of its children", async () => {

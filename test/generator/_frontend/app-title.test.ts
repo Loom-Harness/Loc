@@ -27,14 +27,15 @@ const DOMAIN = `
     }
     api DemoApi has routes(of: S)`;
 
-/** A scaffolded ui: its Home page declares no static `title:`, so the shell
- *  falls back — which is the case under test. */
+/** A ui whose landing page declares no static `title:`, so the shell falls
+ *  back — which is the case under test. */
 const spa = (framework: string): string => {
   const selfHosted = framework === "feliz" || framework === "flutter";
   return bindUiApis(`
   system Fable {${DOMAIN}
-    ui Web has pages(of: [DemoApi]), home {
+    ui Web {
       ${selfHosted ? "" : `framework: ${framework}`}
+      page Home { route: "/" body: Stack { Heading { "Hi" } } }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }

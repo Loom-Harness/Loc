@@ -1,41 +1,26 @@
 // ---------------------------------------------------------------------------
-// `QueryView { of: <handle>.<Agg>.all, single: true, data: row => … }` types its
+// `QueryView { of: <Api>.get<Agg>ById(id: id), data: row => … }` types its
 // data-lambda binding.
 //
-// `singleAggregateOfQuery` resolved the aggregate from the `of:` expression by
-// taking ONE hop off the receiver chain.  That is right for
-// `<handle>.<Agg>.byId(id)` — a method call whose receiver ends at the
-// aggregate — and wrong for `<handle>.<Agg>.all`, which is a plain member chain
-// whose last hop is the VERB.  So `recv.member` was `"all"`, the
-// `aggregatesByName` lookup missed, `childParamTypes` fell back to the parent
+// Without the binding's aggregate, `childParamTypes` falls back to the parent
 // map, and every `OperationForm { row.<op> }` / `Action { row.<op> }` inside the
-// lambda degraded to
+// lambda degrades to
 //     Form(row.<op>): 'row' is not an in-scope aggregate instance
-// on react / vue / svelte / feliz / flutter, and to NOTHING at all on Angular
-// (its forked `renderOperationForm` returns a null resolution).  Nothing raised
-// a `loom.*`; the operation simply vanished from the page.
+// with no `loom.*` raised: the operation simply vanishes from the page.  React
+// on the shadcn pack is the frontend that renders the read.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const HOST: Record<string, string> = {
-  react: "web",
-  vue: "web",
-  svelte: "web",
-  angular: "web",
-  feliz: "feliz",
-  flutter: "flutter",
-};
-
-const sys = (framework: string, query: string) =>
+/** One by-id read of `agg`, whose loaded record hosts a form for its operation. */
+const sys = (agg: string) =>
   bindUiApis(`
 system QvSingle {
   subdomain S {
     context Ops has handlers {
-      aggregate Item {
+      aggregate ${agg} {
         name: string
         active: bool
         operation activate(reason: string) { active := true }
@@ -43,12 +28,12 @@ system QvSingle {
     }
   }
   ui App {
-    framework: ${framework}
+    framework: react
     page Kitchen {
       route: "/kitchen/:id"
       body: Stack {
         QueryView {
-          of: ${query},
+          of: OpsApi.get${agg}ById(id: id),
           single: true,
           loading: Skeleton { count: 1 },
           error: Alert { "err" },
@@ -62,104 +47,33 @@ system QvSingle {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
+  deployable app { platform: web design: shadcn targets: api ui: App port: 3007 }
 }`);
 
-/** The PAGE the frontend renders — not the whole project.  Scoped deliberately:
- *  the generated api module declares `useActivateItem` whatever the page does
- *  with it, so a project-wide scan would have made the "the op survived"
- *  assertion vacuous (it did — Angular passed the mutation on the api module
- *  alone). */
-const PAGE_FILE =
-  /(pages?\/kitchen(_page|\.component)?\.(tsx|vue|ts|dart)|routes\/.*kitchen.*\+page\.svelte|src\/App\.fs)$/;
-
-async function rendered(framework: string, query: string): Promise<string> {
-  const files = await generateSystemFiles(sys(framework, query));
-  let out = "";
-  for (const [p, c] of files) if (PAGE_FILE.test(p)) out += `\n${c}`;
-  expect(out, `no Kitchen page emitted for ${framework}`).not.toBe("");
-  return out;
+/** The PAGE — not the whole project: the generated api module declares
+ *  `useActivateItem` whatever the page does with it. */
+async function rendered(agg: string): Promise<string> {
+  const files = await generateSystemFiles(sys(agg));
+  const page = [...files].find(([p]) => p.endsWith("src/pages/kitchen.tsx"))?.[1] ?? "";
+  expect(page, "no Kitchen page emitted").not.toBe("");
+  return page;
 }
 
-// The degradation wording `emitFormOfOperation` (and the Angular/Feliz/Flutter
-// forks) fall back to.  Its ABSENCE is the fix; `FALLBACK_MARKERS` in the
-// showcase matrix cannot see this wording, which is why five frontends stayed
-// green on the same cell.
+// The degradation wording `emitFormOfOperation` falls back to.
 const NOT_IN_SCOPE = /is not an in-scope aggregate instance/;
 
-// Flutter used to be DELIBERATELY absent here: `flutterTarget.renderOperationForm`
-// declined the instance-qualified shape BEFORE any aggregate resolution
-// happened, so the `.all` fix was not observable in its output at all.  It now
-// RESOLVES that shape (`flutter-modal-instance-operationform`) and emits the
-// generated `<Op><Agg>Form` widget, so the binding fix is observable and the row
-// belongs in the matrix.
-describe.each([
-  "react",
-  "vue",
-  "svelte",
-  "angular",
-  "feliz",
-  "flutter",
-])("%s — single QueryView over `.all`", (framework) => {
-  it("types the data-lambda binding, so the operation form survives", async () => {
-    const src = await rendered(framework, "OpsApi.Item.all");
-    expect(src, `${framework}: the op form degraded to a comment`).not.toMatch(NOT_IN_SCOPE);
-    // …and the operation actually reached the emitted app.  Every target
-    // spells the mutation hook `useActivateItem` / `activateItem`; assert the
-    // op name is present rather than a per-framework call shape.
-    expect(src, `${framework}: no trace of the 'activate' operation`).toMatch(/[Aa]ctivateItem/);
+describe("react — a single QueryView types its data-lambda binding", () => {
+  it("resolves the by-id read's aggregate, so the operation form survives", async () => {
+    const src = await rendered("Item");
+    expect(src, "the op form degraded to a comment").not.toMatch(NOT_IN_SCOPE);
+    // …and the operation actually reached the page.
+    expect(src).toContain("useActivateItem(");
   });
 
-  it("still resolves the `byId(...)` shape it always did", async () => {
-    const src = await rendered(framework, "OpsApi.Item.byId(id)");
+  it("does not mistake an aggregate named like a list verb for the verb", async () => {
+    // An aggregate named `All` resolves as the aggregate.
+    const src = await rendered("All");
     expect(src).not.toMatch(NOT_IN_SCOPE);
+    expect(src).toContain("useActivateAll(");
   });
-});
-
-it("flutter: the instance-qualified op form renders the generated widget", async () => {
-  // Flutter's `renderOperationForm` now resolves the instance shape through
-  // `ctx.paramTypes` and emits the `<Op><Agg>Form` widget `forms-emit.ts`
-  // builds — the same widget the by-name shape gets, addressed by the route id.
-  const src = await rendered("flutter", "OpsApi.Item.all");
-  expect(src).toContain("ActivateItemForm(id: id)");
-  // Never the fall-through: a `null` return would reach the shared walker's
-  // `primitive-modal`, which the procedural Flutter pack answers with a Dart
-  // LINE comment — illegal in this slot (the `:` arm of a conditional).
-  expect(src, "flutter: a line comment here would not compile").not.toMatch(
-    /flutter pack: no renderer for "primitive-modal"/,
-  );
-  expect(src).not.toMatch(NOT_IN_SCOPE);
-});
-
-it("does not step past a verb that is itself a declared aggregate", async () => {
-  // `aggregatesByName` wins over the verb set, so an aggregate named `All`
-  // still resolves as the aggregate rather than being skipped as a verb.
-  const files = await generateSystemFiles(`
-system VerbName {
-  subdomain S {
-    context Ops has handlers {
-      aggregate All is optimisticallyConcurrent {
-        name: string
-        operation touch() { name := name }
-      }
-    }
-  }
-  ui App {
-    framework: react
-    page Kitchen {
-      route: "/kitchen/:id"
-      body: Stack {
-        QueryView { of: OpsApi.All.byId(id), single: true, data: row => OperationForm { row.touch } }
-      }
-    }
-  }
-  api OpsApi has routes(of: S)
-  storage primary { type: postgres }
-  resource st { for: Ops, kind: state, use: primary }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web design: mantine targets: api ui: App { OpsApi: api } port: 3007 }
-}`);
-  const page = [...files].find(([p]) => /kitchen\.tsx$/.test(p))?.[1] ?? "";
-  expect(page).not.toBe("");
-  expect(page).not.toMatch(NOT_IN_SCOPE);
 });

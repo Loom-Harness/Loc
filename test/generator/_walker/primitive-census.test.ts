@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
-// The driven-primitive census (M-T9.29's open half): every walker primitive ×
-// every frontend × every design pack.
+// The driven-primitive census: every walker primitive × every frontend × every
+// design pack.
 //
-// Coverage here was counted per FEATURE while the holes live per CELL (audit
-// §4.4): a primitive's own `walker-*.test.ts` drives it on the target its author
+// Coverage counted per FEATURE misses the holes, which live per CELL: a
+// primitive's own `walker-*.test.ts` drives it on the target its author
 // cared about, the slot-coverage gate drives the slots, the render-degradation
 // gate drives one EXPRESSION fixture per framework — and nothing asked which
 // (primitive, frontend, pack) cells no test reaches at all.  So the census does
@@ -12,7 +12,7 @@
 // `src/util/walker-primitive-names.ts`), and each page must:
 //
 //   * be emitted, with a non-trivial body;
-//   * carry no give-up sentinel — `loom:unrendered` (M-T9.55's single marker)
+//   * carry no give-up sentinel — `loom:unrendered`
 //     or one of the older walker/pack placeholders; and
 //   * carry the probe's own witness text, when the probe authors one (a pack
 //     that renders the primitive's shell and drops its content is caught).
@@ -33,37 +33,36 @@ import {
   WALKER_LAYOUT_PRIMITIVES,
   WALKER_SUB_PRIMITIVES,
 } from "../../../src/util/walker-primitive-names.js";
-import { forReferencePair } from "../../_helpers/api-reads.js";
-import {
-  generateSystemFiles as generateRaw,
-  generateSystemFilesUnchecked,
-} from "../../_helpers/index.js";
-
-const generateSystemFiles = (src: string, ...rest: unknown[]) =>
-  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
-    forReferencePair(src),
-    ...rest,
-  );
-
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- probes ------------------------------------------------------------------
 
 interface Probe {
-  readonly body: string;
+  /** The page body.  A probe over records takes the rows by name: the reference
+   *  pair reads them from the api, a frozen frontend holds them in page state. */
+  readonly body?: string | ((rows: string) => string);
+  /** The body is a `Table` with these columns, over the same rows; the reference
+   *  pair pages it through the api. */
+  readonly columns?: string;
   /** Page-state declarations the body binds. */
   readonly state?: string;
   /** A route carrying `:id` makes the page a detail page over `Customer`. */
   readonly route?: string;
   /** Members spliced into the ui block (`Frame` is a `frame:` value, never a body). */
   readonly uiMembers?: string;
+  /** What a frozen cell renders instead of `body` / `columns`. */
+  readonly frozen?: Pick<Probe, "body" | "uiMembers">;
   /** Text the rendered page must carry (the probe's authored content). */
   readonly witness?: string;
 }
 
-const ROWS = "QueryView { of: ShopApi.Customer.all, data: rows =>";
-const PAGE = "QueryView { of: ShopApi.Customer.all, paged: true, data: rows =>";
+/** Markup over one record `o` of the rows. */
+const perRow =
+  (markup: string) =>
+  (rows: string): string =>
+    `Stack { For { each: ${rows}, o => ${markup} } }`;
 
 const PROBES: Readonly<Record<string, Probe>> = {
   Stack: { body: `Stack { Text { "stackChild" } }`, witness: "stackChild" },
@@ -162,37 +161,36 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Badge: { body: `Badge { "badgeText" }`, witness: "badgeText" },
   Divider: { body: `Divider { label: "dividerLbl" }`, witness: "dividerLbl" },
   Table: {
-    body: `${PAGE} Table { rows: rows.items, Column { "NameHeader", o => Text { o.name } } } }`,
+    columns: `Column { "NameHeader", o => Text { o.name } }`,
     witness: "NameHeader",
   },
   Column: {
-    body: `${PAGE} Table { rows: rows.items, Column { "ColA", o => Text { o.name } }, Column { "ColB", o => EnumBadge { o.tier } } } }`,
+    columns: `Column { "ColA", o => Text { o.name } }, Column { "ColB", o => EnumBadge { o.tier } }`,
     witness: "ColB",
   },
   DataGrid: {
-    body: `${ROWS} DataGrid { rows: rows, Column { "GridHeader", o => o.name } } }`,
+    body: (rows) => `DataGrid { rows: ${rows}, Column { "GridHeader", o => o.name } }`,
     witness: "GridHeader",
   },
-  Chart: { body: `Chart { kind: "bar", of: ShopApi.ByName, x: r => r.name, y: r => r.n }` },
-  Money: { body: `${ROWS} For { each: rows, o => Money { o.balance } } }` },
-  DateDisplay: { body: `${ROWS} For { each: rows, o => DateDisplay { o.joined } } }` },
-  EnumBadge: { body: `${ROWS} For { each: rows, o => EnumBadge { o.tier } } }` },
-  IdLink: { body: `${ROWS} For { each: rows, o => IdLink { o.id, of: Customer } } }` },
-  FileLink: { body: `${ROWS} For { each: rows, o => FileLink { o.avatar } } }` },
+  Chart: { body: `Chart { kind: "bar", of: ShopApi.listByName(), x: r => r.name, y: r => r.n }` },
+  Money: { body: perRow(`Money { o.balance }`) },
+  DateDisplay: { body: perRow(`DateDisplay { o.joined }`) },
+  EnumBadge: { body: perRow(`EnumBadge { o.tier }`) },
+  IdLink: { body: perRow(`IdLink { o.id, of: Customer }`) },
+  FileLink: { body: perRow(`FileLink { o.avatar }`) },
   ProvenanceInfo: {
-    body: `${ROWS} For { each: rows, o => ProvenanceInfo { of: o, field: "score" } } }`,
+    body: perRow(`ProvenanceInfo { of: o, field: "score" }`),
   },
   Timeline: {
     route: "/p/timeline/:id",
-    body: `QueryView { of: Customer.history(id), data: entries => Timeline { of: entries } }`,
+    body: `QueryView { of: ShopApi.getCustomerHistory(id: id), data: entries => Timeline { of: entries } }`,
   },
   Skeleton: { body: `Skeleton { count: 3 }` },
   Alert: { body: `Alert { "alertBody", title: "AlertTitle" }`, witness: "alertBody" },
   QueryView: {
-    body: `QueryView { of: ShopApi.Customer.all, loading: Skeleton { count: 2 }, empty: Empty { "noRows" }, data: rows => Text { "loadedRows" } }`,
+    body: `QueryView { of: ShopApi.listCustomer(), loading: Skeleton { count: 2 }, empty: Empty { "noRows" }, data: rows => Text { "loadedRows" } }`,
     witness: "loadedRows",
   },
-  // Refused on every frozen cell (see REFUSED).
   InstanceView: {
     body: `InstanceView { of: ShopApi.getPairingInstance(id: "l1") }`,
     witness: "pairing-instance-note",
@@ -207,23 +205,26 @@ const PROBES: Readonly<Record<string, Probe>> = {
     witness: "SnippetTitle",
   },
   Icon: { body: `Icon { name: "check", label: "IconLbl" }`, witness: "IconLbl" },
-  CreateForm: { body: `CreateForm { of: Customer }` },
+  CreateForm: { body: `CreateForm { ShopApi.createCustomer }` },
   OperationForm: {
     route: "/p/operationform/:id",
-    body: `OperationForm { of: Customer, op: rename }`,
+    body: `OperationForm { ShopApi.renameCustomer }`,
   },
-  WorkflowForm: { body: `WorkflowForm { runs: Signup }` },
-  DestroyForm: { route: "/p/destroyform/:id", body: `DestroyForm { of: Customer }` },
-  // A ROW-scoped Action — the shape an author reaches for first (a button per
-  // table row).  That each row's button mutates ITS row is pinned per target by
-  // `row-scoped-action.test.ts`; the component-hosted form
-  // (`component P(c: Customer) { Action { c.op } }`) is driven by
-  // `react/walker-action.test.ts` and the operation-button gates.
+  WorkflowForm: { body: `WorkflowForm { ShopApi.startSignup }` },
+  DestroyForm: { route: "/p/destroyform/:id", body: `DestroyForm { ShopApi.destroyCustomer }` },
+  // The reference pair renders a ROW-scoped Action — the shape an author reaches
+  // for first (a button per table row); that each row's button mutates ITS row
+  // is pinned by `row-scoped-action.test.ts`.  A frozen frontend reads no rows
+  // from the api, and renders the component-hosted form.
   Action: {
-    body: `${PAGE} Table { rows: rows.items, Column { "Act", o => Action { o.activate } } } }`,
+    columns: `Column { "Act", o => Action { o.activate } }`,
+    frozen: {
+      uiMembers: "component ActOn(c: Customer) { body: Action { c.activate } }",
+      body: perRow("ActOn(c: o)"),
+    },
     witness: "Activate",
   },
-  For: { body: `${ROWS} For { each: rows, o => Text { o.name } } }` },
+  For: { body: perRow(`Text { o.name }`) },
 };
 
 const DOMAIN = `
@@ -267,6 +268,10 @@ const PROBED_ELSEWHERE: Readonly<Record<string, string>> = {
   OrgSwitch: "test/behavioral/org-switch-ui.ddd (needs a tenancy with a membership)",
 };
 
+/** Primitives a cell renders only on a record its page reads from the api, which
+ *  a frozen frontend does not render: `<cell>|<primitive>`. */
+const API_BOUND: ReadonlySet<string> = new Set(["flutter|Action"]);
+
 interface Cell {
   readonly id: string;
   readonly platform: string;
@@ -299,32 +304,40 @@ const FROZEN_CELLS: readonly string[] = CELLS.filter((c) => c.id !== "react/shad
   (c) => c.id,
 );
 
+interface Refusal {
+  readonly cells: readonly string[];
+  readonly code: string;
+  readonly noUncheckedEmit?: true;
+}
+
+/** Refused on every frozen cell.  A frozen emitter takes no new rendering, so
+ *  emitting the probe anyway has nothing to render it with (`noUncheckedEmit`):
+ *  the refusal is the whole contract there. */
+const FROZEN_REFUSAL: Refusal = {
+  cells: FROZEN_CELLS,
+  code: "loom.target-frozen-unsupported",
+  noUncheckedEmit: true,
+};
+
 /** primitive → the cells that REFUSE it, and the code they refuse with. */
-const REFUSED: Readonly<
-  Record<string, { cells: readonly string[]; code: string; noUncheckedEmit?: true }>
-> = {
-  // Post-freeze: only the reference pair renders the frame and its menus.  A
-  // frozen emitter takes no new rendering, so emitting the probe anyway has
-  // nothing to render it with (`noUncheckedEmit`): the refusal is the whole
-  // contract there.
-  Frame: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
-  Subframe: {
-    cells: FROZEN_CELLS,
-    code: "loom.target-frozen-unsupported",
-    noUncheckedEmit: true,
-  },
-  Nav: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
-  NavSection: {
-    cells: FROZEN_CELLS,
-    code: "loom.target-frozen-unsupported",
-    noUncheckedEmit: true,
-  },
-  NavLink: { cells: FROZEN_CELLS, code: "loom.target-frozen-unsupported", noUncheckedEmit: true },
-  InstanceView: {
-    cells: FROZEN_CELLS,
-    code: "loom.target-frozen-unsupported",
-    noUncheckedEmit: true,
-  },
+const REFUSED: Readonly<Record<string, Refusal>> = {
+  // Only the reference pair renders the frame and its menus, and a page's calls
+  // on an api: the reads, the forms and the row and record actions.
+  Frame: FROZEN_REFUSAL,
+  Subframe: FROZEN_REFUSAL,
+  Nav: FROZEN_REFUSAL,
+  NavSection: FROZEN_REFUSAL,
+  NavLink: FROZEN_REFUSAL,
+  InstanceView: FROZEN_REFUSAL,
+  QueryView: FROZEN_REFUSAL,
+  Chart: FROZEN_REFUSAL,
+  Timeline: FROZEN_REFUSAL,
+  CreateForm: FROZEN_REFUSAL,
+  OperationForm: FROZEN_REFUSAL,
+  WorkflowForm: FROZEN_REFUSAL,
+  DestroyForm: FROZEN_REFUSAL,
+  // A component there has no route of its own to take the record's id from.
+  Action: { cells: ["feliz"], code: "loom.user-component-deferred-target" },
   // Each frontend's packs land the menu button in their own change.
   Dropdown: {
     cells: [
@@ -371,15 +384,40 @@ const SENTINELS: readonly RegExp[] = [
 const refusedOn = (cell: Cell, primitive: string): boolean =>
   REFUSED[primitive]?.cells.includes(cell.id) ?? false;
 
+const isFrozen = (cell: Cell): boolean => FROZEN_CELLS.includes(cell.id);
+
+/** The probe's page state, body and ui members on `cell`. */
+function placed(cell: Cell, probe: Probe): { state?: string; body: string; uiMembers?: string } {
+  const p = isFrozen(cell) && probe.frozen ? probe.frozen : probe;
+  const { uiMembers } = p;
+  if (typeof p.body === "string") return { state: probe.state, body: p.body, uiMembers };
+  const columns = probe.columns ?? "";
+  if (isFrozen(cell)) {
+    const body = p.body?.("rows") ?? `Table { rows: rows, ${columns} }`;
+    return { state: "rows: Customer[] = []", body, uiMembers };
+  }
+  if (p.body) {
+    const body = `QueryView { of: ShopApi.listCustomer(), data: rows => ${p.body("rows")} }`;
+    return { body, uiMembers };
+  }
+  return {
+    state: "pageNum: int = 1",
+    body: `QueryView { of: ShopApi.listCustomer(page: pageNum, pageSize: 20), paged: true, data: rows =>
+        Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages, ${columns} } }`,
+    uiMembers,
+  };
+}
+
 function systemFor(cell: Cell, probes: readonly string[]): string {
   const pages = probes
     .map((name) => {
       const p = PROBES[name]!;
+      const { state, body } = placed(cell, p);
       const route = p.route ?? `/p/${name.toLowerCase()}`;
       return `    page P${name}${route.includes(":id") ? "(id: Customer id)" : ""} {
       route: "${route}"
-      ${p.state ? `state { ${p.state} }` : ""}
-      body: ${p.body}
+      ${state ? `state { ${state} }` : ""}
+      body: ${body}
     }`;
     })
     .join("\n");
@@ -387,20 +425,20 @@ function systemFor(cell: Cell, probes: readonly string[]): string {
     cell.platform === "elixir"
       ? `deployable phoenixApp {
       platform: elixir, contexts: [C], dataSources: [st, fs], serves: ShopApi,
-      design: "${cell.pack}", ui: Web { ShopApi: phoenixApp }, port: 4000
+      design: "${cell.pack}", ui: Web, port: 4000
     }`
       : `deployable api { platform: node contexts: [C] dataSources: [st, fs] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${cell.platform}
       ${cell.pack ? `design: "${cell.pack}"` : designClauseFor(cell.platform)}
       targets: api
-      ui: Web { ShopApi: api }
+      ui: Web
       port: 3005
     }`;
   return bindUiApis(`system Census {${DOMAIN}
   ui Web {
     ${cell.framework ? `framework: ${cell.framework}` : ""}
-    ${probes.map((n) => PROBES[n]!.uiMembers ?? "").join("\n    ")}
+    ${probes.map((n) => placed(cell, PROBES[n]!).uiMembers ?? "").join("\n    ")}
     component Framed() { body: Card { "Frame", Slot {} } }
 ${pages}
   }
@@ -450,8 +488,8 @@ function pageSource(files: ReadonlyMap<string, string>, cell: Cell, primitive: s
   return "";
 }
 
-/** Primitives whose markup some targets hoist into a separate child file. */
-const HOISTED: ReadonlySet<string> = new Set(["DataGrid", "Frame", "Subframe"]);
+/** Primitives whose markup lands in a separate file on some target. */
+const HOISTED: ReadonlySet<string> = new Set(["DataGrid", "Frame", "Subframe", "Action"]);
 
 /** The cell's whole app tree minus catalogs and generated tests — where a
  *  hoisted child's content is looked for.  (Feliz's `App.fs` is kept: its
@@ -504,7 +542,7 @@ function censusCell(files: ReadonlyMap<string, string>, cell: Cell, probes: read
 
 // --- the gate ----------------------------------------------------------------
 
-describe("driven-primitive census — every primitive × frontend × pack (M-T9.29)", () => {
+describe("driven-primitive census — every primitive × frontend × pack", () => {
   it("the probe table covers every walker primitive exactly", () => {
     const declared = [...WALKER_LAYOUT_PRIMITIVES, ...WALKER_SUB_PRIMITIVES].sort();
     expect([...Object.keys(PROBES), ...Object.keys(PROBED_ELSEWHERE)].sort()).toEqual(declared);
@@ -525,7 +563,9 @@ describe("driven-primitive census — every primitive × frontend × pack (M-T9.
 
   for (const cell of CELLS) {
     it(`${cell.id}: every primitive renders (or is refused / registered)`, async () => {
-      const probes = Object.keys(PROBES).filter((p) => !refusedOn(cell, p));
+      const probes = Object.keys(PROBES).filter(
+        (p) => !refusedOn(cell, p) && !API_BOUND.has(`${cell.id}|${p}`),
+      );
       const files = await generateSystemFiles(systemFor(cell, probes));
       const problems = censusCell(files, cell, probes);
       const unregistered = problems.filter((v) => !GAPS[`${cell.id}|${v.primitive}`]);
