@@ -35,6 +35,7 @@ export {
   checkDeployableServes,
   checkDeployableUiCompose,
 } from "./deployable.js";
+export { checkDuplicateSiblings } from "./duplicate-siblings.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";

@@ -65,6 +65,7 @@ import {
   checkDeployable,
   checkDropdownShape,
   checkDuplicateNames,
+  checkDuplicateSiblings,
   checkDurationConstructors,
   checkEventStreamNames,
   checkEventStreamUnionPositions,
@@ -409,6 +410,7 @@ export class DddValidator {
     // create / destroy param names; enum values.  Without it a duplicate
     // silently replaces / retypes the first.
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
+    guard("duplicate-siblings", model, () => checkDuplicateSiblings(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
     guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
     guard("repository-names", model, () => checkRepositoryNames(model, accept));

@@ -55,6 +55,7 @@ loom.reserved-type-name <= The names of built-ins planned after `version 1` are 
 loom.parse-error <= An authored declaration with a listed name is an error in every context, and a built-in added later that clashes with a model is a compile error that names the clash.
 loom.block-comma-mixed <= In a block (`{ }` that declares fields, settings, rules, enum values or arms) the comma between members is optional everywhere, and a warning is raised when one block mixes commas and none.
 no syntax in ctx: queryHandler Q(a: int b: int): int { return 1 } <= In a value (`( )`, `[ ]`, argument lists, object and record literals, `emit` and `send` bodies, UI primitive bodies) the comma is required and a trailing comma is allowed, parameters and call and macro arguments included.
+loom.duplicate-declaration loom.duplicate-argument loom.call-arg-duplicate <= Two declarations of one kind and name in one scope are refused, and so is one name given two values in a record, a call or a page element.
 loom.removed-event-sourced <= `eventSourced` is removed.
 loom.valueobject-no-required-field <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
 loom.operator-operand-mismatch <= `date + duration` is refused.
