@@ -370,9 +370,9 @@ export function emitLiveViewPages(args: {
   }
 
   // Whether any page renders a `Chart { … }` — drives the one-per-deployable
-  // `LoomChart` function-component emission below.
+  // `Chart` function-component emission below.
   let anyChart = false;
-  // Same, for the one-per-deployable `LoomTable` helper module: set by any
+  // Same, for the one-per-deployable `DataTable` helper module: set by any
   // CLIENT-side `Table` control (filter / sort / page window over rows the
   // server did not page).
   let anyTableHelpers = false;
@@ -558,7 +558,7 @@ export function emitLiveViewPages(args: {
   // invoke fully qualified (M-T1.3).  One per deployable, and only when
   // a chart is actually rendered — a chartless app is byte-identical.
   if (anyChart) {
-    out.set(webFile(appName, "components/loom_chart.ex"), renderLoomChartComponent(webModule));
+    out.set(webFile(appName, "components/chart.ex"), renderChartComponent(webModule));
   }
 
   // The client-side `Table` transforms (filter / sort / page window), shared by
@@ -566,7 +566,7 @@ export function emitLiveViewPages(args: {
   // when a non-server-paged Table actually asks for one — a project whose
   // tables are all server-paged (or control-less) is byte-identical.
   if (anyTableHelpers) {
-    out.set(webFile(appName, "components/loom_table.ex"), renderLoomTableModule(webModule));
+    out.set(webFile(appName, "components/data_table.ex"), renderDataTableModule(webModule));
   }
 
   return { files: out, routes };
@@ -1340,7 +1340,7 @@ function withQueryReload(
  *
  *  CLIENT mode (F2-MT640-SORT-DEAD): the same clauses WITHOUT the reload.  The
  *  assign already holds the whole list, and the template re-derives the sorted,
- *  filtered, sliced window from it through `LoomTable` on re-render — the
+ *  filtered, sliced window from it through `DataTable` on re-render — the
  *  refetch would call `list_<agg>s/0` and answer the identical rows, which is
  *  how Phoenix came to ship clickable headers that flip an arrow and change
  *  nothing.
@@ -1363,7 +1363,7 @@ function renderTableControlClauses(
   // CLIENT mode (no `serverPaged:` Table on the page): the clauses write the
   // assigns and stop.  The rows in the assign are already the whole list, and
   // the template re-derives the sorted/sliced window from them through
-  // `LoomTable` on re-render — a refetch here would call `list_<agg>s/0` and
+  // `DataTable` on re-render — a refetch here would call `list_<agg>s/0` and
   // answer the identical rows, which is the dead control surface
   // F2-MT640-SORT-DEAD named.  It ALSO means a client-paged page needs no list
   // binding at all to get working controls, where the server path does.
@@ -1425,13 +1425,13 @@ ${reloadBlock}
     // `offset = (page - 1) * page_size` negative (Ecto rejects that).
     clauses.push(`  @impl true
   def handle_event("${RT.pageEvent}", %{"page" => page}, socket) do
-    page_num =
+    page =
       case Integer.parse(to_string(page)) do
-        {n, _} when n > 0 -> n
+        {number, _} when number > 0 -> number
         _ -> 1
       end
 
-    socket = assign(socket, :${pageAssign}, page_num)
+    socket = assign(socket, :${pageAssign}, page)
 ${reloadBlock}
     {:noreply, socket}
   end\n`);
@@ -1618,8 +1618,8 @@ function renderMount(
     if (!ctxModule) continue;
     const aggSnake = snake(aggName);
     const tupleFn = refLabelAggs.has(aggName)
-      ? `fn r -> {${ctxModule}.${aggSnake}_label(r), r.id} end`
-      : `fn r -> {to_string(r.id), r.id} end`;
+      ? `fn ${aggSnake} -> {${ctxModule}.${aggSnake}_label(${aggSnake}), ${aggSnake}.id} end`
+      : `fn ${aggSnake} -> {to_string(${aggSnake}.id), ${aggSnake}.id} end`;
     const listCall = `(case ${ctxModule}.list_${aggSnake}s() do {:ok, %{items: items}} -> items; {:ok, items} -> items; _ -> [] end)`;
     assigns.push(`      |> assign(:${aggSnake}_options, ${listCall} |> Enum.map(${tupleFn}))`);
   }
@@ -1806,8 +1806,9 @@ ${gatedRead.replace(/^/gm, "    ")}
   // `{:error, _}` arm maps to the `:error` sentinel the list `cond` renders as
   // the error slot.
   const listArgs = [...(qb.listArgs ?? []), ...(qb.actorArgs ?? [])].join(", ");
+  const loaded = qb.assign.endsWith("_page") ? "page" : "items";
   const read = `      case ${ctxModule}.${readFn}(${listArgs}) do
-        {:ok, items} -> assign(socket, :${qb.assign}, items)
+        {:ok, ${loaded}} -> assign(socket, :${qb.assign}, ${loaded})
         _ -> assign(socket, :${qb.assign}, :error)
       end`;
   // A `match`-arm read runs ONLY when its arm is the one the template renders
@@ -3055,7 +3056,7 @@ end
 // Suppress unused-import lints for re-exports.
 void plural;
 
-/** The shared `LoomChart` function component — the HEEx leg of the `Chart`
+/** The shared `Chart` function component — the HEEx leg of the `Chart`
  *  primitive (M-T1.3), emitted once per deployable when any page
  *  renders a chart.
  *
@@ -3076,7 +3077,7 @@ void plural;
  *  Why a MODULE and not per-page `defp`s: the same calls are emitted into both
  *  a page LiveView's `~H` template and the shared `UiComponents` module (a
  *  `Table` inside a `component`), so they have to be callable from either.
- *  Same shape as `LoomChart` beside it, which exists for the same reason.
+ *  Same shape as `Chart` beside it, which exists for the same reason.
  *
  *  Three things this must get right, none of which `mix compile` can see:
  *
@@ -3096,9 +3097,9 @@ void plural;
  *      struct rather than a column list, and `text/1` answers `""` for the
  *      Ecto internals (`__meta__`, an unloaded association) instead of raising
  *      on a value with no `String.Chars` implementation. */
-function renderLoomTableModule(webModule: string): string {
+function renderDataTableModule(webModule: string): string {
   return `# Auto-generated.
-defmodule ${webModule}.Components.LoomTable do
+defmodule ${webModule}.Components.DataTable do
   @moduledoc """
   Client-side \`Table\` transforms for a list the server did not page:
   substring filter, whitelisted sort, and the page window.
@@ -3201,9 +3202,9 @@ end
 `;
 }
 
-function renderLoomChartComponent(webModule: string): string {
+function renderChartComponent(webModule: string): string {
   return `# Auto-generated.
-defmodule ${webModule}.Components.LoomChart do
+defmodule ${webModule}.Components.Chart do
   @moduledoc """
   Inline-SVG chart for the \`Chart { … }\` page primitive.
 

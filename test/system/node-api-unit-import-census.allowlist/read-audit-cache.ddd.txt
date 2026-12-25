@@ -1,0 +1,7 @@
+read-audit-cache.ddd d/shop-api/auditEntry.routes.ts repository sales/auditEntry.repository
+read-audit-cache.ddd d/shop-api/contract.routes.ts repository sales/contract.repository
+read-audit-cache.ddd d/shop-api/product.routes.ts repository sales/product.repository
+read-audit-cache.ddd d/shop-api/routes.ts host-schema host/schema
+read-audit-cache.ddd d/shop-api/routes.ts repository sales/auditEntry.repository
+read-audit-cache.ddd d/shop-api/routes.ts repository sales/contract.repository
+read-audit-cache.ddd d/shop-api/routes.ts repository sales/product.repository

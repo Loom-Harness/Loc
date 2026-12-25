@@ -17,7 +17,8 @@ import { RUN_SCOPE } from "./shared.js";
 export const reactionWhy = (wf: WorkflowIR, trigger: "on" | "create", event: string): string =>
   `${event} ${trigger === "create" ? "starts" : "continues"} ${wf.name}`;
 
-/** The tenant `user` works in. */
+/** The tenant `user` works in: whose instances the store hands it, and whose trail
+ *  the entry of an answered one belongs in. */
 export function tenantOfUser(
   wf: WorkflowIR,
   user: string,

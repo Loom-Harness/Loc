@@ -57,7 +57,7 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
     // The lifecycle hook reads the claim off the ambient principal, null-safe.
     expect(entity).toContain("import com.loom.api1.platform.auth.CurrentUserAccessor;");
     expect(entity).toContain("    @PrePersist");
-    expect(entity).toContain("    void _stampOnCreate() {");
+    expect(entity).toContain("    void stampOnCreate() {");
     expect(entity).toContain("        var currentUser = CurrentUserAccessor.currentOrNull();");
     expect(entity).toContain("        if (currentUser == null) return;");
     expect(entity).toContain("        this.tenantId = currentUser.tenantId();");

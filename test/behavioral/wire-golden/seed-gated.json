@@ -194,7 +194,13 @@
       "method": "GET",
       "path": "/api/workflows/rule_from_card/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 15,
@@ -236,11 +242,17 @@
       "method": "GET",
       "path": "/api/workflows/badge_from_card/instances",
       "status": 200,
-      "body": [
-        {
-          "card": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "card": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 18,

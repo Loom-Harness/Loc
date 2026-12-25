@@ -126,7 +126,7 @@ function javaStmtTarget(ctx: JavaRenderContext, traceCtx: JavaTraceCtx): StmtTar
       // about to clear), then clear and refill.
       const base =
         t.kind === "array" && t.element.kind === "entity" && t.element.declKind === "part"
-          ? `${INDENT}{ var __parts = ${value}; ${renderPath(s.target)}.clear(); ${renderPath(s.target)}.addAll(__parts); }`
+          ? `${INDENT}{ var __items = ${value}; ${renderPath(s.target)}.clear(); ${renderPath(s.target)}.addAll(__items); }`
           : `${INDENT}${renderPath(s.target)} = ${value};`;
       // NOTE the wrap ORDER: java (like .NET / python) puts `value_computed`
       // INSIDE the provenance capture; node puts it outside.  Preserved.
@@ -151,7 +151,7 @@ function javaStmtTarget(ctx: JavaRenderContext, traceCtx: JavaTraceCtx): StmtTar
       // by value (`Objects.equals`), so an `int[]` (`List<Integer>`) element
       // never resolves to the `remove(int index)` overload.
       const value = renderJavaExpr(s.value, ctx);
-      const base = `${INDENT}{ var __rm = ${value}; ${renderPath(s.target)}.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }`;
+      const base = `${INDENT}{ var __removed = ${value}; ${renderPath(s.target)}.removeIf(__item -> java.util.Objects.equals(__item, __removed)); }`;
       return withProvCapture(base, s.prov, s.target, s.value, ix.prov, ctx);
     },
 
@@ -161,7 +161,7 @@ function javaStmtTarget(ctx: JavaRenderContext, traceCtx: JavaTraceCtx): StmtTar
       // platform's where an event shares one (`event Instant`).
       const event = javaProjectRef(s.eventName, "event");
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ var __ev = new ${event}(${args}); this._domainEvents.add(__ev); this._apply(__ev); }`;
+        return `${INDENT}{ var __event = new ${event}(${args}); this._domainEvents.add(__event); this._apply(__event); }`;
       }
       return `${INDENT}this._domainEvents.add(new ${event}(${args}));`;
     },
@@ -284,7 +284,7 @@ function precondition(
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${renderJavaExpr(expr, ctx)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__preconditionHolds__${index}`;
   return [
     `${INDENT}var ${ok} = (${renderJavaExpr(expr, ctx)});`,
     `${INDENT}DomainLog.trace("precondition_evaluated", "${traceCtx.aggregate}", "${traceCtx.op}", ${JSON.stringify(source)}, ${ok});`,
@@ -309,7 +309,7 @@ function withValueComputed(base: string, target: PathIR, traceCtx: JavaTraceCtx)
  *  `x := x + n` records the pre-write value), perform the write, then build the
  *  `ProvLineage` (rule snapshot + inputs + post-write computed value) and route
  *  it to both sinks: the co-located `<field>Provenance` field (current lineage,
- *  persisted on the row) and the per-instance `_provTraces` buffer (drained
+ *  persisted on the row) and the per-instance `_lineages` buffer (drained
  *  into provenance_records by the repository inside the save transaction).
  *
  *  PRESERVED INCONSISTENCY (audit C1): java and .NET gate on `prov` presence
@@ -328,7 +328,7 @@ function withProvCapture(
 ): string {
   if (!prov) return base;
   // Co-located capture is for top-level provenanced fields of the aggregate
-  // root (the `<field>Provenance` field + `_provTraces` buffer live on the
+  // root (the `<field>Provenance` field + `_lineages` buffer live on the
   // root).  A write-through into a containment (segments.length > 1) carries no
   // co-located slot — skip, mirroring the value-computed trace's same guard.
   if (target.segments.length !== 1) return base;
@@ -344,7 +344,7 @@ function withProvCapture(
     snapshot: `${INDENT}var ${tmp} = java.util.List.<ProvInput>of(${inputs});`,
     lineage: `${INDENT}var ${lin} = new ProvLineage(${JSON.stringify(prov.snapshotId)}, ${targetLit}, ${tmp}, ${computed});`,
     colocated: `${INDENT}this.${field} = ${lin};`,
-    sink: `${INDENT}this._provTraces.add(${lin});`,
+    sink: `${INDENT}this._lineages.add(${lin});`,
   });
 }
 

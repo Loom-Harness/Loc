@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
   "reviewUntil": "2027-01-24",
-  "hash": "7d6e7343c72ce3f145548ec430f6a6ad81b57b187fde6e1bf41bf399bb484c45"
+  "hash": "3290bbb8b4ebddc967498a04d75300b8ce64ab604e5ce690ea783c01f13f5c7b"
 }

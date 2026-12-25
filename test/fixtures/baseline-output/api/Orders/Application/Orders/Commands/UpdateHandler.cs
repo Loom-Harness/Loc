@@ -13,18 +13,18 @@ namespace Api.Orders.Application.Orders.Commands;
 
 public sealed class UpdateHandler : ICommandHandler<UpdateCommand, Unit>
 {
-    private readonly IOrderRepository _repo;
-    public UpdateHandler(IOrderRepository repo)
+    private readonly IOrderRepository _orders;
+    public UpdateHandler(IOrderRepository orders)
     {
-        _repo = repo;
+        _orders = orders;
     }
 
     public async ValueTask<Unit> Handle(UpdateCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var order = await _orders.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Order {command.Id} not found");
-        aggregate.Update((command.PatchedKeys.Contains("customerId") ? command.CustomerId : aggregate.CustomerId), (command.PatchedKeys.Contains("status") ? command.Status : aggregate.Status), (command.PatchedKeys.Contains("placedAt") ? command.PlacedAt : aggregate.PlacedAt));
-        await _repo.SaveAsync(aggregate, RequestContext.Current?.ExpectedVersion, cancellationToken);
+        order.Update((command.PatchedKeys.Contains("customerId") ? command.CustomerId : order.CustomerId), (command.PatchedKeys.Contains("status") ? command.Status : order.Status), (command.PatchedKeys.Contains("placedAt") ? command.PlacedAt : order.PlacedAt));
+        await _orders.SaveAsync(order, RequestContext.Current?.ExpectedVersion, cancellationToken);
         return Unit.Value;
     }
 }

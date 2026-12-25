@@ -285,7 +285,7 @@ describe("find-predicate position census (wave C2 / M-T6.35)", () => {
       const files = await generateSystemFiles(source(platform, finds));
       const all = [...files.values()].join("\n");
       for (const s of admitted) {
-        const name = `${platform.startsWith("node") ? "find" : "findAllBy"}${readOf(s.find).name}`;
+        const name = `${/^(?:node|dotnet)/.test(platform) ? "find" : "findAllBy"}${readOf(s.find).name}`;
         expect(
           all.toLowerCase(),
           `${adapter} emitted no method for '${s.name}' (${name})`,

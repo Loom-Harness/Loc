@@ -667,9 +667,9 @@ function wireRecord(
         maskedAny = true;
         const pred = renderJavaExpr(seenWhen, {
           thisName: "value",
-          currentUserExpr: "__maskUser",
+          currentUserExpr: "__viewer",
         });
-        maskedArgs.push(`(__maskUser != null && (${pred})) ? ${projected} : null`);
+        maskedArgs.push(`(__viewer != null && (${pred})) ? ${projected} : null`);
       } else if (maskedContainment) {
         maskedAny = true;
         maskedArgs.push(
@@ -711,15 +711,15 @@ function wireRecord(
       args.push(projected);
       if (seenWhen) {
         // `fromMasked` redacts unless the ambient principal satisfies the
-        // predicate.  `__maskUser` is bound off the STATIC `CurrentUserAccessor
+        // predicate.  `__viewer` is bound off the STATIC `CurrentUserAccessor
         // .currentOrNull()` (a static mapper injects no bean); an unauthenticated
-        // request (`__maskUser == null`) always redacts.
+        // request (`__viewer == null`) always redacts.
         maskedAny = true;
         const pred = renderJavaExpr(seenWhen, {
           thisName: "value",
-          currentUserExpr: "__maskUser",
+          currentUserExpr: "__viewer",
         });
-        maskedArgs.push(`(__maskUser != null && (${pred})) ? ${projected} : null`);
+        maskedArgs.push(`(__viewer != null && (${pred})) ? ${projected} : null`);
       } else if (w.source === "containment" && maskedPart(w, entity, parts, payloads)) {
         // A contained part carrying a mask projects through ITS `fromMasked`,
         // so the root's redacting mapper redacts the part's members too.
@@ -758,7 +758,7 @@ function wireRecord(
           `     *  unless the ambient principal satisfies each field's predicate`,
           `     *  (fail-closed — unauthenticated redacts). */`,
           `    public static ${recordName} fromMasked(${javaProjectRef(entity.name)} value) {`,
-          `        ${javaRef(authPkg(basePkg), "User")} __maskUser = ${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.currentOrNull();`,
+          `        ${javaRef(authPkg(basePkg), "User")} __viewer = ${javaRef(authPkg(basePkg), "CurrentUserAccessor")}.currentOrNull();`,
           `        return new ${recordName}(${maskedArgs.join(", ")});`,
           `    }`,
         ]

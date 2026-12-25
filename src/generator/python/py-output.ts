@@ -2,6 +2,8 @@ import { EmissionSink } from "../../util/emission-sink.js";
 import { mapStubContent } from "../../util/hatch.js";
 import { finalizePyModule, mergePyModules } from "../_imports/python.js";
 import { assertNoMarkers, resolveMarkers } from "../_imports/symbol.js";
+import { respellPy } from "../_symbols/py-locals.js";
+import type { Spelling } from "../_symbols/ts-locals.js";
 import { FIXED_MODULES, type PyLayout, resolveVirtualModules } from "./layout.js";
 
 interface MergedModule {
@@ -15,7 +17,8 @@ interface MergedModule {
  * module finalized as it is written — the layout's virtual modules named for
  * this deployable, its `ref()` markers spelled and its import block derived
  * from the symbols it references, in canonical order (M-T9.84,
- * `src/generator/_imports/python.ts`).  A deliberate `replace` (post-processing
+ * `src/generator/_imports/python.ts`), and the locals the emitters invented
+ * spelled (`src/generator/_symbols/py-locals.ts`).  A deliberate `replace` (post-processing
  * an emitted module) is finalized the same way.  Readers that need the final
  * text of a module (the source-map recorder) read it back with `get`.
  *
@@ -27,6 +30,7 @@ export class PyOutputMap extends EmissionSink {
    *  recorded use a helper module (`app/kernel/money.py`) is emitted on. */
   private readonly referenced = new Set<string>();
   private readonly merged = new Map<string, MergedModule>();
+  private readonly spellings = new Map<string, Spelling>();
 
   constructor(
     label = "generator/python/index",
@@ -87,11 +91,23 @@ export class PyOutputMap extends EmissionSink {
     return mapStubContent(content, (text) => {
       const named = resolve ? resolve(text) : text;
       for (const sym of resolveMarkers(named).used) this.referenced.add(sym.module);
-      return finalizePyModule(named, {
-        path,
-        ...(isFixedModule ? { isFixedModule } : {}),
-      });
+      const spelling = respellPy(
+        finalizePyModule(named, {
+          path,
+          ...(isFixedModule ? { isFixedModule } : {}),
+        }),
+      );
+      this.spellings.set(path, spelling);
+      return spelling.text;
     });
+  }
+
+  /** How the module at `path` was spelled — a source map anchors an emitter's
+   *  fragment in the text the emitter wrote. */
+  spellingOf(path: string): Spelling {
+    const spelling = this.spellings.get(path);
+    if (!spelling) throw new Error(`${path}: no module was written there`);
+    return spelling;
   }
 
   /** Fail closed: no emitted file may carry an unresolved import marker. */

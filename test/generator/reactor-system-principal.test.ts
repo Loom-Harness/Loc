@@ -79,7 +79,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
   });
 
   it("java: binds `User.systemPrincipal(...)` in the @EventListener", async () => {
-    const d = await file("java", "OrdDispatcher.java");
+    const d = await file("java", "OrdEventListener.java");
     expect(d).toContain(
       "var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());",
     );

@@ -65,12 +65,12 @@ export function renderJavaEventSourcedRepositoryImpl(
   const idJava = javaValueTypeForId();
   const parseId =
     idJava === "UUID"
-      ? `${J.UUID}.fromString(sid)`
+      ? `${J.UUID}.fromString(__streamId)`
       : idJava === "int"
-        ? "Integer.parseInt(sid)"
+        ? "Integer.parseInt(__streamId)"
         : idJava === "long"
-          ? "Long.parseLong(sid)"
-          : "sid";
+          ? "Long.parseLong(__streamId)"
+          : "__streamId";
   // The event types this stream can contain — the events the appliers fold.
   const eventNames = foldedEventNames(agg);
   const finds = declaredFinds(repo).map((f) => domainFindShape(f, agg.name));
@@ -105,7 +105,7 @@ export function renderJavaEventSourcedRepositoryImpl(
   // (paged → total, list → size, single → 0/1).  Mirrors the relational repo +
   // .NET/Hono event-store emission.
   const findExecutedLog = (name: string, rowsExpr: string): string =>
-    `        CatalogLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${name}", "rows", ${rowsExpr});`;
+    `        StructuredLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${name}", "rows", ${rowsExpr});`;
   const findLines = finds.flatMap((f) => {
     // Keyword-escaped (`jid`), and moved off the `x` predicate lambda / the
     // method's own locals on a collision.
@@ -130,7 +130,7 @@ export function renderJavaEventSourcedRepositoryImpl(
         ...prelude,
         `        var all = ${baseCall}.stream()${filter}.toList();`,
         ...inMemoryPagedSortLines(agg, ctx.payloads, f),
-        `        var items = all.stream().sorted(__cmp).skip((long) (page - 1) * pageSize).limit(pageSize).toList();`,
+        `        var items = all.stream().sorted(__comparator).skip((long) (page - 1) * pageSize).limit(pageSize).toList();`,
         findExecutedLog(f.name, "all.size()"),
         `        return new ${paged}<>(items, page, pageSize, all.size(), (all.size() + pageSize - 1) / pageSize);`,
         `    }`,
@@ -160,12 +160,13 @@ export function renderJavaEventSourcedRepositoryImpl(
       ``,
     ];
   });
-  // Retrievals can't query the event log, so each `run<Name>` folds every
+  // Retrievals can't query the event log, so each retrieval method folds every
   // stream via findAll() then evaluates its `where` + `sort` in memory
   // (the .NET `_LoadAllAsync` shape).
   const retrievalLines = inMemoryRetrievalLines(
     agg,
     ctx.retrievals ?? [],
+    ctx.queryMethod,
     tenancy
       ? (retrievalName, varName) => scopeClause(ctx.bypassByRetrieval?.get(retrievalName), varName)
       : undefined,
@@ -177,7 +178,7 @@ export function renderJavaEventSourcedRepositoryImpl(
 
   // aggregate_loaded (debug) — shared by the plain and the write-scoped command
   // load so the two emissions stay one log line, not two spellings.
-  const aggregateLoadedLog = `        CatalogLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`;
+  const aggregateLoadedLog = `        StructuredLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`;
   const writeGuardLines = javaBlobWriteGuardLines(agg, idClass, aggregateLoadedLog);
   const needsAccessor =
     writeScopeUsesPrincipal(agg) || (tenancy !== undefined && scopeBody(undefined, "x") !== null);
@@ -207,7 +208,7 @@ export function renderJavaEventSourcedRepositoryImpl(
     // `renderJavaType`, which spells an enum param as the bare enum name, so
     // this file had the same "cannot find symbol" hole the document store did.
     projectTypesImport(ctx.basePkg),
-    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.StructuredLog;`,
     ``,
     `/** Event-sourced repository — appends to ${table}, folds on load`,
     ` *  via ${agg.name}._fromEvents (the appliers). */`,
@@ -234,7 +235,7 @@ export function renderJavaEventSourcedRepositoryImpl(
     // Appending must not drain: the service publishes the same events afterwards and owns the `event_dispatched` line.
     `        var pending = aggregate._unappendedEvents();`,
     `        if (!pending.isEmpty()) {`,
-    `            var sid = String.valueOf(aggregate.id().value());`,
+    `            var __streamId = String.valueOf(aggregate.id().value());`,
     // Expected-version append (M-T6.98): continue from the version THIS handle
     // was folded to, not from a `max(version)` re-read here — a re-read lets a
     // handle loaded before another append keep a decision taken on its stale
@@ -245,12 +246,12 @@ export function renderJavaEventSourcedRepositoryImpl(
     tenancy ? `            if (version == 0) {` : null,
     tenancy ? `                aggregate._stampOnCreate();` : null,
     tenancy ? `            }` : null,
-    `            for (var ev : pending) {`,
+    `            for (var event : pending) {`,
     `                version++;`,
     `                try {`,
     `                    jdbc.update(`,
     `                        "insert into ${table} (stream_type, stream_id, version, type, data${metaCols.map((c) => `, ${c}`).join("")}) values (?, ?, ?, ?, ?::${javaJsonSqlType()}${metaCols.map(() => ", ?").join("")})",`,
-    `                        "${streamType}", sid, version, ev.getClass().getSimpleName(), JSON.writeValueAsString(ev)${(tenancy?.metadata ?? []).map((m) => `, aggregate.${m.field}()`).join("")});`,
+    `                        "${streamType}", __streamId, version, event.getClass().getSimpleName(), JSON.writeValueAsString(event)${(tenancy?.metadata ?? []).map((m) => `, aggregate.${m.field}()`).join("")});`,
     // The (stream_id, version) PK IS the event stream's optimistic-concurrency
     // control: a stale handle's append re-inserts a version that exists and
     // loses with a Postgres 23505, which JdbcTemplate maps to
@@ -268,7 +269,7 @@ export function renderJavaEventSourcedRepositoryImpl(
     `        }`,
     // repository_save (debug) — after the stream append; (aggregate, id) prefix
     // mirrors the relational repo + .NET/Hono emission (children omitted).
-    `        CatalogLog.event(${javaLogEvent("repositorySave")}, "aggregate", "${agg.name}", "id", String.valueOf(aggregate.id().value()));`,
+    `        StructuredLog.event(${javaLogEvent("repositorySave")}, "aggregate", "${agg.name}", "id", String.valueOf(aggregate.id().value()));`,
     `        return aggregate;`,
     `    }`,
     ``,
@@ -287,10 +288,10 @@ export function renderJavaEventSourcedRepositoryImpl(
           `        for (var row : rows) {`,
           `            events.add(rowToEvent((String) row.get("type"), String.valueOf(row.get("data"))));`,
           `        }`,
-          `        var inst = ${javaProjectRef(agg.name)}._fromEvents(id, events);`,
-          `        inst._adoptStreamTenant(${(tenancy.metadata ?? []).map((m) => `(String) rows.get(0).get("${m.column}")`).join(", ")});`,
+          `        var aggregate = ${javaProjectRef(agg.name)}._fromEvents(id, events);`,
+          `        aggregate._adoptStreamTenant(${(tenancy.metadata ?? []).map((m) => `(String) rows.get(0).get("${m.column}")`).join(", ")});`,
           ...scopePrelude(undefined),
-          `        return Optional.of(inst)${scopeClause(undefined, "x")};`,
+          `        return Optional.of(aggregate)${scopeClause(undefined, "x")};`,
         ]
       : [
           `        var events = loadStream(String.valueOf(id.value()));`,
@@ -338,17 +339,17 @@ export function renderJavaEventSourcedRepositoryImpl(
           `        var byStream = new LinkedHashMap<String, List<DomainEvent>>();`,
           `        var meta = new LinkedHashMap<String, ${J.Map}<String, Object>>();`,
           `        for (var row : rows) {`,
-          `            var sid = (String) row.get("stream_id");`,
-          `            meta.putIfAbsent(sid, row);`,
-          `            byStream.computeIfAbsent(sid, k -> new ArrayList<>())`,
+          `            var __streamId = (String) row.get("stream_id");`,
+          `            meta.putIfAbsent(__streamId, row);`,
+          `            byStream.computeIfAbsent(__streamId, k -> new ArrayList<>())`,
           `                .add(rowToEvent((String) row.get("type"), String.valueOf(row.get("data"))));`,
           `        }`,
           `        var out = new ArrayList<${javaProjectRef(agg.name)}>();`,
           `        for (var entry : byStream.entrySet()) {`,
-          `            var sid = entry.getKey();`,
-          `            var inst = ${javaProjectRef(agg.name)}._fromEvents(new ${idClass}(${parseId}), entry.getValue());`,
-          `            inst._adoptStreamTenant(${(tenancy.metadata ?? []).map((m) => `(String) meta.get(sid).get("${m.column}")`).join(", ")});`,
-          `            out.add(inst);`,
+          `            var __streamId = entry.getKey();`,
+          `            var aggregate = ${javaProjectRef(agg.name)}._fromEvents(new ${idClass}(${parseId}), entry.getValue());`,
+          `            aggregate._adoptStreamTenant(${(tenancy.metadata ?? []).map((m) => `(String) meta.get(__streamId).get("${m.column}")`).join(", ")});`,
+          `            out.add(aggregate);`,
           `        }`,
           `        return out;`,
         ]
@@ -360,7 +361,7 @@ export function renderJavaEventSourcedRepositoryImpl(
           `        }`,
           `        var out = new ArrayList<${javaProjectRef(agg.name)}>();`,
           `        for (var entry : byStream.entrySet()) {`,
-          `            var sid = entry.getKey();`,
+          `            var __streamId = entry.getKey();`,
           `            out.add(${javaProjectRef(agg.name)}._fromEvents(new ${idClass}(${parseId}), entry.getValue()));`,
           `        }`,
           `        return out;`,
@@ -375,9 +376,9 @@ export function renderJavaEventSourcedRepositoryImpl(
     ...(tenancy
       ? []
       : [
-          `    private List<DomainEvent> loadStream(String sid) {`,
+          `    private List<DomainEvent> loadStream(String __streamId) {`,
           `        var rows = jdbc.queryForList(`,
-          `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", sid);`,
+          `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __streamId);`,
           `        var out = new ArrayList<DomainEvent>();`,
           `        for (var row : rows) {`,
           `            out.add(rowToEvent((String) row.get("type"), String.valueOf(row.get("data"))));`,

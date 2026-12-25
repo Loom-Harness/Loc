@@ -279,8 +279,8 @@ rate:  %OpenApiSpex.Schema{type: :number, format: :double},
 total: %OpenApiSpex.Schema{type: :string, format: :decimal},
 
 # lib/api_elixir_web/<api>/order_controller.ex — serialize/1
-"rate"  => __decimal_num(record.rate),     # Decimal.to_float/1
-"total" => __money_round(record.total),    # Decimal.round(dec, 4, :half_even); Jason encodes a Decimal as a string
+"rate"  => decimal_to_number(record.rate),     # Decimal.to_float/1
+"total" => round_money(record.total),    # Decimal.round(dec, 4, :half_even); Jason encodes a Decimal as a string
 ```
 ::: end
 
@@ -848,7 +848,7 @@ class PagedResult[T]:
 ```elixir
 # lib/api_elixir/orders/order_repository.ex
 def recent(page \\ 1, page_size \\ 20, sort \\ "id", dir \\ "asc") do
-  query = from(record in ApiElixir.Orders.Order)
+  query = from(order in ApiElixir.Orders.Order)
   total = Repo.aggregate(query, :count, :id)
   offset = (page - 1) * page_size
   # … order_by / limit(^page_size) / offset(^offset) / Repo.all() → {:ok, %{items:, page:, …}}
@@ -869,7 +869,7 @@ A single-value read is spelled one of three ways, by what a miss means:
 ```ts
 // node — queryHandler One(id: Order id): Order
 const o = await orders.getById(id);     // absent → AggregateNotFoundError → 404
-return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 ```
 
 ### `T?` as a query return
@@ -895,7 +895,7 @@ As a query return it answers the success body at `200` and a `404` ProblemDetail
 const readOrders = (await orders.findByRef(ref, { limit: 1 }))[0] ?? null;
 const found = readOrders;
 if (found == null) throw new AggregateNotFoundError("not_found");
-return httpCtx.json(orders.toWire(found) as z.infer<typeof OrderResponse>, 200);
+return c.json(orders.toWire(found) as z.infer<typeof OrderResponse>, 200);
 ```
 == python
 ```python
