@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601), over main's readable names (#8267, #8268, #8269)",
   "reviewUntil": "2027-01-24",
-  "hash": "2f2fbc8351647ba1498f87993a31b8b6c0551dd6ffdc64c71e75f145bb44fe52"
+  "hash": "0dacaa3fc1de921a934f1e1418efcda30a0aa51bb047dad450e98b976247d6af"
 }

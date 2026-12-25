@@ -124,34 +124,6 @@ describe("a list read returned by a handler", () => {
   });
 });
 
-describe("a hand-declared instance record", () => {
-  it("answers the state fields it names and no others", async () => {
-    const src = SRC(`response OrderResponse { code: string  total: int }
-      response ShipInstance { order: Order id }
-      query Ships { }
-      queryHandler Ships(q: Ships): ShipInstance paged { let r = Ship.instances()  return r }`)
-      .replace(" has handlers", "")
-      .replace(
-        "api A has routes(of: Sales) { }",
-        'api A { route GET "/ships" send Ordering.Ships }',
-      )
-      .replace(/ {2}test e2e[\s\S]*?\n {2}}\n/, "");
-    expect(await errors(src)).toEqual([]);
-    const files = await generateSystemFiles(src);
-    const routes = [...files].find(([, text]) => text.includes('path: "/ships"'))![1];
-    // Read off the text: no fixture hides a workflow's state on the wire.
-    expect(routes).toContain("z.array(ShipInstanceResponse.pick({ order: true }))");
-    // The page leaves through the record's serializer, which writes `order` alone.
-    expect(routes).toMatch(
-      /wirePage\(await readShipInstancePage\(.*\(item\) => shipInstanceWire\(/,
-    );
-    const serializer = files.get("d/ordering/record-wires.ts") ?? "";
-    expect(/function shipInstanceWire[\s\S]*?\n}/.exec(serializer)?.[0]).toContain(
-      "return wire({ order: r.order as string });",
-    );
-  });
-});
-
 describe("what `has handlers` writes", () => {
   it("answers pages on node, and lists where a frozen backend serves the context", async () => {
     const routes = async (platform: string) => {

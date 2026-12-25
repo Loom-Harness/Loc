@@ -146,7 +146,7 @@ function sliceAfter(src: string, marker: RegExp): string {
   const next = rest
     .slice(1)
     .search(
-      /@PostMapping|@router\.(post|get)|\[HttpPost|\[HttpGet|app\.openapi\(|"\/workflows\/\w+\/|\n {2}def place_order\(/,
+      /@PostMapping|@router\.(post|get)|\[HttpPost|\[HttpGet|serve\(app,|"\/workflows\/\w+\/|\n {2}def place_order\(/,
     );
   return next === -1 ? rest : rest.slice(0, next + 1);
 }

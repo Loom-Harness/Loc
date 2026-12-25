@@ -64,7 +64,7 @@ system P {
 
 /** The paged signature tail + return type every caller assumes. */
 const sig = (name: string, param: string, agg: string) =>
-  `async ${name}(${param}, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: ${agg}[]; page: number; pageSize: number; total: number; totalPages: number }>`;
+  `async ${name}(${param}, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Stored${agg}[]; page: number; pageSize: number; total: number; totalPages: number }>`;
 
 for (const [label, persistence] of [
   ["drizzle (default)", ""],
@@ -90,10 +90,10 @@ for (const [label, persistence] of [
       // moves with them — this is what the route's `repo` variable is typed as.
       const ports = files.get("d/c/repository-ports.ts")!;
       expect(ports).toContain(
-        "pageByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Emb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
+        "pageByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredEmb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
       expect(ports).toContain(
-        "pageInRegion(region: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Doc[]; page: number; pageSize: number; total: number; totalPages: number }>;",
+        "pageInRegion(region: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredDoc[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
 
       // The call site the repository has to match, unchanged.
@@ -128,10 +128,12 @@ describe("paged reads on an EMBEDDED shape page in SQL (drizzle)", () => {
     // The embedded root keeps real columns, so the page is SQL — the same shape
     // the relational builder emits, not the in-memory fallback.
     expect(emb).toContain(
-      "const countRows = await this.db.select({ value: count() }).from(schema.embs).where(embsByOwnerCriterion(owner));",
+      "const countRows = await this.#query((conn) => conn.select({ value: count() }).from(schema.embs).where(embsByOwnerCriterion(owner)));",
     );
     expect(emb).toContain('const orderBy = dir === "desc" ? desc(sortColumn) : asc(sortColumn);');
-    expect(emb).toContain(".orderBy(orderBy, asc(schema.embs.id)).limit(pageSize).offset(offset);");
+    expect(emb).toContain(
+      ".orderBy(orderBy, asc(schema.embs.id)).limit(pageSize).offset(offset));",
+    );
     // …and the drizzle helpers + column type it names are imported.
     expect(emb).toContain('import type { AnyPgColumn } from "drizzle-orm/pg-core";');
     expect(emb).toContain(

@@ -58,7 +58,7 @@ describe("expected-failure entry result — node", () => {
 
   it("answers the correlated workflow's instance state for `return this`", async () => {
     const wf = await fileEnding("node", "host/workflows.ts");
-    const hold = section(wf, 'path: "/hold"', "app.openapi(");
+    const hold = section(wf, 'path: "/hold"', "serve(app,");
     expect(hold).toContain('return answer(c, wireArm("Hold", holdInstanceWire(');
   });
 

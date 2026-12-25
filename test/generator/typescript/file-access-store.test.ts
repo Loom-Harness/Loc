@@ -137,7 +137,9 @@ async function load(): Promise<Store> {
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
+    "../platform/ambient-work": { ambientWork: () => ({}) },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
+    "../platform/wire": { release: (object: unknown) => object },
     // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.
     "../platform/uploads.store": {
       recordUpload: async () => undefined,

@@ -349,7 +349,7 @@ export function renderHistoryEntryMapperLines(
     // `RequestContext.Current?.CurrentUser` is null → the pattern match fails →
     // the whole block is skipped and every entry for the field drops.
     const user = `__maskUser${i}`;
-    const pred = renderCsExpr(f.maskUnless!, { thisName: "this", currentUserExpr: user });
+    const pred = renderCsExpr(f.seenWhen, { thisName: "this", currentUserExpr: user });
     const key = JSON.stringify(snapshotKey(f));
     out.push(
       `${pad}// \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,

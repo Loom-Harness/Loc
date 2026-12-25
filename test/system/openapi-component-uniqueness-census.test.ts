@@ -181,27 +181,21 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
   it("the collision shape is reachable and both halves are seen (else the sweep is vacuous)", async () => {
     const colliding = `system Probe {
   subdomain Ops {
-    context Work {
+    context Work has handlers {
       aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         scheduled: bool
         operation schedule(at: string) { this.scheduled := true }
       }
-      command CreateWorkOrder { title: string  scheduled: bool }
-      commandHandler CreateWorkOrder(cmd: CreateWorkOrder): WorkOrder id {
-        let o = WorkOrder.create(title: cmd.title, scheduled: cmd.scheduled)
-        return o.id
-      }
-
       workflow scheduleWorkOrder {
         create(note: string) { send CreateWorkOrder { title: note, scheduled: false } }
       }
-      response WorkOrderResponse { title: string, scheduled: bool, rowVersion: int }
     }
   }
+  api WorkApi has routes(of: Ops)
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: WorkApi
 }
 }
 language Domain { term WorkOrder { plural: WorkOrders } }

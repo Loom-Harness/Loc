@@ -211,24 +211,28 @@ system Bank {
 `;
 
 describe("typescript generator — principal capability filter (DEBT-01)", () => {
-  it("AND-s the tenancy predicate (via requireCurrentUser()) into every root read", async () => {
+  it("AND-s the tenancy predicate (for the repository's caller) into every root read", async () => {
     const files = await generateSystemFiles(withPlurals(PRINCIPAL_SRC));
     const repo = files.get("api/ledger/account.repository.ts")!;
     expect(repo).toBeDefined();
 
     // findById and findManyByIds both AND the aggregate's scope helper in.
-    expect(repo).toContain(".where(and(eq(schema.accounts.id, id), accountScope()))");
-    expect(repo).toContain(".where(and(inArray(schema.accounts.id, ids), accountScope()))");
-    // The tenancy predicate renders against the ambient accessor, inside the helper …
+    expect(repo).toContain(
+      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.work.caller })))",
+    );
+    expect(repo).toContain(
+      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.work.caller })))",
+    );
+    // The tenancy predicate renders against the caller the read names, inside the helper …
     expect(scopeFn(files, "accountScope")).toContain(
-      "eq(schema.accounts.tenantId, requireCurrentUser().tenantId)",
+      "eq(schema.accounts.tenantId, whose(use).tenantId)",
     );
     expect(files.get("api/ledger/read-scopes.ts")).toContain(
       'import { requireCurrentUser } from "../platform/auth/middleware";',
     );
     // … so the repository needs no accessor, and no read method takes a currentUser param.
     expect(repo).not.toContain("requireCurrentUser");
-    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<Account | null>");
+    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<StoredAccount | null>");
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {

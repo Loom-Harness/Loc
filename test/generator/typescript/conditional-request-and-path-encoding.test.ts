@@ -130,7 +130,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
     );
     const routes = fileEndingWith(files, "-api/routes.ts");
     const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
-    const body = route.slice(0, route.indexOf("app.openapi("));
+    const body = route.slice(0, route.indexOf("serve(app,"));
     expect(fileEndingWith(files, "/orders/dispatch.ts")).toContain(
       "concurrency.rowVersion = o.rowVersion;",
     );

@@ -94,7 +94,8 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
     ? "queryHandler"
     : "commandHandler";
   const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplFilePath(ctx.name, h.name)}`;
-  const types = [hatchCtxName(h), hatchRequestName(h), hatchResultName(h)];
+  const contract = contextModules(ctx.name).handlerContract(handlerKebab(h.name));
+  const type = (name: string): string => refType(tsNamed(contract, name));
   return `// This file is yours: it is written only when it is missing, and
 // regeneration never overwrites it, so your implementation survives.
 // Replace the \`throw\` with the extern handler's real logic
@@ -102,10 +103,10 @@ function renderExternHandlerImpl(h: Handler, ctx: EnrichedBoundedContextIR): str
 // generated wrapper gives it.  Its types, and the request's and result's, are
 // generated from the model in ./${handlerKebab(h.name)}-handler-contract.ts.
 // Return domain values: the generated route serializes them and applies the masks.
-import { NotImplementedError } from "${NODE_MODULES.errors}";
-import type { ${types.join(", ")} } from "${contextModules(ctx.name).handlerContract(handlerKebab(h.name))}";
+${tsImportSlot(NODE_MODULES.errors)}
+${tsImportSlot(contract, { order: [hatchCtxName(h), hatchRequestName(h), hatchResultName(h)] })}
 
-export async function ${externImplFn(h.name)}(request: ${hatchRequestName(h)}, ctx: ${hatchCtxName(h)}): Promise<${hatchResultName(h)}> {
+export async function ${externImplFn(h.name)}(request: ${type(hatchRequestName(h))}, ctx: ${type(hatchCtxName(h))}): Promise<${type(hatchResultName(h))}> {
   throw new ${T.NotImplementedError}(${JSON.stringify(throwMsg)});
 }
 `;

@@ -63,9 +63,9 @@ describe("node hand-written handler wrapper", () => {
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
     expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
-    expect(dispatch).toContain("orders: new OrderRepository(tx, deferredEvents)");
+    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(tx, deferredEvents))");
     // The query holds no transaction: its repositories sit on the request handle.
-    expect(dispatch).toContain("orders: new OrderRepository(db, events)");
+    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(db, events))");
     const routes = file(files, /\/api\/routes\.ts$/);
     expect(routes).toContain("await dispatchPlace(db, events, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.

@@ -47,6 +47,7 @@ import { deriveAggregateOperations } from "../../../ir/util/derived-operations.j
 import { entryResult } from "../../../ir/util/entry-result.js";
 import { foreignValueTypeSeeds, foreignValueTypes } from "../../../ir/util/foreign-event-types.js";
 import { normalizeHandlerReturn, requestRecordFor } from "../../../ir/util/handler-contracts.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { errorStatuses, type OpErrorKind, PROBLEM_JSON } from "../../../ir/util/openapi-errors.js";
@@ -1430,7 +1431,7 @@ function wireFieldsToProps(
   return fields.map((f) => ({
     name: f.name,
     type: f.type,
-    optional: f.optional || f.maskUnless !== undefined,
+    optional: f.optional || wireMaskable(f),
   }));
 }
 

@@ -76,15 +76,15 @@ async function routers(): Promise<{ order: string; tag: string; api: string; ind
   };
 }
 
-/** One `app.openapi(createRoute({ … }))` block, sliced by its declared
- *  `method:` + `path:` pair.  Slicing to the NEXT `app.openapi(` keeps a
+/** One `serve(app, createRoute({ … }))` block, sliced by its declared
+ *  `method:` + `path:` pair.  Slicing to the NEXT `serve(app,` keeps a
  *  `not.toContain` assertion meaningful — a whole-file search would read the
  *  neighbouring route's declarations as this one's. */
 function routeBlock(src: string, method: string, path: string): string {
   const marker = `      method: "${method}",\n      path: "${path}",`;
   const start = src.indexOf(marker);
   expect(start, `${method.toUpperCase()} ${path} route`).toBeGreaterThan(-1);
-  const next = src.indexOf("  app.openapi(", start);
+  const next = src.indexOf("  serve(app,", start);
   return next === -1 ? src.slice(start) : src.slice(start, next);
 }
 

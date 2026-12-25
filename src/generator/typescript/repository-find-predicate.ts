@@ -56,10 +56,11 @@ import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
+import { spelledForCaller, WORK_USER } from "./open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -220,12 +221,12 @@ export function renderParamTerm(e: ExprIR): string {
 
 export interface DrizzleLoweringOptions {
   /** How a `currentUser.<field>` reference renders.  Defaults to the bare
-   *  `currentUser` parameter (the per-find `where` path threads it in).  The
-   *  always-on capability-filter path passes `"requireCurrentUser()"` — the
-   *  ambient principal accessor — so no read method needs a `currentUser`
-   *  parameter (DEBT-01; the Drizzle analogue of EF Core reading
-   *  `RequestContext.Current` inside `HasQueryFilter`). */
+   *  `currentUser` parameter (the per-find `where` path threads it in). */
   principalAccessor?: string;
+  /** The user the read scope of an `exists` compares with: that scope is inlined, so
+   *  the caller of the enclosing read is named here.  Defaults to the ambient user, for
+   *  code that has no `work` yet. */
+  scopeUser?: string;
 }
 
 /** The aggregates of the hosted context that declares `name`, for an `exists`
@@ -454,8 +455,7 @@ export function lowerToDrizzleSymbols(
           onNull = noRow(colExpr);
         }
         // TS narrows a member chain rooted at an identifier (`currentUser.x`)
-        // but not one rooted at a CALL (`requireCurrentUser().x`, the
-        // capability-filter accessor), so the non-null branch asserts what the
+        // but not one rooted at a CALL (`userOf(caller).x`), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
         return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${compared}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
@@ -544,7 +544,7 @@ export function lowerToDrizzleSymbols(
     if (shadowed === undefined) rows.delete(e.binding);
     else rows.set(e.binding, shadowed);
     if (pred === null) return null;
-    const scope = scopeConjuncts(inner, innerCtx);
+    const scope = scopeConjuncts(inner, innerCtx, opts?.scopeUser ?? `${T.requireCurrentUser}()`);
     const dropped = new Set(e.ignoring ?? []);
     const filters = scope.filters.filter(
       (f) => f.capability === undefined || !dropped.has(f.capability),
@@ -805,7 +805,8 @@ export function lowerToDrizzle(
   opts?: DrizzleLoweringOptions,
 ): DrizzleLowering | null {
   const lowered = lowerToDrizzleSymbols(expr, tableName, ctx, opts);
-  return lowered && { expr: spellMarkers(lowered.expr), ops: lowered.ops };
+  if (!lowered) return null;
+  return { ...lowered, expr: spelledForCaller(lowered.expr) };
 }
 
 // ---------------------------------------------------------------------------
@@ -819,9 +820,8 @@ export function lowerToDrizzle(
 //
 // PRINCIPAL-REFERENCING filters (tenancy: `currentUser.tenantId`) are
 // APPLIED, not rejected: `contextFilterPredicate` below lowers them with
-// `{ principalAccessor: "requireCurrentUser()" }`, so the predicate reads
-// the ambient per-request principal and the read needs no `currentUser`
-// parameter (DEBT-01).  The only thing such a filter cannot do is REIFY
+// a `principalAccessor`, the user of the repository's caller, so the read needs no
+// `currentUser` parameter (DEBT-01).  The only thing such a filter cannot do is REIFY
 // into a module-level `<name>Criterion(...)` fn — that fn has no
 // `currentUser` in scope — so it always inlines.
 // ---------------------------------------------------------------------------
@@ -844,8 +844,7 @@ function drizzleReadScope(
 /** The predicate-carrying restrictions of one read of `agg` (the `kind` scope
  *  excluded), with the read's `ignoring` clause applied, each paired with its
  *  `criterionRef`.  A principal restriction (`currentUser.tenantId`) is
- *  included and renders against the ambient `requireCurrentUser()` accessor
- *  (DEBT-01). */
+ *  included. */
 export function allContextFilterEntries(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
@@ -894,12 +893,18 @@ export function drizzleScopeFnName(agg: { name: string }): string {
   return `${N.stem(agg.name)}Scope`;
 }
 
+/** The user a scope helper's body compares with (`read-scopes-builder.ts`). */
+export const SCOPE_USER = "whose(use)";
+
 /** How a site uses the scope helper. */
 export interface DrizzleScopeUse {
   /** The read's `ignoring` clause. */
   ignoring?: FilterBypass;
   /** A write site: the `kind` scope alone, whatever restrictions a read applies. */
   write?: boolean;
+  /** Whose rows, as an expression: the caller of a repository's `work`.  Without one
+   *  the scope asks the ambient frame, for code that has no `work` yet. */
+  by?: string;
 }
 
 /** The call of `agg`'s scope helper for one site, or null when nothing applies
@@ -919,9 +924,15 @@ export function drizzleScopeCall(
   if (!applies) return null;
   const fn = drizzleScopeFnName(agg);
   if (use.write) return `${fn}({ write: true })`;
-  return hasIgnoring(use.ignoring)
-    ? `${fn}({ ignoring: ${ignoringArg(use.ignoring)} })`
-    : `${fn}()`;
+  const asksCaller = [
+    ...scope.restrictions.map((r) => r.predicate),
+    ...scope.subtypeRestrictions.map((g) => g.restriction.predicate),
+  ].some((e) => e !== undefined && exprUsesCurrentUser(e));
+  const args = [
+    ...(hasIgnoring(use.ignoring) ? [`ignoring: ${ignoringArg(use.ignoring)}`] : []),
+    ...(use.by !== undefined && asksCaller ? [`by: ${use.by}`] : []),
+  ];
+  return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
 }
 
 /** {@link drizzleScopeCall} with the helper as a symbol, for a module whose
@@ -983,7 +994,7 @@ export interface DrizzleScopeConjuncts {
  *
  *  Predicates are inlined (never reified into a `<name>Criterion(...)` call —
  *  those fns live in repository files) and render a principal reference against
- *  the ambient `requireCurrentUser()` accessor. */
+ *  the caller the helper is given (`SCOPE_USER`). */
 export function drizzleScopeConjuncts(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -1004,6 +1015,7 @@ export function drizzleScopeConjuncts(
 function scopeConjuncts(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
+  user = SCOPE_USER,
 ): DrizzleScopeConjuncts {
   const tableName = repoTableName(agg, ctx);
   const scope = drizzleReadScope(agg, ctx);
@@ -1012,7 +1024,8 @@ function scopeConjuncts(
   const lower = (predicate: ExprIR, on: string): string =>
     (
       lowerToDrizzleSymbols(predicate, tableName, ctx, {
-        principalAccessor: `${T.requireCurrentUser}()`,
+        principalAccessor: user,
+        scopeUser: user,
       }) ??
       // Dropping this would ship unfiltered reads — a hard stop, not a fallback.
       refuseOutOfVocabulary("drizzle-predicate", `read restriction on '${on}'`)
@@ -1087,12 +1100,17 @@ export function drizzleStreamScopeCall(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   ignoring?: FilterBypass,
+  by?: string,
 ): string {
   if (!aggregateHasStreamScope(agg, ctx)) return "undefined";
   const kept = streamTenancyFor(agg, ctx.aggregates, { ignoring, split: true })?.restrictions ?? [];
   if (kept.length === 0) return "undefined";
   const fn = drizzleStreamScopeRef(agg);
-  return hasIgnoring(ignoring) ? `${fn}({ ignoring: ${ignoringArg(ignoring)} })` : `${fn}()`;
+  const args = [
+    ...(hasIgnoring(ignoring) ? [`ignoring: ${ignoringArg(ignoring)}`] : []),
+    ...(by !== undefined ? [`by: ${by}`] : []),
+  ];
+  return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
 }
 
 /** The `ignoring` argument a scope helper takes: `"*"`, or the capability list. */
@@ -1115,7 +1133,10 @@ export function drizzleStreamScopeConjuncts(
   const table = drizzleEventLogTable(ctx);
   return (streamTenancyFor(agg, ctx.aggregates, { split: true })?.restrictions ?? []).map((r) => ({
     expr: (
-      lowerToDrizzle(r.predicate!, table, ctx, { principalAccessor: "requireCurrentUser()" }) ??
+      lowerToDrizzle(r.predicate!, table, ctx, {
+        principalAccessor: SCOPE_USER,
+        scopeUser: SCOPE_USER,
+      }) ??
       // Dropping this would ship an unscoped stream — a hard stop, not a fallback.
       refuseOutOfVocabulary("drizzle-predicate", `stream tenancy of '${agg.name}'`)
     ).expr,
@@ -1130,8 +1151,8 @@ export function drizzleDiscriminatorEq(tableName: string, kind: string): string 
 }
 
 /** True when any restriction a read of `agg` applies reads the principal
- *  (`currentUser.<claim>`), so the repository must bind the ambient
- *  `requireCurrentUser()` accessor. */
+ *  (`currentUser.<claim>`), so the repository must bind its
+ *  caller's user. */
 export function readScopeUsesPrincipal(agg: EnrichedAggregateIR, ctx: BoundedContextIR): boolean {
   return allContextFilterEntries(agg, ctx).some((e) => exprUsesCurrentUser(e.predicate));
 }
@@ -1276,16 +1297,16 @@ export function contextFilterPredicate(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   bypass?: FilterBypass,
+  by?: string,
 ): string | null {
-  return drizzleScopeCall(agg, ctx, { ignoring: bypass });
+  return drizzleScopeCall(agg, ctx, { ignoring: bypass, by });
 }
 
 /** Lower an aggregate's write guard (authorization — the
  *  WRITE-ladder guard) to a single Drizzle predicate string, or null when the
  *  aggregate has no write-scope narrowing.  Throws a `QueryEmissionRefusal`
  *  when a declared scope is not lowerable.  Renders `currentUser.<field>`
- *  against the ambient `requireCurrentUser()` accessor, exactly like the read
- *  capability filter.  Adds the Drizzle ops it uses to `ops`. */
+ *  against the caller of the repository's `work`.  Adds the Drizzle ops it uses to `ops`. */
 export function writeScopePredicate(
   agg: EnrichedAggregateIR,
   tableName: string,
@@ -1295,7 +1316,8 @@ export function writeScopePredicate(
   const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
   const l = lowerToDrizzle(guard.predicate, tableName, ctx, {
-    principalAccessor: "requireCurrentUser()",
+    principalAccessor: WORK_USER,
+    scopeUser: WORK_USER,
   });
   // A declared write scope that cannot be lowered is a coded refusal: returning
   // null would drop the guard and leave every mutation unscoped (fail-open).
@@ -1324,7 +1346,7 @@ export function writeScopeGuardLines(
   ops.add("and");
   ops.add("eq");
   return [
-    `    const inScope = await this.db.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(and(eq(schema.${tableName}.id, id), ${pred})).limit(1);`,
+    `    const inScope = await this.work.run(async (handle) => ${T.sqlOf}<${DB}>(handle).select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(and(eq(schema.${tableName}.id, id), ${pred})).limit(1));`,
     `    if (inScope.length === 0) ${tsNotFoundThrow(agg.name, "id")}`,
   ];
 }

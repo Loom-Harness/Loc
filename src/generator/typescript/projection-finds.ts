@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
+import { projectionQueryParams } from "../../ir/plan/projection-params.js";
 import type { EnrichedBoundedContextIR, FindIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { isQueryTimeProjection, PLAIN_FIND_FLAGS } from "../../ir/types/loom-ir.js";
 import { pagedListReads } from "../../ir/util/paged-run.js";
@@ -56,7 +57,7 @@ export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContex
       const row: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
       const read = {
         ...PLAIN_FIND_FLAGS,
-        params: p.params ?? [],
+        params: [...projectionQueryParams(p, ctx)],
         filter: p.query?.filter,
         bypassAll: p.query?.bypassAll,
         bypassCaps: p.query?.bypassCaps,

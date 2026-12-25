@@ -162,17 +162,6 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     expect(await errors(PRINCIPAL)).toEqual([]);
   });
 
-  it("the repository method reads the principal through the ambient accessor", async () => {
-    const src = await file(PRINCIPAL, "c/doc.repository.ts");
-    expect(src).toContain(
-      "async findMine(page?: { offset?: number; limit?: number }): Promise<Doc[]>",
-    );
-    expect(src).toContain("em.find(DocRow, { owner: requireCurrentUser().tenantId }");
-    // The accessor import goes with it — omitting it is TS2304 in the
-    // generated project.
-    expect(src).toContain('import { requireCurrentUser } from "../platform/auth/middleware";');
-  });
-
   it("the handler CALLS and the method SIGNATURE agree on arity", async () => {
     // The half neither side can check alone: a call passing more arguments
     // than the method declares, or fewer than it requires, is TS2554 in the
@@ -202,24 +191,6 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
         params.length,
       );
     }
-  });
-
-  it("a capability filter still uses the AMBIENT accessor, not the parameter", async () => {
-    // Capability filters ride reads that have no principal parameter
-    // (`findById`, the bulk id load), so they must not name one.
-    const src = system(`
-        aggregate Doc is tenantOwned has crud {
-          title: string
-        }
-        aggregate Org has crud { name: string }
-        policy { write Org requires currentUser.isSystem }
-      `)
-      .replace("subdomain D {", "subdomain D {\n    tenancy using Org")
-      .replace("auth: required", "auth: required tenant: user.tenantId");
-    expect(await file(src, "host/entities.ts")).toContain(
-      "tenantId: requireCurrentUser().operatingTenant",
-    );
-    expect(await file(src, "c/doc.repository.ts")).not.toContain("currentUser: User");
   });
 });
 

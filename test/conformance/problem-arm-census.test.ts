@@ -78,7 +78,7 @@ const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
  *  enough to match the domain-floor arm too, which is the distinction under
  *  test. */
 const VALIDATION_ARM: Record<string, RegExp> = {
-  node: /title: "([^"]*)",\s*\n\s*status: 422,\s*\n\s*detail: "([^"]*)"/,
+  node: /answerProblem\(\s*c,\s*422,\s*\{\s*title: "([^"]*)",\s*detail: "([^"]*)"/,
   dotnet: /Title = "([^"]*)",\s*\n\s*Status = 422,\s*\n\s*Detail = "([^"]*)"/,
   java: /problem\(422, "([^"]*)", "([^"]*)", "problem\.field-invalid", request\)/,
   python: /problem\(request, 422, "([^"]*)", "([^"]*)", errors, code=/,

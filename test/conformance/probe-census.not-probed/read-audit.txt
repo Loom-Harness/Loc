@@ -1,0 +1,7 @@
+d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
+d: concurrency on GET /api/referrals/{id} :: no sample value for Referral.contact
+d: mask on GET /api/referrals :: no sample value for Referral.contact
+d: mask on GET /api/referrals/{id} :: no sample value for Referral.contact
+d: mask on GET /api/visits :: Visit.notes is not written by its create
+d: mask on GET /api/visits/{id} :: Visit.notes is not written by its create
+d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one

@@ -8,13 +8,16 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
+import { systemHasCrossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
+import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
 import { systemForEmission } from "../../src/system/deployable-view.js";
 import { errorsIn } from "../_helpers/generated-tsc.js";
 import { generateSystemFilesAndLoom } from "../_helpers/index.js";
 
 const CALLERS = "platform/auth/callers.ts";
+const BRIDGE = "platform/ambient-work.ts";
 const dirs: string[] = [];
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
@@ -37,9 +40,8 @@ async function project(fixture: string): Promise<Map<string, string>> {
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
   emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
+  emitWorkFiles(auth, { signIn: true, several: false, crossTenant: systemHasCrossOrgEmits(seen) });
   for (const [p, text] of auth) app.set(p, text);
-  for (const f of ["store", "work"])
-    app.set(`platform/${f}.ts`, readFileSync(`kit/node/platform/${f}.ts`, "utf8"));
   return app;
 }
 
@@ -71,10 +73,12 @@ async function load(app: Map<string, string>): Promise<Loaded> {
     writeFileSync(to, js);
   };
   write(CALLERS);
+  write(BRIDGE);
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
+    ...(await at("platform/ambient-work.mjs")),
     requestContext: (await at("platform/obs/als.mjs")).requestContext,
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
@@ -108,8 +112,31 @@ describe("the caller module compiles", () => {
   ])("in %s", async (fixture) => {
     const app = await project(fixture);
     // Node's own types are not loaded here.
-    expect(errorsIn(app, [CALLERS]).filter((e) => !e.includes("'node:crypto'"))).toEqual([]);
+    expect(errorsIn(app, [CALLERS, BRIDGE]).filter((e) => !e.includes("'node:crypto'"))).toEqual(
+      [],
+    );
   });
+});
+
+it("the bridge compiles in an app without a sign-in", () => {
+  const app = new TsOutputMap("bridge");
+  emitWorkFiles(app, { signIn: false, crossTenant: false, several: false });
+  app.set(
+    "platform/obs/als.ts",
+    "export declare const requestLog: () => { info(line: object): void };\n",
+  );
+  // What a module on the bridge writes, and a repository: the events it raises for nobody.
+  app.set(
+    "sales/dispatch.ts",
+    `import { ambientWork } from "../platform/ambient-work";
+import { raisedBy } from "../platform/auth/callers";
+export async function save(events: { type: "Paid" }[]) {
+  const work = ambientWork({ transaction: null }, { dispatch: async (_: { type: "Paid" }) => {} });
+  await work.raise(raisedBy(work.caller, events, undefined, { aggregate: "Order", id: "7" }));
+}
+`,
+  );
+  expect(errorsIn(app, [BRIDGE, CALLERS, "sales/dispatch.ts"])).toEqual([]);
 });
 
 describe("a caller", async () => {
@@ -148,7 +175,7 @@ describe("a caller", async () => {
 
   it("keeps their home tenant on record wherever they work", async () => {
     // The history of the tenant they entered hides them by it.
-    const homeOf = (caller: Loaded) => m.principalCopy(caller.user).homeOrg;
+    const homeOf = (caller: Loaded) => m.principalCopy(caller.user).homeTenant;
     const there = await enter(ann(), "globex");
     expect(homeOf(there.caller)).toBe("acme");
     expect(homeOf((await enter(there, "initech")).caller)).toBe("acme");
@@ -237,12 +264,16 @@ describe("another principal", async () => {
         "cause",
       );
     expect((await of("ann")).user).toMatchObject({ id: "ann", isSystem: false });
-    const visiting = { tenant: "acme", causedBy: "sam", cause: { id: "sam", homeOrg: "support" } };
+    const visiting = {
+      tenant: "acme",
+      causedBy: "sam",
+      cause: { id: "sam", homeTenant: "support" },
+    };
     const sam = await run(
       workOf(m.reactionScope(systemPrincipalFor(visiting), "acme", "x")),
       "cause",
     );
-    expect(m.principalCopy(sam.user)).toMatchObject({ id: "sam", homeOrg: "support" });
+    expect(m.principalCopy(sam.user)).toMatchObject({ id: "sam", homeTenant: "support" });
     expect((await of(null)).user).toMatchObject({ id: null, isSystem: false });
   });
 });
@@ -303,7 +334,7 @@ describe("what a frame looks up", () => {
         return admits;
       },
     });
-    const copy = { id: "sam", homeOrg: "support", permissions: ["shop.ordersArchive"] };
+    const copy = { id: "sam", homeTenant: "support", permissions: ["shop.ordersArchive"] };
     const system = m.systemPrincipalFor({ tenant: "acme", causedBy: "sam", cause: copy });
     const asCause = () =>
       m.asPrincipal(
@@ -385,7 +416,7 @@ describe("the ambient functions and this module agree", async () => {
     tenant: "acme",
     causedBy: "sam",
     actor: null,
-    cause: { id: "sam", homeOrg: "support" },
+    cause: { id: "sam", homeTenant: "support" },
   };
   const janitor = { as: { service: "Janitor" } } as const;
   const cause = { as: "cause" } as const;
@@ -421,5 +452,104 @@ describe("the ambient functions and this module agree", async () => {
         await ambient.runAsEventOrigin(from, () => now(blocks)),
       );
     }
+  });
+
+  // Code with no `work` yet opens a converted repository through the bridge.  What the
+  // repository raises has to reach the listeners as today's save sends it.
+  const bridged = async (rowTenant: string | undefined, blocks: readonly Block[]) => {
+    const heard = { today: [] as unknown[], bridge: [] as unknown[] };
+    const carried: unknown[] = [];
+    const listener = (into: unknown[]) => {
+      const note = () => {
+        const { currentUser, actorId, correlationId } = m.requestContext();
+        const { causeCopy, ...user } = currentUser;
+        into.push({
+          user,
+          causeCopy,
+          actorId,
+          correlationId,
+          origin: ambient.currentEventOrigin(),
+        });
+      };
+      return {
+        dispatch: async () => note(),
+        recordDurable: async (events: readonly { type: string }[]) => {
+          note();
+          return events.filter((e) => e.type !== "Kept");
+        },
+      };
+    };
+    const events = [Paid, { type: "Kept" }];
+    const leaf = async (): Promise<void> => {
+      const today = listener(heard.today);
+      const row = rowTenant ?? "";
+      const rest = await ambient.runInRowTenant(row, () => today.recordDurable(events));
+      for (const _ of rest) await ambient.runInRowTenant(row, () => today.dispatch());
+      const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+      await m.ambientWork(db, listener(heard.bridge)).transaction(async (work: Loaded) => {
+        const raised = m.raisedBy(work.caller, events, rowTenant);
+        // Today's dispatcher reads the frame, not this value, so it is compared itself.
+        const { tenant, causedBy, cause, sentFrom } = raised[0].origin;
+        carried.push({ tenant, causedBy, cause, sentFrom });
+        const { currentUser, actorId } = m.requestContext();
+        expect(m.stampedBy(work.caller)).toEqual({ currentUser, actorId });
+        await work.raise(raised);
+      });
+    };
+    const walk = ([next, ...rest]: readonly Block[]): Promise<void> => {
+      if (next === undefined) return leaf();
+      return "in" in next
+        ? ambient.runInOrg(next.in, at, () => walk(rest))
+        : ambient.runAsPrincipal(next.as, at, () => walk(rest));
+    };
+    return { heard, carried, walk: () => walk(blocks) };
+  };
+
+  it.each(walks)("the bridge delivers in %s as today", async (_name, blocks) => {
+    for (const rowTenant of [undefined, "acme", "globex", "initech"])
+      for (const enter of [
+        (body: () => Promise<void>) => ambient.runAsUser(claims, body),
+        (body: () => Promise<void>) => ambient.runAsEventOrigin(event, body),
+      ]) {
+        const { heard, carried, walk } = await bridged(rowTenant, blocks);
+        await enter(walk);
+        expect(heard.today).toHaveLength(2);
+        const { tenant, causedBy, cause, sentFrom } = (heard.today[0] as Loaded).origin;
+        expect(carried, `row of ${rowTenant ?? "no tenant"}`).toEqual([
+          { tenant, causedBy, cause, sentFrom },
+        ]);
+        // A frame opened for another tenant has a correlation id of its own.
+        const own = heard.today.map((h) => (h as { correlationId: string }).correlationId);
+        const got = heard.bridge.map((h) => (h as { correlationId: string }).correlationId);
+        if (new Set([...own, ...got]).size > 1) {
+          for (const h of [...heard.today, ...heard.bridge])
+            (h as { correlationId?: string }).correlationId = undefined;
+        }
+        expect(heard.bridge, `row of ${rowTenant ?? "no tenant"}`).toEqual(heard.today);
+      }
+  });
+
+  it("the bridge logs what it delivers, with the row it was raised on", async () => {
+    const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+    await ambient.runAsUser(claims, async () => {
+      const work = m.ambientWork(db, { dispatch: async () => {} });
+      await work.raise(m.raisedBy(work.caller, [Paid], undefined, { aggregate: "Bill", id: "7" }));
+      expect(m.lines.at(-1)).toMatchObject({
+        event: "event_dispatched",
+        event_type: "Paid",
+        aggregate: "Bill",
+        id: "7",
+      });
+    });
+  });
+
+  it("the bridge has a caller where there is none", async () => {
+    const db = { transaction: null };
+    const work = m.ambientWork(db, { dispatch: async () => {} });
+    expect(work.caller).toEqual({ kind: "anonymous" });
+    expect(m.stampedBy(work.caller)).toEqual({ currentUser: null, actorId: null });
+    const nobody = await m.logFrame(null, async () => work.caller);
+    expect(nobody).toEqual({ kind: "anonymous" });
+    expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");
   });
 });
