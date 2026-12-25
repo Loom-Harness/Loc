@@ -34,8 +34,9 @@ value that was stored. What does the form show, and what does it send?
 The fact is decided once: `clientPrefillDefault`
 (`src/generator/_frontend/client-prefill.ts`) applies `isServerSourcedDefault`
 to a create-request field only, and the shared form model records it as
-`FormFieldSpec.prefill = { from: "client"; expr }`.  Each target seeds the
-field from that decision where its create form builds its initial values, and
+`FormFieldSpec.prefill = { from: "client"; expr }`.  A target that
+renders the form seeds the field from that decision where its create form builds
+its initial values, and
 renders a `currentUser` expression through its own walker's claims seam; no
 target re-derives which fields qualify.
 

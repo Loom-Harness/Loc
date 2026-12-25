@@ -927,8 +927,9 @@ error, so it cannot reach a user's project.
 
 ### Scaffolded forms — the shared form model (`src/generator/_frontend/form-spec.ts`)
 
-Every frontend renders create / update / operation / workflow forms from one
-framework-neutral `FormSpec`.  For each field it decides:
+Create / update / operation / workflow forms render from one framework-neutral
+`FormSpec`, on React with the shadcn pack: a form writes through an api, which a
+frozen frontend refuses.  For each field it decides:
 
 | Fact | Rule |
 | --- | --- |
@@ -941,7 +942,7 @@ Each target renders a field through a `FormFieldArms` table — one arm per kind
 — so a new kind fails to type-check until every target has an arm.
 `test/generator/_frontend/form-spec-census.test.ts` pins every table to the full
 kind set and generates `test/behavioral/form-spec-ui.ddd` (one field of every
-kind) on all six frontends, failing on a placeholder stub.  The booted form
+kind) on React, failing on a placeholder stub.  The booted form
 behaviour (prefill, absence, collections, pickers, the opt-in optional group,
 part-table columns) is the `form-spec` probe of the behavioural UI legs
 (`test/behavioral/form-spec-ui.mjs`).
