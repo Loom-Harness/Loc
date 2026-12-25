@@ -1,3 +1,6 @@
+// A gateway deployable is refused in version 1 (`loom.gateway-after-v1`).  The rules
+// of its shape and its emitters stay for the version that admits it.
+//
 // The gateway deployable's shape: `gathers:` and `apps { … }` belong on a
 // gateway and only there, a gateway carries no clause that hosts domain code or
 // a ui, each gathered part sits under a well-formed path of its own, and each
@@ -78,6 +81,11 @@ export function checkGatewayDeployable(d: Deployable, accept: ValidationAcceptor
     }
     return;
   }
+  accept("error", diagMessage("loom.gateway-after-v1", { name: d.name }), {
+    node: d,
+    property: "platform",
+    code: "loom.gateway-after-v1",
+  });
   if (d.gathers.length === 0) {
     accept("error", diagMessage("loom.gateway-gathers-missing", { name: d.name }), {
       node: d,

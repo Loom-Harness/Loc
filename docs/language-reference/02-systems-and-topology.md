@@ -596,6 +596,8 @@ A mismatch (a `framework: phoenixLiveView` ui on a `web` host, say) is rejected 
 
 ## Gateway platform & `gathers:`
 
+> The gateway is not part of version 1: `platform: gateway` is refused (`loom.gateway-after-v1`), and each web deployable has a port of its own. This section describes the construct as it comes after version 1.
+
 ```
 GatheredPart: deployable=[Deployable] 'at' path=STRING;
 GatewayApp:   'app' part=[Deployable] 'label' label=STRING;
@@ -603,7 +605,7 @@ GatewayApp:   'app' part=[Deployable] 'label' label=STRING;
 
 A `gateway` deployable is one front door over several web deployables: its `gathers:` clause lists each one with the base path it is served under. Its optional `apps { … }` block is the list of apps it offers, written by hand: each entry names a gathered part and its label, in the order shown.
 
-```ddd
+```text
 deployable site {
   platform: gateway
   port: 8080
