@@ -700,6 +700,15 @@
     {
       "seq": 27,
       "method": "GET",
+      "path": "/api/projections/visit_totals",
+      "status": 200,
+      "body": {
+        "visits": 5
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
       "body": {
@@ -711,7 +720,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "GET",
       "path": "/api/cards",
       "status": 200,
@@ -750,7 +759,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -845,47 +854,6 @@
       }
     },
     {
-      "seq": 30,
-      "method": "GET",
-      "path": "/api/trail/{id}",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "action": "Cards",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "medic"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
-              "name"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "Patient"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
       "seq": 31,
       "method": "GET",
       "path": "/api/trail/{id}",
@@ -929,6 +897,47 @@
     {
       "seq": 32,
       "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
       "path": "/api/projections/visit_city",
       "status": 200,
       "body": [
@@ -950,7 +959,7 @@
       ]
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -991,7 +1000,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "GET",
       "path": "/api/projections/visit_home",
       "status": 200,
@@ -1029,7 +1038,7 @@
       ]
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -1097,7 +1106,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "POST",
       "path": "/api/patients",
       "status": 201,
@@ -1106,7 +1115,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "POST",
       "path": "/api/visits",
       "status": 201,
@@ -1115,14 +1124,14 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "POST",
       "path": "/api/visits/{id}/admit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -1135,7 +1144,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "GET",
       "path": "/api/projections/admissions/{id}",
       "status": 200,
@@ -1146,7 +1155,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 42,
       "method": "GET",
       "path": "/api/workflows/stay/instances/{id}",
       "status": 200,
@@ -1156,7 +1165,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 43,
       "method": "GET",
       "path": "/api/patients",
       "status": 200,
@@ -1234,7 +1243,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 44,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -1275,14 +1284,14 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 45,
       "method": "GET",
       "path": "/api/visits/{id}/was-admitted",
       "status": 200,
       "body": true
     },
     {
-      "seq": 45,
+      "seq": 46,
       "method": "GET",
       "path": "/api/admission-page",
       "status": 200,
@@ -1297,74 +1306,6 @@
         "page": 1,
         "pageSize": 20,
         "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 46,
-      "method": "GET",
-      "path": "/api/trail/{id}",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "action": "GetAdmissions",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "medic"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
-              "reason"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "Admissions"
-          },
-          {
-            "action": "AdmissionPage",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "medic"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
-              "reason"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "Admissions"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
         "totalPages": 1
       }
     },
@@ -1438,11 +1379,70 @@
     },
     {
       "seq": 48,
-      "method": "POST",
-      "path": "/api/patients",
-      "status": 201,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
       "body": {
-        "id": "<volatile:key>"
+        "items": [
+          {
+            "action": "GetAdmissions",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          },
+          {
+            "action": "AdmissionPage",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
       }
     },
     {
@@ -1457,7 +1457,7 @@
     {
       "seq": 50,
       "method": "POST",
-      "path": "/api/visits",
+      "path": "/api/patients",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -1466,12 +1466,21 @@
     {
       "seq": 51,
       "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
       "path": "/api/visits/{id}/find",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 52,
+      "seq": 53,
       "method": "GET",
       "path": "/api/visits/{id}/ward-findings",
       "status": 200,
@@ -1484,7 +1493,7 @@
       ]
     },
     {
-      "seq": 53,
+      "seq": 54,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -1554,7 +1563,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 55,
       "method": "GET",
       "path": "/api/visits/{id}/history",
       "status": 200,
@@ -1635,7 +1644,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 56,
       "method": "GET",
       "path": "/api/trail/{id}",
       "status": 200,
@@ -1789,7 +1798,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 57,
       "method": "POST",
       "path": "/api/boxes",
       "status": 201,
@@ -1798,7 +1807,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 58,
       "method": "GET",
       "path": "/api/boxes/{id}",
       "status": 200,
@@ -1808,7 +1817,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 59,
       "method": "GET",
       "path": "/api/openings",
       "status": 200,
@@ -1826,7 +1835,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 60,
       "method": "GET",
       "path": "/api/boxes/{id}",
       "status": 500,
@@ -1843,7 +1852,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 61,
       "method": "GET",
       "path": "/api/openings",
       "status": 200,
@@ -1861,7 +1870,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 62,
       "method": "PATCH",
       "path": "/api/patients",
       "status": 405,
@@ -1875,7 +1884,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 63,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1889,7 +1898,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 64,
       "method": "POST",
       "path": "/api/patients",
       "status": 400,
@@ -1903,7 +1912,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 65,
       "method": "GET",
       "path": "/api/projections/admissions/{id}",
       "status": 404,
@@ -1917,7 +1926,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 66,
       "method": "GET",
       "path": "/api/workflows/stay/instances/{id}",
       "status": 404,
@@ -1931,7 +1940,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 67,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1941,7 +1950,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 68,
       "method": "POST",
       "path": "/api/visits/{id}/admit",
       "status": 422,
