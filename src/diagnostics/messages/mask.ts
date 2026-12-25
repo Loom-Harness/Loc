@@ -116,9 +116,9 @@ export const messages = {
   }) =>
     `${p.kind} '${p.record}' field '${p.field}' is \`${p.access}\`, but a record is sent as declared. ` +
     `Leave the field out of the record.`,
-  "loom.mask-row-field#instance": (p: { row: unknown; field: unknown }) =>
-    `'${p.field}' is \`internal\` or \`secret\` in workflow '${p.row}', and an instance read leaves it ` +
-    `out. Only the workflow's own bodies read it.`,
+  "loom.mask-row-field#instance": (p: { record: unknown; row: unknown; field: unknown }) =>
+    `'${p.record}' is the record an instance of workflow '${p.row}' is answered as, and '${p.field}' is ` +
+    `\`internal\` or \`secret\` there. Leave the field out of the record.`,
   "loom.mask-exposed#masked": (p: { vias: unknown }) =>
     `\`exposed(…)\` lets a value computed from '${p.vias}' leave here for readers who may not read that.`,
   "loom.mask-exposed#rows": (p: { rows: unknown }) =>

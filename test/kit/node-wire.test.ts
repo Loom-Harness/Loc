@@ -1,3 +1,4 @@
+// Holds D-TYPED-EXITS (docs/decisions/D-TYPED-EXITS.md).
 // The node kit's answer door (`kit/node/platform/wire`).  What must NOT compile
 // is stated with `@ts-expect-error`: `npm run test:typecheck` (project
 // `kit/node/tsconfig.json`) fails when one of those lines starts to compile.

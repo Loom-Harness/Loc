@@ -178,9 +178,9 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     // Without the filter arm the typed exception is still a 500.
     {
       why: "WireFormatException arm in the exception filter",
-      shape: /context\.Exception is WireFormatException wfe/,
+      shape: /context\.Exception is WireFormatException wireFormat/,
     },
-    { why: "pointer reaches the body", shape: /\["pointer"\] = wfe\.FieldPointer/ },
+    { why: "pointer reaches the body", shape: /\["pointer"\] = wireFormat\.FieldPointer/ },
   ],
   java: [
     {
@@ -198,7 +198,7 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     },
     {
       why: "value-object money goes through it",
-      shape: /new Offer\(WireFormatException\.money\(request\.price\(\), at \+ "\/price"\)/,
+      shape: /new Offer\(WireFormatException\.money\(request\.price\(\), pointer \+ "\/price"\)/,
     },
     { why: "@ExceptionHandler arm", shape: /@ExceptionHandler\(WireFormatException\.class\)/ },
   ],
@@ -238,16 +238,16 @@ const BAD_MONEY_STRING: Record<Platform, Seam[]> = {
     // `force_change`, which is where the pre-fix Ecto.ChangeError 500 came from.
     {
       why: "decimal op-param guard",
-      shape: /defp __decimal_param\(record, field, value\) when is_binary\(value\) do/,
+      shape: /defp decimal_param\(record, field, value\) when is_binary\(value\) do/,
     },
     {
       why: "guard leads the with-chain",
       shape:
-        /with \{:ok, new_price\} <- __decimal_param\(record, :new_price, Map\.get\(params, "newPrice"\)\)/,
+        /with \{:ok, new_price\} <- decimal_param\(product, :new_price, Map\.get\(params, "newPrice"\)\)/,
     },
     {
       why: "renders as the standard changeset 422",
-      shape: /defp __param_error\(record, field, value, message, code, params\) do/,
+      shape: /defp param_error\(record, field, value, message, code, params\) do/,
     },
     // The create/update path's guard is the Ecto field TYPE: cast/3 answers
     // :error for a non-decimal string and the changeset renders 422.  Widening
@@ -332,22 +332,21 @@ const FRACTIONAL_INT: Record<Platform, Seam[]> = {
   elixir: [
     {
       // Since Schemathesis F11 the `int` guard also carries the DECLARED int32
-      // range, so it is `__int32_param` (a `long` keeps the type-only
+      // range, so it is `int32_param` (a `long` keeps the type-only
       // `__int_param`, whose ceiling is the `D-LONG-AVG-DEFAULTS` one).
       // The probe this file runs is unchanged: 1.5 is not an integer however
       // wide the range, so it still lands on the typed-error clause below.
       why: "int op-param guard",
       shape:
-        /defp __int32_param\(_record, _field, value\)\s+when is_integer\(value\) and value >= -2147483648 and value <= 2147483647,\s+do: \{:ok, value\}/,
+        /defp int32_param\(_record, _field, value\)\s+when is_integer\(value\) and value >= -2147483648 and value <= 2147483647,\s+do: \{:ok, value\}/,
     },
     {
       why: "everything else is a typed error",
-      shape:
-        /__param_error\(record, field, value, "Invalid integer", "field\.type-mismatch", nil\)/,
+      shape: /param_error\(record, field, value, "Invalid integer", "field\.type-mismatch", nil\)/,
     },
     {
       why: "guard is in the with-chain",
-      shape: /__int32_param\(record, :new_qty, Map\.get\(params, "newQty"\)\)/,
+      shape: /int32_param\(product, :new_qty, Map\.get\(params, "newQty"\)\)/,
     },
     { why: "int column is :integer, so cast/3 rejects 1.5", shape: /field :qty, :integer/ },
   ],
@@ -397,7 +396,7 @@ const MONEY_OUT_OF_RANGE: Record<Platform, Seam[]> = {
   dotnet: [
     {
       why: "post-parse magnitude guard",
-      shape: /System\.Math\.Abs\(__wp_request_Price\) < 1000000000000000m/,
+      shape: /System\.Math\.Abs\(price\) < 1000000000000000m/,
       file: /Controller\.cs$/,
     },
     {
@@ -434,16 +433,16 @@ const MONEY_OUT_OF_RANGE: Record<Platform, Seam[]> = {
     // never reaches the op-param guard.  Both are asserted.
     {
       why: "op-param range guard",
-      shape: /if __money_in_range\?\(Decimal\.new\(value\)\) do/,
+      shape: /if money_in_range\?\(Decimal\.new\(value\)\) do/,
     },
     {
       why: "op-param refusal message",
       shape:
-        /__param_error\(record, field, value, "Money out of range", "field\.money-range", %\{value: value\}\)/,
+        /param_error\(record, field, value, "Money out of range", "field\.money-range", %\{value: value\}\)/,
     },
     {
       why: "changeset-path validate_change on the money column",
-      shape: /\|> validate_change\(:price, &__money_range\/2\)/,
+      shape: /\|> validate_change\(:price, &money_range\/2\)/,
     },
     {
       why: "changeset-path bound",
@@ -515,11 +514,11 @@ const INT32_OVERFLOW: Record<Platform, Seam[]> = {
     {
       why: "the op-param guard sends the sentence bare",
       shape:
-        /defp __int32_param\(record, field, value\) when is_integer\(value\),\s+do: \{:error, Ecto\.Changeset\.add_error\(Ecto\.Changeset\.change\(record, %\{\}\), field, "Integer out of range", msg_code: "field\.integer-range", rule_params: %\{min: -2147483648, max: 2147483647\}\)\}/,
+        /defp int32_param\(record, field, value\) when is_integer\(value\),\s+do: \{:error, Ecto\.Changeset\.add_error\(Ecto\.Changeset\.change\(record, %\{\}\), field, "Integer out of range", msg_code: "field\.integer-range", rule_params: %\{min: -2147483648, max: 2147483647\}\)\}/,
     },
     {
       why: "the changeset path sends it too",
-      shape: /\|> validate_change\(:qty, &__int32_range\/2\)/,
+      shape: /\|> validate_change\(:qty, &int32_range\/2\)/,
     },
   ],
 };
@@ -587,7 +586,7 @@ describe("M-T6.48 — malformed numeric input answers a typed 4xx (all five back
     const ENVELOPE: Record<Platform, RegExp> = {
       // zod issues surface through the router's own ZodError arm.
       node: /Invalid decimal/,
-      dotnet: /context\.Exception is WireFormatException wfe/,
+      dotnet: /context\.Exception is WireFormatException wireFormat/,
       java: /@ExceptionHandler\(WireFormatException\.class\)/,
       python: /PydanticCustomError/,
       elixir: /Ecto\.Changeset\.add_error/,

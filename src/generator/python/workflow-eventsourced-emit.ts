@@ -7,6 +7,7 @@ import type {
   WorkflowIR,
 } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
+import { plural } from "../../util/naming.js";
 import { pyRef } from "../_imports/python.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { PY_CALENDAR_DATE } from "./emit/calendar-date.js";
@@ -28,7 +29,7 @@ import { pyStateZero } from "./state-zero.js";
 // Python aggregates fold against private `self._field` backing + properties,
 // which doesn't fit a plain saga-state bag; so (like the Hono port) the fold
 // target is a small class with PUBLIC attributes and the appliers render via a
-// dedicated stmt renderer with `thisName: "state"` (target → `state.field`,
+// dedicated stmt renderer with `thisName: "__state"` (target → `__state.field`,
 // value → `renderPyExpr(.., { thisName: "state" })`).  These helpers live in
 // `app/host/dispatch.py` (where the handlers are); the dispatch handler's ES branch
 // (dispatch-builder.ts) folds-on-load and appends own-events.
@@ -71,9 +72,9 @@ export function esFns(wf: WorkflowIR): {
 } {
   const s = DOMAIN_NAMES.python.stem(wf.name);
   return {
-    fold: `_fold_${s}`,
-    load: `_load_${s}_events`,
-    loadAll: `_load_all_${s}`,
+    fold: `fold_${s}`,
+    load: `load_${s}_events`,
+    loadAll: `load_all_${DOMAIN_NAMES.python.stem(plural(wf.name))}`,
     append: `_append_${s}_events`,
   };
 }
@@ -126,8 +127,8 @@ function pyStateType(t: TypeIR): string {
  *  an internal invariant violation. */
 export function renderApplierStmt(s: StmtIR, indent: string): string {
   const target = (segments: readonly string[]): string =>
-    `state.${segments.map((x) => DOMAIN_NAMES.python.prop(x)).join(".")}`;
-  const rctx = { thisName: "state" } as const;
+    `__state.${segments.map((x) => DOMAIN_NAMES.python.prop(x)).join(".")}`;
+  const rctx = { thisName: "__state" } as const;
   const nested = (stmts: readonly StmtIR[]): string =>
     stmts.length === 0
       ? `${indent}    pass`
@@ -138,7 +139,7 @@ export function renderApplierStmt(s: StmtIR, indent: string): string {
     case "add":
       return `${indent}${target(s.target.segments)}.append(${renderPyExpr(s.value, rctx)})`;
     case "remove":
-      return `${indent}${target(s.target.segments)} = [__e for __e in ${target(s.target.segments)} if __e != (${renderPyExpr(s.value, rctx)})]`;
+      return `${indent}${target(s.target.segments)} = [__item for __item in ${target(s.target.segments)} if __item != (${renderPyExpr(s.value, rctx)})]`;
     case "let":
       // Escaped like every `refKind: "let"` use site (`let from` → `from_`).
       return `${indent}${DOMAIN_NAMES.python.binding(s.name)} = ${renderPyExpr(s.expr, rctx)}`;
@@ -172,7 +173,7 @@ export function renderApplierStmt(s: StmtIR, indent: string): string {
 
 /** The full fold block for one event-sourced workflow, emitted into
  *  `app/host/dispatch.py`: the `<Wf>State` class, per-applier fold functions, the
- *  `_apply_<wf>` dispatch, the `_fold_<wf>` rehydrator, the stream load/append
+ *  `_apply_<wf>` dispatch, the `fold_<wf>` rehydrator, the stream load/append
  *  helpers, and the (de)serialisers. */
 export function esWorkflowFoldBlock(
   wf: WorkflowIR,
@@ -213,16 +214,16 @@ export function esWorkflowFoldBlock(
   const applierFns = (wf.appliers ?? []).flatMap((ap) => {
     const body = ap.statements.map((s) => renderApplierStmt(s, "    "));
     return [
-      `def _apply_${DOMAIN_NAMES.python.stem(wf.name)}_${DOMAIN_NAMES.python.stem(ap.event)}(state: ${T}, ${DOMAIN_NAMES.python.binding(ap.param)}: ${ap.event}) -> None:`,
+      `def _apply_${DOMAIN_NAMES.python.stem(wf.name)}_${DOMAIN_NAMES.python.stem(ap.event)}(__state: ${T}, ${DOMAIN_NAMES.python.binding(ap.param)}: ${ap.event}) -> None:`,
       ...(body.length > 0 ? body : ["    pass"]),
       "",
     ];
   });
   const applyDispatch = lines(
-    `def _apply_${DOMAIN_NAMES.python.stem(wf.name)}(state: ${T}, ev: DomainEvent) -> None:`,
+    `def _apply_${DOMAIN_NAMES.python.stem(wf.name)}(state: ${T}, event: DomainEvent) -> None:`,
     ...(wf.appliers ?? []).flatMap((ap, i) => [
-      `    ${i === 0 ? "if" : "elif"} isinstance(ev, ${ap.event}):`,
-      `        _apply_${DOMAIN_NAMES.python.stem(wf.name)}_${DOMAIN_NAMES.python.stem(ap.event)}(state, ev)`,
+      `    ${i === 0 ? "if" : "elif"} isinstance(event, ${ap.event}):`,
+      `        _apply_${DOMAIN_NAMES.python.stem(wf.name)}_${DOMAIN_NAMES.python.stem(ap.event)}(state, event)`,
     ]),
   );
 
@@ -236,8 +237,8 @@ export function esWorkflowFoldBlock(
   const foldFn = lines(
     `def ${fns.fold}(key: str, events: list[DomainEvent]) -> ${T}:`,
     `    state = ${T}(${seeds})`,
-    "    for ev in events:",
-    `        _apply_${DOMAIN_NAMES.python.stem(wf.name)}(state, ev)`,
+    "    for event in events:",
+    `        _apply_${DOMAIN_NAMES.python.stem(wf.name)}(state, event)`,
     "    return state",
   );
 
@@ -251,7 +252,7 @@ export function esWorkflowFoldBlock(
     `            .order_by(${row}.version)`,
     "        )",
     "    ).scalars().all()",
-    `    return [_${DOMAIN_NAMES.python.stem(wf.name)}_row_to_event(r) for r in rows]`,
+    `    return [_${DOMAIN_NAMES.python.stem(wf.name)}_row_to_event(row) for row in rows]`,
   );
 
   // Load-all: read every stream ordered by (stream_id, version), group by
@@ -266,10 +267,10 @@ export function esWorkflowFoldBlock(
     `            .order_by(${row}.stream_id, ${row}.version)`,
     "        )",
     "    ).scalars().all()",
-    "    by_stream: dict[str, list[DomainEvent]] = {}",
-    "    for r in rows:",
-    `        by_stream.setdefault(r.stream_id, []).append(_${DOMAIN_NAMES.python.stem(wf.name)}_row_to_event(r))`,
-    `    return [${fns.fold}(key, evs) for key, evs in by_stream.items()]`,
+    "    streams: dict[str, list[DomainEvent]] = {}",
+    "    for row in rows:",
+    `        streams.setdefault(row.stream_id, []).append(_${DOMAIN_NAMES.python.stem(wf.name)}_row_to_event(row))`,
+    `    return [${fns.fold}(key, events) for key, events in streams.items()]`,
   );
   const appendFn = lines(
     `async def ${fns.append}(session: AsyncSession, key: str, events: list[DomainEvent]) -> None:`,
@@ -283,15 +284,15 @@ export function esWorkflowFoldBlock(
     "        )",
     "    ).scalar()",
     "    version = prior or 0",
-    "    for ev in events:",
+    "    for event in events:",
     "        version += 1",
     "        await session.execute(",
     `            ${INSERT}(${row}).values(`,
     `                stream_type="${workflowStreamType(wf)}",`,
     "                stream_id=key,",
     "                version=version,",
-    "                type=type(ev).type,",
-    `                data=_${DOMAIN_NAMES.python.stem(wf.name)}_event_to_data(ev),`,
+    "                type=type(event).type,",
+    `                data=_${DOMAIN_NAMES.python.stem(wf.name)}_event_to_data(event),`,
     `                occurred_at=${PY.datetime}.now(${PY.UTC}),`,
     "            )",
     "        )",
@@ -308,12 +309,12 @@ export function esWorkflowFoldBlock(
     `    raise ValueError(f"unknown ${wf.name} event type: {row.type}")`,
   );
   const eventToData = lines(
-    `def _${DOMAIN_NAMES.python.stem(wf.name)}_event_to_data(ev: DomainEvent) -> dict[str, object]:`,
+    `def _${DOMAIN_NAMES.python.stem(wf.name)}_event_to_data(event: DomainEvent) -> dict[str, object]:`,
     ...foldedEvents.flatMap((ev, i) => [
-      `    ${i === 0 ? "if" : "elif"} isinstance(ev, ${ev.name}):`,
-      `        return {${ev.fields.map((f) => `"${f.name}": ${toData(`ev.${DOMAIN_NAMES.python.prop(f.name)}`, f.type, ctx)}`).join(", ")}}`,
+      `    ${i === 0 ? "if" : "elif"} isinstance(event, ${ev.name}):`,
+      `        return {${ev.fields.map((f) => `"${f.name}": ${toData(`event.${DOMAIN_NAMES.python.prop(f.name)}`, f.type, ctx)}`).join(", ")}}`,
     ]),
-    `    raise ValueError(f"unknown event: {type(ev).__name__}")`,
+    `    raise ValueError(f"unknown event: {type(event).__name__}")`,
   );
 
   return lines(

@@ -2,13 +2,13 @@
 
 The core building blocks of a bounded context: `aggregate` roots (and their header modifiers), `valueObject`s, nested `entity` parts joined via `contains`, `event`s, `enum`s, the field grammar — defaults, inline `check`s, access modifiers, and sensitivity tags — the set-level `unique (…)` invariant, and the application-layer `commandHandler` / `queryHandler` pair. Reach for this chapter when you need to know exactly what a declaration emits: which table, which DTO, which fields cross the wire.
 
-> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **Docs:** [`../language.md`](../language.md), [`../capabilities.md`](../capabilities.md)
+> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
 
 Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab.
 
 ## `aggregate`
 
-An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id` primary key automatically (you never declare `id`), and gets a repository. The id type is always `guid` (UUIDv7-minted) and is not configurable. The header has three regions:
+An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id` primary key automatically (you never declare `id`), and gets a repository. The id type is always `guid` (UUIDv7-minted) and is not configurable. There is no `ids` clause: `aggregate Order ids guid { … }` is a parse error. The header has three regions:
 
 ```
 (abstract)? aggregate Name (extends Base)?
@@ -41,7 +41,7 @@ export const ordersSchema = pgSchema("orders");
 export const orders = ordersSchema.table("orders", {
   id: uuid("id").primaryKey(),
   reference: text("reference").notNull(),
-  version: integer("version").notNull(),      // implicit — see below
+  rowVersion: integer("row_version").notNull(),   // from `is optimisticallyConcurrent`, below
 });
 ```
 ```ts
@@ -81,7 +81,7 @@ public record OrderId(UUID value) implements Serializable {
 @schema_prefix "orders"
 schema "orders" do
   field :reference, :string
-  field :version, :integer, default: 1
+  field :row_version, :integer, default: 1
 end
 ```
 ::: end
@@ -98,6 +98,20 @@ CREATE TABLE "orders"."docs" (
   PRIMARY KEY ("id")
 );
 ```
+
+### Members of an aggregate, a part and a value object
+
+| Member of an `aggregate` | Where |
+|---|---|
+| `name: Type …` property | [Fields](#fields-property) |
+| `contains name: Part[]` (or `Part`, `Part?`), `entity Name { … }` | [`entity` parts](#entity-parts--contains) |
+| `derived`, `[private] invariant`, `function` | [Invariants, derived & functions](07-invariants-derived-functions.md) |
+| `unique (a, b)` | [`unique`](#unique---the-set-level-invariant) |
+| `[private] operation`, `create`, `destroy`, `apply` | [Behavior & statements](06-behavior-and-statements.md) |
+| `filter`, `stamp` (and `is Cap` in the header) | [Capabilities](11-capabilities-filters-stamps.md) |
+| `test "…" { }` (or `test "…" for Order` beside the aggregate) | [Testing](18-testing.md) |
+
+An `entity` part holds only properties, `contains`, `derived`, `invariant` and `function`; `operation`, `create`, `destroy`, `apply`, `unique` and `test` belong to the root and do not parse inside a part. A `valueObject` holds properties, `derived`, `invariant`, `function` and `test`. `operation`, `create` and `destroy` declared directly in a `context` are a parse error too: they belong inside an aggregate.
 
 ## `valueObject`
 
@@ -166,7 +180,7 @@ class Money:
 == elixir
 ```elixir
 # lib/api_elixir/orders/order.ex — a VO is its leaf columns plus a virtual field
-field :total, Loom.ValueObject, fields: [...], virtual: true
+field :total, App.ValueObject, fields: [...], virtual: true
 field :total_amount, :decimal
 field :total_currency, Ecto.Enum, values: [:USD, :EUR]
 
@@ -184,9 +198,60 @@ OpenApiSpex.schema(%{
 >
 > There is no `embedded_schema` for a composite VO; a VO carrying a `check` gets a *schemaless-changeset validator module* beside the owner (a `@types` map + `cast/3` + the invariant validators + `new/1`), and an unconstrained VO gets no module at all.
 
+### Comparing value objects
+
+Two value objects are equal when their fields are. `a == b` and `a.equals(b)` are the same comparison; `equals` is an intrinsic every value object has ([`../stdlib.md`](../stdlib.md#value-object-equality)).
+
+```ddd
+valueObject Berth { pier: string  position: int }
+aggregate Ship is optimisticallyConcurrent, has crud {
+  berth: Berth
+  function isAt(pier: string, position: int): bool = berth.equals(Berth { pier: pier, position: position })
+}
+```
+
+::: tabs backend
+== node
+```ts
+public isAt(pier: string, position: number): boolean { return (this._berth.equals(new Berth(pier, position))); }
+```
+== dotnet
+```csharp
+public bool IsAt(string pier, int position) => (this.Berth == new Berth(pier, position));   // record equality
+```
+== java
+```java
+public boolean isAt(String pier, int position) {
+    return (Objects.equals(this.berth, new Berth(pier, position)));
+}
+```
+== python
+```python
+def is_at(self, pier: str, position: int) -> bool:
+    return (self._berth == Berth(pier, position))
+```
+== elixir
+```elixir
+def is_at(%Api.C.Ship{} = ship, pier, position) do
+  Api.ValueObject.equal?(ship.berth, %{pier: pier, position: position})
+end
+```
+:::
+
+A `ui` expression compares by fields too. On the JavaScript frontends a value object is the plain JSON the wire delivered, so `===` would compare references; the comparison renders through a `valueEquals` helper emitted into the file that uses it (Flutter: `lib/value_equals.dart`). Feliz renders F# structural `=` and HEEx Elixir's `==`. A comparison with `null` is a presence test on every frontend.
+
+```ddd
+component Split(a: Berth, b: Berth) { body: Text { a == b ? "same" : "split" } }
+```
+
+```tsx
+// web/src/components/Split.tsx
+<p className="text-sm leading-relaxed">{(valueEquals(a, b) ? "same" : "split")}</p>
+```
+
 ## `entity` parts & `contains`
 
-An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). A part already has `parentId`, the reference back to its owner over that foreign key, so it declares no field, derived field or containment of that name (`loom.member-name-collision`). Use `<Aggregate> id` for a reference where ownership is not what you mean.
+An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. Each part has an implicit `id: <Part> id` and a reference to its parent; you declare neither. The reference back is `parentId`, so a part declares no field, derived field or containment of that name (`loom.member-name-collision`). A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). Use `<Aggregate> id` for a reference where ownership is not what you mean.
 
 A single containment without `?` holds a part from the moment the object exists, so every create of the aggregate, and every literal of a part, must set it. One that something sets later, such as `shipment` set by an operation `ship`, is written `Shipment?` (`loom.containment-required-unset`).
 
@@ -293,7 +358,40 @@ CREATE TABLE "orders"."lines" (
 CREATE INDEX "lines_order_id_idx" ON "orders"."lines" ("order_id");
 ```
 
-> Cross-*aggregate* links are **not** containment — they are `X id` reference fields (`productId: Product id`), enforced by `loom.bare-aggregate-in-type` (*References across aggregate boundaries need an id link — write 'Customer id' (or 'Customer id[]' for many-to-many)*). See [Type system](04-type-system.md) for `X id` and `X id[]` reference collections.
+> Cross-*aggregate* links are **not** containment — they are `X id` reference fields (`productId: Product id`), enforced by `loom.bare-aggregate-in-type` (*References across aggregate boundaries need an id link — write 'Customer id' (or 'Customer id[]' for many-to-many)*). See [Type system](04-type-system.md) for `X id` and `X id[]` reference collections. A reference does not own its target: a part lives and dies with its aggregate, the target of an `X id[]` outlives it.
+
+## Constructing values and aggregates
+
+| You declared a… | Construct it with |
+|---|---|
+| `valueObject` or `entity` part | a brace literal, `Price { amount: 1, currency: "USD" }` — the braces are the whole value |
+| `aggregate` | the `create` factory, `Order.create(…)` — an aggregate has identity and invariants, so construction runs `create` |
+
+`Order { … }` on an aggregate in an expression is an error that points at `Order.create(…)`. A `seed` row is the exception: it is data, written as a record literal ([Seeds](23-domain-services-and-seeds.md)).
+
+`create` takes named arguments, or positional ones against a declared `create(a, b)` signature ([`create` / `destroy`](06-behavior-and-statements.md#create--destroy--lifecycle-actions)). Its arguments are the create input, so a server-owned field such as a `managed` one is refused (`loom.create-server-field`), and a list that fits no input record is `loom.create-args`.
+
+```ddd
+valueObject Price { amount: int  currency: string }
+aggregate Order is optimisticallyConcurrent {
+  customer: string
+  total: Price
+  create(customer: string, total: Price) { }
+  test "build them" {
+    let m = Price { amount: 5, currency: "USD" }        // brace literal
+    let o = Order.create(customer: "c1", total: m)      // by name
+    let p = Order.create("c1", m)                       // by position
+    expect(o.customer).toBe(p.customer)
+  }
+}
+```
+
+```ts
+// <context>/order.test.ts — both spellings build the factory's one input record
+const m = new Price(5, "USD");
+const o = Order.create({ customer: "c1", total: m });
+const p = Order.create({ customer: "c1", total: m });
+```
 
 ## `event`
 
@@ -353,6 +451,58 @@ end
 Raising one (`emit OrderPlaced { … }`) and the `apply(e: OrderPlaced) { … }` folding pass are covered in [Behavior & statements](06-behavior-and-statements.md); transporting one across deployables is [`channel`](14-apis-storage-resources-channels.md#channel--channelsource).
 
 On an event a log holds (one an event-sourced aggregate or workflow applies), a field may declare a constant default: `channel: string = "legacy"`. A stored payload lacking the field reads it. Changes to such an event are checked by the migration chain — [A stored event changes only compatibly](../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event).
+
+An event header takes `is` items only (a macro there is `loom.macro-word-mismatch`). In a tenant system an event carries a tenant only when it is `tenantOwned` (`event OrderPlaced is tenantOwned { … }`, or any event of a `has multitenancy` context); every other event is shared ([`../tenancy.md`](../tenancy.md#an-events-tenant-and-shared-data)).
+
+## Event-sourced aggregates — `persistedAs: eventLog`
+
+An aggregate with `persistedAs: eventLog` in its header keeps an append-only event stream, and its state is a fold of that stream. It is bound through a `resource` of `kind: eventLog` (`loom.datasource-binding-missing` otherwise). Every backend implements it.
+
+- **Command bodies decide and emit.** `operation`, `create` and `destroy` bodies run `precondition`s and `emit` events, and do not assign to `this`.
+- **Appliers fold.** Each `apply(e: <Event>) { … }` puts one event type into state: assignments, collection mutations, `let` and `if` only. Every emitted event needs an applier ([`apply`](06-behavior-and-statements.md#applye-event--the-event-sourcing-fold)).
+- **`emit` records and folds**, so the in-memory aggregate is consistent for the command's response.
+- **Construction is a creation event.** The `create` body runs against an empty instance and emits; the POST body is the `create` parameters. There is at most one `create`. An aggregate with none has no create route.
+
+```ddd
+context Banking {
+  event Opened { account: Account id, owner: string }
+  event Deposited { account: Account id, amount: int }
+
+  aggregate Account persistedAs: eventLog {
+    owner: string
+    balance: int
+    create open(owner: string) { emit Opened { account: id, owner: owner } }
+    operation deposit(amount: int) {
+      precondition amount > 0
+      emit Deposited { account: id, amount: amount }
+    }
+    apply(e: Opened) { owner := e.owner  balance := 0 }
+    apply(e: Deposited) { balance := balance + e.amount }
+  }
+}
+```
+
+The stream is also the concurrency control. A loaded handle remembers the version it was folded to, and its save appends the versions after that one. If another append landed in between, the save collides on the `(stream_type, stream_id, version)` key and answers **409**, so a decision taken on a stale fold is never kept ([RS-41](../conformance-semantics.md)). `is optimisticallyConcurrent` is therefore refused on an event-sourced aggregate (`loom.target-unsupported`). One handle changed twice does not conflict with itself; two handles on one row do:
+
+```ddd
+command WithdrawTwice { a: Account id, amount: int }
+commandHandler WithdrawTwice(cmd: WithdrawTwice) {
+  let first = Account.get(cmd.a)
+  let second = Account.get(cmd.a)
+  first.deposit(cmd.amount)
+  second.deposit(cmd.amount)     // stale fold → 409, neither deposit kept
+}
+```
+
+```ts
+// node — AccountRepository.save (excerpt); each context has one <context>_events table
+let version = account._streamVersion;                 // the version this handle folded
+const rows = pending.map((event) => ({ streamType: "Account", streamId: account.id as string,
+  version: ++version, type: event.type, data: eventToData(event) }));
+try { await this.db.insert(schema.bankingEvents).values(rows); }
+catch (err) { if (/* 23505 */) throw new ConcurrencyError("Account", account.id as string); throw err; }
+account._streamVersion = version;
+```
 
 ## `enum`
 
@@ -498,7 +648,7 @@ class CreateOrderRequest(BaseModel):
 # lib/api_elixir/orders/order.ex — default on the Ecto field …
 field :note, :string, default: "pending"
 # lib/api_elixir/orders/order_changeset.ex — … and on the create changeset
-|> __default(:note, "pending")
+|> put_default(:note, "pending")
 ```
 ::: end
 
@@ -539,11 +689,13 @@ Every field carries an access modifier governing its role across three shapes: t
 | `editable` *(default)* | ✓ | ✓ | ✓ | ✓ |
 | `immutable` | ✓ | ✓ | ✗ (off the update input) | ✓ |
 | `managed` | ✓ | ✗ (server seeds) | ✗ | ✓ |
-| `token` | ✓ | ✗ | ✓ (echoed, like `id`) | ✓ |
+| `token` | ✓ | ✗ | ✗ (never a value the client sets) | ✓ |
 | `internal` | ✗ (never via API) | ✗ | ✗ | ✓ (projections may read) |
 | `secret` | ✗ (never disclosed) | ✓ | ✓ (write-only) | ✓ |
 
-The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
+The synthetic `id` and the `rowVersion` of `is optimisticallyConcurrent` are `token`; a client echoes `rowVersion` back as the `If-Match` header of a write. A `token` field must be non-nullable (`loom.token-nullable`). An `X id` field is `editable` by default whatever the target's `id` is, and so is a `T id[]` reference collection. `managed` fields get their first value in the `create` factory ([below](#a-server-owned-field-must-have-a-value)); `secret` and `internal` are dropped from the read projection. The built-in capabilities use these modifiers: `timestamped` declares `createdAt` / `updatedAt` as `managed`, `softDeletable` declares `isDeleted` as `internal` ([Capabilities](11-capabilities-filters-stamps.md)). The three columns of the matrix are shared functions every backend reads: `forApiRead`, `forCreateInput` and `forUpdateInput` in `src/ir/enrich/wire-projection.ts`.
+
+A `managed` field passed to `create` is refused (`loom.create-server-field`). A page that reads an `internal` or `secret` field of an api row validates, but the generated frontend does not type-check: the response type omits the field.
 
 A value object's `secret` or `internal` field is left off the wire wherever the value object is served — responses, operation and query answers, payload records, history, projections and the published contract, where a `secret` member is `writeOnly`. `secret` stays part of create and update input. Where the field cannot be left off, the model is refused (`loom.mask-value-object-field`): an event that carries the value object, a workflow state field holding it, a call into another deployable's api that sends it, and an `internal` field on a value object a client supplies (a value object is replaced whole, so the client could neither send the field nor keep it). A frozen target serializes every field and refuses the model (`loom.target-frozen-unsupported`).
 
@@ -598,7 +750,7 @@ The two modifiers hold on every field that is stored, wherever it is declared:
 | an aggregate, an entity part, a value object | every response |
 | an event | the event stream, a dead letter's `payload`, a pushed frame. The stored event, the outbox row and the parked row keep it, so a fold, a reaction, a replay and a `retry` still read it |
 | a folded projection | its list and by-key reads, and a handler that answers its rows |
-| a workflow's state | its instance reads. Only the workflow's own bodies read the field |
+| a workflow's state | its instance reads, and a handler that answers an instance |
 
 A channel bound to a broker may carry an `internal` event field to the system's other deployables, which do not serve it either. A `secret` one is refused there, unless every `emit` writes it as `exposed(…)` (`loom.field-mask-event-broker`): the message is published in clear.
 
@@ -664,128 +816,155 @@ modifier is *declared* `editable`), but it flags the case: the warning
 remedy. It fires for any gate on the operation — `requires`, a `when` state
 gate, or a `precondition` reading the field and no parameter — so a `when`-only state machine
 with no auth is caught too, and for those it adds that `managed = <default>`
-keeps the field off `create` as well.
+keeps the field off `create` as well. A field that only the generic update
+writes never fires it, nor does a `precondition` over other fields or one that
+compares the field with a parameter. `has crud(requires: <Policy>)` does not
+close the bypass: that gate is the same on create, update and destroy, and the
+update still writes every field.
+
+`immutable` closes the update half only: a client can still send `status` to
+`create`. When every instance must start at the default, mark the field
+`managed`, which leaves it off both inputs while operations still assign it:
+
+```ddd
+status: TicketStatus managed = New
+```
+
+```ts
+static create(input: { title: string }): Ticket {
+  return new Ticket({ id: Ids.newTicketId(), title: input.title, status: TicketStatus.New, rowVersion: 1 });
+}
+```
 
 ```ddd
 context Orders {
-  aggregate Order is optimisticallyConcurrent, has crud {
+  enum Status { Open, Closed }
+  aggregate Order is optimisticallyConcurrent has crud {
     reference: string                  // editable (default)
     slug: string immutable             // set once at creation
     createdAt: datetime managed        // server stamps it; not client-writable
-    revision: int token                // echoed back as a precondition, never client-edited
+    revision: int token                // server-owned; on reads only
     couponCode: string secret          // accepted on write; never sent back
     internalScore: int internal        // hidden from clients
+    status: Status = Open
   }
 }
 ```
 
-The **create input** drops `managed` / `token` / `internal` (`createdAt`, `version`, `internalScore`) but keeps `secret` and `immutable` (`couponCode`, `slug`):
+The **create input** drops `managed` / `token` / `internal` (`createdAt`, `revision`, `internalScore`) but keeps `secret` and `immutable` (`couponCode`, `slug`):
 
 ::: tabs backend
 == node
 ```ts
-// <context>/order.ts — create takes only the client-writable fields;
-// managed/token/internal are seeded server-side
-static create(input: { reference: string; /* total, currency, note? */ slug: string; couponCode: string; email: string }): Order {
+// <context>/order.ts — managed/token/internal are seeded server-side
+static create(input: { reference: string; slug: string; couponCode: string; status?: Status }): Order {
   return new Order({
     id: Ids.newOrderId(),
-    // …
-    createdAt: new Date(),   // managed datetime → now()
-    version: 0,              // token int → 0
-    internalScore: 0,        // internal int → 0
-    // …
+    reference: input.reference,
+    slug: input.slug,
+    createdAt: new Date(),        // managed datetime → now
+    revision: 0,                  // token int → 0
+    couponCode: input.couponCode,
+    internalScore: 0,             // internal int → 0
+    status: input.status ?? Status.Open,
+    rowVersion: 1,
   });
 }
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Orders/Order.cs — Create signature omits managed/token/internal
-public static Order Create(string reference, Money total, Currency currency, string slug, string couponCode, string email, string? note = null)
-// CreateOrderRequest record likewise: CouponCode + Slug present; CreatedAt/Version/InternalScore absent
+public static Order Create(string reference, string slug, string couponCode, Status? status = null)
+// CreateOrderRequest carries Reference, Slug, CouponCode, Status
+```
+== java
+```java
+public record CreateOrderRequest(@NotNull @NoNulChar String reference, @NotNull @NoNulChar String slug,
+    @NotNull @NoNulChar String couponCode, Status status) { }
 ```
 == python
 ```python
-# app/<api>/<segment>.py
 class CreateOrderRequest(BaseModel):
-    reference: str
-    # …
-    couponCode: str   # secret: accepted on input
-    slug: str         # immutable: set on create
-    email: str
-    # createdAt / version / internalScore are NOT accepted
+    reference: WireStr
+    slug: WireStr          # immutable: set on create
+    couponCode: WireStr    # secret: accepted on input
+    status: Status = Status.Open
 ```
 == elixir
 ```elixir
-# lib/api_elixir/orders/order_changeset.ex — the update seam casts only the
-# editable set: no slug (immutable), no version (token), no internal_score
-@update_fields [:reference, :total, :currency, :note, :coupon_code, :email]
+# lib/api/orders/order_changeset.ex — the update casts only the editable set
+@update_fields [:reference, :coupon_code, :status]
 ```
 ::: end
 
-The **read projection** drops `secret` and `internal` (`couponCode`, `internalScore`) but keeps `managed` / `token` / `immutable` — on all five backends:
+The **read projection** drops `secret` and `internal` (`couponCode`, `internalScore`) and keeps `managed` / `token` / `immutable`:
 
 ::: tabs backend
 == node
 ```ts
-// <context>/order.repository.ts — toWire() omits couponCode + internalScore
-toWire(root: Order): unknown {
-  return { id: root.id as string, reference: root.reference, /* total, currency, note */
-           slug: root.slug, createdAt: (root.createdAt as Date).toISOString().replace(/\.?0+Z$/, "Z"),
-           version: root.version, email: root.email, lines: /* … */ };
-}
+// <context>/order.wire.ts
+return wire({ id: order.id as string, reference: order.reference, slug: order.slug,
+  createdAt: (order.createdAt as Date).toISOString().replace(/\.000Z$/, "Z"),
+  revision: order.revision, status: order.status as string, rowVersion: order.rowVersion });
 ```
 == dotnet
 ```csharp
-// <Context>/Application/Orders/Responses/OrderResponses.cs — no CouponCode, no InternalScore
-public sealed record OrderResponse(
-    [property: Required] Guid Id, [property: Required] string Reference, /* … */
-    [property: Required] string Slug, [property: Required] string CreatedAt, [property: Required] int Version,
-    [property: Required] string Email, [property: Required] IReadOnlyList<LineResponse> Lines);
+public sealed record OrderResponse([property: Required] Guid Id, /* Reference, Slug, CreatedAt, */
+    [property: Required] int Revision, [property: Required] Status Status, [property: Required] int RowVersion);
 ```
 == java
 ```java
-// orders/application/responses/OrderResponse.java — same omission
-public record OrderResponse(UUID id, String reference, MoneyResponse total, Currency currency, String note,
-    String slug, String createdAt, int version, String email, List<LineResponse> lines) { /* from(Order) */ }
+public record OrderResponse(UUID id, String reference, String slug, String createdAt, int revision, Status status, int rowVersion) { /* from(Order) */ }
 ```
 == python
 ```python
-# app/<api>/<segment>.py — OrderResponse omits couponCode + internalScore
 class OrderResponse(BaseModel):
     id: str
     reference: str
-    # …
     slug: str
     createdAt: str
-    version: int
-    email: str
-    lines: list[LineResponse]
+    revision: Int32
+    status: Status
+    rowVersion: Int32
 ```
 == elixir
 ```elixir
-# lib/api_elixir_web/<api>/order_controller.ex — serialize/1 lists the wire fields
-defp serialize(record) do
-  %{"id" => record.id, "reference" => record.reference, "total" => serialize_money(record.total),
-    "currency" => record.currency, "note" => record.note, "slug" => record.slug,
-    "createdAt" => record.created_at, "version" => record.version, "email" => record.email,
-    "lines" => Enum.map(record.lines || [], &serialize_line/1)}
-end
+# lib/api_web/a/order_controller.ex — serialize/1 lists the wire fields
+%{"id" => record.id, "reference" => record.reference, "slug" => record.slug,
+  "createdAt" => record.created_at, "revision" => record.revision, # … status, rowVersion
+}
 ```
 ::: end
 
 ### A server-owned field must have a value
 
-`managed` / `internal` / `token` take a field off the create input, so the server owns it — but "the server owns it" is only half a contract: something has to WRITE it. A non-optional server-owned field is constructible when the language has an absent value for its type, or when the model supplies one:
+`managed` / `internal` / `token` take a field off the create input, so something on the server has to write it. A non-optional server-owned field is constructible when its type has a language-defined **seed**, or when the model supplies a value:
 
-| the field is | constructible because |
+| Type | Seed |
 |---|---|
-| `datetime` / `int` / `long` / `decimal` / `bool` / `string` / `guid` | the type has a language-defined absent value (`now`, `0`, `false`, `""`) that every backend's create factory seeds |
-| a collection | absent is the empty collection |
-| `= <default>` | the declared default is materialized at construction |
-| written by a `stamp onCreate` / `stamp onUpdate` | persist-time supplies it |
-| `T?` | absent is `null`, declared |
+| `datetime` | now (UTC) |
+| `int` / `long` / `decimal` | `0` |
+| `bool` | `false` |
+| `string` | `""` |
+| `T[]` | `[]` |
 
-Everything else is refused as `loom.unconstructible-server-field` — `money`, `json`, an enum (no member is privileged), a value object, an `X id`. There is no input anywhere that gives the field a value, so the aggregate cannot be created:
+The other two sources are a `= <default>` (materialised at construction) and a `stamp onCreate` / `stamp onUpdate`; a `T?` field is simply `null`. The table is `src/ir/util/server-init-seed.ts`, which every backend reads.
+
+```ddd
+aggregate Ticket is optimisticallyConcurrent {
+  title: string
+  openedAt: datetime managed       // no default: created at now
+  hits: int managed                // created at 0
+  create(title: string) { }
+}
+```
+
+```java
+// Java — Ticket.create(...)
+e.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+e.hits = 0;
+```
+
+Every other type has no honest seed — `money` has no currency, an enum has no privileged member, a value object or `X id` has no value to invent, and a `guid` has no "absent" (`""` is not a uuid and the nil uuid is a real value). Such a field is refused as `loom.unconstructible-server-field`:
 
 ```ddd
 context Billing {
@@ -797,15 +976,11 @@ context Billing {
 ```
 
 ```
-error  loom.unconstructible-server-field
-aggregate 'Invoice' cannot be created: field 'total' is 'managed', so it is not
-on the create input, but nothing writes it — it has no '= <default>' and no
-lifecycle stamp. Every create would leave it unset (a null into a NOT NULL
-column). Give it a default ('total: … = <expr>'), stamp it
-('stamp onCreate { total := … }'), or make it optional ('total: …?').
+loom.unconstructible-server-field: aggregate 'Invoice' cannot be created: field 'total' is 'managed',
+so it is not on the create input, but nothing writes it — it has no '= <default>' and no lifecycle
+stamp. Give it a default ('total: … = <expr>'), stamp it ('stamp onCreate { total := … }'), or make
+it optional ('total: …?').
 ```
-
-Seeding a value in the emitters instead would make the model compile while leaving the value **fabricated**, which is worse than a refusal: on node the create factory emitted `total: null` into a non-nullable `Decimal`, .NET persisted a silent `0`, and java/elixir/python failed the insert against a `NOT NULL` column — four answers to one model.
 
 ## `unique (…)` — the set-level invariant
 
@@ -840,7 +1015,7 @@ if (context.Exception is Npgsql.PostgresException { SqlState: "23505" }
     || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException due
         && due.InnerException is Npgsql.PostgresException { SqlState: "23505" }))
 {
-    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", trace_id);
+    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", traceId);
     context.ExceptionHandled = true;
     return;
 }
@@ -872,7 +1047,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ## `sensitive(...)`
 
-`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted (`audited` is a keyword, so `sensitive(audited)` is refused). The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) of this secret` for a field that is both write-only and log-redacted.
+`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted. The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) of this secret` for a field that is both write-only and log-redacted.
 
 **Whose data it is.** Every clause names the row the value is about, because an audit trail records disclosures per person and nothing in a `Visit` with a patient and a doctor says which of them its notes concern. Leaving it out is `loom.sensitive-subject-missing`, in an audited model or not.
 
@@ -887,11 +1062,16 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 A name that is no reference is `loom.disclosure-subject-field`. `node scripts/codemod-sensitive-subject.mjs --write <files>` writes `of this` where a row names no other, and lists the clauses a person has to decide.
 
+Each tag is a category the field's subdomain declares in its `sensitivity { … }` catalogue (`loom.sensitive-tag-unknown`), and a tagged field a read serves also says who reads it — `mask unless`, `internal` or `secret` (`loom.sensitive-served-unmasked`; [Auth](17-auth.md#sensitive--field-tagging)). The tags belong to the field, not to its type: an expression that reads the field has the field's plain type.
+
 ```ddd
-context Orders {
-  aggregate Order is optimisticallyConcurrent {
-    reference: string
-    email: string sensitive(pii) of this
+subdomain Sales {
+  sensitivity { pii }
+  context Orders {
+    aggregate Order is optimisticallyConcurrent {
+      reference: string
+      email: string sensitive(pii) of this secret
+    }
   }
 }
 ```
@@ -929,7 +1109,7 @@ end
 ```
 ::: end
 
-The field is still stored and (subject to its access modifier) still crosses the API wire — `sensitive(...)` governs the *debug* representation, not the response projection. For read-side redaction on the wire use `mask unless <currentUser predicate>` ([Auth](17-auth.md)). See [`../language.md`](../language.md) §"Sensitivity" and [`../provenance.md`](../provenance.md) for the broader compliance surface.
+`sensitive(...)` itself redacts the debug form; what reaches the API wire is decided by the access modifier or `mask unless <currentUser predicate>` ([Auth](17-auth.md)). A user-written `derived inspect = …` is rendered verbatim, which opts out of the redaction.
 
 ## `commandHandler` & `queryHandler`
 
@@ -968,14 +1148,14 @@ app.openapi(
     request: { body: { content: { "application/json": { schema: z.object({ orderId: z.string().uuid() }) } } } },
     responses: { 200: { /* OrderResponse */ }, 400: { /* … */ }, 404: { /* … */ }, 415: { /* … */ } },
   }),
-  async (httpCtx) => {
-    const body = httpCtx.req.valid("json");
+  async (c) => {
+    const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
     const orders = new OrderRepository(db, events);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);
-    return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+    return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
   },
 );
 ```
@@ -998,7 +1178,7 @@ public sealed class CloseOrderHandler : ICommandHandler<CloseOrderCommand, Order
 public async Task<IActionResult> CloseOrder([FromBody] CloseOrderBody body)
 {
     var result = await _mediator.Send(new CloseOrderCommand(body.OrderId));
-    return Ok(new OrderResponse(result.Id.Value, result.Reference, result.Version));
+    return Ok(new OrderResponse(result.Id.Value, result.Reference, result.RowVersion));
 }
 ```
 ::: end

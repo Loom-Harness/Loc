@@ -151,7 +151,7 @@ describe.each(["shadcnSvelte", "flowbite"])("svelte optional fields — %s", (de
     // `values` is the stripped shape; the schema type still governs `submit`.
     expect(forms).toContain("export type FormValues<T>");
     expect(forms).toContain("values: FormValues<T>;");
-    expect(forms).toContain("submit(onValid: (vals: T) => Promise<void> | void)");
+    expect(forms).toContain("submit(onValid: (values: T) => Promise<void> | void)");
     // A File field is the one member that stays nullable — "nothing uploaded
     // yet" is a real state the form seeds as `null`.
     expect(forms).toContain("FileRefValue");

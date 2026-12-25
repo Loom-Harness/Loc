@@ -1,5 +1,7 @@
 # D-TENANCY-REGISTRY — registry named in `tenancy using X` + a `tenantRegistry` capability
 
+**Reference:** [ch 02 § `tenancy using <Registry>`](../language-reference/02-systems-and-topology.md#tenancy-using-registry)
+
 **Status:** PINNED — **amended by D-TENANCY-FLAT** (owner ruling, 2026-11-09): the capability provides no `dataKey` and no path stamp, and `parent` is an ordinary mutable field: a move is an author-written operation. The `tenancy using` block writes the marker on its registry, and a hand-written `is tenantRegistry` is refused (`loom.tenant-registry-authored`).
 
 **Problem.** The tenant registry (the `Organization`/`Tenant` aggregate) can't be

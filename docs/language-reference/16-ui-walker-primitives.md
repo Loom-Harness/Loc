@@ -286,11 +286,11 @@ body: Stack {
   <div>{{ t("page.Display.text.oz7oad", "Display") }}</div>
 </nav>
 <div>
-  <v-tabs v-model="__loomTab">
+  <v-tabs v-model="activeTab">
     <v-tab value="overview">{{ t("page.Display.tabLabel.thnxru", "Overview") }}</v-tab>
     <v-tab value="details">{{ t("page.Display.tabLabel.43f6md", "Details") }}</v-tab>
   </v-tabs>
-  <v-tabs-window v-model="__loomTab">
+  <v-tabs-window v-model="activeTab">
     <v-tabs-window-item value="overview"><div>{{ t("page.Display.text.iuvnky", "Overview body") }}</div></v-tabs-window-item>
     <v-tabs-window-item value="details"><div>{{ t("page.Display.text.sbdi7r", "Details body") }}</div></v-tabs-window-item>
   </v-tabs-window>
@@ -581,7 +581,7 @@ Html.span [ prop.className "tabular-nums"; prop.text ("EUR" + " " + string ("12.
 <span class="badge badge-enum">Public</span>
 ```
 
-Flutter follows the same verbatim contract (`LoomMoney.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
+Flutter follows the same verbatim contract (`Money.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
 
 `IdLink { o.id, of: Product }` renders the short id as a link to the aggregate's detail route (`<RouterLink to={`/products/${row.id}`}><IdValue id={row.id} /></RouterLink>` on React, `shortId(row.id)` in a `router-link` on Vue, `[routerLink]='"/products/" + row.id'` on Angular).
 
@@ -874,13 +874,13 @@ const salesByVisibility = useSalesByVisibility();
 ```
 
 ```heex
-<%!-- phoenix — rows are already a server assign; LoomChart draws inline SVG, no JS --%>
+<%!-- phoenix — rows are already a server assign; Chart draws inline SVG, no JS --%>
 defp load_sales_by_visibility(socket) do
   Lv.Shop.QueryProjections.SalesByVisibility.run(current_user)
   |> Enum.map(fn row -> %{visibility: row.visibility, product_count: row.productCount, revenue: row.revenue} end)
 end
 …
-<LvWeb.Components.LoomChart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
+<LvWeb.Components.Chart.chart kind="bar" rows={@sales_by_visibility} x={:visibility} y={:revenue} label="Bar chart of SalesByVisibility: revenue by visibility" />
 ```
 
 ```fsharp
@@ -889,16 +889,16 @@ end
 ```
 
 ```dart
-// flutter — LoomChart is a CustomPainter in lib/chart.dart
-LoomChart(isBar: true, label: "Bar chart of SalesByVisibility: revenue by visibility",
-  points: (salesByVisibilityRead.asData?.value ?? const []).map((r) => LoomChartPoint(r.visibility.toString(), (r.revenue as num).toDouble())).toList()),
+// flutter — AppChart is a CustomPainter in lib/chart.dart
+AppChart(isBar: true, label: "Bar chart of SalesByVisibility: revenue by visibility",
+  points: (salesByVisibilityRead.asData?.value ?? const []).map((r) => AppChartPoint(r.visibility.toString(), (r.revenue as num).toDouble())).toList()),
 ```
 
 All targets carry the same a11y contract — `role="img"` (`Semantics(image: true)` on Flutter) with the derived accessible name. The eight React packs each ship a `primitive-chart` template binding their own library (`@mantine/charts`, `@mui/x-charts`, recharts for shadcn/chakra), pulled into `package.json` only when a page charts; Vue, Svelte and Angular render a generated dependency-free `LoomChart` component from one `primitive-chart.hbs` in the framework's shared template layer (`vue/`, `sveltekit/`, `angular/`). `loom.target-unsupported#chart` names no shipping frontend today — it is the seam a new frontend gates on.
 
 ## The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`
 
-`CreateForm { of: <Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`.
+`CreateForm { of: <Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
 
 ```ddd
 page ProductNew {
@@ -954,8 +954,8 @@ const { register, handleSubmit, setError, control, formState: { errors } } = use
 ```
 == vue
 ```vue
-<!-- a useLoomForm composable drives the same field set -->
-const form = useLoomForm(CreateProductRequest, { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 });
+<!-- a useAppForm composable drives the same field set -->
+const form = useAppForm(CreateProductRequest, { name: "", visibility: "Private", active: false, price: new Decimal("0"), createdAt: "", stock: 0 });
 // …
 <v-form @submit.prevent='form.handleSubmit(async (vals) => { const out = await create.mutateAsync(vals); pushToast("Product created"); navigate(`/products/${out.id}`); })($event)' data-testid="products-new">
   <v-text-field label="Name" v-model="form.values.name" :error-messages='form.errors["name"]' />

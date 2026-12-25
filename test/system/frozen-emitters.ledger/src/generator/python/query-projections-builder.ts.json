@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "import path only: joinReadFieldNames moved to src/ir/util/join-read.ts",
-  "reviewUntil": "2027-01-21",
-  "hash": "ca3c859c76523632343f89dd6cf0090ca4a9e4b81307faac0b179aea78e9a5fc"
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
+  "reviewUntil": "2027-01-23",
+  "hash": "62869d80ff96c12b1ff7ebe24e457352dd2d9697343f23a3c9f46fb0dd12f9ef"
 }

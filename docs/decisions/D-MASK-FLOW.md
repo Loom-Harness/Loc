@@ -1,5 +1,7 @@
 # D-MASK-FLOW — a mask follows the value, and `exposed(…)` is the only way out
 
+**Reference:** [ch 17 § `mask unless`](../language-reference/17-auth.md#mask-unless--field-read-redaction), [ch 03 § What `internal` and `secret` promise](../language-reference/03-domain-modeling.md#what-internal-and-secret-promise)
+
 **Status:** PINNED (owner ruling on `exposed(…)`, 2026-12-22).
 
 **Decision.** A field declared `mask unless <predicate>` protects its value, not
@@ -41,8 +43,8 @@ api PeopleApi has routes(of: People) { route GET "/contacts/{id}/email" -> Hr.Ec
 ```
 
 ```ts
-// generated (node) — the route; the wrapper is a plain grouping
-return c.json((contact.email) as string, 200);
+// generated (node) — the route; `exposed` leaves no trace
+return answer(c, contact.email, 200);
 ```
 
 **Why.** A mask that only nulls a response field is bypassed by copying the

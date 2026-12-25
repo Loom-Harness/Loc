@@ -75,21 +75,23 @@ describe("parameterised query-time projection — the parameter is threaded", ()
     const repo = srcOf(files, (p) => p.endsWith("thing.repository.ts"));
     // The read BINDS `o` — this is the assertion that fails with `params: []`.
     expect(repo).toMatch(/async myThings\(\s*o: string/);
-    const read = srcOf(files, (p) => p.endsWith("query-projections.ts"));
-    expect(read).toContain("const { o } = args;");
-    expect(read).toContain("repo.myThingsPage(o, page, pageSize,");
-    const route = srcOf(files, (p) => p.endsWith("p-api/routes.ts"));
-    expect(route).toMatch(/request: \{ query: z\.object\(\{ o: z\.string\(\)/);
-    expect(route).toMatch(/readQueryMyThingsPage\(db, events, \{ o: query\.o \}/);
+    // The written route takes `o` from the query string and hands it to the
+    // projection's reader, which hands it to the repository.
+    const route = srcOf(files, (p) => p.endsWith("/p-api/routes.ts"));
+    expect(route).toContain("request: { query: z.object({ o: z.string()");
+    expect(route).toContain("{ o: query.o }");
+    const reader = srcOf(files, (p) => p.endsWith("query-projections.ts"));
+    expect(reader).toContain("const { o } = args;");
+    expect(reader).toContain("repo.myThingsPage(o, ");
   });
 
   it("dotnet: the query record, handler and controller each carry it", async () => {
     const files = await generateSystemFiles(system("dotnet"));
     const src = allSrc(files);
-    expect(src).toMatch(/Task<List<Thing>> MyThings\(string o,/);
+    expect(src).toMatch(/Task<List<Thing>> MyThingsAsync\(string o,/);
     expect(src).toContain("record MyThingsQpQuery(string o)");
     expect(src).toContain("var o = query.o;");
-    expect(src).toContain("_repo.MyThings(o, cancellationToken)");
+    expect(src).toContain("_thing.MyThingsAsync(o, cancellationToken)");
     expect(src).toContain("MyThings([FromQuery] string o)");
     expect(src).toContain("new MyThingsQpQuery(o)");
   });

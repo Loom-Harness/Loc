@@ -14,6 +14,7 @@ import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../
 import { renderStmtChunksWith, renderStmtsWith, type StmtTarget } from "../_stmt/target.js";
 import { csProjectType } from "./bcl-collision.js";
 import { csLineageValue } from "./codec-spelling.js";
+import { reservedLocal } from "./cs-names.js";
 import { CS_NAME } from "./cs-symbols.js";
 import { ROLE_ROOT } from "./layout.js";
 import type { CsRenderContext } from "./render-expr.js";
@@ -212,8 +213,8 @@ function csStmtTarget(ctx: CsRenderContext, traceCtx: TraceCtx): StmtTarget {
         if (!a.scalar)
           return section(`case ${carrier} ${a.binding}:`, undefined, a.body, a.returns);
         return section(
-          `case ${carrier} __${a.binding}Carrier:`,
-          `var ${a.binding} = __${a.binding}Carrier.Value;`,
+          `case ${carrier} ${reservedLocal("carrier", a.binding)}:`,
+          `var ${a.binding} = ${reservedLocal("carrier", a.binding)}.Value;`,
           a.body,
           a.returns,
         );
@@ -307,7 +308,7 @@ function precondition(
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${renderCsExpr(expr, ctx)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__preconditionHolds_${index}`;
   return [
     `${INDENT}var ${ok} = (${renderCsExpr(expr, ctx)});`,
     `${INDENT}${csDomainLog(ctx)}.LogTrace("{Event} aggregate={Aggregate} op={Op} expr={Expr} passed={Passed}", "precondition_evaluated", "${traceCtx.aggregate}", "${traceCtx.op}", ${JSON.stringify(source)}, ${ok});`,

@@ -1,5 +1,7 @@
 # D-MESSAGELESS-RULE-WIRE-MESSAGE — a message-less single-field rule's 422 carries node's synthesized sentence, never the framework default
 
+**Reference:** [ch 07 § Field limits](../language-reference/07-invariants-derived-functions.md#field-limits)
+
 **Status:** decided (owner ruling D10 of the 2026-09-28 eval-closure review, item #15d).
 
 **Question.** An unnamed rule (no `name:`, so no `message`) that is a single-field shape

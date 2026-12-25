@@ -43,7 +43,7 @@ import { kebabFile, snake } from "../../util/naming.js";
  *  extension (Vue's `.vue`). */
 export function pageEmitPath(page: PageIR, ext = ".tsx"): string {
   const base = page.emitPath ?? `src/pages/${snake(page.name)}.tsx`;
-  return ext === ".tsx" ? kebabFile(base) : base.replace(/\.tsx$/, ext);
+  return kebabFile(base).replace(/\.tsx$/, ext);
 }
 
 /** The specifier a router at `src/` imports this page by — the emit path with

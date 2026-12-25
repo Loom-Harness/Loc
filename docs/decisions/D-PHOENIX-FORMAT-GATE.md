@@ -1,5 +1,7 @@
 # D-PHOENIX-FORMAT-GATE — the generated-Elixir `mix format` gate is declined permanently; Dialyzer is unscheduled
 
+**Reference:** none — CI policy for generated Elixir
+
 **Status:** applied — the proposed default took effect 2026-09-16 (merged to `main` 2026-09-14 in #2907; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** M-T6.3 has deferred the `mix format` / Dialyzer CI gates over

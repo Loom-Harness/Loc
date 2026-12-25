@@ -327,7 +327,7 @@
       "id": "RS-12",
       "title": "Money wire scale is consistent across backends",
       "trigger": "a money-typed field serialized to the wire (e.g. `costFloor`)",
-      "observable": "a money-typed field serializes at a FIXED scale of 4 on every backend — the canonical NUMERIC(19,4) storage scale (`MONEY_WIRE_SCALE`, src/generator/money-scale.ts). `12.5`, `12.50` and `12` all read back as `\"12.5000\"`, stored or derived. The quantize is HALF-EVEN (banker rounding) on the exact value: `0.12345` reads back as `\"0.1234\"`, `0.12355` as `\"0.1236\"`. Each backend quantizes at the wire boundary: node `.toFixed(4, Decimal.ROUND_HALF_EVEN)`, .NET `Math.Round(x, 4, MidpointRounding.ToEven).ToString(\"F4\")`, Java `setScale(4, RoundingMode.HALF_EVEN)`, Python `quantize(1e-4, ROUND_HALF_EVEN)`, Elixir `Decimal.round(x, 4, :half_even)` (`__money_round/1`).",
+      "observable": "a money-typed field serializes at a FIXED scale of 4 on every backend — the canonical NUMERIC(19,4) storage scale (`MONEY_WIRE_SCALE`, src/generator/money-scale.ts). `12.5`, `12.50` and `12` all read back as `\"12.5000\"`, stored or derived. The quantize is HALF-EVEN (banker rounding) on the exact value: `0.12345` reads back as `\"0.1234\"`, `0.12355` as `\"0.1236\"`. Each backend quantizes at the wire boundary: node `.toFixed(4, Decimal.ROUND_HALF_EVEN)`, .NET `Math.Round(x, 4, MidpointRounding.ToEven).ToString(\"F4\")`, Java `setScale(4, RoundingMode.HALF_EVEN)`, Python `quantize(1e-4, ROUND_HALF_EVEN)`, Elixir `Decimal.round(x, 4, :half_even)` (`round_money/1`).",
       "conforms": [
         "node",
         "dotnet",
@@ -701,7 +701,7 @@
       "provenance": [
         "found 2026-08-01 by the M-T9.11 golden gate on the elixir leg: value-collections #1 GET /api/invoices/{id} at $.lineItems[*].amount — golden 9.99 / 5 vs \"9.99\" / \"5\"",
         "root-caused by running Jason.encode!(%{a: Decimal.new(\"9.99\")}) against the real library rather than reading the emitter",
-        "fixed (elixir): src/generator/elixir/vanilla/wire-serialize.ts __decimal_num/1",
+        "fixed (elixir): src/generator/elixir/vanilla/wire-serialize.ts decimal_to_number/1",
         "#2563 / #2575 (dotnet): a response `decimal` is a `double`, not a `System.Decimal` — the rule is not just 'a number', it is the SAME number, and .NET's ~15-significant-digit type could not reproduce the oracle's double",
         "amended 2026-08-24 by the numeric-types audit F9 (#2644) / M-T6.46: java conformed only PARTIALLY — the wire was a JSON number, but the VALUE carried up to 34 significant digits (domain `BigDecimal`, `MathContext.DECIMAL128` division) against everyone else's ≤17.  Only the projection `avg` arm was double-parity, and only by the provider's accident of typing an average as a `Double`",
         "fixed (java): src/generator/java/emit/wire.ts response-direction `double` + `.doubleValue()`, plus the JPQL aggregate / GROUP-BY-key coercions, the SSE realtime frame and the explicit-handler scalar return"

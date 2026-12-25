@@ -29,9 +29,9 @@ import {
   defaultInitForJs,
   escapeJsFamilyText,
   hookFnName,
-  hookVarName,
   jsRichTranslateCall,
   lowerFirstName,
+  queryLocal,
   referencesIdent,
   renderJsMatch,
   renderJsNavigate,
@@ -185,7 +185,7 @@ export const svelteTarget: WalkerTarget = {
 
   /** `<RefLabel>` (`$lib/components/RefLabel.svelte`) — the pack's
    *  `formatId` markup becomes its `children` snippet, i.e. the fallback.  The
-   *  page shell imports the component off this tag (the `LoomChart`
+   *  page shell imports the component off this tag (the `AppChart`
    *  discipline). */
   renderRefLabelWrap(spec) {
     return {
@@ -231,7 +231,7 @@ export const svelteTarget: WalkerTarget = {
     const aggregate = detected.aggregateName;
     const op = detected.operation;
     return {
-      varName: hookVarName(aggregate, op),
+      varName: queryLocal(aggregate, op),
       hookName: hookFnName(aggregate, op),
       importFrom: `$lib/api/${lowerFirstName(upperFirstName(aggregate))}`,
       argsRendered: detected.args.map(renderArg),
@@ -242,7 +242,7 @@ export const svelteTarget: WalkerTarget = {
    *  access (`.data`, `.mutate(args)`) comes from the surrounding IR
    *  walk. */
   renderApiCall(call: ApiCallSite, _renderedArgs: string): string {
-    return call.varName ?? hookVarName(call.aggregateName, call.operation);
+    return call.varName ?? queryLocal(call.aggregateName, call.operation);
   },
 
   /** Hoist `const <var> = use<X>(args);` lines — svelte-query
@@ -255,7 +255,7 @@ export const svelteTarget: WalkerTarget = {
     const seen = new Set<string>();
     const lines: string[] = [];
     for (const u of uses) {
-      const varName = u.varName ?? hookVarName(u.aggregateName, u.operation);
+      const varName = u.varName ?? queryLocal(u.aggregateName, u.operation);
       if (seen.has(varName)) continue;
       seen.add(varName);
       const hookName = u.hookName ?? hookFnName(u.aggregateName, u.operation);

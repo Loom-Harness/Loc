@@ -1,5 +1,7 @@
 # D-TENANCY-HIERARCHY — always hierarchy-ready; depth is a per-role authz access level
 
+**Reference:** none — superseded by D-TENANCY-FLAT
+
 **Status:** SUPERSEDED by D-TENANCY-FLAT (owner ruling, 2026-11-09). Kept for the rationale it records; nothing below is the current rule.
 
 **Problem.** Hierarchical (parent/child tenant) visibility could be a

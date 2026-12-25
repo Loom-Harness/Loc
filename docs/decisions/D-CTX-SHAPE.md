@@ -1,5 +1,7 @@
 # D-CTX-SHAPE — the ambient `RequestContext` field set
 
+**Reference:** none — internal architecture of the generated request context
+
 **Status:** PINNED. Full shape in
 [`architecture/request-context.md`](../architecture/request-context.md).
 

@@ -110,6 +110,8 @@ A `component` is a typed function from parameters (and optional local `state` / 
 
 A call names only the component's own parameters: `OrderActions { ordr: o }` is `loom.component-unknown-arg`.
 
+A `component` may not take the name of a walker primitive (`Alert`, `Card`, `Table`, …): the page would render the primitive and never your component (`loom.component-shadows-stdlib`). A `valueObject`, `enum` or `domainService` may.
+
 ```ddd
 component OrderActions(order: Order) {
   body: Toolbar {
@@ -203,7 +205,9 @@ export class OrderActions {
 ```
 ::: end
 
-A `Slot {}` in the body renders the children the caller passed; the caller supplies them positionally (`Panel { "Basket", Stack { … } }`). `Slot {}` outside a component is rejected by `loom.slot-outside-component` (a page has no caller), and the `slot` / `action` param markers are valid only on a component parameter list (`loom.slot-out-of-position`, `loom.action-out-of-position`). A call site whose argument doesn't match the declared param type raises `loom.component-prop-type`.
+A `Slot {}` in the body renders the children the caller passed; the caller supplies them positionally (`Panel { "Basket", Stack { … } }`). `Slot {}` outside a component is rejected by `loom.slot-outside-component` (a page has no caller), and the `slot` / `action` param markers are valid only on a component parameter list (`loom.slot-out-of-position`, `loom.action-out-of-position`). A call site whose argument doesn't match the declared param type raises `loom.component-prop-type`. A slot value is opaque: reading a member of it (`s.title` on `s: slot`) is `loom.slot-member-access`.
+
+An `extern` component takes no children on Angular: Loom does not know its selector, so the children are dropped with the warning `loom.component-children-unsupported`.
 
 ```ddd
 component Panel(title: string) {
@@ -226,7 +230,7 @@ export default function Panel({ title, children }: PanelProps) {
 
 A component with no `body:` (and no `extern from "…"`) is rejected by `loom.component-missing-body`; `extern from "path"` declares a hand-written component the generator references (emitting a `<Name>.props.ts` typed-props interface) but does not itself emit — declaring both is `loom.extern-component-has-body`.
 
-> **Honest gaps — components that a target defers.** Angular and Feliz each **defer** component shapes their emitters can't render, and `loom.user-component-deferred-target` names the exact shape rather than letting the component vanish: on Angular, a body whose api read takes an `@Input()` as an argument (the hoisted read runs in the constructor, before Angular sets inputs); on Feliz, a body that needs a route id, reads a `store`, or issues a `<Agg>.byId(…)` read (whose fetch a *page* fires on route entry). Flutter drops a component carrying an async effect (`loom.flutter-async-effect-unsupported`). Phoenix/HEEx has no gap here: a component that renders a form, `QueryView`, `Table`, `FileUpload` or `Chart` needs the host page's LiveView process (assigns, uploads, `handle_event` clauses), so the walker inlines it into each caller — its params are the caller's argument expressions, its `Slot()` the call's children — and the bindings register on the host LiveView. Two instances on one page register identical bindings once and share the host assigns, so give them reads that do not depend on a differing param (two same-named reads on one page already collide the same way).
+> **Honest gaps — components that a target defers.** Angular and Feliz each **defer** component shapes their emitters can't render, and `loom.user-component-deferred-target` names the exact shape rather than letting the component vanish: on Angular, a body whose api read takes an `@Input()` as an argument (the hoisted read runs in the constructor, before Angular sets inputs); on Feliz, a body that needs a route id, reads a `store`, or issues a `<Agg>.byId(…)` read (whose fetch a *page* fires on route entry). Flutter drops a component carrying an async effect (`loom.flutter-async-effect-unsupported`). A Flutter component may issue reads, but it may not read the route `id`, a `store` or `currentUser`, or combine `state` with a read (`loom.user-component-deferred-target`); host that on the page and pass the value in. Phoenix/HEEx has no gap here: a component that renders a form, `QueryView`, `Table`, `FileUpload` or `Chart` needs the host page's LiveView process (assigns, uploads, `handle_event` clauses), so the walker inlines it into each caller — its params are the caller's argument expressions, its `Slot()` the call's children — and the bindings register on the host LiveView. Two instances on one page register identical bindings once and share the host assigns, so give them reads that do not depend on a differing param (two same-named reads on one page already collide the same way).
 
 ## `state` / `derived` / `action`
 
@@ -375,7 +379,7 @@ class CartNotifier extends Notifier<CartState> {
   @override
   CartState build() {
     ref.listenSelf((_, next) => _persist(next));
-    final blob = LoomStorePersist.read(_persistKey);
+    final blob = StorePersist.read(_persistKey);
     return CartState(lines: _loadLines(blob), count: _loadCount(blob));
   }
   static const String _persistKey = 'shop.store.Cart';

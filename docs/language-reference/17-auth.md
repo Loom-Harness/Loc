@@ -307,6 +307,17 @@ return { ...base, ...JSON.parse(Buffer.from(injected, "base64").toString("utf8")
 
 Array-typed claims ride the header on **all five** backends (each typed backend emits a `devClaimStringList`-style array mapper), so a permission gate is drivable in dev everywhere. It is a dev convenience, not a production path: with `DEV_AUTH=1` any caller can claim any role, permission or tenant.
 
+An `x-dev-claims` header that is present but does not decode to a base64 JSON object answers **400** (`malformed x-dev-claims header: expected a base64-encoded JSON object`).
+
+### Native Flutter: a bearer token
+
+A native Flutter client (Android, iOS) has no cookie jar, so it authenticates with `Authorization: Bearer`; Flutter web keeps the `session` cookie like the other frontends.
+
+```dart
+// lib/api_client.dart is the drop-in for package:http that carries the credential
+import 'api_client.dart' as http;
+```
+
 ## `permissions` — a typed catalogue with `implies`
 
 `permissions { name, … }` lives at **subdomain** scope (a `Subdomain` member — it does not parse inside a `context`). Each name becomes a typed identifier `permissions.<name>`, usable in any expression resolving through the enclosing subdomain, and lowers to a **stable string literal** `<lowercase-subdomain>.<name>` — `permissions.ticketsClose` inside `subdomain Support` is `"support.ticketsClose"` on both sides of the wire. Backends never see a `Permission` type; the runtime is a `string[]` membership check. Multiple blocks in one subdomain merge; a duplicate is `loom.duplicate-permission`, an undeclared (or cross-subdomain) reference `loom.unknown-permission`.
@@ -402,7 +413,7 @@ A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown
 
 ## `requires` — the authorization gate (HTTP 403)
 
-`requires <expr>` is a declarative authorization gate. Its `bool` expression may reference `currentUser`, `permissions.<name>`, parameters, `this.<field>`, named `policy` functions and criteria. Failure maps to **HTTP 403** — deliberately distinct from `precondition`'s **422**, so caller-authorization and aggregate-state-validity don't share an error class.
+`requires <expr>` is a declarative authorization gate. Its `bool` expression may reference `currentUser`, `permissions.<name>`, parameters, `this.<field>`, named `policy` functions and criteria. Failure maps to **HTTP 403** — deliberately distinct from `precondition`'s **422**, so caller-authorization and aggregate-state-validity don't share an error class. The response never names the gate: `detail` is the constant `Forbidden` with `code: "problem.forbidden"`; the `Forbidden: <gate>` text in the generated `throw` goes to the server log only.
 
 | Clause | HTTP | Failure means |
 | --- | --- | --- |
@@ -443,7 +454,7 @@ public close(): void {
 ```
 ```ts
 // <api>/ticket.routes.ts — the shared catch
-if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.message);
+if (err instanceof ForbiddenError) return problem(403, "Forbidden", err.detail, "problem.forbidden");  // err.detail is "Forbidden"
 if (err instanceof DomainError)    return problem(422, "Unprocessable Entity", err.message);
 ```
 == dotnet
@@ -470,9 +481,9 @@ aggregate.close();
 ```python
 # app/<api>/<segment>.py
 if not (current_user.role == "agent" or "support.ticketsClose" in current_user.permissions
-        or "support.ticketsAdmin" in current_user.permissions and found.priority < 10):
+        or "support.ticketsAdmin" in current_user.permissions and ticket.priority < 10):
     raise ForbiddenError("Forbidden: IsAgent() || CanClose(priority)")
-found.close()
+ticket.close()
 ```
 == elixir
 ```elixir
@@ -589,7 +600,7 @@ builder.HasQueryFilter("Filter2", x => false);
 == python
 ```python
 # app/host/read_scope.py
-out.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
+criteria.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
 ```
 ::: end
 
@@ -704,7 +715,7 @@ if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids
 
 `membership using H(manage: M, profileReaders: P, founderRole: F, inviteTtl: D)` in the tenancy block (`tenancy using <Registry> { … }`) makes the author's aggregate H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. H is tenant data: it sits in a `has multitenancy` context or is `is tenantOwned` itself. The entry applies the `tenantMembership` macro to H; applying that macro by hand is an error that points to the block, because the role lookup reads the block. Its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot). `founderRole:` names the catalogue role a tenant's founding owner is invited with (a role of `roles { }`, never a string); `inviteTtl:` is the number of days an invite stays bindable, 14 when absent.
 
-Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
+Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii) of this` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
 
 - `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing or blank value, or one without the shape of an e-mail address (the founding write, run as the system principal, takes the registry's `owner` as written), and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block; the answer says which, and that an open invite is revoked first), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row; `changeRole` also refuses a role outside the catalogue (422 on `role`). `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
@@ -1001,12 +1012,12 @@ return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
 == python
 ```python
 # app/<context>/repository.py — reads the ambient principal, no caller-passed arg
-def to_wire_masked(self, root: Ticket) -> dict[str, object]:
-    d = self.to_wire(root)
-    _mask_user = current_user()
-    if not (_mask_user is not None and ("support.salaryUnmask" in _mask_user.permissions)):
-        d["salary"] = None
-    return d
+def to_wire_masked(self, ticket: Ticket) -> dict[str, object]:
+    wire = self.to_wire(ticket)
+    viewer = current_user()
+    if not (viewer is not None and ("support.salaryUnmask" in viewer.permissions)):
+        wire["salary"] = None
+    return wire
 ```
 == elixir
 ```elixir
@@ -1016,6 +1027,8 @@ wire = if current_user != nil and (Enum.member?(current_user.permissions, "suppo
          do: wire, else: Map.put(wire, "salary", nil)
 ```
 ::: end
+
+A mask follows the value, not only the field: copying a masked value into a result, a stored field, an event or a message is refused (`loom.mask-flow`) unless the expression is written `exposed(…)`, which warns on every build ([domain modeling](03-domain-modeling.md#what-internal-and-secret-promise)).
 
 Two more gates guard the read paths a mask cannot reach: `loom.mask-flow` (a query-time projection reading a masked member of its source, or of a contained part of an aggregate it joins, would answer the field in clear), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
 
@@ -1032,7 +1045,7 @@ criterion TicketsMine of Ticket = assignee == currentUser.id
 ```ts
 // <context>/ticket.repository.ts — currentUser is a method param, parametrised into the bind
 async mine(currentUser: User): Promise<Ticket[]> {
-  const rootRows = await this.db.select().from(schema.tickets)
+  const ticketRows = await this.db.select().from(schema.tickets)
     .where(eq(schema.tickets.assignee, currentUser.id));
   // …
 }
@@ -1092,7 +1105,7 @@ workflow closeOrder {
 export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
   const currentUser = systemPrincipal();          // auth/middleware.ts
   // …
-  await dispatchFinishOrderCommand(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(db, events, { id: e.order }, currentUser);
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
@@ -1108,7 +1121,7 @@ if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) th
 ```
 == java
 ```java
-// <context>/application/OrdDispatcher.java — @EventListener, on the publishing thread
+// <context>/application/OrdEventListener.java — @EventListener, on the publishing thread
 var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());
 // <context>/application/OrderService.java
 if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) throw new ForbiddenException("…");
@@ -1278,7 +1291,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …) of <subject>` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. The clause also says whose data the field is, `of <reference>` or `of this` ([data modeling](03-domain-modeling.md#sensitive)); leaving it out is `loom.sensitive-subject-missing`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …) of <subject>` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. The clause also says whose data the field is, `of <reference>` or `of this` ([domain modeling](03-domain-modeling.md#sensitive)); leaving it out is `loom.sensitive-subject-missing`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 The rule covers every row a caller can be shown, not only an aggregate's:
 
@@ -1305,9 +1318,9 @@ subdomain Support {
 ::: tabs backend
 == node
 ```ts
-// <context>/ticket.ts — auto-generated inspect; ssn is redacted, salary is not
+// <context>/ticket.ts — auto-generated inspect; ssn is redacted, subject is not
 get inspect(): string { return "Ticket(" + "id: " + String(this._id) + ", " + "subject: " + "'" + this._subject + "'"
-  + ", " + "ssn: " + "<redacted>" + ", " + "salary: " + String(this._salary) + /* … */ ")"; }
+  + ", " + "ssn: " + "<redacted>" + /* … */ ")"; }
 ```
 == elixir
 ```elixir

@@ -108,12 +108,14 @@ for (const [adapter, platform] of [
       const src = await handler(platform);
       // datetime → the canonical instant wire call; decimal → the narrowing
       // call.  Both must read the guarded temp, never a bare dictionary hit.
-      const guarded = [...src.matchAll(/TryGetValue\([^)]*out var (__j\d+)\) \? (.*?) : null\)/g)];
+      const guarded = [
+        ...src.matchAll(/TryGetValue\([^)]*out var (joined\d*)\) \? (.*?) : null\)/g),
+      ];
       expect(guarded).toHaveLength(3);
       for (const m of guarded) expect(m[2]!).toContain(m[1]!);
       const datetimeArm = guarded.find((m) => m[2]!.includes("SignedUpAt"))![2]!;
-      expect(datetimeArm).toMatch(/__j\d+\.SignedUpAt/);
-      expect(datetimeArm.length).toBeGreaterThan("__j0.SignedUpAt".length);
+      expect(datetimeArm).toMatch(/joined\d*\.SignedUpAt/);
+      expect(datetimeArm.length).toBeGreaterThan("joined.SignedUpAt".length);
     });
   });
 }

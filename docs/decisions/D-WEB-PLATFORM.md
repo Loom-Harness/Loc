@@ -1,5 +1,7 @@
 # D-WEB-PLATFORM — one `web` platform; the ui owns the framework
 
+**Reference:** [ch 02 § Frontend platforms & `targets:`](../language-reference/02-systems-and-topology.md#frontend-platforms--targets)
+
 **Status:** PINNED (owner rulings 2026-11).
 
 **Question.** A static-bundle frontend had five platform names (`react`,

@@ -31,6 +31,9 @@ export const RUNTIME_TABLES = {
    *  deployable, under its effect key (`src/ir/plan/effect-key.ts`). */
   sendResult: "_send_result",
   rateLimit: "_rate_limit",
+  /** The uploads a deployable stored, until a row is found to hold each
+   *  (`src/ir/plan/upload-records.ts`). */
+  upload: "_upload",
 } as const;
 
 /** Whether a table name is in the runtime's reserved `_` namespace. */

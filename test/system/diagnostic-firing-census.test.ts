@@ -6986,7 +6986,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "the grammar admits: the six `walkBody` targets declare `renderFilteredRows` + " +
     "`renderFilterInput`, and phoenixLiveView's `renderTable` override renders the equivalent " +
     '(the bound `<.input type="search">` plus ' +
-    "`LoomTable.filter_rows/2`).  The gate's SIBLING, `loom.table-filter-server-paged`, is the " +
+    "`DataTable.filter_rows/2`).  The gate's SIBLING, `loom.table-filter-server-paged`, is the " +
     "one that still bites and is driven by a fixture.  Checked by `LATENT_GATES`.",
   "loom.flutter-primitive-unsupported":
     "`FLUTTER_UNRENDERED_PRIMITIVES` is the EMPTY set — every page primitive has a Flutter " +

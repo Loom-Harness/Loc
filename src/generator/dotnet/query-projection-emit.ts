@@ -292,14 +292,17 @@ function renderHandler(
   }
 
   // Repo fields + ctor — source repo, then one foreign repo per distinct join agg.
-  const fields: string[] = [`    private readonly I${source}Repository _repo;`];
-  const ctorParams: string[] = [`I${source}Repository repo`];
-  const ctorAssigns: string[] = [`_repo = repo`];
+  const sourceRepo = N.stem(plural(source));
+  const joinRepo = (aggregate: string): string =>
+    aggregate === source ? `joined${plural(aggregate)}` : N.stem(plural(aggregate));
+  const fields: string[] = [`    private readonly I${source}Repository _${sourceRepo};`];
+  const ctorParams: string[] = [`I${source}Repository ${sourceRepo}`];
+  const ctorAssigns: string[] = [`_${sourceRepo} = ${sourceRepo}`];
   const seenAggs = new Set<string>();
   for (const join of joins) {
     if (seenAggs.has(join.aggregate)) continue;
     seenAggs.add(join.aggregate);
-    const fieldName = `_${N.stem(join.aggregate)}Repo`;
+    const fieldName = `_${joinRepo(join.aggregate)}`;
     fields.push(`    private readonly I${join.aggregate}Repository ${fieldName};`);
     ctorParams.push(`I${join.aggregate}Repository ${fieldName.replace(/^_/, "")}`);
     ctorAssigns.push(`${fieldName} = ${fieldName.replace(/^_/, "")}`);
@@ -313,7 +316,7 @@ function renderHandler(
   }
   const ctor =
     ctorParams.length === 1
-      ? `    public ${handlerName}(${ctorParams[0]}) => _repo = repo;`
+      ? `    public ${handlerName}(${ctorParams[0]}) => _${sourceRepo} = ${sourceRepo};`
       : `    public ${handlerName}(${ctorParams.join(", ")})\n    {\n        ${ctorAssigns.join(";\n        ")};\n    }`;
 
   // Bulk-load each join follow into a Dictionary keyed by the loaded aggregate's Id.
@@ -326,9 +329,9 @@ function renderHandler(
     if (!mapVar) {
       mapVar = `${N.stem(join.aggregate)}ById`;
       aggMapVar.set(join.aggregate, mapVar);
-      const repoField = `_${N.stem(join.aggregate)}Repo`;
+      const repoField = `_${joinRepo(join.aggregate)}`;
       auxLines.push(
-        `        var ${mapVar} = (await ${repoField}.FindManyByIdsAsync(domain.Select(d => ${keyExpr}).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);`,
+        `        var ${mapVar} = (await ${repoField}.FindManyByIdsAsync(__rows.Select(d => ${keyExpr}).ToList(), cancellationToken)).ToDictionary(__item => __item.Id);`,
       );
     }
     aliasMap.set(join.alias, { mapVar, keyExpr });
@@ -376,7 +379,7 @@ function renderHandler(
       // absent row.
       const joined = joinAliasRead(sel.expr, aliasMap);
       if (joined) {
-        const tmp = `__j${joinTmp++}`;
+        const tmp = `__joined${joinTmp++}`;
         const value = projectToResponse(`${tmp}.${N.prop(joined.member)}`, f.type, ctx);
         // The absent branch is `null` — the row member is nullable
         // (`rowFieldType`), and the present branch is cast to that nullable
@@ -430,14 +433,14 @@ ${ctor}
 
     public async ValueTask<IReadOnlyList<${rowName}>> Handle(${queryName} query, CancellationToken cancellationToken)
     {
-${paramLocals(proj, ctx)}${gate}        var domain = await _repo.${csFindMethodName(proj.name)}(${projectionQueryParams(
+${paramLocals(proj, ctx)}${gate}        var __rows = await _${sourceRepo}.${csFindMethodName(proj.name)}(${projectionQueryParams(
     proj,
     ctx,
   )
     .map((p) => N.binding(p.name))
     .concat("cancellationToken")
     .join(", ")});
-${auxLines.join("\n")}${auxLines.length > 0 ? "\n" : ""}        return domain.Select(d => ${projection}).ToList();
+${auxLines.join("\n")}${auxLines.length > 0 ? "\n" : ""}        return __rows.Select(d => ${projection}).ToList();
     }
 }
 `;
@@ -468,7 +471,7 @@ ${auxLines.join("\n")}${auxLines.length > 0 ? "\n" : ""}        return domain.Se
 /** The `currentUser.<claim>` bindings a Dapper-rendered `where` needs.
  *
  *  `whereToSql` lowers `currentUser.<claim>` to the named parameter
- *  `@__cu_<claim>` and leaves BINDING it to the caller — the repository binds
+ *  `@currentUser<Claim>` and leaves BINDING it to the caller — the repository binds
  *  it from the ambient principal on every SELECT.  A handler that emitted the
  *  parameter without binding it would fail at RUNTIME ("parameter not
  *  supplied"), which is strictly worse than the EF path's failure for the same

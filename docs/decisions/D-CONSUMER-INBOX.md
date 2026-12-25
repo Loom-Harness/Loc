@@ -1,5 +1,7 @@
 # D-CONSUMER-INBOX — a durably delivered event is applied once per consumer
 
+**Reference:** [ch 10 § Folded — `keyed by` + `on(e: Event)`](../language-reference/10-repositories-and-queries.md#folded--keyed-by--one-event), [ch 13 § Stateless reactions](../language-reference/13-workflows.md#stateless-reactions)
+
 **Status:** owner ruling, 2026-11-15.  Replaces D-PROJECTION-FOLD-INBOX.
 
 **Decision.** Every in-process consumer of a durably delivered event claims it

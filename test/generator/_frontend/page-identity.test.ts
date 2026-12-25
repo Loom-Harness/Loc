@@ -96,7 +96,7 @@ describe("pageEmitPath — lowering's path is authoritative", () => {
     expect(pageEmitPath(dash, ".dart")).toBe("src/pages/ops/dashboard.dart");
   });
 
-  it("falls back to `src/pages/<snake>.tsx` only for a page lowering left unplaced", () => {
+  it("falls back to `src/pages/<dashed>.tsx` only for a page lowering left unplaced", () => {
     // No `emitPath`: the fallback is the ONLY place a path is reconstructed,
     // and it applies to a top-level page (where `name` IS unique).
     const orphan = {
@@ -108,7 +108,7 @@ describe("pageEmitPath — lowering's path is authoritative", () => {
       area: [],
     } as PageIR;
     expect(pageEmitPath(orphan)).toBe("src/pages/audit-log.tsx");
-    expect(pageEmitPath(orphan, ".vue")).toBe("src/pages/audit_log.vue");
+    expect(pageEmitPath(orphan, ".vue")).toBe("src/pages/audit-log.vue");
   });
 });
 
