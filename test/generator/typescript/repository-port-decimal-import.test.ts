@@ -57,7 +57,7 @@ describe("Hono repository ports — a money read parameter imports Decimal", () 
   it("imports the decimal.js type when a port signature spells Decimal", async () => {
     const src = portsFile(await generateSystemFiles(withMoneyFind));
     expect(src).toContain(
-      "findProductsByFloorPrice(whole: Decimal, page?: { offset?: number; limit?: number }): Promise<StoredProduct[]>;",
+      "findProductsByFloorPrice(whole: Decimal, page?: { offset?: number; limit?: number }): Promise<LoadedProduct[]>;",
     );
     expect(src).toContain('import type Decimal from "decimal.js";');
   });

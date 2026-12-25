@@ -14,13 +14,17 @@
 //
 // The port is ORM-neutral BY CONSTRUCTION: it is derived from the concrete
 // repo's PUBLIC method headers, which already name only domain types
-// (`<Agg>`, `Ids.<Agg>Id`, value objects, the principal `User`) — no Drizzle/`Tx`
+// (`Loaded<Agg>`, `Ids.<Agg>Id`, value objects, the principal `User`) — no Drizzle/`Tx`
 // vocabulary ever appears in a public signature.  Presentation (`toWire`) is
 // excluded (it is not part of the repository contract — audit note).
 //
+// A domain service changes no row, so its port has the READS only and they answer
+// the read-only `Loaded<Agg>`: a service can neither store a row nor run an
+// operation past its gate.
+//
 // Because the members are EXTRACTED from the exact strings the concrete
-// emits, `implements` is guaranteed to type-check: the class literally
-// carries those signatures.
+// emits, `implements` type-checks: the class carries those signatures, and the
+// `Stored<Agg>` it answers is a `Loaded<Agg>`.
 // ---------------------------------------------------------------------------
 
 import type { EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
@@ -29,7 +33,8 @@ import { lines } from "../../util/code-builder.js";
 import { mapUnmarked } from "../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsSignatureName } from "../_symbols/plan.js";
-import { aggregateModule, authModule, barrel } from "./layout.js";
+import { authModule, barrel } from "./layout.js";
+import type { PortRowTypes } from "./marked-rows.js";
 import { refsTsSymbol } from "./ts-symbols.js";
 
 const _N = DOMAIN_NAMES.ts;
@@ -74,16 +79,21 @@ const PORT_HEADER_RE = /^ {2}async ([A-Za-z0-9_]+)\((.*)\):\s*(.+?)\s*\{$/;
 
 /** Derive interface member signatures by scanning a concrete repository file's
  *  source for its public `async` method headers — `  async foo(a): Promise<X> {`
- *  becomes `  foo(a): Promise<X>;`.  ORM-neutral by construction (public
+ *  becomes `  foo(a): Promise<X>;`.  A method that answers nothing (`save`,
+ *  `delete`, `remove`) or takes a new row (`insert`) writes and is left out, and
+ *  `rows` says how a stored row is typed there.  ORM-neutral by construction (public
  *  signatures name only domain types); presentation (`toWire`) is excluded
  *  because it is not `async`. */
-export function portMembersFromSource(src: string): string[] {
+export function portMembersFromSource(src: string, rows: PortRowTypes): string[] {
   const members: string[] = [];
   for (const line of src.split("\n")) {
     const match = line.match(PORT_HEADER_RE);
     if (!match) continue;
     const [, name, params, ret] = match;
-    members.push(`  ${tsSignatureName(name!)}(${params}): ${ret};`);
+    if (ret === "Promise<void>" || params!.includes(rows.fresh)) continue;
+    members.push(
+      `  ${tsSignatureName(name!)}(${params}): ${ret!.replaceAll(rows.stored, rows.loaded)};`,
+    );
   }
   return members;
 }
@@ -110,7 +120,6 @@ export function renderRepositoryPortsFile(
     ...[...valueObjectPool(ctx), ...enumPool(ctx)].map(
       (t) => [t.name, barrel("value-objects")] as const,
     ),
-    ...nonEmpty.map((s) => [s.aggName, aggregateModule(s.aggName)] as const),
   ]);
   const members = (s: RepoPortSpec): string[] =>
     s.members.map((line) =>
@@ -132,10 +141,6 @@ export function renderRepositoryPortsFile(
         : null,
       tsImportSlot(authModule("user-types")),
       tsImportSlot(barrel("value-objects")),
-      ...nonEmpty
-        .map((s) => s.aggName)
-        .sort()
-        .map((n) => tsImportSlot(aggregateModule(n))),
       "",
       ...nonEmpty.flatMap((s) => [
         `export interface ${repoPortName(s.aggName)} {`,

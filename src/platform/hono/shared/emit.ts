@@ -168,6 +168,7 @@ import {
   routesApiOf,
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
+import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
   type ReadScopeSpec,
@@ -2512,7 +2513,10 @@ export function generateTypeScriptForContexts(
       }
       // Derive this aggregate's repository PORT from the concrete just emitted
       // (audit S7) — pooled into `domain/repository-ports.ts` below.
-      portSpecs.push({ aggName: agg.name, members: portMembersFromSource(repoContent) });
+      portSpecs.push({
+        aggName: agg.name,
+        members: portMembersFromSource(repoContent, portRowTypes(agg, ctx)),
+      });
       // Routes file — dispatched through the deployable's resolved style
       // adapter (the layered StyleAdapter by default; size-1 menu, so the
       // same object).

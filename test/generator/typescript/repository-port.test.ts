@@ -2,7 +2,8 @@
 // layer must depend on a domain-owned repository PORT, not the concrete infra
 // repository.  These pins assert: the context's `repository-ports.ts` is
 // emitted, the concrete `<Agg>Repository` `implements` its port, the port is
-// ORM-neutral (no Drizzle vocabulary), and presentation (`toWire`) is excluded.
+// ORM-neutral (no Drizzle vocabulary), it has the reads only, and presentation
+// (`toWire`) is excluded.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -41,16 +42,13 @@ describe("repository ports (audit S7)", () => {
     const port = get(await files(), "c/repository-ports.ts");
     expect(port).toBeDefined();
     expect(port).toContain("export interface OrderRepositoryPort {");
-    // The full domain-facing surface (CRUD + each criterion read), in domain terms.
-    expect(port).toContain("findById(id: Ids.OrderId): Promise<StoredOrder | null>;");
-    expect(port).toContain("getById(id: Ids.OrderId): Promise<StoredOrder>;");
-    expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<StoredOrder[]>;");
+    // The reads, each criterion's included, answering read-only rows.
+    expect(port).toContain("findById(id: Ids.OrderId): Promise<LoadedOrder | null>;");
+    expect(port).toContain("getById(id: Ids.OrderId): Promise<LoadedOrder>;");
+    expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<LoadedOrder[]>;");
+    expect(port).not.toMatch(/^ {2}(save|insert|remove|delete)\(/m);
     expect(port).toContain(
-      "save(row: Order | ChangedOrder, expectedVersion?: number): Promise<void>;",
-    );
-    expect(port).toContain("delete(id: Ids.OrderId, expectedVersion?: number): Promise<void>;");
-    expect(port).toContain(
-      "findOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>;",
+      "findOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<LoadedOrder[]>;",
     );
   });
 

@@ -87,10 +87,10 @@ for (const [label, persistence] of [
       // moves with them — this is what the route's `repo` variable is typed as.
       const ports = files.get("d/c/repository-ports.ts")!;
       expect(ports).toContain(
-        "pageByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredEmb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
+        "pageByOwner(owner: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: LoadedEmb[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
       expect(ports).toContain(
-        "pageInRegion(region: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredDoc[]; page: number; pageSize: number; total: number; totalPages: number }>;",
+        "pageInRegion(region: string, page: number, pageSize: number, sort: string, dir: string): Promise<{ items: LoadedDoc[]; page: number; pageSize: number; total: number; totalPages: number }>;",
       );
 
       // The call site the repository has to match, unchanged.
