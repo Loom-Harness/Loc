@@ -143,19 +143,24 @@ function checkIsolation(
     if (!joins) continue;
     // A level the handler does not name is its data source's, for when it commits alone.
     const named = handler.isolation !== undefined;
-    const said = {
-      owner,
-      record: send.record,
-      handler: handler.name,
-      level,
-      joined: joined ? `'${joined}'` : "the connection's default level",
-    };
     diags.push({
       severity: named ? "error" : "warning",
       code: "loom.workflow-send-isolation",
       message: named
-        ? diagMessage("loom.workflow-send-isolation", said)
-        : diagMessage("loom.workflow-send-isolation#data-source", said),
+        ? diagMessage("loom.workflow-send-isolation", {
+            owner,
+            record: send.record,
+            handler: handler.name,
+            level,
+            joined: joined ? `'${joined}'` : "the connection's default level",
+          })
+        : diagMessage("loom.workflow-send-isolation#data-source", {
+            owner,
+            record: send.record,
+            handler: handler.name,
+            level,
+            joined: joined ? `'${joined}'` : "the connection's default level",
+          }),
       source: where,
       origin: send.origin,
     });

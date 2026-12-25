@@ -48,11 +48,7 @@ import type {
   FieldIR,
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
-import {
-  exprUsesCurrentUser,
-  isMaterializedProjection,
-  stmtUsesCurrentUser,
-} from "../../ir/types/loom-ir.js";
+import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import {
   responseMaskPlan,
   responseWireFor,
@@ -320,12 +316,6 @@ export function servedEventLines(
 /** Whether the rows of `shape` are recorded.  `ctx` declares it. */
 export const recordsState = (shape: StateShape, ctx: BoundedContextIR): boolean =>
   hasReadObservers(ctx) && recordedState(shape, ctx) !== undefined;
-
-/** Whether any folded projection of `ctx` answers recorded rows. */
-export const recordsFoldedRows = (ctx: BoundedContextIR): boolean =>
-  ctx.projections.some(
-    (p) => isMaterializedProjection(p) && recordsState({ kind: "projection", name: p.name }, ctx),
-  );
 
 /** How the serializer of a kept row reads it. */
 export interface StateRowAccess {
