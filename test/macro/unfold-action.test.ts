@@ -8,6 +8,7 @@ import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -514,5 +515,46 @@ language Domain { term Order { plural: Orders } }
       context: { diagnostics: [] },
     })) as CodeAction[];
     expect(actions.find((a) => a.title.startsWith("Unfold macro"))).toBeUndefined();
+  });
+});
+
+describe("unfolding a macro that writes operations", () => {
+  const system = (aggregate: string) => `
+system S {
+  subdomain Sales {
+    context Ordering has handlers {
+      ${aggregate}
+    }
+  }
+  api A has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Ordering]  dataSources: [st]  serves: A  port: 3000 }
+}
+`;
+
+  /** `METHOD path operationId` of every operation the deployable serves. */
+  async function routes(source: string): Promise<string[]> {
+    const files = await generateSystemFiles(source);
+    const contract = [...files].find(([path]) => path.endsWith("d.openapi.json"))![1];
+    const paths = JSON.parse(contract).paths as Record<
+      string,
+      Record<string, { operationId: string }>
+    >;
+    return Object.entries(paths)
+      .flatMap(([path, ops]) =>
+        Object.entries(ops).map(([method, op]) => `${method} ${path} ${op.operationId}`),
+      )
+      .sort();
+  }
+
+  // An unfold is a refactor: the public names it leaves are the ones it found.
+  it("keeps every route and operationId", async () => {
+    const source = system("aggregate Order is softDeletable has softDelete, crud { code: string }");
+    const unfolded = await unfold(source, "softDelete, crud");
+    expect(unfolded).toContain("operation softDelete");
+    const before = await routes(source);
+    expect(before.join("\n")).toContain("softDeleteOrder");
+    expect(await routes(unfolded)).toEqual(before);
   });
 });

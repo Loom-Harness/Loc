@@ -18,6 +18,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { plural, upperFirst } from "../../../util/naming.js";
+import { BUILTIN_MULTI_WORD_OPERATIONS } from "../builtin-operation-names.js";
 
 /** The files a project's names are unique over, per root document. */
 const projectRoots = new WeakMap<Model, readonly Model[]>();
@@ -26,10 +27,10 @@ export function setNamingScope(model: Model, roots: readonly Model[]): void {
   projectRoots.set(model, roots);
 }
 
-/** An operation a macro or capability writes (`has softDelete`) keeps the
- *  aggregate: models put one on several aggregates, so its short name would not
- *  last. */
-const MACRO_OPERATIONS_KEEP_AGGREGATE = true;
+/** An operation named like one the built-in macros write (`has softDelete`)
+ *  keeps the aggregate: models put it on several aggregates, so its short name
+ *  would not last.  Keyed on the name, so an unfolded macro keeps it. */
+const BUILTIN_NAMES_KEEP_AGGREGATE = true;
 
 const isMultiWord = (name: string): boolean => /[a-z0-9][A-Z]|_[A-Za-z0-9]/.test(name);
 
@@ -74,16 +75,13 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
   return true;
 }
 
-function keepsAggregate(opName: string, agg: Aggregate): boolean {
-  if (!MACRO_OPERATIONS_KEEP_AGGREGATE) return false;
-  return (agg.members ?? []).some(
-    (m) => isOperation(m) && m.name === opName && originOf(m) !== undefined,
-  );
-}
-
 export function operationBaseName(opName: string, agg: Aggregate): string {
   const short = upperFirst(opName);
-  if (isMultiWord(opName) && !keepsAggregate(opName, agg) && isFree(short, opName, agg)) {
+  if (
+    isMultiWord(opName) &&
+    !(BUILTIN_NAMES_KEEP_AGGREGATE && BUILTIN_MULTI_WORD_OPERATIONS.has(opName)) &&
+    isFree(short, opName, agg)
+  ) {
     return short;
   }
   return `${short}${upperFirst(agg.name)}`;

@@ -46,9 +46,12 @@ describe("the base name of an operation's handler", () => {
   });
 
   // Models put a capability on several aggregates, so its short name would not
-  // last.
-  it("keeps the aggregate for an operation a macro writes", async () => {
-    const names = await handlerNames("aggregate Order is softDeletable has softDelete { n: int }");
-    expect(names).toContain("SoftDeleteOrder");
+  // last; the hand-written twin of its operation is named the same.
+  it("keeps the aggregate for an operation named like a built-in macro's", async () => {
+    const written = await handlerNames(
+      "aggregate Order is softDeletable has softDelete { n: int }",
+    );
+    expect(written).toContain("SoftDeleteOrder");
+    expect(await handlerNames(agg("Order", op("softDelete")))).toContain("SoftDeleteOrder");
   });
 });
