@@ -1,6 +1,7 @@
 // A workflow's command route.
 
-import { renderHonoStoreLogCall } from "../../../../generator/_obs/render-hono.js";
+import { readsLocalName, ref } from "../../../../generator/_imports/symbol.js";
+import { tsLocal } from "../../../../generator/_imports/ts.js";
 import { opUnionResponses } from "../../../../generator/_payload/union-wire.js";
 import {
   camelId,
@@ -21,9 +22,13 @@ import {
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import type { OpFragment } from "../../../../generator/typescript/emit/aggregate.js";
 import { authModule } from "../../../../generator/typescript/layout.js";
-import { openRepository } from "../../../../generator/typescript/open-repository.js";
+import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../../generator/typescript/own-handle.js";
-import { renderTsExpr, renderTsType } from "../../../../generator/typescript/render-expr.js";
+import {
+  MODULE_NAMES,
+  renderModuleExpr,
+  renderModuleType,
+} from "../../../../generator/typescript/render-module-expr.js";
 import { renderTsStatements } from "../../../../generator/typescript/render-stmt.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
@@ -79,6 +84,7 @@ import { type CountedEntry, countedEntryLines } from "./counted.js";
 import {
   entryErrorTest,
   entryResultLines,
+  serializedInTransaction,
   serializedResult,
   taggedEntryValue,
   workflowResultTs,
@@ -88,6 +94,7 @@ import {
   bodySends,
   collectReposForWorkflow,
   dispatchWorkflowEvents,
+  homeOf,
   limitReadsUser,
   mergeReadRepoRepos,
   NO_CROSS_ORG,
@@ -99,6 +106,7 @@ import {
   repoHandles,
   type StartDispatch,
   sendsNeedUser,
+  storeLog,
   transactionOpts,
   wfDbType,
 } from "./shared.js";
@@ -112,15 +120,6 @@ export function startTakesRecord(start: WorkflowStart): boolean {
   return only?.type.kind === "entity" && only.type.name === start.record;
 }
 
-/** Every statement list a workflow renders into this file: each `create`
- *  (command- AND event-triggered — `wf.statements` is only a facade over the
- *  primary) and each `on(e)` reactor. */
-/** The statements of a workflow's command bodies. */
-export function createBodyStmts(wf: WorkflowIR): WorkflowStmtIR[] {
-  const creates = wf.creates ?? [];
-  return creates.length > 0 ? creates.flatMap((c) => c.statements) : wf.statements;
-}
-
 // Emit a workflow's `function` helpers as module-scoped, workflow-namespaced
 // functions.  Pure over params (the IR validators reject `this` + impurity), so
 // a plain `renderTsExpr` / `renderTsStatements` with the default `this`-context
@@ -130,14 +129,18 @@ export function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
   const out: string[] = [];
   for (const fn of wf.functions ?? []) {
     const params = fn.params
-      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
+      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
       .join(", ");
     const name = workflowFnCamel(wf.name, fn.name);
-    const head = `function ${name}(${params}): ${renderTsType(fn.returnType)}`;
+    const head = `function ${name}(${params}): ${renderModuleType(fn.returnType)}`;
     if ("expr" in fn.body) {
-      out.push(`${head} { return ${renderTsExpr(fn.body.expr)}; }`);
+      out.push(`${head} { return ${renderModuleExpr(fn.body.expr)}; }`);
     } else {
-      out.push(`${head} {`, renderTsStatements(fn.body.stmts), `}`);
+      out.push(
+        `${head} {`,
+        renderTsStatements(fn.body.stmts, false, undefined, { thisName: "this", ...MODULE_NAMES }),
+        `}`,
+      );
     }
   }
   return out;
@@ -304,7 +307,7 @@ function dispatchHead(r: RouteFacts, dispatch: StartDispatch): string[] {
 function routeHead(r: RouteFacts): string[] {
   const { wf, ctx, result, split } = r;
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "post",`);
   out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
@@ -327,11 +330,11 @@ function routeHead(r: RouteFacts): string[] {
   out.push(`    responses: {`);
   if (result && split) {
     out.push(
-      `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(split.successName, result.type, ctx)} } } },`,
+      `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(ref(tsLocal(split.successName)), result.type, ctx)} } } },`,
     );
     for (const s of split.errorStatuses) {
       out.push(
-        `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => a.problemName).join(", ")}]) } } },`,
+        `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => ref(tsLocal(a.problemName))).join(", ")}]) } } },`,
       );
     }
   } else if (result) {
@@ -360,7 +363,7 @@ function routeHead(r: RouteFacts): string[] {
   // A foreign Content-Type SKIPS hono's zod body validator, leaving `body`
   // undefined for the param bindings below — refuse it explicitly with the
   // declared 415 instead.
-  out.push(`    requireJsonContentType(__c);`);
+  out.push(`    ${T.requireJsonContentType}(__c);`);
   out.push(`    const body = __c.req.valid("json");`);
   return out;
 }
@@ -374,7 +377,7 @@ function routeEntry(r: RouteFacts): string[] {
   // one event name across every backend.  ALS-backed (`renderHonoStoreLogCall`)
   // since the handler param is `__c`, not the `c` the per-request renderer
   // hardcodes; the request-bound child logger still resolves via ALS.
-  out.push(`    ${renderHonoStoreLogCall("workflowStarted", `workflow: "${wf.name}"`)}`);
+  out.push(`    ${storeLog("workflowStarted", `workflow: "${wf.name}"`)}`);
   // The name this run is announced under, parked on the request context so the
   // file's single `onError` can close the narrative with `workflow_failed`
   // whichever arm answers.  An instance READ is not a run, which is why only
@@ -402,7 +405,7 @@ function routeEntry(r: RouteFacts): string[] {
   }
   out.push(...r.counted.lines);
   if (workflowEmits(wf.statements).length > 0) {
-    out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+    out.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   }
   // The result is computed where the body's lets are in scope (inside the
   // transaction callback) and serialized after it completes — so a
@@ -413,9 +416,9 @@ function routeEntry(r: RouteFacts): string[] {
   // are keyed under the request's own key, else this execution
   // (`EFFECT_KEY_BASES`, `SEND_EFFECT_KEY_BASES`).
   const effectKey = dispatch
-    ? "randomUUID()"
+    ? `${T.randomUUID}()`
     : requestKeyBase("__c", workflowStartKey(r.sys, ctx, wf.name, r.beside));
-  if (apiCallSteps(wf.statements).length > 0) out.push(`    beginEffectKeys(${effectKey});`);
+  if (apiCallSteps(wf.statements).length > 0) out.push(`    ${T.beginEffectKeys}(${effectKey});`);
   const sends = routeSends(r, r.writePoint.transaction !== "end");
   if (sends) out.push(...sendKeyLines(wf.statements, sends, effectKey, "    "));
   if (r.corrParam || r.streamParam)
@@ -455,6 +458,15 @@ function routeResult(r: RouteFacts, ind: string): string[] {
   return [`${ind}workflowResult = ${value};`];
 }
 
+/** The answer serialized in the start's own transaction, where its reads are recorded:
+ *  their entries commit or roll back with it.  Undefined where nothing is recorded, or
+ *  the body writes nothing. */
+function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
+  return result && writePoint.steps.some((st) => st.kind === "commit")
+    ? serializedInTransaction(result.type, wf.name, er, ctx, home ?? ctx.name)
+    : undefined;
+}
+
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
  *  Hono's. */
@@ -468,6 +480,7 @@ function routeWrites(r: RouteFacts): string[] {
   const inTx = writePoint.transaction === "held";
   const commits = steps.some((st) => st.kind === "commit");
   const handle = commits ? "tx" : "db";
+  const recordedInTx = answerInWrite(r);
   // The body's own indent, and the write point's.
   const bodyInd = inTx ? "      " : "    ";
   const ind = commits ? "      " : "    ";
@@ -496,7 +509,7 @@ function routeWrites(r: RouteFacts): string[] {
     durableCapture: () => [
       `${ind}workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, tx)) ?? workflowEvents));`,
     ],
-    result: () => routeResult(r, ind),
+    result: () => [...routeResult(r, ind), ...(recordedInTx?.inTx ?? []).map((l) => `${ind}${l}`)],
     commit: (st) => [
       `    }${transactionOpts(r.level, usingMikro)});`,
       ...(st.entry ? caughtRollback : []),
@@ -518,7 +531,8 @@ function routeWrites(r: RouteFacts): string[] {
   // would announce writes a later statement rolls back.  A throw skips the
   // flush.  Durable capture (`recordDurable`) is delegated straight through, so
   // the outbox row still commits with `tx`.
-  if (commits) out.push(`    const __deferred = deferredDispatcher(events);`);
+  if (recordedInTx) out.push(...recordedInTx.before.map((l) => `    ${l}`));
+  if (commits) out.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
   // The `try` spans the body, so a `fail` before the transaction opens leaves
   // through the same catch.
   if (er) out.push(`    try {`);
@@ -526,7 +540,7 @@ function routeWrites(r: RouteFacts): string[] {
   const [on, raises] = inTx ? ["tx", "__deferred"] : ["db", "events"];
   for (const repo of repos)
     out.push(
-      `${bodyInd}const ${handleOf(repo.repoName)} = ${openRepository(`${repo.aggName}Repository`, on, raises)};`,
+      `${bodyInd}const ${handleOf(repo.repoName)} = ${openRepository(repositoryRef(repo.aggName), on, raises)};`,
     );
   if (corrParam) {
     const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name, usingMikro });
@@ -560,6 +574,7 @@ function routeWrites(r: RouteFacts): string[] {
         handleOf,
         undefined,
         answer,
+        homeOf(wf, ctx, r.sys),
       ),
       pad,
     ).map((chunk, i) => (i < r.counted.gates ? [] : chunk));
@@ -580,7 +595,7 @@ function routeWrites(r: RouteFacts): string[] {
       .filter((repo) => used.includes(handleOf(repo.repoName)))
       .map(
         (repo) =>
-          `${ind}const ${handleOf(repo.repoName)} = ${openRepository(`${repo.aggName}Repository`, "tx", "__deferred")};`,
+          `${ind}const ${handleOf(repo.repoName)} = ${openRepository(repositoryRef(repo.aggName), "tx", "__deferred")};`,
       ),
   ];
   // An aggregate answer reads the saved row back, over the same transaction.
@@ -592,7 +607,7 @@ function routeWrites(r: RouteFacts): string[] {
     const text = rest.flat();
     const used = repos
       .map((repo) => handleOf(repo.repoName))
-      .filter((stem) => text.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
+      .filter((stem) => readsLocalName(text.join("\n"), stem));
     out.push(...openLate([...used, ...answerRepos]));
   }
   out.push(...rest.flat(), ...carried.tail);
@@ -632,15 +647,18 @@ function pushRouteFragment(
  *  and the answer.  A refusal or a domain error leaves before it. */
 function routeAnswer(r: RouteFacts): string[] {
   const { wf, ctx, dispatch, result, er, corrParam } = r;
-  const out = [`    ${renderHonoStoreLogCall("workflowCompleted", `workflow: "${wf.name}"`)}`];
+  const out = [`    ${storeLog("workflowCompleted", `workflow: "${wf.name}"`)}`];
   if (r.announced && corrParam) {
     const announce = announceInstance(wf, "events", corrParam.name);
     // A failed start wrote no instance.
     out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : `  ${announce}`);
   }
-  const answer = result
-    ? serializedResult(result.type, ctx, r.home ?? ctx.name)
-    : { pre: [], value: "" };
+  const recordedInTx = answerInWrite(r);
+  const answer = recordedInTx
+    ? { pre: [], value: recordedInTx.value }
+    : result
+      ? serializedResult(result.type, wf.name, ctx, r.home ?? ctx.name)
+      : { pre: [], value: "" };
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.

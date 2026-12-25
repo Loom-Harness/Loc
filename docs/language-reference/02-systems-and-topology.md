@@ -210,6 +210,8 @@ A `deployable` is one shippable project. `platform:` is the lead clause; every o
 
 A context belongs to exactly one backend deployable: its tables, its migrations and its rows live in that deployable's database. A second backend listing the same context in `contexts:` is refused (`loom.deployable-shares-context`); another deployable reads the context through its api or receives its events.
 
+`dataSources:` is the explicit list of resource bindings the deployable wires: a hosted aggregate with no listed binding of the kind it needs is `loom.datasource-binding-missing`. A deployable serves one tenancy: hosting contexts of two is `loom.tenancy-deployable-several`, while a context of a subdomain without a tenancy may be hosted by any. In the generated project each context is one folder beside the shared `host/`, `platform/` and `kernel/`, so a context with one of those names is refused (`loom.reserved-context-name`).
+
 ```ddd
 deployable apiNode {
   platform: node
@@ -510,6 +512,8 @@ Each backend's connection string targets its storage's database (`…/primary`) 
 
 ## Backend platforms
 
+The reference pair is `platform: node` with the React `shadcn` pack. Every other platform, ui framework and design pack is frozen: a construct it does not render is refused with `loom.target-frozen-unsupported`, and a macro prints the same source on every host without reading the target.
+
 `platform:` admits five backend families, three frontend platforms, the `gateway` ([below](#gateway-platform--gathers)) and the contract-class `mock`. The full `Platform` rule:
 
 ```
@@ -681,8 +685,8 @@ The bare `platform: dotnet` form is unchanged — the block is optional, and an 
 
 | Backend | `persistence:` | Directory layout |
 |---|---|---|
-| `node` | `drizzle` (default), `mikroorm` | by layer — `domain/`, `db/`, `http/` |
-| `dotnet` | `efcore` (default), `dapper` | by layer — `Domain/`, `Application/`, `Infrastructure/`, `Api/` |
+| `node` | `drizzle` (default), `mikroorm` | by context — `<context>/`, `kernel/`, `platform/`, `host/`, and one folder per api |
+| `dotnet` | `efcore` (default), `dapper` | by context — `<Context>/Domain/`, `Application/`, `Infrastructure/`, beside `Kernel/`, `Platform/`, `Host/` |
 | `java` | `jpa` | by context — `<context>/domain/`, `application/`, `persistence/` |
 | `elixir` | `ecto` | by Phoenix context — `lib/<app>/<context>/` |
 | `python` | no adapter menu — the clause is rejected | by context — `app/<context>/`, `app/kernel/`, `app/platform/`, `app/host/` |
@@ -882,6 +886,8 @@ system Shop {
 
 Data visibility is flat: a `tenantOwned` row is visible to its own tenant only (`tenant_id = <operating tenant>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own tenant only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
 
+A create of the registry founds a new tenant, so it must be gated, by its own `requires` or by a `policy { write <Registry> requires … }` rule (`loom.tenancy-root-create-ungated`).
+
 ### Reference admission
 
 An `X id` a row stores from a request resolves in the target's scope: an id of
@@ -914,8 +920,8 @@ aggregate Account is tenantOwned, optimisticallyConcurrent has crud {     // fil
 
 ```ts
 // node — auth/middleware.ts (generated)
-const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);   // registry read under the home principal
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);   // registry read under the home principal
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // db/audit-stamp.ts (generated)
@@ -926,7 +932,7 @@ return { ...row, tenantId: currentUser.operatingTenant };
 
 ### The access reason and the access record
 
-A switch to a tenant other than the caller's home tenant needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating tenant. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to a tenant other than the caller's home tenant, in which the caller holds no active membership, needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating tenant. A member switching into their tenant sends no reason and leaves no record. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 policy {
@@ -970,4 +976,6 @@ ALTER TABLE "orders"."order" ALTER COLUMN "rank" SET NOT NULL;
 ```
 
 **Loom generates no down migration**: you roll forward, and recover from a bad migration with a backup and the next migration. The `.sql` backends are forward-only and EF's `Down()` is empty. Ecto migrations are written as `change/0`, so Ecto itself can reverse the plain DDL in them (not a raw `sql` step), and the Phoenix timer migration carries a `down`. Gates, the chain and every step's rules are in [`../migrations.md`](../migrations.md).
+
+A step that destroys data is recorded only under `ddd migrate add --allow-destructive`. Each context has its own migration chain and ledger (`"<schema>".__migrations`), and each deployable one more chain for its runtime tables. A move between contexts of two deployables is refused (`loom.migration-move-across-databases`).
 

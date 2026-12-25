@@ -7,10 +7,13 @@ import { printStructural } from "../../src/language/print/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
-const system = (o: { header?: string; body?: string; design?: string } = {}) =>
+const system = (
+  o: { header?: string; body?: string; design?: string; aggregates?: string } = {},
+) =>
   bindUiApis(`system S {
   subdomain Sales {
     context Shop has handlers {
+      ${o.aggregates ?? ""}
       aggregate Order has crud { code: string  derived display: string = code }
       event Placed { order: Order id }
       workflow Ship { order: Order id  create(order: Order id) { emit Placed { order: order } } }
@@ -49,6 +52,15 @@ describe("scaffolded links", () => {
     ])
       expect(ui, link).toContain(`to: ${link}`);
     expect(ui).toContain("page Detail(id: Order id)");
+  });
+
+  it("open no list of an abstract aggregate, which has no pages", async () => {
+    const { errors, ui } = await links({
+      aggregates: "abstract aggregate Party { code: string }",
+    });
+    expect(errors).toEqual([]);
+    expect(ui).toContain("Open orders");
+    expect(ui).not.toContain("Open party");
   });
 
   it("lead Home to the author's landing page, and nowhere without one", async () => {

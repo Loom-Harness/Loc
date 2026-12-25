@@ -322,6 +322,8 @@ def is_big(self) -> bool:
 
 The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→`and`, and non-money `==`/`>=` stay as native operators on every backend.
 
+Two lists compare with `==` / `!=` element by element, in order: the lengths match and each element equals the one at the same position.
+
 ## Ternary & `match`
 
 `cond ? a : b` is the inline conditional. The condition must be `bool` (`loom.ternary-condition`) and the branches must **join** — one assignable to the other, both numeric, an optional and its inner, or a `null` literal against an optional (`loom.ternary-branches`: `qty > 0 ? "a" : 1` has no join). A null test in the condition **narrows** the tested value in the branch it proves safe ([Null narrowing](#null-narrowing)).
@@ -839,6 +841,8 @@ def due(self) -> datetime:
 "due" => DateTime.add(record.seen_at, ((3) * 86400000), :millisecond),
 ```
 ::: end
+
+A duration becomes an `int` with `toDays()`, `toHours()` or `toMinutes()`, each cutting toward zero: `hours(-90).toDays()` is `-3`.
 
 ## String interpolation
 

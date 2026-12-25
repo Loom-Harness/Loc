@@ -1,6 +1,6 @@
 # 15. UI: pages & structure
 
-The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, an optional explicit `menu`, page-grouping `area`s, and the `has pages(of: …)` macro that synthesises CRUD pages from the apis the ui calls. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
+The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, page-grouping `area`s, and the `has pages(of: …)` macro that synthesises CRUD pages from the apis the ui calls. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
 > **Grammar:** `Ui`, `UiMember`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `FrameClause`, `SubframeClause` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -109,6 +109,8 @@ Two pages that resolve to the same emit path are rejected by `loom.ui-page-path-
 A `component` is a typed function from parameters (and optional local `state` / `derived` / `action` declarations) to a `body:` expression. It never declares a route. Parameters may be primitives, **aggregate instances** (`order: Order` — `order.confirm` resolves to the operation and the walker hoists the matching mutation hook), `slot` markers (caller-supplied children, walked in the *caller's* scope) or `action` / `action(T)` markers (caller-supplied behaviour). Components live `ui`-scoped or top-level (a `.ddd` can be a pure component library).
 
 A call names only the component's own parameters: `OrderActions { ordr: o }` is `loom.component-unknown-arg`.
+
+A `slot?` parameter declares an optional slot: its props field is optional, and a call may leave it out.
 
 A `component` may not take the name of a walker primitive (`Alert`, `Card`, `Table`, …): the page would render the primitive and never your component (`loom.component-shadows-stdlib`). A `valueObject`, `enum` or `domainService` may.
 
@@ -283,6 +285,8 @@ export default function Counter() {
 
 `action name(params) { stmts }` names a handler so it can be referenced by identity instead of an inline lambda — positionally distinct from the `action(T)` param type and the `Action {}` render primitive (`loom.action-out-of-position` guards the slot). `+=` / `-=` are **type-driven**: arithmetic on a scalar target, append/remove on a collection target (`tags += newTag` → `[...tags, newTag]`). Nested writes (`draft.zip := v`) rebuild immutably on React, mutate in place on Vue/Svelte.
 
+`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`.
+
 **What a ui body may hold.** A page, component or store body is checked against one vocabulary before any frontend sees it:
 
 | Code | Rejects (on every frontend) |
@@ -298,14 +302,14 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 
 ### Effect markers and `match await`
 
-A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <api>.<Agg>.<op>(…) { … }`, discriminating the operation's result union.
+A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <Api>.<operation>(…) { … }`, discriminating the operation's result union. On React with the shadcn pack the call names the api's operation; the other frontends spell it `<Api>.<Agg>.<op>(…)`.
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {
-    match await SalesApi.Order.confirm() {
+    match await SalesApi.confirmOrder(id: id) {
       Order o    => { message := o.code }
       Rejected r => { message := r.reason }
     }
@@ -316,21 +320,23 @@ page OrderDetail {
 
 ```tsx
 // src/pages/order-detail.tsx — the marker lowers to await + a tagged-union switch
-const orderConfirm = useConfirmOrder(id ?? "");
-const confirm = async () => {
+const confirmOrder = useConfirmOrder(id ?? "");
+const confirm = async () => { {
   let result: ConfirmOrderResponse;
   try {
-    result = await orderConfirm.mutateAsync({});
+    result = await confirmOrder.mutateAsync({});
   } catch (e) {
     if (e instanceof ApiError) {
       result = { ...(e.body as Record<string, unknown>), type: "Rejected" } as ConfirmOrderResponse;
-    } else { throw e; }
+    } else {
+      throw e;
+    }
   }
   switch (result.type) {
-    case "Order":    { const o = result; setMessage(o.code); break; }
+    case "Order": { const o = result; setMessage(o.code); break; }
     case "Rejected": { const r = result; setMessage(r.reason); break; }
   }
-};
+} };
 ```
 
 The gates around this shape:
@@ -433,16 +439,18 @@ page OrderConsole {
 ::: tabs frontend
 == react
 ```tsx
-// src/pages/order-console.tsx
+// src/pages/order-console.tsx (React, shadcn)
 export default function OrderConsole() {
   const { id } = useParams<{ id: string }>();
   const order = useOrderById(id);
   return (
     <>
-      { orderById.isLoading && ( <Loader /> ) }
-      { orderById.isError && ( null ) }
+      { order.isLoading && (
+        <Loader2 className="h-4 w-4 animate-spin" role="status" aria-label={t("chrome.loading", "Loading")} />
+      ) }
+      { order.isError && ( null ) }
       { !order.isLoading && !order.isError && !order.data && (
-        <Center mih={200}><Text c="dimmed">Order not found</Text></Center>
+        <div className="flex min-h-[200px] items-center justify-center"><p className="text-sm text-muted-foreground">{t("Web.page.OrderConsole.empty.r9m7fu", "Order not found")}</p></div>
       ) }
       { order.data && ( <OrderActions order={order.data} /> ) }
     </>
@@ -451,7 +459,7 @@ export default function OrderConsole() {
 ```
 == angular
 ```ts
-// src/app/pages/order-console.component.ts — a WALKED component mounts by its own selector
+// src/app/pages/order-console.component.ts (the read is spelled SalesApi.Order.byId(id) here) — a WALKED component mounts by its own selector
 @Component({ imports: [MatProgressSpinnerModule, OrderActions], template: `
   <div>
     @if (orderById.isLoading()) { <mat-progress-spinner mode="indeterminate" diameter="32"></mat-progress-spinner> }
@@ -470,6 +478,10 @@ export class OrderConsoleComponent {
 }
 ```
 ::: end
+
+**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`). `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder, onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
+
+On the React, Vue and Svelte targets reads are cached with TanStack Query: a result goes stale after 5 s, and a failed read is retried once. A form or button submit that never reaches the server shows "Could not reach the server. Try again."
 
 **Projection reads.** A page may read a `projection` ([10. Repositories & queries](10-repositories-and-queries.md) § `projection`) only when it is an **unkeyed query-time** projection — a whole-table singleton or a `group by` list. A keyed or folded projection has no frontend client, so reading one raises `loom.ui-projection-read-unsupported#not-ui-consumable`; hosting a projection-reading ui on a frontend that generates no projection client raises `#frontend-has-no-client`.
 
@@ -748,6 +760,8 @@ The deployable behind the ui needs `tenant: user.<claim>` or `tenant: header`;
 a `path` source is refused (`loom.ui-tenant-switch-path-tenant`). A switcher whose
 argument names the wrong route is `loom.ui-tenant-switch-source`, and two that
 disagree are `loom.ui-tenant-switch-conflict`.
+
+The live-event stream (`/realtime/events`) carries no choice from the switcher. On node the server closes a stream after 15 minutes; the browser reconnects, which checks the token and the tenant membership again.
 
 **Links.** A link sends no header, so a link to a link-only route (one that
 answers a raw body or a redirect) carries the tab's tenant as the `tenant`

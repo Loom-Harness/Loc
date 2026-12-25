@@ -83,6 +83,20 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(`system S { ui U has home(zzzNotAParam: 1) { } }`, "zzzNotAParam"),
   },
+  shareable: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, shareable(zzzNotAParam: 1), optimisticallyConcurrent has crud { text: string } aggregate NoteShare is tenantOwned, optimisticallyConcurrent { note: Note id  revoked: bool = false  operation revoke() { revoked := true } } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      "zzzNotAParam",
+    ),
+  },
+  tenantRegistry: {
+    resolves: "loom.tenant-registry-authored",
+    fixture: fx(
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      "zzzNotAParam",
+    ),
+  },
   sharing: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
@@ -178,13 +192,6 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
       `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is optimisticallyConcurrent, has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1), optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
-      "zzzNotAParam",
-    ),
-  },
-  tenantRegistry: {
-    resolves: "loom.tenant-registry-authored",
-    fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },

@@ -33,6 +33,13 @@ export const PARSE_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextPars
  *  typed by — seen by a context holding an aggregate `has sharing`. */
 export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
 
+/** The capability of an aggregate whose rows can be shared; `has sharing`
+ *  writes it on its host. */
+export const SHAREABLE_CAPABILITY = "shareable";
+
+/** The share aggregate's name for the shareable aggregate `x`. */
+export const shareAggregateName = (x: string): string => `${x}Share`;
+
 /** `ShareGranteeKind`'s values: a tenant, a tenant and every tenant below it, or one
  *  user. */
 export const SHARE_GRANTEE_KINDS = ["Org", "User"] as const;
@@ -69,8 +76,9 @@ export const AUDIT_ENTRY_AGGREGATE = "AuditEntry";
 export const AUDIT_ENTRIES = "AuditEntries";
 export const AUDIT_ENTRY_RESPONSE = "AuditEntryResponse";
 export const AUDIT_KIND = "AuditKind";
-/** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one. */
-export const AUDIT_KINDS = ["change", "read", "disclosure"] as const;
+/** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one,
+ *  and an entry into another tenant (`with currentTenant`). */
+export const AUDIT_KINDS = ["change", "read", "disclosure", "override"] as const;
 
 /** The access record: the built-in aggregate a switch of the operating tenant into
  *  a foreign tenant writes, its ambient repository and its read record. */

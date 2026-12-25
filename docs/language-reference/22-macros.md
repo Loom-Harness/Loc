@@ -63,6 +63,7 @@ The built-in macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), re
 | `getRoute` | `api` | `of: Criterion \| Aggregate`, `key?: string` | the `GET /<aggs>/<read>` route binding to `getHandler`'s handler — the URL a declared find of that name had |
 | `pages` | `ui` | `of:` (a list of apis) | List / New / Detail pages per routed aggregate (one `area` each), the start form and instance pages per workflow, the ui's `frame:` |
 | `home` | `ui` | (none) | the Home page at `/`, and WorkflowsIndex when a page starts a workflow |
+| `sharing` | `aggregate` | `partners?: Aggregate` | the share aggregate, its events and policies (needs a tenancy) |
 
 `scaffoldView` is **gone** — it was removed with the `view` declaration (replaced by `projection`; see [Projections](10-repositories-and-queries.md#projection--the-read-model)).
 

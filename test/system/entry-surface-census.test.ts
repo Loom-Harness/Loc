@@ -253,7 +253,8 @@ describe("entry-surface census", () => {
       k === "uploadCleanup" ||
       k === "testClock" ||
       k === "testSettle" ||
-      k === "testFailSend"
+      k === "testFailSend" ||
+      k === "testMember"
         ? factsFor(b)?.frozen === false
         : !(DERIVED_ON_FROZEN.includes(k) && factsFor(b)?.frozen === false);
     const missing = BACKENDS.flatMap((b) =>

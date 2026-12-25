@@ -1,6 +1,6 @@
 # Harness contract — what the conformance gate needs from your server
 
-**Version 3.** A config may name version 1, 2 or 3: the later versions only add optional entries (`H6-clock` in 2, `H7-delivery` in 3). The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
+**Version 4.** A config may name version 1, 2, 3 or 4: the later versions only add optional entries (`H6-clock` in 2, `H7-delivery` in 3, `H8-member` in 4). The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
 
 The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against a Loom model. What the server must answer is already in the model's contract: the reference OpenAPI document `contracts/<deployable>.openapi.json`, whose `x-rules` state the rules each operation checks. This page lists the little more the gate needs to drive the server. It names nothing of Loom's runtime: no environment variable, no header of Loom's own, no database, no migration runner. A server in any stack meets it with an ordinary OIDC verifier.
 
@@ -15,6 +15,7 @@ The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) j
 | `H5-reset` | optional | Serve `POST <baseUrl>/__test/reset` with `x-test-reset-token: <token>`, returning to the just-deployed state (2xx; 403 on a wrong token), only when the operator enables it. | Not needed by the probes, which write under tenant claims nobody else uses. A reset keeps rows of earlier runs from piling up in aggregates every tenant shares (shared data, the tenant registry). With `reset.token` in the config the gate calls it once before the run. |
 | `H6-clock` | optional | Serve `POST <baseUrl>/__test/clock` with `x-test-reset-token: <token>`: `{ "ms": n }` moves the server's clock forward and answers once what came due has run (each timer whose boundary fell inside fires once); `{ "reset": true }` puts it back on the wall clock. Token expiry stays on the wall clock. Only when the operator enables it. | Needed only by a model whose `test e2e` suite writes `advance`; the probes never move time. |
 | `H7-delivery` | optional | With `x-test-reset-token: <token>`: `POST <baseUrl>/__test/settle` answers `{ "settled", "parked": [{ "type", "destination", "error" }] }` once no listener is still owed a delivery, listing what parked since the last answer (`{ "forget": true }` forgets it); `POST <baseUrl>/__test/fail-send` makes the workflow sends named in `{ "records" }` fail until `{ "clear": true }`. Only when the operator enables it. | Needed only by a model whose `test e2e` suite writes `settle`, `toPark` or `fail send`; the probes use neither. |
+| `H8-member` | optional | Serve `POST <baseUrl>/__test/member` with `x-test-reset-token: <token>`: the body `{ "user", "tenant", "role", "email" }` (`email` may be null) gives that person one active membership in that tenant with that role, replacing the role of the one they hold. Only when the operator enables it. | Needed only by a model that binds a membership and whose `test e2e` suite names a role (`as { role: … }`); the probes seat their members through the model's own invite. |
 
 ## What the gate does not need
 
@@ -66,7 +67,7 @@ So a fake answers deterministically: it numbers its results in call order (`ch_1
 
 ```json
 {
-  "harnessContract": 3,
+  "harnessContract": 4,
   "baseUrl": "http://127.0.0.1:4000",
   "issuer": { "port": 9400, "clientId": "loom-conformance" },
   "reset": { "token": "a-secret" },

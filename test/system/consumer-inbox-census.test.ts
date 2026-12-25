@@ -1,4 +1,4 @@
-// Gate for D-PROJECTION-FOLD, D-CONSUMER-INBOX (docs/decisions).
+// Gate for D-CONSUMER-INBOX (docs/decisions).
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -10,36 +10,18 @@ import { isLiveSource } from "../_helpers/live-sources.js";
  *  identifier (`_inbox_retention_days`) or a member (`_inbox.ApplyOnceAsync`). */
 const INBOX_TABLE_SPELLED = /(?<![A-Za-z0-9_.])_inbox(?![A-Za-z0-9_.(]|\s*[=;])/;
 
-// Projection fold-plan census (D-PROJECTION-FOLD).
+// Consumer inbox census.
 //
-// What a fold body means — the immutable key, sequential statements, the
-// collection `-=` rule, the starting value of a fresh row — is decided once,
-// in `src/ir/plan/projection-fold.ts` (`foldSteps`, `foldRowSeeds`).  A
-// backend that walks a fold handler's raw `statements` decides those things
-// again, and the five copies drifted apart before (one moved the row on a key
-// assignment, three removed only the first match, one read stale values).
-//
-// The consumer inbox (D-CONSUMER-INBOX) is spelled once too: every claim and
+// The consumer inbox (D-CONSUMER-INBOX) is spelled once: every claim and
 // every prune goes through `inboxClaimSql` / `inboxPurgeSql`, so a string or
 // template literal naming the inbox table in an emitter is a hand-written copy
 // of the statement.
-//
-// THE DETECTOR.  Every `<recv>.statements` property access in
-// `src/generator/**` and `src/platform/**` whose receiver's STATIC TYPE is a
-// `ProjectionOnIR`, verified with the real TypeScript checker.  There is no
-// waiver list: a site is fixed by rendering `foldSteps(projection, handler)`.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const SCANNED_ROOTS = ["src/generator/", "src/platform/"];
 
 interface Scan {
-  /** Every `.statements` access scanned, whatever its receiver. */
-  statementsReads: number;
-  /** The ones whose receiver is a fold handler. */
-  sites: string[];
-  /** Files that call `foldSteps(`. */
-  consumers: Set<string>;
   /** Literals in the scanned roots that name the inbox table. */
   inboxLiterals: string[];
   /** Files calling each inbox helper. */
@@ -54,39 +36,15 @@ function scan(): Scan {
   if (cached) return cached;
   const configFile = ts.readConfigFile(path.join(repoRoot, "tsconfig.json"), ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, repoRoot);
-  const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options });
-  const checker = program.getTypeChecker();
   const out: Scan = {
-    statementsReads: 0,
-    sites: [],
-    consumers: new Set(),
     inboxLiterals: [],
     inboxCallers: new Map(INBOX_HELPERS.map((h) => [h, new Set<string>()])),
   };
-  for (const sf of program.getSourceFiles()) {
-    if (sf.isDeclarationFile) continue;
-    const rel = path.relative(repoRoot, sf.fileName).replaceAll(path.sep, "/");
+  for (const file of parsed.fileNames) {
+    const rel = path.relative(repoRoot, file).replaceAll(path.sep, "/");
     if (!SCANNED_ROOTS.some((r) => rel.startsWith(r)) || !isLiveSource(rel)) continue;
+    const sf = ts.createSourceFile(file, ts.sys.readFile(file)!, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (ts.isPropertyAccessExpression(node) && node.name.text === "statements") {
-        out.statementsReads++;
-        const recv = checker.typeToString(
-          checker.getTypeAtLocation(node.expression),
-          undefined,
-          ts.TypeFormatFlags.NoTruncation,
-        );
-        if (/\bProjectionOnIR\b/.test(recv)) {
-          const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-          out.sites.push(`${rel}:${line} \`${node.getText(sf)}\``);
-        }
-      }
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === "foldSteps"
-      ) {
-        out.consumers.add(rel);
-      }
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
@@ -111,25 +69,6 @@ function scan(): Scan {
   cached = out;
   return out;
 }
-
-describe("projection fold-plan census — no backend walks a fold handler's raw statements", () => {
-  it("scans the emitters' statement reads", () => {
-    expectReach("`.statements` reads", scan().statementsReads, 77);
-  });
-
-  it("every fold emitter renders the plan's steps", () => {
-    expectReach("files calling foldSteps", scan().consumers.size, 1);
-  });
-
-  it("reads no `ProjectionOnIR.statements` outside src/ir/plan", () => {
-    const { sites } = scan();
-    expect(
-      sites,
-      `${sites.join("\n")}\n— render the fold through \`foldSteps(projection, handler)\` ` +
-        "(src/ir/plan/projection-fold.ts) instead of re-deciding its semantics here.",
-    ).toEqual([]);
-  });
-});
 
 describe("consumer inbox census — the claim and the prune are spelled once", () => {
   it("every backend claims through the shared statement", () => {

@@ -59,7 +59,7 @@ describe("hono — two-tier error→status contract (validation-error-extension.
     )?.[1];
     expect(problem, "problem-details.ts").toBeDefined();
     // The defaultHook rejects bad input with 422 + the §3.2 errors[] extension.
-    expect(problem).toContain("status: 422");
+    expect(problem).toMatch(/answerProblem\(\s*c,\s*422,/);
     expect(problem).toContain("errors");
   });
 

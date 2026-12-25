@@ -37,10 +37,10 @@ export type DeclaringContext = Pick<BoundedContextIR, "name" | "readObservers" |
 };
 
 function refuseMerged(ctx: DeclaringContext): void {
-  const merged = ctx.mergedFrom as readonly string[] | undefined;
+  const merged = ctx.mergedFrom as readonly { name: string }[] | undefined;
   if (merged)
     throw new Error(
-      `read observers: asked of a merge of ${merged.join(", ")}; ask the context that declares the shape`,
+      `read observers: asked of a merge of ${merged.map((c) => c.name).join(", ")}; ask the context that declares the shape`,
     );
 }
 
@@ -100,4 +100,35 @@ export function readObserversAt(
     seen.add(effect);
     return true;
   });
+}
+
+/** One observer of a context's reads: the event it fires at and the shapes it
+ *  fires for, or every shape. */
+export interface ReadObserverReach {
+  readonly observer: ReadObserverIR;
+  readonly event: ReadEventIR;
+  readonly shapes: readonly string[] | "every";
+}
+
+/** What the reads of `ctx` run: each observer once per event, with the shapes
+ *  it reaches.  Two observers that do the same are one. */
+export function readObserverReach(ctx: DeclaringContext): ReadObserverReach[] {
+  refuseMerged(ctx);
+  const out = new Map<string, { observer: ReadObserverIR; event: ReadEventIR; shapes: string[] }>();
+  const every = new Set((ctx.readObservers ?? []).map(effectOf));
+  const add = (observer: ReadObserverIR, event: ReadEventIR, shape?: string): void => {
+    const key = `${event} ${effectOf(observer)}`;
+    const seen = out.get(key) ?? { observer, event, shapes: [] };
+    if (shape !== undefined) seen.shapes.push(shape);
+    out.set(key, seen);
+  };
+  for (const { observer, aggregate } of declaredReadObservers(ctx)) {
+    if (aggregate && (aggregate.builtin || aggregate.isAbstract || every.has(effectOf(observer))))
+      continue;
+    for (const event of observer.events) add(observer, event, aggregate?.name);
+  }
+  return [...out.values()].map((r) => ({
+    ...r,
+    shapes: every.has(effectOf(r.observer)) ? "every" : r.shapes,
+  }));
 }

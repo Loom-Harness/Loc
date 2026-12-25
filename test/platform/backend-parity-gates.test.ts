@@ -754,7 +754,7 @@ const FEATURES: readonly Feature[] = [
     name: "generic carrier (`paged` find return)",
     ddd: genericCarrierDdd,
     marker: {
-      node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: Order[]; page: number; pageSize: number; total: number; totalPages: number }>",
+      node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredOrder[]; page: number; pageSize: number; total: number; totalPages: number }>",
       dotnet:
         "public async Task<Paged<Order>> AllAsync(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
       java: "Paged<Order> findAllPaged(int page, int pageSize, String sort, String dir);",

@@ -254,6 +254,7 @@ export const ENTRY_KIND_PROBES = {
   testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
   testClock: { none: "the harness contract's optional test clock (H6), not a model rule" },
   testSettle: { none: "a test-suite hook (`settle`), not a model rule" },
+  testMember: { none: "a test-suite hook (`as { role: … }`), not a model rule" },
   testFailSend: { none: "a test-suite hook (`fail send`), not a model rule" },
   authMe: {
     none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",
@@ -820,7 +821,7 @@ class Generator {
     if (!found) return [];
     return responseMaskedFields(found.agg, found.ctx.payloads ?? []).map((f) => ({
       name: f.name,
-      ...(f.maskUnless ? { pred: f.maskUnless } : {}),
+      pred: f.seenWhen,
     }));
   }
 
@@ -1746,13 +1747,12 @@ class Generator {
       // A change-audited row's history shows its values as recorded, under the
       // gate of `read AuditEntry`: it masks nothing.
       const payloads = found.ctx.payloads ?? [];
-      const masked = (
+      const masked =
         point.kind === "history" && maskedHistoryFields(payloads, found.agg).length === 0
           ? []
-          : responseMaskedFields(found.agg, payloads)
-      ).filter((f) => f.maskUnless);
+          : responseMaskedFields(found.agg, payloads);
       for (const field of masked) {
-        const pred = field.maskUnless!;
+        const pred = field.seenWhen;
         const rule: ProbeRule = {
           kind: "mask",
           statement: `mask: ${point.aggregate}.${field.name} mask unless ${printGateExpr(pred)}`,

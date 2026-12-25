@@ -29,7 +29,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { ownHandle } from "../own-handle.js";
+import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
@@ -65,9 +65,8 @@ import {
   stampUpdateCall,
   stampUpsertCall,
 } from "./audit-stamp.js";
-import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
-import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
+import { mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
 import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
@@ -83,6 +82,14 @@ import {
   rowRef,
   usesRawFragment,
 } from "./mikroorm-shared.js";
+import {
+  mikroWorkMembers,
+  PENDING_EVENTS,
+  queryLines,
+  saveTransactionLines,
+  WORK_USER,
+  workStamp,
+} from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -191,7 +198,7 @@ export function renderMikroEmbeddedRepository(
               `    const existed = (await em.count(${row}, { id: aggregate.id as string }, { filters: false })) > 0;`,
             ]
           : []),
-        `    await em.upsert(${row}, ${stampUpsertCall(agg, "rootRow", "existed")});`,
+        `    await em.upsert(${row}, ${stampUpsertCall(agg, "rootRow", "existed", workStamp())});`,
       ].join("\n")
     : `    await em.upsert(${row}, rootRow);`;
 
@@ -205,8 +212,8 @@ export function renderMikroEmbeddedRepository(
   const rootEntriesNoVersion = rootEntries.filter((e) => !e.startsWith(`${ROW_VERSION_FIELD}:`));
   const rootRowInsert = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: 1 }`;
   const rootRowUpdate = `{ ${rootEntriesNoVersion.join(", ")}, ${ROW_VERSION_FIELD}: expected + 1 }`;
-  const insertValues = audited ? stampInsertCall(agg, rootRowInsert) : rootRowInsert;
-  const updateSet = audited ? stampUpdateCall(agg, rootRowUpdate) : rootRowUpdate;
+  const insertValues = audited ? stampInsertCall(agg, rootRowInsert, workStamp()) : rootRowInsert;
+  const updateSet = audited ? stampUpdateCall(agg, rootRowUpdate, workStamp()) : rootRowUpdate;
   const versionedSaveLines = [
     `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
     // The save's statements are scoped by id (and version) alone: they bypass
@@ -233,8 +240,8 @@ export function renderMikroEmbeddedRepository(
         ...mikroPreconditionGuardedWrite(agg, {
           row,
           tableRow: row,
-          insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
-          updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+          insertValues: audited ? stampInsertCall(agg, "rootRow", workStamp()) : "rootRow",
+          updateSet: audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow",
         }),
       ]
     : [];
@@ -269,12 +276,7 @@ export function renderMikroEmbeddedRepository(
     // implicit key match.
     const own = f.filter;
     const filter = own
-      ? mikroFilterOrRefuse(
-          own,
-          usesUser ? "currentUser" : AMBIENT_PRINCIPAL,
-          agg.associations,
-          pool,
-        )
+      ? mikroFilterOrRefuse(own, usesUser ? "currentUser" : WORK_USER, agg.associations, pool)
       : "{}";
     if (paged) {
       const pagedParams = [
@@ -294,34 +296,36 @@ export function renderMikroEmbeddedRepository(
         findParamBindings(f.params),
       );
       return lines(
-        `  async ${name}(${pagedParams}): Promise<{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
-        `    const em = this.em.fork({ keepTransactionContext: true });`,
-        // `globalThis.Set`: a model type named `Set` is imported into this module.
-        `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
-        `    const ${L.sortField} = ${L.sortable}.has(sort) ? sort : "id";`,
-        `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = [${mikroClientSortEntry(L.sortField, sortableFields(agg), codePointSortFields(agg.fields))}, ${mikroClientSortTieBreak()}];`,
-        `    const ${L.total} = await em.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
-        `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-        `    const rows = await em.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} });`,
-        dbg(f.name, "rows.length"),
-        `    const ${L.items} = rows.map((row) => {`,
-        ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-        `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-        `    });`,
-        `    return ${pagedEnvelopeLiteral(L)};`,
+        `  async ${name}(${pagedParams}): Promise<{ items: ${storedRowType(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+        ...queryLines([
+          // `globalThis.Set`: a model type named `Set` is imported into this module.
+          `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
+          `    const ${L.sortField} = ${L.sortable}.has(sort) ? sort : "id";`,
+          `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = [${mikroClientSortEntry(L.sortField, sortableFields(agg), codePointSortFields(agg.fields))}, ${mikroClientSortTieBreak()}];`,
+          `    const ${L.total} = await em.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
+          `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
+          `    const rows = await em.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} });`,
+          dbg(f.name, "rows.length"),
+          `    const ${L.items} = rows.map((row) => {`,
+          ...embeddedHydrateLocals(agg, "row", "      ", ctx),
+          `      return ${hydrateRootExpr(agg, "row", ctx)};`,
+          `    });`,
+          `    return ${pagedEnvelopeLiteral(L)};`,
+        ]),
         `  }`,
       );
     }
     if (isList) {
       return lines(
-        `  async ${name}(${params}): Promise<${agg.name}[]> {`,
-        `    const em = this.em.fork({ keepTransactionContext: true });`,
-        `    const rows = await em.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
-        dbg(f.name, "rows.length"),
-        `    return rows.map((row) => {`,
-        ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-        `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-        `    });`,
+        `  async ${name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
+        ...queryLines([
+          `    const rows = await em.find(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
+          dbg(f.name, "rows.length"),
+          `    return rows.map((row) => {`,
+          ...embeddedHydrateLocals(agg, "row", "      ", ctx),
+          `      return ${hydrateRootExpr(agg, "row", ctx)};`,
+          `    });`,
+        ]),
         `  }`,
       );
     }
@@ -329,14 +333,15 @@ export function renderMikroEmbeddedRepository(
     // drizzle path does; only a `T?` read answers null.
     const optional = f.returnType.kind === "optional" || f.returnType.kind === "union";
     return lines(
-      `  async ${name}(${params}): Promise<${optional ? `${agg.name} | null` : agg.name}> {`,
-      `    const em = this.em.fork({ keepTransactionContext: true });`,
-      `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))});`,
-      optional
-        ? `    if (row === null) return null;`
-        : `    if (row === null) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
-      ...embeddedHydrateLocals(agg, "row", "    ", ctx),
-      `    return ${hydrateRootExpr(agg, "row", ctx)};`,
+      `  async ${name}(${params}): Promise<${optional ? `${storedRowType(agg, ctx)} | null` : storedRowType(agg, ctx)}> {`,
+      ...queryLines([
+        `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))});`,
+        optional
+          ? `    if (row === null) return null;`
+          : `    if (row === null) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
+        ...embeddedHydrateLocals(agg, "row", "    ", ctx),
+        `    return ${hydrateRootExpr(agg, "row", ctx)};`,
+      ]),
       `  }`,
     );
   });
@@ -368,67 +373,65 @@ export function renderMikroEmbeddedRepository(
         ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
         : lines(
             `  async delete(id: ${idVar}): Promise<void> {`,
-            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            ...queryLines([
+              `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+            ]),
             `  }`,
           )
     : "";
 
   const body = lines(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
-    `  private readonly em: ${TT.EntityManager};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    `  constructor(`,
-    `    em: ${TT.EntityManager},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    `  ) {`,
-    `    this.em = ${ownHandle(database, "em")};`,
-    `    this.events = events;`,
+    ...mikroWorkMembers(database),
+    "",
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
+    ...queryLines([
+      `    const row = await em.findOne(${row}, { id: id as string });`,
+      `    if (row === null) {`,
+      `      requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
+      `      return null;`,
+      `    }`,
+      ...embeddedHydrateLocals(agg, "row", "    ", ctx),
+      `    const loaded = ${hydrateRootExpr(agg, "row", ctx)};`,
+      `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
+      `    return loaded;`,
+    ]),
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const row = await em.findOne(${row}, { id: id as string });`,
-    `    if (row === null) {`,
-    `      requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
-    `      return null;`,
-    `    }`,
-    ...embeddedHydrateLocals(agg, "row", "    ", ctx),
-    `    const loaded = ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
-    `    return loaded;`,
-    `  }`,
+    ...mikroGetByIdLines(agg, ctx, idVar, row),
     "",
-    ...mikroGetByIdLines(agg, idVar, row, ctx.aggregates),
-    "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
-    `    return rows.map((row) => {`,
-    ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    });`,
+    ...queryLines([
+      `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
+      `    return rows.map((row) => {`,
+      ...embeddedHydrateLocals(agg, "row", "      ", ctx),
+      `      return ${hydrateRootExpr(agg, "row", ctx)};`,
+      `    });`,
+    ]),
     `  }`,
     "",
     // The unbounded list read an explicit list handler calls: every row, under
     // the entity's read filters.
-    `  async findAll(): Promise<${agg.name}[]> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
-    `    return rows.map((row) => {`,
-    ...embeddedHydrateLocals(agg, "row", "      ", ctx),
-    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
-    `    });`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
+    ...queryLines([
+      `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+      `    return rows.map((row) => {`,
+      ...embeddedHydrateLocals(agg, "row", "      ", ctx),
+      `      return ${hydrateRootExpr(agg, "row", ctx)};`,
+      `    });`,
+    ]),
     `  }`,
     "",
-    guarded
-      ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
-      : versioned
-        ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-        : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(
+      agg,
+      ctx,
+      guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
+    ),
     ...attach,
     versioned && savedVersionDecl("    "),
-    ...mikroSaveTxLines(
+    PENDING_EVENTS,
+    ...saveTransactionLines(
       agg,
       guarded
         ? guardedSaveLines
@@ -437,7 +440,7 @@ export function renderMikroEmbeddedRepository(
           : [
               `    const rootRow = ${rootRow};`,
               `    if (${T.isStored}(aggregate)) {`,
-              `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, "rootRow") : "rootRow"}, { filters: false });`,
+              `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, "rootRow", workStamp()) : "rootRow"}, { filters: false });`,
               rowGone("      ", "affected === 0", agg.name),
               `    } else {`,
               ...upsertCall.split("\n").map((l) => `  ${l}`),
@@ -447,11 +450,11 @@ export function renderMikroEmbeddedRepository(
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
-    "",
-    ...mikroSaveDispatchLines(agg),
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
+    "",
+    markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     "",
@@ -465,7 +468,7 @@ export function renderMikroEmbeddedRepository(
     // the crash-shaped failure of the one feature whose quiet failure is a leak.
     // Invisible until `field-mask` got its first runtime caller (#2468).
     // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
+    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx)] : []),
     `}`,
     "",
     // Containment (de)serialisers — parts only; the root uses columns.
@@ -510,7 +513,6 @@ export function renderMikroEmbeddedRepository(
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

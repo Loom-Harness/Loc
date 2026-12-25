@@ -504,7 +504,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "const inClassCriterion = (class_: string) => eq(schema.things.class, class_);",
     );
     expect(repo).toContain(
-      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<Thing[]> {",
+      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<StoredThing[]> {",
     );
     expect(repo).toContain("eq(schema.things.class, class_), gte(schema.things.new, new_)");
     expect(repo).toContain(".where(inClassCriterion(class_))");
@@ -554,7 +554,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
     expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
     expect(find("c/note.ts")).toContain("    const t = next;");
     expect(find("c/note.repository.ts")).toContain(
-      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<Note[]> {",
+      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<StoredNote[]> {",
     );
   });
 });

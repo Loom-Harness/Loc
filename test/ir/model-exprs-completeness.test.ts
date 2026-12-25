@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { WireField } from "../../src/ir/types/loom-ir.js";
+import type { BodyKeys } from "../../src/ir/util/bodies.js";
 import { forEachModelExpr, SITES } from "../../src/ir/util/model-exprs.js";
 import { declarationExprSites, siteId } from "../_helpers/expr-sites.js";
 import { buildLoomModel, loadExampleModel, toLoomModel } from "../_helpers/index.js";
@@ -34,6 +36,15 @@ describe("model-wide expression enumeration", () => {
     // deleted out from under it — and a stale entry is how a walk keeps
     // claiming coverage it lost.
     expect(declared).toEqual(census);
+  });
+
+  it("asks a body table for every holder of a node whose expression is off its type", () => {
+    // `FieldIR` and `WireField` do not name `maskUnless`, and `bodies.ts`
+    // demands a table slot for each property of `BodyKeys<T>`.  The annotation
+    // is the assertion: a key `BodyKeys` drops does not compile here.
+    type Held = BodyKeys<{ rows: WireField[]; row?: WireField; name: string }>;
+    const held: Held[] = ["rows", "row"];
+    expect(held).toHaveLength(2);
   });
 
   it("keeps `visited` and the acknowledgements disjoint", () => {

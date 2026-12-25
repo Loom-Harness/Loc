@@ -6,8 +6,8 @@ import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { authModule } from "../../../../generator/typescript/layout.js";
-import { openRepository } from "../../../../generator/typescript/open-repository.js";
-import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
@@ -62,7 +62,7 @@ import {
   countedEntry,
   type DispatchBlock,
   dispatchFunction,
-  dispatchName,
+  dispatchRef,
   entryArg,
   entryGatePlan,
   entryHandlerBody,
@@ -205,11 +205,11 @@ export function routeBody(at: {
   // An `emit` collects onto `workflowEvents`, dispatched once the body (and,
   // in a transaction, its commit) has succeeded — the workflow route's sink.
   const hasEmit = workflowEmits(h.statements).length > 0;
-  if (hasEmit) head.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+  if (hasEmit) head.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
-      `    const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, handle, dispatcher)};`,
+      `    const ${handleOf(r.repoName)} = ${openRepository(repositoryRef(r.aggName), handle, dispatcher)};`,
     );
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
@@ -279,10 +279,9 @@ export function routeBody(at: {
   let value: string | undefined;
   if (type) {
     const v = h.returnValue!;
-    const retExpr =
-      v.kind === "ref" && reads.answered(v.name) !== v.name
-        ? DOMAIN_NAMES.ts.binding(reads.answered(v.name))
-        : renderExprWithParams(v, paramExprs, "this", readScope);
+    const retExpr = reads.answered(v, (e) =>
+      renderExprWithParams(e, paramExprs, "this", readScope),
+    );
     out.push(
       ...maskBind(
         sent === undefined && answersMasked(type, ctx),
@@ -301,16 +300,17 @@ export function routeBody(at: {
     if (sent !== undefined) value = sentLocal(DOMAIN_NAMES.ts.binding(sent));
     else if (idObject) value = retExpr;
     else {
+      const read = { name: h.name, on: inTx ? "transaction" : "request" } as const;
       const spelled = absentIs404
-        ? answered(peelNullable(type), "__found", ctx)
-        : answered(type, retExpr, ctx);
+        ? answered(peelNullable(type), "__found", ctx, read)
+        : answered(type, retExpr, ctx, read);
       out.push(...spelled.pre.map((l) => `    ${l}`));
       value = spelled.value;
     }
   }
   if (inTx) {
     if (value !== undefined) out.push(`    return ${value};`);
-    head.push(`    const __deferred = deferredDispatcher(events);`);
+    head.push(`    const __deferred = ${T.deferredDispatcher}(events);`);
     head.push(
       `    ${value === undefined ? "" : "const __response = "}await ${txWrapperCall(usingMikro)}`,
     );
@@ -339,7 +339,7 @@ export function routeBody(at: {
 }
 
 /** A route's `ETag` from the version its body carried out in `__cc`. */
-const ROW_ETAG_LINE = `    __c.header("etag", versionETag(__cc.${ROW_VERSION_FIELD}!));`;
+const ROW_ETAG_LINE = `    __c.header("etag", ${T.versionETag}(__cc.${ROW_VERSION_FIELD}!));`;
 
 /** An expected-failure handler's body (`T or E`): the dispatch entry, or the
  *  route itself, runs it and answers the tagged result; the route answers each
@@ -385,13 +385,12 @@ function failureBody(at: {
       !!routeCc?.sendsETag,
       records,
     );
-    dispatch = dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro);
-    const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
-    const userArg = usesUser
+    dispatch = dispatchFunction(h, ctx, recordParam.name, onlyParam, body, usingMikro);
+    const userArg = dispatch.usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
     out.push(
-      `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
+      `    const handlerResult = await ${dispatchRef(ctx.name, recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
       ...refusalAnswers(er, ctx, "handlerResult"),
       ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
       ...exitLines(answers, "handlerResult"),

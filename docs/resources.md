@@ -201,10 +201,12 @@ Each resource `use:`s a `storage` whose connection settings sit under
 
 The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
 
-- **a refused mail is a 502** (node) — `mail.send` to an invalid recipient, or
-  one the mailer cannot deliver, is logged (`port_call_failed`) and answers 502
-  `problem.upstream-failed`, as a failed port call does. The route's OpenAPI
-  document lists it.
+- **a failed call is a 502** (node) — a resource verb or a call on another
+  service's api that fails, a refused mail included, is logged
+  (`port_call_failed`) and answers 502 `problem.upstream-failed`, as a failed
+  port call does. A `get` of something that is not there (a missing object, a
+  404) is not a failure: it answers absent. The route's OpenAPI document lists
+  the 502.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, and so does a field of the enclosing aggregate, entity, value object,
@@ -408,7 +410,9 @@ talks to AWS with the ambient credentials. `<RESOURCE>_URL_BUCKET` and
 Every resource client reads the host it dials from one env var, decided per
 sourceType in `src/util/resource-env.ts` (`RESOURCE_HOST_ENV`) and read alike by
 all five backends. Point it at a fake, a sidecar or a regional endpoint;
-unset or empty, the client dials the real provider.
+unset or empty, the client dials the real provider. On node an empty variable
+counts as unset for every resource setting (address, bucket, region, directory,
+sender).
 
 | sourceType | host env var | unset |
 |---|---|---|
@@ -457,6 +461,9 @@ reason (`x-access-reason`) and a link can't send one.
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422); an upload nothing holds is taken for one day ([below](#how-long-an-unused-upload-is-kept)) |
+
+Any other download answers 404, also where the row itself would answer 403: several
+rows can hold one key, and a 404 tells nothing about any of them.
 
 A row holds a key when one of the places it declares a `File` stores it: a
 field, a list, a value object, a contained part. A key written into a text field

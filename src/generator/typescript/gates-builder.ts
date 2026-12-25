@@ -1,18 +1,19 @@
 // The gates module of one aggregate, `<context>/<agg>.gates.ts`: the generated
 // functions a body acts on a row through (`kit/node/platform/row.ts`).
 //
-//   await newOrder(caller, db, input)               the create gate, then the row
-//   await shipOrder(caller, db, order, "DHL")       an operation, gated or not: the
-//                                                   row the store's `save` takes, or
-//                                                   `{ row, result }` when it answers
-//   await updateNote(caller, db, note, { size: 3 }) the merge-patch update
-//   await destroyOrder(caller, db, order)           what the store's `remove` takes
-//   await mayShipOrder(caller, db)                  the gates that read no row, for
-//                                                   an entry that refuses before it
-//                                                   loads
+//   await newOrder(work, input)               the create gate, then the row
+//   await shipOrder(work, order, "DHL")       an operation, gated or not: the row
+//                                             the store's `save` takes, or
+//                                             `{ row, result }` when it answers
+//   await updateNote(work, note, { size: 3 }) the merge-patch update
+//   await destroyOrder(work, order)           what the store's `remove` takes
+//   await mayShipOrder(work)                  the gates that read no row, for an
+//                                             entry that refuses before it loads
 //
-// All take the caller and the handle first and all are awaited, whether or not
-// their gate needs it today: a gate the model gains changes no call.
+// All take the entry's `work` first (`kit/node/platform/work.ts`) and all are
+// awaited, whether or not their gate needs it today: a gate the model gains
+// changes no call.  A gate judges `work.caller`, and what it asks the database
+// runs in the work's own transaction.
 //
 // The domain class keeps its signatures and never sees a principal.  A loaded
 // row carries no operation, so a body, a hand-written one included, has no other
@@ -62,6 +63,8 @@ export interface GateNames {
   /** The row without a mark: what a loaded and a new one both are. */
   readonly readOnly: string;
   readonly loaded: string;
+  /** The class instance and the loaded row at once: what a store hands out. */
+  readonly stored: string;
   readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
@@ -103,7 +106,7 @@ export function gateNames(
 ): GateNames {
   const A = agg.name;
   const model = modelNames(ctx);
-  const taken = new Set(["writable", "events", A, ...model.types, ...model.services]);
+  const taken = new Set(["writable", A, ...model.types, ...model.services]);
   const take = (name: string): string => {
     let free = name;
     while (taken.has(free)) free += "_";
@@ -113,6 +116,7 @@ export function gateNames(
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
+    stored: take(`Stored${A}`),
     changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
@@ -159,13 +163,11 @@ const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
 
 /** The names a function binds or calls beside the operation's own parameters. */
 const FRAME = [
-  "caller",
-  "_caller",
-  "db",
-  "_db",
+  "work",
+  "_work",
+  "own",
   "patch",
   "onAllowed",
-  "events",
   "writable",
   "input",
   "result",
@@ -184,13 +186,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   // No model name holds a `$`, so the type parameter hides none.
   const taken = "Row$";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
-  /** Who acts and the connection a gate's query runs over.  An act that reads
-   *  no user takes any caller, one that is nobody included.  The handle is opaque
-   *  here; the store a query opens takes it back as its own library's. */
-  const frame = (readsUser: boolean, usesCaller: boolean, usesDb: boolean): string[] => [
-    `${usesCaller ? "caller" : "_caller"}: ${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}`,
-    `${usesDb ? "db" : "_db"}: ${TT.Db}`,
-  ];
+  /** The work the act belongs to.  One that reads no user takes any caller's,
+   *  one that is nobody included. */
+  const frame = (readsUser: boolean, used: boolean): string =>
+    `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
+  /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
+   *  type is let go: a store whose rows are a user's refuses nobody itself. */
+  const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
   const ops = publicOperations(agg);
   const body: string[] = [];
@@ -207,10 +209,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     /** The act takes a patch: a masked field is judged only when it is sent. */
     patch = false,
   ): string => {
-    const pred = renderTsExpr(gateForAnyPrincipal(g.expr), {
+    const expr = gateForAnyPrincipal(g.expr);
+    const pred = renderTsExpr(expr, {
       thisName: row,
-      principalExpr: "caller.user",
-      existsHandle: "db as never",
+      principalExpr: "work.caller.user",
+      existsWork,
       paramExpr,
     });
     const sent =
@@ -229,7 +232,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   ): void => {
     if (gates.length === 0) return;
     const reads = readsUser(gates);
-    const sig = [...frame(reads, reads, queries(exprsOf(gates))), ...params];
+    const sig = [frame(reads, reads || queries(exprsOf(gates))), ...params];
     body.push(
       "",
       "/** What refuses before the row is loaded, so a refused caller cannot tell",
@@ -244,6 +247,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
+    "/** What the repository hands out: a body acts on it here, or calls it. */",
+    `export type ${names.stored} = ${A} & ${names.loaded};`,
     `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
@@ -258,7 +263,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   if (eventLogged ? agg.creates?.[0] !== undefined : hasCreate(agg)) {
     const create = canonicalCreate(agg) ?? (eventLogged ? agg.creates?.[0] : undefined);
     const gates = ladderGates(createLadder(create), "requires");
-    const exprs = exprsOf(gates);
     const passesUser = createBodyUsesCurrentUser(agg);
     // An input a request may leave out reaches the gate as null, as a row holds it.
     const optional = new Set(
@@ -269,18 +273,18 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export async function ${names.create}(${[
-        ...frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser, queries(exprs)),
+        frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...(gates.length > 0
         ? [
             // The one place that says a reaction's create runs no gate.
-            `  if (caller.kind !== "reaction") {`,
+            `  if (work.caller.kind !== "reaction") {`,
             ...gates.map((g) => `    ${check(g, input)}`),
             "  }",
           ]
         : []),
-      `  return ${A}.create(input${passesUser ? ", caller.user" : ""}) as unknown as ${names.fresh};`,
+      `  return ${A}.create(input${passesUser ? ", work.caller.user" : ""}) as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -318,12 +322,12 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...(pauses ? ["onAllowed?.();"] : []),
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsHandle: "db as never" })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
         ...op.params.map((p) => local(p.name)),
-        ...(passesUser ? ["caller.user"] : []),
+        ...(passesUser ? ["work.caller.user"] : []),
       ].join(", ")});`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
@@ -334,7 +338,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      ...frame(reads, reads, queries(exprs)),
+      frame(reads, reads || queries(exprs)),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? ["onAllowed?: () => void"] : []),
@@ -362,7 +366,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
-        ...frame(reads, reads, queries(exprsOf(all))),
+        frame(reads, reads || queries(exprsOf(all))),
         `${row}: ${held}`,
         ...(gates.late.length > 0 ? ["onAllowed?: () => void"] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
@@ -374,15 +378,12 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   }
 
   const text = body.join("\n");
-  const asks = /, events\)\./.test(text);
   return `${lines(
     "// Auto-generated.",
     // Bound plainly: a model may name an aggregate as the kit names a type.
     `import { ${A} } from "${aggregateModule(A)}";`,
     ...modelImports(text, ctx),
     "",
-    // An `exists` read opens a store, which wants a dispatcher; it publishes nothing.
-    asks ? `const events = ${T.NoopDomainEventDispatcher};\n` : null,
     text,
   )}\n`;
 }

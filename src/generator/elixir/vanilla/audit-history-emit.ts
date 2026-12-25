@@ -242,7 +242,7 @@ export function renderVanillaHistoryMapper(
     lines.push(`    current_user = Process.get(:${RT.currentPrincipal})`, ``);
   }
   for (const f of masked) {
-    const pred = renderExpr(f.maskUnless!, predicateCtx(appModule, ctx, agg));
+    const pred = renderExpr(f.seenWhen, predicateCtx(appModule, ctx, agg));
     const key = JSON.stringify(f.name);
     lines.push(
       `    # \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,

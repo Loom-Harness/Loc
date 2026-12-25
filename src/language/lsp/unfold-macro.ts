@@ -177,7 +177,8 @@ function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult
     // the aggregate beside it.
     const members = nodes.filter((n) => !isAppliedCapability(n) && !isRepository(n));
     for (const n of nodes)
-      if (isAppliedCapability(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
+      if (isAppliedCapability(n) && n.cap && !hasCapabilityItem(dest, n.cap))
+        addItem(dest, { word: "is", text: n.cap });
     if (members.length === 0) byDest.delete(dest);
     else byDest.set(dest, members);
   }
@@ -276,6 +277,13 @@ function unfoldCapability(
   const clauseEdit = buildHeaderEdit(document, host, call, []);
   if (clauseEdit) edits.push(clauseEdit);
   return { title: `Unfold capability '${call.name}'`, edits };
+}
+
+/** Does the header of `target` already say `is <cap>`? */
+function hasCapabilityItem(target: object, cap: string): boolean {
+  return wordedCalls((target as { header?: DeclHeader }).header).some(
+    ({ word, call }) => word === "is" && call.name === cap,
+  );
 }
 
 /** True when any `ignoring <name>` clause in the document is keyed on the
@@ -543,7 +551,11 @@ function buildHeaderEdit(
       text: text.slice(cst.offset, cst.end),
     });
   }
-  items.push(...added);
+  // A capability joins the header's `is` list, ahead of the macros.
+  const firstMacro = items.findIndex((i) => i.word === "has");
+  const caps = added.filter((i) => i.word === "is");
+  items.splice(firstMacro === -1 ? items.length : firstMacro, 0, ...caps);
+  items.push(...added.filter((i) => i.word !== "is"));
   const render = (): string => renderHeader(items);
   const headerCst = (
     header as
