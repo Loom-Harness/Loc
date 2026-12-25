@@ -217,6 +217,6 @@ language Domain { term Account { plural: Accounts } }
     // would have included.
     expect(seed).toContain('await newAccount(work, { owner: "seeded-alice" })');
     expect(seed).not.toContain("balance:");
-    expect(seed).toContain("await accountRepo.insert(");
+    expect(seed).toContain("accountRepo.insert(");
   });
 });

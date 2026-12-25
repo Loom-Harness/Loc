@@ -465,6 +465,7 @@ loom.scaffold-name-taken
 loom.seed-abstract-aggregate
 loom.seed-dataset-name-collision
 loom.seed-eventsourced-no-create
+loom.seed-gate-unsatisfiable
 loom.seed-raw-document-shape
 loom.seed-raw-eventsourced
 loom.seed-tenant-owned-needs-raw

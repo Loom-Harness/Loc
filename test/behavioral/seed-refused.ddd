@@ -1,0 +1,22 @@
+// A seed row whose create gate refuses the system principal for what the database
+// holds (`seed-refused.mjs`).  No check of the model can see it.
+system SeedRefused {
+  user { id: string }
+  subdomain Core {
+    context Desk has handlers {
+      aggregate Slot is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.isSystem && !exists Slot as s where s.name == name {
+          name := name
+        }
+      }
+      seed default { Slot { name: "one" }  Slot { name: "two" } }
+      seed twice { Slot { name: "three" }  Slot { name: "one" } }
+    }
+  }
+  api A has routes(of: Core)
+  storage pg { type: postgres }
+  resource st { for: Desk, kind: state, use: pg }
+  deployable d { platform: __PLATFORM__  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
+}
+language Domain { term Slot { plural: Slots } }

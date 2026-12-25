@@ -88,6 +88,7 @@ import {
 import { validateRateLimitReach } from "./checks/rate-limit-checks.js";
 import {
   validateReactorGates,
+  validateSeedGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
 import {
@@ -575,6 +576,7 @@ export function validateLoomModel(
       diags,
       member?.context === c ? member.aggregate.name : undefined,
     );
+    validateSeedGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);

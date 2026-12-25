@@ -13,8 +13,7 @@
 // All take the entry's `work` first (`kit/node/platform/work.ts`) and all are
 // awaited, whether or not their gate needs it today: a gate the model gains
 // changes no call.  A gate judges `work.caller`, and what it asks the database
-// runs in the work's own transaction.  A `SystemScope` is not a caller to judge: it
-// stands for the app itself (the first-boot seed), so no gate runs for it.
+// runs in the work's own transaction.
 //
 // The domain class keeps its signatures and never sees a principal.  A loaded
 // row carries no operation, so a body, a hand-written one included, has no other
@@ -219,9 +218,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const taken = "Row$";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
   /** The work the act belongs to.  One that reads no user takes any caller's,
-   *  one that is nobody included.  Every act takes the system's. */
+   *  one that is nobody included. */
   const frame = (readsUser: boolean, used: boolean): string =>
-    `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`} | ${TT.SystemScope}>`;
+    `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
@@ -256,15 +255,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     // compares the claim to another literal would not compile (TS2367).
     return `if (${sent}!((${pred}) as boolean)) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
-  /** `checks`, for a caller there is something to judge about.  A reaction is one: it
-   *  runs as the system principal (D-REACTOR-SYSTEM-PRINCIPAL), which a gate admits
-   *  only through `isSystem`. */
-  const judged = (checks: readonly string[]): string[] =>
-    checks.length === 0
-      ? []
-      : ['if (work.caller.kind !== "system") {', ...checks.map((c) => `  ${c}`), "}"];
-  /** The user a body reads: the system principal of no tenant when nobody acts. */
-  const actingUser = `work.caller.kind === "system" ? ${T.systemPrincipalFor}(null) : work.caller.user`;
   /** `may<Act><Agg>`: the early rung on its own. */
   const early = (
     name: string,
@@ -273,13 +263,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   ): void => {
     if (gates.length === 0) return;
     const reads = readsUser(gates);
-    const sig = [frame(reads, true), ...params];
+    const sig = [frame(reads, reads || queries(exprsOf(gates))), ...params];
     body.push(
       "",
       "/** What refuses before the row is loaded, so a refused caller cannot tell",
       " *  whether it exists.  The act checks it again. */",
       `export async function ${name}(${sig.join(", ")}): Promise<void> {`,
-      ...judged(gates.map((g) => check(g, local))).map((l) => `  ${l}`),
+      ...gates.map((g) => `  ${check(g, local)}`),
       "}",
     );
   };
@@ -317,8 +307,8 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
-      ...judged(gates.map((g) => check(g, input))).map((l) => `  ${l}`),
-      `  return ${A}.create(input${passesUser ? `, ${actingUser}` : ""}) as unknown as ${names.fresh};`,
+      ...gates.map((g) => `  ${check(g, input)}`),
+      `  return ${A}.create(input${passesUser ? ", work.caller.user" : ""}) as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -354,7 +344,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
               `const ${local(p.name)} = patch.${N.field(p.name)} === undefined ? writable(${row}).${N.field(p.name)} : patch.${N.field(p.name)};`,
           )
         : []),
-      ...judged(all.map((g) => check(g, local, patch))),
+      ...all.map((g) => check(g, local, patch)),
       ...(pauses ? ["await onAllowed?.();"] : []),
       // Announced once it is allowed: a refused act was not invoked.
       renderHonoStoreLogCall(
@@ -370,7 +360,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         : []),
       `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
         ...op.params.map((p) => local(p.name)),
-        ...(passesUser ? [actingUser] : []),
+        ...(passesUser ? ["work.caller.user"] : []),
         // A field the patch leaves out keeps its lineage.
         ...(carried.length > 0
           ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
@@ -385,7 +375,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      frame(reads, reads || all.length > 0 || queries(exprs)),
+      frame(reads, reads || queries(exprs)),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? [ON_ALLOWED] : []),
@@ -413,11 +403,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
-        frame(reads, all.length > 0),
+        frame(reads, reads || queries(exprsOf(all))),
         `${row}: ${held}`,
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
-      ...judged(all.map((g) => check(g, local))).map((l) => `  ${l}`),
+      ...all.map((g) => `  ${check(g, local)}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
       `  return ${row} as unknown as ${names.removed};`,
       "}",

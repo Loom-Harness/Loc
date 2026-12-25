@@ -4944,6 +4944,17 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     seed default { Account { owner: "seeded-alice" } }`),
+  "loom.seed-gate-unsatisfiable": `
+system SeedGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Rule { name: string  create(name: string) requires currentUser.role == admin { name := name } }
+      seed default { Rule { name: "a" } }
+    }
+  }
+}`,
   "loom.seed-raw-document-shape": layoutSystem(
     `aggregate Article has crud { title: string }
     seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }`,

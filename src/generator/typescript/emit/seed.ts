@@ -44,12 +44,13 @@ import { renderSeedRowInsert } from "../../sql-pg.js";
 import { gateNames } from "../gates-builder.js";
 import {
   aggregateGatesModule,
+  authModule,
   barrel,
   NODE_FILES,
   NODE_MODULES,
   repositoryModule,
 } from "../layout.js";
-import { openForSeed } from "../open-repository.js";
+import { openOnWork } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
 import { DB, refsTsSymbol, T, TT } from "../ts-symbols.js";
 
@@ -169,8 +170,8 @@ function emitSeeds(
     ]),
   );
 
-  // The gated create of each: it judges no gate for the system, and gives a body that
-  // reads `currentUser` the system principal with no origin (no claims, no tenant).
+  // The gated create of each.  It judges the system principal with no origin (no claims,
+  // no tenant), which is also the `currentUser` a create body reads.
   const createFn = new Map(
     ctx.aggregates.map((a) => [
       a.name,
@@ -193,16 +194,16 @@ function emitSeeds(
         backend.rawInsert,
         schemaFor,
         createFn,
+        databaseOf(ds.context),
       ),
     );
     // On a deployable with several databases each dataset runs in its
     // context's database, with that database's marker.
     const database = databaseOf(ds.context);
-    const args = `db, requested${entries.some((e) => !e.raw) ? ", work" : ""}`;
     callLines.push(
       database === undefined
-        ? `  await seed${upperFirst(ds.ident)}(${args});`
-        : `  if (database === ${JSON.stringify(database)}) await seed${upperFirst(ds.ident)}(${args});`,
+        ? `  await seed${upperFirst(ds.ident)}(db, requested);`
+        : `  if (database === ${JSON.stringify(database)}) await seed${upperFirst(ds.ident)}(db, requested);`,
     );
   }
   if (callLines.length === 0) return;
@@ -223,10 +224,11 @@ function emitSeeds(
   );
 }
 
-const SEED_WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
+const WITH_WORK = ref(tsNamed(NODE_MODULES.work, "withWork"));
+const REACTION_TO = ref(tsNamed(authModule("callers"), "reactionTo"));
 
-/** Where the events of a seed go: nowhere.  Nothing that listens has started yet. */
-const UNHEARD = [
+/** What the datasets that create through the domain share. */
+const CREATING = [
   "/** What a seed raises goes nowhere: first-boot rows are not news. */",
   `const unheard: ${refType(tsNamed(NODE_MODULES.work, "Delivery"))} = {`,
   "  record: async () => [],",
@@ -239,19 +241,17 @@ const UNHEARD = [
   "  },",
   "};",
   "",
+  "/** Create row `nth` of `dataset`.  One that is refused stops the start, and says which. */",
+  "async function atRow(dataset: string, nth: number, aggregate: string, create: () => Promise<unknown>): Promise<void> {",
+  "  try {",
+  "    await create();",
+  "  } catch (cause) {",
+  "    const why = cause instanceof Error ? cause.message : String(cause);",
+  "    throw new Error(`seed ${dataset}, row ${nth} (${aggregate}): ${why}`, { cause });",
+  "  }",
+  "}",
+  "",
 ];
-
-/** The calls of `runSeeds`, in the one `work` their creates share. */
-function seedCalls(callLines: readonly string[], creates: boolean): string[] {
-  if (!creates) return [...callLines];
-  const several = callLines.some((l) => l.includes("database ==="));
-  const db = several ? `new ${jsGlobal("Map")}([[database, db]])` : "db";
-  return [
-    `  await ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${db}, ${T.systemScope}("first-boot seed"), unheard, async (work) => {`,
-    ...callLines.map((l) => `  ${l}`),
-    "  });",
-  ];
-}
 
 /** Render one `async function seed<Dataset>(db, requested)`. */
 function renderDatasetFn(
@@ -263,25 +263,36 @@ function renderDatasetFn(
   rawInsert: (sql: string) => string,
   schemaFor: SchemaFor,
   createFn: ReadonlyMap<string, string>,
+  /** The name of the context's database, on a deployable with several. */
+  database: string | undefined,
 ): string {
   // One repository instance per distinct aggregate used on the domain path.
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
   const repoDecls = domainAggs.map(
-    (a) => `  const ${repoVar(a)} = ${openForSeed(`${a}Repository`)};`,
+    (a) => `  const ${repoVar(a)} = ${openOnWork(`${a}Repository`)};`,
   );
-  const saveLines = entries.map((e) =>
+  const saveLines = entries.map((e, i) =>
     e.raw
       ? // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
         // qualified with the aggregate's dataSource schema (see `SchemaFor`).
         rawInsert(renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate)))
-      : `  await ${repoVar(e.row.aggregate)}.insert(await ${createFn.get(e.row.aggregate)}(work, ${renderInput(e.row, typesByAgg.get(e.row.aggregate))}));`,
+      : `  await atRow(${JSON.stringify(marker)}, ${i + 1}, ${JSON.stringify(e.row.aggregate)}, async () => ${repoVar(e.row.aggregate)}.insert(await ${createFn.get(e.row.aggregate)}(work, ${renderInput(e.row, typesByAgg.get(e.row.aggregate))})));`,
   );
+  const rows = [...repoDecls, ...saveLines];
+  const connection =
+    database === undefined ? "db" : `new ${jsGlobal("Map")}([[${JSON.stringify(database)}, db]])`;
   return lines(
-    `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>${domainAggs.length > 0 ? `, work: ${SEED_WORK}` : ""}): Promise<void> {`,
+    `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>): Promise<void> {`,
     `  if (!datasetEnabled(${JSON.stringify(dataset)}, requested)) return;`,
     `  if (await alreadySeeded(db, ${JSON.stringify(marker)})) return;`,
-    ...repoDecls,
-    ...saveLines,
+    // The app writes its own first rows: nobody asks, as for a timer's tick.
+    ...(domainAggs.length > 0
+      ? [
+          `  await ${WITH_WORK}(${connection}, ${REACTION_TO}(null, ${JSON.stringify(`seed ${marker}`)}), unheard, async (work) => {`,
+          ...rows.map((l) => `  ${l}`),
+          "  });",
+        ]
+      : rows),
     `  await markSeeded(db, ${JSON.stringify(marker)});`,
     `}`,
     "",
@@ -353,7 +364,7 @@ function renderSeedFile(
       "",
       `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
       "",
-      ...(creates ? UNHEARD : []),
+      ...(creates ? CREATING : []),
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",
       `  return dataset === "default" || requested.has(dataset);`,
@@ -391,7 +402,7 @@ function renderSeedFile(
       "      .map((s) => s.trim())",
       "      .filter(Boolean),",
       "  );",
-      ...seedCalls(callLines, creates),
+      ...callLines,
       "}",
       "",
       body,
@@ -500,7 +511,7 @@ function renderMikroSeedFile(
       "",
       `type ${DB} = ${TT.EntityManager};`,
       "",
-      ...(creates ? UNHEARD : []),
+      ...(creates ? CREATING : []),
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",
       `  return dataset === "default" || requested.has(dataset);`,
@@ -536,7 +547,7 @@ function renderMikroSeedFile(
       "      .map((s) => s.trim())",
       "      .filter(Boolean),",
       "  );",
-      ...seedCalls(callLines, creates),
+      ...callLines,
       "}",
       "",
       body,

@@ -534,9 +534,9 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     expect(seed).not.toContain("drizzle");
     expect(seed).toContain("type Db = EntityManager;");
     // Domain-`create` path via the mikro repository.
-    expect(seed).toContain("const widgetRepo = WidgetRepository.forSeed(work);");
+    expect(seed).toContain("const widgetRepo = new WidgetRepository(work);");
     expect(seed).toContain(
-      'await widgetRepo.insert(await newWidget(work, { name: "Alpha", size: 1, tier: Tier.Free }));',
+      'widgetRepo.insert(await newWidget(work, { name: "Alpha", size: 1, tier: Tier.Free }))',
     );
     // Raw path + the _seed marker via the connection.
     expect(seed).toContain('await db.getConnection().execute("INSERT INTO \\"widgets\\"');

@@ -5,7 +5,7 @@
     {
       "seq": 0,
       "method": "GET",
-      "path": "/api/rules",
+      "path": "/api/badges",
       "status": 200,
       "body": {
         "items": [
@@ -108,6 +108,19 @@
       "path": "/api/rules",
       "status": 200,
       "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/badges",
+      "status": 200,
+      "body": {
         "items": [
           {
             "id": "<volatile:key>",
@@ -122,7 +135,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "POST",
       "path": "/api/rules",
       "status": 201,
@@ -131,7 +144,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/rules/{id}",
       "status": 200,
@@ -142,7 +155,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/cards",
       "status": 201,
@@ -151,14 +164,14 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/rules",
       "status": 200,
@@ -166,38 +179,7 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "name": "seeded",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
             "name": "hers",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 2,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 13,
-      "method": "GET",
-      "path": "/api/workflows/rule_from_card/instances",
-      "status": 200,
-      "body": []
-    },
-    {
-      "seq": 14,
-      "method": "GET",
-      "path": "/api/badges",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "name": "from a card",
             "rowVersion": 1
           }
         ],
@@ -208,7 +190,38 @@
       }
     },
     {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/workflows/rule_from_card/instances",
+      "status": 200,
+      "body": []
+    },
+    {
       "seq": 15,
+      "method": "GET",
+      "path": "/api/badges",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "seeded",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "from a card",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
       "method": "GET",
       "path": "/api/badges/{id}",
       "status": 200,
@@ -219,7 +232,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/workflows/badge_from_card/instances",
       "status": 200,
@@ -230,7 +243,7 @@
       ]
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/workflows/badge_from_card/instances/{id}",
       "status": 200,
@@ -239,7 +252,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/workflows/rule_from_card/instances/{id}",
       "status": 404,
@@ -253,21 +266,21 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "PATCH",
-      "path": "/api/rules",
+      "path": "/api/badges",
       "status": 405,
       "body": {
         "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/rules",
-        "instance": "/api/rules",
+        "detail": "method PATCH is not supported for /api/badges",
+        "instance": "/api/badges",
         "status": 405,
         "title": "Method Not Allowed",
         "type": "about:blank"
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -277,20 +290,6 @@
         "instance": "/__loom_no_such_path",
         "status": 404,
         "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/rules",
-      "status": 400,
-      "body": {
-        "code": "problem.malformed-body",
-        "detail": "Malformed JSON in request body",
-        "instance": "/api/rules",
-        "status": 400,
-        "title": "Bad Request",
         "type": "about:blank"
       }
     },
