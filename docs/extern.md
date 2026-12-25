@@ -643,3 +643,16 @@ body rolls the transaction back.
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For
 that, write a normal bodied `commandHandler` / `queryHandler`.
+
+### What a hand-written file may not do (node)
+
+`ddd generate system` reads the hand-written files before it writes anything, and refuses, with file and line, when one
+
+- imports what only generated code may use: the database handle and the tables, the makers of a caller or a `work`, the modules that say who a request runs for (`platform/auth/…`, and `platform/obs/als` but for `requestLog`), a repository's class, the serializer's marks;
+- imports an aggregate's class (an `extern` operation's own file may extend its own aggregate);
+- casts a row to `Changed…`, `New…`, `Removed…` or `Loaded…`;
+- imports `hono` or `@hono/…` as a value; `import type` is allowed.
+
+It judges the `extern` implementations and every hand-written file they import, whatever the file is called. `--dry-run` and `--check` refuse as well; `--merge` only warns, because it is what brings a new stub into an old file. Nothing generated depends on what a hand-written file says.
+
+The check stops mistakes, not a determined author: `as any`, `as never` and a cast through a type of your own pass. It covers node only; the hand-written files of the other backends are not judged.
