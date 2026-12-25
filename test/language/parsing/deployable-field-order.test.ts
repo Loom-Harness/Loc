@@ -39,15 +39,16 @@ describe("deployable field order-independence", () => {
           platform: web,
           design: shadcn,
           port: 3001,
-          ui: WebApp,
+          ui: WebApp { CoreApi: api },
           targets: api
         }
         deployable api {
           platform: node,
           port: 3000,
           dataSources: [cState],
-          contexts: [C], serves: none
-}
+          contexts: [C],
+          serves: CoreApi
+        }
       }
     `);
 
@@ -83,12 +84,13 @@ describe("deployable field order-independence", () => {
           platform: node,
           contexts: [C],
           dataSources: [cState],
-          port: 3000, serves: none
-}
+          port: 3000,
+          serves: CoreApi
+        }
         deployable web {
           platform: web,
           targets: api,
-          ui: WebApp,
+          ui: WebApp { CoreApi: api },
           port: 3001,
           design: mantine
         }

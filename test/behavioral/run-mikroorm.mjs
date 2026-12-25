@@ -46,6 +46,7 @@ import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
 import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -526,6 +527,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+let effectKeysBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("effect-key-owners"))) {
+  process.stdout.write("\n▶ effect-key-owners  [mikroorm]\n");
+  effectKeysBad = !reportChecks(await runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
+}
+
 // Folds of one row over two connections are each kept (fold-concurrency.mjs), on
 // both adapters: the row lock needs the real Postgres this leg has.
 let foldsBad = false;
@@ -564,5 +573,5 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || foldsBad || filesFailed || jobsFailed || migrateFailed ? 1 : 0,
+  failed || deadLettersBad || effectKeysBad || foldsBad || filesFailed || jobsFailed || migrateFailed ? 1 : 0,
 );

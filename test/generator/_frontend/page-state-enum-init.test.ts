@@ -22,11 +22,13 @@
 // init VALUE, not the declared TS type.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 async function pageSource(framework: string): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system Demo {
       subdomain S {
         context C has handlers {
@@ -37,7 +39,6 @@ async function pageSource(framework: string): Promise<string> {
       api Api has routes(of: S)
       ui Web {
         framework: ${framework}
-        api C: Api
         page P {
           route: "/p"
           state {
@@ -50,9 +51,10 @@ async function pageSource(framework: string): Promise<string> {
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
-  `);
+  `),
+  );
   for (const [path, body] of files) {
     if (!path.startsWith("web/src")) continue;
     if (/pages\/p\.|p\.component\.ts|\/p\/\+page\.svelte$/.test(path)) return body;

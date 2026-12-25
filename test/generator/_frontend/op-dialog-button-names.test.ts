@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { opDialogChrome } from "../../../src/generator/_walker/i18n-chrome.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -25,7 +26,7 @@ const SYS = (target: string, design: string | undefined) => {
   const designClause = design
     ? ` design: ${design}`
     : designClauseFor(elixir ? "phoenixLiveView" : target);
-  return `
+  return bindUiApis(`
 system Shop {
   subdomain Sales {
     context Orders has handlers {
@@ -44,7 +45,7 @@ system Shop {
   ${elixir ? "" : `deployable web { platform: ${web ? "web" : target} targets: api ui: WebApp port: 3001${designClause} }`}
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
 };
 
 type Family = "markup" | "feliz" | "flutter" | "heex";

@@ -18,12 +18,13 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 /** A java deployable hosting a `framework:`-owning ui block via `hosts:`. */
 function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design: string): string {
-  return `system JH {
+  return bindUiApis(`system JH {
   subdomain D {
     context Shop has handlers {
       aggregate Product is optimisticallyConcurrent, has crud {
@@ -53,7 +54,7 @@ function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design
     design: ${design}
   }
 }
-`;
+`);
 }
 
 describe("java generator — hosts: fullstack embed (M-T6.5)", () => {

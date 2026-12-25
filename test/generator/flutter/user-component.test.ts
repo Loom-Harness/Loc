@@ -31,22 +31,21 @@ system S {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     component RecentOrders(title: string) {
       body: Stack {
         Heading { title, level: 2 },
-        QueryView { of: Shop.Order.all, loading: Loader {}, error: Alert { "e" }, empty: Empty { "none" },
+        QueryView { of: A.Order.all, loading: Loader {}, error: Alert { "e" }, empty: Empty { "none" },
           data: rows => Stack { For { each: rows, o => Text { o.name } } } }
       }
     }
     component OneOrder() {
-      body: QueryView { of: Shop.Order.byId(id), single: true, loading: Loader {}, error: Alert { "e" },
+      body: QueryView { of: A.Order.byId(id), single: true, loading: Loader {}, error: Alert { "e" },
         empty: Empty { "none" }, data: o => Text { o.name } }
     }
     page Home { route: "/" body: Stack { RecentOrders(title: "Recent"), OneOrder() } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006 }
 }
 `;
 

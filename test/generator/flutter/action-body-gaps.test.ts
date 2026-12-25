@@ -19,10 +19,12 @@
 // HAS flipped (wave C2 packet 2l); the standard-op `match await` has not.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
-const sys = (actionBody: string) => `
+const sys = (actionBody: string) =>
+  bindUiApis(`
 system FlutterGaps {
   api A has routes(of: D)
   subdomain D { context C has handlers {
@@ -36,7 +38,6 @@ system FlutterGaps {
   resource st { for: C, kind: state, use: pg }
   ui App {
     framework: flutter
-    api Shop: A
     page Edit {
       route: "/edit/:id"
       state { message: string = "" }
@@ -47,8 +48,8 @@ ${actionBody}
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
-  deployable app { platform: flutter, targets: api, ui: App { Shop: api }, port: 3006 }
-}`;
+  deployable app { platform: flutter, targets: api, ui: App, port: 3006 }
+}`);
 
 const WHY =
   "the Riverpod emitter's internal floor IS the subject — the phase-⑦ gate " +
@@ -56,7 +57,7 @@ const WHY =
 
 describe("flutter action-body gaps — the emitter no longer degrades silently", () => {
   it("a `match await` on a STANDARD agg op throws instead of dropping the whole effect", async () => {
-    const body = `        match await Shop.Order.delete() {
+    const body = `        match await A.Order.delete() {
           Order o    => { message := o.code }
           Rejected r => { message := r.reason }
         }`;
@@ -66,7 +67,7 @@ describe("flutter action-body gaps — the emitter no longer degrades silently",
   });
 
   it("a `match await` on a DECLARED operation still emits the full effect (the control)", async () => {
-    const body = `        match await Shop.Order.confirm() {
+    const body = `        match await A.Order.confirm() {
           Order o    => { message := o.code }
           Rejected r => { message := r.reason }
         }`;

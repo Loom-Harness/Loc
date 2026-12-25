@@ -4,6 +4,7 @@ import {
   UI_BODY_FEATURE_RENDERERS,
   type UiBodyFeature,
 } from "../../src/ir/validate/checks/ui-body-vocabulary-checks.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -67,7 +68,7 @@ const QV = (of: string, data = 'rows => Text { "x" }') =>
   `QueryView { of: ${of}, loading: Text { "l" }, error: Text { "e" }, empty: Text { "n" }, data: ${data} }`;
 
 const AWAIT = (arm: string) =>
-  `match await C.Order.reserve() { Order o => { ${arm} } else => { s := "u" } }`;
+  `match await A.Order.reserve() { Order o => { ${arm} } else => { s := "u" } }`;
 
 const PROBES: readonly Probe[] = [
   // --- renders on every frontend -------------------------------------------
@@ -194,7 +195,7 @@ const PROBES: readonly Probe[] = [
   },
   {
     id: "store-await",
-    host: { store: "match await C.Order.reserve() { Order o => { m := 1 } else => { m := 2 } }" },
+    host: { store: "match await A.Order.reserve() { Order o => { m := 1 } else => { m := 2 } }" },
     expect: { feature: "store-async-effect" },
   },
   {
@@ -229,7 +230,7 @@ const PROBES: readonly Probe[] = [
     id: "find-row-arg",
     host: {
       body: QV(
-        "C.Order.all",
+        "A.Order.all",
         `rows => For { each: rows, r => ${QV("Order.findAllByOrdersByCustomer(r.customerId)", 'xs2 => Text { "y" }')} }`,
       ),
     },
@@ -288,10 +289,10 @@ function source(fw: Frontend, indices: readonly number[]): string {
   const members = indices.map((i) => probeMembers(PROBES[i]!, i)).join("\n");
   const deployables =
     fw === "phoenixLiveView"
-      ? "deployable web { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web { C: web } port: 4000 }"
+      ? "deployable web { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web { A: web } port: 4000 }"
       : `deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${fw === "feliz" || fw === "flutter" ? fw : "web"}${designClauseFor(fw)} targets: api ui: Web { C: api } port: 3001 }`;
-  return `
+  deployable web { platform: ${fw === "feliz" || fw === "flutter" ? fw : "web"}${designClauseFor(fw)} targets: api ui: Web { A: api } port: 3001 }`;
+  return bindUiApis(`
 system Census {
   subdomain S {
     context C has handlers, pagedHandler(of: OrdersByCustomer), pagedHandler(of: OrdersByCustomers) {
@@ -312,14 +313,13 @@ system Census {
   }
   ui Web {
     ${fw === "phoenixLiveView" || fw === "feliz" || fw === "flutter" ? "" : `framework: ${fw}`}
-    api C: A
     page Home { route: "/" body: Text { "home" } }
 ${members}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   ${deployables}
-}`;
+}`);
 }
 
 type Outcome = "renders" | "refused" | `refused-other: ${string}` | `crash: ${string}`;

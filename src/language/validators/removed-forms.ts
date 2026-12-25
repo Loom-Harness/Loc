@@ -23,6 +23,7 @@ import {
   isResource,
   isRetrieval,
   isTenancyDecl,
+  isUiApiParam,
   isUiChannelParam,
   isValueObject,
   isWorkflow,
@@ -76,6 +77,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
           registry: node.registry?.$refText ?? "<Registry>",
         }),
         { node, keyword: "by", code: "loom.removed-tenancy-by" },
+      );
+    }
+    if (isUiApiParam(node)) {
+      accept(
+        "error",
+        diagMessage("loom.removed-ui-api-param", { name: node.name, api: node.api }),
+        { node, code: "loom.removed-ui-api-param" },
       );
     }
     if (isUiChannelParam(node)) {

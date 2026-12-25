@@ -10,10 +10,9 @@ system Desk {
   deployable api { platform: node contexts: [Work] serves: OpsApi dataSources: [st] port: 8080 auth: required }
   ui WebApp has scaffold(subdomains: [Ops]) {
     framework: flutter
-    api Ops: OpsApi
     page Reports { route: "/reports" body: Heading { "Reports" } }
   }
-  deployable web { platform: flutter targets: api ui: WebApp { Ops: api } port: 3001 auth: ui }
+  deployable web { platform: flutter targets: api ui: WebApp port: 3001 auth: ui }
 }
 
 language Domain {

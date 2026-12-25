@@ -24,8 +24,8 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }
-  ui web { framework: react  api ordersApi: OrdersApi }
-  deployable webApp { platform: web design: mantine ui: web { ordersApi: api } targets: api port: 3000 }
+  ui web { framework: react  }
+  deployable webApp { platform: web design: mantine ui: web targets: api port: 3000 }
 }`;
 
 describe("Prometheus collector wiring (M-T7.1)", () => {

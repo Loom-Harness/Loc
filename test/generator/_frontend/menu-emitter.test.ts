@@ -25,6 +25,7 @@ import {
 import { pageNameEntry } from "../../../src/generator/_walker/i18n-extract.js";
 import type { PageIR, UiIR } from "../../../src/ir/types/loom-ir.js";
 import { classifyPage, type PageNameCtx, pageSlotKey } from "../../../src/ir/util/page-kind.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };
@@ -44,32 +45,30 @@ const HEAD = `
 // Custom pages over the whole matrix an entry can be: an area-qualified page
 // with a title, an untitled one, one whose route takes a parameter (never
 // linked), and a scaffold's slotted pages.
-const CUSTOM = `
+const CUSTOM = bindUiApis(`
 system Shop {
 ${HEAD}
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
     area Ops {
       page Dashboard { route: "/ops/dashboard" title: "Ops dashboard" body: Heading { "Ops" } }
     }
     page Secret { route: "/secret" body: Heading { "Secret" } }
     page Lookup(id: string) { route: "/lookup/:id" body: Heading { "Lookup" } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }
-`;
+`);
 
 // Scaffold-only: every page is a slotted archetype, so the fallback driver has
 // nothing eligible and the caller must get its default grouping back.
-const SCAFFOLD_ONLY = `
+const SCAFFOLD_ONLY = bindUiApis(`
 system Shop3 {
 ${HEAD}
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }
-`;
+`);
 
 async function loadUi(source: string): Promise<UiIR> {
   const model = await buildLoomModel(source);

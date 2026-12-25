@@ -26,7 +26,7 @@ system S {
 
 const EPILOGUE = `
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }
 `;
 
@@ -45,7 +45,6 @@ describe("flutter page-level derived bindings", () => {
       src(`
   ui App {
     framework: flutter
-    api Shop: A
     page Home {
       route: "/"
       derived viaId: string = id

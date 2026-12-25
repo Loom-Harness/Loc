@@ -1,0 +1,3 @@
+{
+  "test/generator/react/projection-read.test.ts#82aed9638d :: ir-differs": {"n": 2, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text"}
+}

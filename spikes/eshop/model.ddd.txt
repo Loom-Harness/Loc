@@ -533,9 +533,8 @@ system EShop {
   deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
 
   ui CatalogAdmin has scaffold(subdomains: [Products]) {
-    api Catalog: CatalogApi
   }
-  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin port: 5100 }
 }
 
 language Domain {

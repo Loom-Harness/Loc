@@ -45,8 +45,6 @@ system FormsDemo {
   api ShopApi has routes(of: S)
   ui MobileApp {
     framework: flutter
-    api Shop: ShopApi
-
     page NewProduct {
       route: "/products/new"
       body: Stack {
@@ -67,7 +65,7 @@ system FormsDemo {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: MobileApp port: 3006 }
 }
 
 language Domain { term Product { plural: Products } }

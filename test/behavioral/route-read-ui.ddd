@@ -40,7 +40,7 @@ system RouteReadUiSystem {
     platform: web
     design: shadcn
     targets: api
-    ui: Web
+    ui: Web { DeskApi: api }
     port: 3001
   }
 }

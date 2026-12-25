@@ -22,18 +22,17 @@ system Secure {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Products {
       route: "/products"
       body: QueryView {
-        of: Shop.Product.all,
+        of: ShopApi.Product.all,
         loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
         data: rows => Stack { For { each: rows, p => Card { p.name } } }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 auth: ui }
 }
 `;
 

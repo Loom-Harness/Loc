@@ -4619,13 +4619,6 @@
             "name": "Web",
             "members": [
               {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
-              {
                 "$type": "Page",
                 "name": "Home",
                 "props": [
@@ -4911,13 +4904,6 @@
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -5205,13 +5191,6 @@
             "name": "Web",
             "members": [
               {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
-              {
                 "$type": "Page",
                 "name": "Home",
                 "props": [
@@ -5498,13 +5477,6 @@
             "name": "Web",
             "members": [
               {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
-              {
                 "$type": "Page",
                 "name": "Home",
                 "props": [
@@ -5790,13 +5762,6 @@
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",

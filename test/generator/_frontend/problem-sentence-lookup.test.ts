@@ -20,11 +20,13 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { renderGettextCatalog } from "../../../src/generator/elixir/i18n.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 /** A static-bundle `framework` renders on `platform: web`, named by the ui. */
-const source = (framework: string, design?: string) => `
+const source = (framework: string, design?: string) =>
+  bindUiApis(`
   system Demo {
     subdomain S {
       context C has handlers {
@@ -34,15 +36,14 @@ const source = (framework: string, design?: string) => `
     api DemoApi has routes(of: S)
     ui Web {
       framework: ${framework}
-      api Ops: DemoApi
       page Home { route: "/" title: "Welcome" body: Stack { Heading { "All the documents" } } }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web, targets: api, ui: Web { Ops: api }, design: ${design ?? "mantine"}, port: 3001 }
+    deployable web { platform: web, targets: api, ui: Web, design: ${design ?? "mantine"}, port: 3001 }
   }
-`;
+`);
 
 const DE: Record<string, string> = {
   "problem.not-found": "Nicht gefunden.",

@@ -5,18 +5,15 @@
 // Two node backends: `api` serves Notes, `tasksApi` serves Tasks.  The ui
 // scaffolds BOTH subdomains, but the frontend `web` targets only `api`.  Before
 // the gate this parsed with 0 errors and then:
-//   - no api handle   → `generate` failed with 12× `loom.method-call-
-//     unresolved-receiver` on `web/src/pages/tasks/*.tsx` (Task.all resolves
-//     model-wide at F2, but the walker binds only the target's aggregates);
-//   - one handle bound → the scaffold routed `Notes.Task.all` through it,
-//     `generate` exited 0 and `pages/tasks/list.tsx` imported `../../api/task`,
-//     a module never written (TS2307).
+//   `generate` exited 0 and `pages/tasks/list.tsx` imported `../../api/task`,
+//   a module never written (TS2307).
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -28,13 +25,13 @@ const selfHosted = (frontend?: string): frontend is string =>
 const system = (opts: {
   scaffold: string;
   uiMembers?: string;
-  binding?: string;
   apiContexts?: string;
   apiServes?: string;
   apiDataSources?: string;
   /** A web framework (react by default), or `feliz` / `flutter`. */
   frontend?: string;
-}) => `
+}) =>
+  bindUiApis(`
 system S {
   subdomain Notes {
     context NotesCtx has handlers {
@@ -72,12 +69,12 @@ system S {
   deployable web {
     platform: ${selfHosted(opts.frontend) ? opts.frontend : "web"}${designClauseFor(opts.frontend ?? "react")}
     targets: api
-    ui: Web${opts.binding ?? ""}
+    ui: Web
     port: 3001
   }
 }
 language Domain { term Note { plural: Notes } term Task { plural: Tasks } }
-`;
+`);
 
 async function diags(src: string) {
   const { model, errors } = await parseString(src);
@@ -88,7 +85,7 @@ async function diags(src: string) {
 const hits = async (src: string) => (await diags(src)).filter((d) => d.code === CODE);
 
 describe(CODE, () => {
-  it("fires for a scaffolded subdomain the targets: backend does not serve (no api handle)", async () => {
+  it("fires for a scaffolded subdomain the targets: backend does not serve ", async () => {
     const found = await hits(
       system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])" }),
     );
@@ -107,18 +104,6 @@ describe(CODE, () => {
     expect(d.message).toContain("page List (/tasks)");
     expect(d.message).toContain("scaffold(subdomains: …)");
     expect(d.message).not.toContain("NoteCtx'");
-  });
-
-  it("fires when the scaffold routes the unserved aggregate through a bound handle", async () => {
-    const found = await hits(
-      system({
-        scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])",
-        uiMembers: "api Notes: NotesApi",
-        binding: " { Notes: api }",
-      }),
-    );
-    expect(found).toHaveLength(1);
-    expect(found[0].message).toContain("reads Task from subdomain 'Tasks'");
   });
 
   it("fires for a hand-written page reading an unserved aggregate", async () => {
@@ -209,17 +194,21 @@ language Domain { term Note { plural: Notes } }
 // A hosted context no served api covers mounts no route, so the client the
 // frontend does have answers 404 on every call.
 describe(`${CODE} — the target serves no covering api`, () => {
-  const notes = "has scaffold(subdomains: [Notes], api: [NotesApi])";
+  // A page that names no api: one that does is refused at its binding first.
+  const notes = {
+    scaffold: "",
+    uiMembers: `page New { route: "/new" body: Stack { CreateForm { of: Note } } }`,
+  };
 
   it("is an error for `serves: none`, naming the backend and the api to serve", async () => {
-    const found = await hits(system({ scaffold: notes, apiServes: "none" }));
+    const found = await hits(system({ ...notes, apiServes: "none" }));
     expect(found.map((d) => [d.severity, d.source])).toEqual([["error", "web/Web"]]);
     expect(found[0]!.message).toContain("targets 'api'");
     expect(found[0]!.message).toContain("List 'NotesApi' in the 'serves:' of 'api'");
   });
 
   it("is an error when only another subdomain's api is served", async () => {
-    const found = await hits(system({ scaffold: notes, apiServes: "TasksApi" }));
+    const found = await hits(system({ ...notes, apiServes: "TasksApi" }));
     expect(found.map((d) => d.message).join()).toContain("List 'NotesApi'");
   });
 

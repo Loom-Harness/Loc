@@ -3,9 +3,11 @@
 // in either declaration order.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const source = (subdomain: string, api: string, target: string): string => `
+const source = (subdomain: string, api: string, target: string): string =>
+  bindUiApis(`
 system M {
   subdomain D2 { context C2 has handlers { aggregate Note has crud { body: string } } }
   subdomain D1 { context C1 has handlers { aggregate Note has crud { title: string } } }
@@ -20,7 +22,7 @@ system M {
   deployable web { platform: web design: shadcn targets: ${target} ui: W port: 3000 }
 }
 language Domain { term Note { plural: Notes } }
-`;
+`);
 
 describe("a scaffold over one of two same-named aggregates", () => {
   it.each([

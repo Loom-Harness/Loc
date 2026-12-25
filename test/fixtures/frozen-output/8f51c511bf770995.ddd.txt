@@ -7,7 +7,6 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     store Cart {
       state {
         lines: string[]
@@ -39,7 +38,7 @@ system Demo {
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
 }

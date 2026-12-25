@@ -70,8 +70,8 @@ QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, c
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
-(`api D: DeskApi`), else the first api of the system.
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
+system.
 
 ### The scaffolded frame
 

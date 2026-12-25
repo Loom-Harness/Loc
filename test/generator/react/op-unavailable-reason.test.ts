@@ -19,7 +19,7 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 }
 }
 language D { term Order { plural: Orders } }
 `;

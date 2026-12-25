@@ -28,13 +28,15 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** One model that puts each hazard on a page: a grouped projection behind a
  *  `Chart` (the JSX-brace one), a `SelectField` with string-literal options
  *  (the attribute-quote one), and an `Image` with a runtime url (the
  *  asset-transform one). */
-const src = (frontend: string, design: string) => `
+const src = (frontend: string, design: string) =>
+  bindUiApis(`
 system Wellformed {
   subdomain S { context C has handlers {
     enum Visibility { Private, Public }
@@ -56,12 +58,11 @@ system Wellformed {
   api CApi has routes(of: S)
   ui W {
     framework: ${frontend}
-    api C: CApi
     page Home {
       route: "/"
       state { vis: string = "" }
       body: Stack {
-        Chart { kind: "bar", of: C.ByVisibility, x: r => r.visibility, y: r => r.productCount },
+        Chart { kind: "bar", of: CApi.ByVisibility, x: r => r.visibility, y: r => r.productCount },
         SelectField { "Visibility", bind: vis, options: ["Private", "Internal", "Public"] },
         Image { "/logo.png", alt: "Logo" },
         Icon { name: "check", label: "Done" }
@@ -71,9 +72,9 @@ system Wellformed {
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-  deployable w { platform: web, targets: api, ui: W { C: api }, port: 3001, design: ${design} }
+  deployable w { platform: web, targets: api, ui: W, port: 3001, design: ${design} }
 }
-`;
+`);
 
 /** Through `generateSystemFiles`, not the orchestrator directly: the helper
  *  runs phases (1), (4) and (7) over the fixture first, so this gate can never

@@ -65,7 +65,6 @@ const wrap = (uiBody: string) => `
     }
     api SApi has routes(of: S)
     ui Web {
-      api S: SApi
       ${uiBody}
     }
   }
@@ -255,7 +254,7 @@ describe("i18n message extraction — interpolated (ICU) entries", () => {
         }
       }
       api SApi has routes(of: S)
-      ui Web { api S: SApi; ${uiBody} }
+      ui Web { ${uiBody} }
     }
   `;
 

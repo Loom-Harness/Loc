@@ -38,6 +38,7 @@ import { fileURLToPath } from "node:url";
 // writes every class count, the per-`$type` breakdown, the pass's `unknown`
 // causes and samples per (class, $type, ir, new) cell.
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -62,6 +63,7 @@ import { tyKey, typingSession } from "../../src/language/typing/index.js";
 import {
   dddSourceOf,
   inlineDddDocuments,
+  inlineDocumentsOf,
   REPO_ROOT,
   trackedDddFiles,
 } from "../_helpers/ddd-corpus.js";
@@ -116,6 +118,9 @@ const NOT_A_HOLE = "not-a-value";
  * `LOOM_TYPING_DIFF_REBASELINE=1 npx vitest run <this file>` LOWERS entries
  * to the documents' counts and deletes the zeros, in both files.  It never
  * raises or adds one: growth is a reviewed edit with its reason.
+ *
+ * `LOOM_TYPING_DIFF_REKEY=<ref> npx vitest run <this file>` moves the entries of
+ * inline documents a scripted rewrite respelled since `<ref>` to their new hash.
  */
 const LEGACY_DIR = fileURLToPath(new URL("./typing-differential.legacy/", import.meta.url));
 const ALLOWANCE_DIR = fileURLToPath(new URL("./typing-differential.allowance/", import.meta.url));
@@ -141,6 +146,54 @@ function readEntries(dir: string): { entries: Record<string, unknown>; misplaced
   }
   return { entries, misplaced };
 }
+
+/** The share of their words two documents have in common. */
+function likeness(a: string, b: string): number {
+  const [x, y] = [a, b].map((t) => new Set(t.split(/\W+/)));
+  const both = [...x!].filter((w) => y!.has(w)).length;
+  return both / (x!.size + y!.size - both);
+}
+
+/** Rename the entries of the inline documents that changed since `ref`: each
+ *  one goes to the new document of its file most like it, and stays when none is. */
+function rekeyFrom(ref: string): void {
+  const renamed = new Map<string, string>();
+  const files = new Set(
+    [LEGACY_DIR, ALLOWANCE_DIR]
+      .flatMap((dir) => Object.keys(readEntries(dir).entries))
+      .flatMap((k) => /^(.+\.ts)#/.exec(k)?.[1] ?? []),
+  );
+  for (const file of files) {
+    let before: string;
+    try {
+      before = execFileSync("git", ["show", `${ref}:${file}`], { encoding: "utf8" });
+    } catch {
+      continue; // the file is newer than `ref`
+    }
+    const was = inlineDocumentsOf(file, before);
+    const now = inlineDocumentsOf(file, fs.readFileSync(file, "utf8"));
+    const free = new Set(now.map((d) => d.text));
+    const gone = was.filter((d) => !free.delete(d.text));
+    const pairs = gone
+      .flatMap((d) => [...free].map((to) => ({ d, to, score: likeness(d.text, to) })))
+      .filter((p) => p.score >= 0.6)
+      .sort((a, b) => b.score - a.score);
+    const placed = new Set<string>();
+    for (const { d, to } of pairs) {
+      if (placed.has(d.text) || !free.delete(to)) continue;
+      placed.add(d.text);
+      renamed.set(inlineDocKey(file, d.text), inlineDocKey(file, to));
+    }
+  }
+  for (const dir of [LEGACY_DIR, ALLOWANCE_DIR]) {
+    const entries = Object.entries(readEntries(dir).entries).map(([k, v]) => {
+      const [doc, cls] = k.split(" :: ");
+      return [`${renamed.get(doc!) ?? doc} :: ${cls}`, v];
+    });
+    writeEntries(dir, Object.fromEntries(entries));
+  }
+}
+if (process.env.LOOM_TYPING_DIFF_REKEY) rekeyFrom(process.env.LOOM_TYPING_DIFF_REKEY);
 
 const LEGACY_READ = readEntries(LEGACY_DIR);
 const LEGACY = LEGACY_READ.entries as Record<string, number>;

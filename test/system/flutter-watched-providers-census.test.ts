@@ -46,7 +46,7 @@ system W {
   storage db { type: postgres }
   resource st { for: Shipping, kind: state, use: db }
   deployable api { platform: node  contexts: [Shipping]  dataSources: [st]  serves: OpsApi  port: 3000 }
-  deployable web { platform: flutter  targets: api  ui: Web  port: 3001 }
+  deployable web { platform: flutter  targets: api  ui: Web { OpsApi: api }  port: 3001 }
 }
 `;
 

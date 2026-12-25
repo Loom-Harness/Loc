@@ -77,7 +77,6 @@ system OptFields {
 
   ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
     framework: svelte
-    api Tracking: TrackingApi
   }
 
   storage primary { type: postgres }
@@ -97,7 +96,7 @@ system OptFields {
     platform: web
     design: shadcnSvelte
     targets: api
-    ui: WebApp { Tracking: api }
+    ui: WebApp { TrackingApi: api }
     port: 3001
   }
 }

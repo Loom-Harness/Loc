@@ -243,7 +243,7 @@ function renderDeployment(
     platform: elixir,
     contexts: [${context}],
     dataSources: [appState],${serves}
-    ui: WebApp,
+    ui: WebApp { ${api}: app },
     port: ${BACKEND_PORT.elixir},
     design: ${design}
   }`;
@@ -266,7 +266,7 @@ function renderDeployment(
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { ${api}: api },
     port: ${frontendPort(frontendFramework)},
     design: ${design}
   }`;
@@ -365,7 +365,7 @@ system ${sys} {
   deployable webApp {
     platform: web,
     targets: api,
-    ui: WebApp,
+    ui: WebApp { ${sys}Api: api },
     auth: ui,
     port: ${frontendPort("react")},
     design: shadcn

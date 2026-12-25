@@ -17,7 +17,7 @@ system FS {
     contexts: [Shop]
     dataSources: [st]
     serves: A
-    ui: Admin
+    ui: Admin { A: fsApp }
     port: 8081
   }
 }

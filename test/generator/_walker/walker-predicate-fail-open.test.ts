@@ -29,12 +29,14 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const HOST: Record<string, string> = { react: "web", vue: "web", svelte: "web" };
 
-const sys = (framework: string) => `
+const sys = (framework: string) =>
+  bindUiApis(`
 system WalkerPredicates {
   subdomain S {
     context Ops has handlers {
@@ -68,7 +70,7 @@ system WalkerPredicates {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 /** Every emitted path, so "was a file produced at all" is answerable. */
 async function pathsFor(framework: string): Promise<string[]> {

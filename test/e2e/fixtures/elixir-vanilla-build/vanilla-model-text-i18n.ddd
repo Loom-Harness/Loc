@@ -62,7 +62,7 @@ system Crud {
     contexts: [Projects],
     dataSources: [appState],
     serves: TasksApi,
-    ui: WebApp,
+    ui: WebApp { TasksApi: app },
     port: 4000,
     design: coreComponents
   }

@@ -8,13 +8,15 @@ The page metamodel is **framework-neutral**: one `ui { … }` source lowers onto
 
 ## `ui` block & deployable binding
 
-A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`). A frontend deployable mounts it via `ui: <Name>`; the binding passes per-api handles (`ui: WebApp { Sales: api }`). `loom.ui-binding-unmountable-platform` rejects a `ui:`/`hosts:` binding on a platform that mounts no UI.
+A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`). A frontend deployable mounts it via `ui: <Name>` and binds each api the ui names to the backend that serves it (`ui: WebApp { SalesApi: api }`). `loom.ui-binding-unmountable-platform` rejects a `ui:`/`hosts:` binding on a platform that mounts no UI.
 
-`UiMember`s are: `api <name>: <Contract>` (a local handle on a system `api` that page data bindings resolve against — `Sales.Order.byId(id)`), `channel <name>: <Context>.<Channel>` + `on <name>.<Event>(e) { … }` (live events, below), `function <n>(…): T extern from "…"` (a typed pure helper implemented by a hand-written module — see [21. Externs](21-externs.md)), plus `page`, `component`, `store`, `area`, `frame:` and `subframe:`.
+A ui declares no api: a page names the system's api where it calls it (`SalesApi.getOrderById(id: id)`). `api Sales: SalesApi` inside a ui is `loom.removed-ui-api-param`. The binding is checked both ways: an api the ui names and the deployable does not bind is `loom.ui-binding-missing`, whose message is the clause to write; a bound api the ui never names is `loom.ui-binding-unused`. A ui that names no api is mounted with the bare `ui: WebApp`.
+
+`UiMember`s are: `on <Context>.<Event>(e) { … }` (live events, below), `function <n>(…): T extern from "…"` (a typed pure helper implemented by a hand-written module — see [21. Externs](21-externs.md)), plus `page`, `component`, `store`, `area`, `frame:` and `subframe:`.
 
 Every frontend deployable **must** name a ui — its absence is a hard error (`loom.web-deployable-missing-ui` and the `feliz`/`flutter` siblings); a frontend deployable without a ui is a host with no mount point. The deployable side of the binding (`platform:`, `targets:`, `auth:`, `design:`) belongs to [2. Systems & topology](02-systems-and-topology.md), which also owns the system-level `theme { … }` block.
 
-A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding the ui's api handles to several different backends is `loom.ui-multi-backend-unsupported`.
+A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
 
 ```ddd
 system Frontends {
@@ -32,7 +34,6 @@ system Frontends {
   api SalesApi has routes(of: Sales)
 
   ui WebApp has scaffold(aggregates: [Order]) {
-    api Sales: SalesApi
     page Home { route: "/" title: "Action showcase" body: Heading { "Action showcase", level: 1 } }
   }
 
@@ -50,7 +51,7 @@ system Frontends {
   deployable webApp {
     platform: web design: mantine       // ← swap for vue | svelte | angular | feliz | flutter
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp
     port: 3001
   }
 }
@@ -300,7 +301,7 @@ page OrderDetail {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {
-    match await Sales.Order.confirm() {
+    match await SalesApi.Order.confirm() {
       Order o    => { message := o.code }
       Rejected r => { message := r.reason }
     }
@@ -417,7 +418,7 @@ The store gates:
 page OrderConsole {
   route: "/console/:id"
   body: QueryView {
-    of: Sales.Order.byId(id),
+    of: SalesApi.Order.byId(id),
     single: true,
     loading: Loader {},
     empty: Empty { "Order not found" },
@@ -480,7 +481,6 @@ context Orders {
   channel Lifecycle { carries: OrderConfirmed  delivery: broadcast  retention: ephemeral }
 }
 ui WebApp {
-  api Sales: SalesApi
   on Orders.OrderConfirmed(e) { toast(`Order {e.order} confirmed`) }
 }
 ```

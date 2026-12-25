@@ -33,7 +33,6 @@ system Quartet {
   }
   ui MobileApp {
     framework: flutter
-    api Shop: ShopApi
     // `e.order.id` is MULTI-LEVEL on purpose: it emits the null-aware
     // index chain (`payload['order']?['id'] ?? ''`), which only a real
     // `flutter build` typechecks.  `e.at` keeps the depth-1 arm covered.
@@ -68,7 +67,7 @@ system Quartet {
         Text { Recent.lastCode },
         For { each: Cart.lines, l => Card { l } },
         QueryView {
-          of: Shop.Order.all,
+          of: ShopApi.Order.all,
           loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "None yet." },
           data: rows => Stack { For { each: rows, o => Card { o.code } } }
         }
@@ -82,7 +81,7 @@ system Quartet {
     page OrderDetail {
       route: "/orders/:id"
       body: QueryView {
-        of: Shop.Order.byId(id),
+        of: ShopApi.Order.byId(id),
         loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "Not found." },
         data: o => Stack {
           Text { o.code },
@@ -93,7 +92,7 @@ system Quartet {
       }
     }
   }
-  deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 auth: ui }
+  deployable app { platform: flutter targets: api ui: MobileApp { ShopApi: api } port: 3006 auth: ui }
 }
 
 language Domain {

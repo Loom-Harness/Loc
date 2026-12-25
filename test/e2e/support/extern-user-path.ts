@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
@@ -39,7 +40,8 @@ const DESIGN_FOR: Record<ExternUserPathFramework, string> = {
 /** The `.ddd` source: one extern component and one extern function, both at
  *  the documented user paths, both used on a page. */
 export function externUserPathSource(framework: ExternUserPathFramework): string {
-  return withPlurals(`
+  return withPlurals(
+    bindUiApis(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -67,7 +69,8 @@ export function externUserPathSource(framework: ExternUserPathFramework): string
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: ${DESIGN_FOR[framework]}, targets: api, ui: WebApp, port: 3003 }
     }
-  `);
+  `),
+  );
 }
 
 const FMT = `import type { FmtFn } from "./_extern/fmt.signature";

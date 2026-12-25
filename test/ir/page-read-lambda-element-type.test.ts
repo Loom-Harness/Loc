@@ -2,7 +2,7 @@
 // — a page-body read's lambda binding must carry the RECORD type, not the
 // `string` placeholder.
 //
-// A page-body read (`Sales.Order.byId(id)`) is headed by a ui-local
+// A page-body read (`SalesApi.Order.byId(id)`) is headed by a ui-local
 // `api <handle>: <Api>` alias, which links to nothing, so the whole chain
 // lowers to an untyped `method-call`.  The `data:` lambda therefore bound its
 // parameter at the bare-lambda `string` placeholder, every member read off it
@@ -28,12 +28,13 @@
 // `expected '…qty + String(1)…' to contain '…qty + 1…'`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 /** `unpaged`: a document-shaped aggregate (`shape: { Order: document }` on its binding), whose implicit `all` is a bare
  *  array rather than the paged envelope. */
 function system(pageBody: string, unpaged = false): string {
-  return `
+  return bindUiApis(`
     system Demo {
       subdomain Sales {
         context Sales has handlers {
@@ -45,7 +46,6 @@ function system(pageBody: string, unpaged = false): string {
       }
       api SalesApi has routes(of: Sales)
       ui Web {
-        api Sales: SalesApi
         page Detail {
           route: "/o/:id"
           ${pageBody}
@@ -61,9 +61,9 @@ function system(pageBody: string, unpaged = false): string {
         serves: SalesApi
         port: 3000
       }
-      deployable webApp { platform: web design: mantine, targets: api, ui: Web { Sales: api }, port: 3001 }
+      deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
-  `;
+  `);
 }
 
 async function detailTsx(pageBody: string, unpaged = false): Promise<string> {
@@ -74,7 +74,7 @@ async function detailTsx(pageBody: string, unpaged = false): Promise<string> {
 
 const SINGLE_BODY = `
   body: QueryView {
-    of: Sales.Order.byId(id),
+    of: SalesApi.Order.byId(id),
     single: true,
     loading: Loader {},
     empty: Empty { "none" },
@@ -105,7 +105,7 @@ describe("page-body read lambda binding carries the record type", () => {
   it("types a `string` member's concat as a concat (the rule still applies)", async () => {
     const tsx = await detailTsx(`
       body: QueryView {
-        of: Sales.Order.byId(id),
+        of: SalesApi.Order.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "none" },
@@ -120,7 +120,7 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(
       `
       body: QueryView {
-        of: Sales.Order.all,
+        of: SalesApi.Order.all,
         loading: Loader {},
         empty: Empty { "none" },
         data: rows => For { each: rows, o => Text { string(o.qty + 1) } }}`,
@@ -137,7 +137,7 @@ describe("page-body read lambda binding carries the record type", () => {
     const tsx = await detailTsx(
       `
       body: QueryView {
-        of: Sales.Order.all,
+        of: SalesApi.Order.all,
         loading: Loader {},
         empty: Empty { "none" },
         data: rows => Table { rows: rows, Column { field: "qty" } }}`,

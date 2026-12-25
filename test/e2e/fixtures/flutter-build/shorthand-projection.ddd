@@ -15,18 +15,17 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
     framework: flutter
-    api Shop: ShopApi
     page Active {
       route: "/active"
       body: QueryView {
-        of: Shop.ActiveProducts,
+        of: ShopApi.ActiveProducts,
         loading: Text { "Loading…" }, error: Text { "Failed" }, empty: Text { "None." },
         data: rows => Stack { For { each: rows, p => Card { p.name, Text { p.status } } } }
       }
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
 }
 
 language Domain {

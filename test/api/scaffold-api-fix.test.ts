@@ -4,8 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import { applyPatches, validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
-const model = (apis: string, scaffold: string): string => `
+const model = (apis: string, scaffold: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
   subdomain Stock { context Items has handlers { aggregate Item has crud { name: string } } }
@@ -16,7 +18,7 @@ system S {
   deployable svc { platform: node, contexts: [Orders, Items], dataSources: [st, st2], serves: [SalesApi, StockApi], port: 3000 }
   ui Web has ${scaffold} { framework: react }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
-}`;
+}`);
 
 const APIS = "api SalesApi has routes(of: Sales)\n  api StockApi has routes(of: Stock)";
 
@@ -31,11 +33,13 @@ const fixed = async (source: string, code: string): Promise<{ text: string; hint
 };
 
 describe("loom.scaffold-api-required", () => {
-  it("names the api that routes each scaffolded subdomain, and the fix re-validates clean", async () => {
+  it("names the api that routes each scaffolded subdomain, and the fixes re-validate clean", async () => {
     const src = model(APIS, "scaffold(subdomains: [Sales, Stock])");
     const { text } = await fixed(src, "loom.scaffold-api-required");
     expect(text).toContain("scaffold(subdomains: [Sales, Stock], api: [SalesApi, StockApi])");
-    expect((await validate(text)).ok).toBe(true);
+    // The ui names one more api now, so the binding has a fix of its own.
+    const bound = await fixed(text, "loom.ui-binding-missing");
+    expect((await validate(bound.text)).ok).toBe(true);
   });
 
   it("states the line to add when no api routes the subdomain, and offers no fix", async () => {
@@ -52,7 +56,7 @@ describe("loom.scaffold-api-required", () => {
 });
 
 describe("loom.scaffold-api-unrouted", () => {
-  it("adds the api that routes the aggregate no listed api does, and re-validates clean", async () => {
+  it("adds the api that routes the aggregate no listed api does, and the fixes re-validate clean", async () => {
     const src = model(APIS, "scaffold(subdomains: [Sales, Stock], api: [SalesApi])");
     const d = (await validate(src)).diagnostics.find(
       (x) => x.code === "loom.scaffold-api-unrouted",
@@ -60,6 +64,8 @@ describe("loom.scaffold-api-unrouted", () => {
     expect(d?.message).toContain("'StockApi'");
     const { text } = await fixed(src, "loom.scaffold-api-unrouted");
     expect(text).toContain("api: [SalesApi, StockApi]");
-    expect((await validate(text)).ok).toBe(true);
+    // The ui names one more api now, so the binding has a fix of its own.
+    const bound = await fixed(text, "loom.ui-binding-missing");
+    expect((await validate(bound.text)).ok).toBe(true);
   });
 });

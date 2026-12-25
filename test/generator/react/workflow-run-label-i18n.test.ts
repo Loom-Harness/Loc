@@ -4,9 +4,11 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SRC = (body: string): string => `
+const SRC = (body: string): string =>
+  bindUiApis(`
 system Shop {
   subdomain S {
     context Sales has handlers {
@@ -20,15 +22,14 @@ system Shop {
   }
   api SalesApi has routes(of: S)
   ui Web {
-    api Sales: SalesApi
     page Home { route: "/" body: ${body} }
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web targets: api ui: Web { Sales: api } design: shadcn port: 3100 }
+  deployable web { platform: web targets: api ui: Web design: shadcn port: 3100 }
 }
-`;
+`);
 
 const page = (files: Map<string, string>): string => {
   const hit = [...files].find(([p]) => p.endsWith("home.tsx"));

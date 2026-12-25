@@ -14,7 +14,6 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: phoenixLiveView
-    api Sales: SalesApi
     page Home {
       route: "/"
       state { count: int = 3 }
@@ -27,7 +26,7 @@ system Shop {
     contexts: [Sales]
     dataSources: [st]
     serves: SalesApi
-    ui: Web { Sales: app }
+    ui: Web
     port: 4000
   }
 }

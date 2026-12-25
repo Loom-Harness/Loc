@@ -57,7 +57,7 @@ export interface DeclaredSystemIR {
   /** API declarations at system scope.  Each is a contract derived
    *  from a module's domain — its aggregates, repositories,
    *  workflows become the api's exposed operations.  UIs
-   *  reference apis via their `api X: ApiName` parameters; backend
+   *  reference apis via their own name (`SalesApi.…`); backend
    *  deployables `serves:` a named api; frontend deployables
    *  `consumes:` an api from a named target. */
   apis: ApiIR[];

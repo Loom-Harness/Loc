@@ -24,7 +24,6 @@ const NO_DISPLAY_SOURCE = `
     }
     ui WebApp {
       framework: angular
-      api Sales: SalesApi
       page OrderNew {
         route: "/"
         body: CreateForm { of: Order, testid: "orders-new" }
@@ -43,7 +42,7 @@ const NO_DISPLAY_SOURCE = `
       platform: web
       design: angularMaterial
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp
       port: 3004
     }
   }

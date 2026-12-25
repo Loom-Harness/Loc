@@ -615,7 +615,7 @@ function printDeployable(node: Deployable): string {
   if (node.uiSugar) {
     items.push(`ui: ${node.uiSugar.ref.$refText}`);
   } else if (node.uiCompose) {
-    const binds = node.uiCompose.bindings.map((b) => `${b.name}: ${b.source.$refText}`);
+    const binds = node.uiCompose.bindings.map((b) => `${b.api.$refText}: ${b.source.$refText}`);
     items.push(commaBlock(`ui: ${node.uiCompose.ref.$refText}`, () => binds));
   }
   if (node.port !== undefined) items.push(`port: ${node.port}`);
@@ -657,7 +657,7 @@ function printArea(node: import("../generated/ast.js").Area): string {
 }
 
 function printUiApiParam(node: UiApiParam): string {
-  return `api ${node.name}: ${node.apiRef.$refText}`;
+  return `api ${node.name}: ${node.api}`;
 }
 
 function printUiChannelParam(node: import("../generated/ast.js").UiChannelParam): string {

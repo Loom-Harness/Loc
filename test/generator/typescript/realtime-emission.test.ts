@@ -211,7 +211,6 @@ system RealtimeShop {
   }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage primary { type: postgres }
@@ -227,7 +226,7 @@ system RealtimeShop {
     platform: web
     design: mantine
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
   }
 }
@@ -273,7 +272,6 @@ describe("realtime SSE client — React", () => {
 
 const HANDLERS_UI = `
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }`;

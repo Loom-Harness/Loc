@@ -1135,12 +1135,11 @@ The frontend form awaits a remote operation and matches its result:
 
 ```ddd
 ui Console {
-  api Orders: OrdersApi
   page OrderPage(id: Order id) {
     route: "/orders/:id"
     state { message: string = "" }
     action place() {
-      match await Orders.Order.place() {
+      match await OrdersApi.Order.place() {
         Order o      => { message := "placed" }
         NotAllowed e => { message := e.reason }
       }
@@ -1150,7 +1149,7 @@ ui Console {
 }
 ```
 
-The `await` is the **effect marker**. A bare `Orders.Order.place()` in an action body is `loom.missing-effect-marker` (an error — every remote mutating command is awaited and its result matched); the same call inside a render-tree lambda is `loom.effect-in-lambda`; an instance op needs a `:id` route param in scope (`loom.instance-effect-needs-route-id`); the call's arguments must match the operation signature (`loom.match-await-arg-mismatch` / `loom.match-await-arg-type`). A context-local `error` resolves in an arm only when the page's `api X: Y` handle binds the context that owns it.
+The `await` is the **effect marker**. A bare `OrdersApi.Order.place()` in an action body is `loom.missing-effect-marker` (an error — every remote mutating command is awaited and its result matched); the same call inside a render-tree lambda is `loom.effect-in-lambda`; an instance op needs a `:id` route param in scope (`loom.instance-effect-needs-route-id`); the call's arguments must match the operation signature (`loom.match-await-arg-mismatch` / `loom.match-await-arg-type`). A context-local `error` resolves in an arm only when an api of the page's system routes the context that owns it.
 
 ::: tabs frontend
 == react
@@ -1463,7 +1462,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui Web {
-    api Shop: ShopApi
     page Home {
       route: "/"
       state { count: int = 0 }
@@ -1472,7 +1470,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Web { Shop: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
 }
 ```
 

@@ -15,6 +15,7 @@
 // agree, and a per-frontend copy is how they drift.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -26,7 +27,8 @@ const platformOf = (target: string): string => (WEB_FRAMEWORKS.has(target) ? "we
 const frameworkClause = (target: string): string =>
   WEB_FRAMEWORKS.has(target) ? `framework: ${target}` : "";
 
-const MODEL = (target: string, design: string | undefined): string => `
+const MODEL = (target: string, design: string | undefined): string =>
+  bindUiApis(`
 system Library {
   subdomain Core {
     context Projects has handlers {
@@ -47,7 +49,7 @@ system Library {
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
   deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : designClauseFor(platformOf(target))} }
 }
-`;
+`);
 
 interface Case {
   name: string;
@@ -150,7 +152,8 @@ describe("a `when`-gated op trigger queries GET /{id}/can_<op> and disables on a
 
 // The one-click `Action { <record>.<op> }` button is an op trigger too: it
 // hoists the probe beside its mutation hook and binds the button's `disabled`.
-const ACTION_MODEL = (target: string): string => `
+const ACTION_MODEL = (target: string): string =>
+  bindUiApis(`
 system Library {
   subdomain Core {
     context Projects has handlers {
@@ -165,10 +168,9 @@ system Library {
   api CoreApi has routes(of: Core)
   ui WebApp {
     ${frameworkClause(target)}
-    api Core: CoreApi
     page TaskView {
       route: "/tasks/:id"
-      body: QueryView { of: Core.Task.byId(id), single: true,
+      body: QueryView { of: CoreApi.Task.byId(id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: task => Stack { Text { task.title }, Action { task.complete }, Action { task.archive } } }
     }
@@ -176,9 +178,9 @@ system Library {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], serves: CoreApi, port: 3000 }
-  deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp { Core: api }, port: 3001 }
+  deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
 }
-`;
+`);
 
 const ACTION_CASES: { target: string; disabled: string; ungated: RegExp }[] = [
   {

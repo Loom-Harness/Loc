@@ -26,11 +26,13 @@
 // `controls.ts` fails all three per-framework assertions.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYS = (framework: string) => `
+const SYS = (framework: string) =>
+  bindUiApis(`
 system Soft {
   subdomain Work {
     context W has handlers {
@@ -43,7 +45,6 @@ system Soft {
   api WorkApi has routes(of: Work)
   ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) {
     framework: ${framework}
-    api Work: WorkApi
   }
   storage primary { type: postgres }
   resource wState { for: W, kind: state, use: primary }
@@ -57,11 +58,11 @@ system Soft {
   deployable web {
     platform: web${designClauseFor(framework)}
     targets: api
-    ui: WebApp { Work: api }
+    ui: WebApp
     port: 4502
   }
 }
-`;
+`);
 
 function find(files: Map<string, string>, suffix: string): string {
   for (const [k, v] of files) if (k.endsWith(suffix)) return v;

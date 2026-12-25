@@ -12,9 +12,11 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import type { Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
 
-const system = (ui: string, design = "shadcn") => `
+const system = (ui: string, design = "shadcn") =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
@@ -34,7 +36,7 @@ system Shop {
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } term Note { plural: Notes } }
-`;
+`);
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
 const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";

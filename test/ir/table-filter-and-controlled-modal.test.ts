@@ -31,6 +31,7 @@ import {
   TABLE_FILTER_FRAMEWORKS,
 } from "../../src/ir/validate/checks/ui-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -48,7 +49,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const jsSystem = (framework: string, uiBody: string) => `
+const jsSystem = (framework: string, uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -61,16 +63,16 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${framework}
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${HOST[framework]}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web { Shop: api } }
-}`;
+  deployable web { platform: ${HOST[framework]}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web }
+}`);
 
-const heexSystem = (uiBody: string) => `
+const heexSystem = (uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -83,16 +85,15 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: phoenixLiveView
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {
     platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A
-    ui: Web { Shop: api }  port: 4000
+    ui: Web  port: 4000
   }
-}`;
+}`);
 
 async function codes(source: string): Promise<string[]> {
   const { model, errors } = await parseString(source);
@@ -106,7 +107,7 @@ const FILTERED_TABLE = `
       route: "/l"
       state { q: string = "" }
       body: QueryView {
-        of: Shop.Item.all,
+        of: A.Item.all,
         data: rows => Table { rows: rows, filter: q, Column { "Name", o => Text { o.name } } }
       }
     }`;
@@ -131,7 +132,7 @@ describe("loom.table-filter-server-paged", () => {
       route: "/l"
       state { q: string = "" }
       body: QueryView {
-        of: Shop.Item.all,
+        of: A.Item.all,
         paged: true,
         data: rows => Table {
           rows: rows.items,

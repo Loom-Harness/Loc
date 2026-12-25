@@ -27,14 +27,13 @@ system Helpdesk {
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular
-    api Support: SupportApi
     page AdminQ {
       route: "/admin/q"
       requires currentUser.role == manager
       body: QueryView { of: Ticket.findAllByOpen("open"), data: rows => Heading { "rows" } }
     }
   }
-  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Support: api } port: 3001${opts.authUi ? " auth: ui" : ""} }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3001${opts.authUi ? " auth: ui" : ""} }
 }
 `;
 

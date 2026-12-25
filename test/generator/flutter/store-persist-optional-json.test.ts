@@ -20,10 +20,11 @@
 // see the last case.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 function system(urlFields: string): string {
-  return `
+  return bindUiApis(`
 system Persist {
   api A has routes(of: D)
   subdomain D { context C has handlers {
@@ -33,7 +34,6 @@ system Persist {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     store Prefs persist: local {
       state {
         plain: string = "x"
@@ -57,8 +57,8 @@ ${urlFields}
     }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
-}`;
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
+}`);
 }
 
 async function storesDart(urlFields = "        extra: json"): Promise<string> {

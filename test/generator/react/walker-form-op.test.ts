@@ -29,7 +29,6 @@ const SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-      api Sales: SalesApi
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
@@ -43,7 +42,7 @@ const SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3001
     }
   }
@@ -113,7 +112,6 @@ const COMPONENT_SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       component OrderPanel(order: Order) {
         body: Modal { OperationForm { order.confirm }, trigger: Button { "Confirm" }, title: "Confirm" }
       }
@@ -126,7 +124,7 @@ const COMPONENT_SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp
       port: 3001
     }
   }
@@ -172,11 +170,10 @@ const BARE_OPFORM_SRC = `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       page OrderConsole(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: Sales.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           single: true,
           empty: Empty { "not found" },
           data: o => Card { OperationForm { o.confirm } }
@@ -190,7 +187,7 @@ const BARE_OPFORM_SRC = `
       platform: web
       design: mantine
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3001
     }
   }

@@ -99,7 +99,6 @@ const SCAFFOLD_AGGREGATE_DDD = `
     }
     api SalesApi has routes(of: Sales)
     ui App has scaffold(aggregates: [Order], api: [SalesApi]) {
-      api Sales: SalesApi
     }
     deployable api {
       platform: node
@@ -111,7 +110,7 @@ const SCAFFOLD_AGGREGATE_DDD = `
       platform: web
       design: mantine
       targets: api
-      ui: App { Sales: api }
+      ui: App { SalesApi: api }
       port: 3001
     }
   }
@@ -129,7 +128,6 @@ const SCAFFOLD_WORKFLOW_DDD = `
     }
     api SalesApi has routes(of: Sales)
     ui App has scaffold(workflows: [placeOrder], api: [SalesApi]) {
-      api Sales: SalesApi
     }
     deployable api {
       platform: node
@@ -141,7 +139,7 @@ const SCAFFOLD_WORKFLOW_DDD = `
       platform: web
       design: mantine
       targets: api
-      ui: App { Sales: api }
+      ui: App { SalesApi: api }
       port: 3001
     }
   }

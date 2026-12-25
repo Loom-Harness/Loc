@@ -23,12 +23,11 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
   ui WebApp {
-    api Support: SupportApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
-        QueryView { of: Support.TicketTotals, data: t => Stat { "Tickets", t.tickets } }
+        QueryView { of: SupportApi.TicketTotals, data: t => Stat { "Tickets", t.tickets } }
       }
     }
   }
@@ -38,7 +37,7 @@ system Helpdesk {
     contexts: [Tickets]
     dataSources: [ticketState]
     serves: SupportApi
-    ui: WebApp { Support: web }
+    ui: WebApp { SupportApi: web }
     auth: required
     port: 4000
   }

@@ -141,7 +141,6 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api A: A
     page P(r: R) { route: "/p/:id" body: Stack { ${body} } }
   }
 }`;

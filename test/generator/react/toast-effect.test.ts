@@ -14,11 +14,13 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 async function reactFiles(uiBody: string): Promise<Map<string, string>> {
   return generateSystemFiles(
-    forReferencePair(`
+    forReferencePair(
+      bindUiApis(`
     system Demo {
       subdomain S { context C has handlers { } }
       ui Web { ${uiBody} }
@@ -26,6 +28,7 @@ async function reactFiles(uiBody: string): Promise<Map<string, string>> {
       deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
   `),
+    ),
   );
 }
 
@@ -76,14 +79,13 @@ describe("React `toast()` effect", () => {
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         ui Web {
-          api Demo: DemoApi
           component OrderPanel(order: Order) {
             body: Stack { Action { order.cancel, then: toast("Cancelled") } }
           }
           page P { route: "/p" body: Stack { Heading { "x", level: 1 } } }
         }
         deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: Web { Demo: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
     `),
     );
@@ -127,7 +129,7 @@ describe("React `toast()` effect beside the shadcn operation dialog", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync("web/src/examples/action-showcase.ddd", "utf8")
       .replace("design: mantine", "design: shadcn")
-      .replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)");
+      .replace("SalesApi.Order.byId(id)", "SalesApi.getOrderById(id: id)");
     const files = await generateSystemFiles(forReferencePair(src));
     const tsx = [...files].find(([p]) => p.endsWith("components/OrderActions.tsx"))?.[1] ?? "";
     expect(tsx).toContain('import { toast } from "../lib/toast";');

@@ -95,7 +95,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   for (const a of allAggregates(loom)) aggByName.set(a.name, a);
   // The api-hook detector (`tryDetectApiHook`, patterns A–G) resolves a
   // method-call receiver rooted at a declared aggregate / workflow name, or
-  // the magic `Views` handle — even with no `api X: Y` binding.  Mirror that
+  // the magic `Views` handle — even in a ui that names no api.  Mirror that
   // acceptance so F2 only flags receivers the walker truly can't resolve.
   const aggNames = new Set<string>();
   const workflowNames = new Set<string>();

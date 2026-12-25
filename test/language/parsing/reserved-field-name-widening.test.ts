@@ -136,7 +136,6 @@ system S {
     footer { Text { "f" } }
   }
   ui Web {
-    api Orders: OrdApi
     page Home {
       route: "/"
       body: Text { "hi" }

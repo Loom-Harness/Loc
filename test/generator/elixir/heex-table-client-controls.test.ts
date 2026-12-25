@@ -45,10 +45,10 @@ system Sales {
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
-    ui: SalesUi, port: 4000
+    ui: SalesUi { SalesApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: SalesUi, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: SalesUi { SalesApi: phoenixApp }, port: 3000
   }
 }
 `;
@@ -73,7 +73,6 @@ system Shop {
     // nothing, and loom.ui-read-unresolved refuses the model — before that
     // gate this fixture emitted undefined into the page while
     // ddd generate system reported success.
-    api ShopApi: ShopApi
     page Listing {
       route: "/listing"
       state { q: string = "" }
@@ -117,7 +116,7 @@ system Depot {
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DepotApi,
-    ui: DepotUi, port: 4000
+    ui: DepotUi { DepotApi: phoenixApp }, port: 4000
   }
 }
 `;

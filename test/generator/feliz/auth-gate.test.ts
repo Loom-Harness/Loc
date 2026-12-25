@@ -6,10 +6,12 @@
 // Fable-compile (SDK:8.0) for string-eq, `<>`, and `List.contains` shapes.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const BASE = (uiPages: string) => `
+const BASE = (uiPages: string) =>
+  bindUiApis(`
 system Storefront {
   roles { admin guest }
   user { id: string  role: string  permissions: string[] }
@@ -23,13 +25,12 @@ system Storefront {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
 ${uiPages}
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
-`;
+`);
 
 const GATED = BASE(`    page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Admin {
@@ -122,7 +123,6 @@ system Storefront {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Bulk {
       route: "/bulk"
@@ -131,7 +131,7 @@ system Storefront {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 `);
     expect(app).toContain("    Seats: int64");

@@ -39,11 +39,11 @@ const SOURCE = `
       }
     }
     api CatApi has routes(of: Sales)
-    ui Web { api Sales: CatApi page P { route: "/" body: CreateForm { of: Product } } }
+    ui Web { page P { route: "/" body: CreateForm { of: Product } } }
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
-    deployable web { platform: web design: mantine targets: api ui: Web { Sales: api } port: 3000 }
+    deployable web { platform: web design: mantine targets: api ui: Web port: 3000 }
   }
 `;
 

@@ -44,6 +44,7 @@ import { flutterTarget } from "../../../src/generator/flutter/flutter-target.js"
 import { tsxTarget } from "../../../src/generator/react/walker/tsx-target.js";
 import { svelteTarget } from "../../../src/generator/svelte/walker/svelte-target.js";
 import { vueTarget } from "../../../src/generator/vue/walker/vue-target.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -53,7 +54,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   const framework = selfHosted ? "" : `framework: ${frontend}`;
   const platform = selfHosted ? frontend : "web";
-  return `
+  return bindUiApis(`
   system HistoryDemo {
     subdomain Ordering {
       context Ordering has handlers {
@@ -74,7 +75,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 };
 
 const allFiles = (files: Map<string, string>): string => {

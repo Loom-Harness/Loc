@@ -146,7 +146,7 @@ system SalesSystem {
     platform: web
     design: vuetify
     targets: api
-    ui: WebApp
+    ui: WebApp { SalesApi: api }
     port: 3001
   }
 

@@ -44,8 +44,6 @@ system AcmeOrderExplicit {
     storage primarySql { type: postgres }
 
     ui WebApp {
-        api Sales: SalesApi
-
         // OrderList — replaces scaffold's `aggregate-list` archetype.
         // Composes Phase A primitives: Stack + Breadcrumbs + Toolbar
         // + QueryView (loading/error/empty/data) + Paper + Table with
@@ -65,7 +63,7 @@ system AcmeOrderExplicit {
                            testid: "orders-list-create"}
                 },
                 QueryView {
-                    of:      Sales.Order.all,
+                    of:      SalesApi.Order.all,
                     loading: Skeleton { count: 5 },
                     error:   Alert { "Couldn't load orders" },
                     empty:   Empty { "No orders yet." },
@@ -122,7 +120,7 @@ system AcmeOrderExplicit {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3001
     }
 }

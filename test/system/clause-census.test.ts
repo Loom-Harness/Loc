@@ -101,6 +101,8 @@ function censusByFile(): Map<string, Map<string, number>> {
 const UNAUTHORED_CLAUSES: Record<string, string> = {
   // The removed `as tenant o { … }` spelling parses only to be refused.
   AsTenantStmt: "`as tenant o { … }` is a removed spelling, refused by `loom.removed-as-tenant`",
+  // The removed ui `api` parameter parses only to be refused.
+  UiApiParam: "`api N: Api` in a ui is removed, refused by `loom.removed-ui-api-param`",
   // The removed ui `channel` parameter parses only to be refused.
   UiChannelParam: "`channel N: Ctx.Ch` in a ui is removed, refused by `loom.removed-ui-channel`",
   // `Area` LEFT this register, the way an entry is supposed to: it gained a

@@ -270,7 +270,7 @@ describe("what may not cross", () => {
     expect(await errors(web)).toEqual([]);
     const more = `
   deployable front { platform: gateway  gathers: [clinicsWeb at "/", labsWeb at "/labs"]  port: 5002 }
-  ui Mixed { framework: react  api Clinics: ClinicApi  api Labs: LabApi  page Home { route: "/" body: Text { "c" } } }`;
+  ui Mixed { framework: react  page Home { route: "/" body: Stack { Text { ClinicApi.listDoctors().isLoading }, Text { LabApi.listSamples().isLoading } } } }`;
     const said = (await errors(edit(web, "\n}\nlanguage", `${more}\n}\nlanguage`))).map(
       (d) => d.message,
     );

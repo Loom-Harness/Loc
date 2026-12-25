@@ -176,7 +176,7 @@ system SalesSystem {
   deployable webApp {
     platform: flutter
     targets: api
-    ui: WebApp
+    ui: WebApp { SalesApi: api }
     port: 3001
   }
 

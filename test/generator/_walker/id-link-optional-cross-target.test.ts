@@ -24,6 +24,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
@@ -36,7 +37,8 @@ const isWeb = (framework: string): boolean => framework !== "feliz" && framework
  *  (`lastKnownLocation`) and a required one (`origin`) to the same target
  *  aggregate — so the guard and its absence are proved off one generation, and
  *  a fix that guarded everything indiscriminately would fail too. */
-const scaffoldReferenceSystem = (framework: string): string => `
+const scaffoldReferenceSystem = (framework: string): string =>
+  bindUiApis(`
   system Freight {
     subdomain Ops {
       context Booking has handlers {
@@ -62,7 +64,7 @@ const scaffoldReferenceSystem = (framework: string): string => `
     }
     deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}, targets: api, hosts: Web }
   }
-`;
+`);
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
 function allFiles(files: Map<string, string>): string {

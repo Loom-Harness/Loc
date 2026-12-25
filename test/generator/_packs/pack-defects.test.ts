@@ -73,7 +73,6 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
   deployable api {
     platform: node
@@ -86,7 +85,7 @@ system Shop {
     platform: web
     design: ${JSON.stringify(design)}
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp { SalesApi: api }
     port: 3000
   }
 }
@@ -105,7 +104,6 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
-    api Sales: SalesApi
   }
   deployable app {
     platform: elixir
@@ -113,7 +111,7 @@ system Shop {
     contexts: [Orders]
     dataSources: [st]
     serves: SalesApi
-    ui: WebApp { Sales: app }
+    ui: WebApp { SalesApi: app }
     port: 4000
   }
 }

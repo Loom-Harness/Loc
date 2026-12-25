@@ -109,7 +109,7 @@ system P {
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: PApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: WebApp { PApi: api }  port: 3001 }
 }`;
 
   it("pagedHandler + pagedRoute: the paged hook calls the projections route", async () => {
@@ -137,7 +137,7 @@ system P {
   }`,
       )
       .replace(
-        "deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }",
+        "deployable web { platform: web design: mantine  targets: api  ui: WebApp { PApi: api }  port: 3001 }",
         webPlatform === "elixir"
           ? ""
           : `deployable web { platform: ${platformSource(webPlatform)}  targets: api  ui: WebApp  port: 3001 }`,

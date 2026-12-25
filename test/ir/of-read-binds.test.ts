@@ -25,11 +25,13 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.ui-read-unresolved";
 
-const wrap = (uiBody: string) => `
+const wrap = (uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -47,14 +49,13 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web { Shop: api } }
-}`;
+  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web }
+}`);
 
 async function codes(uiBody: string): Promise<string[]> {
   const { model, errors } = await parseString(wrap(uiBody));
@@ -92,7 +93,7 @@ describe("loom.ui-read-unresolved#unbound — refusal", () => {
 
   it("flags a handle-prefixed name that is neither aggregate nor projection", async () => {
     expect(
-      await codes(page(`QueryView { of: Shop.Nonsense, data: t => Text { t.rowCount } }`)),
+      await codes(page(`QueryView { of: A.Nonsense, data: t => Text { t.rowCount } }`)),
     ).toContain(CODE);
   });
 
@@ -120,7 +121,7 @@ describe("loom.ui-read-unresolved#unbound — acceptance (every shape the walker
     ["bare aggregate read (Pattern D)", `QueryView { of: Customer.all, data: r => Text { "x" } }`],
     [
       "handle-prefixed aggregate read (Pattern A)",
-      `QueryView { of: Shop.Customer.all, data: r => Text { "x" } }`,
+      `QueryView { of: A.Customer.all, data: r => Text { "x" } }`,
     ],
     [
       "bare projection read (Pattern I)",
@@ -128,7 +129,7 @@ describe("loom.ui-read-unresolved#unbound — acceptance (every shape the walker
     ],
     [
       "handle-prefixed projection read (Pattern H)",
-      `QueryView { of: Shop.CustomerTotals, data: t => Text { t.rowCount } }`,
+      `QueryView { of: A.CustomerTotals, data: t => Text { t.rowCount } }`,
     ],
     [
       "workflow-instance read (Pattern F)",

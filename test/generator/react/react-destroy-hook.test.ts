@@ -22,19 +22,18 @@ const FIXTURE = `
     }
     api OpsApi has routes(of: Ops)
     ui WebApp {
-      api Ops: OpsApi
       page List {
         route: "/widgets"
         body: Stack {
           Heading { "Widgets" },
-          Text { Ops.Widget.all.isLoading }
+          Text { OpsApi.Widget.all.isLoading }
         }
       }
     }
     storage loomDb { type: postgres }
     resource opsState { for: Ops, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Ops], dataSources: [opsState], serves: OpsApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Ops: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp { OpsApi: api }, port: 3001 }
   }
 `;
 

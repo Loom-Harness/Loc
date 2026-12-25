@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 // ---------------------------------------------------------------------------
@@ -17,7 +18,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // too, which the negative cases below pin.
 // ---------------------------------------------------------------------------
 
-const SYS = (aggBody: string, pageBody: string, route = "/") => `
+const SYS = (aggBody: string, pageBody: string, route = "/") =>
+  bindUiApis(`
 system InvApp {
   subdomain S {
     context C has handlers {
@@ -38,7 +40,7 @@ ${aggBody}
   api SApi has routes(of: S)
   deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
-}`;
+}`);
 
 async function appFs(source: string): Promise<string> {
   const files = await generateSystemFiles(source);

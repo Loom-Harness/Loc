@@ -10,11 +10,13 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Deployable, Model, System } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 /** A node backend `api`, a second backend `api2` hosting its own context (a
  *  context belongs to exactly one deployable), two React uis and a Flutter ui;
  *  `deployables` adds the frontends and gateways under test. */
-const sys = (deployables: string): string => `
+const sys = (deployables: string): string =>
+  bindUiApis(`
 system P {
   subdomain D {
     context Orders has handlers {
@@ -37,7 +39,7 @@ system P {
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
   deployable api2 { platform: python contexts: [Billing] dataSources: [bt] serves: BillingApi port: 3009 }
 ${deployables}
-}`;
+}`);
 
 const PARTS = `
   deployable backoffice { platform: web design: mantine targets: api ui: Back port: 3001 }

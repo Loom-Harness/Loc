@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/modal-op-form-row-binding.test.ts#bbacfb2503 :: ir-differs": {"n": 5, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

@@ -23,7 +23,6 @@ function shop(bound: boolean): string {
       storage bus { type: redis }
       ${bound ? "channelSource lifecycleBus { for: Lifecycle, use: bus }" : ""}
       ui WebApp {
-        api Fulfillment: FulfillmentApi
         on Fulfillment.OrderPlaced(e) { toast("placed") }
         page Home { route: "/" body: Heading { "hi" } }
       }

@@ -47,7 +47,6 @@ system Shop {
   }
   api OrderingApi has routes(of: Sales)
   ui Live {
-    api Ordering: OrderingApi
     page NewOrder {
       route: "/orders/new"
       title: "New order"
@@ -67,7 +66,7 @@ system Shop {
     contexts: [Ordering]
     dataSources: [orderingState]
     serves: OrderingApi
-    ui: Live { Ordering: api }
+    ui: Live
     port: 4000
   }
 }

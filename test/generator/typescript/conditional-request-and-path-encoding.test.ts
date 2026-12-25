@@ -48,7 +48,7 @@ system Acme {
     platform: web
     design: mantine
     targets: api
-    ui: Console
+    ui: Console { OrdersApi: api }
     port: 5173
   }
 }

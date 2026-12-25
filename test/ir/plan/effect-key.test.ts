@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   apiCallSteps,
   EFFECT_KEY_BASES,
+  effectKeyBase,
   effectKeyOf,
   idempotentMethod,
   keepsIdempotencyStore,
@@ -43,6 +44,15 @@ describe("effect-key plan", () => {
   it("spells the key <base>:<step>:<position> and takes the message id first", () => {
     expect(effectKeyOf("run-1", "orders.createOrder", 0)).toBe("run-1:orders.createOrder:0");
     expect(EFFECT_KEY_BASES).toEqual(["message", "request-key", "execution"]);
+  });
+
+  it("tells a base apart by handler, and a request's by caller too", () => {
+    const parts = { handler: "Shop/create/Pay", caller: "someone", id: "k1" };
+    const spelled = (digested: readonly string[]) => digested.join("|");
+    expect(effectKeyBase("message", parts, spelled)).toBe("message:Shop/create/Pay|k1");
+    expect(effectKeyBase("request-key", parts, spelled)).toBe(
+      "request-key:Shop/create/Pay|someone|k1",
+    );
   });
 
   it("keeps the key store on every node deployable that serves; a frozen one only when called", async () => {

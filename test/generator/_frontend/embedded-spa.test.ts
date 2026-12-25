@@ -37,6 +37,7 @@ import {
   embedSpaInto,
   isHostOwnedSpaFile,
 } from "../../../src/generator/_frontend/embedded-spa.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
@@ -182,21 +183,21 @@ const DOMAIN = `
     }
     api DemoApi has routes(of: S)`;
 
-const fullstack = (platform: string, framework: string, port: number): string => `
+const fullstack = (platform: string, framework: string, port: number): string =>
+  bindUiApis(`
   system Demo {${DOMAIN}
     ui Web {
       framework: ${framework}
-      api Ops: DemoApi
       page Home { route: "/" body: Stack { Heading { "Home" } } }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable srv {
       platform: ${platformSource(platform)}${designClauseFor(framework)}, contexts: [C], dataSources: [cState], serves: DemoApi,
-      ui: Web { Ops: srv }, port: ${port}
+      ui: Web, port: ${port}
     }
   }
-`;
+`);
 
 describe("fullstack hosts — no path is double-prefixed, escapes, or leaks a dropped file", () => {
   it.each([

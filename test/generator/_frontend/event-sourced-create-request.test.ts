@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
@@ -31,7 +32,8 @@ function createRequestSchema(api: string): z.ZodObject {
 const WEB_FRAMEWORKS = ["react", "vue", "svelte", "angular"];
 const isWeb = (frontend: string) => WEB_FRAMEWORKS.includes(frontend);
 
-const source = (frontend: string, backend = "node") => `
+const source = (frontend: string, backend = "node") =>
+  bindUiApis(`
 system L {
   subdomain S {
     context Ledger has handlers {
@@ -52,10 +54,10 @@ system L {
   api A has routes(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
-  ui W has scaffold(subdomains: [S], api: [A]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}api S: A }
-  deployable api { platform: ${platformSource(backend)} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W { S: api } " : ""}port: 3000 }
-  ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W { S: api } port: 3001 }`}
-}`;
+  ui W has scaffold(subdomains: [S], api: [A]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}}
+  deployable api { platform: ${platformSource(backend)} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W " : ""}port: 3000 }
+  ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W port: 3001 }`}
+}`);
 
 describe("an event-sourced create request is the create action's params", () => {
   it.each(["react", "vue"])("%s: CreateAccountRequest takes owner, not balance", async (fe) => {

@@ -11,10 +11,12 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
-const src = (action: string, web: string): string => `
+const src = (action: string, web: string): string =>
+  bindUiApis(`
 system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
@@ -25,7 +27,6 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Home {
       route: "/"
       state { label: string = "" }
@@ -40,12 +41,12 @@ system Shop {
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
   ${web}
 }
-`;
+`);
 
 const REACT =
-  "deployable web { platform: web design: mantine targets: api ui: WebApp { Shop: api } port: 3005 }";
+  "deployable web { platform: web design: mantine targets: api ui: WebApp { ShopApi: api } port: 3005 }";
 const FELIZ =
-  "deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }";
+  "deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }";
 
 async function codes(source: string): Promise<string[]> {
   const { model, errors } = await parseString(source);

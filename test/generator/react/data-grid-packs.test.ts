@@ -8,17 +8,19 @@
 // missing-renderer sentinel comment in generated output rather than a failure.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const grid = (
   design: string,
-): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "Sales.Customer.all"}, data: rows => DataGrid(
+): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "SalesApi.Customer.all"}, data: rows => DataGrid(
   Column("Name", o => o.name, sortable: true, filterable: true),
   Column("Tier", o => o.tier, sortable: true),
   rows: rows, multiSort: true, columnVisibility: true, testid: "customers-grid") }`;
 
 async function genPage(design: string): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       subdomain Sales { context Orders has handlers {
         aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
@@ -26,14 +28,14 @@ async function genPage(design: string): Promise<string> {
       api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
       ui WebApp {
-        api Sales: SalesApi
         page X { route: "/x"  body: ${grid(design)} }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web, targets: api, port: 3001, ui: WebApp { Sales: api }, design: ${design} }
+      deployable web { platform: web, targets: api, port: 3001, ui: WebApp, design: ${design} }
     }
-  `);
+  `),
+  );
   return files.get("web/src/pages/x.tsx")!;
 }
 

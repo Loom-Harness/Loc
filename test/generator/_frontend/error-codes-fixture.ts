@@ -5,19 +5,21 @@
 // emitted error runtime.
 
 import ts from "typescript";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 export type ErrorCodePlatform = "vue" | "svelte" | "angular" | "feliz" | "flutter";
 
 const DEPLOYABLE: Record<ErrorCodePlatform, string> = {
-  vue: `deployable web { platform: web targets: api ui: Web { Sales: api } port: 3100 design: "shadcnVue@v1" }`,
-  svelte: `deployable web { platform: web design: shadcnSvelte targets: api ui: Web { Sales: api } port: 3100 }`,
-  angular: `deployable web { platform: web design: angularMaterial targets: api ui: Web { Sales: api } port: 3100 }`,
-  feliz: `deployable web { platform: feliz design: corporate targets: api ui: Web { Sales: api } port: 3100 }`,
-  flutter: `deployable web { platform: flutter targets: api ui: Web { Sales: api } port: 3100 }`,
+  vue: `deployable web { platform: web targets: api ui: Web port: 3100 design: "shadcnVue@v1" }`,
+  svelte: `deployable web { platform: web design: shadcnSvelte targets: api ui: Web port: 3100 }`,
+  angular: `deployable web { platform: web design: angularMaterial targets: api ui: Web port: 3100 }`,
+  feliz: `deployable web { platform: feliz design: corporate targets: api ui: Web port: 3100 }`,
+  flutter: `deployable web { platform: flutter targets: api ui: Web port: 3100 }`,
 };
 
-export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): string => `
+export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): string =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
@@ -32,7 +34,6 @@ export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): s
     api SalesApi has routes(of: Sales)
     ui Web ${scaffold ? "has scaffold(subdomains: [Sales], api: [SalesApi]) " : ""}{
       ${platform === "feliz" || platform === "flutter" ? "" : `framework: ${platform}`}
-      api Sales: SalesApi
       page Home { route: "/" body: ${scaffold ? `Heading { "Storefront" }` : "CreateForm { of: Order }"} }
     }
     storage primary { type: postgres }
@@ -46,7 +47,7 @@ export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): s
     }
     ${DEPLOYABLE[platform]}
   }
-`;
+`);
 
 export const generateFor = (platform: ErrorCodePlatform, scaffold = true) =>
   generateSystemFiles(errorCodeSystem(platform, scaffold));

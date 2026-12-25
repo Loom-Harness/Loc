@@ -5,11 +5,12 @@
 // override-by-name (`page Home { … }`) already did.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 function source(framework: "react" | "vue" | "angular", uiExtra: string): string {
-  return `
+  return bindUiApis(`
     system Shop {
       subdomain Sales { context Orders has handlers {
         aggregate Customer { name: string }
@@ -19,12 +20,11 @@ function source(framework: "react" | "vue" | "angular", uiExtra: string): string
       resource st { for: Orders, kind: state, use: db }
       ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: ${framework}
-        api Sales: SalesApi
         ${uiExtra}
       }
       deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080 }
-      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp { Sales: api }, port: 3000 }
-    }`;
+      deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3000 }
+    }`);
 }
 
 const WELCOME = `page Welcome { route: "/" body: Stack { Heading { "Mine", level: 1 } } }`;

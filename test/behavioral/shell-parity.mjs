@@ -123,7 +123,7 @@ export function heexShowcase(source) {
   const noAuth = source.slice(source.indexOf("system ")).replace(/  auth \{[\s\S]*?\n  \}\n/, "");
   const noTest = noAuth.slice(0, noAuth.indexOf("  test e2e")).trimEnd();
   const ui = noTest
-    .replace("{ __FRAMEWORK__ }", "{\n    api C: SalesApi\n  }")
+    .replace("{ __FRAMEWORK__ }", "{ }")
     .replace(/  deployable api \{[\s\S]*$/, "");
   return `${ui}
   deployable phoenixApp {
@@ -132,7 +132,7 @@ export function heexShowcase(source) {
     contexts: [Customers]
     dataSources: [customerState]
     serves: SalesApi
-    ui: Shop { C: phoenixApp }
+    ui: Shop { SalesApi: phoenixApp }
     port: 4000
     auth: required
   }

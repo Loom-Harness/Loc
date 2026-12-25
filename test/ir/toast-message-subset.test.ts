@@ -36,6 +36,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { litExpr, memberExpr, paramRef, STRING_T } from "../_helpers/ir-builders.js";
 import { parseString } from "../_helpers/parse.js";
@@ -43,7 +44,8 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.toast-message-unsupported";
 
-const sys = (toast: string, platform: string) => `
+const sys = (toast: string, platform: string) =>
+  bindUiApis(`
 system RtShop {
   user { email: string }
   subdomain Shipping {
@@ -57,7 +59,6 @@ system RtShop {
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { ${toast} }
   }
   deployable backend {
@@ -67,8 +68,8 @@ system RtShop {
     dataSources: [st]
     port: 3000
   }
-  deployable webApp { platform: ${platform}${designClauseFor(platform)}  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
-}`;
+  deployable webApp { platform: ${platform}${designClauseFor(platform)}  targets: backend  ui: WebApp  port: 3001 }
+}`);
 
 /** The subset — every renderer emits these. */
 const IN_SUBSET: ReadonlyArray<{ label: string; toast: string }> = [

@@ -172,7 +172,6 @@ function page(slot: string): string {
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
   ui WebApp {
-    api Sales: CoreApi
     page Home {
       route: "/"
       body: Stack { Heading { ${slot}, level: 1 } }

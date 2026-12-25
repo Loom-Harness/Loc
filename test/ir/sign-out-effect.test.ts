@@ -7,12 +7,13 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const system = (ui: string, opts: { authUi?: boolean; frontend?: string } = {}) => {
   const frontend = opts.frontend ?? "react";
-  return `
+  return bindUiApis(`
 system Demo {
   user { id: string  role: string }
   auth {
@@ -25,7 +26,6 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${frontend}
-    api C: A
     ${ui}
   }
   storage primary { type: postgres }
@@ -41,10 +41,10 @@ system Demo {
   deployable web {
     platform: web${designClauseFor(frontend)}
     targets: api
-    ui: Web { C: api }
+    ui: Web
     port: 3001${opts.authUi === false ? "" : "\n    auth: ui"}
   }
-}`;
+}`);
 };
 
 async function diagnostics(src: string) {

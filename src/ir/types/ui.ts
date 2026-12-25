@@ -231,11 +231,11 @@ export type RouteBindIR =
 /** The request sources a binding names on the wire. */
 export type RouteNamedSource = "header" | "query" | "path" | "form" | "part";
 
-/** UI api parameter — local handle + which api it expects. */
+/** An api the ui calls.  A page writes the api's own name, so both fields hold it. */
 export interface UiApiParamIR {
-  /** Local name used in page bodies (e.g. `Sales` in `Sales.Customer.all`). */
+  /** The name page bodies write (`SalesApi` in `SalesApi.listCustomers()`). */
   name: string;
-  /** Name of the system-scope `Api` this parameter expects. */
+  /** Name of the system-scope `Api`. */
   apiName: string;
 }
 

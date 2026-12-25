@@ -26,7 +26,7 @@ system Acme {
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) { api People: PeopleApi }
+  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) { }
   storage primarySql { type: postgres }
   resource pState { for: P, kind: state, use: primarySql }
   deployable api {
@@ -40,7 +40,7 @@ system Acme {
     platform: web
     design: mantine
     targets: api
-    ui: WebApp { People: api }
+    ui: WebApp { PeopleApi: api }
     port: 5173
   }
 }

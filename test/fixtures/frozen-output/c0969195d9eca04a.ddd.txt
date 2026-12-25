@@ -15,14 +15,13 @@ system MoneyApp {
   resource st { for: Ops, kind: state, use: primary }
   ui App {
     framework: flutter
-    api Ops: OpsApi
     page Home {
       route: "/"
       body: Stack { CreateForm { of: Product } }
     }
   }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: flutter targets: api ui: App { Ops: api } port: 3007 }
+  deployable app { platform: flutter targets: api ui: App port: 3007 }
 }
 
 language Domain {

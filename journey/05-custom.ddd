@@ -68,8 +68,6 @@ system Todo {
 
   // Fully hand-written console — no `has scaffold`. Every region is explicit.
   ui Board {
-    api Work: WorkApi
-
     page Home {
       route: "/"
       title: "Todo board"
@@ -98,7 +96,7 @@ system Todo {
           Button { "New task", to: "/tasks/new", testid: "tasks-create" }
         },
         QueryView {
-          of: Work.Task.all,
+          of: WorkApi.Task.all,
           loading: Skeleton { count: 5 },
           error: Alert { "Couldn't load tasks" },
           empty: Empty { "No tasks yet." },
@@ -141,7 +139,7 @@ system Todo {
       route: "/tasks/:id"
       title: "Task"
       body: QueryView {
-        of: Work.Task.byId(id),
+        of: WorkApi.Task.byId(id),
         single: true,
         loading: Loader {},
         error: Alert { "Couldn't load task" },
@@ -173,7 +171,7 @@ system Todo {
         },
         Heading { "Projects", level: 2 },
         QueryView {
-          of: Work.Project.all,
+          of: WorkApi.Project.all,
           loading: Skeleton { count: 3 },
           error: Alert { "Couldn't load projects" },
           empty: Empty { "No projects." },
@@ -197,8 +195,6 @@ system Todo {
   // frontend binds a second ui with the same pages.
   ui BoardVue {
     framework: vue
-    api Work: WorkApi
-
     page Home {
       route: "/"
       title: "Todo board"
@@ -227,7 +223,7 @@ system Todo {
           Button { "New task", to: "/tasks/new", testid: "tasks-create" }
         },
         QueryView {
-          of: Work.Task.all,
+          of: WorkApi.Task.all,
           loading: Skeleton { count: 5 },
           error: Alert { "Couldn't load tasks" },
           empty: Empty { "No tasks yet." },
@@ -270,7 +266,7 @@ system Todo {
       route: "/tasks/:id"
       title: "Task"
       body: QueryView {
-        of: Work.Task.byId(id),
+        of: WorkApi.Task.byId(id),
         single: true,
         loading: Loader {},
         error: Alert { "Couldn't load task" },
@@ -302,7 +298,7 @@ system Todo {
         },
         Heading { "Projects", level: 2 },
         QueryView {
-          of: Work.Project.all,
+          of: WorkApi.Project.all,
           loading: Skeleton { count: 3 },
           error: Alert { "Couldn't load projects" },
           empty: Empty { "No projects." },
@@ -337,7 +333,7 @@ system Todo {
   deployable reactApp {
     platform: web
     targets: api
-    ui: Board { Work: api }
+    ui: Board { WorkApi: api }
     port: 3001
     design: mantine
   }
@@ -345,7 +341,7 @@ system Todo {
   deployable vueApp {
     platform: web
     targets: api
-    ui: BoardVue { Work: api }
+    ui: BoardVue { WorkApi: api }
     port: 3002
     design: vuetify
   }

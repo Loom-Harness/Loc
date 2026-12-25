@@ -32,7 +32,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
-    api Shop: ShopApi
     store Cart {
       state { count: int = 0 }
       action switch() { let var = count + 1  count := var }
@@ -69,7 +68,7 @@ system Shop {
       route: "/o/:id"
       state { message: string = "" }
       action do() {
-        match await Shop.Order.confirm() {
+        match await ShopApi.Order.confirm() {
           Order class => { message := class.code }
           Rejected var => { message := var.reason }
         }
@@ -78,7 +77,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
 }`;
 
 const files = async () => {

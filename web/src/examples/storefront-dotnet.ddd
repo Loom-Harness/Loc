@@ -151,7 +151,7 @@ system StorefrontDotnet {
     platform: dotnet
     contexts: [Storefront]
     dataSources: [storefrontState]
-    ui: WebApp
+    ui: WebApp { StorefrontApi: app }
     port: 8080
     design: shadcn
     serves: StorefrontApi

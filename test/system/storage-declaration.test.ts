@@ -20,6 +20,7 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 
 async function parse(source: string) {
@@ -45,7 +46,8 @@ const SALES_DOMAIN = `
 describe.skip("storage declarations + module-storage map (legacy — superseded by D-STORAGE-SPLIT)", () => {
   describe("storage declaration", () => {
     it("accepts a postgres storage", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage mainDb { type: postgres }
@@ -56,12 +58,14 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors).toEqual([]);
     });
 
     it("accepts each registered relational / cache / event type", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage pg     { type: postgres }
@@ -77,13 +81,15 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       // Every name is a registered sourceType; structure-only check.
       expect(errors.filter((e) => /storage|type/.test(e))).toEqual([]);
     });
 
     it("flags duplicate storage names", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage db { type: postgres }
@@ -95,14 +101,16 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors.some((e) => /Duplicate storage 'db'/.test(e))).toBe(true);
     });
   });
 
   describe("module-storage map on backend deployable", () => {
     it("accepts a primary binding", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage pg { type: postgres }
@@ -113,12 +121,14 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors).toEqual([]);
     });
 
     it("accepts a multi-role binding (primary + cache + events)", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage pg     { type: postgres   }
@@ -131,12 +141,14 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors).toEqual([]);
     });
 
     it("flags missing primary in a non-empty module brace block", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage cache { type: redis }
@@ -147,12 +159,14 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors.some((e) => /must include a 'primary: <storage>' binding/.test(e))).toBe(true);
     });
 
     it("flags duplicate role within one module block", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage db1 { type: postgres }
@@ -164,12 +178,14 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors.some((e) => /binds role 'primary' more than once/.test(e))).toBe(true);
     });
 
     it("flags storage ref that doesn't resolve", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           deployable api {
@@ -179,14 +195,16 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3000
           }
         }
-      `);
+      `),
+      );
       expect(errors.some((e) => /references undeclared storage 'noSuchStorage'/.test(e))).toBe(
         true,
       );
     });
 
     it("flags brace-block on a frontend deployable", async () => {
-      const { errors } = await parse(`
+      const { errors } = await parse(
+        bindUiApis(`
         system S {
           ${SALES_DOMAIN}
           storage pg { type: postgres }
@@ -206,7 +224,8 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             port: 3001
           }
         }
-      `);
+      `),
+      );
       expect(
         errors.some((e) => /storage block is only valid on a backend deployable/.test(e)),
       ).toBe(true);

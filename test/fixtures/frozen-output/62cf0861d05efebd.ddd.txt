@@ -22,11 +22,10 @@ system Shop {
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular
-    api Sales: SalesApi
     page OrderConsole {
       route: "/console/:id"
       body: QueryView {
-        of: Sales.Order.byId(id),
+        of: SalesApi.Order.byId(id),
         single: true,
         loading: Loader {},
         empty: Empty { "Order not found" },
@@ -34,7 +33,7 @@ system Shop {
       }
     }
   }
-  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { Sales: api } port: 3004 auth: ui }
+  deployable web { platform: web design: angularMaterial targets: api ui: WebApp { SalesApi: api } port: 3004 auth: ui }
 }
 
 language Domain {

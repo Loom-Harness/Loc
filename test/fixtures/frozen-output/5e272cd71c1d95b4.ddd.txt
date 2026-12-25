@@ -11,11 +11,10 @@
     }
     ui WebApp {
       framework: angular
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         body: QueryView {
-          of: Sales.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           single: true,
           data: o => Stack {
             Heading { "Order" },
@@ -41,7 +40,7 @@
       platform: web
       design: angularMaterial
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3004
     }
   }

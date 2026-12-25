@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -17,7 +18,8 @@ const KEY = messageKey("WebApp.page.Home", "text", SENTENCE);
 
 /** feliz and flutter host their own framework; the other frontends are a
  *  `platform: web` bundle rendering the framework the ui names. */
-const system = (framework: string, pack: string, body: string): string => `
+const system = (framework: string, pack: string, body: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -29,16 +31,15 @@ const system = (framework: string, pack: string, body: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       page Home { route: "/" body: ${body} }
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"} ${pack ? `design: "${pack}"` : designClauseFor(framework === "feliz" || framework === "flutter" ? framework : "web")} targets: api
-      ui: WebApp { Shop: api } port: 3005
+      ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 const BODY = `Text { "Read the ", Bold { "terms" }, " first" }`;
 

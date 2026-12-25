@@ -239,6 +239,9 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "names the UiApiParam it declares; a declaration introduces a name, nothing to resolve",
   },
+  "UiApiParam.api": {
+    free: "a removed form, refused whole by loom.removed-ui-api-param; the api is only quoted in the message",
+  },
   "UiChannelParam.channel": {
     free: "a removed form, refused whole by loom.removed-ui-channel; the name is never read",
   },

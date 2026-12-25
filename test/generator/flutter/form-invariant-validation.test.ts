@@ -50,12 +50,11 @@ system Inv {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     page Home { route: "/"  body: Stack { Heading { "H", level: 1 }, CreateForm { of: Ticket } } }
     page Admin { route: "/tickets/:id"  body: Stack { Heading { "A", level: 1 }, OperationForm { of: Ticket, op: reprioritize } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }`;
 
 async function formsDart(): Promise<string> {

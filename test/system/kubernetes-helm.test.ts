@@ -9,6 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -29,7 +30,7 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   ui Storefront has scaffold(subdomains: [Catalog], api: [ShopApi]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: Storefront { ShopApi: api } port: 3000 }
 }
 language Domain { term Product { plural: Products } }
 `;
@@ -393,7 +394,8 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 // `helm template` evaluates (the opt-in k8s-validate tier renders the default
 // replica count, which passes).
 describe("kubernetes / helm — inMemory by-id cache", () => {
-  const cached = (storageType: string) => `
+  const cached = (storageType: string) =>
+    bindUiApis(`
 system Shop {
   subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { name: string } } }
   storage primary { type: postgres }
@@ -404,7 +406,7 @@ system Shop {
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
 }
 language Domain { term Product { plural: Products } }
-`;
+`);
 
   it("refuses to render more than one replica of a deployable whose cache lives in its process", async () => {
     const deployment = (await filesFor(cached("inMemory"), true)).get(

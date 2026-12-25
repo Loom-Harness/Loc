@@ -96,12 +96,11 @@ system MoneyOps {
   }
 
   ui InvoiceUi {
-    api Billing: BillingApi
     page Show {
       route: "/show"
       title: "Show"
       body: QueryView {
-        of: Billing.Invoice.all,
+        of: BillingApi.Invoice.all,
         loading: Loader {},
         empty: Empty { "none" },
         data: rows => Stack { For { each: rows, i => Money(i.total) } }
@@ -112,7 +111,7 @@ system MoneyOps {
     platform: web
     design: shadcn
     targets: d
-    ui: InvoiceUi { Billing: d }
+    ui: InvoiceUi { BillingApi: d }
     port: 3001
   }
 

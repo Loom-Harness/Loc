@@ -60,10 +60,9 @@ describe("keyword-named fields are readable via postfix `.` (BUG-004)", () => {
       } }
       api Api has routes(of: D)
       ui U {
-        api Q: Api
         page P {
           route: "/p"
-          body: QueryView { of: Q.A.all, data: rows => Text { rows.page } }
+          body: QueryView { of: Api.A.all, data: rows => Text { rows.page } }
         }
       }
     }`);

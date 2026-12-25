@@ -29,16 +29,17 @@
 // no wiring.  Feliz renders no page `action` body of this shape today.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const jsSrc = (frontend: string) => `
+const jsSrc = (frontend: string) =>
+  bindUiApis(`
 system ToastWiring {
   subdomain S { context C has handlers { aggregate T has crud { label: string } } }
   api CApi has routes(of: S)
   ui W {
     framework: ${frontend}
-    api C: CApi
     page P {
       route: "/"
       action save() { toast("Saved") }
@@ -48,9 +49,9 @@ system ToastWiring {
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-  deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W { C: api }, port: 3001 }
+  deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 
 /** The emitted file that CALLS `toast(` — the page/component, never the module
  *  that defines it and never the realtime handler. */
@@ -66,13 +67,13 @@ function callerOf(files: Map<string, string>, re: RegExp): [string, string] {
  *  Vue/Angular import keys are folded by exact string and depth-adjusted
  *  afterwards, so a nested page is where a prefix written at the wrong moment
  *  stops matching — which the first draft of the Vue fix did. */
-const nestedSrc = (frontend: string) => `
+const nestedSrc = (frontend: string) =>
+  bindUiApis(`
 system ToastNested {
   subdomain S { context C has handlers { aggregate T has crud { label: string } } }
   api CApi has routes(of: S)
   ui W {
     framework: ${frontend}
-    api C: CApi
     area Ops {
       page Deep {
         route: "/ops/deep"
@@ -84,9 +85,9 @@ system ToastNested {
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-  deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W { C: api }, port: 3001 }
+  deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 
 describe("the toast(<msg>) page effect resolves on every frontend that renders it", () => {
   it("react — imports the shared self-mounting module", async () => {

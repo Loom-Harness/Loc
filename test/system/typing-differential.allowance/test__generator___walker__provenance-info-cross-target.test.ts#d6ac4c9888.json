@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/provenance-info-cross-target.test.ts#d6ac4c9888 :: ir-differs": {"n": 4, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

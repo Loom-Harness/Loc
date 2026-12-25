@@ -857,9 +857,8 @@ system EShop {
   // frontend targets ONE backend (loom.ui-multi-backend-unsupported), so only
   // the catalog admin pages are modelled.
   ui CatalogAdmin has scaffold(subdomains: [Products]) {
-    api Catalog: CatalogApi
   }
-  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }
+  deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin port: 5100 }
 }
 
 language Domain {

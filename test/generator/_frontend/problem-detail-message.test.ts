@@ -36,6 +36,7 @@
 //   * the same revert in the svelte form runtime → the svelte arm fails.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -43,7 +44,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
  *  is shell boilerplate — it does not depend on the model — so the smallest
  *  system that mounts a ui is enough. */
 function systemFor(framework: string, port: number): string {
-  return `
+  return bindUiApis(`
 system Detail {
   subdomain People {
     context P has handlers {
@@ -56,7 +57,6 @@ system Detail {
   api PeopleApi has routes(of: People)
   ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) {
     framework: ${framework}
-    api People: PeopleApi
   }
   storage primarySql { type: postgres }
   resource pState { for: P, kind: state, use: primarySql }
@@ -70,11 +70,11 @@ system Detail {
   deployable web_app {
     platform: web${designClauseFor(framework)}
     targets: api
-    ui: WebApp { People: api }
+    ui: WebApp
     port: ${port + 1}
   }
 }
-`;
+`);
 }
 
 /** Where each host writes the shared `api-client.hbs` render. */

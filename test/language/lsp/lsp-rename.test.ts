@@ -4,6 +4,7 @@ import { parseDocument } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 
 // ---------------------------------------------------------------------------
 // Rename tests.  No `expectRename` helper exists in langium/test, so we drive
@@ -393,14 +394,15 @@ describe("RenameProvider — system-scoped declarations", () => {
 // A macro argument names its target as a plain name, which the cross-reference
 // index does not hold.
 describe("RenameProvider — macro arguments", () => {
-  const source = (at: (spot: string) => string) => `
+  const source = (at: (spot: string) => string) =>
+    bindUiApis(`
 system S {
   api SalesApi has routes(of: ${at("routes")}Sales)
-  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { api Shop: SalesApi }
+  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { }
   subdomain ${at("decl")}Sales {
     context Orders has handlers { aggregate Order has crud { n: int } }
   }
-}`;
+}`);
 
   it.each(["decl", "routes", "list"])("renames a subdomain from the %s site", async (spot) => {
     const result = await renameAt(
