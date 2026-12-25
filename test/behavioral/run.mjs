@@ -56,7 +56,9 @@ import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
 import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
+import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
+import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
@@ -67,10 +69,12 @@ import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
+import { runEffectKeyOwnerChecks } from "./effect-key-owners.mjs";
 import { runListenerOnlyChecks } from "./listener-only.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
@@ -792,8 +796,8 @@ if (runsCheck("closed-org")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The history-store checks (history-store.mjs): a rendered module no generated
-// app emits.
+// The history-store checks (history-store.mjs): the stored rows, and a frame
+// handed in, are not on the wire.
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
@@ -820,6 +824,18 @@ if (runsCheck("history-read-gate")) {
 if (runsCheck("nested-sensitive")) {
   process.stdout.write("\n▶ nested-sensitive\n");
   const checks = await runNestedSensitiveChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): rendered modules no generated app emits.
+if (runsCheck("workflow-stores")) {
+  process.stdout.write("\n▶ workflow-stores\n");
+  const checks = await runWorkflowStoreChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -878,6 +894,18 @@ if (runsCheck("cross-database-sends")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+if (runsCheck("effect-key-owners")) {
+  process.stdout.write("\n▶ effect-key-owners\n");
+  const checks = await runEffectKeyOwnerChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The two-tenancy checks (two-tenancies.mjs): three apps in one process, and a
 // token of one tenancy at the other's app, which no `test e2e` block can send.
 if (runsCheck("two-tenancies")) {
@@ -914,6 +942,18 @@ if (runsCheck("mask-results")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The masked-reader checks (masked-readers.mjs): an event stream and a read
+// port, asked by a caller the mask admits and one it refuses.
+if (runsCheck("masked-readers")) {
+  process.stdout.write("\n▶ masked-readers\n");
+  const checks = await runMaskedReaderChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The request-dedupe checks (request-dedupe.mjs): a request repeated with its
 // key, which a `test e2e` block cannot send.
 if (runsCheck("request-dedupe")) {
@@ -943,6 +983,18 @@ if (runsCheck("file-access")) {
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
+// saves a row it loaded before the delete, which a `test e2e` block cannot.
+if (runsCheck("save-after-delete")) {
+  process.stdout.write("\n▶ save-after-delete\n");
+  const checks = await runSaveAfterDeleteChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

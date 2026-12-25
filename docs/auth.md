@@ -1374,12 +1374,15 @@ still drops a masked field's change from the history for a caller who fails the
 predicate.
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
+On **node** the redaction is in the aggregate's serializer,
+`<context>/<aggregate>.wire.ts`: each masked field is one expression, and a
+second function gives the full copy the audit trail stores
+([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+
 ```ts
-// generated (Hono) — the aggregate's read serializer
-toWireMasked(root: Person, currentUser: User | null): unknown {
-  const wire = this.toWire(root) as Record<string, unknown>;
-  if (!(currentUser !== null && ((currentUser.permissions).includes("hr.salaryUnmask")))) wire.salary = null;
-  return wire;
+// generated (Hono) — people/person.wire.ts
+export function personWire(person: Person, currentUser: User | null) {
+  return wire({ id: person.id as string, name: person.name, salary: currentUser !== null && ((currentUser.permissions).includes("hr.salaryUnmask")) ? person.salary.toFixed(4, Decimal.ROUND_HALF_EVEN) : null, rowVersion: person.rowVersion });
 }
 ```
 
@@ -1466,9 +1469,9 @@ The root's response serializer is then the redacting one, even when no root fiel
 is masked, and it descends into the containment:
 
 ```ts
-// generated (Hono) — `toWireMasked`
-for (const entry of (wire["comments"] ?? []) as Record<string, unknown>[]) {
-  if (!(currentUser !== null && (currentUser.role === "agent"))) entry.internal = null;
+// generated (Hono) — people/ticket.wire.ts
+export function ticketWire(ticket: Ticket, currentUser: User | null) {
+  return wire({ id: ticket.id as string, subject: ticket.subject, rowVersion: ticket.rowVersion, comments: ticket.comments.map((e: Comment) => ({ id: e.id as string, body: e.body, internal: currentUser !== null && (currentUser.role === "agent") ? e.internal : null })) });
 }
 ```
 
@@ -1483,6 +1486,7 @@ wire =
   end)
 ```
 
+Node writes the part's masked member inside the root's serializer, as above;
 Python walks the same plan in `to_wire_masked`; .NET wraps the part's argument
 inside the inlined `new CommentResponse(...)` projection; Java gives
 `CommentResponse` its own `fromMasked`, which the root's `fromMasked` maps the
@@ -1577,9 +1581,8 @@ aggregate Employee is optimisticallyConcurrent, has crud {
 ```
 
 ```ts
-// generated (Hono) — the masked serializer nulls the derived too
-if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.salary = null;
-if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.band = null;
+// generated (Hono) — the serializer's `band` member redacts too
+band: currentUser !== null && ((currentUser.permissions).includes("hr.unmask")) ? employee.band : null
 ```
 
 **Who may change a masked field.** Choosing the stored value counts as sending
@@ -1595,6 +1598,9 @@ operation reset() { pay := 0 }                                                  
 A [named policy function](#named-policy-functions) called on a masked field is
 read as if its body stood there: its result is refused, hidden or gated like the
 comparison it makes.
+
+Why one analysis and not a check per position, and why `exposed(…)` is the only
+way out: [D-MASK-FLOW](decisions/D-MASK-FLOW.md).
 
 #### What an `exists` tells
 
@@ -1998,6 +2004,44 @@ registerUserVerifier(async (req) => {
 When an aggregate operation references `currentUser`, the route
 handler reads `c.get("currentUser") as User` at the top and passes
 it as the trailing argument to the aggregate method.
+
+### A caller without an optional claim
+
+A caller may lack an optional claim, and a role outside the `roles { }`
+catalogue counts as absent too. What an authorization predicate asks of a claim
+that is not there is **unknown**, and a grant admits only on **true**: the test
+refuses the caller however it is written. Only `== null` and `!= null` ask
+whether the claim is there. This holds in every gate (`requires` on an
+operation, a create, a destroy, a handler, a workflow start or a page), in
+`policy { read X requires … }`, in a rule's `when` and `where`, in
+`mask unless`, and through a policy function, a criterion or a local that is
+given the claim.
+
+```ddd
+user { id: string  tenantId: string  desk: string? }
+// …
+operation close() requires currentUser.desk != "north" { }
+policy { allow local on Visit as v where v.desk != currentUser.desk }
+```
+
+```ts
+// node — the gate, and the filter of the read
+if (!((currentUser.desk !== null) && (currentUser.desk !== "north"))) throw new ForbiddenError(…);
+and((currentUser.desk != null ? sql`true` : sql`false`), ne(schema.visits.desk, currentUser.desk))
+```
+
+| Written | A caller without `desk` |
+|---|---|
+| `currentUser.desk != "north"`, `!(currentUser.desk == "north")`, `currentUser.desk < "z"` | refused |
+| `currentUser.desk != "north" \|\| currentUser.id == "una"` | the second test decides |
+| `currentUser.desk == null` | admitted |
+
+To admit a caller without the claim, say so:
+`currentUser.desk == null || currentUser.desk != "north"`.
+The rule is written into the predicates once, before any renderer reads them
+(`claimAwareView`, `src/ir/plan/absent-claims.ts`). The frozen backends compare
+with null instead.
+<!-- gate: `test/fixtures/corpus/absent-claim-rules.ddd`, `test/fixtures/corpus/absent-claim-stream.ddd`, `test/ir/absent-claims.test.ts` -->
 
 ### Absent claims (generated OIDC verifier)
 

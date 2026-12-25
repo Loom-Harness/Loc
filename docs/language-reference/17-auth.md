@@ -40,7 +40,7 @@ system Helpdesk {
 
       aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
-        ssn: string sensitive(pii) internal
+        ssn: string sensitive(pii) of this internal
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -1275,7 +1275,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …) of <subject>` (`pii`/`phi`/`cred`/`audited` by convention — any identifiers; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. The clause also says whose data the field is, `of <reference>` or `of this` ([data modeling](03-domain-modeling.md#sensitive)); leaving it out is `loom.sensitive-subject-missing`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 The rule covers every row a caller can be shown, not only an aggregate's:
 
@@ -1293,7 +1293,7 @@ subdomain Support {
   context Desk has handlers {
     aggregate Ticket is optimisticallyConcurrent {
       subject: string
-      ssn: string sensitive(pii) internal
+      ssn: string sensitive(pii) of this internal
     }
   }
 }

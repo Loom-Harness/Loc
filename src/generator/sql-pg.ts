@@ -407,10 +407,11 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   // Partial index (`WHERE …`) — set on a `unique` index derived for a
   // softDeletable aggregate so re-create after soft-delete is allowed.
   const where = idx.predicate ? ` WHERE ${idx.predicate}` : "";
-  const cols = idx.columns.map((c) => ident(c)).join(", ");
+  const gin = idx.using === "gin";
+  const cols = idx.columns.map((c) => ident(c) + (gin ? " jsonb_path_ops" : "")).join(", ");
   return (
     `CREATE ${unique}INDEX ${conc}${ident(idx.name)} ON ${qualified(schema, idx.table)} ` +
-    `(${cols})${where};`
+    `${gin ? "USING gin " : ""}(${cols})${where};`
   );
 }
 

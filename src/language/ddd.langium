@@ -2222,10 +2222,12 @@ fragment PropertyTail:
 // identifiers, opaque to the compiler — `pii`, `phi`, `cred` are
 // conventional choices but any identifier is accepted.  Multiple tags
 // (`sensitive(pii, audited)`) declare the value carries every listed
-// classification simultaneously.  `of <field>` names whose data the value is:
-// the `X id` field of the same row that points at the person it is about.
+// classification simultaneously.  The clause says whose data the value is:
+// `of <field>` names the `X id` field of the same row that points at the person
+// it is about, `of this` the row itself.  Leaving it out parses, so the error
+// can say what to write (`loom.sensitive-subject-missing`).
 SensitivityClause:
-    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')' ('of' subject=Name)?;
+    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')' ('of' (subject=Name | subject='this'))?;
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:

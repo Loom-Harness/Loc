@@ -1,0 +1,85 @@
+// The stores of the workflow instances and of the outbox
+// (`workflow-store-builder.ts`, `outbox-store-builder.ts`), checked by
+// `workflow-stores.mjs`.
+//
+//   - `Tab` keeps a state row with a `money`, a `decimal` and an optional field;
+//   - `Journal` is event-sourced;
+//   - `Notice` and `Digest` are read through a gate on a token permission, so a
+//     caller it admits also reads the instances no tenant started: a state row and a
+//     stream;
+//   - `Charged` rides a durable channel, so the deployable maps the outbox.
+system WorkflowStores {
+  user { id: string  tenantId: string  permissions: string[] }
+  subdomain Core {
+    tenancy using Org
+    permissions { manage }
+    context Billing has handlers {
+      aggregate Org {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Bill is tenantOwned {
+        label: string
+        create(label: string) { label := label }
+        operation charge(price: money, rate: decimal) { emit Charged { bill: this.id, price: price, rate: rate } }
+      }
+      aggregate Rule {
+        label: string
+        create(label: string) { label := label }
+        operation publish() { emit Published { rule: this.id } }
+      }
+      event Charged is tenantOwned { bill: Bill id, price: money, rate: decimal }
+      event Entered is tenantOwned { billId: Bill id, price: money }
+      event Published { rule: Rule id }
+      event Listed { ruleId: Rule id }
+      channel Charges { carries: Charged  delivery: queue  retention: work }
+
+      workflow Tab {
+        billId: Bill id
+        total: money
+        rate: decimal
+        note: string?
+        create(e: Charged) by e.bill { total := e.price  rate := e.rate }
+      }
+      workflow Journal persistedAs: eventLog {
+        billId: Bill id
+        total: money
+        create(e: Charged) by e.bill { emit Entered { billId: e.bill, price: e.price } }
+        apply(n: Entered) { total := total + n.price }
+      }
+      workflow Notice requires currentUser.permissions.contains(permissions.manage) {
+        ruleId: Rule id
+        create(p: Published) by p.rule { }
+      }
+      workflow Digest persistedAs: eventLog requires currentUser.permissions.contains(permissions.manage) {
+        ruleId: Rule id
+        listed: int
+        create(p: Published) by p.rule { emit Listed { ruleId: p.rule } }
+        apply(l: Listed) { listed := listed + 1 }
+      }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+  api BillingApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: Billing, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Billing]
+    dataSources: [state]
+    serves: BillingApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Bill { plural: Bills }
+  term Rule { plural: Rules }
+  term Tab { plural: Tabs }
+  term Journal { plural: Journals }
+  term Notice { plural: Notices }
+  term Digest { plural: Digests }
+}

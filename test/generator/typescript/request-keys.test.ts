@@ -21,6 +21,7 @@ language Domain { term Entry { plural: Entries } }`;
 
 interface Claim {
   scope: string;
+  token: string;
   request_hash: string;
   status: number | null;
   content_type: string | null;
@@ -33,6 +34,15 @@ type Middleware = (c: unknown, next: Next) => Promise<Response | undefined>;
 
 const claims = new Map<string, Claim>();
 let purges = 0;
+let tokens = 0;
+/** The isolation level the route declares. */
+let level: string | undefined;
+
+/** The claim `token` still owns: held, unanswered and not taken over. */
+const owned = (key: string, token: string): Claim | undefined => {
+  const c = claims.get(key);
+  return c && c.status === null && c.token === token ? c : undefined;
+};
 
 const store = {
   async expire() {
@@ -44,50 +54,83 @@ const store = {
   },
   async claim(scope: string, key: string, request_hash: string) {
     const c = claims.get(key);
-    if (c && (c.status !== null || c.lockedUntil >= Date.now())) return false;
+    if (c && (c.status !== null || c.lockedUntil >= Date.now())) return undefined;
     const lockedUntil = Date.now() + IDEMPOTENCY_CLAIM_MS;
+    const token = String(++tokens);
     claims.set(key, {
       scope,
+      token,
       request_hash,
       status: null,
       content_type: null,
       body: null,
       lockedUntil,
     });
-    return true;
+    return token;
   },
-  async renew(_scope: string, key: string) {
-    const c = claims.get(key);
-    if (c && c.status === null) c.lockedUntil = Date.now() + IDEMPOTENCY_CLAIM_MS;
+  async renew(_scope: string, key: string, token: string) {
+    const c = owned(key, token);
+    if (c) c.lockedUntil = Date.now() + IDEMPOTENCY_CLAIM_MS;
   },
   async find(_scope: string, key: string) {
     return claims.get(key);
   },
-  async release(_scope: string, key: string) {
-    claims.delete(key);
+  async release(_scope: string, key: string, token: string) {
+    if (owned(key, token)) claims.delete(key);
   },
-  async answer(_s: string, key: string, status: number, content_type: string, body: string) {
-    Object.assign(claims.get(key)!, { status, content_type, body });
+  async answer(
+    _s: string,
+    key: string,
+    token: string,
+    status: number,
+    content_type: string,
+    body: string,
+  ) {
+    const c = owned(key, token);
+    if (c) Object.assign(c, { status, content_type, body });
+    return c !== undefined;
+  },
+};
+
+/** A connection whose transactions run their work and nothing else. */
+const connection = {
+  transaction: (work: (tx: unknown) => Promise<unknown>) => work(connection),
+};
+const request = {
+  async run(_db: unknown, work: () => Promise<void>) {
+    await work();
+    return { flush: async () => {} };
   },
 };
 
 async function load(): Promise<Middleware> {
   const files = await generateSystemFiles(SOURCE);
-  const source = [...files].find(([p]) => p.endsWith("d/host/idempotency.ts"))![1];
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const { createHash } = await import("node:crypto");
-  const modules: Record<string, unknown> = {
-    "node:crypto": { createHash },
+  /** The emitted module at `path`, run with `modules` for its imports. */
+  const run = (path: string, modules: Record<string, unknown>): Record<string, unknown> => {
+    const source = [...files].find(([p]) => p.endsWith(path))![1];
+    const js = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const mod = { exports: {} as Record<string, unknown> };
+    new Function("require", "module", "exports", js)((n: string) => modules[n], mod, mod.exports);
+    return mod.exports;
+  };
+  const crypto = await import("node:crypto");
+  const idempotency = run("d/host/idempotency.ts", {
+    "node:crypto": crypto,
     "hono/factory": { createMiddleware: (m: Middleware) => m },
+    "hono/route": { matchedRoutes: () => [] },
+    "hono/utils/handler": { findTargetHandler: () => undefined },
+    "../platform/request-transaction": { declaredIsolation: () => level },
+    "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
     "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
     "../platform/idempotency.store": { openRequestKeys: () => store },
     "../platform/store": { systemScope: () => ({}) },
-  };
-  const mod = { exports: {} as { idempotencyKeys(db: unknown): Middleware } };
-  new Function("require", "module", "exports", js)((n: string) => modules[n], mod, mod.exports);
-  return mod.exports.idempotencyKeys({});
+  });
+  return (idempotency.idempotencyKeys as (db: unknown, request: unknown) => Middleware)(
+    connection,
+    request,
+  );
 }
 
 /** Sends `POST /api/entries` with key `k`; `work` is what the handler does. */
@@ -120,10 +163,26 @@ describe("the emitted request-key middleware", () => {
     m = await load();
     claims.clear();
     purges = 0;
+    level = undefined;
     vi.useFakeTimers({ now: 1_800_000_000_000 });
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  // A renewal changes the claim's row, which a fixed snapshot could not answer on.
+  it.each([
+    "repeatable read",
+    "serializable",
+  ])("lets a retry take over a request that outlives its claim at %s, and rolls that one back", async (declared) => {
+    level = declared;
+    const first = send(m, () => answerIn(IDEMPOTENCY_CLAIM_MS * 2));
+    await vi.advanceTimersByTimeAsync(IDEMPOTENCY_CLAIM_MS + 1000);
+    const second = send(m, () => answerIn(10, 202));
+    await vi.advanceTimersByTimeAsync(IDEMPOTENCY_CLAIM_MS * 2);
+    expect((await second).status).toBe(202);
+    expect((await first).status).toBe(409);
+    expect((await send(m, () => answerIn(10))).status).toBe(202);
   });
 
   it("answers a repeat 409 for as long as the first request runs", async () => {
@@ -150,7 +209,7 @@ describe("the emitted request-key middleware", () => {
 
   it("gives the key of a dead process to a retry once the claim runs out", async () => {
     await store.claim("", "k", "");
-    // The scope of a caller without a principal, and this request's hash.
+    // The caller's scope and this request's hash.
     const probe = send(m, () => answerIn(0), "probe");
     await vi.advanceTimersByTimeAsync(0);
     await probe;

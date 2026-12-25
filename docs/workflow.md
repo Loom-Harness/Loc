@@ -658,7 +658,12 @@ effect key and the handler's result is stored under it in the target database,
 so a re-run of the block returns the stored result instead of running the
 command twice; the `loom.effect-in-transaction` hint marks the line.  The write
 stays committed when the block later fails for good, and a client retry
-without `Idempotency-Key` is a new request.  A `transactional` workflow refuses
+without `Idempotency-Key` is a new request.  The key belongs to the caller and
+the workflow: another caller's request, or another workflow that reacts to the
+same event, sends on its own.  A stored result is kept as long as what it
+answers: 24 hours for a request, `OUTBOX_RETENTION_DAYS` (default 7, never less
+than 24 hours) for an event.  A dead letter retried after that window sends
+again.  A `transactional` workflow refuses
 a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).

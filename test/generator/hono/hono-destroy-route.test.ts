@@ -60,7 +60,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     // 404 guard then hard delete.
     expect(dispatch).toContain("await widgets.getById(cmd.id);");
     expect(dispatch).toContain("await widgets.delete(widget.id, widget.rowVersion);");
-    expect(routes).toContain("return c.body(null, 204);");
+    expect(routes).toContain("return answerEmpty(c, 204);");
     // Still-referenced → 409 (the shared error ladder maps ReferencedInUseError).
     // The SQLSTATE is `restrict_violation` (23001), not `foreign_key_violation`
     // (23503): the FK is emitted `ON DELETE RESTRICT`, and a RESTRICT check raises

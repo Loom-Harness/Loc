@@ -1,0 +1,110 @@
+// A query-time projection that COMPUTES on another read model's stored row, or
+// on a workflow's instance: a member of a value object the row keeps as two
+// columns, a sum of money the row keeps as text, a comparison.  Each is worked
+// out on the domain value and answered in the form the projection declares.
+//
+// The second half clears an optional value object: every column of it is
+// emptied, so no read finds the old one.
+system ComputedStoredRows {
+  subdomain Shop {
+    context Shop has handlers {
+      valueObject Fee { amount: money  code: string }
+
+      aggregate Parcel has crud {
+        name: string
+        operation weigh(rate: decimal, due: money, fee: Fee?) {
+          emit Weighed { parcel: id, rate: rate, due: due, fee: fee }
+        }
+      }
+
+      event Weighed { parcel: Parcel id, rate: decimal, due: money, fee: Fee? }
+
+      projection Tariff keyed by parcel {
+        parcel: Parcel id
+        rate: decimal
+        due: money
+        fee: Fee?
+        on(e: Weighed) { rate := e.rate  due := e.due  fee := e.fee }
+      }
+
+      projection Quotes {
+        parcel: Parcel id
+        code: string?
+        charged: money
+        twice: money
+        half: decimal
+        dear: bool
+        from Tariff as t
+        select parcel = t.parcel,
+               code = t.fee != null ? t.fee.code : null,
+               charged = t.fee != null ? t.fee.amount : t.due,
+               twice = t.due + t.due,
+               half = t.rate + t.rate,
+               dear = t.due > 5
+      }
+
+      workflow Billing {
+        parcel: Parcel id
+        due: money
+        fee: Fee?
+        create(e: Weighed) by e.parcel { due := e.due  fee := e.fee }
+      }
+
+      projection Bills {
+        parcel: Parcel id
+        code: string?
+        twice: money
+        from Billing as b
+        select parcel = b.parcel, code = b.fee != null ? b.fee.code : null, twice = b.due + b.due
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a select computes on the domain values of a stored row" against d {
+    let p = api.parcels.create({ name: "Crate" })
+    api.parcels.weigh(p, { rate: 1.5, due: money("2.50"), fee: { amount: "7.25", code: "HVY" } })
+    let first = api.quotes.list().first()
+    expect(first.parcel).toBe(p.id)
+    expect(first.code).toBe("HVY")
+    expect(first.charged).toBe("7.2500")
+    expect(first.twice).toBe("5.0000")
+    expect(first.half).toBe(3)
+    expect(first.dear).toBe(false)
+    let bill = api.bills.list().first()
+    expect(bill.code).toBe("HVY")
+    expect(bill.twice).toBe("5.0000")
+  }
+
+  test e2e "a cleared value object leaves none of its columns behind" against d {
+    let p = api.parcels.create({ name: "Case" })
+    api.parcels.weigh(p, { rate: 1, due: money("6"), fee: { amount: "1", code: "OLD" } })
+    expect(api.tariff.byKey(p).fee.code).toBe("OLD")
+    api.parcels.weigh(p, { rate: 1, due: money("6"), fee: null })
+    expect(api.tariff.byKey(p).fee).toBe(null)
+    expect(api.tariff.list().count()).toBeGreaterThanOrEqual(1)
+    expect(api.billing.instance(p).due).toBe("6.0000")
+    expect(api.billing.instances().count()).toBeGreaterThanOrEqual(1)
+    api.parcels.update(p, { name: "Box" })
+    expect(api.parcels.getById(p).name).toBe("Box")
+    expect(api.parcels.all().total).toBeGreaterThanOrEqual(1)
+    api.parcels.destroy(p)
+  }
+}
+
+language Domain {
+  term Parcel { plural: Parcels }
+  term Tariff { plural: Tariffs }
+  term Quotes { plural: Quotes }
+  term Billing { plural: Billings }
+  term Bills { plural: Bills }
+}
