@@ -669,7 +669,7 @@ language Domain { term Order { plural: Orders } }
   it("runs the history flush on the EntityManager (em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain("await openOrderHistory(tx).lineage(order);");
+    expect(routes).toContain("await work.run((db) => openOrderHistory(db).lineage(order));");
     const store = files.get("api/o/history.store.ts")!;
     expect(store).toContain("const conn = sqlOf<EntityManager>(db);");
     expect(store).toContain("await conn.insert(provenanceRecordRowOf.O.Order, {");

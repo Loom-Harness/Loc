@@ -70,3 +70,28 @@ export function renderDelivery(plan: WorkPlan): string {
     "}",
   )}\n`;
 }
+
+/** `host/reactions.ts`: opens the `work` of one reaction. */
+export function renderReactions(plan: WorkPlan): string {
+  const origin = plan.signIn ? "currentEventOrigin()" : "null";
+  return `${lines(
+    "// Auto-generated.",
+    "// A reaction to a delivered event starts here: its `work` runs for the system, in the",
+    "// tenant the event was raised in.",
+    plan.signIn && `import { currentEventOrigin } from "${authModule("middleware")}";`,
+    `import { reactionTo, type StoreCaller } from "${authModule("callers")}";`,
+    `import { deliveryOf, type Dispatcher } from "${NODE_MODULES.delivery}";`,
+    `import type { Db } from "${NODE_MODULES.store}";`,
+    `import { withWork, type Work } from "${NODE_MODULES.work}";`,
+    "",
+    "/** Run `body` for the event delivered in this frame.  What it raises goes to `events`. */",
+    "export function reacting<E extends { readonly type: string }, H extends Db>(",
+    "  db: H,",
+    "  events: Dispatcher<E>,",
+    "  why: string,",
+    "  body: (work: Work<StoreCaller>) => Promise<void>,",
+    "): Promise<void> {",
+    `  return withWork(${plan.several ? `(name) => ${T.onDatabase}(name as never, db)` : "db"}, reactionTo(${origin}, why), deliveryOf(events), body);`,
+    "}",
+  )}\n`;
+}

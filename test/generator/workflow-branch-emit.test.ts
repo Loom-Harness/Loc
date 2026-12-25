@@ -64,7 +64,7 @@ function slice(src: string, start: string, end: string): string {
 }
 
 describe("workflow emit inside a branch (D4)", () => {
-  it("node: each branch-emitting route declares, pushes and dispatches its events", async () => {
+  it("node: each branch-emitting route declares, pushes and raises its events", async () => {
     const wf = (await build("node")).get("api/host/workflows.ts")!;
     for (const [name, event] of [
       ["ThenEmit", "Hit"],
@@ -74,32 +74,29 @@ describe("workflow emit inside a branch (D4)", () => {
       const route = slice(wf, `workflow: "${name}" });`, "app.openapi(");
       const decl = route.indexOf("const workflowEvents: Events.DomainEvent[] = [];");
       const push = route.indexOf(`workflowEvents.push({ type: "${event}"`);
-      const drain = route.indexOf("for (const ev of workflowEvents) await events.dispatch(ev);");
+      const drain = route.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
       expect(decl, `${name}: workflowEvents declared`).toBeGreaterThanOrEqual(0);
       expect(push, `${name}: push`).toBeGreaterThan(decl);
-      expect(drain, `${name}: dispatched after the body`).toBeGreaterThan(push);
+      expect(drain, `${name}: raised after the body`).toBeGreaterThan(push);
     }
   });
 
-  it("node: a transactional workflow dispatches its branch event only after commit", async () => {
+  it("node: a transactional workflow raises its branch event in its transaction", async () => {
+    // That a `work` sends it out only after the commit is the kit's (`test/kit`).
     const wf = (await build("node")).get("api/host/workflows.ts")!;
     const route = slice(wf, `workflow: "ThenEmit" });`, "app.openapi(");
-    const push = route.indexOf('workflowEvents.push({ type: "Hit"');
-    // The `db.transaction(...)` callback closes (the commit) after the push.
-    const commit = route.indexOf("\n      });\n", push);
-    const drain = route.indexOf("for (const ev of workflowEvents) await events.dispatch(ev);");
-    // The push is inside the tx callback (it runs only when the branch did);
-    // the drain is outside it, after the transaction resolved.
-    expect(push).toBeGreaterThan(route.indexOf("await db.transaction(async (tx) => {"));
-    expect(commit).toBeGreaterThan(push);
-    expect(drain).toBeGreaterThan(commit);
+    const open = route.indexOf("await work.transaction(async (work) => {");
+    const raise = route.indexOf("await work.raise(");
+    expect(route.indexOf('workflowEvents.push({ type: "Hit"')).toBeGreaterThan(open);
+    expect(raise).toBeGreaterThan(open);
+    expect(raise).toBeLessThan(route.indexOf("\n      });\n", open));
   });
 
-  it("node: a subscription handler with an `if let` emit declares + dispatches", async () => {
+  it("node: a subscription handler with an `if let` emit declares + raises", async () => {
     const wf = (await build("node")).get("api/host/workflows.ts")!;
     const fn = slice(wf, "async function reactStartKickApply(", "\n}\n");
     expect(fn).toContain("const workflowEvents: Events.DomainEvent[] = [];");
     expect(fn).toContain('workflowEvents.push({ type: "Reacted"');
-    expect(fn).toContain("for (const ev of workflowEvents) await events.dispatch(ev);");
+    expect(fn).toContain("await work.raise(raisedBy(work.caller, workflowEvents));");
   });
 });

@@ -18,7 +18,7 @@
 // A service call in any of those slots derived NO read port, so the emitted
 // handler PASSED a repository handle it never DECLARED:
 //
-//     const accounts = new AccountRepository(ambientWork(tx, __deferred));
+//     const accounts = new AccountRepository(__work);
 //     if (!(… (await Screening.notBlocked(blocklists, holder)))) …
 //     //                                  ^^^^^^^^^^^ never bound, never imported
 //
@@ -160,7 +160,7 @@ async function workflowsModule(): Promise<string> {
   return files.get(key as string) as string;
 }
 
-/** The body of one workflow's `db.transaction(async (tx) => { … })` handler,
+/** The body of one workflow's `__work.transaction(async (__work) => { … })` handler,
  *  sliced out of the emitted `host/workflows.ts` by the `workflow:` marker the
  *  obs log line carries.  Per-workflow so a handle bound in a DIFFERENT
  *  workflow's handler can never satisfy an assertion here — which is the whole
@@ -180,7 +180,7 @@ function handlerBody(wf: string, workflowName: string): string {
  *
  * Checks three things, in the order that fails most informatively:
  *   1. the handle is used at the call site at all (the feature works);
- *   2. it is CONSTRUCTED — `const <handle> = new <Repo>(tx, __deferred);`.  This
+ *   2. it is CONSTRUCTED — `const <handle> = new <Repo>(__work);`.  This
  *      is the assertion the broken output fails: it passed the handle and
  *      never built it;
  *   3. the repository class is IMPORTED.  A second, independent witness — the
@@ -198,7 +198,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
     `${workflowName}: '${handle}' is PASSED to the reading service but never CONSTRUCTED — ` +
       `the read port was not derived from this slot. (A plain grep for '${handle}' passes on ` +
       `the broken output; this assertion is what distinguishes a binding from a use.)`,
-  ).toContain(`const ${handle} = new ${repo}(ambientWork(tx, deferredEvents));`);
+  ).toContain(`const ${handle} = new ${repo}(work);`);
   expect(wf, `${workflowName}: '${repo}' is used but never imported`).toContain(
     `import { ${repo} } from `,
   );

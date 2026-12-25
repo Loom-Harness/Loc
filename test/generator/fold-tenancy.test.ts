@@ -72,12 +72,6 @@ describe("node (drizzle): tenant-scoped fold", async () => {
     expect(totals).toContain("primaryKey({ columns: [table.tenantId, table.acct] })");
     expect(between(schema, "export const bookingses", "});")).not.toContain("tenantId");
   });
-
-  it("a deferred dispatch runs back in the event's raising async context", () => {
-    const events = file(files, "domain/events.ts");
-    expect(events).toContain("buffered.push({ event, frame: AsyncLocalStorage.snapshot() });");
-    expect(events).toContain("await frame(() => inner.dispatch(event));");
-  });
 });
 
 describe("dotnet (EF Core): tenant-scoped fold", async () => {

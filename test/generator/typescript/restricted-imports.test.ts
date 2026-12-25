@@ -47,12 +47,7 @@ describe("the table", () => {
     },
     "only `platform/auth/callers.ts`": {
       line: 'import { reactionScope } from "../platform/store";',
-      admits: [
-        "platform/auth/callers.ts",
-        "platform/ambient-work.ts",
-        "sales/order.test.ts",
-        "host/projections.ts",
-      ],
+      admits: ["platform/auth/callers.ts", "platform/ambient-work.ts", "sales/order.test.ts"],
     },
     "only a module that starts work opens a store": {
       line: 'import { type Db, systemScope } from "../platform/store";',

@@ -10,11 +10,8 @@
 //   const __rRow = await readSalesRow(db, q.product);
 //   const r = { total: new Decimal(…), … };
 
-import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../generator/typescript/record-wire.js";
 import {
   type CommandHandlerIR,
@@ -25,7 +22,7 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../../ir/util/walk.js";
 import { needsRevival, reviveRecordTs } from "./json-revive.js";
-import { projectionWireName } from "./projection-builder.js";
+import { projectionRowWire } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -98,15 +95,15 @@ export function rowReads<T extends WorkflowStmtTarget>(
       projectionLet: (st, indent) => {
         const p = (ctx.projections ?? []).find((x) => x.name === st.projectionName);
         const queryTime = !!p && isQueryTimeProjection(p);
-        const wire = ref(
-          tsNamed(NODE_MODULES.projections, projectionWireName({ name: st.projectionName })),
-        );
         return inDomain(
           st.name,
           st.read.op === "all" && !st.single,
           p?.wireShape ?? [],
           !queryTime,
-          (row) => (queryTime ? row : `${wire}(${row})`),
+          (row) =>
+            queryTime
+              ? row
+              : projectionRowWire(p ?? { name: st.projectionName, stateFields: [] }, row),
           (name) => target.projectionLet({ ...st, name }, indent),
           indent,
         );

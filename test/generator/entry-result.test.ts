@@ -46,13 +46,10 @@ describe("expected-failure entry result — node", () => {
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
     expect(pay).toMatch(/type: "PaymentDeclined" \};\n\s+throw rollback;/);
-    expect(pay).toContain(
-      'if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();',
-    );
-    const answer = pay.indexOf("return answerProblem(c, 409,");
-    const dispatch = pay.indexOf("for (const ev of workflowEvents)");
-    expect(answer).toBeGreaterThan(0);
-    expect(dispatch).toBeGreaterThan(answer);
+    // Raised behind the throw, in the transaction it rolls back.
+    const raise = pay.indexOf("await work.raise(");
+    expect(raise).toBeGreaterThan(pay.indexOf("throw rollback;"));
+    expect(pay.indexOf("return answerProblem(c, 409,")).toBeGreaterThan(raise);
     expect(pay).toMatch(/workflowResult = \{ \.\.\..*, type: "Receipt" \};/);
   });
 

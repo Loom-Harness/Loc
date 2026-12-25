@@ -3,19 +3,20 @@
 // One pair of functions per projection, and the only module that reads or writes
 // its rows:
 //
-//   openTotals(db, caller).all() / .get(key)                         // the reads
+//   openTotals(work).all() / .get(key)                               // the reads
 //   foldIntoTotals(db, tenantScope(tenant, "fold Paid into Totals"), …)  // one event's fold
 //
-// A projection whose rows carry a tenant (`foldTenancyFor`) takes a scope in
-// both, so a caller that does not say whose rows it means does not compile; one
-// whose rows carry none takes neither.  Reads compare the scope's `tenant`, the
-// tenant the caller works in; the caller names it once, in `openProjectionStore`.
+// The reads are for the caller of `work`: a projection whose rows carry a tenant
+// (`foldTenancyFor`) shows those of the tenant the caller works in.  A fold takes the
+// scope of the row it writes, so one that does not say whose row it means does not
+// compile.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -32,7 +33,7 @@ import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js
 import type { EnrichedBoundedContextIR, ExprIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { PRINCIPAL_OPERATING_TENANT } from "../../../util/principal.js";
+import { WORK } from "./body-frame.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -40,22 +41,9 @@ const openName = (p: { name: string }): string => `open${N.type(p.name)}`;
 const foldName = (p: { name: string }): string => `foldInto${N.type(p.name)}`;
 const storeRef = (name: string): string => ref(tsNamed(NODE_MODULES.projectionStore, name));
 
-/** `open<P>(db, principalScope(<user>, <its tenant>))`: the rows of `p` that `user`
- *  may read.  With the operating-scope switch gate on, the tenant is the one the
- *  request works in, as every `tenantOwned` table's filter reads it; a header or
- *  path tenant has no claim at all.  Without the gate the claim's tenant is the
- *  only one.  A projection whose rows carry no tenant opens without a scope. */
-export function openProjectionStore(
-  p: ProjectionIR,
-  db: string,
-  user: string,
-  operatingScope: boolean,
-): string {
-  const tenancy = foldTenancyFor(p);
-  if (!tenancy) return `${storeRef(openName(p))}(${db})`;
-  const org = operatingScope ? PRINCIPAL_OPERATING_TENANT : tenancy.claim;
-  return `${storeRef(openName(p))}(${db}, ${TS.principalScope}(${user}, String(${user}.${org})))`;
-}
+/** `open<P>(work)`: the rows of `p` that the caller of `work` may read. */
+export const openProjectionStore = (p: ProjectionIR, work = WORK): string =>
+  `${storeRef(openName(p))}(${work})`;
 
 /** The head of a fold's write, up to its key: `foldInto<P>(db, <whose row>, `. */
 export function foldIntoProjectionStore(
@@ -157,27 +145,30 @@ function renderStore(
       ? row
       : `Omit<${row}, ${held}> & { [K in ${held}]${required}: NonNullable<(${row})[K]> }`;
 
-  const scoped = tenancy ? `, within: ${TT.PrincipalScope}<${TT.User}>` : "";
+  const database = databaseOf(p);
+  const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
+  // Under MikroORM a read runs on a fork of its own: the manager answers a row it has
+  // loaded before from memory.
+  const conn = `${TS.sqlOf}<${real}>(db)${usingMikro ? ".fork({ keepTransactionContext: true })" : ""}`;
   const reads = usingMikro
     ? [
-        `    async all(): Promise<${type}Row[]> {`,
-        `      return (await conn.fork().find(${rowClass}, ${tenancy ? "visible" : "{}"})) as ${type}Row[];`,
+        `    all(): Promise<${type}Row[]> {`,
+        `      return on(async (conn) => (await conn.find(${rowClass}, ${tenancy ? "visible" : "{}"})) as ${type}Row[]);`,
         "    },",
-        `    async get(key: string): Promise<${type}Row | undefined> {`,
-        `      return ((await conn.fork().findOne(${rowClass}, { ${corr}: key${tenancy ? ", ...visible" : ""} })) ?? undefined) as ${type}Row | undefined;`,
+        `    get(key: string): Promise<${type}Row | undefined> {`,
+        `      return on(async (conn) => ((await conn.findOne(${rowClass}, { ${corr}: key${tenancy ? ", ...visible" : ""} })) ?? undefined) as ${type}Row | undefined);`,
         "    },",
       ]
     : [
-        `    async all(): Promise<${type}Row[]> {`,
-        `      return (await conn.select().from(${table})${tenancy ? ".where(visible)" : ""}) as ${type}Row[];`,
+        `    all(): Promise<${type}Row[]> {`,
+        `      return on(async (conn) => (await conn.select().from(${table})${tenancy ? ".where(visible)" : ""}) as ${type}Row[]);`,
         "    },",
-        `    async get(key: string): Promise<${type}Row | undefined> {`,
-        `      const rows = await conn.select().from(${table}).where(${
+        `    get(key: string): Promise<${type}Row | undefined> {`,
+        `      return on(async (conn) => (await conn.select().from(${table}).where(${
           tenancy
             ? `${TS.and}(${TS.eq}(${table}.${corr}, key), visible)`
             : `${TS.eq}(${table}.${corr}, key)`
-        }).limit(1);`,
-        `      return rows[0] as ${type}Row | undefined;`,
+        }).limit(1))[0] as ${type}Row | undefined);`,
         "    },",
       ];
 
@@ -185,10 +176,16 @@ function renderStore(
     `export type ${type}Row = ${narrowed(stored, "")};`,
     `type ${type}State = ${narrowed(inserted, "-?")};`,
     "",
-    `/** The ${p.name} rows${tenancy ? " `within` may read" : ""}. */`,
-    `export function ${openName(p)}(db: ${TT.Db}${scoped}) {`,
-    `  const conn = ${handle};`,
-    ...(tenancy ? [visibleRows(tenancy, foldReadRungs(p.name, ctx), table, usingMikro)] : []),
+    `/** The ${p.name} rows${tenancy ? " the caller of `work` may read" : ""}. */`,
+    `export function ${openName(p)}(work: ${STORE_WORK}) {`,
+    ...(tenancy
+      ? [
+          `  const { caller: within } = work;`,
+          `  ${TS.userOf}(within);`,
+          visibleRows(tenancy, foldReadRungs(p.name, ctx), table, usingMikro),
+        ]
+      : []),
+    `  const on = <R>(call: (conn: ${real}) => Promise<R>): Promise<R> => ${there}.run((db) => call(${conn}));`,
     "  return {",
     ...reads,
     "  };",

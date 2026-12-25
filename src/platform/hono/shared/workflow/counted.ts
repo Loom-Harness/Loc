@@ -4,7 +4,6 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
-import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { type BodyEntry, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { gatesAheadOfCount } from "../../../../ir/plan/rate-limit.js";
@@ -71,7 +70,6 @@ export function countedEntryLines(
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    work: WORK,
     handleOf,
   });
   const target = honoWorkflowStmtTarget(
@@ -79,7 +77,7 @@ export function countedEntryLines(
     plan,
     env.paramExprs,
     byIdLoadScope(h, ctx),
-    "db",
+    acts,
     "this",
     undefined,
     undefined,
@@ -94,15 +92,7 @@ export function countedEntryLines(
     ...renderWorkflowStmtChunks(gates, target, pad).flat(),
     ...target.gatesAhead(h.statements, pad),
   ];
-  const opened = acts.open(repos, pad);
-  // A workflow's start is handed no `work` yet.
-  const named = new RegExp(`\\b${WORK}\\b`).test([...opened, ...rendered].join("\n"));
-  const own = [
-    ...(env.door === "start" && named
-      ? [`${pad}const ${WORK} = ${T.ambientWork}(db, events);`]
-      : []),
-    ...opened,
-  ];
+  const own = acts.open(repos, pad);
   return {
     gates: gates.length,
     counts: true,
@@ -125,5 +115,5 @@ export function takeLine(
 ): string {
   const count = ref(tsNamed(NODE_MODULES.rateLimit, "countCall"));
   const key = renderExprWithParams(limit.key, paramExprs, "this", readScopeOf(ctx));
-  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${count}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${WORK}.run((db) => ${count}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs}));`;
 }

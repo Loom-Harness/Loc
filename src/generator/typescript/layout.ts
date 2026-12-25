@@ -86,6 +86,7 @@ export const NODE_FILES = {
   callerFilters: "platform/caller-filters.ts",
   ambientWork: "platform/ambient-work.ts",
   delivery: "platform/delivery.ts",
+  reactions: "host/reactions.ts",
   idempotencyStore: "platform/idempotency.store.ts",
   rateLimit: "platform/rate-limit.ts",
   rateLimitStore: "platform/rate-limit.store.ts",

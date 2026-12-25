@@ -24,12 +24,10 @@ import type { ObservedOperation } from "../../../ir/plan/handler-observation.js"
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import type { BodyActs } from "./body-acts.js";
+import { WORK } from "./body-frame.js";
 
 /** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
-  /** The persistence handle the rows insert through: `tx`, never `db`, because
-   *  the rows commit with the write. */
-  readonly handle: string;
   /** Repository name → the variable that holds it (`repoHandles`). */
   readonly handleOf: (repoName: string) => string;
   /** What each save persists, and the row it takes. */
@@ -95,7 +93,9 @@ export function handlerAnnouncer(
     ...acts.save(e, at, indent),
     ...announce(at, indent),
     ...(lineage(e)
-      ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
+      ? [
+          `${indent}await ${WORK}.run((db) => ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)}));`,
+        ]
       : []),
   ];
 
@@ -112,7 +112,7 @@ export function handlerAnnouncer(
 
   /** The history of an aggregate, opened in the handler's transaction. */
   const history = (aggregate: string): string =>
-    `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(${scope.handle})`;
+    `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(db)`;
 
   return {
     exitSaves: (owed, indent) =>

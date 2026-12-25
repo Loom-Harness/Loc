@@ -31,7 +31,14 @@ import { workflowEmits } from "../../../../ir/util/walk.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
-import { inTransaction, onHandedWork, raiseCollected, storeScope, WORK } from "../body-frame.js";
+import {
+  currentUserLine,
+  inTransaction,
+  onDatabaseLine,
+  raiseCollected,
+  WORK,
+  withoutUnread,
+} from "../body-frame.js";
 import { answeredArm, answersMasked, REFUSED, refusalType } from "../handler-answer.js";
 import { handlerAnnouncer } from "../handler-history.js";
 import { rowReads } from "../handler-reads.js";
@@ -148,8 +155,7 @@ export function dispatchFunction(
 ): DispatchBlock {
   const body = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
   const text = body.join("\n");
-  const usesUser = /\bcurrentUser\b/.test(text);
-  const works = new RegExp(`\\b(?:${WORK}|db|events|currentUser)\\b`).test(text);
+  const works = new RegExp(`\\b(?:${WORK}|currentUser)\\b`).test(text);
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
     `${works ? WORK : "_work"}: ${STORE_WORK}`,
@@ -157,27 +163,24 @@ export function dispatchFunction(
     ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
-  const lines = (params: readonly string[], on: readonly string[]): string[] => [
-    `export async function ${dispatchName(record)}(${params.join(", ")}) {`,
-    ...on,
-    // Nobody has no user, whatever the type says: a mask's `currentUser ?? null` sees it.
-    ...(usesUser ? [`  const currentUser = ${WORK}.caller.user;`] : []),
-    ...onHandedWork(body, "  "),
-    `}`,
-  ];
+  const lines = (database?: string): string[] => {
+    const [work, ...rest] = params;
+    const given = works && database !== undefined;
+    return [
+      `export async function ${dispatchName(record)}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
+      ...(given ? onDatabaseLine("__given", database, "  ") : []),
+      ...currentUserLine(body, "  "),
+      ...withoutUnread(body),
+      `}`,
+    ];
+  };
   return {
     context,
     record,
     fn: dispatchName(record),
     recordDecl,
-    lines: lines(params, []),
-    onDatabase: (database) =>
-      works
-        ? lines(
-            [params[0]!.replace(WORK, "__given"), ...params.slice(1)],
-            [`  const ${WORK} = __given.on(${JSON.stringify(database)});`],
-          )
-        : lines(params, []),
+    lines: lines(),
+    onDatabase: lines,
   };
 }
 
@@ -225,7 +228,6 @@ export function entryHandlerBody(
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
   const inTx: string[] = [];
   if (hasEmit) inTx.push(`      const workflowEvents: Events.DomainEvent[] = [];`);
-  const stores = storeScope(true);
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
     h,
@@ -246,12 +248,11 @@ export function entryHandlerBody(
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    ...stores,
     handleOf,
     ...(cc ? { versionCheck: { loadIndex: cc.loadIndex, lines: versionLines } } : {}),
   });
   inTx.push(...acts.open(all, "      "));
-  const announcer = handlerAnnouncer(ctx, h.statements, { handle: "tx", handleOf, acts });
+  const announcer = handlerAnnouncer(ctx, h.statements, { handleOf, acts });
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx, "      ");
   inTx.push(...carried.head);
@@ -263,10 +264,10 @@ export function entryHandlerBody(
           entryGatePlan(h, ctx, counted),
           paramExprs,
           byIdLoadScope(h, ctx),
-          "tx",
+          acts,
           "this",
           undefined,
-          bodySends(h.statements, stores, records),
+          bodySends(h.statements, records),
           crossOrg,
           handleOf,
           REFUSED,

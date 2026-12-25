@@ -20,7 +20,6 @@ import {
   pausesBeforeAct,
 } from "../../../generator/typescript/gates-builder.js";
 import { aggregateGatesModule } from "../../../generator/typescript/layout.js";
-import { openOnWork } from "../../../generator/typescript/open-repository.js";
 import {
   type AnnouncementPlan,
   type AnnouncingSave,
@@ -36,8 +35,7 @@ import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import type { RequiresStmtIR } from "../../../ir/util/op-gates.js";
 import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
 import { upperFirst } from "../../../util/naming.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { WORK } from "./body-frame.js";
+import { type BodyStores, bodyStores, WORK } from "./body-frame.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -51,8 +49,6 @@ export interface ActEnv {
   readonly statements: readonly WorkflowStmtIR[];
   readonly saves: readonly SaveEntry[];
   readonly params: readonly { readonly name: string }[];
-  /** The variable that holds the body's `work`. */
-  readonly work: string;
   readonly handleOf: (repoName: string) => string;
   /** The version check of the row that statement `loadIndex` loads: it runs between
    *  the gates of the act on that row and the act. */
@@ -62,14 +58,8 @@ export interface ActEnv {
   };
 }
 
-export interface BodyActs {
+export interface BodyActs extends BodyStores {
   readonly plan: AnnouncementPlan;
-  /** The variable that holds the body's `work`. */
-  readonly work: string;
-  /** The body's `work`, and its repositories opened on it. */
-  open(repos: readonly { aggName: string; repoName: string }[], indent: string): string[];
-  /** The repositories the lines of a `with` block name, opened for its caller. */
-  reopen(lines: readonly string[], indent: string): string[];
   /** Declared ahead of the body.  Ask once the body is rendered. */
   declarations(indent: string): string[];
   /** The gates of later calls that run next to the load `at`, before or after it.
@@ -96,7 +86,7 @@ export interface BodyActs {
 
 /** The acts of a body that is only `gates`, on the `work` it is handed. */
 export const gateActs = (ctx: BoundedContextIR, gates: readonly WorkflowStmtIR[]): BodyActs =>
-  bodyActs({ ctx, statements: gates, saves: [], params: [], work: WORK, handleOf: tsRepoHandle });
+  bodyActs({ ctx, statements: gates, saves: [], params: [], handleOf: tsRepoHandle });
 
 /** Renders the statements an act runs between its gates and itself. */
 type Between = (st: WorkflowStmtIR, indent: string) => string[];
@@ -114,13 +104,8 @@ export function bodyActs(env: ActEnv): BodyActs {
     taken.add(n);
     return n;
   };
-  const { work } = env;
-  const opened: { aggName: string; repoName: string }[] = [];
-  const opens = (repos: typeof opened, indent: string): string[] =>
-    repos.map(
-      (r) =>
-        `${indent}const ${env.handleOf(r.repoName)} = ${openOnWork(`${r.aggName}Repository`, work)};`,
-    );
+  const work = WORK;
+  const stores = bodyStores(env.handleOf);
 
   const aggregate = (name: string) => {
     const agg = ctx.aggregates.find((a) => a.name === name);
@@ -233,19 +218,8 @@ export function bodyActs(env: ActEnv): BodyActs {
 
   return {
     plan,
-    work,
+    ...stores,
     checksVersionInAct: checksIn !== undefined,
-    open: (repos, indent) => {
-      opened.push(...repos);
-      return opens([...repos], indent);
-    },
-    reopen: (lines, indent) => {
-      const text = blankTsLiterals(lines.join("\n"));
-      return opens(
-        opened.filter((r) => new RegExp(`\\b${env.handleOf(r.repoName)}\\b`).test(text)),
-        indent,
-      );
-    },
     runsInAct: (st) => moved.has(st),
     declarations: (indent) => [
       ...[...shared.values()].map((v) => `${indent}let ${v.name}: ${v.type} | undefined;`),

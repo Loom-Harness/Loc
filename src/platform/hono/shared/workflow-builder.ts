@@ -20,7 +20,6 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
-import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -118,6 +117,7 @@ import {
   startTakesRecord,
 } from "./workflow/route.js";
 import { handlerName, settlingUnit, wfDbType, workflowBodyStmts } from "./workflow/shared.js";
+import { reactionWhy } from "./workflow/state.js";
 import { type SentRecord, sendOnDatabaseLines } from "./workflow-send-builder.js";
 
 export { type CountedEntry, countedEntryLines, takeLine } from "./workflow/counted.js";
@@ -131,16 +131,12 @@ export { zodForWorkflowParam } from "./workflow/request.js";
 export {
   bodySends,
   collectReposForWorkflow,
-  dispatchWorkflowEvents,
   mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
   type RepoHandle,
   readScopeOf,
   renderExprWithParams,
   repoHandles,
-  sendsNeedUser,
-  startUsesUser,
-  transactionOpts,
 } from "./workflow/shared.js";
 export { carriedLetLines, honoWorkflowStmtTarget } from "./workflow/statements.js";
 
@@ -158,18 +154,10 @@ export type { SentRecord } from "./workflow-send-builder.js";
 //       * runs preconditions → DomainError
 //       * loads / creates aggregates, invokes ops in declaration order
 //       * collects workflow events into a local list
-//       * for non-transactional: instantiates repos on `db`, awaits
-//         each save in declaration order, then dispatches events
-//       * for transactional: wraps body+saves in
-//         `db.transaction(async (tx) => {...})`; the repositories get a
-//         `deferredDispatcher` so aggregate events buffer instead of
-//         dispatching per save, and both they and the workflow's own
-//         events dispatch after the callback returns successfully (so
-//         rollbacks discard them)
+//       * raises them on the `work` it runs on, inside its transaction when it
+//         has one: they go out once that has committed, and never after a rollback
 //
-// Repositories are constructed inline (`openRepository`)
-// rather than passed in — keeps the route function self-contained
-// and matches how aggregate-routes wire their own repos.
+// Repositories are opened inline on that `work` (`body-frame.ts`).
 // ---------------------------------------------------------------------------
 
 export function buildWorkflowsFile(
@@ -234,9 +222,6 @@ export function buildWorkflowsFile(
   /** A delivery may leave a write that survives its rollback
    *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
   settles = false,
-  /** The member of the principal naming the tenant it works in; absent without
-   *  a tenancy. */
-  tenantMember?: string,
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -385,11 +370,6 @@ export function buildWorkflowsFile(
   // OpenAPI dedupes the component definition.
   body.push("");
 
-  // A context whose only workflows are event-sourced sagas (invoked via the
-  // dispatcher, never an HTTP route) emits an empty `workflowsRoutes` router
-  // when none expose instance reads.  Underscore the then-unused `db` /
-  // `events` params so the generated-code lint stays clean; a context with any
-  // route keeps them (and stays byte-identical).
   // Workflow `function` helpers — a workflow body is not a class, so each
   // helper is a module-scoped function namespaced by its workflow (workflows
   // share this file).  Pure over its params (the IR validator forbids `this`),
@@ -406,7 +386,7 @@ export function buildWorkflowsFile(
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
-    body.push(...emitInstanceReaders(wf, tenantMember), "");
+    body.push(...emitInstanceReaders(wf), "");
   }
 
   // A derived workflow route is mounted only where the deployable serves it
@@ -417,12 +397,6 @@ export function buildWorkflowsFile(
     servesDerivedRoute(ctx, "post", `${API_BASE_PATH}${workflowRunPath(wf)}`);
   const instanceRoutes = (wf: WorkflowIR) => servedInstanceReads(wf, ctx);
   const contextOf = (workflow: string): string => resolveContext?.(workflow) ?? ctx.name;
-  const hasHttpRoutes =
-    starting.some((s) => commandRouted(s.wf)) ||
-    ctx.workflows.some((w) => {
-      const inst = instanceRoutes(w);
-      return inst.list || inst.byId;
-    });
   // Each start a send or a route reaches: the create's body as its record's
   // `dispatch<Record>`, run on the caller's handle.
   for (const start of starts) {
@@ -444,21 +418,16 @@ export function buildWorkflowsFile(
           fn: sent.fn,
           recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`,
           ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
-          usesUser: sent.usesUser,
           answer: startAnswer(start),
         },
         database: databaseOf(start.body),
         sys,
         announced: noticed.has(start.body.name),
-        tenantMember,
       }),
       "",
     );
   }
-  body.push(`export function workflowsRoutes(`);
-  body.push(`  ${hasHttpRoutes ? "db" : "_db"}: ${wfDbType(usingMikro)},`);
-  body.push(`  ${hasHttpRoutes ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
-  body.push(`): ${T.OpenAPIHono} {`);
+  body.push(`export function workflowsRoutes(): ${T.OpenAPIHono} {`);
   // `newApp()` from `./problem-details` pre-wires the validation hook
   // that maps Zod parse failures to 422 ProblemDetails with `errors[]`.
   body.push(`  const app = newApp();`);
@@ -466,7 +435,6 @@ export function buildWorkflowsFile(
 
   for (const { wf, beside } of starting) {
     if (!commandRouted(wf)) continue;
-    const database = databaseOf(wf);
     const route = emitWorkflowRoute({
       wf,
       ctx,
@@ -477,20 +445,12 @@ export function buildWorkflowsFile(
       records: sentRecords,
       home: contextOf(wf.name),
       durable,
-      database,
+      database: databaseOf(wf),
       sys,
       announced: noticed.has(wf.name),
-      tenantMember,
       beside,
     }).map((l) => `  ${l}`);
-    // On a deployable with several databases the route runs on its workflow's
-    // own: its handle parameter shadows the router's, taken through
-    // `onDatabase`.
-    body.push(
-      ...(database === undefined
-        ? route
-        : [`  ((db) => {`, ...route.map((l) => `  ${l}`), `  })(${ownHandle(database, "db")});`]),
-    );
+    body.push(...route);
     body.push("");
   }
 
@@ -685,7 +645,6 @@ export function buildWorkflowsFile(
         databaseOf,
         noticed,
         settles,
-        tenantMember,
       ),
     );
   } else if (durable.size > 0) {
@@ -706,7 +665,7 @@ export function buildWorkflowsFile(
     // The file's imports are derived from the body text below, so they pick
     // these up without a second hard-coded import list.
     body.push("");
-    body.push(...emitDispatcherFactory(new Map(), usingMikro));
+    body.push(...emitDispatcherFactory(new Map(), new Map(), usingMikro));
     body.push("");
     body.push(
       ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
@@ -797,11 +756,7 @@ export function buildWorkflowsFile(
     imports.push(`import { ${errorClasses.join(", ")} } from "${NODE_MODULES.errors}";`);
   }
   if (usesDispatcher)
-    imports.push(
-      /(?<!\.)\bdeferredDispatcher\(/.test(bodyStr)
-        ? `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`
-        : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    );
+    imports.push(`import type { DomainEventDispatcher } from "${barrel("events")}";`);
   if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
   imports.push(tsImportSlot(NODE_MODULES.realtime));
   // An event-sourced workflow's folded state may carry a money field, whose
@@ -946,12 +901,13 @@ function emitSubscriptionHandlers(
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
   settles = false,
-  tenantMember?: string,
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
   // Group handler names by event type for the dispatcher switch.
   const byEvent = new Map<string, string[]>();
+  // Why each handler runs, by handler name (`reactionWhy`).
+  const whys = new Map<string, string>();
   // The delivery row each handler is the listener of, by handler name.
   const destinations = new Map<string, string>();
   // The command each handler runs in, by handler name (`command-entry.ts`).
@@ -997,7 +953,6 @@ function emitSubscriptionHandlers(
             started,
             continues,
             opFragments,
-            usingMikro,
             reactionBoundary(wf, receivesDurable).claimsInbox ? handlerKey : undefined,
             handlerKey,
             records,
@@ -1005,7 +960,6 @@ function emitSubscriptionHandlers(
             databaseOf(wf),
             sys,
             noticed.has(wf.name),
-            tenantMember,
           )
         : emitHandlerFn(
             fn,
@@ -1027,7 +981,6 @@ function emitSubscriptionHandlers(
             databaseOf(wf),
             sys,
             noticed.has(wf.name),
-            tenantMember,
           )),
     );
     out.push("");
@@ -1035,6 +988,7 @@ function emitSubscriptionHandlers(
     const list = byEvent.get(sub.event) ?? [];
     list.push(fn);
     byEvent.set(sub.event, list);
+    whys.set(fn, reactionWhy(wf, sub.trigger, sub.event));
     const command = commandOf(sub);
     if (command !== undefined) commands.set(fn, command);
     const row = (delivery.get(sub.event) ?? []).find((r) => r.subscription === sub);
@@ -1043,6 +997,7 @@ function emitSubscriptionHandlers(
   out.push(
     ...emitDispatcherFactory(
       byEvent,
+      whys,
       usingMikro,
       delivery.size > 0 ? destinations : undefined,
       // Every reactor the dispatcher runs inline runs as the system principal.
@@ -1118,7 +1073,7 @@ function buildProducerOutboxFile(
     `import { baseLogger } from "${obsModule("log")}";`,
     "",
   ];
-  out.push(...emitDispatcherFactory(new Map(), usingMikro));
+  out.push(...emitDispatcherFactory(new Map(), new Map(), usingMikro));
   out.push("");
   out.push(...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]));
   const revived = [
@@ -1137,6 +1092,7 @@ function buildProducerOutboxFile(
 
 function emitDispatcherFactory(
   byEvent: Map<string, string[]>,
+  whys: ReadonlyMap<string, string>,
   usingMikro = false,
   /** With an outbox: each handler's delivery-row destination.  A relayed
    *  event names its row's destination and runs only that handler; an inline
@@ -1220,10 +1176,12 @@ function emitDispatcherFactory(
       );
     for (const fn of fns) {
       const command = commands.get(fn);
+      const reacting = ref(tsNamed(NODE_MODULES.reactions, "reacting"));
+      const reaction = `${reacting}(db, raised, ${JSON.stringify(whys.get(fn))}, (work) => ${fn}(work, event))`;
       const call =
         command === undefined
-          ? `${fn}(db, raised, event)`
-          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
+          ? reaction
+          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${reaction})`;
       const frame = orgless.has(event)
         ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
         : systemFrame(event)

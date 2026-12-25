@@ -54,7 +54,7 @@ import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-co
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { instanceAnswer, instanceRecord, servedInstanceReads } from "./instance-answer.js";
-import { projectionWireName } from "./projection-builder.js";
+import { projectionRowWire } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -94,7 +94,7 @@ function answerEnv(
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
-          : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr})`;
+          : projectionRowWire(p ?? { name, stateFields: [] }, expr);
       }
       const wf = kind === "workflow" && ctx.workflows.find((w) => w.name === name);
       if (wf) return instanceAnswer(expr, wf, ctx, home);

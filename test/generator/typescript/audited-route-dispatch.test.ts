@@ -13,8 +13,7 @@
 // process simply stopped after `event_dispatched`. Only a runtime caller could
 // find it, and this fixture had none until it was drained.
 //
-// A `work` holds what is raised in its transaction until the commit; the workflow
-// routes, which have none yet, hand their repositories a deferring dispatcher.
+// A `work` holds what is raised in its transaction until the commit.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -56,17 +55,5 @@ describe("audited routes defer dispatch past their own transaction", () => {
       /await work\.transaction\(async \(work\) => \{\n\s+const parcelRepository = new ParcelRepository\(work\);/,
     );
     expect(src).not.toMatch(/\bevents\b|ambientWork/);
-  });
-
-  it("emits a deferredDispatcher whose flush runs only after commit", async () => {
-    const files = await generateSystemFiles(SOURCE);
-    const events = [...files.entries()].find(([p]) => p.endsWith("host/events.ts"));
-    expect(events, "no host/events.ts emitted").toBeDefined();
-    const src = events![1];
-    expect(src).toContain("export function deferredDispatcher(");
-    // Durable capture must still go INSIDE the transaction — the outbox row is
-    // supposed to commit atomically with the write — so it delegates through
-    // rather than being buffered.
-    expect(src).toContain("recordDurable: inner.recordDurable?.bind(inner),");
   });
 });

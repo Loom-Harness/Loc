@@ -19,7 +19,7 @@ import {
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { lines } from "../../../util/code-builder.js";
 import { renderAnonymousCallers } from "./auth-callers.js";
-import { renderDelivery } from "./delivery.js";
+import { renderDelivery, renderReactions } from "./delivery.js";
 
 /** The files a project needs once a repository of it uses a `work`.  With a sign-in
  *  the caller module is the auth emitter's (`emitAuthFiles`, `callers`). */
@@ -30,6 +30,7 @@ export function emitWorkFiles(
   for (const file of [NODE_FILES.store, NODE_FILES.work] as const)
     if (!out.has(file)) out.set(file, kitFile("node", file));
   out.set(NODE_FILES.delivery, renderDelivery(plan));
+  if (plan.reacts) out.set(NODE_FILES.reactions, renderReactions(plan));
   out.set(NODE_FILES.ambientWork, renderAmbientWork(plan));
   if (!plan.signIn) out.set(authFile("callers"), renderAnonymousCallers());
 }
@@ -41,6 +42,8 @@ export interface WorkPlan {
   readonly crossTenant: boolean;
   /** A body runs as another principal, or the system declares one. */
   readonly principals: boolean;
+  /** An event starts a body. */
+  readonly reacts: boolean;
   /** It keeps state in several databases. */
   readonly several: boolean;
 }

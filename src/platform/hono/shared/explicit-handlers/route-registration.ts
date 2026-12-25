@@ -40,7 +40,6 @@ import { commandMiddlewareLines } from "../command-entry.js";
 import { requestKeyBase } from "../effect-key-builder.js";
 import { bodyZod } from "../record-body.js";
 import { serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
-import { sendsNeedUser } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { IDENT, type Materialised, pathParamZod, wireKey } from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
@@ -303,10 +302,9 @@ export function requestLocals(at: {
   readonly hostPrincipal: boolean;
   /** The route reaches a workflow start, which binds its own caller. */
   readonly starts: boolean;
-  readonly records: ReadonlyMap<string, SentRecord>;
   readonly emitTrace: boolean;
 }): RequestLocals {
-  const { h, ctx, request, hatchHost, hostPrincipal, starts, records, emitTrace } = at;
+  const { h, ctx, request, hatchHost, hostPrincipal, starts, emitTrace } = at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { materialised, bodylessCommand } = request;
@@ -423,8 +421,7 @@ export function requestLocals(at: {
     !starts &&
     hostPrincipal &&
     (handlerNeedsCurrentUser(h, ctx) ||
-      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
-      sendsNeedUser(h.statements, records)) &&
+      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
     !principalAtDoor
   )
     out.push(CURRENT_USER_BIND);

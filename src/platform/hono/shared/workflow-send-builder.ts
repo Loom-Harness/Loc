@@ -2,6 +2,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
+import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../ir/plan/effect-key.js";
@@ -15,36 +16,30 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
+import { WORK } from "./body-frame.js";
 import { sentLocal } from "./handler-reads.js";
 import { needsRevival, reviveTs } from "./json-revive.js";
 
 // ---------------------------------------------------------------------------
 // Workflow `send` → Hono.
 //
-// A send dispatches the record to its handler (`dispatch<Record>`) on the
-// handle and dispatcher of the body it sits in: a `transactional` body's
-// transaction and deferred dispatcher, a reaction's, or the connection of a
-// body that holds none (which sends only queries).  The send commits nothing
-// itself; the handler's own transaction joins the body's.  `sendPrincipal`
-// says whose `currentUser` the dispatch is given.
+// A send dispatches the record to its handler (`dispatch<Record>`) on the `work` of
+// the body it sits in: a `transactional` body's transaction, a reaction's, or none for
+// a body that sends only queries.  The send commits nothing itself; the handler's own
+// transaction joins the body's, and the handler runs for the body's caller.
 // ---------------------------------------------------------------------------
 
-/** The record a send dispatches to: its declared fields and whether its
- *  `dispatch<Record>` takes the caller's user. */
+/** The record a send dispatches to. */
 export interface SentRecord {
   /** The dispatch module (`~/http/<context>-dispatch`) and its function. */
   readonly module: string;
   readonly fn: string;
-  /** Its dispatch takes a `work`, which says who sends; a workflow's start still takes
-   *  the handle, a dispatcher and the user. */
-  readonly takesWork?: boolean;
-  readonly usesUser: boolean;
   readonly fields: readonly FieldIR[];
   /** The database the record's context keeps its state in, on a deployable
    *  with several; absent with one. */
   readonly database?: string;
   /** A query: it commits nothing, so one to another database needs no effect
-   *  key (its dispatch takes its own database's handle, `onDatabase`). */
+   *  key (its dispatch goes on its own database). */
   readonly query?: boolean;
   /** \`<Context>.<Record>\`, when a test makes sends fail (\`fail send\`): the send
    *  asks the fault switch first. */
@@ -116,17 +111,7 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
   }
 }
 
-/** A handle and the dispatcher that buffers or delivers its events. */
-export interface SendScope {
-  readonly handle: string;
-  readonly events: string;
-  /** The variable of the body's `work`, when it is handed one. */
-  readonly work?: string;
-}
-
 export interface SendRendering {
-  /** The handle and dispatcher the body itself runs on. */
-  readonly body: SendScope;
   /** `<context>.<record>` → the record's dispatch entry. */
   readonly records: ReadonlyMap<string, SentRecord>;
   /** The database the body runs on, on a deployable with several: a send to a
@@ -173,11 +158,8 @@ export function sendOnDatabaseLines(): string[] {
   return [
     `/** Run one send on database \`database\` under its effect key \`key\`, or answer the`,
     ` *  result a run under the same key stored. */`,
-    `async function sendOnDatabase<T>(database: ${TT.DatabaseName}, key: string, events: DomainEventDispatcher, send: (tx: NodePgDatabase<typeof schema>, events: DomainEventDispatcher) => Promise<T>): Promise<T> {`,
-    `  const deferred = deferredDispatcher(events);`,
-    `  const done = await ${T.sendOnce}(${T.databaseHandle}(database), key, (tx) => send(tx as unknown as NodePgDatabase<typeof schema>, deferred));`,
-    `  if (done.ran) await deferred.flush();`,
-    `  return done.result;`,
+    `function sendOnDatabase<T>(${WORK}: ${STORE_WORK}, database: ${TT.DatabaseName}, key: string, send: (${WORK}: ${STORE_WORK}) => Promise<T>): Promise<T> {`,
+    `  return ${T.sendOnce}(${WORK}.on(database), key, send);`,
     `}`,
   ];
 }
@@ -232,7 +214,6 @@ export function honoSendLeaf(
         );
       }
       const dispatch = ref(tsNamed(sent.module, sent.fn));
-      const user = sent.usesUser ? ", currentUser" : "";
       const gate = sent.fault ? [`${indent}${T.checkSend}(${JSON.stringify(sent.fault)});`] : [];
       if (crossesDatabase(sent, cx.database)) {
         // A send to another database commits there by itself, under its
@@ -243,16 +224,12 @@ export function honoSendLeaf(
         const sep = JSON.stringify(
           `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
         );
-        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(${sent.takesWork ? `${T.ambientWork}(__tx, __events)` : "__tx, __events"}, ${recordLiteral(st, sent)}${user}))`;
+        const run = `await sendOnDatabase(${WORK}, ${JSON.stringify(sent.database)}, ${key}, (${WORK}) => ${dispatch}(${WORK}, ${recordLiteral(st, sent)}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         return [...gate, keyLine, ...bound(st.result, sent, run, indent)];
       }
-      const { handle, events, work } = cx.body;
-      const on = sent.takesWork
-        ? (work ?? `${T.ambientWork}(${handle}, ${events})`)
-        : `${handle}${work === undefined ? "" : " as never"}, ${events}`;
-      const call = `await ${dispatch}(${on}, ${recordLiteral(st, sent)}${user})`;
+      const call = `await ${dispatch}(${WORK}, ${recordLiteral(st, sent)})`;
       if (!st.result) return [...gate, `${indent}${call};`];
       return [...gate, ...bound(st.result, sent, call, indent)];
     },

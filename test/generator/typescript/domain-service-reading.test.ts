@@ -81,9 +81,7 @@ describe("typescript generator — domainService reading tier", () => {
     expect(wf).toBeDefined();
     // The workflow constructs the read-repo repo even though its own body never
     // reads it directly, and supplies it ahead of the user args, await-wrapped.
-    expect(wf).toContain(
-      "const accounts = new AccountRepository(ambientWork(tx, deferredEvents));",
-    );
+    expect(wf).toContain("const accounts = new AccountRepository(work);");
     expect(wf).toContain("(await Registration.isEmailAvailable(accounts, holder))");
     // The service namespace is imported into the workflow file.
     expect(wf).toContain('import { Registration } from "./services";');

@@ -189,7 +189,7 @@ function emitPagedRunHandler(
         bodyGatePlan(gates, ctx, "request"),
         paramExprs,
         byIdLoadScope({ statements: gates, savesAtExit: [] }, ctx),
-        "db",
+        gateActs(ctx, gates),
         "this",
         undefined,
         undefined,
@@ -328,7 +328,6 @@ export function emitRouteHandler(
     hatchHost,
     hostPrincipal,
     starts: start !== undefined,
-    records,
     emitTrace,
   });
   const { paramExprs, principalAtDoor } = locals;

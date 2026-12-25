@@ -372,7 +372,7 @@ import {
   renderSendResultPurge,
   renderSendResultStore,
 } from "./send-result-store-builder.js";
-import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
+import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -1445,8 +1445,6 @@ export function generateTypeScriptForContexts(
     merged,
     foreignIdNames,
     foreignEvents: foreignConsumedEvents,
-    keepEventFrame: eventsKeepOriginFrame(merged),
-    ormTransactionContext: system.deployable.persistence === "mikroorm",
     layout,
   })) {
     out.set(path, content);
@@ -1580,10 +1578,16 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
-  /** Repositories and handler bodies run on a `work`. */
+  /** Repositories, the bodies of handlers and workflows, and the reads of a projection
+   *  run on a `work`. */
   const usesWork = contexts.some(
     (c) =>
-      c.aggregates.length + (c.commandHandlers ?? []).length + (c.queryHandlers ?? []).length > 0,
+      c.aggregates.length +
+        (c.commandHandlers ?? []).length +
+        (c.queryHandlers ?? []).length +
+        c.workflows.length +
+        c.projections.length >
+      0,
   );
   /** A request or a delivery may leave a write that survives its rollback. */
   const settles = contexts.some(recordsOverrides);
@@ -1733,19 +1737,12 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  const recordEntry = (
-    ctx: EnrichedBoundedContextIR,
-    record: string,
-    fn: string,
-    usesUser: boolean,
-  ): void => {
+  const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
-      usesUser,
-      takesWork: true,
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
@@ -1753,13 +1750,9 @@ export function generateTypeScriptForContexts(
       ...resultRevival(returnType, contexts),
     });
   };
-  // A handler sends queries, so a dispatch entry's body names other entries,
-  // and takes the caller's user when one it sends does.  Query sends form no
-  // cycle (`loom.query-send-cycle`), so the rounds settle.
   for (const ctx of contexts)
     for (const b of busEntries(ctx))
-      if (b.handler.form !== "workflow-create")
-        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
+      if (b.handler.form !== "workflow-create") recordEntry(ctx, b.record, `dispatch${b.record}`);
   const dispatchFiles = contexts.map((ctx) => ({
     ctx,
     dispatch: buildContextDispatchFile(
@@ -1787,7 +1780,6 @@ export function generateTypeScriptForContexts(
     sentRecords.set(`${start.context}.${start.record}`, {
       module: NODE_MODULES.workflows,
       fn: `dispatch${start.record}`,
-      usesUser: false,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
@@ -1800,19 +1792,6 @@ export function generateTypeScriptForContexts(
           ? { resultTs: renderTsType(answer.type) }
           : {}),
     });
-  }
-  // A start takes the caller's user when its body, or a start it sends, reads
-  // one: settled once no start changes.
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const start of workflowStarts) {
-      const key = `${start.context}.${start.record}`;
-      const entry = sentRecords.get(key)!;
-      const ctx = contexts.find((c) => c.name === start.context)!;
-      if (entry.usesUser || !startUsesUser(start, ctx, sentRecords)) continue;
-      sentRecords.set(key, { ...entry, usesUser: true });
-      changed = true;
-    }
   }
   // `fail send`: each send asks the fault switch under its record's name.
   if (usesSendFaults(system.sys)) {
@@ -1844,7 +1823,6 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
       settles,
-      system.sys && tenantMemberOf(system.sys, system.deployable),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The instances a workflow's own routes answer, where no record says the same.
@@ -1903,12 +1881,6 @@ export function generateTypeScriptForContexts(
       system.sys,
       delivery,
       chPlan.runsBrokerConsumer,
-      !!system.sys &&
-        tenantContextPlan(
-          system.sys,
-          system.deployable.contextNames,
-          tenantSourceOf(system.sys, system.deployable),
-        ).gate,
       noticed,
     );
     if (folds) {
@@ -2676,6 +2648,7 @@ export function generateTypeScriptForContexts(
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
+      reacts: merged.eventSubscriptions.length > 0,
       principals:
         authRequired && (usesWithUser(system.sys) || servicePrincipals(system.sys).length > 0),
     });

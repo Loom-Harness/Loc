@@ -10,8 +10,9 @@ import {
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
-import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
@@ -56,6 +57,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { noticeType } from "../../../util/read-model-notice.js";
+import { WORK } from "./body-frame.js";
 import {
   foldIntoProjectionStore,
   openProjectionStore,
@@ -113,7 +115,6 @@ export function buildProjectionsFile(
   consumed = false,
   /** The deployable emits the operating-scope switch gate
    *  (`tenantContextPlan(...).gate`). */
-  operatingScope = false,
   /** Projections whose completion notice a ui listens to (`readModelNotices`):
    *  their folds answer the row they wrote and the tee announces it. */
   noticed: ReadonlySet<string> = new Set(),
@@ -159,7 +160,7 @@ export function buildProjectionsFile(
     }
   }
   body.push(...emitProjectionTee(folded, foldHandlers, delivery, consumed, noticed), "");
-  body.push(...emitProjectionRoutes(folded, ctx, operatingScope));
+  body.push(...emitProjectionRoutes(folded, ctx));
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
   return {
@@ -562,9 +563,7 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
   if (!gate) return [];
   const out: string[] = [];
   if (exprUsesCurrentUser(gate)) {
-    out.push(
-      `${pad}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
-    );
+    out.push(`${pad}const currentUser = ${WORK}.caller.user;`);
   }
   out.push(
     `${pad}if (!(${renderTsExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
@@ -576,28 +575,23 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
 
 /** What a handler body reads a folded projection through (`P.all()` /
  *  `P.get(k)`), and the row's wire object. */
-function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean): string[] {
-  const db = TT.Db;
+function emitProjectionReaders(p: ProjectionIR): string[] {
   const rowType = storedProjectionRow(p);
-  // The principal is read once: whoever the frame runs as.
-  const scoped = foldTenancyFor(p) !== undefined;
-  const principal = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
-  const store = openProjectionStore(p, "db", "user", operatingScope);
+  const store = openProjectionStore(p, "work");
+  const masked = projectionRowMasks(p).length > 0;
   return [
-    `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
-    ...principal,
+    `export function ${projectionRowsReaderName(p)}(work: ${STORE_WORK}): Promise<${rowType}[]> {`,
     `  return ${store}.all();`,
     "}",
     "",
-    `export async function ${projectionRowReaderName(p)}(db: ${db}, key: string): Promise<${rowType} | undefined> {`,
-    ...principal,
+    `export function ${projectionRowReaderName(p)}(work: ${STORE_WORK}, key: string): Promise<${rowType} | undefined> {`,
     `  return ${store}.get(key);`,
     "}",
     "",
     // The one place a row leaves by: the read routes and every handler answer
     // through it, as the caller.
-    `export function ${projectionWireName(p)}(row: ${rowType}) {`,
-    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${projectionRowMasks(p).length > 0 ? `, ${TS.requireCurrentUser}()` : ""});`,
+    `export function ${projectionWireName(p)}(row: ${rowType}${masked ? `, work: ${STORE_WORK}` : ""}) {`,
+    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${masked ? `, ${TS.userOf}(work.caller)` : ""});`,
     "}",
     "",
   ];
@@ -642,6 +636,13 @@ export function projectionRowReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Row`;
 }
 
+/** A row of `p` as its wire object, for the caller of the body's `work`. */
+export const projectionRowWire = (
+  p: Pick<ProjectionIR, "name" | "stateFields">,
+  row: string,
+): string =>
+  `${ref(tsNamed(NODE_MODULES.projections, projectionWireName(p)))}(${row}${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""})`;
+
 /** `<p>Wire` — a row as the projection's wire object. */
 export function projectionWireName(p: { name: string }): string {
   return `${N.stem(p.name)}Wire`;
@@ -652,7 +653,6 @@ export function projectionWireName(p: { name: string }): string {
 function emitProjectionRoutes(
   projections: ProjectionIR[],
   ctx: EnrichedBoundedContextIR,
-  operatingScope: boolean,
 ): string[] {
   const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
   // RS-27: a projection row read by its correlation KEY is a by-id read, so its
@@ -662,8 +662,8 @@ function emitProjectionRoutes(
   const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope)),
-    `export function projectionsRoutes(db: ${TT.Db}): ${TS.OpenAPIHono} {`,
+    ...projections.flatMap((p) => emitProjectionReaders(p)),
+    `export function projectionsRoutes(): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
   ];
@@ -702,10 +702,11 @@ function emitProjectionRoutes(
     }
     out.push(`    }),`);
     out.push(`    async (__c) => {`);
+    out.push(`      const ${WORK} = ${TS.requestWork}(__c);`);
     out.push(...gateLines(p, "      "));
-    out.push(`      const rows = await ${projectionRowsReaderName(p)}(db);`);
+    out.push(`      const rows = await ${projectionRowsReaderName(p)}(${WORK});`);
     out.push(
-      `      return ${answer}(__c, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionWireName(p)})), 200);`,
+      `      return ${answer}(__c, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionRowMasks(p).length > 0 ? `(row) => ${projectionWireName(p)}(row, ${WORK})` : projectionWireName(p)})), 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -727,15 +728,18 @@ function emitProjectionRoutes(
     out.push(`      },`);
     out.push(`    }),`);
     out.push(`    async (__c) => {`);
+    out.push(`      const ${WORK} = ${TS.requestWork}(__c);`);
     out.push(`      const { key } = __c.req.valid("param");`);
     // The gate precedes the read: a caller who fails it must not learn whether
     // the key exists.
     out.push(...gateLines(p, "      "));
-    out.push(`      const row = await ${projectionRowReaderName(p)}(db, key);`);
+    out.push(`      const row = await ${projectionRowReaderName(p)}(${WORK}, key);`);
     // RS-27 extends here — a projection row read by its correlation KEY is a
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
-    out.push(`      return ${answer}(__c, ${projectionWireName(p)}(row), 200);`);
+    out.push(
+      `      return ${answer}(__c, ${projectionWireName(p)}(row${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""}), 200);`,
+    );
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);

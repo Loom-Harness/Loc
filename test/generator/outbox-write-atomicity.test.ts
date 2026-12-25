@@ -148,14 +148,11 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     const files = await emit("node");
     const wf = fileEndingWith(files, "host/workflows.ts");
     const route = from(wf, '"/replay"');
-    const txOpen = route.indexOf("await db.transaction(async (tx) => {");
-    const record = route.indexOf("await events.recordDurable?.(workflowEvents, tx)");
-    const txClose = route.indexOf("});", record);
-    const dispatch = route.indexOf("for (const ev of workflowEvents) await events.dispatch(ev);");
+    const txOpen = route.indexOf("await work.transaction(async (work) => {");
+    const raise = route.indexOf("await work.raise(raisedBy(work.caller, workflowEvents));");
     expect(txOpen, "the workflow runs in a transaction").toBeGreaterThan(-1);
-    expect(record, "durable capture is INSIDE the transaction callback").toBeGreaterThan(txOpen);
-    expect(record).toBeLessThan(txClose);
-    expect(dispatch, "the rest dispatch after the commit").toBeGreaterThan(txClose);
+    expect(raise, "the events are raised inside its callback").toBeGreaterThan(txOpen);
+    expect(raise).toBeLessThan(route.indexOf("\n      });", txOpen));
   });
 
   it("a reactor records its durable emits inside its consumer-claim transaction", async () => {
@@ -174,12 +171,9 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
     const files = await generateSystemFiles(src);
     const wf = fileEndingWith(files, "host/workflows.ts");
     const apply = from(wf, "async function trackStartOrderPlacedApply(");
-    const record = apply.indexOf("await events.recordDurable?.(workflowEvents, db)");
-    const dispatch = apply.indexOf("for (const ev of workflowEvents) await events.dispatch(ev);");
-    expect(record, "the reactor captures durable emits on its transaction handle").toBeGreaterThan(
-      -1,
+    expect(apply.slice(0, apply.indexOf("\n}\n"))).toContain(
+      "await work.raise(raisedBy(work.caller, workflowEvents));",
     );
-    expect(dispatch, "the rest dispatch after the capture").toBeGreaterThan(record);
   });
 
   it("the channel publish tee forwards the capture instead of swallowing it", async () => {

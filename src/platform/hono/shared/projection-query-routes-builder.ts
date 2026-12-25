@@ -542,7 +542,6 @@ function emitQueryProjectionRoute(
   // is a flattened `amount_amount`, not the outermost member.  One resolver per
   // route, shared by the drizzle and mikro arms so they cannot disagree.
   const colOf: ColumnOf = (arg) => aggregateArgColumn(arg, projectionSourceAggregate(p, ctx), ctx);
-  const usesUser = queryProjectionUsesCurrentUser(p);
   const out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);

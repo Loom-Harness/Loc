@@ -10,18 +10,17 @@ import {
   SCHEMA_NAMES,
 } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
-import { T as TS, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
-import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import { exprUsesCurrentUser, type WorkflowIR } from "../../../../ir/types/loom-ir.js";
 import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import { snake } from "../../../../util/naming.js";
 import { answerLines } from "../handler-answer.js";
 import { zodForResponse } from "../routes-builder.js";
 import { openWorkflowInstances, workflowStateType } from "../workflow-store-builder.js";
-import { tenantOfUser } from "./state.js";
 
 /** The instance-response Zod DTO + its list carrier for an observable
  *  workflow (workflow-instance-visibility.md).  Walks `instanceWireShape` the
@@ -47,25 +46,16 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 
 /** `read<Wf>Instances` / `read<Wf>Instance` — the module-scope readers both
  *  instance routes and a body's instance read call: what the store
- *  (`host/workflows.store.ts`) lets the frame's principal read. */
-export function emitInstanceReaders(wf: WorkflowIR, tenantMember: string | undefined): string[] {
-  const scoped = workflowInstanceRowScope(wf) !== undefined;
-  // No principal, no read.
-  const user = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
-  const store = openWorkflowInstances(
-    wf,
-    "db",
-    scoped ? `${TS.principalScope}(user, ${tenantOfUser(wf, "user", tenantMember)})` : "",
-  );
+ *  (`host/workflows.store.ts`) lets the caller read. */
+export function emitInstanceReaders(wf: WorkflowIR): string[] {
+  const store = openWorkflowInstances(wf, "work");
   const type = workflowStateType(wf);
   return [
-    `export async function ${instancesReaderName(wf)}(db: ${TT.Db}): Promise<${type}[]> {`,
-    ...user,
+    `export function ${instancesReaderName(wf)}(work: ${STORE_WORK}): Promise<${type}[]> {`,
     `  return ${store}.all();`,
     `}`,
     ``,
-    `export async function ${instanceReaderName(wf)}(db: ${TT.Db}, id: string): Promise<${type} | undefined> {`,
-    ...user,
+    `export function ${instanceReaderName(wf)}(work: ${STORE_WORK}, id: string): Promise<${type} | undefined> {`,
     `  return ${store}.get(id);`,
     `}`,
   ];
@@ -142,7 +132,7 @@ export function emitInstanceRoutes(
   out.push(`  }),`);
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
-  out.push(`    const rows = await ${instancesReaderName(wf)}(db);`);
+  out.push(`    const rows = await ${instancesReaderName(wf)}(${TS.requestWork}(__c));`);
   out.push(...answerLines(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`, 200));
   out.push(`  },`);
   out.push(`);`);
@@ -170,7 +160,7 @@ export function emitInstanceRoutes(
   // Gate BEFORE the lookup: a denied caller must not be able to tell an
   // existing correlation id from an absent one.
   out.push(...gateLines("    "));
-  out.push(`    const row = await ${instanceReaderName(wf)}(db, id);`);
+  out.push(`    const row = await ${instanceReaderName(wf)}(${TS.requestWork}(__c), id);`);
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);

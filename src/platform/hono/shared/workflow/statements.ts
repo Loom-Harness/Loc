@@ -51,8 +51,8 @@ import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../../ir/util/walk.js
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
 import type { WriteScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
-import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import type { BodyActs } from "../body-acts.js";
+import { type BodyStores, currentUserLine, WORK } from "../body-frame.js";
 import { messageKeyBase } from "../effect-key-builder.js";
 import { instanceInBody } from "../instance-answer.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "../projection-builder.js";
@@ -147,10 +147,8 @@ export function honoWorkflowStmtTarget(
   paramExprs: Map<string, string>,
   /** The row scope each by-id load of the body reads through (`byIdLoadScope`). */
   loadScope: ByIdLoadScopes,
-  /** The handle the body's repositories are built over, which a call gate's
-   *  in-app `exists` read takes too: in a body holding a transaction, a read
-   *  through the pool would wait on the transaction's own connection. */
-  handle: string,
+  /** The body's repositories, which a `with` block opens again for its caller. */
+  stores: Pick<BodyStores, "reopen">,
   thisName = "this",
   /** The body's write-scope requirement — present on a command body (a
    *  workflow's command route, a command handler) in a context with a
@@ -190,21 +188,11 @@ export function honoWorkflowStmtTarget(
   // so a service reading `Accounts` is passed the workflow's `accounts` repo.
   // PURE services resolve to `[]` → byte-identical.
   const readScope = readScopeOf(ctx, handleOf);
-  // A handler reads in its transaction, through the handle its `work` gives (the
-  // reader of a query-time projection still names the ORM's own type).  A workflow's
-  // body reads through the pool.
-  const readsOn = acts ? handle : "db";
-  const queryReads = acts
-    ? [`${handle} as never`, handle === "tx" ? "__deferred" : "events"]
-    : ["db", "events"];
-  /** What a `with` block of a handler opens for its own caller, of what it uses. */
+  /** What a `with` block opens for its own caller, of what it uses. */
   const blockHead = (lines: readonly string[], pad: string): string[] => [
-    ...(/\bcurrentUser\b/.test(blankTsLiterals(lines.join("\n")))
-      ? [`${pad}const currentUser = ${acts!.work}.caller.user;`]
-      : []),
-    ...acts!.reopen(lines, pad),
+    ...currentUserLine(lines, pad),
+    ...stores.reopen(lines, pad),
   ];
-  const readsWork = acts?.work ?? `${T.ambientWork}(${queryReads.join(", ")})`;
   const renderArg = (e: ExprIR): string => renderExprWithParams(e, paramExprs, thisName, readScope);
   // How many gates the body runs: past the throw of one that compares a claim to
   // a literal, TypeScript narrows the claim, and a later gate comparing it to
@@ -247,7 +235,7 @@ export function honoWorkflowStmtTarget(
     const rendered = renderTsExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
-      ...(acts ? { existsWork: acts.work } : { existsHandle: handle }),
+      existsWork: WORK,
     });
     const pred = gatePredicate(expr, rendered, widen);
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
@@ -370,7 +358,7 @@ export function honoWorkflowStmtTarget(
       // delivery and dispatch that run after the block has closed.
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
-        `${indent}if (!(await ${mw("crossOrgAllowed")}(${handle}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
+        `${indent}if (!(await ${WORK}.run((db) => ${mw("crossOrgAllowed")}(db, ${JSON.stringify(st.eventName)})))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
         `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
       ];
     },
@@ -519,27 +507,14 @@ export function honoWorkflowStmtTarget(
       // operating tenant is `x`.  The frame's principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
-      if (acts) {
-        const { work } = acts;
-        return [
-          `${indent}await ${T.inTenant}(${work}, ${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (${work}) => {`,
-          ...blockHead(bodyLines, `${indent}  `),
-          ...(recordsOverrides(home)
-            ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
-            : []),
-          ...bodyLines,
-          `${indent}});`,
-        ];
-      }
       return [
-        `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
-        `${indent}  void currentUser;`,
+        `${indent}await ${T.inTenant}(${WORK}, ${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (${WORK}) => {`,
+        ...blockHead(bodyLines, `${indent}  `),
         ...(recordsOverrides(home)
           ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
           : []),
         ...bodyLines,
-        // The entry's own reads run in the body's transaction.
-        `${indent}}, ${handle});`,
+        `${indent}});`,
       ];
     },
     withUser: (st, indent, bodyLines) => {
@@ -551,21 +526,11 @@ export function honoWorkflowStmtTarget(
         st.principal.kind === "service"
           ? `{ service: ${JSON.stringify(st.principal.name)} }`
           : JSON.stringify("cause");
-      if (acts) {
-        const { work } = acts;
-        return [
-          `${indent}await ${T.asPrincipal}(${work}, ${principal}, { site: ${JSON.stringify(site)} }, async (${work}) => {`,
-          ...blockHead(bodyLines, `${indent}  `),
-          ...bodyLines,
-          `${indent}});`,
-        ];
-      }
       return [
-        `${indent}await ${ref(tsNamed(authModule("middleware"), "runAsPrincipal"))}(${principal}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
-        `${indent}  void currentUser;`,
+        `${indent}await ${T.asPrincipal}(${WORK}, ${principal}, { site: ${JSON.stringify(site)} }, async (${WORK}) => {`,
+        ...blockHead(bodyLines, `${indent}  `),
         ...bodyLines,
-        // The cause's lookups read through the body's own transaction.
-        `${indent}}${st.principal.kind === "cause" ? `, ${handle}` : ""});`,
+        `${indent}});`,
       ];
     },
     if: (st, indent, thenLines, elseLines) => {
@@ -648,7 +613,7 @@ export function honoWorkflowStmtTarget(
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
       return [
-        `${indent}const ${name} = await ${historyReaderRef(agg)}(${readsWork}, ${renderArg(st.id)});`,
+        `${indent}const ${name} = await ${historyReaderRef(agg)}(${WORK}, ${renderArg(st.id)});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
       ];
     },
@@ -661,7 +626,7 @@ export function honoWorkflowStmtTarget(
       if (!wf) throw new Error(`instance read over unknown workflow '${st.workflowName}'`);
       const read = (reader: string): string => ref(tsNamed(NODE_MODULES.workflows, reader));
       if (st.read.op === "all") {
-        const rows = `await ${read(instancesReaderName(wf))}(${readsOn})`;
+        const rows = `await ${read(instancesReaderName(wf))}(${WORK})`;
         const held = instanceInBody("r", wf, ctx);
         return [
           `${indent}const ${name} = ${held === "r" ? rows : `(${rows}).map((r) => (${held}))`};`,
@@ -672,7 +637,7 @@ export function honoWorkflowStmtTarget(
       const held = instanceInBody(row, wf, ctx);
       const local = held === row ? name : row;
       return [
-        `${indent}const ${local} = await ${read(instanceReaderName(wf))}(${readsOn}, ${key});`,
+        `${indent}const ${local} = await ${read(instanceReaderName(wf))}(${WORK}, ${key});`,
         `${indent}if (!${local}) ${tsNotFoundThrow(DOMAIN_NAMES.ts.type(wf.name), key)}`,
         ...(held === row ? [] : [`${indent}const ${name} = ${held};`]),
       ];
@@ -696,16 +661,16 @@ export function honoWorkflowStmtTarget(
           (a, i) => `${queryTime.params[i]!.name}: ${renderArg(a)}`,
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
-        return [`${indent}const ${name} = await ${reader}(${[readsWork, ...args].join(", ")});`];
+        return [`${indent}const ${name} = await ${reader}(${[WORK, ...args].join(", ")});`];
       }
       if (st.read.op === "all") {
         const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));
-        return [`${indent}const ${name} = await ${reader}(${readsOn});`];
+        return [`${indent}const ${name} = await ${reader}(${WORK});`];
       }
       const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowReaderName(p)));
       const key = renderArg(st.read.key);
       return [
-        `${indent}const ${name} = await ${reader}(${readsOn}, ${key});`,
+        `${indent}const ${name} = await ${reader}(${WORK}, ${key});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(DOMAIN_NAMES.ts.type(st.projectionName), key)}`,
       ];
     },

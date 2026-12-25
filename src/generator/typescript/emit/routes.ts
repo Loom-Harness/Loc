@@ -579,10 +579,10 @@ export function renderHttpIndex(
     ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
     : layered(inProcessExpr);
   const workflowMount = hasWorkflows
-    ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
+    ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}());`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}());`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the

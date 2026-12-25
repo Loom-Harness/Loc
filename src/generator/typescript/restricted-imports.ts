@@ -20,7 +20,7 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "./layout.js";
-import { MAKES_ITS_CALLER, ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
+import { ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -45,6 +45,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
+  NODE_FILES.reactions,
   NODE_FILES.scheduler,
   NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
@@ -84,8 +85,6 @@ const KINDS = {
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
   /** Still opens its repositories for the ambient caller. */
   onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
-  /** Still says itself who it runs for. */
-  makesItsCaller: (path) => MAKES_ITS_CALLER.some((m) => m.file.test(path)),
 } as const satisfies Record<string, (path: string) => boolean>;
 
 type ModuleKind = keyof typeof KINDS;
@@ -161,7 +160,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "bridge", "test", "makesItsCaller"],
+    only: ["callers", "bridge", "test"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {

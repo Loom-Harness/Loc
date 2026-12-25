@@ -105,7 +105,7 @@ export function renderHatchWrapper(
           bodyGatePlan(step.gates, ctx, "request"),
           new Map(env.paramExprs),
           byIdLoadScope({ statements: step.gates, savesAtExit: [] }, ctx),
-          "db",
+          gateActs(ctx, step.gates),
           "this",
           undefined,
           undefined,

@@ -30,7 +30,7 @@ import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { FIND_ABSENT_DETAIL } from "../../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
-import { inTransaction, raiseCollected, storeScope, WORK } from "../body-frame.js";
+import { inTransaction, raiseCollected, WORK } from "../body-frame.js";
 import {
   answerEmptyLine,
   answered,
@@ -67,7 +67,7 @@ import {
 import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, answerBody, exitLines, type RouteAnswers } from "./route-answers.js";
-import { CURRENT_USER_BIND, type Handler } from "./shared.js";
+import type { Handler } from "./shared.js";
 
 /** A workflow start: the route builds the record and starts the workflow
  *  through its `dispatch<Record>`, which answers the create's result (or an
@@ -87,9 +87,8 @@ export function startBody(at: {
   const record = start.whole
     ? DOMAIN_NAMES.ts.binding(h.params[0]!.name)
     : `{ ${h.params.map((p) => `${p.name}: ${DOMAIN_NAMES.ts.binding(p.name)}`).join(", ")} }`;
-  if (start.dispatch.usesUser && !principalAtDoor) out.push(CURRENT_USER_BIND);
   const fn = ref(tsNamed(start.dispatch.module, start.dispatch.fn));
-  const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""}${start.dispatch.counted ? ", true" : ""})`;
+  const call = `${fn}(${WORK}, ${record}${start.dispatch.counted ? ", true" : ""})`;
   if (er) {
     out.push(
       `    const handlerResult = await ${call};`,
@@ -196,8 +195,6 @@ export function routeBody(at: {
   const head: string[] = [];
   head.push(...counted.lines);
   const out: string[] = [];
-  const stores = storeScope(inTx);
-  const { handle } = stores;
   // An `emit` collects onto `workflowEvents`, raised once the body has succeeded.
   const hasEmit = workflowEmits(h.statements).length > 0;
   if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
@@ -219,12 +216,11 @@ export function routeBody(at: {
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    ...stores,
     handleOf,
     ...(cc ? { versionCheck: { loadIndex: cc.loadIndex, lines: versionLines } } : {}),
   });
   out.push(...acts.open(repos, "    "));
-  const announcer = handlerAnnouncer(ctx, h.statements, { handle: handle, handleOf, acts });
+  const announcer = handlerAnnouncer(ctx, h.statements, { handleOf, acts });
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx, "    ");
   out.push(...carried.head);
@@ -238,12 +234,11 @@ export function routeBody(at: {
           entryGatePlan(h, ctx, counted),
           paramExprs,
           byIdLoadScope(h, ctx),
-          handle,
+          acts,
           "this",
           writeScope,
           bodySends(
             h.statements,
-            stores,
             records,
             undefined,
             sent === undefined ? undefined : { name: sent, read: readsLocal(h, sent) },
