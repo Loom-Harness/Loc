@@ -53,6 +53,10 @@ describe("the table", () => {
       line: 'import { type Db, systemScope } from "../platform/store";',
       admits: ["host/scheduler.ts", "sales/order.test.ts"],
     },
+    "only a dispatcher of events": {
+      line: 'import { reacting } from "../host/reactions";',
+      admits: ["host/workflows.ts", "host/projections.ts"],
+    },
     "only a module that starts work names": {
       line: 'import { reactionTo } from "../platform/auth/callers";',
       admits: ["host/scheduler.ts", "sales/order.test.ts"],

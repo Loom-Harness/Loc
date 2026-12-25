@@ -128,7 +128,7 @@ describe("the caller module compiles", () => {
 
 it("the bridge compiles in an app without a sign-in", () => {
   const app = new TsOutputMap("bridge");
-  emitWorkFiles(app, { signIn: false, crossTenant: false, several: false, reacts: true });
+  emitWorkFiles(app, { signIn: false, crossTenant: false, several: false, principals: false, reacts: true });
   app.set(
     "platform/obs/als.ts",
     "export declare const requestLog: () => { info(line: object): void };\n",

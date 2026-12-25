@@ -114,8 +114,6 @@ export function buildProjectionsFile(
   /** The deployable runs a broker consumer (`channelPlan(...).runsBrokerConsumer`),
    *  which must see a fold's failure to retry and park the message. */
   consumed = false,
-  /** The deployable emits the operating-scope switch gate
-   *  (`tenantContextPlan(...).gate`). */
   /** Projections whose completion notice a ui listens to (`readModelNotices`):
    *  their folds answer the row they wrote and the tee announces it. */
   noticed: ReadonlySet<string> = new Set(),
@@ -230,11 +228,9 @@ function emitFoldHandler(
     orderKey?.kind === "expr"
       ? renderTsExpr(orderKey.expr, { thisName: "state" })
       : `${N.binding(h.param)}.${p.correlationField}`;
-  // A tenant-scoped fold (`fold-tenancy.ts`) reads the event's tenant from its
-  // metadata — the dispatching frame's event origin (the raising request, or
-  // the frame the relay / consumer / stream append opened) — and folds into
-  // that tenant's row.  An event with no tenant (raised outside any principal)
-  // has no tenant's row to fold into.
+  // A tenant-scoped fold (`fold-tenancy.ts`) folds into the row of the tenant its
+  // reaction works in, the one the event was raised in.  An event with none (raised
+  // outside any principal) has no tenant's row to fold into.
   const scoped = foldTenancyFor(p) !== undefined;
   // A value-object default is bound once and spread over its leaf columns,
   // exactly as a fold write of the same field stores it.
@@ -255,21 +251,20 @@ function emitFoldHandler(
     consumerKey === undefined
       ? ""
       : `{ consumer: ${JSON.stringify(consumerKey)}, id: (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} }, `;
-  const why = `fold ${h.event} into ${p.name}`;
   return [
     `export async function fold${h.event}Into${T}(`,
-    `  db: ${TT.Db},`,
+    `  ${WORK}: ${STORE_WORK},`,
     `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
     announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
     ...(scoped
       ? [
-          `  const __tenant = ${TS.currentEventOrigin}()?.tenant;`,
+          `  const __tenant = ${WORK}.caller.tenant;`,
           `  if (__tenant == null) return${announced ? " undefined" : ""};`,
         ]
       : []),
     ...seeds.flatMap((sd) => sd.pre),
     ...(announced ? [`  const __key = ${keyExpr};`] : []),
-    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p, "db", "__tenant", why)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
+    `  ${announced ? "const __saved = " : ""}await ${foldIntoProjectionStore(p)}${announced ? "__key" : keyExpr}, ${event}{${seed === "" ? "" : ` ${seed} `}}, (state) => {`,
     ...foldSteps(p, h).map(
       (step) => `  ${renderFoldStep(step, foldContext(p, ctxDecls), ctxDecls)}`,
     ),
@@ -465,6 +460,7 @@ function emitProjectionTee(
   noticed: ReadonlySet<string> = new Set(),
 ): string[] {
   const relayed = delivery.size > 0;
+  const reacting = ref(tsNamed(NODE_MODULES.reactions, "reacting"));
   // event type → the fold calls it triggers.  One case per declared handler:
   // the tee and the fold-function emission above read the SAME list, so a case
   // can never name a symbol the module does not declare.
@@ -472,6 +468,7 @@ function emitProjectionTee(
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
       const fn = `fold${h.event}Into${N.type(p.name)}`;
+      const run = `await ${reacting}(db, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${h.event}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(
@@ -482,7 +479,7 @@ function emitProjectionTee(
       // reaches the command or the folds and reactors after it.
       const isolated = [
         `try {`,
-        `            await ${fn}(db, event as ${TT.Events}.${h.event});`,
+        `            ${run};`,
         `          } catch (err) {`,
         `            const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${TS.randomUUID}();`,
         `            ${renderHonoStoreLogCall("reactorFailed", `handler: "${fn}", event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)`).replace(/^requestLog\(\)/, `${TS.requestLog}()`)}`,
@@ -493,14 +490,14 @@ function emitProjectionTee(
         ? isolated
         : dest === undefined
           ? `if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`
-          : `if (__destination === ${JSON.stringify(dest)}) {\n            await ${fn}(db, event as ${TT.Events}.${h.event});\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
+          : `if (__destination === ${JSON.stringify(dest)}) {\n            ${run};\n          } else if (__destination === undefined) {\n            ${isolated.replace(/\n/g, "\n  ")}\n          }`;
       const calls = byEvent.get(h.event) ?? [];
       // The notice goes out after the fold's row is committed.
       calls.push(
         noticed.has(p.name)
           ? call.replaceAll(
-              `await ${fn}(db, event as ${TT.Events}.${h.event});`,
-              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", await ${fn}(db, event as ${TT.Events}.${h.event}));`,
+              `${run};`,
+              `${ref(tsNamed(NODE_MODULES.realtime, "publishNotice"))}("${noticeType(p.name)}", ${run});`,
             )
           : call,
       );

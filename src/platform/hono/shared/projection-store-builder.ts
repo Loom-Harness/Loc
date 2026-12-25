@@ -4,12 +4,11 @@
 // its rows:
 //
 //   openTotals(work).all() / .get(key)                               // the reads
-//   foldIntoTotals(db, tenantScope(tenant, "fold Paid into Totals"), …)  // one event's fold
+//   foldIntoTotals(work, key, …)                                    // one event's fold
 //
-// The reads are for the caller of `work`: a projection whose rows carry a tenant
-// (`foldTenancyFor`) shows those of the tenant the caller works in.  A fold takes the
-// scope of the row it writes, so one that does not say whose row it means does not
-// compile.
+// Both are for the caller of `work`: a projection whose rows carry a tenant
+// (`foldTenancyFor`) shows those of the tenant the caller works in, and a fold, which
+// runs as a reaction, writes the row of the tenant its event was raised in.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
@@ -17,7 +16,6 @@ import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js"
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
-import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
@@ -45,18 +43,9 @@ const storeRef = (name: string): string => ref(tsNamed(NODE_MODULES.projectionSt
 export const openProjectionStore = (p: ProjectionIR, work = WORK): string =>
   `${storeRef(openName(p))}(${work})`;
 
-/** The head of a fold's write, up to its key: `foldInto<P>(db, <whose row>, `. */
-export function foldIntoProjectionStore(
-  p: ProjectionIR,
-  db: string,
-  tenant: string,
-  why: string,
-): string {
-  const fold = storeRef(foldName(p));
-  return foldTenancyFor(p)
-    ? `${fold}(${db}, ${TS.tenantScope}(${tenant}, ${JSON.stringify(why)}), `
-    : `${fold}(${db}, `;
-}
+/** The head of a fold's write, up to its key: `foldInto<P>(work, `. */
+export const foldIntoProjectionStore = (p: ProjectionIR): string =>
+  `${storeRef(foldName(p))}(${WORK}, `;
 
 /** The type of one stored row, `<P>Row`. */
 export const storedProjectionRow = (p: { name: string }): string =>
@@ -130,7 +119,6 @@ function renderStore(
   const tenancy = foldTenancyFor(p);
   const tenantCol = tenancy ? foldTenantColumns(tenancy).tenant.field : undefined;
   const real = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  const handle = ownHandle(databaseOf(p), `${TS.sqlOf}<${real}>(db)`);
   // A field the fold always holds reads as its declared non-null type, though
   // its column stays nullable.  A value-object field has no column of its own
   // name, so only the fields stored as one column narrow.
@@ -200,7 +188,8 @@ function renderStore(
           rowClass,
           corr,
           tenantCol,
-          handle,
+          there,
+          real,
           usingMikro,
           tables,
           dedupe,
@@ -222,7 +211,10 @@ function renderFold(a: {
   rowClass: string;
   corr: string | undefined;
   tenantCol: string | undefined;
-  handle: string;
+  /** The `work` on the projection's database. */
+  there: string;
+  /** The type of its handle. */
+  real: string;
   usingMikro: boolean;
   tables: SystemTables;
   dedupe: boolean;
@@ -232,7 +224,7 @@ function renderFold(a: {
   const { type, table, rowClass, corr, tenantCol, usingMikro } = a;
   const omitted = [corr, ...(tenantCol ? [tenantCol] : [])].map((c) => JSON.stringify(c));
   const state = tenantCol ? `Omit<${type}State, ${JSON.stringify(tenantCol)}>` : `${type}State`;
-  const keyed = `${corr}: key${tenantCol ? `, ${tenantCol}: within.tenant` : ""}`;
+  const keyed = `${corr}: key${tenantCol ? `, ${tenantCol}: tenant` : ""}`;
   const body = usingMikro
     ? [
         `const locked = () => tx.findOne(${rowClass}, { ${keyed} }, { lockMode: ${TS.LockMode}.PESSIMISTIC_WRITE });`,
@@ -248,7 +240,7 @@ function renderFold(a: {
     : [
         `const own = ${
           tenantCol
-            ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, within.tenant))`
+            ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, tenant))`
             : `${TS.eq}(${table}.${corr}, key)`
         };`,
         `const locked = () => tx.select().from(${table}).where(own).for("update");`,
@@ -275,12 +267,8 @@ function renderFold(a: {
         `      if (claimed.rows.length === 0) return${skipped};`,
         "    }",
       ];
-  // Under MikroORM the fold runs on its own fork, so a write the database
-  // refuses is dropped with the fork instead of staying in a shared identity
-  // map where a later read would serve it.
-  const own = usingMikro ? `${a.handle}.fork()` : a.handle;
   return [
-    `/** Fold one event into the ${a.p.name} row of \`key\`${tenantCol ? " in `within`'s tenant" : ""}: load it or start`,
+    `/** Fold one event into the ${a.p.name} row of \`key\`${tenantCol ? " in the tenant the caller works in" : ""}: load it or start`,
     " *  it from `seed`, apply the event, save.  The row stays locked from the read to",
     " *  the commit, so folds of one key that run at once each see the last one's.",
     ...(a.dedupe
@@ -292,18 +280,21 @@ function renderFold(a: {
     ...(a.answers ? [" *  Answers whether it saved the row."] : []),
     " */",
     `export async function ${foldName(a.p)}(`,
-    `  db: ${TT.Db},`,
-    ...(tenantCol ? [`  within: ${TT.TenantScope},`] : []),
+    `  work: ${STORE_WORK},`,
     "  key: string,",
     ...(a.dedupe ? ["  event: { consumer: string; id: string | undefined },"] : []),
     `  seed: ${usingMikro ? `Partial<${type}State>` : `Omit<${type}State, ${omitted.join(" | ")}>`},`,
     `  apply: (state: ${state}) => void,`,
     `): Promise<${a.answers ? "boolean" : "void"}> {`,
-    `  ${a.answers ? "return " : ""}await ${own}.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`,
+    ...(tenantCol
+      ? [`  const tenant = ${TS.stampedTenant}(work.caller, "a fold needs a tenant");`]
+      : []),
+    `  ${a.answers ? "return " : ""}await ${a.there}.transaction((work) => work.run(async (db) => {`,
+    `    const tx = ${TS.sqlOf}<${a.real}>(db);`,
     ...(a.dedupe ? claimed : []),
     ...body.map((l) => `    ${l}`),
     ...(a.answers ? ["    return true;"] : []),
-    "  });",
+    "  }));",
     "}",
     "",
   ];

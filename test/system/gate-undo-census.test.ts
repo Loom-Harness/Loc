@@ -459,27 +459,15 @@ const ROWS: readonly Row[] = [
     refusedBy: ["census"],
   },
   {
-    undo: "a store opened without its scope",
+    undo: "a store opened without a work",
     on: "node",
-    edits: [
-      {
-        file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
-        to: "openShipments(db)",
-      },
-    ],
+    edits: [{ file: FOLDS, from: "openShipments(work)", to: "openShipments()" }],
     refusedBy: ["tsc", "census"],
   },
   {
-    undo: "a store opened with a scope that is cast",
+    undo: "a store opened with a work that is cast",
     on: "node",
-    edits: [
-      {
-        file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
-        to: "openShipments(db, null as never)",
-      },
-    ],
+    edits: [{ file: FOLDS, from: "openShipments(work)", to: "openShipments(null as never)" }],
     refusedBy: ["census"],
   },
   {
@@ -488,12 +476,16 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
-        to: 'openShipments(db, systemScope("all"))',
+        from: "openShipments(work)",
+        to: 'openShipments(work.as(systemScope("all")))',
       },
-      { file: FOLDS, from: "  principalScope,", to: "  principalScope,\n  systemScope," },
+      {
+        file: FOLDS,
+        from: "import type { Work }",
+        to: 'import { systemScope } from "../platform/store";\nimport type { Work }',
+      },
     ],
-    refusedBy: ["tsc"],
+    refusedBy: ["tsc", "generator"],
   },
   {
     undo: "a scoped store with one query outside its scope",
@@ -501,11 +493,17 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLD_STORE,
-        after: "async get(",
+        after: "    get(key: string)",
         from: /and\((eq\(.*?\)), visible\)/,
         to: "undefined",
       },
     ],
+    refusedBy: ["census"],
+  },
+  {
+    undo: "a scoped store that shows every tenant's rows",
+    on: "node",
+    edits: [{ file: FOLD_STORE, from: /const visible = .*/, to: "const visible = undefined;" }],
     refusedBy: ["census"],
   },
   {
@@ -515,26 +513,8 @@ const ROWS: readonly Row[] = [
       {
         file: FOLD_STORE,
         after: "function foldIntoShipments",
-        from: /, eq\(schema\.\w+\.tenantId, within\.tenant\)/,
+        from: /, eq\(schema\.\w+\.tenantId, tenant\)/,
         to: "",
-      },
-    ],
-    refusedBy: ["census"],
-  },
-  {
-    undo: "a scoped store that takes no scope",
-    on: "node",
-    edits: [
-      {
-        file: FOLD_STORE,
-        from: "openShipments(db: Db, within: PrincipalScope<User>)",
-        to: "openShipments(db: Db)",
-      },
-      { file: FOLD_STORE, from: /const visible = .*/, to: "const visible = undefined;" },
-      {
-        file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/g,
-        to: "openShipments(db)",
       },
     ],
     refusedBy: ["census"],

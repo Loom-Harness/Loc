@@ -2648,7 +2648,9 @@ export function generateTypeScriptForContexts(
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
-      reacts: merged.eventSubscriptions.length > 0,
+      reacts:
+        merged.eventSubscriptions.length > 0 ||
+        merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
       principals:
         authRequired && (usesWithUser(system.sys) || servicePrincipals(system.sys).length > 0),
     });

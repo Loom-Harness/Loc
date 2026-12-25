@@ -41,7 +41,6 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
   NODE_FILES.inboxPurge,
-  NODE_FILES.projections,
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
@@ -75,6 +74,8 @@ const KINDS = {
   settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
+  /** Runs a body or a fold for a delivered event. */
+  dispatcher: (path) => path === NODE_FILES.workflows || path === NODE_FILES.projections,
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
   /** Opens a `work` for code that is not handed one yet. */
@@ -181,6 +182,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["withWork"],
     only: ["entry", "test"],
     why: "only a module that starts work opens a `work`",
+  },
+  {
+    // It runs its body as the system.
+    from: kit("reactions"),
+    names: ["reacting"],
+    only: ["dispatcher"],
+    why: "only a dispatcher of events runs a body as a reaction",
   },
   {
     from: kit("work"),

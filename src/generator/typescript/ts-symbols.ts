@@ -100,6 +100,7 @@ const TS_SYM = {
   holdWork: tsNamed(authModule("callers"), "holdWork"),
   requestWork: tsNamed(authModule("callers"), "requestWork"),
   raisedBy: tsNamed(authModule("callers"), "raisedBy"),
+  stampedTenant: tsNamed(authModule("callers"), "stampedTenant"),
   stampedBy: tsNamed(authModule("callers"), "stampedBy"),
   userOf: tsNamed(authModule("callers"), "userOf"),
   systemScope: tsNamed(NODE_MODULES.store, "systemScope"),

@@ -45,6 +45,9 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 import { settleOnPaid } from ${J(join(deplDir, "host/workflows.ts"))};
 import { NoopDomainEventDispatcher } from ${J(join(deplDir, "host/events.ts"))};
+import { reacting } from ${J(join(deplDir, "host/reactions.ts"))};
+
+const settle = (db, event) => reacting(db, NoopDomainEventDispatcher, "a check", (work) => settleOnPaid(work, event));
 
 export async function run() {
   const pglite = new PGlite();
@@ -118,8 +121,8 @@ export async function run() {
     const a3 = await account("a3", 50);
     const o3 = await account("o3");
     const event = paid(a3, o3, "00000000-0000-4000-8000-0000000000c3");
-    await settleOnPaid(db, NoopDomainEventDispatcher, event);
-    await settleOnPaid(db, NoopDomainEventDispatcher, event);
+    await settle(db, event);
+    await settle(db, event);
     check("redelivered: the same event delivered again changes nothing",
       (await bal(a3)) === 40 && (await bal(o3)) === 100,
       { acct: await bal(a3), other: await bal(o3) });
@@ -128,10 +131,10 @@ export async function run() {
     const a4 = await account("a4", 50);
     const o4 = await account("o4");
     const again = paid(a4, o4, "00000000-0000-4000-8000-0000000000c4");
-    void settleOnPaid(dying, NoopDomainEventDispatcher, again);
+    void settle(dying, again);
     await sleep(100);
     const left = { acct: await bal(a4), other: await bal(o4) };
-    await settleOnPaid(db, NoopDomainEventDispatcher, again);
+    await settle(db, again);
     check("crash-retry: a reaction that died before its commit left nothing; the redelivery applies it once",
       left.acct === 50 && left.other === 0 && (await bal(a4)) === 40 && (await bal(o4)) === 100,
       { left, acct: await bal(a4), other: await bal(o4) });

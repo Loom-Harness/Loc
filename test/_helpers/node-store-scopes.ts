@@ -1,10 +1,10 @@
 // Whether a generated node store narrows its rows to the scope it is opened with.
 //
-//   openPlanViews(db, principalScope(user, tenant)).all()
+//   openPlanViews(work).all()
 //
 // Three things together make the rows one tenant's, and each is read here: the
-// store takes a scope, every query in it uses that scope, and whoever opens it
-// hands over one a maker made.  `tsc` holds the first call to the second, but
+// store takes a scope, alone or as the caller of a `work`, every query in it uses
+// that scope, and whoever opens it hands over one a maker made.  `tsc` holds the first call to the second, but
 // not a query that ignores its scope, nor a store that stopped asking for one.
 
 import ts from "typescript";
@@ -23,6 +23,8 @@ const isScope = (p: ts.ParameterDeclaration): boolean =>
   (ts.isUnionTypeNode(p.type) ? [...p.type.types] : [p.type]).every(
     (t) => ts.isTypeReferenceNode(t) && NARROWS.has(t.typeName.getText()),
   );
+/** A parameter `work: Work<StoreCaller>`: the scope is its caller. */
+const isWork = (p: ts.ParameterDeclaration): boolean => typeName(p) === "Work";
 
 /** A query of the store: where it is, and the table or entity it names. */
 interface Query {
@@ -57,13 +59,34 @@ const hasTenant = (table: ts.Node, calls: NodeCalls): boolean =>
       (d) => ts.isVariableDeclaration(d) && /\btenantId\b/.test(d.initializer?.getText() ?? ""),
     );
 
-/** The names in `body` whose value comes from `param`. */
-function derivedFrom(param: ts.Node, body: Body, calls: NodeCalls): Set<ts.Node> {
-  const from = new Set<ts.Node>([param]);
+/** The names in `body` whose value comes from `param`, of a `work` from its caller. */
+function derivedFrom(
+  param: ts.ParameterDeclaration,
+  body: Body,
+  calls: NodeCalls,
+): ReadonlySet<ts.Node> {
+  const from = new Set<ts.Node>(isWork(param) ? [] : [param]);
+  /** `work.caller`, and `{ caller }` taken out of `work`. */
+  const isCaller = (n: ts.Node): boolean =>
+    isWork(param) &&
+    (ts.isPropertyAccessExpression(n)
+      ? n.name.text === "caller" &&
+        ts.isIdentifier(n.expression) &&
+        calls.declarationsOf(n.expression).includes(param)
+      : ts.isBindingElement(n) &&
+        (n.propertyName ?? n.name).getText() === "caller" &&
+        ts.isVariableDeclaration(n.parent.parent) &&
+        n.parent.parent.initializer !== undefined &&
+        ts.isIdentifier(n.parent.parent.initializer) &&
+        calls.declarationsOf(n.parent.parent.initializer).includes(param));
   let grew = true;
   while (grew) {
     grew = false;
     const visit = (n: ts.Node): void => {
+      if (isCaller(n) && !from.has(n)) {
+        from.add(n);
+        grew = true;
+      }
       if (ts.isVariableDeclaration(n) && !from.has(n) && n.initializer) {
         // A function, or a handle queried through, is not a value of the scope.
         if (!isFunction(n.initializer) && uses(n.initializer, from, calls)) {
@@ -79,6 +102,7 @@ function derivedFrom(param: ts.Node, body: Body, calls: NodeCalls): Set<ts.Node>
 }
 
 function uses(node: ts.Node, from: ReadonlySet<ts.Node>, calls: NodeCalls): boolean {
+  if (from.has(node)) return true;
   if (ts.isIdentifier(node) && calls.declarationsOf(node).some((d) => from.has(d))) return true;
   return ts.forEachChild(node, (c) => uses(c, from, calls) || undefined) ?? false;
 }
@@ -221,12 +245,13 @@ export function storeScopes(calls: NodeCalls): StoreScopes {
     if (!isStore(body.file) || !ts.isFunctionDeclaration(body.node)) continue;
     const at = `${body.file}#${body.label}`;
     const queries = queriesOf(body, calls);
-    const index = body.node.parameters.findIndex(isScope);
+    // A query behind the table's read scope is narrowed as a repository's is, and one
+    // about a row the caller holds as that row was.
+    const narrowed = (q: Query): boolean => behindReadScope(q, calls) || keepsToHeldRow(q, calls);
+    const index = body.node.parameters.findIndex((p) => isScope(p) || isWork(p));
     if (index < 0) {
       const says = body.node.parameters.some((p) => typeName(p) === "SystemScope");
-      // A query behind the table's read scope is narrowed as a repository's is, and
-      // one about a row the caller holds as that row was.
-      const open = queries.filter((q) => !behindReadScope(q, calls) && !keepsToHeldRow(q, calls));
+      const open = queries.filter((q) => !narrowed(q));
       if (open.length > 0 && !says && opensHandle(body.node))
         findings.add(`${at}: queries tenant rows and takes no scope`);
       continue;
@@ -235,7 +260,7 @@ export function storeScopes(calls: NodeCalls): StoreScopes {
     const from = derivedFrom(body.node.parameters[index]!, body, calls);
     for (const q of queries) {
       const chain = chainOf(q.at);
-      if (!uses(chain, from, calls) && !readsUnownedInstances(chain))
+      if (!uses(chain, from, calls) && !readsUnownedInstances(chain) && !narrowed(q))
         findings.add(`${at}: a query of ${q.table.getText()} does not use the scope`);
     }
   }
