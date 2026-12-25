@@ -27,7 +27,10 @@ system SeveralDatabases {
       aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
+        // The gate asks for a row of this database, inside the handler's transaction.
+        operation settle() requires !exists Hold as h where h.ref == this.ref { amt := 0 }
       }
+      aggregate Hold is optimisticallyConcurrent, has crud { ref: string }
       workflow Charge {
         order: Sales.Order id
         create(e: Sales.OrderPlaced) by e.order {
@@ -61,6 +64,20 @@ system SeveralDatabases {
     api.orders.destroy(o)
   }
 
+  test e2e "a gate that queries reads its own context's database" against shop {
+    let b = api.bills.create({ ref: "held", amt: 4 })
+    let h = api.holds.create({ ref: "other" })
+    api.holds.update(h, { ref: "held" })
+    expect(api.holds.getById(h).ref).toBe("held")
+    expect(api.holds.all({ sort: "ref", dir: "asc" }).items.length).toBe(1)
+    expect(api.bills.settle(b)).toThrow(403)
+    expect(api.bills.getById(b).amt).toBe(4)
+    api.holds.destroy(h)
+    api.bills.settle(b)
+    expect(api.bills.getById(b).amt).toBe(0)
+    api.bills.destroy(b)
+  }
+
   test e2e "an event raised in one database reaches a reactor of the other" against shop {
     let o = api.orders.create({ ref: "o2", amt: 7 })
     api.orders.place(o)
@@ -72,5 +89,6 @@ system SeveralDatabases {
 language Domain {
   term Order { plural: Orders }
   term Bill { plural: Bills }
+  term Hold { plural: Holds }
   term Charge { plural: Charges }
 }

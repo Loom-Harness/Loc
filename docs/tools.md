@@ -562,6 +562,8 @@ What the merge does with each kind of change:
 `locales/`) have uncommitted changes, because the generated commit names the
 source commit it was rendered from.  Two branches that each regenerated merge
 like any branches; one more `--merge` afterwards joins the two generated lines.
+When both branches add imports at the same line of a generated file, git reports
+a conflict there as it does in any source: keep both sides.
 
 `ddd generate system <file.ddd> -o <out> --check` is the CI step: it exits 1
 when the model at `HEAD` renders a different `<out>/` than the branch's last

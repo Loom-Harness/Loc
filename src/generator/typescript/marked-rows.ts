@@ -3,7 +3,8 @@
 //
 //   async getById(id): Promise<StoredOrder>       every load
 //   async save(row: Order | ChangedOrder)         what an act returned
-//   async insert(row: NewOrder)                   what the create returned
+//   async insert(row: NewOrder)                   what the create returned; the row
+//                                                 it answers is the stored one
 //   async remove(row: RemovedOrder)               what the destroy returned
 //
 // A `StoredOrder` is the class instance and the read-only row at once, so a body
@@ -26,12 +27,24 @@ import { T } from "./ts-symbols.js";
 const rowType = (
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  kind: "stored" | "changed" | "fresh" | "removed",
+  kind: "loaded" | "stored" | "changed" | "fresh" | "removed",
 ): string => refType(tsNamed(aggregateGatesModule(agg.name), gateNames(agg, ctx)[kind]));
 
 /** The type of a row a load answers. */
 export const storedRowType = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string =>
   rowType(agg, ctx, "stored");
+
+/** The row types the port of a repository tells apart. */
+export type PortRowTypes = Readonly<
+  Record<"loaded" | "stored" | "changed" | "fresh" | "removed", string>
+>;
+export const portRowTypes = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): PortRowTypes => ({
+  loaded: rowType(agg, ctx, "loaded"),
+  stored: rowType(agg, ctx, "stored"),
+  changed: rowType(agg, ctx, "changed"),
+  fresh: rowType(agg, ctx, "fresh"),
+  removed: rowType(agg, ctx, "removed"),
+});
 
 /** `expr`, an instance built from a stored row, marked as loaded. */
 export const markLoaded = (agg: EnrichedAggregateIR, ctx: BoundedContextIR, expr: string): string =>
@@ -51,8 +64,9 @@ export function saveOpening(agg: EnrichedAggregateIR, ctx: BoundedContextIR, par
  *  is removed at the version the caller names, else at the row's own. */
 export function markedWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string {
   const insert = [
-    `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<void> {`,
+    `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
     `    await this.save(row as unknown as ${agg.name});`,
+    `    return ${markLoaded(agg, ctx, "row as unknown")};`,
     `  }`,
   ];
   if (!canonicalDestroy(agg)) return insert.join("\n");

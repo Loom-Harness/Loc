@@ -1,0 +1,80 @@
+# D-GATED-WRITES — on node, a row changes only through a generated function that checks the gate
+
+**Status:** PINNED (owner ruling, 2026-12-23).
+
+**Decision.** A row a store loaded is read-only: it has no operations, and its
+fields and lists cannot be assigned or pushed to. Each aggregate has one gates
+module, `<context>/<aggregate>.gates.ts`, whose functions are the only way to
+change a row:
+
+| act | call | what the store takes |
+|---|---|---|
+| operation | `await orders.save(await shipOrder(work, order, "DHL"))` | `Changed<…>` |
+| create | `await orders.insert(await newOrder(work, { code }))` | `New<…>` |
+| remove | `await orders.remove(await destroyOrder(work, order))` | `Removed<…>` |
+
+- Every operation gets a function, gated or not.
+- Every act is awaited, because a gate may ask the database. `save` refuses a
+  row an act is still running on.
+- The generic update is gated by its own `requires`, judged on the merged
+  values. A caller who sends a field they cannot read is refused
+  ([masked fields](../auth.md#masked-fields-and-the-generated-update)).
+- A gate that reads no row may also run early in a route, so that 403 comes
+  before 404 or 409. The act checks it again, so a gate checked early allows nothing
+  by itself.
+- `onAllowed` runs between the gates and the act: the `If-Match` check of an
+  entry, so 403 comes before 409. It exists only where a gate runs.
+- A statement between a load and its act (`precondition x.addr != null`) stays in the
+  body, where it proves the act's arguments. The act's gates then also run right
+  after the load, so 403 still comes before that statement's 422.
+- "Operation invoked" is logged and counted inside the function, after the
+  gates: a refused act was not invoked.
+- A body holds its repository as `Handed<Aggregate>Repository`
+  (`<context>/repository-ports.ts`): the reads answer read-only rows, `insert`,
+  `save` and `remove` take only what the table above names, and there is no delete
+  by id. A domain service is handed the reads alone.
+- A list read off a row is copied where a body passes it on (`[...order.tags]`), so
+  whoever takes it cannot change the row through it.
+- A generated body casts no row, and imports neither an aggregate's class nor a
+  caller maker.
+
+```ddd
+aggregate Order {
+  code: string
+  carrier: string?
+  create(code: string) requires currentUser.role == agent { }
+  operation ship(carrier: string) requires currentUser.role == agent && code != "hold" {
+    this.carrier := carrier
+  }
+}
+```
+
+```ts
+// generated (node) — orders/order.gates.ts
+export type ReadOnlyOrder = ReadOnlyRow<Order, "ship">;
+export type LoadedOrder = Loaded<ReadOnlyOrder>;
+
+export function shipOrder<Row$ extends LoadedOrder | ChangedOrder | NewOrder>(work: HandedWork<Actor<User>>, order: Row$, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row$, NewOrder, ChangedOrder>> {
+  return gatedAsync(order, "shipOrder", async () => {
+    if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" && code != \"hold\"");
+    await onAllowed?.();
+    … // the log line and the counter
+    writable(order).ship(carrier);
+    return order as unknown as Acted<Row$, NewOrder, ChangedOrder>;
+  });
+}
+```
+
+**Why.** When the check stands in each caller, nothing makes a caller have it: a
+hand-written handler, a workflow or a domain service that forgets it compiles
+and changes the row.
+
+**Rejected.**
+
+- *A proof passed to the operation* (`order.ship(allowed, "DHL")`). The compiler
+  accepts a proof made for another row, or used after the row changed. The
+  domain class would import authorization types, and every model unit test
+  would need a proof.
+- *The gate inside `save`.* `save` cannot know which operations ran.
+
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`
