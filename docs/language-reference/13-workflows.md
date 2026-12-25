@@ -1220,6 +1220,12 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 `rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
 
+The order of an entry is: the gates that read only the request, then the count in its own statement, then the body's transaction. So on `platform: node`:
+
+- a repeat of an `Idempotency-Key` answers the stored result and is not counted again;
+- a request that such a gate refuses is not counted;
+- a request that fails after its count (a 5xx, a rolled-back body) keeps the count.
+
 ```ddd
 commandHandler ImportOrders(cmd: Import)
     requires currentUser.role == manager

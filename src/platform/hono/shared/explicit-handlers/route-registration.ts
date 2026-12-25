@@ -200,8 +200,10 @@ export function routeRegistration(at: {
   readonly tenancyHost: HatchHost["sys"] | undefined;
   readonly request: RouteRequest;
   readonly answers: RouteAnswers;
+  /** The route counts its caller (`rateLimited`) before it writes. */
+  readonly counts: boolean;
 }): string[] {
-  const { api, route, h, ctx, tenancyHost, request, answers } = at;
+  const { api, route, h, ctx, tenancyHost, request, answers, counts } = at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { patchedTypes, bodylessCommand } = request;
@@ -223,6 +225,7 @@ export function routeRegistration(at: {
       handlerEntryKey(h, ctx),
       "    ",
       bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,
+      counts,
     ),
   );
   const reqParts: string[] = [];

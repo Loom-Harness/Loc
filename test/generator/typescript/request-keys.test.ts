@@ -97,8 +97,11 @@ const connection = {
   transaction: (work: (tx: unknown) => Promise<unknown>) => work(connection),
 };
 const request = {
-  async run(_db: unknown, work: () => Promise<void>) {
-    await work();
+  async run(
+    transact: (route: (tx: unknown) => Promise<void>) => Promise<void>,
+    work: () => Promise<void>,
+  ) {
+    await transact(() => work());
     return { flush: async () => {} };
   },
 };
@@ -121,7 +124,10 @@ async function load(): Promise<Middleware> {
     "hono/factory": { createMiddleware: (m: Middleware) => m },
     "hono/route": { matchedRoutes: () => [] },
     "hono/utils/handler": { findTargetHandler: () => undefined },
-    "../platform/request-transaction": { declaredIsolation: () => level },
+    "../platform/request-transaction": {
+      declaredIsolation: () => level,
+      declaresCount: () => false,
+    },
     "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
     "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
     "../platform/idempotency.store": { openRequestKeys: () => store },

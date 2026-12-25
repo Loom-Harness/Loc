@@ -21,6 +21,7 @@ import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
+import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import {
   pagedRunReadTakesCurrentUser,
   pagedRunUsesCurrentUser,
@@ -344,7 +345,16 @@ export function emitRouteHandler(
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
   return [
-    ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers }),
+    ...routeRegistration({
+      api,
+      route,
+      h,
+      ctx,
+      tenancyHost,
+      request,
+      answers,
+      counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
+    }),
     ...locals.lines,
     ...body.lines,
     `  },`,
