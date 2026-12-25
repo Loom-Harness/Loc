@@ -322,7 +322,7 @@ function streamStore(
 // ---------------------------------------------------------------------------
 
 /** The state fields the store converts as it loads and saves a row. */
-export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
+function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
   return (wf.stateFields ?? []).filter(
     (f) => f.name !== wf.correlationField && storedUnlikeDomain(f.type, ctx),
   );
