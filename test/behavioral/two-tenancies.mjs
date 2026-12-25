@@ -120,7 +120,7 @@ export async function run() {
       send("clinics", "sam", "GET", "/api/projections/visit_countries"),
       send("labs", "lena", "GET", "/api/projections/sample_countries"),
     ]);
-    const arrived = (rs) => rs.every((r) => Array.isArray(r.body) && r.body.length === 1 && r.body[0].renames === 1);
+    const arrived = (rs) => rs.every((r) => r.body?.items?.length === 1 && r.body.items[0].renames === 1);
     let folds = await reads();
     for (let i = 0; i < 400 && !arrived(folds); i += 1) { await sleep(25); folds = await reads(); }
     check("shared: an event of the shared context reaches a fold of each tenancy, one row for every tenant",

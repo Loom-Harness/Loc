@@ -126,11 +126,17 @@
       "method": "GET",
       "path": "/api/workflows/acknowledge/instances",
       "status": 200,
-      "body": [
-        {
-          "note": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "note": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,

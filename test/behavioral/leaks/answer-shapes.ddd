@@ -56,7 +56,7 @@ system AnswerShapes {
       queryHandler PartCondFirst(id: Note id, t: string, pick: bool): LineResponse? { let n = Note.get(id)  let r = n.lines  return pick ? r.firstOrNull : null }
       queryHandler PartOne(id: Note id, t: string, pick: bool): LineResponse { let n = Note.get(id)  let r = n.lines  return r.first }
       queryHandler PartCondOne(id: Note id, t: string, pick: bool): LineResponse { let n = Note.get(id)  let r = n.lines  return pick ? r.first : r.first }
-      queryHandler CodesList(t: string, pick: bool): Codes[] { let r = Codes.all()  return r }
+      queryHandler CodesList(t: string, pick: bool): Codes paged { let r = Codes.all()  return r }
       queryHandler CodesSome(t: string, pick: bool): Codes[] { let r = Codes.all()  return r.where(x => x.batch > 0) }
       queryHandler CodesFew(t: string, pick: bool): Codes[] { let r = Codes.all()  return r.take(2) }
       queryHandler CodesCond(t: string, pick: bool): Codes[] { let r = Codes.all()  return pick ? r : r.take(1) }
@@ -68,7 +68,7 @@ system AnswerShapes {
       queryHandler CodesCondFirst(t: string, pick: bool): Codes? { let r = Codes.all()  return pick ? r.firstOrNull : null }
       queryHandler CodesOne(t: string, pick: bool): Codes { let r = Codes.all()  return r.first }
       queryHandler CodesCondOne(t: string, pick: bool): Codes { let r = Codes.all()  return pick ? r.first : r.first }
-      queryHandler RunList(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return r }
+      queryHandler RunList(t: string, pick: bool): RunInstance paged { let r = Run.instances()  return r }
       queryHandler RunSome(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return r.where(x => x.steps >= 0) }
       queryHandler RunFew(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return r.take(2) }
       queryHandler RunCond(t: string, pick: bool): RunInstance[] { let r = Run.instances()  return pick ? r : r.take(1) }

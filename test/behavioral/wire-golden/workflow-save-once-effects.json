@@ -107,11 +107,17 @@
       "method": "GET",
       "path": "/api/workflows/record_bump/instances",
       "status": 200,
-      "body": [
-        {
-          "counter": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "counter": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,

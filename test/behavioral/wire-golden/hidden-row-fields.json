@@ -89,26 +89,38 @@
       "method": "GET",
       "path": "/api/projections/codes",
       "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "door": "<uuid>",
+            "double": 14,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
       "method": "GET",
       "path": "/api/all-codes",
       "status": 200,
-      "body": [
-        {
-          "door": "<uuid>",
-          "double": 14,
-          "name": "north"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "door": "<uuid>",
+            "double": 14,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
@@ -182,12 +194,18 @@
       "method": "GET",
       "path": "/api/workflows/watch/instances",
       "status": 200,
-      "body": [
-        {
-          "doorId": "<volatile:key>",
-          "entries": 7
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "doorId": "<volatile:key>",
+            "entries": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,
@@ -253,16 +271,22 @@
       "method": "GET",
       "path": "/api/workflows/fit/instances",
       "status": 200,
-      "body": [
-        {
-          "cost": "5.0000",
-          "doorId": "<volatile:key>",
-          "lock": {
-            "bolts": 3,
-            "brand": "abus"
+      "body": {
+        "items": [
+          {
+            "cost": "5.0000",
+            "doorId": "<volatile:key>",
+            "lock": {
+              "bolts": 3,
+              "brand": "abus"
+            }
           }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 22,
@@ -290,16 +314,22 @@
       "method": "GET",
       "path": "/api/workflows/fit_log/instances",
       "status": 200,
-      "body": [
-        {
-          "cost": "5.0000",
-          "doorId": "<volatile:key>",
-          "lock": {
-            "bolts": 3,
-            "brand": "abus"
+      "body": {
+        "items": [
+          {
+            "cost": "5.0000",
+            "doorId": "<volatile:key>",
+            "lock": {
+              "bolts": 3,
+              "brand": "abus"
+            }
           }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 25,

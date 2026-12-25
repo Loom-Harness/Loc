@@ -123,14 +123,14 @@ async function run(a, b, model) {
       );
     const read = async (path) =>
       (await replicaA.app.fetch(new Request("http://x" + path))).json();
-    const rows = await read("/api/order-board");
+    const rows = (await read("/api/order-board")).items;
     check(
       "the relayed fold and the broadcast fold each apply their event once",
       rows.length === 1 && rows[0].broadcast === 1 && (!model.counted || rows[0].placed === 1),
       { rows },
     );
     if (model.counted) {
-      const instances = await read("/api/workflows/count/instances");
+      const { items: instances } = await read("/api/workflows/count/instances");
       check(
         "a reaction fed by the broadcast runs once",
         instances.length === 1 && instances[0].times === 1,

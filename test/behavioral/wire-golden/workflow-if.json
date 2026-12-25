@@ -443,16 +443,22 @@
       "method": "GET",
       "path": "/api/workflows/follow/instances",
       "status": 200,
-      "body": [
-        {
-          "pings": 2,
-          "prov": "<uuid>"
-        },
-        {
-          "pings": 1,
-          "prov": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "pings": 2,
+            "prov": "<uuid>"
+          },
+          {
+            "pings": 1,
+            "prov": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 37,

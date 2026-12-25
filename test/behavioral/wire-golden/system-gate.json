@@ -54,7 +54,13 @@
       "method": "GET",
       "path": "/api/workflows/mark_card/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 5,
@@ -75,7 +81,13 @@
       "method": "GET",
       "path": "/api/workflows/trace_refused/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 7,
@@ -96,7 +108,13 @@
       "method": "GET",
       "path": "/api/workflows/trace_both/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 9,
@@ -117,11 +135,17 @@
       "method": "GET",
       "path": "/api/workflows/trace_admitted/instances",
       "status": 200,
-      "body": [
-        {
-          "card": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "card": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 11,

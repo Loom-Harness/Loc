@@ -45,24 +45,30 @@
       "method": "GET",
       "path": "/api/projections/order_board",
       "status": 200,
-      "body": [
-        {
-          "audit": {
-            "made": {
-              "atTime": "<timestamp>",
-              "who": "system"
+      "body": {
+        "items": [
+          {
+            "audit": {
+              "made": {
+                "atTime": "<timestamp>",
+                "who": "system"
+              },
+              "note": "placed"
             },
-            "note": "placed"
-          },
-          "leg": null,
-          "orderRef": "<uuid>",
-          "seen": null,
-          "stamp": {
-            "atTime": "<timestamp>",
-            "who": "clerk"
+            "leg": null,
+            "orderRef": "<uuid>",
+            "seen": null,
+            "stamp": {
+              "atTime": "<timestamp>",
+              "who": "clerk"
+            }
           }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,

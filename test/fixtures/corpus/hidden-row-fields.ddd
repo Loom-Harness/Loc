@@ -76,7 +76,7 @@ system HiddenRowFields {
         apply(e: Fitted) { cost := e.cost  lock := e.lock  floor := e.cost * 2  pin := e.pin }
       }
 
-      queryHandler AllCodes(): Codes[] {
+      queryHandler AllCodes(): Codes paged {
         let rows = Codes.all()
         return rows
       }
@@ -134,7 +134,7 @@ system HiddenRowFields {
     // Computed from the `internal` column, which stays out itself.
     expect(api.codes.byKey(door).double).toBe(14)
     expect(api.codes.list().first().name).toBe("north")
-    expect(api.doors.allCodes().first().double).toBe(14)
+    expect(api.doors.allCodes().items.first().double).toBe(14)
     expect(api.doors.anyCode().double).toBe(14)
     expect(api.doors.someCodes(true).first().double).toBe(14)
     expect(api.doors.someCodes(false).first().double).toBe(14)

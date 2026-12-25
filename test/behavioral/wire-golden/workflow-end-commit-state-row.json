@@ -133,12 +133,18 @@
       "method": "GET",
       "path": "/api/workflows/archive_run/instances",
       "status": 200,
-      "body": [
-        {
-          "bin": "<uuid>",
-          "steps": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bin": "<uuid>",
+            "steps": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,

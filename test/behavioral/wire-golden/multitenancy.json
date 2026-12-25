@@ -119,12 +119,18 @@
       "method": "GET",
       "path": "/api/projections/publications",
       "status": 200,
-      "body": [
-        {
-          "count": 2,
-          "plan": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "count": 2,
+            "plan": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 11,

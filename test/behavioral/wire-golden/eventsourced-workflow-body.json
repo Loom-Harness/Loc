@@ -74,18 +74,24 @@
       "method": "GET",
       "path": "/api/workflows/billing/instances",
       "status": 200,
-      "body": [
-        {
-          "billed": 7,
-          "noted": false,
-          "orderId": "<volatile:key>"
-        },
-        {
-          "billed": 3,
-          "noted": true,
-          "orderId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "billed": 7,
+            "noted": false,
+            "orderId": "<volatile:key>"
+          },
+          {
+            "billed": 3,
+            "noted": true,
+            "orderId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,

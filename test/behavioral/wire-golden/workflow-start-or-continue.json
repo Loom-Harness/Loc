@@ -70,13 +70,19 @@
       "method": "GET",
       "path": "/api/workflows/restock/instances",
       "status": 200,
-      "body": [
-        {
-          "itemId": "<volatile:key>",
-          "lastN": 4,
-          "restocks": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "itemId": "<volatile:key>",
+            "lastN": 4,
+            "restocks": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,

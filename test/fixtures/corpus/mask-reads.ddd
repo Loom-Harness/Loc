@@ -46,7 +46,7 @@ system MaskReads {
           count := count + 1
         }
       }
-      queryHandler AllPayments(): Payments[] {
+      queryHandler AllPayments(): Payments paged {
         let rows = Payments.all()
         return rows
       }
@@ -117,7 +117,7 @@ system MaskReads {
     expect(api.payments.list().first().total).toBe(40)
     expect(api.staff.anyPayment().total).toBe(40)
     expect(api.staff.someEmployees("Ada", true).first().salary).not.toBeNull()
-    expect(api.staff.allPayments().first().total).toBe(40)
+    expect(api.staff.allPayments().items.first().total).toBe(40)
     expect(api.staff.onePayment(e).total).toBe(40)
 
     as { id: "s", role: "staff" }
@@ -141,7 +141,7 @@ system MaskReads {
     expect(api.staff.someEmployees("Ada", true).first().name).toBe("Ada")
     expect(api.staff.someEmployees("Ada", false).first().salary).toBeNull()
     expect(api.staff.anyPayment().count).toBe(1)
-    expect(api.staff.allPayments().first().total).toBeNull()
+    expect(api.staff.allPayments().items.first().total).toBeNull()
     expect(api.staff.onePayment(e).total).toBeNull()
 
     // The redaction copies the row: the stored value is intact.

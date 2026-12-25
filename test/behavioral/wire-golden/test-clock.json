@@ -109,24 +109,36 @@
       "method": "GET",
       "path": "/api/workflows/night_run/instances",
       "status": 200,
-      "body": [
-        {
-          "ranAt": "<timestamp>",
-          "sweep": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "ranAt": "<timestamp>",
+            "sweep": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 11,
       "method": "GET",
       "path": "/api/workflows/poll_run/instances",
       "status": 200,
-      "body": [
-        {
-          "ranAt": "<timestamp>",
-          "sweep": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "ranAt": "<timestamp>",
+            "sweep": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -142,32 +154,44 @@
       "method": "GET",
       "path": "/api/workflows/night_run/instances",
       "status": 200,
-      "body": [
-        {
-          "ranAt": "<timestamp>",
-          "sweep": "<uuid>"
-        },
-        {
-          "ranAt": "<timestamp>",
-          "sweep": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "ranAt": "<timestamp>",
+            "sweep": "<uuid>"
+          },
+          {
+            "ranAt": "<timestamp>",
+            "sweep": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/workflows/poll_run/instances",
       "status": 200,
-      "body": [
-        {
-          "ranAt": "<timestamp>",
-          "sweep": "<uuid>"
-        },
-        {
-          "ranAt": "<timestamp>",
-          "sweep": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "ranAt": "<timestamp>",
+            "sweep": "<uuid>"
+          },
+          {
+            "ranAt": "<timestamp>",
+            "sweep": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 15,

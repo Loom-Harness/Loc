@@ -67,48 +67,60 @@
       "method": "GET",
       "path": "/api/projections/board",
       "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "home": {
-            "fee": "2.5000",
-            "rate": 0.5,
-            "since": "<timestamp>",
-            "street": "Main"
-          },
-          "n": 1,
-          "ok": true,
-          "pay": null,
-          "rate": 1.5,
-          "tags": [],
-          "tier": "Gold",
-          "who": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "home": {
+              "fee": "2.5000",
+              "rate": 0.5,
+              "since": "<timestamp>",
+              "street": "Main"
+            },
+            "n": 1,
+            "ok": true,
+            "pay": null,
+            "rate": 1.5,
+            "tags": [],
+            "tier": "Gold",
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,
       "method": "GET",
       "path": "/api/projections/board",
       "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "home": {
-            "fee": "2.5000",
-            "rate": 0.5,
-            "since": "<timestamp>",
-            "street": "Main"
-          },
-          "n": 1,
-          "ok": true,
-          "pay": null,
-          "rate": 1.5,
-          "tags": [],
-          "tier": "Gold",
-          "who": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "home": {
+              "fee": "2.5000",
+              "rate": 0.5,
+              "since": "<timestamp>",
+              "street": "Main"
+            },
+            "n": 1,
+            "ok": true,
+            "pay": null,
+            "rate": 1.5,
+            "tags": [],
+            "tier": "Gold",
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
@@ -202,24 +214,30 @@
       "method": "GET",
       "path": "/api/projections/board",
       "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "home": {
-            "fee": "2.5000",
-            "rate": 0.5,
-            "since": "<timestamp>",
-            "street": "Main"
-          },
-          "n": 1,
-          "ok": true,
-          "pay": null,
-          "rate": 1.5,
-          "tags": [],
-          "tier": "Gold",
-          "who": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "home": {
+              "fee": "2.5000",
+              "rate": 0.5,
+              "since": "<timestamp>",
+              "street": "Main"
+            },
+            "n": 1,
+            "ok": true,
+            "pay": null,
+            "rate": 1.5,
+            "tags": [],
+            "tier": "Gold",
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,

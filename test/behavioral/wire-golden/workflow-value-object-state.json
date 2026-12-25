@@ -23,25 +23,31 @@
       "method": "GET",
       "path": "/api/workflows/hire/instances",
       "status": 200,
-      "body": [
-        {
-          "main": {
-            "name": "Dana",
-            "phone": "555",
-            "tier": "Gold"
-          },
-          "offer": {
-            "pay": "4.5000",
-            "range": {
-              "high": 2.25,
-              "low": 1.5
+      "body": {
+        "items": [
+          {
+            "main": {
+              "name": "Dana",
+              "phone": "555",
+              "tier": "Gold"
             },
-            "stretch": null
-          },
-          "person": "<uuid>",
-          "rate": 2.25
-        }
-      ]
+            "offer": {
+              "pay": "4.5000",
+              "range": {
+                "high": 2.25,
+                "low": 1.5
+              },
+              "stretch": null
+            },
+            "person": "<uuid>",
+            "rate": 2.25
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
@@ -105,18 +111,24 @@
       "method": "GET",
       "path": "/api/workflows/track/instances",
       "status": 200,
-      "body": [
-        {
-          "calls": 102,
-          "first": null,
-          "last": {
-            "name": "Bo",
-            "phone": "1",
-            "tier": "Gold"
-          },
-          "person": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "calls": 102,
+            "first": null,
+            "last": {
+              "name": "Bo",
+              "phone": "1",
+              "tier": "Gold"
+            },
+            "person": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
