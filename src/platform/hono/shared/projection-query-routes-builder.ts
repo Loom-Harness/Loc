@@ -96,6 +96,7 @@ import {
 import {
   type GatheredRecord,
   gatheredRecord,
+  memberKey,
   recordMembers,
 } from "../../../ir/plan/disclosures.js";
 import {
@@ -737,6 +738,32 @@ function emitQueryProjectionRoute(
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
   let wire: string[] | null = null;
+  // A field computed from a masked member of the source, decided once: a mask
+  // reads the principal alone.
+  const flagOf = new Map<string, string>();
+  const hidden = new Map(
+    (p.query!.rowMasks ?? []).map((m) => {
+      const pred = renderModuleExpr(m.seenWhen, {
+        thisName: "this",
+        principalExpr: "currentUser",
+      });
+      const flag = flagOf.get(pred) ?? `__sees_${m.field}`;
+      flagOf.set(pred, flag);
+      return [m.field, flag] as const;
+    }),
+  );
+  /** Whether the caller is shown `member` of the source row, for the read record:
+   *  where a field computed from it is.  Undefined when one is shown to everyone. */
+  const seesSource = (member: string): string | undefined => {
+    const flags = (recording.record?.columns ?? [])
+      .filter((c) =>
+        c.reads.some((read) => read.alias === undefined && memberKey(read.member) === member),
+      )
+      .map((c) => hidden.get(c.name));
+    if (flags.length === 0 || flags.includes(undefined)) return undefined;
+    const any = [...new Set(flags)].join(" || ");
+    return any.includes(" || ") ? `(${any})` : any;
+  };
   /** Declare the row's serializer and answer the call of it.  `binds` are the
    *  statements its fields read. */
   const rowWire = (
@@ -748,20 +775,6 @@ function emitQueryProjectionRoute(
     served: readonly string[] = [],
     locals: readonly string[] = [],
   ) => {
-    // A field computed from a masked member of the source, decided once: a mask
-    // reads the principal alone.
-    const flagOf = new Map<string, string>();
-    const hidden = new Map(
-      (p.query!.rowMasks ?? []).map((m) => {
-        const pred = renderModuleExpr(m.seenWhen, {
-          thisName: "this",
-          principalExpr: "currentUser",
-        });
-        const flag = flagOf.get(pred) ?? `__sees_${m.field}`;
-        flagOf.set(pred, flag);
-        return [m.field, flag] as const;
-      }),
-    );
     if (hidden.size > 0) readerUsesUser = true;
     const binds = [
       ...joinBinds,
@@ -1097,7 +1110,7 @@ function emitQueryProjectionRoute(
         return [sel.field, storedWire(column, t, optional, nullable, ctx, unset)];
       }),
       [],
-      gatheredLines(() => ({ row: "r", sees: () => undefined })),
+      gatheredLines(() => ({ row: "r", sees: seesSource })),
       values ? [`const ${STORED_VALUES} = ${values};`] : [],
     );
   };
@@ -1359,7 +1372,7 @@ function emitQueryProjectionRoute(
   }
   const rowAt = (alias: string | undefined): GatheredAccess => {
     const join = alias === undefined ? undefined : aliasMap.get(alias);
-    if (!join) return { row: "r", sees: () => undefined };
+    if (!join) return { row: "r", sees: seesSource };
     const port = joinPorts.has(alias!) ? { concrete: `${join.bindVar}.${CONCRETE}` } : {};
     return { row: join.bindVar, sees: (m) => join.seen?.get(m), ...port };
   };
