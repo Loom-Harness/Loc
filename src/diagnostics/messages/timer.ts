@@ -44,6 +44,10 @@ export const messages = {
     `applied by its context's \`has multitenancy\`), but a timer fires with no tenant.  Declare the tick ` +
     `tenant-less — no \`is tenantOwned\`, in a context without \`has multitenancy\` — and enter each tenant ` +
     `in its reaction with \`with currentTenant = … { … }\`.`,
+  "loom.timer-event-shape#extra-fields": (p: { event: unknown; name: unknown; fields: unknown }) =>
+    `tick event '${p.event}' (fired by timerSource '${p.name}') declares ${p.fields}: a tick carries ` +
+    `'at: datetime' and nothing else, and is listened to without a key. Read what the tick works on ` +
+    `inside the reaction.`,
   "loom.timer-event-shape#no-at-field": (p: { event: unknown; name: unknown }) =>
     `tick event '${p.event}' (fired by timerSource '${p.name}') has no 'at: datetime' field; the reacting workflow body cannot read the fire time.`,
   "loom.timer-needs-state#owner-binds-no-state": (p: { name: unknown; owner: unknown }) =>
@@ -51,7 +55,7 @@ export const messages = {
   "loom.timer-needs-state#context-has-no-db-owner": (p: { name: unknown; context: unknown }) =>
     `timerSource '${p.name}' fires an event in context '${p.context}', which no database-backed deployable owns. Single-fire delivery needs a Postgres advisory lock — host the context on a backend that binds a relational 'state' resource.`,
   "loom.timer-source-unbound": (p: { name: unknown; event: unknown }) =>
-    `timerSource '${p.name}' fires '${p.event}', but no workflow reacts to it ('on(_: ${p.event})' / 'create(_: ${p.event}) by …'). The timer will run and emit into the void.`,
+    `timerSource '${p.name}' fires '${p.event}', but no workflow reacts to it ('on(_: ${p.event})'). The timer will run and emit into the void.`,
   "loom.timer-source-unbound#unreachable": (p: {
     name: unknown;
     event: unknown;

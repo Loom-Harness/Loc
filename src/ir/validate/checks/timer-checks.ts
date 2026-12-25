@@ -16,6 +16,7 @@ import { reactedEventNames, timerOwner, timerTickEndpoints } from "../../enrich/
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
+  FieldIR,
   SystemIR,
   TimerSourceIR,
 } from "../../types/loom-ir.js";
@@ -94,10 +95,24 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
           source: sys.name,
         });
       }
-      const hasAt = eventDecl.fields.some(
-        (f) => f.name === "at" && f.type.kind === "primitive" && f.type.name === "datetime",
-      );
-      if (!hasAt) {
+      // A tick is the time and nothing else (ruling 199): no field a
+      // listener could route on, so it is listened to without a key.
+      const isAt = (f: FieldIR): boolean =>
+        f.name === "at" && f.type.kind === "primitive" && f.type.name === "datetime";
+      const extra = eventDecl.fields.filter((f) => !isAt(f));
+      if (extra.length > 0) {
+        diags.push({
+          severity: "error",
+          code: "loom.timer-event-shape",
+          message: diagMessage("loom.timer-event-shape#extra-fields", {
+            event: ts.event,
+            name: ts.name,
+            fields: extra.map((f) => `'${f.name}'`).join(", "),
+          }),
+          source: sys.name,
+        });
+      }
+      if (!eventDecl.fields.some(isAt)) {
         diags.push({
           severity: "warning",
           code: "loom.timer-event-shape",
