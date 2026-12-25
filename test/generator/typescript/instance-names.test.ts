@@ -46,6 +46,14 @@ describe("the words for an aggregate's instances", () => {
     expect(named(src, { aggregate: "order" })).toBe(src);
   });
 
+  it("keeps the instance apart from a local the emitter numbered itself", () => {
+    const src =
+      "function f(aggregate: A) {\n  const __order__0 = rows(aggregate.id);\n  return use(__order__0, aggregate);\n}\n";
+    expect(named(src, { aggregate: "order" })).toBe(
+      "function f(order: A) {\n  const order2 = rows(order.id);\n  return use(order2, order);\n}\n",
+    );
+  });
+
   it("does not shadow an import or take a reserved word", () => {
     expect(named(save, { aggregate: "schema" })).toContain("async save(schema2: Order)");
     expect(named(save, { aggregate: "case" })).toContain("async save(case2: Order)");

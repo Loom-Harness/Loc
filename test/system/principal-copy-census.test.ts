@@ -37,6 +37,8 @@ const HOME_ORG_SPELLERS: Record<string, string> = {
   "ir/plan/principal-copy.ts": "the fact itself",
   "platform/hono/shared/auth-emit.ts":
     "the switch gate's local for the caller's home org (no copy is built there)",
+  "platform/hono/shared/auth-callers.ts":
+    "a cause's home org, read off the stored copy to ask the registry again (no copy is built there)",
   "generator/java/emit/auth.ts": "the frozen switch gate's local for the home org",
   "generator/dotnet/auth-emit.ts": "the frozen switch gate's local for the home org",
   "generator/typescript/emit/history-actors.ts":

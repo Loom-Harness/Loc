@@ -55,6 +55,13 @@ system FileAccess {
         apply(e: Opened) { title := e.title  proof := e.proof }
         apply(e: Swapped) { second := e.other }
       }
+      // The second row takes a key the first one holds in the same transaction.
+      workflow holdTwice transactional {
+        create(f: File) {
+          send CreateEmb { title: "first", body: f }
+          send CreateEmb { title: "second", body: f }
+        }
+      }
       projection LedProof keyed by led {
         led: Led id
         proof: File?
@@ -97,4 +104,5 @@ language Domain {
   term Note { plural: Notes }
   term DocPage { plural: DocPages }
   term EmbPage { plural: EmbPages }
+  term holdTwice { plural: holdTwices }
 }

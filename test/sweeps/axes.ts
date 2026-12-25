@@ -54,6 +54,10 @@ export interface Point {
   readonly user?: boolean;
   /** A second context, `C2`, hosted by the same deployable. */
   readonly other?: string;
+  /** Adapters, each for a port of `C`: `<name> for C.<port>`. */
+  readonly adapters?: readonly string[];
+  /** Plurals the model declares: term → plural. */
+  readonly plurals?: Readonly<Record<string, string>>;
 }
 
 /** The enum, value objects and aggregate `text` names, and only those. */
@@ -101,8 +105,16 @@ export function system(p: Point): string {
   ${p.eventLog ? "resource ev { for: C, kind: eventLog, use: pg }" : ""}
   ${p.cached ? "storage hot { type: inMemory } resource ch { for: C, kind: cache, use: hot, ttl: 5m }" : ""}
   ${files ? "storage up { type: localDisk } resource fs { for: C, kind: objectStore, use: up }" : ""}
-  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] serves: A port: 4000 ${p.user ? "auth: required" : ""} }
+  ${(p.adapters ?? []).map((a) => `adapter ${a}`).join("\n  ")}
+  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] ${p.adapters ? `adapters: [${p.adapters.map((a) => a.split(" ")[0]).join(", ")}]` : ""} serves: A port: 4000 ${p.user ? "auth: required" : ""} }
   ${p.ui ? "deployable web { platform: web targets: d ui: W design: shadcn port: 3000 }" : ""}
+}
+${
+  p.plurals
+    ? `language Words { ${Object.entries(p.plurals)
+        .map(([t, n]) => `term ${t} { plural: ${n} }`)
+        .join(" ")} }`
+    : ""
 }
 `);
 }
@@ -285,7 +297,7 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     // A workflow's row has no type an author can name.
     instance: ["int", "Saga.instance(h)", "r.n"],
     instances: ["int", "Saga.instances()", "r.count"],
-    history: ["AuditEntry[]", "H.history(h)"],
+    history: ["AuditEntry paged", "H.history(h)"],
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {

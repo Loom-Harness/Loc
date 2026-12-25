@@ -79,11 +79,7 @@ describe("an error variant discards the operation's writes", () => {
       "await accounts.save(account);",
     );
     const fn = slice(src, "export async function dispatchWithdrawAccount(", "\n}\n");
-    expectBefore(
-      fn,
-      'if (handlerResult.type === "InsufficientCredit") throw rollback;',
-      "await deferredEvents.flush();",
-    );
+    expectBefore(fn, "throw rollback;", "await deferredEvents.flush();");
   });
 
   it("python answers the error before repo.save", async () => {

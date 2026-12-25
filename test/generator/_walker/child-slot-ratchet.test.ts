@@ -41,7 +41,7 @@
 // as such.
 // ---------------------------------------------------------------------------
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -49,6 +49,7 @@ import { describe, expect, it } from "vitest";
 import { felizTarget } from "../../../src/generator/feliz/feliz-target.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { liveSourceFiles } from "../../_helpers/live-sources.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -96,11 +97,6 @@ const SPLICE_OPT_INS = new Map<string, string>([
       "real sequence, so a `For` among them splices.",
   ],
   [
-    "src/generator/angular/walker/angular-target.ts#renderAngularUserComponent",
-    "Content-projected children are sibling elements in the template.  Angular ignores the " +
-      "flag anyway (`@for` is a structural block either way), but the slot IS a sequence.",
-  ],
-  [
     "src/generator/react/walker/page-shell.ts#renderUserComponentFile",
     "NOT a `ChildSlot` — the React `children` PROP name, pushed onto the shell's destructure " +
       "list.  Registered so the census stays a complete, decided list rather than a filtered one.",
@@ -112,16 +108,6 @@ interface Site {
   rel: string;
   line: number;
   snippet: string;
-}
-
-function tsFilesUnder(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const p = path.join(dir, entry);
-    if (statSync(p).isDirectory()) out.push(...tsFilesUnder(p));
-    else if (p.endsWith(".ts") && !p.endsWith(".d.ts")) out.push(p);
-  }
-  return out;
 }
 
 /** Nearest enclosing NAMED function-ish declaration — survives line churn and
@@ -155,7 +141,7 @@ function sourceFileOf(abs: string): ts.SourceFile {
  *  default. */
 function childSlotDefaults(): { key: string; initializer: string }[] {
   const out: { key: string; initializer: string }[] = [];
-  for (const abs of tsFilesUnder(GENERATOR_ROOT)) {
+  for (const abs of liveSourceFiles(GENERATOR_ROOT)) {
     const sf = sourceFileOf(abs);
     const rel = path.relative(repoRoot, abs).replaceAll(path.sep, "/");
     const visit = (n: ts.Node): void => {
@@ -175,7 +161,7 @@ function childSlotDefaults(): { key: string; initializer: string }[] {
 /** Leg 3's population. */
 function spliceOptInSites(): Site[] {
   const out: Site[] = [];
-  for (const abs of tsFilesUnder(GENERATOR_ROOT)) {
+  for (const abs of liveSourceFiles(GENERATOR_ROOT)) {
     const sf = sourceFileOf(abs);
     const rel = path.relative(repoRoot, abs).replaceAll(path.sep, "/");
     const visit = (n: ts.Node): void => {

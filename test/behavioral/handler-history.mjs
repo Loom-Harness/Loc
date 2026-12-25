@@ -8,6 +8,8 @@
 //   early      a parent saved ahead of a loop and again at the end has one
 //              `create` row
 //   refused    a call answering its error arm saves nothing and leaves no row
+//   answered   an operation that returns a value does so from its own route,
+//              after its row and lineage are written
 //   rollback   a save the database refuses leaves no row, of its turn or earlier
 //
 // Not a corpus `test e2e`: the order of the statements, the stored lineage and a
@@ -115,6 +117,12 @@ export async function run() {
     const taken = await send("/try-charge", { id: e, by: 5 });
     check("refused: the success arm writes its row after its save",
       taken.status < 300 && wrote.join() === "save,audit,lineage" && (await trail(e)).length === 1, { taken, wrote: [...wrote] });
+
+    // answered
+    const answer = await send("/orders/" + e + "/try_charge", { n: 7 });
+    check("answered: an operation's own route answers its result, its row and lineage written after the save",
+      answer.status === 200 && JSON.stringify(answer.body).includes("7") && wrote.join() === "save,audit,lineage" &&
+        (await trail(e)).length === 2, { answer, wrote: [...wrote] });
 
     // rollback
     const f1 = await open("F");

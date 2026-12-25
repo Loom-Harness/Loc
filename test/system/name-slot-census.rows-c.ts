@@ -57,7 +57,7 @@ system S {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
-    policy { write Org requires currentUser.tenantId == "root" }
+    policy { write Org requires currentUser.tenantId == "root"  allow on Org when currentUser.tenantId == "root" }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -270,7 +270,7 @@ system S {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) of this internal } }
   }
 }`,
       "pii",

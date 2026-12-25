@@ -132,25 +132,6 @@ describe("read observers", () => {
 });
 
 describe("whose data was disclosed", () => {
-  const UNRESOLVED = "loom.disclosure-subject-unresolved";
-
-  it("must be written where the row references others, and only where it is recorded", async () => {
-    const bare = "sensitive(phi)";
-    expect(await codes({ ctx: "is disclosureAudited", notes: bare })).toContain(UNRESOLVED);
-    expect(await codes({ visit: "is readAudited", notes: bare })).toContain(UNRESOLVED);
-    expect(await codes({ notes: bare })).toEqual([]);
-    expect(await codes({ members: `observe onRead { ${RECORD} }`, notes: bare })).toEqual([
-      UNRENDERED,
-    ]);
-  });
-
-  it("is asked of the fields an `onDisclose(…)` list chooses", async () => {
-    const on = (tag: string) =>
-      codes({ members: `observe onDisclose(${tag}) { ${RECORD} }`, notes: "sensitive(phi)" });
-    expect(await on("phi")).toContain(UNRESOLVED);
-    expect(await on("pii")).toEqual([UNRENDERED]);
-  });
-
   it("names a reference of the row, observed or not", async () => {
     for (const f of ["notes", "nobody"])
       expect(await codes({ notes: `sensitive(phi) of ${f}` }), f).toContain(

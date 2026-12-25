@@ -1198,7 +1198,7 @@ system OptRefColl {
   // A command's result is kept to answer a repeat of the request.
   "loom.command-sensitive-result": `
 context C {
-  aggregate P { ssn: string sensitive(pii) }
+  aggregate P { ssn: string sensitive(pii) of this }
   repository Ps for P { }
   command Look { p: P id }
   commandHandler look(cmd: Look): P { let x = Ps.getById(cmd.p)  return x }
@@ -4950,7 +4950,7 @@ system S {
         name: string
         operation nudge() { emit Nudged { lead: id } }
       }
-      event Nudged is tenantOwned { lead: Lead id sensitive(pii) }
+      event Nudged is tenantOwned { lead: Lead id sensitive(pii) of lead }
       workflow follow {
         lead: Lead id
         create(e: Nudged) by e.lead { }
@@ -4959,8 +4959,8 @@ system S {
   }
 }`,
   "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person has crud {
-      ssn: string sensitive(pii)
-      salary: money sensitive(pii) mask unless currentUser.role == hr
+      ssn: string sensitive(pii) of this
+      salary: money sensitive(pii) of this mask unless currentUser.role == hr
     }
    `),
   // A deployable serving `AApi from A` while hosting none of A's contexts.
@@ -4970,7 +4970,7 @@ system S {
   subdomain M {
     sensitivity { phi }
     context C has handlers {
-      aggregate Person has crud { ssn: string sensitive(pii) internal }
+      aggregate Person has crud { ssn: string sensitive(pii) of this internal }
     }
   }
 }`,
