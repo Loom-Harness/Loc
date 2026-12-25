@@ -43,4 +43,3 @@ is checked. A row without a check is run by hand.
 | A hand-written handler calls a store without `await`, or from a timer after it returned | a row stored for the wrong caller, or the process ends | `test/kit/node-work.test.ts`; in an app by hand |
 | A write apart (`Work.apart`) after its entry ended | the record is written | `test/kit/node-work.test.ts` |
 | `with currentUser = X` around an event with a listener that runs `with currentUser = cause` | the cause is `X`'s caller for one kind of delivery and `X` for another | by hand |
-| A hand-written handler assigns `ctx.currentUser.operatingTenant` | the row lands in that tenant | by hand |
