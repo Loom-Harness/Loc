@@ -644,7 +644,7 @@ var inScope = await _db.Categories.AnyAsync(x => x.Id == id && ((x.TenantId == R
 | Situation | Diagnostic |
 | --- | --- |
 | A `where` that is not a query predicate, or never reads the row | `loom.policy-row-not-queryable` |
-| A `when` that reads the row or is not a claim comparison | `loom.policy-when-not-caller-only` |
+| A `when` that reads the row, or tests anything but claims (a bool claim by itself, or a claim comparison) | `loom.policy-when-not-caller-only` |
 | `own` on an aggregate with no `createdBy` | `loom.policy-own-no-creator` |
 | A composing rule on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | Read scopes that reach each other through `exists` | `loom.policy-row-cycle` |
