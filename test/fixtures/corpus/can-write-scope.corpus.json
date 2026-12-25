@@ -69,7 +69,7 @@
     "explicitHandler GET /api/cases": "sharedTenancyIdentity",
     "explicitHandler GET /api/cases/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/cases/{id}/can_remark": "sharedTenancyIdentity",
-    "explicitHandler GET /api/doors/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cases/{id}/doors": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/cases/{id}/close": "sharedTenancyIdentity",
