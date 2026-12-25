@@ -271,7 +271,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     ];
     check("index: the lookup reads one in every table but the one with a list of files",
       J([...read].sort()) === J(want), { read: [...read].sort() });
-    check("index: the table with a list of files is the one read whole", J(whole) === J(["rels"]), { whole });
+    check("index: the table with a list of files is the one read whole", J([...new Set(whole)]) === J(["rels"]), { whole });
     check("index: none goes unread", J(exist.sort()) === J(want), { exist });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));

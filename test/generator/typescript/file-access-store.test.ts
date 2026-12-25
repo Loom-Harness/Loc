@@ -101,7 +101,7 @@ class DocRepository {
 }
 
 interface Store {
-  uploadFile(bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
+  uploadFile(db: unknown, bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
   downloadFile(db: unknown, events: unknown, key: string): Promise<unknown>;
   admitFiles(
     paths: string[][],
@@ -132,6 +132,11 @@ async function load(): Promise<Store> {
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
+    // Every upload is young here; the time limits are `upload-cleanup.mjs`'s.
+    "../platform/uploads.store": {
+      recordUpload: async () => undefined,
+      uploadExpired: async () => false,
+    },
     "../platform/obs/als": { requestContext },
     "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },
@@ -153,7 +158,7 @@ const download = (as: User, key: string) => {
 };
 const upload = async (as: User): Promise<string> => {
   current = as;
-  return (await store.uploadFile(new Uint8Array([1]), "text/plain")).key;
+  return (await store.uploadFile(db, new Uint8Array([1]), "text/plain")).key;
 };
 const save = (as: User, id: string, body: string, scan: string | null = null) => {
   current = as;

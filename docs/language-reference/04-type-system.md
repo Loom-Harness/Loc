@@ -428,6 +428,8 @@ def overdue(self) -> bool:
 
 `File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`. The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
 
+An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
+
 ```ddd
 aggregate Order is optimisticallyConcurrent {
   reference: string

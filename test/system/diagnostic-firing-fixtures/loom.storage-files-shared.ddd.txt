@@ -1,0 +1,14 @@
+system S {
+  subdomain Sub {
+    context A has handlers { aggregate Scan has crud { body: File } }
+    context B has handlers { aggregate Photo has crud { body: File } }
+  }
+  storage pg { type: postgres }
+  storage blobs { type: localDisk }
+  resource aState { for: A, kind: state, use: pg }
+  resource bState { for: B, kind: state, use: pg }
+  resource aFiles { for: A, kind: objectStore, use: blobs }
+  resource bFiles { for: B, kind: objectStore, use: blobs }
+  deployable a { platform: node contexts: [A] dataSources: [aState, aFiles] port: 3000 serves: none }
+  deployable b { platform: node contexts: [B] dataSources: [bState, bFiles] port: 3001 serves: none }
+}

@@ -9,8 +9,8 @@
 //
 // A table is purged only when the MODEL says its rows are a tenant's: a
 // `tenantOwned` aggregate, its event stream, a tenant's fold or workflow
-// instance, a delivery row, or the parts of such a row, reached by their
-// cascading foreign key.  A `tenant_id` column alone decides nothing, because
+// instance, a delivery row, the record of an upload, or the parts of such a row,
+// reached by their cascading foreign key.  A `tenant_id` column alone decides nothing, because
 // shared data may declare a field of that name.  Every table that is not purged
 // is one the job reads and reports when a row in it still names the tenant, so
 // a table this list misses is seen rather than lost.
@@ -152,7 +152,8 @@ export function tenantPurge(
     if (agedColumn(t.table) !== undefined) continue;
     const has = (column: string): boolean => t.table.columns.some((c) => c.name === column);
     if (t.chain.kind === "deployable") {
-      if (t.table.name === systemTables.name.outbox && has("tenant"))
+      const { outbox, upload } = systemTables.name;
+      if ((t.table.name === outbox || t.table.name === upload) && has("tenant"))
         add(t, { kind: "column", column: "tenant" });
       continue;
     }
@@ -252,7 +253,11 @@ export function uncoveredPlaces(
   const resource = (r: (typeof wired)[number]): string | undefined => {
     switch (r.kind) {
       case "objectStore":
-        return `object store '${r.name}': uploads no row holds, files whose key names no tenant, and objects the app wrote itself`;
+        return `object store '${r.name}': ${
+          tables.some((t) => t.name === systemTables.name.upload)
+            ? "uploads from before they were recorded that no row holds"
+            : "uploads no row holds"
+        }, files whose key names no tenant, and objects the app wrote itself`;
       case "queue":
         return `queue '${r.name}': messages not yet read`;
       case "mailer":

@@ -982,6 +982,8 @@ The postfix carriers fold left (`string option paged` is
 on the wire) — see [`payloads.md`](payloads.md).  `File` is the uploaded-file
 type backing `FileUpload` / `FileLink` (needs an `objectStore` resource —
 `loom.file-field-needs-object-storage`; see [`resources.md`](resources.md)).
+An upload can be put on a row for 24 hours; one no row holds is deleted after 48
+([limits](resources.md#how-long-an-unused-upload-is-kept)).
 `Self id` is valid only inside a `capability` body, where it stands for a
 reference to the host aggregate (`parent: Self id?`) — the
 expander rewrites it to `<Host> id` when the capability is spliced in.

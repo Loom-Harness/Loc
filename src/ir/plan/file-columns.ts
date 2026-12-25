@@ -7,7 +7,12 @@
 // asked in another form, is a cost with no use, and Postgres reports neither.
 
 import { snake } from "../../util/naming.js";
-import { aggregateTableName, partTableName } from "../enrich/storage-names.js";
+import {
+  aggregateTableName,
+  partTableName,
+  projectionTableName,
+  workflowStateTable,
+} from "../enrich/storage-names.js";
 import type {
   DeployableIR,
   EnrichedAggregateIR,
@@ -17,6 +22,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { isMaterializedProjection } from "../types/projection.js";
 import { directParentName } from "../util/containment-parent.js";
 import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
@@ -26,7 +32,7 @@ import {
   resolveDataSourceConfig,
 } from "../util/resolve-datasource.js";
 import { isValueCollectionType, valueCollectionsFor } from "../util/value-collections.js";
-import { eventLogTable, foldedEventNames } from "./event-log.js";
+import { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 import { voLeaves } from "./value-object-columns.js";
 
 /** One member on the way to a `File`; `many` when it holds a list. */
@@ -274,6 +280,65 @@ export function servesFiles(
   const wired = new Set(d.dataSourceNames);
   const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
   return !!store && sys.storages.some((s) => s.name === store.storageName);
+}
+
+/** Whether a value of type `t` can carry a `File`.  A type this does not know is
+ *  taken to: the answer decides what a cleanup must look at, so it may only err
+ *  towards looking. */
+function mayHoldFile(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
+  switch (t.kind) {
+    case "optional":
+      return mayHoldFile(t.inner, ctx);
+    case "array":
+      return mayHoldFile(t.element, ctx);
+    case "primitive":
+      return t.name === "File";
+    case "id":
+    case "enum":
+      return false;
+    case "valueobject":
+      return filesInType(t, ctx).length > 0;
+    default:
+      return true;
+  }
+}
+
+/** A table outside the aggregates' own whose rows can hold a file: a workflow's
+ *  state, a folded projection, or the event stream of an event-sourced workflow.
+ *  A file is looked for in a whole row, because these tables are only asked by
+ *  the cleanup of unheld uploads, which runs seldom and must not miss a shape.
+ *  They have no file index for the same reason. */
+export interface DerivedFileTable {
+  readonly name: string;
+  readonly schema: string | undefined;
+  /** On an event log: the workflow whose stream it is. */
+  readonly stream?: string;
+}
+
+/** The tables of `ctx` other than its aggregates' that can hold a file. */
+export function derivedFileTables(
+  ctx: EnrichedBoundedContextIR,
+  sys: SystemIR,
+): DerivedFileTable[] {
+  const schema = resolveContextSchema(ctx, sys);
+  const holds = (fields: readonly Pick<FieldIR, "type">[]): boolean =>
+    fields.some((f) => mayHoldFile(f.type, ctx));
+  return [
+    ...ctx.workflows.flatMap((w): DerivedFileTable[] => {
+      if (w.eventSourced) {
+        const folded = new Set(foldedEventNames(w));
+        return ctx.events.some((e) => folded.has(e.name) && holds(e.fields))
+          ? [{ name: eventLogTable(ctx.name), schema, stream: workflowStreamType(w) }]
+          : [];
+      }
+      return w.correlationField !== undefined && holds(w.stateFields ?? [])
+        ? [{ name: workflowStateTable(w), schema }]
+        : [];
+    }),
+    ...ctx.projections
+      .filter((p) => isMaterializedProjection(p) && holds(p.stateFields ?? []))
+      .map((p) => ({ name: projectionTableName(p), schema })),
+  ];
 }
 
 /** An index the lookup of a file's holders reads. */
