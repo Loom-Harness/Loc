@@ -36,6 +36,19 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
     expect(e.join("\n")).not.toMatch(/ill-formed/);
   });
 
+  it("flags a call of an undeclared function in a handler and a domain service", async () => {
+    const calls = async (call: string) =>
+      unknownName(
+        await errs(`payload V { a: int }
+        domainService DS { operation o(n: int): int { return ${call} } }
+        queryHandler Q(n: int): int { return ${call} }
+        queryHandler R(n: int): V { return V { a: ${call} } }
+        commandHandler H(n: int): int { return n + ${call} }`),
+      );
+    expect(await calls("zork(n)")).toHaveLength(4);
+    expect(await calls("(n)")).toEqual([]);
+  });
+
   it("accepts a domain-service head and a param head in a member-call statement", async () => {
     const e = await errs(`aggregate Order { total: int
       operation a(o: Order) { o.b() }

@@ -139,7 +139,7 @@ its gate as the api's probe:
 Modal(
   OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
   title: label(Order.ship),
-  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id))
 )
 ```
 

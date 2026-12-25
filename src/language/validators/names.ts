@@ -47,10 +47,12 @@ import type { DddServices } from "../ddd-module.js";
 import {
   type BoundedContext,
   isBoundedContext,
+  isCallSuffix,
   isCapability,
   isCommandHandler,
   isContainment,
   isDerivedProp,
+  isDomainService,
   isEnumDecl,
   isIdRef,
   isLValue,
@@ -191,6 +193,14 @@ function inHandler(node: AstNode): boolean {
     if (isCommandHandler(cur) || isQueryHandler(cur)) return true;
   return false;
 }
+
+/** The function a handler or a domain service calls (`total(1)`): no other check
+ *  of those bodies looks it up. */
+const isBodyCallHead = (node: AstNode): boolean =>
+  isPostfixChain(node.$container) &&
+  node.$containerProperty === "head" &&
+  isCallSuffix(node.$container.suffixes[0]) &&
+  (inHandler(node) || AstUtils.getContainerOfType(node, isDomainService) !== undefined);
 
 /** The declarations a bare name may be mistaken to hold a value of. */
 const DECLARATION_WORDS: Readonly<Record<string, string>> = {
@@ -394,7 +404,9 @@ export function checkUnknownNameRefs(
     } else if (
       stmtHead
         ? inSkippedZone(node)
-        : !inCheckedZone(node) && (inSkippedZone(node) || inHandler(node) || !unboundHere(node))
+        : !inCheckedZone(node) &&
+          (inSkippedZone(node) ||
+            (!isBodyCallHead(node) && (inHandler(node) || !unboundHere(node))))
     ) {
       continue;
     }

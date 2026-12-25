@@ -235,6 +235,9 @@ export const messages = {
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
+  "loom.ui-effect-in-body": (p: { name: unknown }) =>
+    `\`${p.name}(…)\` stands where the page is rendered, which happens any number of times.  ` +
+    `Put it in an \`action\` and name the action where it runs (\`onClick: open\`).`,
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;

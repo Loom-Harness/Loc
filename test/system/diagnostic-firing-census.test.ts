@@ -836,7 +836,7 @@ system S {
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   ui Web { page Board { route: "/board"
     state { blocked: bool = true }
-    action go() { blocked := !(can NotesApi.createNote("x")) }
+    action go() { blocked := !(can NotesApi.createNote(id: "x")) }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
 }

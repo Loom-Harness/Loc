@@ -14,6 +14,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.unchecked-same-context": "03-domain-modeling.md#unchecked--a-reference-stored-as-given",
   "loom.builtin-readonly": "../stdlib.md#built-in-aggregates",
   "loom.builtin-position": "../stdlib.md#built-in-aggregates",
+  "loom.reserved-context-name": "01-lexical-structure.md#names-the-generated-code-binds",
   "loom.reserved-type-name": "01-lexical-structure.md#names-the-generated-code-binds",
   "loom.reserved-member-name": "01-lexical-structure.md#names-the-generated-code-binds",
   "loom.reserved-event-field": "01-lexical-structure.md#names-the-generated-code-binds",

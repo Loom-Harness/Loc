@@ -77,7 +77,7 @@ const CASES: Case[] = [
     target: "react",
     design,
     client: "/can_complete`",
-    // The reference pair's scaffold asks the probe through the api (`can SalesApi.completeTask(id)`).
+    // The reference pair's scaffold asks the probe through the api (`can SalesApi.completeTask(id: id)`).
     disabled:
       design === "shadcn"
         ? "disabled={ (!canCompleteTask.data?.allowed) } disabledReason="

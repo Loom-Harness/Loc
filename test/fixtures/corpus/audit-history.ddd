@@ -50,7 +50,7 @@ system AuditHistorySystem {
   // must still answer 201 when the instance it snapshots has not been stamped
   // in memory yet.
   capability timestamped {
-    createdAt: datetime, updatedAt: datetime
+    createdAt: datetime  updatedAt: datetime
     stamp onCreate { createdAt := now()  updatedAt := now() }
     stamp onUpdate { updatedAt := now() }
   }

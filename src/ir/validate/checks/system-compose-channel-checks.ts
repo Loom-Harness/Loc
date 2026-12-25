@@ -55,7 +55,16 @@ export function validateComposeUniqueness(sys: DeclaredSystemIR, diags: LoomDiag
     if (list) list.push(owner);
     else ownersByPort.set(port, [owner]);
   };
-  for (const d of sys.deployables) addOwner(d.port, `deployable '${d.name}'`);
+  for (const d of sys.deployables) {
+    addOwner(d.port, `deployable '${d.name}'`);
+    if (d.port < 1 || d.port > 65535)
+      diags.push({
+        severity: "error",
+        code: "loom.deployable-port-range",
+        message: diagMessage("loom.deployable-port-range", { deployable: d.name, port: d.port }),
+        source: `${sys.name}/${d.name}`,
+      });
+  }
   // The bundled Keycloak never collides: the emitter (`keycloakHostPort` in
   // src/system/index.ts) publishes it on the first free port >= 8081,
   // stepping past any port a deployable claims.

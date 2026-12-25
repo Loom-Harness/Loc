@@ -87,7 +87,7 @@ The DB column is identical on both (`"order_total" DECIMAL(19, 4) NOT NULL` in e
 
 A declaration that becomes a generated type — `aggregate`, `entity`, `valueobject`, `enum`, `event`, the payload records (`payload` / `command` / `query` / `response` / `error`) and `domainService` — may not take a name the generated backend code binds where no emitter can spell around it. Most clashes are spelled around: where a domain type shares a simple name with a framework type, the backend aliases or qualifies the framework side (`from fastapi import Request as _fastapi_Request`, `java.time.Instant` written out in full, `global::System.DateTime`), so `aggregate Request`, `aggregate Page` or `valueobject DateTime` build on every backend. What is left is a name the generated code binds on its own account: a module file the type would overwrite, a runtime type declared in the module the type lands in, a member the type cannot hold, or a language global. A domain type of that name gives one simple name two bindings, so the generated project does not build.
 
-Such a name is refused at validation with `loom.reserved-type-name`, on every platform alike, so a model that validates stays portable across the backend matrix. Nothing is renamed or escaped; rename the declaration.
+Such a name is refused at validation with `loom.reserved-type-name`, on every platform alike, so a model that validates stays portable across the backend matrix. Nothing is renamed or escaped; rename the declaration. A context is one folder of the generated project, so it may not be named `Host`, `Platform` or `Kernel`, the folders that hold what no context owns (`loom.reserved-context-name`).
 
 ```ddd
 context Shop {

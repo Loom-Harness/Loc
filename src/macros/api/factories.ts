@@ -1534,12 +1534,21 @@ export function builderCall(
 }
 
 /** A permission query `can <receiver>.<op>(args)` (grammar `CanExpr`). */
-export function canExpr(receiver: string, op: string, args: Expression[] = []): CanExpr {
+export function canExpr(
+  receiver: string,
+  op: string,
+  args: { name: string; value: Expression }[] = [],
+): CanExpr {
   const origin = currentOrigin();
   const recv = nameRef(receiver);
-  const node = tag(mkCanExpr({ $type: "CanExpr", receiver: recv, op, args }), origin);
+  const callArgs = args.map((a) => {
+    const arg = tag(mkCallArg({ $type: "CallArg", ...a }), origin);
+    setContainer(a.value, arg, "value");
+    return arg;
+  });
+  const node = tag(mkCanExpr({ $type: "CanExpr", receiver: recv, op, args: callArgs }), origin);
   setContainer(recv, node, "receiver");
-  args.forEach((a, i) => {
+  callArgs.forEach((a, i) => {
     setContainer(a, node, "args", i);
   });
   return node;

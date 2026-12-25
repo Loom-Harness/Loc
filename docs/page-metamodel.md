@@ -858,7 +858,7 @@ page OrderDetail {
 
 It renders the same form as `OperationForm { of: Order, op: ship }`. Inside a `QueryView` whose `data`
 is a record of the write's aggregate, the form acts on that record and opens on its current values, as
-`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id)` is
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
@@ -943,11 +943,11 @@ already uses that name: for a state cell or its setter, a parameter, a derived v
 lambda's row, or a member of a second store. An action the store does not declare is
 `loom.unresolved-action-ref`.
 
-A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
+A write that carries a `when` has a permission probe. `can SalesApi.shipOrder(id: "o-1")` asks it, and a
 trigger gates on it explicitly:
 
 ```ddd
-Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(order.id)) }
+Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(id: order.id)) }
 ```
 
 ```tsx

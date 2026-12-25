@@ -24,6 +24,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.api-status-unknown":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
+  "loom.deployable-port-range": "02-systems-and-topology.md#deployable",
   "loom.deployable-origin": "14-apis-storage-resources-channels.md#redirects-and-origins",
   "loom.api-from-removed": "14-apis-storage-resources-channels.md#api",
 

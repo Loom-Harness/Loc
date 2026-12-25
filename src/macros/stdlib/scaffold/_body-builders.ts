@@ -302,7 +302,7 @@ export function scaffoldOperations(
                           name: "disabled",
                           value: not(
                             canExpr(api, camelId(opOperation(agg.name, op.name)), [
-                              nameRefExpr("id"),
+                              { name: "id", value: nameRefExpr("id") },
                             ]),
                           ),
                         },

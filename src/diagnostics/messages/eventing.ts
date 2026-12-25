@@ -45,6 +45,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.channel-retention-missing": (p: { name: unknown }) =>
     `channel '${p.name}' states no 'retention:'. Write 'retention: ephemeral', 'retention: work' or 'retention: log': 'work' and 'log' are durable, and 'ephemeral' is at-most-once, so it can lose events (an event carried only by ephemeral channels has at-most-once listeners, server-side ones included).`,
+  "loom.channel-pair-invalid": (p: { name: unknown; implied: boolean }) =>
+    `channel '${p.name}' is ${p.implied ? "a broadcast, as it states no 'delivery:'," : "'delivery: broadcast'"} with 'retention: work'. A 'work' record is taken by one consumer, and a broadcast reaches every one. Write 'delivery: queue' for one consumer per event, or 'retention: log' for all of them.`,
   "loom.channel-key-missing-field": (p: { name: unknown; key: unknown; evName: unknown }) =>
     `channel '${p.name}' key '${p.key}' is not a field of carried event '${p.evName}'.`,
   "loom.channelsource-transport-invalid": (p: {

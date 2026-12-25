@@ -3341,10 +3341,12 @@ ExistsExpr:
 // aggregate `o` for the current caller, without running it.  It lowers to that
 // boolean expression itself, with `this` rebound to the receiver and the
 // operation's parameters to the arguments, so no target renders a new node.
+// Arguments are given by name (`can SalesApi.shipOrder(id: o.id)`); a query on a
+// loaded aggregate also takes them in order.
 // `can` is soft (see `SoftKeywordsExceptSort`): it starts this form only when a
 // name, a `.` and an operation call follow.
 CanExpr:
-    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=Expression (',' args+=Expression)* ','?)? ')';
+    'can' receiver=NameRef '.' op=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final') '(' (args+=CallArg (',' args+=CallArg)* ','?)? ')';
 
 // String interpolation — a backtick-delimited template with `{expr}` holes,
 // e.g. `Order {id} for {customer.name}`.  It lowers to plain string

@@ -80,6 +80,25 @@ describe("a softDeletable registry can be closed only where its rows can be read
   });
 });
 
+describe("a request names a tenant only where the registry is", () => {
+  const serving = (contexts: string, resources: string): string =>
+    source({
+      registry: "",
+      second: beside(contexts, resources).replace("serves: none", "serves: DirApi"),
+    });
+
+  it("refuses a claim source on a deployable without the registry", async () => {
+    const hits = await firing(REMOTE, serving("Bill", "b1"));
+    expect(hits.map((d) => d.source)).toEqual(["S/other"]);
+    expect(hits[0]!.message).toContain("'Dir'");
+  });
+
+  it("accepts shared data beside it, and the registry's own deployable", async () => {
+    expect(await firing(REMOTE, serving("Shared", "s1"))).toEqual([]);
+    expect(await firing(REMOTE, serving("Dir, Bill", "d1, b1"))).toEqual([]);
+  });
+});
+
 describe("closing a tenant on a frozen backend", () => {
   it("is refused, and a registry without the capability is not", async () => {
     const hits = await firing(FROZEN, source({ registry: "is softDeletable", platform: "java" }));
