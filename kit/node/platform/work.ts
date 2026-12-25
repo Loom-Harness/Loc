@@ -17,10 +17,8 @@
 // a type cannot see a forgotten `await` or a callback that runs later.  Nothing
 // switches the check off.
 //
-// While the entry still runs, the refusal is an error, and the entry answers it.
-// Once the entry has answered, nobody waits for the call: an error would be an
-// unhandled rejection, which ends the process and every other request in it.  So a
-// late call is logged and never settles.
+// The refusal is always an error (`LateStoreCall`): a request that uses a store an
+// earlier one opened has to answer it and roll back.
 import type {
   Db,
   SystemScope,
@@ -47,9 +45,6 @@ export interface Delivery {
   /** A write apart (`Work.apart`) threw, and an earlier error is already the
    *  answer, so this reports the record that is missing. */
   unwritten(caller: SystemScope, error: unknown): void;
-  /** A store was used after its entry had answered.  The stack of `error` names the
-   *  store; told once per entry. */
-  late(error: Error): void;
 }
 
 /** The connection of each database, by name.  An app with one passes it alone. */
@@ -77,11 +72,8 @@ interface Unit {
 }
 
 interface Entry {
-  answered: boolean;
   /** The innermost open transaction: only what stands in it takes a call. */
   open: Unit | undefined;
-  /** `Delivery.late` was told. */
-  told: boolean;
 }
 
 interface Apart {
@@ -89,7 +81,7 @@ interface Apart {
   readonly write: () => Promise<void>;
 }
 
-const newEntry = (): Entry => ({ answered: false, open: undefined, told: false });
+const newEntry = (): Entry => ({ open: undefined });
 
 const unit = (
   entry: Entry,
@@ -129,6 +121,13 @@ function* standing(within: Unit): Generator<Unit> {
   for (let u: Unit | undefined = within; u; u = u.beside) yield u;
 }
 
+/** A store was used after the work it was opened for ended.  Its stack names the store. */
+export class LateStoreCall extends Error {
+  constructor() {
+    super("a store was used after the work it was opened for ended");
+  }
+}
+
 class Work<out Caller> extends Handed<Caller> {
   readonly #connections: Connections;
   /** Where its body stands: `#unit`, or a unit beside it that asked for its database. */
@@ -149,7 +148,7 @@ class Work<out Caller> extends Handed<Caller> {
   run<T>(body: (db: Db) => Promise<T>): Promise<T> {
     const within = this.#unit;
     const refused = this.#refusal();
-    if (refused) return this.#refuse(refused);
+    if (refused) return Promise.reject(refused);
     if (within.db === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
     const units = new Set([within, ...standing(this.#at)]);
@@ -228,20 +227,11 @@ class Work<out Caller> extends Handed<Caller> {
   #refusal(): Error | undefined {
     const units = [this.#unit, ...standing(this.#at)];
     if (units.some((u) => u.ended))
-      return new Error("a store was used after the work it was opened for ended");
+      return new LateStoreCall();
     const { open } = this.#unit.entry;
     if (open !== undefined && !units.includes(open))
       return new Error("a transaction is open: use the `work` it hands its body, not the outer one");
     return undefined;
-  }
-
-  /** Refuse a call: with an error while somebody waits for it, else in the log. */
-  #refuse(error: Error): Promise<never> {
-    const { entry } = this.#unit;
-    if (!entry.answered) return Promise.reject(error);
-    if (!entry.told) this.#delivery.late(error);
-    entry.told = true;
-    return new Promise(() => {});
   }
 
   /** Raise events: the durable ones are written now, in the open transaction. */
@@ -338,7 +328,7 @@ class Work<out Caller> extends Handed<Caller> {
       }
     };
     const refused = this.#refusal();
-    if (refused) return this.#refuse(refused);
+    if (refused) return Promise.reject(refused);
     if (within.level === undefined) return write();
     within.apart.push({ caller, write });
   }
@@ -366,7 +356,6 @@ export async function withWork<Caller, T>(
     return await body(new Work(connections, caller, delivery, within));
   } finally {
     within.ended = true;
-    entry.answered = true;
   }
 }
 

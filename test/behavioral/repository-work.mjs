@@ -134,7 +134,7 @@ export async function run() {
   try {
     await migrate(store.db, { migrationsFolder: "./migrations" });
     const events = { dispatch: async () => {} };
-    const delivery = { record: async (raised) => raised, deliver: async () => {}, failed: (_r, e) => { throw e; }, unwritten: (_c, e) => { throw e; }, late: () => {} };
+    const delivery = { record: async (raised) => raised, deliver: async () => {}, failed: (_r, e) => { throw e; }, unwritten: (_c, e) => { throw e; } };
     const boScope = await runAsUser(bo, async () => principalScope({ ...bo, operatingTenant: GLOBEX }, GLOBEX));
     const opened = (Repository, caller) => {
       const repo = new Repository(ambientWork(store.db, events));

@@ -64,9 +64,6 @@ export function renderDelivery(plan: WorkPlan): string {
     "    unwritten(_caller, error) {",
     "      throw error;",
     "    },",
-    "    late(error) {",
-    `      ${T.requestLog}().error({ event: "store_used_late", error: error.stack ?? error.message });`,
-    "    },",
     "  };",
     "}",
   )}\n`;

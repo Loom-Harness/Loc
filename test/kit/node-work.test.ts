@@ -7,6 +7,7 @@ import { anonymousScope, type Db, principalScope, systemScope } from "~/platform
 import {
   type Delivery,
   type HandedWork,
+  LateStoreCall,
   own,
   type Raised,
   unboundedWork,
@@ -56,7 +57,6 @@ function delivery(log: string[], over: Partial<Delivery> = {}): Delivery {
     unwritten: ({ why }, error) => {
       log.push(`unwritten ${why}: ${(error as Error).message}`);
     },
-    late: (error) => void log.push(`late: ${error.message}`),
     ...over,
   };
 }
@@ -196,56 +196,36 @@ it("a transaction on MikroORM leaves the app's own manager empty", async () => {
   expect(root.forks).toEqual([{ keepTransactionContext: true }, { keepTransactionContext: true }]);
 });
 
-const LATE = "a store was used after the work it was opened for ended";
-
 describe("a store kept past its work", () => {
   it("writes for nobody", async () => {
     const log: string[] = [];
     let kept: Work<unknown> | undefined;
-    await withWork(fake(log), ann, delivery(log), (work) =>
+    await withWork(fake(log), ann, quiet, (work) =>
       work.transaction(async (work) => {
         kept = work;
       }),
     );
-    await withWork(fake(log), bob, quiet, async () => {
-      void sql(kept!, "acme's row");
-      await tick();
-    });
-    expect(log).toEqual(["1:begin", "1:commit", `late: ${LATE}`]);
+    // A later request that awaits the call has to answer it and roll back.
+    await expect(
+      withWork(fake(log), bob, quiet, (work) => work.transaction(() => sql(kept!, "acme's row"))),
+    ).rejects.toBeInstanceOf(LateStoreCall);
+    expect(log).toEqual(["1:begin", "1:commit", "1:begin", "1:rollback"]);
   });
 
-  it("is an error while the entry still runs", async () => {
-    await withWork(fake([]), ann, quiet, async (work) => {
-      let kept: Work<unknown> | undefined;
-      await work.transaction(async (work) => {
-        kept = work;
-      });
-      await expect(sql(kept!, "late")).rejects.toThrow(LATE);
-    });
-  });
-
-  it("is told once, and never settles: an unhandled rejection would end the process", async () => {
+  it("is refused by every call", async () => {
     const log: string[] = [];
     let kept!: Work<unknown>;
     await withWork(fake(log), ann, delivery(log), async (work) => {
       kept = work;
     });
-    const unhandled: unknown[] = [];
-    const heard = (error: unknown) => void unhandled.push(error);
-    process.on("unhandledRejection", heard);
-    // As a hand-written handler's timer calls a store: nobody awaits.
-    const settled: string[] = [];
-    const forgotten = async (text: string) => {
-      await sql(kept, text).finally(() => settled.push(text));
-    };
-    void forgotten("a");
-    void forgotten("b");
-    void kept.transaction(async (work) => sql(work, "c"));
-    void kept.raise([event("Late")]);
-    void kept.apart(systemScope("audit"), async (work) => sql(work, "d"));
-    await new Promise((r) => setTimeout(r, 20));
-    process.off("unhandledRejection", heard);
-    expect([log, settled, unhandled]).toEqual([[`late: ${LATE}`], [], []]);
+    for (const call of [
+      sql(kept, "a"),
+      kept.transaction((work) => sql(work, "b")),
+      kept.raise([event("Late")]),
+      kept.apart(systemScope("audit"), (work) => sql(work, "c")),
+    ])
+      await expect(call).rejects.toBeInstanceOf(LateStoreCall);
+    expect(log).toEqual([]);
   });
 });
 
