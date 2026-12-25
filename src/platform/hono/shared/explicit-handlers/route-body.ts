@@ -78,10 +78,9 @@ export function startBody(at: {
   /** The dispatch entry the start runs through, and whether the handler's one
    *  param is the whole record. */
   readonly start: { readonly dispatch: SentRecord; readonly whole: boolean };
-  readonly principalAtDoor: boolean;
   readonly answers: RouteAnswers;
 }): string[] {
-  const { h, ctx, start, principalAtDoor, answers } = at;
+  const { h, ctx, start, answers } = at;
   const { er, hasReturn, success } = answers;
   const out: string[] = [];
   const record = start.whole

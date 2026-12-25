@@ -2443,8 +2443,11 @@ export async function runStoredEventEvolutionGate(
     });
 
     // A retype of a logged field is refused by the same chain.
-    const retyped = v2.replace("amount: int, note", "amount: long, note");
-    expect(retyped).not.toBe(v2);
+    // The balance it adds up to is folded, not stored, and widens with it.
+    const widened = v2.replace("balance: int", "balance: long");
+    expect(widened).not.toBe(v2);
+    const retyped = widened.replace("amount: int, note", "amount: long, note");
+    expect(retyped).not.toBe(widened);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };
   } finally {

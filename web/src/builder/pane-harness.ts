@@ -91,7 +91,7 @@ export interface PaneHarness<A extends unknown[]> {
   /** The same three writers, NAMED: a refusal from one of them says
    *  "`what`: why" (and offers the rejected candidate) instead of the generic
    *  line.  `what` is the construct or action the user touched — "aggregate
-   *  Order", "field total", "+ Repository".  Every mutation site should write
+   *  Order", "field total", "+ Workflow".  Every mutation site should write
    *  through one of these (M-T8.17, audit H10). */
   on: (what: string) => PaneWriter<A>;
 }

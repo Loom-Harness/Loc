@@ -330,9 +330,9 @@ export function emitRouteHandler(
     starts: start !== undefined,
     emitTrace,
   });
-  const { paramExprs, principalAtDoor } = locals;
+  const { paramExprs } = locals;
   const body: AnsweredBody = start
-    ? { lines: startBody({ h, ctx, start, principalAtDoor, answers }) }
+    ? { lines: startBody({ h, ctx, start, answers }) }
     : h.extern
       ? hatchBody({ h, ctx, hatchHost, materialised, locals, answers })
       : routeBody({

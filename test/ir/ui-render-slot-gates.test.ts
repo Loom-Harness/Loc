@@ -234,6 +234,18 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
     expect(ds[0]!.message).toContain("`Text { item.price }`");
   });
 
+  it("rejects a component's money parameter, optional or not", async () => {
+    const ds = await diags(
+      `Stack { Price(5, 6) }`,
+      `
+    component Price(due: money, paid: money?) {
+      body: Stack { Text { due }, Heading { paid }, Stat { "Due", Money { due } } }
+    }`,
+    );
+    expect(ds.map((d) => d.code)).toEqual(["loom.money-in-text-slot", "loom.money-in-text-slot"]);
+    expect(ds[0]!.message).toContain("`Text { due }` renders a `money` value (`due`)");
+  });
+
   it("says nothing when the row binding cannot be resolved", async () => {
     // No `of:` the check can resolve to an aggregate — it declines to guess
     // rather than reporting a field it cannot type.

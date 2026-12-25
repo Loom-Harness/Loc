@@ -1,20 +1,15 @@
-// Which workflows get which openers, and which of them take a scope: absence and
+// Which workflows get which openers, and that each takes a `work` alone: absence and
 // shape, which no booted leg can observe.  What the members do runs in
 // `test/behavioral/workflow-stores.mjs`, on both adapters.
 
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { NODE_FILES, nodeModuleResolver } from "../../../src/generator/typescript/layout.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../src/ir/types/loom-ir.js";
 import { renderOutboxStore } from "../../../src/platform/hono/shared/outbox-store-builder.js";
-import {
-  buildWorkflowStoreFile,
-  openWorkflowInstances,
-  openWorkflowRun,
-} from "../../../src/platform/hono/shared/workflow-store-builder.js";
+import { buildWorkflowStoreFile } from "../../../src/platform/hono/shared/workflow-store-builder.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
 const FIXTURE = readFileSync("test/behavioral/workflow-stores.ddd", "utf8");
@@ -80,38 +75,29 @@ describe("the workflow instances' store", () => {
     bare = await billing(BARE);
   });
 
-  it.each([false, true])("opens a tenancy's instances for a caller (mikro: %s)", (mikro) => {
-    const reads = "(db: Db, within: PrincipalScope<User>)";
-    const runs = "(db: Db, within: PrincipalScope<User> | ReactionScope<User>)";
+  it.each([
+    false,
+    true,
+  ])("tells a row from before tenants where rows carry one (mikro: %s)", (mikro) => {
+    const on = "(work: Work<StoreCaller>)";
     expect(openers(owned, mikro)).toEqual({
-      [`openTabInstances${reads}`]: ["all", "get"],
-      [`openTabRun${runs}`]: ["load", "predatesTenants", "save"],
-      [`openJournalInstances${reads}`]: ["all", "get"],
-      [`openJournalRun${runs}`]: ["load", "predatesTenants", "append"],
-      [`openNoticeInstances${reads}`]: ["all", "get"],
-      [`openNoticeRun${runs}`]: ["load", "predatesTenants", "save"],
-      [`openDigestInstances${reads}`]: ["all", "get"],
-      [`openDigestRun${runs}`]: ["load", "predatesTenants", "append"],
+      [`openTabInstances${on}`]: ["all", "get"],
+      [`openTabRun${on}`]: ["load", "predatesTenants", "save"],
+      [`openJournalInstances${on}`]: ["all", "get"],
+      [`openJournalRun${on}`]: ["load", "predatesTenants", "append"],
+      [`openNoticeInstances${on}`]: ["all", "get"],
+      [`openNoticeRun${on}`]: ["load", "predatesTenants", "save"],
+      [`openDigestInstances${on}`]: ["all", "get"],
+      [`openDigestRun${on}`]: ["load", "predatesTenants", "append"],
     });
   });
 
-  it.each([false, true])("takes no scope where rows carry no tenant (mikro: %s)", (mikro) => {
+  it.each([false, true])("and not where they carry none (mikro: %s)", (mikro) => {
     // `Poke` keeps no instance, so it has no opener.
     expect(openers(bare, mikro)).toEqual({
-      "openTabInstances(db: Db)": ["all", "get"],
-      "openTabRun(db: Db)": ["load", "save"],
+      "openTabInstances(work: Work<StoreCaller>)": ["all", "get"],
+      "openTabRun(work: Work<StoreCaller>)": ["load", "save"],
     });
-  });
-
-  it("a call site passes a scope exactly where the opener takes one", () => {
-    const tab = (ctx: EnrichedBoundedContextIR) => ctx.workflows.find((w) => w.name === "Tab")!;
-    expect(spellMarkers(openWorkflowRun(tab(owned), "tx", "caller"))).toBe(
-      "openTabRun(tx, caller)",
-    );
-    expect(spellMarkers(openWorkflowRun(tab(bare), "tx", "caller"))).toBe("openTabRun(tx)");
-    expect(spellMarkers(openWorkflowInstances(tab(bare), "db", "caller"))).toBe(
-      "openTabInstances(db)",
-    );
   });
 
   it("is absent where no workflow keeps an instance", () => {

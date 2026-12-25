@@ -75,7 +75,7 @@ export function addOperationSource(source: string, aggregateName: string): strin
 // widening `add.ts`'s `addConstructSource` switch. `channel` carries a
 // mandatory `carries:` event ref; the add targets the first event already
 // declared in the SAME context and returns null when the context has none
-// (repository/api's null-on-missing-target convention). The rest have no
+// (api's null-on-missing-target convention). The rest have no
 // mandatory ref and always produce a template.
 // ---------------------------------------------------------------------------
 

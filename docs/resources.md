@@ -207,11 +207,15 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   document lists it.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
-  scope, so `create(name: string, st: string) { st := st }` next to a
-  `resource st { … }` copies the parameter, not the handle. (An entity field of
-  the same name does not shadow it; rename one of the two if that bites.)
+  scope, and so does a field of the enclosing aggregate, entity, value object,
+  workflow or projection. `create(name: string, st: string) { st := st }` next
+  to a `resource st { … }` copies the parameter, not the handle, and in an
+  aggregate with a `state` field `when state == Waiting` reads the field even
+  when a `resource state { … }` serves the context. The field hides the handle
+  there; to reach the resource, rename it.
 
-- **workflows only** — resource-ops are legal in a `workflow` body (a
+- **workflows only** — resource-ops, and the typed calls of a resource bound to
+  an in-system `api` (`orders.getOrderById(id)`), are legal in a `workflow` body (a
   command `create`, an event-triggered `create(e) by …` starter, an `on(e)`
   reactor) and a command/query handler body's statements, and nowhere else
   (`loom.resource-op-outside-workflow`). The legal positions are one declared
@@ -643,6 +647,11 @@ system Acme {
 }
 }
 ```
+
+A call whose answer the body does not read may be written as a statement
+(`orders.shipOrder(orderId)`). The statement form renders on `platform: node`; a
+frozen backend refuses it (`loom.target-frozen-unsupported`), and takes
+`let x = orders.shipOrder(orderId)`.
 
 No URL is written anywhere in that source. `docker compose` gets the wiring:
 

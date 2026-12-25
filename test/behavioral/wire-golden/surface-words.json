@@ -1,0 +1,290 @@
+{
+  "case": "surface-words",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/folders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/folders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/folders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "inner",
+        "parent": "<uuid>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 3,
+      "method": "PUT",
+      "path": "/api/folders/{id}/name",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/folders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "renamed",
+        "parent": "<uuid>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/folders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "PATCH",
+      "path": "/api/folders/{id}/parent",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/folders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "renamed",
+        "parent": "<uuid>",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/requires",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/requires/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "a desk",
+        "revision": 0,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/requires/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/requires/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "a chair",
+        "revision": 0,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/requires",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "a chair",
+            "revision": 0,
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "DELETE",
+      "path": "/api/requires/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/requires/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Need {id} not found",
+        "instance": "/api/requires/{id}",
+        "params": {
+          "type": "Work.Need"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/folders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/folders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/folders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "top",
+            "parent": null,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "renamed",
+            "parent": "<uuid>",
+            "rowVersion": 3
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "other",
+            "parent": null,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "b",
+            "parent": null,
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "DELETE",
+      "path": "/api/folders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/folders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Folder {id} not found",
+        "instance": "/api/folders/{id}",
+        "params": {
+          "type": "Work.Folder"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/folders",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/folders",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/requires/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Need {id} not found",
+        "instance": "/api/requires/{id}/update",
+        "params": {
+          "type": "Work.Need"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

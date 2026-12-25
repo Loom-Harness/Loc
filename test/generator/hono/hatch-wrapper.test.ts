@@ -181,7 +181,6 @@ describe("node hand-written handler wrapper", () => {
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      usingMikro: false,
       exit: () => [],
     }).join("\n");
     expect(plain).not.toContain("ForbiddenError");

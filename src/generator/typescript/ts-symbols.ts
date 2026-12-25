@@ -145,6 +145,7 @@ const TS_SYM = {
   assertUserVerifierRegistered: tsNamed(authModule("verifier"), "assertUserVerifierRegistered"),
   authRoutes: tsNamed(authModule("handshake"), "authRoutes"),
   randomUUID: tsNamed("node:crypto", "randomUUID"),
+  databaseUnavailable: tsNamed(obsModule("database"), "databaseUnavailable"),
   requestLog: tsNamed(obsModule("als"), "requestLog"),
   recordDomainOperation: tsNamed(obsModule("metrics"), "recordDomainOperation"),
   recordDroppedDelivery: tsNamed(obsModule("metrics"), "recordDroppedDelivery"),

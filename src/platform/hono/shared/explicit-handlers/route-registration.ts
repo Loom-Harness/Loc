@@ -40,7 +40,6 @@ import { commandMiddlewareLines } from "../command-entry.js";
 import { requestKeyBase } from "../effect-key-builder.js";
 import { bodyZod } from "../record-body.js";
 import { serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
-import type { SentRecord } from "../workflow-send-builder.js";
 import { IDENT, type Materialised, pathParamZod, wireKey } from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
 import { CURRENT_USER_BIND, type Handler, handlerEntryKey } from "./shared.js";

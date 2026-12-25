@@ -9,6 +9,7 @@ import {
   opProjectionList,
   SCHEMA_NAMES,
 } from "../../../generator/_symbols/plan.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
@@ -753,6 +754,7 @@ function emitProjectionRoutes(
   // this one was serving a 404 as a 500 on node alone (java/python/dotnet/elixir
   // all answer 404), and adding the 403 arm meant adding the handler regardless.
   out.push(`  app.onError((err, c) => {`);
+  out.push(...databaseUnavailableArmLines());
   out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
     `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,

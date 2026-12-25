@@ -1,3 +1,0 @@
-{
-  "test/system/architecture-integration.test.ts#64a25470af :: ir-differs": {"n": 7, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

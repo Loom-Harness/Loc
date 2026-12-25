@@ -32,12 +32,21 @@ const EVENT_STREAM_READS: readonly string[] = [
   "Order.findAllByByCodeIgnoringTenantOwned",
   "Order.<byId>",
 ];
+const NO_TENANT_STREAM_READS: readonly string[] = [
+  "Entry.all",
+  "Entry.findAllByAnyEntryIgnoringAll",
+  "Entry.<byId>",
+  "Secret.all",
+  "Secret.<byId>",
+];
 export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
   "corpus/absent-claim-stream × node": ["Entry.all", "Entry.<byId>"],
   "corpus/es-tenant-bypass × node": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × java": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × python": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × elixir": EVENT_STREAM_READS,
+  "corpus/row-rules-without-tenant-stream × node": NO_TENANT_STREAM_READS,
+  "corpus/row-rules-without-tenant-stream × mikroorm": NO_TENANT_STREAM_READS,
   "corpus/row-rules-ignoring-stream × node": [
     "Entry.all",
     "Entry.findAllByAnyEntryIgnoringTenantOwned",

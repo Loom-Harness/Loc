@@ -5,7 +5,7 @@
 // -------------------------------------------------------------------------
 
 import { lines } from "../../../util/code-builder.js";
-import { barrel, NODE_MODULES } from "../layout.js";
+import { barrel, NODE_MODULES, obsModule } from "../layout.js";
 
 // ---------------------------------------------------------------------------
 // mikro-orm.config.ts — the standard MikroORM config module.
@@ -36,13 +36,14 @@ export function renderMikroConfig(
     "  // fork the EntityManager per call instead of relying on the global EM.",
     "  allowGlobalContext: true,",
     "  // The migrations create each context's tables in its own schema.",
-    `  driverOptions: { options: ${JSON.stringify(`-c search_path=${path}`)} },`,
+    `  driverOptions: { options: ${JSON.stringify(`-c search_path=${path}`)}, onPoolCreated: watchDatabase },`,
   ];
   return (
     lines(
       "// Auto-generated.  MikroORM configuration (persistence: mikroorm).",
       `import { defineConfig } from "@mikro-orm/postgresql";`,
       `import { entities } from "${barrel("entities")}";`,
+      `import { watchDatabase } from "${obsModule("database")}";`,
       "",
       "if (!process.env.DATABASE_URL) {",
       "  throw new Error(",

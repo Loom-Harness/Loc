@@ -21,15 +21,13 @@ import { queryMethodName } from "../../../../ir/plan/query-method.js";
 import { INSTANCE_NO_TENANT, workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import { namesBound } from "../../../../ir/plan/workflow-names.js";
 import type { StartAnswer } from "../../../../ir/plan/workflow-start.js";
-import {
-  type BoundedContextIR,
-  type ExprIR,
-  exprUsesCurrentUser,
-  type SystemIR,
-  type WorkflowIR,
-  type WorkflowStmtIR,
+import type {
+  BoundedContextIR,
+  ExprIR,
+  SystemIR,
+  WorkflowIR,
+  WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
-import { facadeCreate } from "../../../../ir/util/workflow-own-state.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
 import { raiseCollected, WORK } from "../body-frame.js";
 import type { SendRendering, SentRecord } from "../workflow-send-builder.js";

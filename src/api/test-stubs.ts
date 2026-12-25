@@ -12,6 +12,7 @@
 
 import type { ModelPatch } from "../diagnostics/contract.js";
 import type { EnrichedLoomModel, RequirementIR, TestCaseIR } from "../ir/types/loom-ir.js";
+import { inLanguageOf } from "../util/naming.js";
 
 /** One stub: the test case it backs and the patch that inserts it. */
 export interface TestStub {
@@ -37,6 +38,10 @@ export interface TestStubResult {
  *  names the deployable each stub runs against; absent, it is the model's
  *  only backend deployable. */
 export function planTestStubs(loom: EnrichedLoomModel, against?: string): TestStubPlan {
+  return inLanguageOf(loom, () => planTestStubsIn(loom, against));
+}
+
+function planTestStubsIn(loom: EnrichedLoomModel, against?: string): TestStubPlan {
   const missing = loom.testCases.filter(
     (tc) => (loom.traceability.execTestsByTestCase[tc.id] ?? []).length === 0,
   );

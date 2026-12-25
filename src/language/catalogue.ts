@@ -8,6 +8,7 @@
 // validators all resolve through these helpers, so one rule decides.
 
 import { type AstNode, AstUtils } from "langium";
+import { projectSystemMembers } from "./composed-roots.js";
 import {
   type Expression,
   isBinaryChain,
@@ -44,12 +45,15 @@ export function setComposedRoles(models: readonly { members: readonly AstNode[] 
   composedRoles = out;
 }
 
-/** The role named `name` in the system enclosing `node` (or, outside every
- *  system, in the project's composed system). */
+/** Every role the project's system declares, as seen from `node`. */
+function projectRoles(node: AstNode): RoleDecl[] {
+  const own = projectSystemMembers(node).filter(isRolesBlock);
+  return own.length > 0 ? own.flatMap((b) => b.decls) : [...composedRoles];
+}
+
+/** The role named `name` in the project's system. */
 export function roleNamed(node: AstNode, name: string): RoleDecl | undefined {
-  const sys = AstUtils.getContainerOfType(node, isSystem);
-  const roles = sys ? systemRoles(sys) : composedRoles;
-  return roles.find((r) => r.name === name);
+  return projectRoles(node).find((r) => r.name === name);
 }
 
 /** Every permission declared by `sub`'s `permissions { }` blocks. */
@@ -76,8 +80,7 @@ export function barePermission(
     return decl ? { sub: own, decl } : undefined;
   }
   const hits: { sub: Subdomain; decl: PermissionDecl }[] = [];
-  const sys = AstUtils.getContainerOfType(node, isSystem);
-  for (const m of sys?.members ?? []) {
+  for (const m of projectSystemMembers(node)) {
     if (!isSubdomain(m)) continue;
     for (const decl of subdomainPermissionDecls(m))
       if (decl.name === name) hits.push({ sub: m, decl });
@@ -88,11 +91,11 @@ export function barePermission(
 /** The permission a role grant names: bare `name` (unique in the system) or
  *  `Sub.permissions.name`. */
 export function grantedPermission(
-  sys: System | undefined,
+  node: AstNode,
   grant: string,
 ): { sub: Subdomain; decl: PermissionDecl } | undefined {
   const parts = grant.split(".");
-  const subs = (sys?.members ?? []).filter(isSubdomain);
+  const subs = projectSystemMembers(node).filter(isSubdomain);
   if (parts.length === 3) {
     const sub = subs.find((s) => s.name === parts[0]);
     const decl = sub ? subdomainPermissionDecls(sub).find((d) => d.name === parts[2]) : undefined;

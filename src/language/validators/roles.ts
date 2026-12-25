@@ -23,6 +23,7 @@ import {
   subdomainPermissionDecls,
   systemRoles,
 } from "../catalogue.js";
+import { projectSystemMembers } from "../composed-roots.js";
 import type { DddServices } from "../ddd-module.js";
 import {
   isBinaryChain,
@@ -136,7 +137,7 @@ function checkCatalogue(sys: System, accept: ValidationAcceptor): void {
         const bare = !grant.includes(".");
         const ambiguous =
           bare &&
-          sys.members
+          projectSystemMembers(sys)
             .filter(isSubdomain)
             .filter((s) => subdomainPermissionDecls(s).some((p) => p.name === grant)).length > 1;
         const where = { node: d, property: "grants" as const, index: i };

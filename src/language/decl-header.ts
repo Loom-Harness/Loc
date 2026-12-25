@@ -3,19 +3,13 @@
 
 import type { DeclHeader, HeaderItem, MacroCall } from "./generated/ast.js";
 
-export type HeaderWord = "is" | "has" | "with";
-
-/** The word an item was written with (`with` is the removed spelling), or
- *  undefined for a bare name after a comma. */
-function ownWord(item: HeaderItem): HeaderWord | undefined {
-  return item.legacyWith ? "with" : item.word;
-}
+export type HeaderWord = "is" | "has";
 
 /** The word an item sits under: its own, else the one it continues. */
 function itemWord(header: DeclHeader, item: HeaderItem): HeaderWord {
   const at = header.items.indexOf(item);
   for (let i = at; i >= 0; i--) {
-    const w = ownWord(header.items[i] as HeaderItem);
+    const w = header.items[i]?.word;
     if (w) return w;
   }
   return "has";
@@ -64,7 +58,7 @@ export function renderHeader(items: readonly { word: HeaderWord; text: string }[
   const firstHas = runs.findIndex((r) => r.word !== "is");
   const isAfterHas = firstHas >= 0 && runs.slice(firstHas).some((r) => r.word === "is");
   if (!isAfterHas) {
-    // Already `is` items then `has` items (then any removed `with`): one run per word.
+    // Already `is` items then `has` items: one run per word.
     const merged = new Map<HeaderWord, string[]>();
     for (const r of runs) merged.set(r.word, [...(merged.get(r.word) ?? []), ...r.texts]);
     return [...merged].map(([w, t]) => `${w} ${t.join(", ")}`).join(" ");

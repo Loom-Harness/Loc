@@ -30,7 +30,7 @@ async function refusals(members: string, pin = "mask unless currentUser.role == 
   );
 }
 
-const FILTER = "criterion Below(x: json) of DeadLetter = payload < x";
+const FILTER = "criterion Below(x: json) of DeadLetter = payload == x";
 const SORT = `criterion Tried() of DeadLetter = attempts > 0
   retrieval Parked() of DeadLetter { where Tried()  sort: [payload asc] }`;
 
