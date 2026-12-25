@@ -394,6 +394,61 @@
         "title": "Not Found",
         "type": "about:blank"
       }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/rules",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/rules",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/rules",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/badges",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/badges",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/badges",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
     }
   ]
 }

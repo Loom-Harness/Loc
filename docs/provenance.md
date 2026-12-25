@@ -273,11 +273,11 @@ canonical reprice/applyDiscount shape is a named operation).
 
 ```elixir
 # lib/<app>/<ctx>.ex — total := qty * price - discount, captured:
-loom_prov_inputs_1 = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: record.discount}]
-record = %{record | total: qty * price - record.discount}
-loom_lineage_1 = %{snapshot_id: "13d60464", target: %{type: "Order", field: "total"}, inputs: loom_prov_inputs_1, computed_value: record.total}
-record = %{record | total_provenance: loom_lineage_1}
-_ = MyApp.Provenance.record(loom_lineage_1)
+rule_inputs = [%{path: "qty", value: qty}, %{path: "price", value: price}, %{path: "discount", value: order.discount}]
+order = %{order | total: qty * price - order.discount}
+lineage = %{snapshot_id: "13d60464", target: %{type: "Order", field: "total"}, inputs: rule_inputs, computed_value: order.total}
+order = %{order | total_provenance: lineage}
+_ = MyApp.Provenance.record(lineage)
 # …then save + MyApp.Provenance.flush(MyApp.Repo) inside Repo.transaction.
 ```
 

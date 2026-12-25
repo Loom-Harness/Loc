@@ -22,7 +22,13 @@ import {
   entryErrorTags,
 } from "../../../../ir/util/entry-result.js";
 import { repositoryName } from "../../../../util/naming.js";
-import { answered, answersMasked, MASK_USER, refusalType } from "../handler-answer.js";
+import {
+  answered,
+  answeredInTransaction,
+  answersMasked,
+  MASK_USER,
+  refusalType,
+} from "../handler-answer.js";
 import { workflowStateType } from "../workflow-store-builder.js";
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -112,6 +118,7 @@ export function workflowResultTs(
  *  the lines it needs ahead of it. */
 export function serializedResult(
   t: TypeIR,
+  name: string,
   ctx: EnrichedBoundedContextIR,
   /** The context that declares the workflow. */
   home: string,
@@ -119,8 +126,30 @@ export function serializedResult(
   const masked = answersMasked(t, ctx);
   return {
     pre: masked ? [`    const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [],
-    value: answered(t, "workflowResult", ctx, home).value,
+    value: answered(t, "workflowResult", ctx, { name, on: "request" }, home).value,
   };
+}
+
+/** The same, serialized in the start's transaction where the answer is recorded, or
+ *  undefined where it is not. */
+export function serializedInTransaction(
+  t: TypeIR,
+  name: string,
+  er: EntryResult | undefined,
+  ctx: EnrichedBoundedContextIR,
+  home: string,
+): ReturnType<typeof answeredInTransaction> {
+  const own = answeredInTransaction(
+    t,
+    "workflowResult",
+    ctx,
+    name,
+    er ? entryErrorTags(er) : [],
+    home,
+  );
+  if (!own) return undefined;
+  const mask = answersMasked(t, ctx) ? [`const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [];
+  return { ...own, before: [...mask, ...own.before] };
 }
 
 /** Answer an expected-failure result's leaves, each through `answer`, which

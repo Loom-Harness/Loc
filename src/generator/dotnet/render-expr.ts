@@ -36,6 +36,7 @@ import {
   csProjectType,
   csSystemRoot,
 } from "./bcl-collision.js";
+import { reservedLocal } from "./cs-names.js";
 import { CS, CS_NAME } from "./cs-symbols.js";
 import { joinDbSetName, joinFkPropName } from "./emit/join-entities.js";
 import { csStateHolderOf } from "./emit/state-holder.js";
@@ -139,11 +140,14 @@ export interface CsRenderContext {
    *  validator-caught bug). */
   repoReadHandle?: (repo: string) => string;
   /** The declared parameter names of the context retrieval `name` — a
-   *  criterion read renders against `Run<Name>Async`, whose own trailing
+   *  criterion read renders against `<Query>Async`, whose own trailing
    *  `cancellationToken` yields to a same-named retrieval param
    *  (`csReadOwnParams`), so the named token argument must use that name.  Set
    *  alongside `repoReadHandle`. */
   retrievalParamNames?: (name: string) => readonly string[];
+  /** The method stem that runs a retrieval (`csQueryMethodStem`).  Set wherever
+   *  `repoReadHandle` is. */
+  queryMethod?: (retrieval: string) => string;
   /** Injected-service call resolver for a `reading`-tier domain-service call
    *  (domain-services.md rev. 4).  On .NET a `reading` service is a
    *  DI'd `sealed class`, so the orchestrating workflow injects it (`_registration`)
@@ -475,7 +479,7 @@ const CS_TARGET: ExprTarget<CsRenderContext> = {
   // An in-app `exists`: the handler holding the gate has the quantified
   // aggregate's repository injected (`csExistsReadDeps`).
   existsRead: (e, args) =>
-    `((await ${csExistsReadField(e.aggregate)}.${upperFirst(e.read.find)}(${[...args, "cancellationToken"].join(", ")})) != null)`,
+    `((await ${csExistsReadField(e.aggregate)}.${csFindMethodName(e.read.find)}(${[...args, "cancellationToken"].join(", ")})) != null)`,
 };
 
 /** The handler field an in-app `exists` over `aggregate` reads through. */
@@ -504,7 +508,7 @@ const CS_TARGET_EF: ExprTarget<CsRenderContext> = {
   ...CS_TARGET,
   member: (recv, e) => renderMember(recv, e, true),
   binary: (left, right, e, ctx) => renderCsBinary(left, right, e, true, ctx.memberScope),
-  // `exists <Agg> as s where p` → `<db>.Set<Agg>().Any(q_s => p)`, which EF
+  // `exists <Agg> as s where p` → `<db>.Set<Agg>().Any(s => p)`, which EF
   // translates to a correlated `EXISTS` subquery.  EF applies the quantified
   // entity's own query filters to the `Set<Agg>()` it reads, so the subquery
   // carries that aggregate's read scope with no help from here.
@@ -512,10 +516,11 @@ const CS_TARGET_EF: ExprTarget<CsRenderContext> = {
     `${ctx.dbContextExpr ?? "_db"}.Set<${e.aggregate}>().Any(${csRowParam(e.binding)} => ${renderCsExpr(e.where, ctx)})`,
 };
 
-/** The lambda parameter an `exists … as <row>` binding renders as — prefixed
- *  so it can never shadow the enclosing query's own parameter (`x`). */
+/** The lambda parameter an `exists … as <row>` binding renders as — reserved,
+ *  so it is respelled where it would shadow the enclosing query's own
+ *  parameter (`x`). */
 function csRowParam(binding: string): string {
-  return `q_${binding}`;
+  return reservedLocal(binding, "exists");
 }
 
 export function renderCsExpr(e: ExprIR, ctx: CsRenderContext = DEFAULT): string {
@@ -1275,7 +1280,7 @@ function renderMethodCall(
         const dbSet = joinDbSetName(assoc);
         const owner = joinFkPropName(assoc.ownerFk);
         const target = joinFkPropName(assoc.targetFk);
-        return `_db.${dbSet}.Any(__j => __j.${owner} == ${ctx.thisName}.Id && __j.${target} == ${args[0]})`;
+        return `_db.${dbSet}.Any(__link => __link.${owner} == ${ctx.thisName}.Id && __link.${target} == ${args[0]})`;
       }
     }
   }
@@ -1511,7 +1516,7 @@ function renderCall(args: string[], e: CallExpr, ctx: CsRenderContext): string {
       const handle = ctx.repoReadHandle?.(read.repo);
       if (handle) {
         // A criterion / retrieval read (`find`/`findAll`/`run`) renders against
-        // the synthesized `Run<RetrievalName>Async` retrieval method — the same
+        // the synthesized `<Query>Async` retrieval method — the same
         // one the workflow `repo-run` uses — so the criterion actually filters
         // the query instead of dropping to the whole-table `All()`.  The token
         // is passed NAMED (an optional `page` sits ahead of it), and a
@@ -1521,7 +1526,7 @@ function renderCall(args: string[], e: CallExpr, ctx: CsRenderContext): string {
         // a list pattern — its variable is scoped to its own arm, so two finds
         // in one expression cannot collide.
         if (read.retrievalName) {
-          const method = `Run${upperFirst(read.retrievalName)}Async`;
+          const method = `${ctx.queryMethod!(read.retrievalName)}Async`;
           const own = csReadOwnParams(ctx.retrievalParamNames?.(read.retrievalName) ?? []);
           // A widened list read passes its stance; the retrieval applies only
           // the bypass its caller hands it.

@@ -59,7 +59,7 @@ and `numeric-codec.ts`
 envelope time); a lineage value goes through the emitted `ProvWire` helper.
 elixir (plain Phoenix / Ecto) spells it in
 `src/generator/elixir/vanilla/codec-spelling-ex.ts`, `numeric-codec.ts` and
-`datetime-type-emit.ts` (the `Loom.Datetime` Ecto type, whose `wire/1` is the
+`datetime-type-emit.ts` (the `<App>.Datetime` Ecto type, whose `wire/1` is the
 instant's spelling)
 (Ecto schema and migration types, the money bound, scale and grammar, the int
 range, `to_iso8601` / `DateTime.truncate`, the Ecto datetime types). Every

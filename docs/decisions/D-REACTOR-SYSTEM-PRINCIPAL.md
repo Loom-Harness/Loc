@@ -31,7 +31,8 @@ are **evaluated against it** — never skipped.
 - **Seeds.** A first-boot `seed` row that goes through a `create` has no request
   either: on node it runs as the system principal with no origin, as a timer's
   tick does. A gate that can never admit it is the **error**
-  `loom.seed-gate-unsatisfiable`; one that refuses for what the database holds
+  `loom.seed-gate-unsatisfiable` whatever the backend, although a frozen backend
+  seeds past the gate; on node one that refuses for what the database holds
   stops the start, naming the dataset and the row.
 - **Tenancy.** Filters and stamps use the event's tenant. In-process, that is
   the tenant of the request that raised the event (the system principal copies

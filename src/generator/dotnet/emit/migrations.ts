@@ -69,6 +69,23 @@ export function efMigrationChainsOf(
   });
 }
 
+/** The class of each migration, named after what it does to which module
+ *  (`InitialSales`).  Two of one name in the project's one Migrations
+ *  namespace differ by their version. */
+function migrationClassNamer(): (
+  m: Pick<MigrationsIR, "module" | "name" | "version">,
+  suffix?: string,
+) => string {
+  const taken = new Set<string>();
+  return (m, suffix = "") => {
+    const stem = `${upperFirst(m.name)}${upperFirst(m.module)}${suffix}`.replace(/\W/g, "_");
+    const word = /^\d/.test(stem) ? `Migration${stem}` : stem;
+    const name = taken.has(word) ? `${word}_${m.version}` : word;
+    taken.add(name);
+    return name;
+  };
+}
+
 export function emitDotnetMigrations(
   migrations: MigrationsIR[],
   ns: string,
@@ -76,6 +93,7 @@ export function emitDotnetMigrations(
   sys?: Pick<SystemIR, "subdomains" | "deployables" | "dataSources">,
 ): EfMigrationChain[] {
   const chains: EfMigrationChain[] = [];
+  const className = migrationClassNamer();
   for (const h of chainHistories(sys, migrations)) {
     const dir = `${ROLE_ROOT.Migrations}/${chainFolder(h)}`;
     const contextClass = chainContextClass(h);
@@ -86,14 +104,15 @@ export function emitDotnetMigrations(
       // Qualify the migration identity with the module.  The version alone
       // is already unique across chains, but every chain's first generation
       // is named "Initial", and the module keeps the filename and class name
-      // saying which chain the migration belongs to.
+      // saying which chain the migration belongs to.  The class leaves the
+      // version to the `[Migration]` id.
       const slug = `${m.version}_${upperFirst(m.module)}_${upperFirst(m.name)}`;
       const { transactional, nonTransactional } = splitTransactionalSteps(m.steps);
       if (transactional.length > 0) {
         const sql = transactional.map(renderPgStep).join("\n\n");
         out.set(
           `${dir}/${slug}.cs`,
-          renderMigrationClass(ns, contextClass, `M${slug}`, slug, [
+          renderMigrationClass(ns, contextClass, className(m), slug, [
             `migrationBuilder.Sql(@"${verbatim(sql)}");`,
           ]),
         );
@@ -110,7 +129,10 @@ export function emitDotnetMigrations(
         const calls = nonTransactional
           .flatMap((s) => splitPgStatements(renderPgStep(s)))
           .map((stmt) => `migrationBuilder.Sql(@"${verbatim(stmt)}", suppressTransaction: true);`);
-        out.set(`${dir}/${id}.cs`, renderMigrationClass(ns, contextClass, `M${id}`, id, calls));
+        out.set(
+          `${dir}/${id}.cs`,
+          renderMigrationClass(ns, contextClass, className(m, "Concurrent"), id, calls),
+        );
       }
     }
   }

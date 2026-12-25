@@ -77,7 +77,7 @@ describe("criterion reads on document, embedded and event-log repositories", () 
       const platform = persistence === "dapper" ? "dotnet { persistence: dapper }" : "dotnet";
       const files = await generateSystemFiles(src(platform));
       for (const { agg, crit } of AGGS) {
-        const run = `RunFindAllBy${crit}Async`;
+        const run = `Find${crit}Async`;
         expect(fileEndingWith(files, `/I${agg}Repository.cs`)).toContain(
           `Task<IReadOnlyList<${agg}>> ${run}(string l,`,
         );
@@ -88,7 +88,7 @@ describe("criterion reads on document, embedded and event-log repositories", () 
       // The document runner keeps the capability restriction unless the call
       // site's bypass names it.
       expect(fileEndingWith(files, "/Repositories/DocRepository.cs")).toContain(
-        '__all.Where(x => (bypass.All || (bypass.Capabilities?.Contains("softDeletable") ?? false) || (!x.IsDeleted)) && (x.Label == l))',
+        'all.Where(x => (bypass.All || (bypass.Capabilities?.Contains("softDeletable") ?? false) || (!x.IsDeleted)) && (x.Label == l))',
       );
     });
   }
@@ -103,14 +103,14 @@ describe("criterion reads on document, embedded and event-log repositories", () 
       ),
     );
     for (const { agg, crit } of AGGS) {
-      const ret = `find_all_by_${snake(crit)}`;
+      const ret = agg === "Entry" ? "entry_entries_by_label" : snake(crit);
       const ctx = agg === "Entry" ? "ledger" : "store";
       expect(fileEndingWith(files, `/lib/d/${ctx}.ex`)).toContain(
-        `defdelegate run_${ret}_${snake(agg)}(l, opts \\\\ [])`,
+        `defdelegate find_${ret}(l, opts \\\\ [])`,
       );
       expect(fileEndingWith(files, `/${ctx}/retrievals/${ret}.ex`)).toContain("def run(l, opts");
     }
-    const entries = fileEndingWith(files, "/ledger/retrievals/find_all_by_entries_by_label.ex");
+    const entries = fileEndingWith(files, "/ledger/retrievals/entry_entries_by_label.ex");
     expect(entries).toContain("{:ok, all} = D.Ledger.EntryRepository.list()");
     expect(entries).toContain("rows = Enum.filter(all, fn a -> a.label == l end)");
   });

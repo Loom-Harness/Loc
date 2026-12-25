@@ -1,0 +1,37 @@
+{
+  "title": "a command that answers a row records the read in its own transaction: a hand-written handler and a workflow start keep nothing when the record cannot be written",
+  "doc": "extern",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written bodies are under hatches/read-audit-command/node/. The frozen backends refuse a read observer with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "A read is recorded through the drizzle repositories; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "a read observer renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The reads and writes this fixture does not call are other fixtures' subject.",
+    "uncalled": {
+      "route:GET /api/boxes": "autoFindAll",
+      "route:GET /api/boxes/{id}": "getById",
+      "route:GET /api/openings/{id}": "getById",
+      "route:POST /api/openings": "create"
+    },
+    "unattributed": [
+      "api.restock.run (no such aggregate)"
+    ]
+  }
+}

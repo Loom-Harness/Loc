@@ -92,6 +92,21 @@
       "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
     },
     {
+      "app": "read-audit-tenant/d",
+      "finding": "tenancy read Order GET /api/orders/anywhere/{title}",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "read-audit-tenant/d",
+      "finding": "tenancy read Org GET /api/audit_entries",
+      "why": "the row's tenant sees who read it: B reads A's order through `ignoring tenantOwned`, and the entry in A's trail names the tenant the reader stood in (docs/audit.md)"
+    },
+    {
+      "app": "read-audit-tenant/d",
+      "finding": "tenancy read Org GET /api/trail/{row}",
+      "why": "the row's tenant sees who read it: B reads A's order through `ignoring tenantOwned`, and the entry in A's trail names the tenant the reader stood in (docs/audit.md)"
+    },
+    {
       "app": "row-rules-without-tenant-history/d",
       "finding": "row read Order GET /api/audit_entries",
       "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"

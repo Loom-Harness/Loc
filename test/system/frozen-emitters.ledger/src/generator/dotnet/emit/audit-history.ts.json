@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "reads a field's mask through the plan (wireMask / wireMaskable / seenWhen); same object, same output",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: reads a field's mask through the plan (wireMask / wireMaskable / seenWhen); same object, same output",
   "reviewUntil": "2027-01-23",
-  "hash": "037e3cd2c5e8889a5a0e917b2e2127e46715f06e1615c4aa717449f0a59c0f3b"
+  "hash": "919e893bf84978591a4d8aca54cfbbbf0cf05268bb9e2d1afec8cfc23c6fec69"
 }

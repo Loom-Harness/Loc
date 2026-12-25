@@ -215,7 +215,7 @@ function renderStmt(
           ambientPrincipal(scope) ?? "null",
           scope.basePkg,
         );
-      return javaRejection(rejectionPlan(s), inner, `__thrown${index}`, I);
+      return javaRejection(rejectionPlan(s), inner, `__thrown__${index}`, I);
     }
     case "principal":
       // A body `as { … }` line: rebind the thread's ambient principal.

@@ -13,19 +13,19 @@ namespace Api.Orders.Application.Orders.Commands;
 
 public sealed class DestroyOrderHandler : ICommandHandler<DestroyOrderCommand, Unit>
 {
-    private readonly IOrderRepository _repo;
-    public DestroyOrderHandler(IOrderRepository repo)
+    private readonly IOrderRepository _orders;
+    public DestroyOrderHandler(IOrderRepository orders)
     {
-        _repo = repo;
+        _orders = orders;
     }
 
     public async ValueTask<Unit> Handle(DestroyOrderCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var order = await _orders.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Order {command.Id} not found");
-        if (RequestContext.Current?.ExpectedVersion is int __ifMatch && __ifMatch != aggregate.RowVersion)
-            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Order {aggregate.Id.Value} was modified by another request");
-        await _repo.DeleteAsync(aggregate, cancellationToken);
+        if (RequestContext.Current?.ExpectedVersion is int expectedVersion && expectedVersion != order.RowVersion)
+            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Order {order.Id.Value} was modified by another request");
+        await _orders.DeleteAsync(order, cancellationToken);
         return Unit.Value;
     }
 }

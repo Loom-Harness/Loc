@@ -72,7 +72,7 @@ public sealed class Registration
 
     public async Task<bool> IsHolderFreeAsync(string holder, CancellationToken cancellationToken = default)
     {
-        return ((await _accounts.RunFindAllByAccountsByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var __first, ..] => __first, _ => null }) == null;
+        return ((await _accounts.FindByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var first, ..] => first, _ => null }) == null;
     }
 }
 ```
@@ -81,12 +81,12 @@ public sealed class Registration
 // <context>/domain/Registration.java — reading: a @Service bean, read-only transaction
 @Service
 public class Registration {
-    private final AccountRepository accountsRepository;
-    public Registration(AccountRepository accountsRepository) { this.accountsRepository = accountsRepository; }
+    private final AccountRepository accountRepository;
+    public Registration(AccountRepository accountRepository) { this.accountRepository = accountRepository; }
 
     @Transactional(readOnly = true)
     public boolean isHolderFree(String holder) {
-        return accountsRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
+        return accountRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
     }
 }
 ```
@@ -97,7 +97,7 @@ public class Registration {
 from app.<context>.domain import AccountRepositoryPort
 
 async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:
-    return ((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(holder))) is None
+    return ((lambda rows: rows[0] if rows else None)(await accounts.find_accounts_by_holder(holder))) is None
 ```
 ```python
 # app/<context>/domain.py — pure: bare module functions, no class, no self
@@ -119,7 +119,7 @@ end
 @doc "Reading-tier domain service `Registration.isHolderFree` (ambient Repo — domain-services.md rev. 4)."
 @spec is_holder_free(String.t()) :: boolean()
 def is_holder_free(holder) do
-  is_nil((case run_find_all_by_accounts_by_holder_account(holder) do
+  is_nil((case find_accounts_by_holder(holder) do
     {:ok, [value | _]} -> value
     _ -> nil
   end))
@@ -191,7 +191,7 @@ seed default {
 seed demo { Widget { name: "Gamma", size: 3, tier: Pro } }
 ```
 
-Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly. On node a seed runs as the system principal ([`../auth.md`](../auth.md#the-system-principal--currentuserissystem)), so a `requires` gate on the `create` admits it only through `currentUser.isSystem`; in an app without a sign-in it runs as nobody. A row that is refused stops the start, and the error names the dataset and the row.
+Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly. On node a seed runs as the system principal ([`../auth.md`](../auth.md#the-system-principal--currentuserissystem)), so a `requires` gate on the `create` admits it only through `currentUser.isSystem`; in an app without a sign-in it runs as nobody. A row that is refused stops the start, and the error names the dataset and the row. A dataset is one transaction on node, its marker included, so a start that failed leaves none of its rows and the next one seeds it whole.
 
 ::: tabs backend
 == node
@@ -227,10 +227,10 @@ private static async Task SeedDefault(
 private void seedDefault(Set<String> requested) {
     if (!datasetEnabled("default", requested)) return;
     if (alreadySeeded("default")) return;
-    widgetsRepository.save(Widget.create("Alpha", 1, Tier.Free));
-    widgetsRepository.save(Widget.create("Beta", 2, Tier.Pro));
+    widgetRepository.save(Widget.create("Alpha", 1, Tier.Free));
+    widgetRepository.save(Widget.create("Beta", 2, Tier.Pro));
     markSeeded("default");
-    CatalogLog.event("seed_applied", "info", "dataset", "default");
+    StructuredLog.event("seed_applied", "info", "dataset", "default");
 }
 ```
 == python

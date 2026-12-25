@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
-  "reviewUntil": "2027-01-24",
-  "hash": "a6d38f4557d7c52e7ab5fa679757f149c9dae88548045f320b798b447896e610"
+  "kind": "flow-through",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
+  "reviewUntil": "2027-01-23",
+  "hash": "50624cc706960b34e6cc136b04323809c80ca681435657800758b20649c9f29f"
 }

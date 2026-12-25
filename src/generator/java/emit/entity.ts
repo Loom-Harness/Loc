@@ -30,7 +30,7 @@ import type { ServerInitSeed } from "../../../ir/util/server-init-seed.js";
 import { aggregateIsVersioned } from "../../../ir/util/versioned-capability.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
-import { factoryLocal, snake } from "../../../util/naming.js";
+import { lowerFirst, snake } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
@@ -129,7 +129,7 @@ function stmtCallsDomainService(s: StmtIR): boolean {
 // a package-private no-arg constructor (JPA hydrates reflectively — no
 // `State` class is needed, unlike .NET), a public `create(...)` factory
 // gated on constructibility, `pullEvents()` drainage on roots, and a
-// `_create(parentId, …fields)` positional factory on parts (the target
+// `_of(parentId, …fields)` positional factory on parts (the target
 // of the renderer's `new <Part>` arm).  Mutation happens through fields
 // (operations are methods ON the class; the aggregate writes through its
 // containments because parts share its package).
@@ -302,6 +302,22 @@ export function hookStampsFor(
     .map((a) => ({ field: a.field, value: a.value }));
 }
 
+/** The field of a part that holds its parent's id: `orderId` on an order line.
+ *  `parentId` where the part declares a member of that name, and in a part
+ *  stored inside its parent's JSON (`parent` undefined), whose keys are
+ *  persisted. */
+function parentIdField(
+  entity: EnrichedAggregateIR | EnrichedEntityPartIR,
+  parent: string | undefined,
+): string {
+  if (parent === undefined) return "parentId";
+  const name = `${lowerFirst(parent)}Id`;
+  const declared = [entity.fields, entity.contains, entity.derived, entity.functions].some((ms) =>
+    ms.some((m) => m.name === name),
+  );
+  return declared ? "parentId" : name;
+}
+
 export function renderJavaEntity(
   entity: EnrichedAggregateIR | EnrichedEntityPartIR,
   isRoot: boolean,
@@ -440,8 +456,12 @@ export function renderJavaEntity(
   }
   const isAuditable = auditAnnotationFor.size > 0;
 
+  // The local a factory builds its new instance in.
+  const instance = `__${lowerFirst(entity.name)}`;
+
   // --- fields --------------------------------------------------------------
   const persistence = options.persistence;
+  const parentId = parentIdField(entity, persistence && (persistence.parentEntityName ?? rootName));
   const fieldLines: string[] = [];
   // Hoisted regex patterns first (static finals, compiled once).
   for (const d of regex.decls) fieldLines.push(`    ${d}`);
@@ -457,7 +477,7 @@ export function renderJavaEntity(
     if (persistence?.parentFkColumn) {
       fieldLines.push(...jpaParentIdAnnotations(persistence.parentFkColumn));
     }
-    fieldLines.push(`    ${javaIdRef(persistence?.parentEntityName ?? rootName)} parentId;`);
+    fieldLines.push(`    ${javaIdRef(persistence?.parentEntityName ?? rootName)} ${parentId};`);
   }
   for (const f of entity.fields) {
     if (superType?.fieldNames.has(f.name)) continue;
@@ -544,7 +564,7 @@ export function renderJavaEntity(
   // Provenance runtime (provenance.md): each `provenanced` ROOT field carries a
   // co-located `<field>Provenance` lineage field (persisted on the row via a
   // jsonb column — Hibernate's JSON FormatMapper) holding the lineage of its
-  // current value; `_provTraces` buffers every write's lineage for the
+  // current value; `_lineages` buffers every write's lineage for the
   // repository to drain into provenance_records inside the save transaction.
   // Root-only — operations (the write sites) live on the root; a containment
   // write-through carries no co-located slot (render-stmt's segment guard).
@@ -559,7 +579,7 @@ export function renderJavaEntity(
       fieldLines.push(`    ProvLineage ${DOMAIN_NAMES.java.binding(f.name)}Provenance;`);
     }
     fieldLines.push(
-      `    private final transient List<ProvLineage> _provTraces = new ${ARRAY_LIST}<>();`,
+      `    private final transient List<ProvLineage> _lineages = new ${ARRAY_LIST}<>();`,
     );
   }
   if (isRoot) {
@@ -578,8 +598,7 @@ export function renderJavaEntity(
     accessorLines.push("");
   };
   if (!superType?.sharesIdentity) accessor(idClass, "id");
-  if (!isRoot)
-    accessor(javaProjectRef(`${persistence?.parentEntityName ?? rootName}Id`), "parentId");
+  if (!isRoot) accessor(javaProjectRef(`${persistence?.parentEntityName ?? rootName}Id`), parentId);
   for (const f of entity.fields) {
     if (superType?.fieldNames.has(f.name)) continue;
     if (isRefCollectionType(f.type)) {
@@ -776,8 +795,8 @@ export function renderJavaEntity(
     isRoot && hasExtern
       ? [
           `    /** Raise a domain event from a user-supplied extern handler. */`,
-          `    public void _raiseEvent(DomainEvent ev) {`,
-          `        _domainEvents.add(ev);`,
+          `    public void _raiseEvent(DomainEvent event) {`,
+          `        _domainEvents.add(event);`,
           `    }`,
           ``,
         ]
@@ -857,9 +876,9 @@ export function renderJavaEntity(
   const drainProvLines =
     provFields.length > 0
       ? [
-          `    public List<ProvLineage> drainProv() {`,
-          `        var copy = List.copyOf(_provTraces);`,
-          `        _provTraces.clear();`,
+          `    public List<ProvLineage> drainLineages() {`,
+          `        var copy = List.copyOf(_lineages);`,
+          `        _lineages.clear();`,
           `        return copy;`,
           `    }`,
           ``,
@@ -883,8 +902,8 @@ export function renderJavaEntity(
       applierLines.push(`    }`);
       applierLines.push("");
     }
-    applierLines.push(`    void _apply(DomainEvent ev) {`);
-    applierLines.push(`        switch (ev) {`);
+    applierLines.push(`    void _apply(DomainEvent event) {`);
+    applierLines.push(`        switch (event) {`);
     for (const ap of appliers) {
       applierLines.push(`            case ${javaEventRef(ap.event)} e -> _apply${ap.event}(e);`);
     }
@@ -913,35 +932,35 @@ export function renderJavaEntity(
     applierLines.push(
       `    public static ${javaProjectRef(entity.name)} _fromEvents(${idClass} id, List<DomainEvent> events) {`,
     );
-    applierLines.push(`        var e = new ${javaProjectRef(entity.name)}();`);
-    applierLines.push(`        e.id = id;`);
-    applierLines.push(`        for (var ev : events) e._apply(ev);`);
+    applierLines.push(`        var ${instance} = new ${javaProjectRef(entity.name)}();`);
+    applierLines.push(`        ${instance}.id = id;`);
+    applierLines.push(`        for (var event : events) ${instance}._apply(event);`);
     // A stream is gap-free from 1, so the folded count IS its head version.
-    applierLines.push(`        e._streamVersion = events.size();`);
+    applierLines.push(`        ${instance}._streamVersion = events.size();`);
     applierLines.push(
-      emitTrace ? `        e._assertInvariants("<init>");` : `        e._assertInvariants();`,
+      emitTrace
+        ? `        ${instance}._assertInvariants("<init>");`
+        : `        ${instance}._assertInvariants();`,
     );
-    applierLines.push(`        return e;`);
+    applierLines.push(`        return ${instance};`);
     applierLines.push(`    }`);
     applierLines.push("");
   }
 
   // --- event-sourced construction ----------------------------------------------
-  // The factory's instance local must not shadow one of its own parameters.
-  const esLocal = factoryLocal((esCreate?.params ?? []).map((p) => p.name));
   const esCreateFactoryLines: string[] =
     isRoot && eventSourced && esCreate
       ? [
           `    public static ${javaProjectRef(entity.name)} create(${esCreate.params
             .map((p) => `${renderJavaType(p.type)} ${DOMAIN_NAMES.java.binding(p.name)}`)
             .join(", ")}) {`,
-          `        var ${esLocal} = new ${javaProjectRef(entity.name)}();`,
-          `        ${esLocal}.id = ${idClass}.newId();`,
-          `        ${esLocal}._init(${esCreate.params.map((p) => DOMAIN_NAMES.java.binding(p.name)).join(", ")});`,
-          `        return ${esLocal};`,
+          `        var ${instance} = new ${javaProjectRef(entity.name)}();`,
+          `        ${instance}.id = ${idClass}.newId();`,
+          `        ${instance}._initialize(${esCreate.params.map((p) => DOMAIN_NAMES.java.binding(p.name)).join(", ")});`,
+          `        return ${instance};`,
           `    }`,
           ``,
-          `    private void _init(${esCreate.params
+          `    private void _initialize(${esCreate.params
             .map((p) => `${renderJavaType(p.type)} ${DOMAIN_NAMES.java.binding(p.name)}`)
             .join(", ")}) {`,
           renderJavaStatements(
@@ -977,8 +996,8 @@ export function renderJavaEntity(
         : `if (!(${renderJavaExpr(inv.expr, renderCtx)}))`;
       return [`        ${check} ${thrown};`];
     }
-    const ok = `__inv_${i}_ok`;
-    const traceCall = `DomainLog.trace("invariant_evaluated", "${entity.name}", __op, ${JSON.stringify(inv.source)}, ${ok});`;
+    const ok = `__holds__${i}`;
+    const traceCall = `DomainLog.trace("invariant_evaluated", "${entity.name}", __operation, ${JSON.stringify(inv.source)}, ${ok});`;
     if (inv.guard) {
       return [
         `        if (${renderJavaExpr(inv.guard, renderCtx)}) {`,
@@ -995,18 +1014,16 @@ export function renderJavaEntity(
     ];
   });
   const assertLines = [
-    `    public void _assertInvariants(${emitTrace ? "String __op" : ""}) {`,
+    `    public void _assertInvariants(${emitTrace ? "String __operation" : ""}) {`,
     ...invariantLines,
     `    }`,
   ];
 
   // --- factories --------------------------------------------------------------------
   // Public create — constructible, state-based roots only (event-sourced
-  // construction goes through the `_init` emit-and-fold path above).
+  // construction goes through the `_initialize` emit-and-fold path above).
   const createBody = isAgg(entity) ? createBodyStatements(entity) : [];
   const createParams = isAgg(entity) ? createBodyParams(entity) : [];
-  // The factory's instance local must not shadow one of its own parameters.
-  const pubLocal = factoryLocal(createInputFieldList.map((f) => f.name));
   const createPublicLines: string[] =
     isRoot && isAgg(entity) && hasCreate(entity) && !eventSourced
       ? [
@@ -1023,8 +1040,8 @@ export function renderJavaEntity(
                 `${renderJavaType(javaFactoryDefault(f) === undefined ? f.type : { kind: "optional", inner: f.type })} ${DOMAIN_NAMES.java.binding(f.name)}`,
             )
             .join(", ")}) {`,
-          `        var ${pubLocal} = new ${javaProjectRef(entity.name)}();`,
-          `        ${pubLocal}.id = ${idClass}.newId();`,
+          `        var ${instance} = new ${javaProjectRef(entity.name)}();`,
+          `        ${instance}.id = ${idClass}.newId();`,
           ...createInputFieldList.map((f) => {
             const dflt = javaFactoryDefault(f);
             const t = f.type.kind === "optional" ? f.type.inner : f.type;
@@ -1039,7 +1056,7 @@ export function renderJavaEntity(
                 ? `new ${ARRAY_LIST}<>(${DOMAIN_NAMES.java.binding(f.name)})`
                 : DOMAIN_NAMES.java.binding(f.name);
             // `!= null`, not a truthiness test: an explicit 0/""/false survives.
-            return `        ${pubLocal}.${DOMAIN_NAMES.java.binding(f.name)} = ${
+            return `        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${
               dflt === undefined
                 ? t.kind === "array"
                   ? `${DOMAIN_NAMES.java.binding(f.name)} != null ? ${given} : null`
@@ -1062,7 +1079,7 @@ export function renderJavaEntity(
                 new Set(createInputFieldList.map((f) => f.name)),
               ).map(
                 (f) =>
-                  `        ${pubLocal}.${DOMAIN_NAMES.java.binding(f.name)} = ${renderJavaExpr(f.default, renderCtx)};`,
+                  `        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${renderJavaExpr(f.default, renderCtx)};`,
               )
             : []),
           // A field a narrowed `create(…)` leaves out with no declared default
@@ -1079,7 +1096,7 @@ export function renderJavaEntity(
                   const v = javaFactoryDefault(f);
                   return v === undefined
                     ? []
-                    : [`        ${pubLocal}.${DOMAIN_NAMES.java.binding(f.name)} = ${v};`];
+                    : [`        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${v};`];
                 })
             : []),
           // A server-owned field with no default (`openedAt: datetime managed`)
@@ -1089,26 +1106,26 @@ export function renderJavaEntity(
           ...(isAgg(entity)
             ? serverSeededFields(entity).map(
                 ({ field, seed }) =>
-                  `        ${pubLocal}.${DOMAIN_NAMES.java.binding(field.name)} = ${javaServerInitSeed(seed, field.type)};`,
+                  `        ${instance}.${DOMAIN_NAMES.java.binding(field.name)} = ${javaServerInitSeed(seed, field.type)};`,
               )
             : []),
           emitTrace
-            ? `        ${pubLocal}._assertInvariants("<init>");`
-            : `        ${pubLocal}._assertInvariants();`,
+            ? `        ${instance}._assertInvariants("<init>");`
+            : `        ${instance}._assertInvariants();`,
           // The create body (`createBodyStatements`) runs against the
           // constructed instance, exactly like an operation body: params as
           // locals, unlisted fields already at their declared defaults.
           ...(createBody.length > 0
             ? [
-                `        ${pubLocal}._createBody(${createParams.map((p) => DOMAIN_NAMES.java.binding(p.name)).join(", ")});`,
+                `        ${instance}._applyCreate(${createParams.map((p) => DOMAIN_NAMES.java.binding(p.name)).join(", ")});`,
               ]
             : []),
-          `        return ${pubLocal};`,
+          `        return ${instance};`,
           `    }`,
           ``,
           ...(createBody.length > 0
             ? [
-                `    private void _createBody(${createParams
+                `    private void _applyCreate(${createParams
                   .map((p) => `${renderJavaType(p.type)} ${DOMAIN_NAMES.java.binding(p.name)}`)
                   .join(", ")}) {`,
                 renderJavaStatements(createBody, renderCtx, {
@@ -1143,32 +1160,37 @@ export function renderJavaEntity(
   );
   const partContainPopulate = entity.contains.map((c) =>
     c.collection
-      ? `        if (${DOMAIN_NAMES.java.binding(c.name)} != null) p.${DOMAIN_NAMES.java.binding(c.name)}.addAll(${DOMAIN_NAMES.java.binding(c.name)});`
-      : `        p.${DOMAIN_NAMES.java.binding(c.name)} = ${DOMAIN_NAMES.java.binding(c.name)};`,
+      ? `        if (${DOMAIN_NAMES.java.binding(c.name)} != null) ${instance}.${DOMAIN_NAMES.java.binding(c.name)}.addAll(${DOMAIN_NAMES.java.binding(c.name)});`
+      : `        ${instance}.${DOMAIN_NAMES.java.binding(c.name)} = ${DOMAIN_NAMES.java.binding(c.name)};`,
   );
   const partFactoryLines: string[] = !isRoot
     ? [
-        `    public static ${javaProjectRef(entity.name)} _create(${[
+        `    public static ${javaProjectRef(entity.name)} _of(${[
           oneToOneParent
             ? `${javaProjectRef(oneToOneParent)} parent`
-            : `${javaIdRef(persistence?.parentEntityName ?? rootName)} parentId`,
+            : `${javaIdRef(persistence?.parentEntityName ?? rootName)} ${parentId}`,
           ...entity.fields.map(
             (f) => `${renderJavaType(f.type)} ${DOMAIN_NAMES.java.binding(f.name)}`,
           ),
           ...partContainParams,
         ].join(", ")}) {`,
-        `        var p = new ${javaProjectRef(entity.name)}();`,
-        `        p.id = ${javaIdRef(entity.name)}.newId();`,
+        `        var ${instance} = new ${javaProjectRef(entity.name)}();`,
+        `        ${instance}.id = ${javaIdRef(entity.name)}.newId();`,
         ...(oneToOneParent
-          ? [`        p._parent = parent;`, `        p.parentId = parent.id();`]
-          : [`        p.parentId = parentId;`]),
+          ? [
+              `        ${instance}._parent = parent;`,
+              `        ${instance}.${parentId} = parent.id();`,
+            ]
+          : [`        ${instance}.${parentId} = ${parentId};`]),
         ...entity.fields.map(
           (f) =>
-            `        p.${DOMAIN_NAMES.java.binding(f.name)} = ${DOMAIN_NAMES.java.binding(f.name)};`,
+            `        ${instance}.${DOMAIN_NAMES.java.binding(f.name)} = ${DOMAIN_NAMES.java.binding(f.name)};`,
         ),
         ...partContainPopulate,
-        emitTrace ? `        p._assertInvariants("<init>");` : `        p._assertInvariants();`,
-        `        return p;`,
+        emitTrace
+          ? `        ${instance}._assertInvariants("<init>");`
+          : `        ${instance}._assertInvariants();`,
+        `        return ${instance};`,
         `    }`,
         ``,
       ]
@@ -1353,7 +1375,7 @@ function renderRestrictionAnnotations(host: RestrictionHost, entity: string): st
 
 /** The nested class resolving one principal filter parameter. */
 function resolverClassName(prm: FilterParam): string {
-  return `FilterParam${prm.name}`;
+  return `${DOMAIN_NAMES.java.type(prm.name)}Parameter`;
 }
 
 /** The resolver classes an entity's principal filter parameters name: each a
@@ -1374,8 +1396,8 @@ function renderFilterParamResolvers(host: RestrictionHost | undefined, basePkg: 
     `    public static final class ${resolverClassName(prm)} implements java.util.function.Supplier<${prm.javaType}> {`,
     `        @Override`,
     `        public ${prm.javaType} get() {`,
-    `            var __cu = ${accessor}.currentOrNull();`,
-    `            return ${principalBindExpr(prm.entry, "__cu")};`,
+    `            var __caller = ${accessor}.currentOrNull();`,
+    `            return ${principalBindExpr(prm.entry, "__caller")};`,
     `        }`,
     `    }`,
   ]);

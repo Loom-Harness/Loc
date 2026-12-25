@@ -42,14 +42,28 @@ export const messages = {
     `${p.owner}: an \`observe onRead\` or \`onDisclose\` body has no row of its own, so it cannot read ${p.what}. It reads \`served\` (\`shape\`, \`id\`, \`fields\`), \`command\`, \`currentUser\` and \`now()\`.`,
   "loom.observe-read-body#subject": (p: { owner: unknown; member: unknown }) =>
     `${p.owner}: \`served.${p.member}\` names whose data was disclosed, so only an \`observe onDisclose\` body can read it. Move it into an \`observe onDisclose\` of its own.`,
-  "loom.observe-read-unsupported": (p: { context: unknown; deployable: unknown }) =>
-    `${p.context}: \`observe onRead\` and \`onDisclose\` (\`is readAudited\`, \`is disclosureAudited\`) are not rendered yet, and deployable '${p.deployable}' would answer reads without recording them. Remove them until they are.`,
   "loom.disclosure-subject-field": (p: { field: unknown; subject: unknown }) =>
     `${p.field}: \`of ${p.subject}\` must name an \`X id\` field of the same row, the reference to the person the value is about.`,
   "loom.disclosure-unnamed": (p: { projection: unknown; field: unknown; members: unknown }) =>
     `Projection ${p.projection} answers ${p.field} in '${p.members}', in a row that sums up many, so no disclosure can name a row or a person for it. Leave the field out of the \`select\` and the \`group by\`, or read the rows themselves.`,
   "loom.disclosure-unnamed#copy": (p: { unit: unknown; field: unknown }) =>
     `${p.unit} answers ${p.field} as a value of its own, and a disclosure is recorded for a row. Answer the row that holds it, which redacts it and records it.`,
+  "loom.disclosure-unnamed#part": (p: {
+    handler: unknown;
+    part: unknown;
+    root: unknown;
+    lacks: unknown;
+    fix: unknown;
+  }) =>
+    `${p.handler} answers ${p.part} by itself, and reads of ${p.root} are recorded: from the part alone the record cannot name ${p.lacks}. Answer the ${p.root}${p.fix}.`,
+  "loom.disclosure-unnamed#part-tenant": (p: { handler: unknown; part: unknown; root: unknown }) =>
+    `${p.handler} answers ${p.part} by itself from a ${p.root} it read \`ignoring tenantOwned\`, and reads of ${p.root} are recorded: a part does not say which tenant it belongs to, so the entry would miss the trail of the tenant whose row was read. Answer the ${p.root}.`,
+  "loom.disclosure-unnamed#written": (p: { handler: unknown; projection: unknown }) =>
+    `${p.handler} is hand-written and answers a row of ${p.projection}, whose reads are recorded: a row it builds does not say which source row it shows, so no record can name it. Answer the source, or read ${p.projection} in a handler with a body.`,
+  "loom.disclosure-dead-letter-unsupported": (p: { context: unknown; field: unknown }) =>
+    `${p.context} records what an answer discloses, and opens its dead letters, whose \`payload\` can show ${p.field}: a read of a dead letter is not recorded. Leave the \`read DeadLetter\` line out, or make the event field \`internal\`, which a dead letter never shows.`,
   "loom.observe-persistence-unsupported": (p: { aggregate: unknown; deployable: unknown }) =>
     `${p.aggregate}: an \`observe\` member is rendered on the drizzle save only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`.`,
+  "loom.observe-persistence-unsupported#read": (p: { context: unknown; deployable: unknown }) =>
+    `${p.context}: \`observe onRead\` and \`onDisclose\` (\`is readAudited\`, \`is disclosureAudited\`) are rendered on drizzle only, and deployable '${p.deployable}' uses \`persistence: mikroorm\`: it would answer reads without recording them.`,
 };

@@ -12,19 +12,19 @@ namespace Api.Products.Application.Products.Commands;
 
 public sealed class DestroyProductHandler : ICommandHandler<DestroyProductCommand, Unit>
 {
-    private readonly IProductRepository _repo;
-    public DestroyProductHandler(IProductRepository repo)
+    private readonly IProductRepository _products;
+    public DestroyProductHandler(IProductRepository products)
     {
-        _repo = repo;
+        _products = products;
     }
 
     public async ValueTask<Unit> Handle(DestroyProductCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var product = await _products.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Product {command.Id} not found");
-        if (RequestContext.Current?.ExpectedVersion is int __ifMatch && __ifMatch != aggregate.RowVersion)
-            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Product {aggregate.Id.Value} was modified by another request");
-        await _repo.DeleteAsync(aggregate, cancellationToken);
+        if (RequestContext.Current?.ExpectedVersion is int expectedVersion && expectedVersion != product.RowVersion)
+            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Product {product.Id.Value} was modified by another request");
+        await _products.DeleteAsync(product, cancellationToken);
         return Unit.Value;
     }
 }

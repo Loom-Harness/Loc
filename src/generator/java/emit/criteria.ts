@@ -9,6 +9,7 @@ import { walkExprDeep } from "../../../ir/util/walk.js";
 import { firstNonQueryableNode } from "../../../ir/validate/validate.js";
 import { lines } from "../../../util/code-builder.js";
 import { JAVA_IMPORTS, javaRef } from "../../_imports/java.js";
+import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { javaLocals, localOf, movedLocalOrUndefined } from "../java-ident.js";
 import { projectTypesImport } from "../layout.js";
 import { renderCriteriaPredicate } from "../render-criteria.js";
@@ -63,6 +64,31 @@ export interface CriteriaFile {
   content: string;
 }
 
+/** `Object`'s methods, which a static factory of the same shape cannot hide. */
+const OBJECT_METHODS: ReadonlySet<string> = new Set([
+  "clone",
+  "finalize",
+  "getClass",
+  "hashCode",
+  "notify",
+  "notifyAll",
+  "toString",
+  "wait",
+]);
+
+/** The factory of a criterion: its name in Java's method casing (`OwnedBy` →
+ *  `ownedBy`).  A name that would then meet an `Object` method, or another
+ *  criterion that differs only in its first letter, says it is a criterion. */
+export function criterionFactoryName(
+  name: string,
+  ctx: Pick<EnrichedBoundedContextIR, "criteria">,
+): string {
+  const word = DOMAIN_NAMES.java.stem(name);
+  const taken =
+    OBJECT_METHODS.has(word) || (word !== name && ctx.criteria.some((c) => c.name === word));
+  return DOMAIN_NAMES.java.method(taken ? `${word}Criterion` : word);
+}
+
 /** All `<Agg>Criteria` classes for one context. */
 export function renderJavaCriteriaClasses(
   ctx: EnrichedBoundedContextIR,
@@ -102,7 +128,7 @@ export function renderJavaCriteriaClasses(
         .join(", ");
       return [
         `    /** criterion ${crit.name} of ${agg.name} */`,
-        `    public static Specification<${self}> ${crit.name}(${params}) {`,
+        `    public static Specification<${self}> ${criterionFactoryName(crit.name, ctx)}(${params}) {`,
         `        return (root, query, cb) -> ${predicate};`,
         `    }`,
         ``,

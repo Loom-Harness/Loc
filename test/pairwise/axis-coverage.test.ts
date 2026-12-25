@@ -115,15 +115,15 @@ const WAIVERS: Record<string, Waiver> = {
   },
   "capability disclosureAudited": {
     deferred:
-      "every backend refuses `observe onDisclose` (`loom.observe-read-unsupported`) until the node response renders it, so no crossing can host it",
+      "not an axis value: the frozen backends refuse `observe onDisclose`, and the `read-audit*` corpus fixtures cross it with every kind of read on node",
     reviewUntil: "2027-03-31",
-    issue: "#7283",
+    issue: "#5119",
   },
   "capability readAudited": {
     deferred:
-      "every backend refuses `observe onRead` (`loom.observe-read-unsupported`) until the node response renders it, so no crossing can host it",
+      "not an axis value: the frozen backends refuse `observe onRead`, and the `read-audit*` corpus fixtures cross it with every kind of read on node",
     reviewUntil: "2027-03-31",
-    issue: "#7283",
+    issue: "#5119",
   },
   "capability tenantRegistry": {
     deferred: "needs a `tenancy using` system in the composed source before it can be crossed",

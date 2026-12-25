@@ -93,7 +93,7 @@ describe("dashboard — projections inherit the aggregate's read gate", () => {
     expect(nodeRoutes).toContain(`Forbidden: projection OrderPerDay`);
 
     const py = await generateSystemFiles(SYSTEM({ platform: "python" }));
-    const pyRoutes = pyFile(py, "d/app/http/query_projections_routes.py") ?? "";
+    const pyRoutes = pyFile(py, "d/app/http/query_projection_routes.py") ?? "";
     expect(pyRoutes).toContain(`if not (current_user.role == "clerk"):`);
     expect(pyRoutes).toContain(`raise ForbiddenError("Forbidden: projection OrderTotals")`);
   });
