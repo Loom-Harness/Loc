@@ -12,7 +12,10 @@
 // Against each snapshot vK:
 //   * K = LANGUAGE_VERSION      — every frozen model validates and is
 //                                 compatible; a failure is "breaking change
-//                                 without a version bump".
+//                                 without a version bump".  The one exception:
+//                                 a refusal of a model whose generated app
+//                                 never built, listed in
+//                                 `test/language-corpus/never-built.json`.
 //   * K = LANGUAGE_VERSION - 1  — a failure must be listed, by root path, in
 //                                 `docs/versions/<LANGUAGE_VERSION>.md`.
 //   * older                     — not judged; the clean break is behind it.
@@ -62,12 +65,34 @@ const FROZEN_MANIFESTS: Record<number, string> = {};
 const CUT = process.env.LOOM_LANGUAGE_CORPUS_CUT === "1";
 const CENSUS_UPDATE = process.env.LOOM_LANGUAGE_CORPUS_CENSUS_UPDATE === "1";
 const GAPS_FILE = path.join(CORPUS_DIR, "census-gaps.json");
+/** Frozen models a release of their own version may refuse, by root path: the
+ *  app generated from the model never built, so no running system loses
+ *  anything.  `code` is the diagnostic that refuses it, `build` the first error
+ *  the generated app's build gave, `issue` where both were shown.  Only the
+ *  refusal is excused: a changed contract, schema or signature is not. */
+interface NeverBuilt {
+  readonly code: string;
+  readonly build: string;
+  readonly issue: string;
+}
+const NEVER_BUILT_FILE = path.join(CORPUS_DIR, "never-built.json");
+const neverBuilt = (): Record<string, NeverBuilt> =>
+  fs.existsSync(NEVER_BUILT_FILE)
+    ? (JSON.parse(fs.readFileSync(NEVER_BUILT_FILE, "utf8")) as Record<string, NeverBuilt>)
+    : {};
+
 /** A scratch corpus has no pinned manifests. */
 const SCRATCH = process.env.LOOM_LANGUAGE_CORPUS_DIR !== undefined;
 
 /** Why a frozen model fails the current toolchain, or `[]`. */
-async function judge(dir: string, root: string): Promise<string[]> {
+async function judge(dir: string, root: string, excused?: NeverBuilt): Promise<string[]> {
   const loaded = await loadModel(path.join(dir, "models", root));
+  if (excused) {
+    const refusals = loaded.errors.filter((e) => e.startsWith(`${excused.code}: `));
+    if (refusals.length === 0)
+      return [`never-built.json excuses ${excused.code}, which does not refuse it: drop the entry`];
+    return loaded.errors.filter((e) => !refusals.includes(e)).map((e) => `does not validate: ${e}`);
+  }
   if (loaded.errors.length > 0 || !loaded.loom)
     return loaded.errors.map((e) => `does not validate: ${e}`);
   const refs = JSON.parse(
@@ -132,8 +157,21 @@ describe.skipIf(CUT)("language corpus: frozen snapshots", () => {
       timeout: 900_000,
     }, async () => {
       const failures: string[] = [];
+      const excused = version === LANGUAGE_VERSION ? neverBuilt() : {};
+      expect(
+        Object.entries(excused)
+          .filter(
+            ([root, e]) =>
+              !manifest.roots.includes(root) ||
+              !/^loom\.[\w-]+$/.test(e.code) ||
+              !e.build ||
+              !/^#\d+$/.test(e.issue),
+          )
+          .map(([root]) => root),
+        "each never-built.json entry names a frozen root, its loom.* code, the build error and an issue",
+      ).toEqual([]);
       for (const root of manifest.roots) {
-        const why = await judge(dir, root);
+        const why = await judge(dir, root, excused[root]);
         if (why.length > 0) failures.push(`${root}\n    ${why.slice(0, 5).join("\n    ")}`);
       }
       if (version === LANGUAGE_VERSION) {

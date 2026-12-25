@@ -25,6 +25,14 @@ The corpus that decides whether a language change is breaking. The gate is
   `manifest.json` (the roots, and the digest of every file). A snapshot never
   changes; the gate pins each manifest's digest.
 
+- **`never-built.json`** lists the frozen models a release of the same version
+  refuses. After `version 1`, a 1.x release may refuse a model an earlier 1.x
+  accepted only if that model's generated app never built; everything else that
+  validates keeps validating. An entry is keyed by root path and holds the
+  refusing `code`, the `build` error the generated app gave, and the `issue`
+  that shows it. An entry that excuses nothing fails the gate. A new version
+  starts with an empty file.
+
 ## Taking a cut
 
 Each step reads the one before it, so the order matters.

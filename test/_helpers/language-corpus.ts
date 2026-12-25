@@ -168,7 +168,8 @@ export async function loadModel(entry: string): Promise<LoadedModel> {
     for (const doc of all) {
       for (const d of doc.diagnostics ?? []) {
         if (d.severity === 1) {
-          errors.push(`${path.basename(doc.uri.fsPath)}:${d.range.start.line + 1}: ${d.message}`);
+          const at = `${path.basename(doc.uri.fsPath)}:${d.range.start.line + 1}`;
+          errors.push(`${d.code ? `${d.code}: ` : ""}${at}: ${d.message}`);
         }
       }
     }
