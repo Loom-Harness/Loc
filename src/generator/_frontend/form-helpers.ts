@@ -214,6 +214,7 @@ export function formSeedTs(
   ctx: AnyTypeScope,
   seedCtx: DefaultSeedCtx,
   payloadFields?: PayloadFieldsOf,
+  blankFiles = false,
 ): string {
   const entries = spec.fields.map((f) => {
     const fromRecord =
@@ -221,7 +222,7 @@ export function formSeedTs(
         ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields)
         : null;
     const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
-    return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields))}`;
+    return `${f.name}: ${seed ?? zeroSeedTs(f) ?? (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles))}`;
   });
   return `{ ${entries.join(", ")} }`;
 }
@@ -298,6 +299,8 @@ export function initialValueTs(
   optional: boolean,
   payloadFields?: PayloadFieldsOf,
   blankEnums = false,
+  /** A required file starts `undefined`: the reference frontend. */
+  blankFiles = blankEnums,
 ): string {
   const inner = unwrapOpt(t);
   // An optional value object starts absent: its form group is opt-in
@@ -334,8 +337,11 @@ export function initialValueTs(
         // No file uploaded yet is a valid initial state — seed `null`,
         // not a zero FileRef object.  The form's request schema types a
         // File field as the FileRef object; a `.nullish()` (optional)
-        // File field accepts the null default cleanly.
-        return "null";
+        // File field accepts the null default cleanly.  A REQUIRED file on
+        // the reference frontend starts `undefined`: a value object's and a
+        // workflow request's File schema refuse `null`, and the submit is
+        // held while nothing is uploaded (`formBlankBlocks`).
+        return blankFiles && t.kind !== "optional" ? "undefined" : "null";
       default:
         return `""`;
     }
@@ -352,7 +358,10 @@ export function initialValueTs(
     const fields = groupFieldsOf(inner, ctx, payloadFields);
     if (!fields) return inner.kind === "entity" ? `""` : "{}";
     const inner2 = fields
-      .map((vf) => `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields, blankEnums)}`)
+      .map(
+        (vf) =>
+          `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields, blankEnums, blankFiles)}`,
+      )
       .join(", ");
     return `{ ${inner2} }`;
   }

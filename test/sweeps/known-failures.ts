@@ -77,12 +77,4 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /^(?:c\/bus)\.ts:\d+ TS\d+ /,
     cells: ["landing/commandRecord.{BusRequest,NodePgDatabase}"],
   },
-
-  // ── React on shadcn ─────────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a form over a required `File` starts it at null",
-    error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
-    cells: ["react/{valueObjectField,workflowParam}.File.plain"],
-  },
 ];
