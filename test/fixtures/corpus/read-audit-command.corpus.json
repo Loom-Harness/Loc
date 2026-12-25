@@ -29,9 +29,6 @@
       "route:GET /api/boxes/{id}": "getById",
       "route:GET /api/openings/{id}": "getById",
       "route:POST /api/openings": "create"
-    },
-    "unattributed": [
-      "api.restock.run (no such aggregate)"
-    ]
+    }
   }
 }

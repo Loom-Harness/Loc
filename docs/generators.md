@@ -1480,10 +1480,10 @@ A `test e2e "name" against <deployable> { … }` block lowers via
 
 | DSL form | Lowered to |
 | --- | --- |
-| `api.<aggregate>.create({ … })` | `post(\`${base}/<plural>\`, {…})` |
-| `api.<aggregate>.getById(idExpr)` | `get(\`${base}/<plural>/${idExpr}.id\`)` (`.id` auto-appended for known `let`-bindings) |
-| `api.<aggregate>.<op>(idExpr, body?)` | `post(\`${base}/<plural>/${idExpr}.id/<op_snake>\`, body ?? {})` |
-| `api.<aggregate>.<find>(args)` | `getQuery(\`${base}/<plural>/<find_snake>\`, args)` |
+| `SalesApi.createOrder(…)` | `post(\`${base}/orders\`, {…})` |
+| `SalesApi.getOrderById(id: o.id)` | `get(\`${base}/orders/${o.id}\`)` |
+| `SalesApi.confirmOrder(id: o.id)` | `post(\`${base}/orders/${o.id}/confirm\`, {})` |
+| `SalesApi.<handler>(…)` | `route("<METHOD>", …)`, on the path the api writes |
 
 `expect(<x>).<matcher>(…)` lowers to the native matcher;
 `expect(<call>).toThrow()` becomes

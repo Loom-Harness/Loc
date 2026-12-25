@@ -2,18 +2,18 @@
 // The reference sites the cross-reference index cannot see because the source
 // spells them as plain names: macro arguments, bare names in an expression
 // (bindings, static receivers, catalogue entries), a role's grants, a
-// retrieval's sort and load paths, the record and fields of a `send`, the keys of a `test e2e` request body and
-// its `api.<aggregate>` handle, and the `language` term that names a plural.  Rename and find-references read them here, so
-// one resolution decides both.
+// retrieval's sort and load paths, the record and fields of a `send`, the
+// operation and arguments of a call on an api (`api-call-refs.ts`), and the
+// `language` term that names a plural.  Rename and find-references read them
+// here, so one resolution decides both.
 // ---------------------------------------------------------------------------
 
 import { type AstNode, AstUtils, type CstNode, GrammarUtils } from "langium";
 import { lookupMacro } from "../../macros/registry.js";
-import { lowerFirst, pluralsOf, snake, termKey } from "../../util/naming.js";
+import { termKey } from "../../util/naming.js";
 import { catalogueEntry, grantedPermission } from "../catalogue.js";
 import { projectNodes } from "../composed-roots.js";
 import {
-  type Aggregate,
   isAggregate,
   isApi,
   isBuilderCall,
@@ -21,8 +21,6 @@ import {
   isCriterion,
   isDomainServiceOperation,
   isEmitStmt,
-  isEnumDecl,
-  isEnumValue,
   isLanguageTerm,
   isLoadPath,
   isLValue,
@@ -31,28 +29,22 @@ import {
   isMacroCall,
   isMemberSuffix,
   isNameRef,
-  isObjectLit,
   isPayloadDecl,
   isPermissionDecl,
   isPolicyReadRule,
   isPostfixChain,
   isProjection,
   isProjectionSelect,
-  isProperty,
   isRetrieval,
   isRoleDecl,
   isSendRhs,
   isSendTarget,
-  isStringLit,
-  isTestE2E,
   isUserBlock,
   type LanguageTerm,
-  type ObjectFieldInit,
-  type ObjectLit,
   type SendTarget,
 } from "../generated/ast.js";
-import { projectLanguage } from "../language-terms.js";
 import { envForNode } from "../type-system.js";
+import { collectApiCallSites } from "./api-call-refs.js";
 
 /** One token to rewrite when the target takes a new name. */
 export interface NameSite {
@@ -226,8 +218,7 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       }
     }
   }
-  collectRequestSites(root, target, name, newName, out);
-  return out;
+  return [...out, ...collectApiCallSites(root, target, newName)];
 }
 
 function isCatalogueKind(kind: string): boolean {
@@ -332,85 +323,4 @@ export function declarationAt(root: AstNode, offset: number, text: string): AstN
     .find((candidate) =>
       collectNameSites(root, candidate, "_").some((site) => site.cst.offset === offset),
     );
-}
-
-/** The plurals the project's own `language` blocks declare, by term key. */
-function declaredPlurals(root: AstNode): ReadonlyMap<string, string> {
-  return new Map([...pluralsOf(projectLanguage(root))].map(([term, p]) => [termKey(term), p]));
-}
-
-/** `test e2e` request sites: the `api.<handle>` segment naming an aggregate, the
- *  keys of a create body, and an enum value sent as its wire string. */
-function collectRequestSites(
-  root: AstNode,
-  target: AstNode,
-  name: string,
-  newName: string,
-  out: NameSite[],
-): void {
-  const aggregates = projectNodes(root).filter(isAggregate).toArray();
-  const plurals = declaredPlurals(root);
-  const byHandle = (slug: string): Aggregate | undefined =>
-    aggregates.find((a) => {
-      const exposed = plurals.get(termKey(a.name)) ?? a.name;
-      return [a.name, exposed].some((n) => slug === lowerFirst(n) || slug === snake(n));
-    });
-  const relevant = isAggregate(target) || isProperty(target) || isEnumValue(target);
-  if (!relevant) return;
-
-  const body = (lit: ObjectLit, record: AstNode): void => {
-    for (const field of lit.fields as ObjectFieldInit[]) {
-      const member = memberNamed(record, field.name);
-      if (!member) continue;
-      if (member === target) {
-        const cst = GrammarUtils.findNodeForProperty(field.$cstNode, "name");
-        if (cst) out.push({ cst, newText: newName });
-      }
-      const type = declaredType(member);
-      if (!type) continue;
-      if (isObjectLit(field.value)) body(field.value, type);
-      else if (isStringLit(field.value) && isEnumDecl(type) && isEnumValue(target)) {
-        if (target.$container === type && field.value.value === name && field.value.$cstNode)
-          out.push({ cst: field.value.$cstNode, newText: JSON.stringify(newName) });
-      }
-    }
-  };
-
-  for (const test of AstUtils.streamAllContents(root).filter(isTestE2E)) {
-    for (const node of AstUtils.streamAllContents(test)) {
-      if (!isMemberSuffix(node)) continue;
-      const chain = node.$container;
-      if (!isPostfixChain(chain) || !isNameRef(chain.head) || chain.head.name !== "api") continue;
-      if (chain.suffixes[0] !== node) continue;
-      const aggregate = byHandle(node.member);
-      if (!aggregate) continue;
-      if (aggregate === target) {
-        const cst = GrammarUtils.findNodeForProperty(node.$cstNode, "member");
-        // A handle spelled as the declared plural stays: the term keeps it.
-        if (cst && node.member === lowerFirst(aggregate.name))
-          out.push({ cst, newText: lowerFirst(newName) });
-        else if (cst && node.member === snake(aggregate.name))
-          out.push({ cst, newText: snake(newName) });
-      }
-      const call = chain.suffixes[1];
-      // `api.<aggregate>.getById(id).<field>` reads the response by field name
-      const read = chain.suffixes[2];
-      if (
-        call &&
-        isMemberSuffix(call) &&
-        call.member === "getById" &&
-        read &&
-        isMemberSuffix(read) &&
-        read.member === name &&
-        memberNamed(aggregate, name) === target
-      ) {
-        const cst = GrammarUtils.findNodeForProperty(read.$cstNode, "member");
-        if (cst) out.push({ cst, newText: newName });
-      }
-      if (call && isMemberSuffix(call) && call.member === "create") {
-        const first = call.args?.[0]?.value;
-        if (first && isObjectLit(first)) body(first, aggregate);
-      }
-    }
-  }
 }

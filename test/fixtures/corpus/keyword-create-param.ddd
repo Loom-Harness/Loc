@@ -27,12 +27,12 @@ system Filing {
   }
 
   test e2e "a create reads its keyword-named parameters" against d {
-    let t = api.tickets.create({ case: "A-1", default: 2 })
-    expect(api.tickets.getById(t).case).toBe("A-1")
-    expect(api.tickets.create({ case: "A-2", default: 0 })).toThrow(422)
-    api.tickets.update(t, { case: "B-1", default: 3 })
-    expect(api.tickets.getById(t).default).toBe(3)
-    expect(api.tickets.all().total).toBe(1)
+    let t = DeskApi.createTicket(case: "A-1", default: 2)
+    expect(DeskApi.getTicketById(id: t.id).case).toBe("A-1")
+    expect(DeskApi.createTicket(case: "A-2", default: 0)).toThrow(422)
+    DeskApi.updateTicket(id: t.id, case: "B-1", default: 3)
+    expect(DeskApi.getTicketById(id: t.id).default).toBe(3)
+    expect(DeskApi.listTickets().total).toBe(1)
   }
 }
 

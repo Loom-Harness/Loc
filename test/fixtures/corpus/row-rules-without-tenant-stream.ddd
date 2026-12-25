@@ -55,30 +55,30 @@ system RowRulesWithoutTenantStream {
 
   test e2e "a buyer reads the streams the rule admits, and amends none" against d {
     as { id: "ada", role: "admin" }
-    let open = api.entries.create({ text: "open", hidden: false })
-    let shut = api.entries.create({ text: "shut", hidden: true })
-    api.entries.amend(shut, { text: "still shut" })
-    expect(api.entries.all().length).toBe(2)
+    let open = ShopApi.createEntry(text: "open", hidden: false)
+    let shut = ShopApi.createEntry(text: "shut", hidden: true)
+    ShopApi.amendEntry(id: shut.id, text: "still shut")
+    expect(ShopApi.listEntries().length).toBe(2)
     as { id: "bob", role: "buyer" }
-    expect(api.entries.all().length).toBe(1)
-    expect(api.journal.entriesUnfiltered().length).toBe(1)
-    expect(api.entries.getById(open).text).toBe("open")
-    expect(api.entries.getById(shut)).toThrow(404)
-    expect(api.entries.amend(open, { text: "mine" })).toThrow(404)
+    expect(ShopApi.listEntries().length).toBe(1)
+    expect(ShopApi.entriesUnfiltered().length).toBe(1)
+    expect(ShopApi.getEntryById(id: open.id).text).toBe("open")
+    expect(ShopApi.getEntryById(id: shut.id)).toThrow(404)
+    expect(ShopApi.amendEntry(id: open.id, text: "mine")).toThrow(404)
     as { id: "eve", role: "stranger" }
-    expect(api.entries.all().length).toBe(0)
+    expect(ShopApi.listEntries().length).toBe(0)
   }
 
   test e2e "a `filter` and a `deny` hide a stream from every caller" against d {
     as { id: "ada", role: "admin" }
-    let e = api.entries.create({ text: "listed", hidden: false })
-    expect(api.entries.getById(e).text).toBe("listed")
-    api.entries.amend(e, { text: "withdrawn" })
-    expect(api.entries.getById(e)).toThrow(404)
-    expect(api.entries.amend(e, { text: "back" })).toThrow(404)
-    let s = api.secrets.create({ text: "sealed" })
-    expect(api.secrets.all().length).toBe(0)
-    expect(api.secrets.getById(s)).toThrow(404)
+    let e = ShopApi.createEntry(text: "listed", hidden: false)
+    expect(ShopApi.getEntryById(id: e.id).text).toBe("listed")
+    ShopApi.amendEntry(id: e.id, text: "withdrawn")
+    expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
+    expect(ShopApi.amendEntry(id: e.id, text: "back")).toThrow(404)
+    let s = ShopApi.createSecret(text: "sealed")
+    expect(ShopApi.listSecrets().length).toBe(0)
+    expect(ShopApi.getSecretById(id: s.id)).toThrow(404)
   }
 }
 

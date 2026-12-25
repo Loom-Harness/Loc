@@ -9,7 +9,7 @@
 //
 // `has crud` makes the aggregate `optimisticallyConcurrent`; `handlers` +
 // `routes` write the handlers and routes the e2e block drives.
-// `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
+// `ifMatch: v` in an e2e call sends `If-Match: "v"`.
 system ScaffoldHandlersConcurrency {
   subdomain Notes {
     context Notes has handlers {
@@ -44,44 +44,44 @@ system ScaffoldHandlersConcurrency {
   }
 
   test e2e "an explicit route answers If-Match like a derived one" against d {
-    let n = api.notes.create({ text: "first", pokes: 0 })
-    let read = api.notes.getById(n)
+    let n = NotesApi.createNote(text: "first", pokes: 0)
+    let read = NotesApi.getNoteById(id: n.id)
     expect(read.text).toBe("first")
 
     // The current version is accepted and moves the row on.
-    api.notes.update(n, { text: "second", pokes: 0 }, { ifMatch: read.rowVersion })
-    let moved = api.notes.getById(n)
+    NotesApi.updateNote(id: n.id, text: "second", pokes: 0, ifMatch: read.rowVersion)
+    let moved = NotesApi.getNoteById(id: n.id)
     expect(moved.text).toBe("second")
     expect(moved.rowVersion).toBe(read.rowVersion + 1)
 
     // The same — now stale — version is refused on an update, on a void
     // operation and on a value-returning one; the row keeps the winning write.
-    expect(api.notes.update(n, { text: "lost", pokes: 0 }, { ifMatch: read.rowVersion })).toThrow(409)
-    expect(api.notes.rename(n, { t: "lost" }, { ifMatch: read.rowVersion })).toThrow(409)
-    expect(api.notes.retitle(n, { t: "lost" }, { ifMatch: read.rowVersion })).toThrow(409)
-    let kept = api.notes.getById(n)
+    expect(NotesApi.updateNote(id: n.id, text: "lost", pokes: 0, ifMatch: read.rowVersion)).toThrow(409)
+    expect(NotesApi.renameNote(id: n.id, t: "lost", ifMatch: read.rowVersion)).toThrow(409)
+    expect(NotesApi.retitleNote(id: n.id, t: "lost", ifMatch: read.rowVersion)).toThrow(409)
+    let kept = NotesApi.getNoteById(id: n.id)
     expect(kept.text).toBe("second")
     expect(kept.rowVersion).toBe(moved.rowVersion)
 
     // The current version is accepted on a named operation.
-    api.notes.rename(n, { t: "third" }, { ifMatch: moved.rowVersion })
-    let renamed = api.notes.getById(n)
+    NotesApi.renameNote(id: n.id, t: "third", ifMatch: moved.rowVersion)
+    let renamed = NotesApi.getNoteById(id: n.id)
     expect(renamed.text).toBe("third")
     expect(renamed.rowVersion).toBe(moved.rowVersion + 1)
 
     // An operation whose result is an expected failure (`T or E`) compares the
     // tag as well.
-    expect(api.notes.poke(n, { n: 1 }, { ifMatch: moved.rowVersion })).toThrow(409)
-    api.notes.poke(n, { n: 1 }, { ifMatch: renamed.rowVersion })
-    let poked = api.notes.getById(n)
+    expect(NotesApi.pokeNote(id: n.id, n: 1, ifMatch: moved.rowVersion)).toThrow(409)
+    NotesApi.pokeNote(id: n.id, n: 1, ifMatch: renamed.rowVersion)
+    let poked = NotesApi.getNoteById(id: n.id)
     expect(poked.rowVersion).toBe(renamed.rowVersion + 1)
 
     // A stale tag refuses the delete and keeps the row; the current one
     // deletes it.
-    expect(api.notes.destroy(n, { ifMatch: moved.rowVersion })).toThrow(409)
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n, { ifMatch: poked.rowVersion })
-    expect(api.notes.all().total).toBe(0)
+    expect(NotesApi.destroyNote(id: n.id, ifMatch: moved.rowVersion)).toThrow(409)
+    expect(NotesApi.listNotes().total).toBe(1)
+    NotesApi.destroyNote(id: n.id, ifMatch: poked.rowVersion)
+    expect(NotesApi.listNotes().total).toBe(0)
   }
 }
 

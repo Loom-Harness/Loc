@@ -72,15 +72,15 @@ system ExplicitDispatcherSys {
   }
 
   test e2e "a fold runs on the dispatcher boot builds" against d {
-    let o = api.orders.create({ customerId: "c-1", status: "Draft" })
-    api.orders.place(o)
-    expect(api.orderBoard.byKey(o.id).note).toBe("placed")
-    expect(api.orderBoard.list().count()).toBe(1)
-    expect(api.orders.getById(o).status).toBe("Placed")
-    expect(api.orders.all().items.length).toBe(1)
-    api.orders.update(o, { customerId: "c-2", status: "Placed" })
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    let o = SalesApi.createOrder(customerId: "c-1", status: "Draft")
+    SalesApi.placeOrder(id: o.id)
+    expect(SalesApi.getOrderBoard(key: o.id).note).toBe("placed")
+    expect(SalesApi.listOrderBoard().items.count()).toBe(1)
+    expect(SalesApi.getOrderById(id: o.id).status).toBe("Placed")
+    expect(SalesApi.listOrders().items.length).toBe(1)
+    SalesApi.updateOrder(id: o.id, customerId: "c-2", status: "Placed")
+    SalesApi.destroyOrder(id: o.id)
+    expect(SalesApi.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

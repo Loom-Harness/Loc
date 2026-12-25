@@ -73,21 +73,21 @@ system UngatedBuiltinRecords {
   }
 
   test e2e "no one reads a built-in record before a gate names who may" against d {
-    let n = api.notes.create({ body: "first" })
-    api.notes.file(n)
-    api.notes.update(n, { body: "second" })
-    expect(api.notes.getById(n).body).toBe("second")
-    expect(api.notes.all().total).toBe(1)
-    let runs = api.vault.listArchiveInstances()
+    let n = OpsApi.createNote(body: "first")
+    OpsApi.fileNote(id: n.id)
+    OpsApi.updateNote(id: n.id, body: "second")
+    expect(OpsApi.getNoteById(id: n.id).body).toBe("second")
+    expect(OpsApi.listNotes().total).toBe(1)
+    let runs = OpsApi.listArchiveInstances()
     expect(runs.total).toBe(1)
-    api.notes.destroy(n)
-    expect(api.vault.stuck()).toThrow(403)
-    expect(api.vault.trail()).toThrow(403)
+    OpsApi.destroyNote(id: n.id)
+    expect(OpsApi.stuck()).toThrow(403)
+    expect(OpsApi.trail()).toThrow(403)
     // … nor does a body that answers from the rows, itself or through a service.
-    expect(api.vault.stuckViaService("x")).toThrow(403)
-    expect(api.vault.trailViaService("x")).toThrow(403)
-    expect(api.vault.stuckDirect("x")).toThrow(403)
-    expect(api.recount.run({ kind: "x" })).toThrow(403)
+    expect(OpsApi.stuckViaService(id: "x")).toThrow(403)
+    expect(OpsApi.trailViaService(id: "x")).toThrow(403)
+    expect(OpsApi.stuckDirect(id: "x")).toThrow(403)
+    expect(OpsApi.startRecount(kind: "x")).toThrow(403)
   }
 }
 
