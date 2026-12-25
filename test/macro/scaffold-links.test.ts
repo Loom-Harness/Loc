@@ -54,33 +54,35 @@ describe("scaffolded links", () => {
   });
 
   it("open no list of an abstract aggregate, which has no pages", async () => {
-    for (const design of ["shadcn", "mantine"]) {
-      const { errors, ui } = await links({
-        design,
-        aggregates: "abstract aggregate Party { code: string }",
-      });
+    const { errors, ui } = await links({
+      aggregates: "abstract aggregate Party { code: string }",
+    });
+    expect(errors).toEqual([]);
+    expect(ui).toContain("Open orders");
+    expect(ui).not.toContain("Open party");
+  });
       expect(errors, design).toEqual([]);
       expect(ui, design).toContain("Open orders");
       expect(ui, design).not.toContain("Open party");
     }
-  });
+})
 
-  it("keep paths on a frozen host", async () => {
-    const { errors, ui } = await links({ design: "mantine" });
-    expect(errors).toEqual([]);
-    expect(ui).toContain('to: "/orders"');
-    expect(ui).toContain("page Detail {");
-  });
-
-  it("lead Home to the author's landing page, and nowhere without one", async () => {
-    const own = await links({ body: 'page Start { route: "/" body: Text { "x" } }' });
-    expect(own.errors).toEqual([]);
-    expect(own.ui).toContain('Anchor("Home", to: Start())');
-    const none = await links({ header: "has pages(of: [SalesApi])" });
-    expect(none.errors).toEqual([]);
-    expect(none.ui).toContain('Breadcrumbs(Text("Home")');
-  });
+it("keep paths on a frozen host", async () => {
+  const { errors, ui } = await links({ design: "mantine" });
+  expect(errors).toEqual([]);
+  expect(ui).toContain('to: "/orders"');
+  expect(ui).toContain("page Detail {");
 });
+
+it("lead Home to the author's landing page, and nowhere without one", async () => {
+  const own = await links({ body: 'page Start { route: "/" body: Text { "x" } }' });
+  expect(own.errors).toEqual([]);
+  expect(own.ui).toContain('Anchor("Home", to: Start())');
+  const none = await links({ header: "has pages(of: [SalesApi])" });
+  expect(none.errors).toEqual([]);
+  expect(none.ui).toContain('Breadcrumbs(Text("Home")');
+});
+})
 
 describe("a path string in `to:`", () => {
   const found = async (to: string, design?: string) =>

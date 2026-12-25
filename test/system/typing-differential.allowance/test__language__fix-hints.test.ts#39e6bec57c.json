@@ -1,3 +1,3 @@
 {
-  "test/language/fix-hints.test.ts#39e6bec57c :: ir-differs": {"n": 2, "why": "a hand-written page body: the walker components (`Anchor`, `Text`) are records to lowering and slots to the typing pass"}
+  "test/language/fix-hints.test.ts#39e6bec57c :: ir-differs": {"n": 2, "why": "a layout element in a page body: the pass types it as a slot, the IR as the element record (Anchor, Text)"}
 }

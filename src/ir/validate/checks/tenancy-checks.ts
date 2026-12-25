@@ -500,7 +500,12 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
  *  serves no api and no ui takes no request: its listeners get their tenant
  *  from the event.  A frozen backend holds that tenant in the claim, so it
  *  needs one the system's other deployables name. */
-function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
+function hostsTenantData(
+  sys: SystemIR,
+  d: SystemIR["deployables"][number],
+  /** Leave out the built-in rows (dead letters) every deployable may keep. */
+  declaredOnly = false,
+): boolean {
   if (!backendPlatformNames().includes(d.platform)) return false;
   const takesRequests = d.serves.length > 0 || d.uiName !== undefined || d.hostedUiNames.length > 0;
   if (!takesRequests && (sys.tenancy?.claimField || factsFor(d.platform)?.frozen === false))
@@ -510,6 +515,7 @@ function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boo
     for (const ctx of sd.contexts) {
       if (!hosted.has(ctx.name)) continue;
       for (const agg of ctx.aggregates) {
+        if (declaredOnly && agg.builtin) continue;
         const stance = classifyTenantStance(agg, sys);
         if (stance === "tenantOwned" || stance === "registry") return true;
       }
@@ -610,7 +616,8 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
           source,
         });
       // Shared data beside a tenancy names no tenant, so nothing is looked up.
-      if (!unseenClosing && hostsTenantData(sys, d)) refuseRemoteRegistry(sys, d, source, diags);
+      if (!unseenClosing && hostsTenantData(sys, d, true))
+        refuseRemoteRegistry(sys, d, source, diags);
       continue;
     }
     if (!d.auth?.required)
