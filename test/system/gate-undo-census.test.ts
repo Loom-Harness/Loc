@@ -336,6 +336,19 @@ const ROWS: readonly Row[] = [
     ],
     refusedBy: ["generator"],
   },
+  {
+    undo: "a body spells the operation's gate itself, beside the gated function",
+    on: "node",
+    edits: [
+      body(
+        "Reopen",
+        "const changedOrder = await reopenOrder(",
+        'if (!((work as never as { caller: { user: { role: string } } }).caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");\n    const changedOrder = await reopenOrder(',
+      ),
+      imports('import { ForbiddenError } from "../kernel/errors";'),
+    ],
+    refusedBy: ["census"],
+  },
   // Gates: the gated function hollowed out.
   ...(["newOrder", "shipOrder", "reopenOrder", "settleOrder", "destroyOrder"] as const).map(
     (fn): Row => ({
@@ -638,7 +651,7 @@ describe("the undo table", () => {
   });
 
   it("covers every way a rule is applied", () => {
-    expectReach("undo rows", ROWS.length, 36);
+    expectReach("undo rows", ROWS.length, 37);
     for (const r of ROWS) expect(r.refusedBy.length === 0, r.undo).toBe(r.open !== undefined);
   });
 

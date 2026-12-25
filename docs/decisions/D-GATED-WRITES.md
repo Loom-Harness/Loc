@@ -19,14 +19,18 @@ change a row:
 - The generic update is gated by its own `requires`, judged on the merged
   values. A caller who sends a field they cannot read is refused
   ([masked fields](../auth.md#masked-fields-and-the-generated-update)).
-- A gate that reads no row may also run early in a route, so that 403 comes
-  before 404 or 409. The act checks it again, so a gate checked early allows nothing
-  by itself.
+- A gate may also run early, through its own function: `mayShipOrder(work, { carrier })`
+  holds the gates that read no row, so that 403 comes before 404 or 409, and
+  `mayShipOrderRow(work, order)` those that read it. Each judges the gates whose
+  arguments it is given. The act checks all of them again, so a gate checked early
+  allows nothing by itself.
 - `onAllowed` runs between the gates and the act: the `If-Match` check of an
   entry, so 403 comes before 409. It exists only where a gate runs.
 - A statement between a load and its act (`precondition x.addr != null`) stays in the
-  body, where it proves the act's arguments. The act's gates then also run right
-  after the load, so 403 still comes before that statement's 422.
+  body, where it proves the act's arguments. The `may…` functions then run next to the
+  load, so 403 still comes before that statement's 422.
+- A body never spells an act's gate itself: a copy could drift from the one that
+  protects the row.
 - "Operation invoked" is logged and counted inside the function, after the
   gates: a refused act was not invoked.
 - A body holds its repository as `Handed<Aggregate>Repository`

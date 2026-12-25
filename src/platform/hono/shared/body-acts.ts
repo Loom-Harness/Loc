@@ -14,11 +14,12 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import {
-  destroyEntryGates,
+  destroyGates,
   destroyPauses,
   gateNames,
-  operationEntryGates,
+  operationRungs,
   pausesBeforeAct,
+  sentFlag,
 } from "../../../generator/typescript/gates-builder.js";
 import { aggregateGatesModule } from "../../../generator/typescript/layout.js";
 import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
@@ -29,7 +30,7 @@ import {
   type AnnouncingSave,
   announcementPlan,
 } from "../../../ir/plan/after-save.js";
-import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.js";
+import type { HoistedGate } from "../../../ir/plan/gate-ladder.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
@@ -64,6 +65,13 @@ export interface ActEnv {
   };
 }
 
+/** What a hoisted gate judges beside the row: the arguments it reads, by parameter, and
+ *  the request field whose presence makes a masked one count. */
+export interface GateArgs {
+  readonly params: ReadonlyMap<string, string>;
+  readonly present?: string;
+}
+
 export interface BodyActs {
   readonly plan: AnnouncementPlan;
   /** The body's `work`, and its repositories opened on it. */
@@ -72,17 +80,15 @@ export interface BodyActs {
   ownWork(indent: string): string[];
   /** Declared ahead of the body.  Ask once the body is rendered. */
   declarations(indent: string): string[];
-  /** The gates of later calls that run next to the load `at`, before or after it.
-   *  Those of an act that directly follows its load are left to it.  With a statement
-   *  in between they run here: the caller is refused before that statement is judged,
-   *  and the statement stays where it proves what the act's arguments read
-   *  (`precondition x.addr != null  x.tag(x.addr.city)`).  `inline` renders one its
-   *  function does not hold. */
+  /** The gates of later calls that run next to the load `at`, before or after it, each
+   *  rung through its `may…` function.  Those of an act that directly follows its load
+   *  are left to it.  With a statement in between they run here: the caller is refused
+   *  before that statement is judged, and the statement stays where it proves what the
+   *  act's arguments read (`precondition x.addr != null  x.tag(x.addr.city)`). */
   gatesAtLoad(
     hoisted: readonly HoistedGate[],
     after: boolean,
-    render: (e: ExprIR) => string,
-    inline: (h: HoistedGate) => string,
+    argsOf: (h: HoistedGate) => GateArgs,
     indent: string,
   ): string[];
   /** The version check runs in an act, so the load is not followed by it. */
@@ -232,32 +238,31 @@ export function bodyActs(env: ActEnv): BodyActs {
       ...[...shared.values()].map((v) => `${indent}let ${v.name}: ${v.type} | undefined;`),
     ],
 
-    gatesAtLoad: (hoisted, after, render, inline, indent) => {
-      const byCall = new Map<HoistedGate["call"], RequiresStmtIR[]>();
+    gatesAtLoad: (hoisted, after, argsOf, indent) => {
+      const byCall = new Map<HoistedGate["call"], HoistedGate[]>();
       for (const h of hoisted.filter((x) => !(after && loads.has(x.call))))
-        byCall.set(h.call, [...(byCall.get(h.call) ?? []), h.gate]);
-      return [...byCall].flatMap(([call, gates]) => {
-        const early = callEntryGates(call);
-        // A gate of a patch judges merged values, which only the act has.
-        const patch =
-          call.kind === "op-call" && isMergePatchUpdate(lookupOp(ctx, call.aggName, call.op)!);
-        const whole =
-          early.gates.length > 0 &&
-          !(patch && early.takesParams) &&
-          early.gates.every((g) => gates.includes(g));
-        const rest = gates.filter((g) => !whole || !early.gates.includes(g));
-        return [
-          ...(whole
-            ? [
-                `${indent}await ${fn(call.aggName, early.name)}(${[
-                  theWork(),
-                  ...(call.kind === "op-call" && early.takesParams ? call.args.map(render) : []),
-                ].join(", ")});`,
-              ]
-            : []),
-          ...rest.map((gate) => inline({ gate, call })),
-        ];
-      });
+        byCall.set(h.call, [...(byCall.get(h.call) ?? []), h]);
+      return [...byCall].flatMap(([call, own]) =>
+        rungsOfCall(call).flatMap(({ name, gates, row }) => {
+          const here = own.filter((h) => gates.includes(h.gate));
+          if (here.length === 0) return [];
+          const args = new Map<string, string>();
+          for (const h of here) {
+            const { params, present } = argsOf(h);
+            for (const [p, text] of params) args.set(N.field(p), text);
+            if (h.gate.maskWriteOf !== undefined && present !== undefined)
+              args.set(sentFlag(h.gate.maskWriteOf), `${present} !== undefined`);
+          }
+          const given = [
+            theWork(),
+            ...(row ? [row] : []),
+            ...(args.size > 0
+              ? [`{ ${[...args].map(([k, v]) => (k === v ? k : `${k}: ${v}`)).join(", ")} }`]
+              : []),
+          ];
+          return [`${indent}await ${fn(call.aggName, name)}(${given.join(", ")});`];
+        }),
+      );
     },
 
     create: (st, input, indent) => [
@@ -326,25 +331,24 @@ export function bodyActs(env: ActEnv): BodyActs {
     },
   };
 
-  /** The function that holds the row-independent gates of `call`, and which. */
-  function callEntryGates(call: HoistedGate["call"]): {
-    name: string;
-    gates: readonly RequiresStmtIR[];
-    takesParams: boolean;
-  } {
+  /** The functions that hold the gates of `call`, by rung, in ladder order. */
+  function rungsOfCall(
+    call: HoistedGate["call"],
+  ): { name: string; gates: readonly RequiresStmtIR[]; row?: string }[] {
     const n = names(call.aggName);
-    if (call.kind === "repo-delete")
-      return {
-        name: n.mayDestroy,
-        gates: destroyEntryGates(aggregate(call.aggName)),
-        takesParams: false,
-      };
-    const op = lookupOp(ctx, call.aggName, call.op)!;
-    const gates = operationEntryGates(op);
-    return {
-      name: n.operation.get(call.op)!.may,
-      gates,
-      takesParams: gatesReadParam(gates),
-    };
+    if (call.kind === "repo-delete") {
+      const { early, late } = destroyGates(aggregate(call.aggName));
+      const row = call.entity.kind === "ref" ? N.binding(call.entity.name) : undefined;
+      return [
+        { name: n.mayDestroy, gates: early },
+        { name: n.mayDestroyRow, gates: late, row },
+      ];
+    }
+    const { early, late } = operationRungs(lookupOp(ctx, call.aggName, call.op)!);
+    const own = n.operation.get(call.op)!;
+    return [
+      { name: own.may, gates: early },
+      { name: own.mayRow, gates: late, row: N.binding(call.target) },
+    ];
   }
 }

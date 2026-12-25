@@ -43,7 +43,7 @@
 import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
-import { routedGates } from "../../src/ir/plan/gate-ladder.js";
+import { callGates, routedGates } from "../../src/ir/plan/gate-ladder.js";
 import { pageMethodName, queryMethodName } from "../../src/ir/plan/query-method.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";
@@ -1838,7 +1838,8 @@ export function ungatedActs(
 
 /** Sweep B (node): what a handler's body owes that its emitted body does not run:
  *  the acts its statements name, and every gate the plan puts on it, the read gate
- *  ahead of a write's load included.  `context.handler: <act or refusal>`. */
+ *  ahead of a write's load included.  `context.handler: <act or refusal>`.  And the
+ *  gate of an act the body spells itself. */
 export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel): string[] {
   const out: string[] = [];
   const apps = nodeGatesOf(files);
@@ -1890,6 +1891,20 @@ export function handlerGaps(files: ReadonlyMap<string, string>, model: LoomModel
           };
           if (!emitted.some(passes)) out.push(`${ctx.name}.${h.name}: ${detail}`);
         }
+        // An act's gate is a function of the gates module: a copy of it in the body could
+        // drift from the one that protects the row.  A detail the handler states itself
+        // is its own statement.
+        const own = new Set<string>();
+        const acts = new Set<string>();
+        for (const s of h.statements)
+          walkWorkflowStmtsDeep(s, (n) => {
+            if (n.kind === "requires") own.add(gateDetail(n).details[0]!);
+            for (const g of callGates(n, ctx, "request")) acts.add(gateDetail(g).details[0]!);
+          });
+        for (const e of emitted)
+          for (const s of e.sites)
+            if (s.through === undefined && acts.has(s.detail) && !own.has(s.detail))
+              out.push(`${ctx.name}.${h.name}: spells ${s.detail} itself`);
       }
     }
   }

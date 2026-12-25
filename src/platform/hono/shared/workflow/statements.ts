@@ -26,7 +26,11 @@ import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
-import type { BodyGatePlan, HoistedGate } from "../../../../ir/plan/gate-ladder.js";
+import {
+  type BodyGatePlan,
+  gateParams,
+  type HoistedGate,
+} from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, lookupOp } from "../../../../ir/plan/index.js";
 import { recordsOverrides } from "../../../../ir/plan/override-record.js";
@@ -53,7 +57,7 @@ import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../../ir/util/walk.js
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
 import type { WriteScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
-import type { BodyActs } from "../body-acts.js";
+import type { BodyActs, GateArgs } from "../body-acts.js";
 import { messageKeyBase } from "../effect-key-builder.js";
 import { heldLocal, recordsHistory } from "../handler-reads.js";
 import { instanceInBody } from "../instance-answer.js";
@@ -232,32 +236,15 @@ export function honoWorkflowStmtTarget(
     expr.kind !== "literal" && (widen || (gateCount > 1 && narrowsAClaim(expr)))
       ? `(${rendered}) as boolean`
       : rendered;
-  // A gate refuses with 403: `this` is the aggregate the call changes, and a
-  // parameter is the argument the call passes for it.  On a merge patch, a
-  // mask write gate runs only when the request carries the masked key:
-  // `present` is the raw request field that decides it (not the merged
-  // argument, which is never absent).
-  const gateLine = (
-    g: { expr: ExprIR; source: string },
-    indent: string,
-    receiver: string,
-    paramExpr?: (name: string) => string | undefined,
-    present?: string,
-    /** A gate that opens the body (a row's read gate) is widened to `boolean`:
-     *  a claim compared to literals would otherwise narrow, past the throw, the
-     *  claim a later gate compares to other literals (TS2367). */
-    widen = false,
-  ): string => {
+  // The read gate of a row, which opens the body: 403.  A gate of the act that follows
+  // is a function of the gates module (`hoistedArgs`), never text here.  Widened to
+  // `boolean`: a claim compared to literals would otherwise narrow, past the throw, the
+  // claim a later gate compares to other literals (TS2367).
+  const readGateLine = (g: { expr: ExprIR; source: string }, indent: string): string => {
     // A reactor reaches this gate as the system principal.
     const expr = gateForAnyPrincipal(g.expr);
-    const rendered = renderTsExpr(expr, {
-      thisName: receiver,
-      ...(paramExpr ? { paramExpr } : {}),
-      existsHandle: handle,
-    });
-    const pred = gatePredicate(expr, rendered, widen);
-    const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
-    return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
+    const rendered = renderTsExpr(expr, { thisName: "this", existsHandle: handle });
+    return `${indent}if (!(${gatePredicate(expr, rendered, true)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
   // A row the body read across tenants is written inside a tenant block only
   // when it is of that block's tenant: the write is refused, and the
@@ -304,22 +291,19 @@ export function honoWorkflowStmtTarget(
   };
   const runs = (h: HoistedGate): boolean =>
     !(h.call.kind === "op-call" && patchGateNeverRuns(ctx, h.call, h.gate));
-  // A gate the plan runs next to a by-id load, bound as its call binds it.
-  const hoistedGateLine = (h: HoistedGate, indent: string): string => {
+  // What a gate the plan runs next to a by-id load is given, as its call gives it.
+  const hoistedArgs = (h: HoistedGate): GateArgs => {
     const call = h.call;
-    if (call.kind === "repo-delete") return gateLine(h.gate, indent, renderArg(call.entity));
+    if (call.kind === "repo-delete") return { params: new Map() };
     const op = lookupOp(ctx, call.aggName, call.op);
     const args = mergedArgs(call);
-    return gateLine(
-      h.gate,
-      indent,
-      call.target,
-      (name) => {
+    const params = new Map(
+      [...gateParams(h.gate)].flatMap((name) => {
         const i = op ? op.params.findIndex((q) => q.name === name) : -1;
-        return i >= 0 ? args[i] : undefined;
-      },
-      presentKey(call, h.gate),
+        return i >= 0 ? [[name, args[i]!] as const] : [];
+      }),
     );
+    return { params, present: presentKey(call, h.gate) };
   };
   const gatesAtLoad = (
     hoisted: readonly HoistedGate[],
@@ -328,13 +312,7 @@ export function honoWorkflowStmtTarget(
   ): string[] =>
     hoisted.length === 0
       ? []
-      : act(hoisted[0]!.call).gatesAtLoad(
-          hoisted.filter(runs),
-          after,
-          renderArg,
-          (h) => hoistedGateLine(h, indent),
-          indent,
-        );
+      : act(hoisted[0]!.call).gatesAtLoad(hoisted.filter(runs), after, hoistedArgs, indent);
   return {
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
@@ -407,7 +385,7 @@ export function honoWorkflowStmtTarget(
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.
       return [
-        ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this", undefined, undefined, true)),
+        ...gates.beforeRead(st).map((g) => readGateLine(g, indent)),
         ...gatesAtLoad(gates.beforeLoad(st), false, indent),
         ...load,
         ...gatesAtLoad(gates.afterLoad(st), true, indent),
@@ -476,9 +454,7 @@ export function honoWorkflowStmtTarget(
       const thenCarry = carry(st.thenBody, inner);
       const elseCarry = carry(st.elseBody, inner);
       // A by-id source runs its read gates before the read (`gates`).
-      const readGateLines = gates
-        .beforeRead(st)
-        .map((g) => gateLine(g, indent, "this", undefined, undefined, true));
+      const readGateLines = gates.beforeRead(st).map((g) => readGateLine(g, indent));
       // A guard — nothing on a hit, the 404 on a miss — reads as one negated
       // branch; the binding stays narrowed to non-null after it.
       if (thenLines.length === 0 && thenCarry.length === 0 && elseLines.length > 0) {
