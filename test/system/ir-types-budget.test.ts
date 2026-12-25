@@ -115,7 +115,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // other forms.
   "model.ts": 11,
 
-  "projection.ts": 10,
+  // `ProjectionQueryIR.rowMasks` is absent on every projection no mask nulls in
+  // part, which the frozen refusal reads.
+  "projection.ts": 11,
 
   "queries.ts": 0,
 
