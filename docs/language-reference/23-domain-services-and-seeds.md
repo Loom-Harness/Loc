@@ -191,7 +191,7 @@ seed default {
 seed demo { Widget { name: "Gamma", size: 3, tier: Pro } }
 ```
 
-Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly. On node a seed runs as the system principal ([`../auth.md`](../auth.md#the-system-principal--currentuserissystem)), so a `requires` gate on the `create` admits it only through `currentUser.isSystem`; in an app without a sign-in it runs as nobody. A row that is refused stops the start, and the error names the dataset and the row.
+Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly. On node a seed runs as the system principal ([`../auth.md`](../auth.md#the-system-principal--currentuserissystem)), so a `requires` gate on the `create` admits it only through `currentUser.isSystem`; in an app without a sign-in it runs as nobody. A row that is refused stops the start, and the error names the dataset and the row. A dataset is one transaction on node, its marker included, so a start that failed leaves none of its rows and the next one seeds it whole.
 
 ::: tabs backend
 == node

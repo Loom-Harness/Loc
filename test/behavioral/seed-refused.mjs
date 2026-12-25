@@ -3,7 +3,8 @@
 //
 //   default   both rows are there: the gate asks the database, as the system principal
 //   twice     its second row is refused, so the seeding throws, naming the dataset, the
-//             row and the gate; the dataset is not marked as applied
+//             row and the gate.  Its first row is not there either, so the next start,
+//             once the reason is gone, seeds the dataset once
 //
 //   node seed-refused.mjs              drizzle, on PGlite
 //   node seed-refused.mjs --postgres   both adapters, on the Postgres at DATABASE_URL,
@@ -46,11 +47,19 @@ export async function run() {
     checks.push({ name: "default: admitted as the system principal", ok: first.join("|") === "seeded|one,two|Desk/default", detail: first });
 
     process.env.SEED_DATA = "twice";
-    const second = [await told(), await applied()];
+    const second = [await told(), await told(), await names(), await applied()];
     checks.push({
       name: "twice: the refused row stops the start and is named",
-      ok: second[0].startsWith("seed Desk/twice, row 2 (Slot): Forbidden: ") && second[1] === "Desk/default",
+      ok: second.slice(0, 2).every((e) => e.startsWith("seed Desk/twice, row 2 (Slot): Forbidden: ")) && second[2] === "one,two" && second[3] === "Desk/default",
       detail: second,
+    });
+
+    await rows("DELETE FROM desk.slots WHERE name = 'one'");
+    const third = [await told(), await told(), await names(), await applied()];
+    checks.push({
+      name: "twice: seeded once when the reason is gone",
+      ok: third.join("|") === "seeded|seeded|one,three,two|Desk/default,Desk/twice",
+      detail: third,
     });
     return checks;
   } finally {

@@ -69,6 +69,7 @@ export function emitTypescriptSeeds(
     out,
     {
       // drizzle: raw INSERTs go through the drizzle `sql.raw` execute.
+      inTransaction: (dataset) => `await db.transaction(${dataset});`,
       rawInsert: (sql) => `  await db.execute(sql.raw(${JSON.stringify(sql)}));`,
       renderFile: renderSeedFile,
       renderCli: renderSeedCliFile,
@@ -82,7 +83,7 @@ export function emitTypescriptSeeds(
 
 /** MikroORM variant (persistence: mikroorm) — same domain `create` path (the
  *  mikro `<Agg>Repository` takes the EntityManager), with raw INSERTs + the
- *  `_seed` marker going through `em.getConnection().execute(...)` instead
+ *  `_seed` marker going through `em.execute(...)` instead
  *  of drizzle's `sql.raw`.
  *
  *  The raw INSERTs name context tables UNQUALIFIED, like the `EntitySchema`s
@@ -100,7 +101,10 @@ export function emitMikroSeeds(
     ctx,
     out,
     {
-      rawInsert: (sql) => `  await db.getConnection().execute(${JSON.stringify(sql)});`,
+      inTransaction: (dataset) =>
+        `await db.fork({ keepTransactionContext: true }).transactional(${dataset});`,
+      // `em.execute`, not the connection's: it runs in the open transaction.
+      rawInsert: (sql) => `  await db.execute(${JSON.stringify(sql)});`,
       renderFile: renderMikroSeedFile,
       renderCli: renderMikroSeedCliFile,
     },
@@ -126,6 +130,10 @@ export type DatasetOrder = (datasets: readonly Dataset[]) => Dataset[];
 const declaredOrder: DatasetOrder = (datasets) => [...datasets];
 
 interface SeedBackend {
+  /** Run a dataset, a function of the handle, in one transaction: its rows and its
+   *  marker are there together or not at all, so a start that failed part-way adds
+   *  nothing twice when it is tried again. */
+  inTransaction: (dataset: string) => string;
   /** Emit the raw-INSERT statement for a `raw` seed row (already SQL). */
   rawInsert: (sql: string) => string;
   renderFile: (
@@ -200,10 +208,11 @@ function emitSeeds(
     // On a deployable with several databases each dataset runs in its
     // context's database, with that database's marker.
     const database = databaseOf(ds.context);
+    const call = backend.inTransaction(`(tx) => seed${upperFirst(ds.ident)}(tx, requested)`);
     callLines.push(
       database === undefined
-        ? `  await seed${upperFirst(ds.ident)}(db, requested);`
-        : `  if (database === ${JSON.stringify(database)}) await seed${upperFirst(ds.ident)}(db, requested);`,
+        ? `  ${call}`
+        : `  if (database === ${JSON.stringify(database)}) ${call}`,
     );
   }
   if (callLines.length === 0) return;
@@ -479,7 +488,7 @@ function renderSeedCliFile(severalDatabases: boolean): string {
 // MikroORM seed file + CLI (persistence: mikroorm).  Same dataset functions
 // (the gated create → `<Agg>Repository.insert`, on a `work` over the
 // EntityManager), but the `_seed` marker + raw INSERTs go through
-// `db.getConnection().execute(...)` rather than drizzle's `sql.raw`.
+// `em.execute(...)` rather than drizzle's `sql.raw`.
 // ---------------------------------------------------------------------------
 
 /** Assemble the MikroORM `db/seed.ts`, narrowing imports to what the body uses. */
@@ -518,12 +527,12 @@ function renderMikroSeedFile(
       "}",
       "",
       `async function alreadySeeded(db: ${DB}, dataset: string): Promise<boolean> {`,
-      `  const r = (await db.getConnection().execute('SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
+      `  const r = (await db.execute('SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = ? OR "dataset" = split_part(?, \\'/\\', 2)', [dataset, dataset])) as unknown[];`,
       "  return r.length > 0;",
       "}",
       "",
       `async function markSeeded(db: ${DB}, dataset: string): Promise<void> {`,
-      `  await db.getConnection().execute('INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (?)', [dataset]);`,
+      `  await db.execute('INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (?)', [dataset]);`,
       "}",
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
@@ -531,14 +540,10 @@ function renderMikroSeedFile(
       callLines.some((l) => l.includes("database ==="))
         ? `export async function runSeeds(db: ${DB}, database: string): Promise<void> {`
         : `export async function runSeeds(db: ${DB}): Promise<void> {`,
-      "  await db.getConnection().execute(",
+      "  await db.execute(",
       ...(createSchema === undefined
         ? []
-        : [
-            `    'CREATE SCHEMA IF NOT EXISTS ${createSchema}',`,
-            "  );",
-            "  await db.getConnection().execute(",
-          ]),
+        : [`    'CREATE SCHEMA IF NOT EXISTS ${createSchema}',`, "  );", "  await db.execute("]),
       `    'CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())',`,
       "  );",
       `  const requested = new ${jsGlobal("Set")}(`,
