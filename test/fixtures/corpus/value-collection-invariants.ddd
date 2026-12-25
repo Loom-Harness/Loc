@@ -41,14 +41,14 @@ system ValueCollectionInvariants {
 
   test e2e "a value collection's element invariants are enforced" against d {
     let ok = RulesApi.createRuleSet(name: "ok", conditions: [
-      { op: "Scale", lower: 1, upper: 5 },
-      { op: "Equals", lower: 0, label: "x" }
+      { op: Scale, lower: 1, upper: 5 },
+      { op: Equals, lower: 0, label: "x" }
     ])
     expect(RulesApi.getRuleSetById(id: ok.id).conditions.count()).toBe(2)
 
-    expect(RulesApi.createRuleSet(name: "inverted", conditions: [{ op: "Scale", lower: 5, upper: 1 }])).toThrow(422)
-    expect(RulesApi.createRuleSet(name: "negative", conditions: [{ op: "Equals", lower: -1 }])).toThrow(422)
-    expect(RulesApi.updateRuleSet(id: ok.id, name: "ok", conditions: [{ op: "Scale", lower: 3, upper: 3 }])).toThrow(422)
+    expect(RulesApi.createRuleSet(name: "inverted", conditions: [{ op: Scale, lower: 5, upper: 1 }])).toThrow(422)
+    expect(RulesApi.createRuleSet(name: "negative", conditions: [{ op: Equals, lower: -1 }])).toThrow(422)
+    expect(RulesApi.updateRuleSet(id: ok.id, name: "ok", conditions: [{ op: Scale, lower: 3, upper: 3 }])).toThrow(422)
 
     let kept = RulesApi.getRuleSetById(id: ok.id)
     expect(kept.conditions.count()).toBe(2)

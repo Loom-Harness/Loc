@@ -41,7 +41,7 @@ const SYS = `
       let ord = OrdersApi.createOrder(status: "Draft")
       OrdersApi.placeOrder(id: ord.id)
       let one = OrdersApi.getOrderBoard(key: ord.id)
-      expect(one.status).toBe("Placed")
+      expect(one.status).toBe(Placed)
       let all = OrdersApi.listOrderBoard()
       expect(all.length).toBeGreaterThanOrEqual(1)
     }

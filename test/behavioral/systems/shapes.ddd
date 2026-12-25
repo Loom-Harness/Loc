@@ -102,10 +102,10 @@ system Shapes {
   // (contained CartItem persists through the blob) + RS-2 (enum "Open").
   test e2e "create a document Cart, add an item, read the jsonb blob back" against api {
     let cust = ShoppingApi.createCustomer(name: "Buyer")
-    let cart = ShoppingApi.createCart(customerId: cust.id, status: "Open")
-    ShoppingApi.addItemCart(id: cart.id, sku: "WIDGET-1", qty: 2, price: { amount: money("9.99"), currency: "USD" })
+    let cart = ShoppingApi.createCart(customerId: cust.id, status: Open)
+    ShoppingApi.addItemCart(id: cart.id, sku: "WIDGET-1", qty: 2, price: { amount: money("9.99"), currency: USD })
     let read = ShoppingApi.getCartById(id: cart.id)
-    expect(read.status).toBe("Open")
+    expect(read.status).toBe(Open)
     expect(read.items.length).toBe(1)
 
     // The by-id read of the RELATIONAL aggregate in the same system — the one

@@ -1075,7 +1075,7 @@ export class Elaborator {
       return Ty.prim("bool");
     }
     if (f.selectAggregates && name === "count") return Ty.prim("int");
-    if ((f.ctx || f.ui) && !f.e2e) {
+    if (f.ctx || f.ui || f.e2e) {
       const enums = this.index.enumsDeclaringValue(name, node);
       const e = enums[0];
       if (e)
@@ -1086,8 +1086,6 @@ export class Elaborator {
           ...(enums.length > 1 ? { candidates: enums } : {}),
         };
     }
-    // A test body reads wire values: an enum's value is its name.
-    if (f.e2e && this.index.enumsDeclaringValue(name, node).length > 0) return Ty.prim("string");
     if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
     if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
     // A bare role / permission of the catalogues is its wire string.

@@ -6,11 +6,13 @@
 // becomes
 //   let o = SalesApi.createOrder(code: "A-1", qty: 1)
 //   SalesApi.shipOrder(id: o.id, carrier: "DHL")
-//   expect(SalesApi.getOrderById(id: o.id).status).toBe("Shipped")
+//   expect(SalesApi.getOrderById(id: o.id).status).toBe(Shipped)
 //
 // Each old call names a request (method and path).  The rewrite finds the route
 // of an api the tested deployable serves that answers the same request, and names
 // it by its operation.  A call no route answers is left as it stands and listed.
+// A second pass writes each enum value by its name, where a call sends one and
+// where an assertion or a comparison reads one.
 //
 //   npx tsc -b && node scripts/codemod-e2e-api-calls.mjs            every tracked model
 //   … <file>...   these files     … --check   list, change nothing, exit 1 on any
@@ -29,6 +31,7 @@ import { e2eOperations } from "../out/ir/plan/e2e-calls.js";
 import { routedParamBindings } from "../out/ir/util/routed-handler.js";
 import { commandCreateResult, workflowRunPath } from "../out/ir/util/workflow-command-route.js";
 import { createDddServices } from "../out/language/ddd-module.js";
+import { envForNode, typeOf } from "../out/language/type-system.js";
 import { lowerFirst, plural, snake } from "../out/util/naming.js";
 import { routeSegmentFor } from "../out/util/storage-names.js";
 
@@ -115,6 +118,11 @@ async function load(source) {
 
 /** `{ text, missed }`: the rewritten model, and the old calls no route answers. */
 export async function rewriteModel(source) {
+  const { text, missed } = await rewriteCalls(source);
+  return { text: await nameEnumValues(text), missed };
+}
+
+async function rewriteCalls(source) {
   const missed = [];
   if (!/\bapi\.\w+\.\w+/.test(source) || !/\btest\s+e2e\b/.test(source))
     return { text: source, missed };
@@ -138,6 +146,89 @@ export async function rewriteModel(source) {
     return { text, missed };
   } finally {
     await drop();
+  }
+}
+
+/** Every string of a `test e2e` block over an api that stands for an enum value,
+ *  written as the value's name. */
+async function nameEnumValues(source) {
+  if (!/\btest\s+e2e\b/.test(source)) return source;
+  const { doc, drop } = await load(source.replaceAll("__PLATFORM__", "node        "));
+  try {
+    if (doc.parseResult.parserErrors.length > 0) return source;
+    const root = doc.parseResult.value;
+    const loom = enrichLoomModel(lowerModel(root));
+    const edits = [];
+    for (const block of AstUtils.streamAllContents(root).filter((n) => n.$type === "TestE2E"))
+      nameBlockValues(block, loom, edits);
+    let text = source;
+    for (const e of edits.sort((a, b) => b.at - a.at))
+      text = text.slice(0, e.at) + e.text + text.slice(e.end);
+    return text;
+  } finally {
+    await drop();
+  }
+}
+
+function nameBlockValues(block, loom, edits) {
+  // A block against a ui reads rendered text.
+  if (/\bui\s*\./.test(block.$cstNode.text)) return;
+  const name = block.deployable.$refText;
+  const sys = loom.systems.find((s) => s.deployables.some((d) => d.name === name));
+  const server = sys?.deployables.find((d) => d.name === name);
+  if (!server) return;
+  const contexts = sys.subdomains
+    .flatMap((m) => m.contexts)
+    .filter((c) => (server.contextNames ?? []).includes(c.name));
+  const operations = e2eOperations(server, sys.apis, contexts);
+  const lets = new Set(block.body.filter((s) => s.$type === "LetStmt").map((s) => s.name));
+  const seen = new Set();
+
+  const put = (e, members) => {
+    if (e?.$type !== "StringLit" || seen.has(e) || !members?.includes(e.value)) return;
+    if (lets.has(e.value)) {
+      console.log(`a 'let' hides the enum value '${e.value}' in "${block.name}": rename the 'let'`);
+      return;
+    }
+    seen.add(e);
+    edits.push({ at: e.$cstNode.offset, end: e.$cstNode.end, text: e.value });
+  };
+  const send = (e, type) => {
+    if (type?.kind === "optional") send(e, type.inner);
+    else if (type?.kind === "array" && e.$type === "ListLit")
+      for (const x of e.elements) send(x, type.element);
+    else if (type?.kind === "valueobject" && e.$type === "ObjectLit") {
+      const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === type.name);
+      for (const f of e.fields) send(f.value, vo?.fields.find((x) => x.name === f.name)?.type);
+    } else if (type?.kind === "enum")
+      put(e, contexts.flatMap((c) => c.enums).find((x) => x.name === type.name)?.values);
+  };
+  const members = (e, element) => {
+    let t = typeOf(e, envForNode(e));
+    if (t.kind === "optional") t = t.inner;
+    if (element && t.kind === "array") t = t.element;
+    if (t.kind === "optional") t = t.inner;
+    return t.kind === "enum" ? t.ref.values.map((v) => v.name) : undefined;
+  };
+  const call = (api, id, args) => {
+    const op = operations.find((o) => o.api === api && o.id === id);
+    for (const a of args) send(a.value, op?.params.find((p) => p.name === a.name)?.type);
+  };
+
+  for (const n of AstUtils.streamAllContents(block)) {
+    if (n.$type === "LValue" && n.call && n.tail.length === 1) call(n.head, n.tail[0], n.args);
+    if (n.$type === "PostfixChain" && n.head?.$type === "NameRef" && n.suffixes[0]?.call)
+      call(n.head.name, n.suffixes[0].member, n.suffixes[0].args);
+    if (n.$type === "BinaryChain" && (n.ops[0] === "==" || n.ops[0] === "!=")) {
+      const [left, right] = [n.head, n.rest[0]];
+      if (right.$type === "StringLit") put(right, members(left));
+      if (left.$type === "StringLit") put(left, members(right));
+    }
+    if (n.$type !== "ExpectStmt" || n.expr.$type !== "PostfixChain") continue;
+    const matcher = n.expr.suffixes.at(-1);
+    if (matcher?.member !== "toBe" && matcher?.member !== "toContain") continue;
+    const arg = matcher.args[0]?.value;
+    if (arg?.$type === "StringLit") put(arg, members(n.expr.head, matcher.member === "toContain"));
   }
 }
 
@@ -289,7 +380,7 @@ function targets(args) {
     maxBuffer: 1 << 26,
   })
     .split("\n")
-    .filter(Boolean);
+    .filter((f) => f && !f.includes("/diagnostic-firing-fixtures/"));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

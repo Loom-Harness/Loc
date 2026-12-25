@@ -35,12 +35,12 @@ system VoParamEnum {
   }
 
   test e2e "a workflow value-object param reads as the value object" against d {
-    let c = PoliciesApi.startQuoteMotor(vehicle: { usage: "Commercial", value: 100 })
+    let c = PoliciesApi.startQuoteMotor(vehicle: { usage: Commercial, value: 100 })
     let commercial = PoliciesApi.getQuoteById(id: c)
     expect(commercial.label).toBe("commercial")
     expect(commercial.premium).toBe(200)
 
-    let p = PoliciesApi.startQuoteMotor(vehicle: { usage: "Private", value: 100 })
+    let p = PoliciesApi.startQuoteMotor(vehicle: { usage: Private, value: 100 })
     let personal = PoliciesApi.getQuoteById(id: p)
     expect(personal.label).toBe("private")
     expect(personal.premium).toBe(100)

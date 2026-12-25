@@ -22,7 +22,7 @@ import {
 import { camelId, listCallName, opHandler } from "../../util/openapi-ids.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
+import { builtinDecl, builtinEnumsDeclaring, builtinsUsedIn } from "../builtin-libraries.js";
 import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
@@ -75,6 +75,7 @@ import {
   isRolesBlock,
   isSubdomain,
   isSystem,
+  isTestE2E,
   isUserBlock,
   isValueObject,
   isWorkflow,
@@ -146,6 +147,7 @@ export class DeclIndex {
    *  wins.  (`Money { … }` in one file builds the value object another file
    *  declares; without it a name that is also a walker primitive types `slot`.) */
   private readonly composedIndex: DeclIndex | undefined;
+  private builtinEnums: readonly EnumDecl[] | undefined;
 
   /** `composed` — the other documents of the project's import closure.  Their
    *  `user { }` block folds into the project's single system wherever it is
@@ -370,6 +372,8 @@ export class DeclIndex {
     const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
     const declared = [this, this.composedIndex].flatMap((i) => i?.enumValueOwners.get(name) ?? []);
     const owners = [...declared, ...builtins];
+    if (owners.length === 0 && from && AstUtils.getContainerOfType(from, isTestE2E))
+      return this.usedBuiltinEnums().filter((e) => e.values.some((v) => v.name === name));
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
     const local = owners.filter(
@@ -379,6 +383,13 @@ export class DeclIndex {
     if (local.length > 0) return local;
     const ambient = owners.filter((e) => !AstUtils.getContainerOfType(e, isBoundedContext));
     return ambient.length > 0 ? ambient : owners;
+  }
+
+  /** The built-in enums the model's contexts use.  A `test e2e` body stands in
+   *  no context and calls several, so it reads them all. */
+  private usedBuiltinEnums(): readonly EnumDecl[] {
+    this.builtinEnums ??= builtinsUsedIn(this.contexts).filter(isEnumDecl);
+    return this.builtinEnums;
   }
 
   /** The principal's claim block for `from`'s compilation unit (first wins;

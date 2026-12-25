@@ -94,7 +94,7 @@ system Shop {
 }
 
   test e2e "reading a missing order is 404" against api {
-    let o = OrdersApi.createOrder(customerId: "c1", status: "Draft")
+    let o = OrdersApi.createOrder(customerId: "c1", status: Draft)
     OrdersApi.destroyOrder(id: o.id)
     expect(OrdersApi.getOrderById(id: o.id)).toThrow(404)
   }

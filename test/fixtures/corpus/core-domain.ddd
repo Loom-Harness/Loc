@@ -85,12 +85,12 @@ system CoreShop {
   }
 
   test e2e "core domain: create, add line, place, read, update" against d {
-    let o = OrdersApi.createOrder(code: "CD1", status: "Draft", total: { amount: 10.00, currency: "USD" })
+    let o = OrdersApi.createOrder(code: "CD1", status: Draft, total: { amount: 10.00, currency: "USD" })
     OrdersApi.addLineOrder(id: o.id, sku: "S1", qty: 2)
     OrdersApi.placeOrder(id: o.id)
     let read = OrdersApi.getOrderById(id: o.id)
-    expect(read.status).toBe("Placed")
-    OrdersApi.updateOrder(id: o.id, code: "CD2", status: "Placed", total: { amount: 12.00, currency: "USD" })
+    expect(read.status).toBe(Placed)
+    OrdersApi.updateOrder(id: o.id, code: "CD2", status: Placed, total: { amount: 12.00, currency: "USD" })
     let updated = OrdersApi.getOrderById(id: o.id)
     expect(updated.code).toBe("CD2")
     // A value-object function called from an operation body.
@@ -104,7 +104,7 @@ system CoreShop {
     // `destroy` outright.  `sort`/`dir` are passed on the multi-row read so the
     // recorded item order is the same on every backend regardless of how each
     // one mints ids — the single-row read after the delete needs no sort.
-    let second = OrdersApi.createOrder(code: "CD3", status: "Draft", total: { amount: 1.00, currency: "USD" })
+    let second = OrdersApi.createOrder(code: "CD3", status: Draft, total: { amount: 1.00, currency: "USD" })
     let both = OrdersApi.listOrders(sortKey: "code", sortDir: "asc")
     expect(both.items.length).toBe(2)
     expect(both.total).toBe(2)
@@ -130,9 +130,9 @@ system CoreShop {
     // `Draft` must answer none.  Declared enum casing has to survive the trip
     // through a query parameter, which is a different coercion from the body
     // path the create/update above exercise.
-    let placed = OrdersApi.listOrdersByStatus(s: "Placed")
+    let placed = OrdersApi.listOrdersByStatus(s: Placed)
     expect(placed.length).toBe(1)
-    let drafts = OrdersApi.listOrdersByStatus(s: "Draft")
+    let drafts = OrdersApi.listOrdersByStatus(s: Draft)
     expect(drafts.length).toBe(0)
   }
 }

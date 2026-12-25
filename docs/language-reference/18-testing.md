@@ -349,7 +349,7 @@ The rules:
 - A route the api does not write has no operation, so a call never reaches a path the backend does not mount.
 - `api.orders.create({ … })`, a call derived from the aggregate instead of the api, is `loom.e2e-old-call`; `node scripts/codemod-e2e-api-calls.mjs <file.ddd>` rewrites it.
 
-A request carries **wire** values, so each literal must be the JSON form of the declared type, or `loom.e2e-body-type-mismatch` refuses it: an enum value by name (`Placed`, or its string `"Placed"`), a `datetime` as an ISO-8601 string, and a `money` as its fixed-scale string, `"2.50"` or `money("2.50")`. A bare number for a `money` field is refused, because every backend's money ingress takes the string form only. A `decimal` takes a JSON number. An `X id` takes the id: a `let` bound to a create holds the answer, so the call passes `ann.id`.
+A request carries **wire** values, so each literal must be the JSON form of the declared type, or `loom.e2e-body-type-mismatch` refuses it: a `datetime` as an ISO-8601 string, and a `money` as its fixed-scale string, `"2.50"` or `money("2.50")`. A bare number for a `money` field is refused, because every backend's money ingress takes the string form only. A `decimal` takes a JSON number. An enum value is written by name, as in every other body: `status: Placed` in a call, `toBe(Placed)` in an assertion. Its string is refused (`loom.e2e-body-type-mismatch`, `loom.matcher-type-mismatch`). An `X id` takes the id: a `let` bound to a create holds the answer, so the call passes `ann.id`.
 
 ```ddd
 let ann = BlogApi.createUser(name: "Ann")

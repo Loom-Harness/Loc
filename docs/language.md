@@ -1948,7 +1948,7 @@ object and is `loom.e2e-unrouted-verb`.
 An e2e body speaks **wire, not domain**: it sends JSON and reads JSON
 back.  The only names it binds are its own `let` bindings, the apis and
 `ui`; any other name is `loom.e2e-unresolved-ref`.  An enum value is written
-by name (`Placed`) or as the string the backend serializes (`"Placed"`).
+by name (`Placed`), as in every other body; the string is refused.
 An argument declared `X id` takes the id, so a `let` bound to a create is
 passed as `ord.id`.
 

@@ -2993,7 +2993,7 @@ system S {
       aggregate Left has crud { right: B.Right id? }
     }
     context B has handlers {
-      aggregate Right has crud { left: Api.Left id? }
+      aggregate Right has crud { left: A.Left id? }
     }
   }
   api Api has routes(of: Sub)

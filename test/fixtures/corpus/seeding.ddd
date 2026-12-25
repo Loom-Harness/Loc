@@ -37,7 +37,7 @@ system Seeding {
   }
 
   test e2e "seeded catalog is created and readable" against d {
-    let w = CatalogApi.createWidget(name: "Delta", size: 9, tier: "Free")
+    let w = CatalogApi.createWidget(name: "Delta", size: 9, tier: Free)
     let read = CatalogApi.getWidgetById(id: w.id)
     expect(read.name).toBe("Delta")
 
@@ -45,11 +45,11 @@ system Seeding {
     // `tier` at first boot through the SEED path, so this is the first time the
     // same column is written through the REQUEST path.  Declared enum casing
     // (`"Pro"`) has to survive both.
-    CatalogApi.updateWidget(id: w.id, name: "Delta-2", size: 10, tier: "Pro")
+    CatalogApi.updateWidget(id: w.id, name: "Delta-2", size: 10, tier: Pro)
     let updated = CatalogApi.getWidgetById(id: w.id)
     expect(updated.name).toBe("Delta-2")
     expect(updated.size).toBe(10)
-    expect(updated.tier).toBe("Pro")
+    expect(updated.tier).toBe(Pro)
 
     // The SECOND seeded aggregate had no runtime caller at all — its create,
     // read and update were uncalled, so nothing proved the cross-aggregate

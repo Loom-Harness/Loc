@@ -100,7 +100,7 @@ system SeedValues {
   // ones, which is how the list assertions below can be about the seeder rather
   // than about whatever the test just wrote.
   test e2e "the first-boot seeder's rows read back, and the opt-in datasets stay out" against d {
-    let p = CatalogApi.createPart(name: "Delta", size: 9, tier: "Free")
+    let p = CatalogApi.createPart(name: "Delta", size: 9, tier: Free)
     let read = CatalogApi.getPartById(id: p.id)
     expect(read.name).toBe("Delta")
 
@@ -115,10 +115,10 @@ system SeedValues {
     expect(all.items.length).toBe(3)
     let alpha = all.items.where(x => x.name == "Alpha").first()
     expect(alpha.size).toBe(1)
-    expect(alpha.tier).toBe("Free")
+    expect(alpha.tier).toBe(Free)
     let beta = all.items.where(x => x.name == "Beta").first()
     expect(beta.size).toBe(2)
-    expect(beta.tier).toBe("Pro")
+    expect(beta.tier).toBe(Pro)
     // The dataset GATE: `demo` and `wired raw` are opt-in (SEED_DATA), so their
     // rows must NOT be here.  A seeder that ran every dataset looks identical to
     // one that ran the right one until something counts.
@@ -128,9 +128,9 @@ system SeedValues {
     // The enum column through the REQUEST path, over a row that shares its table
     // with seeded rows — the seeder wrote `tier` at first boot, this writes it
     // again, and declared casing (`"Pro"`) has to survive both.
-    CatalogApi.updatePart(id: p.id, name: "Delta-2", size: 10, tier: "Pro")
+    CatalogApi.updatePart(id: p.id, name: "Delta-2", size: 10, tier: Pro)
     let updated = CatalogApi.getPartById(id: p.id)
-    expect(updated.tier).toBe("Pro")
+    expect(updated.tier).toBe(Pro)
     expect(updated.size).toBe(10)
 
     // …and the seeded rows survive a delete of the created one: a destroy that

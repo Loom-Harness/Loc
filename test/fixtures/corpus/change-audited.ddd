@@ -97,7 +97,7 @@ system ChangeAuditedSys {
     let o = ShopApi.createOrder(title: "first", qty: 1)
     let created = ShopApi.trail().items
     expect(created.count).toBe(1)
-    expect(created.first().kind).toBe("change")
+    expect(created.first().kind).toBe(change)
     expect(created.first().targetType).toBe("Order")
     expect(created.first().targetId).toBe(o.id)
     expect(created.first().action).toBe("create")
@@ -130,7 +130,7 @@ system ChangeAuditedSys {
     // The criterion `of AuditEntry` reads the entries that are not changes.
     let disclosed = ShopApi.disclosures(row: o.id).items
     expect(disclosed.count).toBe(1)
-    expect(disclosed.first().kind).toBe("disclosure")
+    expect(disclosed.first().kind).toBe(disclosure)
     expect(disclosed.first().targetId).toBe(o.id)
 
     // `disclosuresHandler` writes the same read for one aggregate: a handler and a route.

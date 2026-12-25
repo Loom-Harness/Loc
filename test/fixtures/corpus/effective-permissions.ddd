@@ -90,7 +90,7 @@ system Perms {
     as { id: "fay", tenantId: "acme", email: "fay@x.test", emailVerified: true, permissions: [] }
     let r = PermsApi.createMemberErasure(user: "fay")
     as { id: "ada", tenantId: "acme", permissions: [] }
-    expect(PermsApi.getMemberById(id: f.id).status).toBe("erased")
+    expect(PermsApi.getMemberById(id: f.id).status).toBe(erased)
     // A shared event starts the fan-out workflow, so its instance has no tenant
     // and no reader: its instance reads are closed.
     expect(PermsApi.listMemberEraseEverywhereInstances()).toThrow(403)

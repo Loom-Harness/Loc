@@ -205,6 +205,14 @@ export const messages = {
     `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared 'money'. ` +
     `A money crosses the wire as its fixed-scale STRING and no backend accepts a JSON number ` +
     `for it — write "${p.digits}" or money("${p.digits}").`,
+  "loom.e2e-body-type-mismatch#enum-text": (p: {
+    call: unknown;
+    key: unknown;
+    declared: unknown;
+    value: unknown;
+  }) =>
+    `e2e: '${p.call}(…)' sends a string for '${p.key}', declared '${p.declared}'. ` +
+    `Write the enum value by name: '${p.value}'.`,
   "loom.e2e-body-type-mismatch#enum": (p: {
     call: unknown;
     key: unknown;

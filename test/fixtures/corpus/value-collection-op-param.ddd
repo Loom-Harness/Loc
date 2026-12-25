@@ -51,19 +51,19 @@ system ValueCollectionOpParam {
 
   test e2e "a value-object param is cast before it joins a value collection" against d {
     let p = MatchingApi.createProvider(name: "p", attributes: [])
-    MatchingApi.putAttributeProvider(id: p.id, v: { name: "cpr", kind: "Licence", weight: 1.5, until: "2027-12-31T10:11:12Z" })
-    MatchingApi.startGrant(provider: p.id, v: { name: "triage", kind: "Skill", weight: 2 })
+    MatchingApi.putAttributeProvider(id: p.id, v: { name: "cpr", kind: Licence, weight: 1.5, until: "2027-12-31T10:11:12Z" })
+    MatchingApi.startGrant(provider: p.id, v: { name: "triage", kind: Skill, weight: 2 })
 
     let read = MatchingApi.getProviderById(id: p.id)
     expect(read.attributes.count()).toBe(2)
     let cpr = read.attributes.where(a => a.name == "cpr").first()
-    expect(cpr.kind).toBe("Licence")
+    expect(cpr.kind).toBe(Licence)
     expect(decimal(cpr.weight)).toBe(1.5)
     expect(cpr.until).toBe("2027-12-31T10:11:12Z")
     let triage = read.attributes.where(a => a.name == "triage").first()
     expect(triage.until).toBe(null)
 
-    expect(MatchingApi.putAttributeProvider(id: p.id, v: { name: "bad", kind: "Skill", weight: -1 })).toThrow(422)
+    expect(MatchingApi.putAttributeProvider(id: p.id, v: { name: "bad", kind: Skill, weight: -1 })).toThrow(422)
     expect(MatchingApi.getProviderById(id: p.id).attributes.count()).toBe(2)
 
     MatchingApi.updateProvider(id: p.id, name: "p2", attributes: [])

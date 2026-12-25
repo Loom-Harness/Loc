@@ -54,8 +54,8 @@ system ExternSys {
   }
 
   test e2e "extern preconditions refuse before the user handler is reached" against d {
-    let risky = SalesApi.createOrder(customerId: "c-1", status: "Draft", riskScore: 90)
-    let safe = SalesApi.createOrder(customerId: "c-2", status: "Draft", riskScore: 10)
+    let risky = SalesApi.createOrder(customerId: "c-1", status: Draft, riskScore: 90)
+    let safe = SalesApi.createOrder(customerId: "c-2", status: Draft, riskScore: 10)
 
     // `riskScore < 80` — the SECOND precondition of `confirm`.
     expect(SalesApi.confirmOrder(id: risky.id)).toThrow(422)
@@ -64,7 +64,7 @@ system ExternSys {
 
     // The control: the non-extern `cancel` mutates…
     SalesApi.cancelOrder(id: safe.id)
-    expect(SalesApi.getOrderById(id: safe.id).status).toBe("Cancelled")
+    expect(SalesApi.getOrderById(id: safe.id).status).toBe(Cancelled)
     // …and now `isMutable()` — the FIRST precondition of `confirm`, a function
     // call — refuses the order the risk rule would have admitted.
     expect(SalesApi.confirmOrder(id: safe.id)).toThrow(422)
@@ -73,11 +73,11 @@ system ExternSys {
     // and nothing is written.
     expect(SalesApi.startCancelThenConfirm(o: risky.id)).toThrow(422)
     // The refusals wrote nothing.
-    expect(SalesApi.getOrderById(id: risky.id).status).toBe("Draft")
+    expect(SalesApi.getOrderById(id: risky.id).status).toBe(Draft)
     expect(SalesApi.getOrderById(id: risky.id).riskScore).toBe(90)
 
     // The crud routes, so every derived route has a caller.
-    SalesApi.updateOrder(id: risky.id, customerId: "c-1", status: "Draft", riskScore: 70)
+    SalesApi.updateOrder(id: risky.id, customerId: "c-1", status: Draft, riskScore: 70)
     expect(SalesApi.getOrderById(id: risky.id).riskScore).toBe(70)
     expect(SalesApi.listOrders().total).toBe(2)
     SalesApi.destroyOrder(id: risky.id)

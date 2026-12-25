@@ -178,9 +178,9 @@ system ProjectionAggFilters {
 
     // Two Confirmed, one Draft.  The criterion `where` is the pre-existing
     // predicate the capability conjuncts must AND with rather than replace.
-    let a = OrdersApi.createOrder(code: "O-1", total: money("10.00"), lineCount: 2, status: "Confirmed")
-    let b = OrdersApi.createOrder(code: "O-2", total: money("30.00"), lineCount: 4, status: "Confirmed")
-    let draft = OrdersApi.createOrder(code: "O-3", total: money("5.00"), lineCount: 1, status: "Draft")
+    let a = OrdersApi.createOrder(code: "O-1", total: money("10.00"), lineCount: 2, status: Confirmed)
+    let b = OrdersApi.createOrder(code: "O-2", total: money("30.00"), lineCount: 4, status: Confirmed)
+    let draft = OrdersApi.createOrder(code: "O-3", total: money("5.00"), lineCount: 1, status: Draft)
 
     let totals = OrdersApi.getSalesTotals()
     expect(totals.orders).toBe(2)
@@ -267,7 +267,7 @@ system ProjectionAggFilters {
     // the path that already worked, as the control for the aggregation half.
     let readBack = OrdersApi.getOrderById(id: a.id)
     expect(readBack.code).toBe("O-1")
-    OrdersApi.updateOrder(id: a.id, code: "O-1b", total: money("20.00"), lineCount: 2, status: "Confirmed")
+    OrdersApi.updateOrder(id: a.id, code: "O-1b", total: money("20.00"), lineCount: 2, status: Confirmed)
     let afterUpdate = OrdersApi.getSalesTotals()
     expect(decimal(afterUpdate.revenue)).toBe(20)
     let listed = OrdersApi.listOrders()

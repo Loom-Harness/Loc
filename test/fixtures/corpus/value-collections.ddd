@@ -21,7 +21,7 @@ system Billing {
   }
 
   test e2e "value-object array survives round-trip" against d {
-    let inv = InvoicingApi.createInvoice(reference: "INV-1", lineItems: [{ amount: money("9.99"), currency: "USD" }, { amount: money("5.00"), currency: "USD" }])
+    let inv = InvoicingApi.createInvoice(reference: "INV-1", lineItems: [{ amount: money("9.99"), currency: USD }, { amount: money("5.00"), currency: USD }])
     let read = InvoicingApi.getInvoiceById(id: inv.id)
     expect(read.reference).toBe("INV-1")
     expect(read.lineItems.length).toBe(2)
@@ -31,7 +31,7 @@ system Billing {
     // the write-side half of this fixture: a backend that appends instead of
     // replacing reads back 3, and one that ignores the optional reads back
     // null/[].
-    InvoicingApi.updateInvoice(id: inv.id, reference: "INV-2", lineItems: [{ amount: money("7.25"), currency: "USD" }], surcharges: [{ amount: money("1.00"), currency: "USD" }])
+    InvoicingApi.updateInvoice(id: inv.id, reference: "INV-2", lineItems: [{ amount: money("7.25"), currency: USD }], surcharges: [{ amount: money("1.00"), currency: USD }])
     let updated = InvoicingApi.getInvoiceById(id: inv.id)
     expect(updated.reference).toBe("INV-2")
     expect(updated.lineItems.length).toBe(1)

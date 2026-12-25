@@ -110,11 +110,11 @@ system Mem {
     let request = MemApi.createMemberErasure(user: "bob")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let ra = MemApi.getMemberById(id: a.id)
-    expect(ra.status).toBe("erased")
+    expect(ra.status).toBe(erased)
     expect(ra.name).toBe("")
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
     let rg = MemApi.getMemberById(id: g.id)
-    expect(rg.status).toBe("erased")
+    expect(rg.status).toBe(erased)
     expect(rg.email).toBe(null)
     // A shared event starts the fan-out workflow, so its instance has no tenant
     // and no reader: its instance reads are closed.
@@ -149,14 +149,14 @@ system Mem {
   test e2e "an invite binds on the invitee's first request with that e-mail, verified, in any case" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let h = MemApi.createMember(email: "Hana@X.test", role: "clerk")
-    expect(MemApi.getMemberById(id: h.id).status).toBe("invited")
+    expect(MemApi.getMemberById(id: h.id).status).toBe(invited)
     as { id: "hana", tenantId: "globex", email: "hana@x.test", emailVerified: true }
     let mine = MemApi.myMemberships()
     expect(mine.count()).toBe(1)
     expect(mine.first().tenant).toBe("acme")
     expect(mine.first().role).toBe("clerk")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberById(id: h.id).status).toBe("active")
+    expect(MemApi.getMemberById(id: h.id).status).toBe(active)
     expect(MemApi.getMemberById(id: h.id).user).toBe("hana")
   }
 
@@ -167,7 +167,7 @@ system Mem {
     expect(MemApi.getMemberById(id: i.id)).toThrow(403)
     expect(MemApi.myMemberships().count()).toBe(0)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberById(id: i.id).status).toBe("invited")
+    expect(MemApi.getMemberById(id: i.id).status).toBe(invited)
   }
 
   test e2e "inviting, re-roling and revoking need the manage permission" against d {
@@ -183,7 +183,7 @@ system Mem {
     let d = MemApi.createMember(email: "dan@x.test", role: "clerk")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     MemApi.revokeMember(id: d.id)
-    expect(MemApi.getMemberById(id: d.id).status).toBe("revoked")
+    expect(MemApi.getMemberById(id: d.id).status).toBe(revoked)
     MemApi.revokeMember(id: c.id)
     as { id: "cy", tenantId: "acme", email: "cy@x.test", emailVerified: true }
     expect(MemApi.getMemberById(id: d.id)).toThrow(403)
@@ -203,10 +203,10 @@ system Mem {
     // A row that has ended does not block a new invite, and another tenant's never does.
     MemApi.revokeMember(id: p.id)
     let again = MemApi.createMember(email: "pat@x.test", role: "clerk")
-    expect(MemApi.getMemberById(id: again.id).status).toBe("invited")
+    expect(MemApi.getMemberById(id: again.id).status).toBe(invited)
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
     let elsewhere = MemApi.createMember(email: "pat@x.test", role: "clerk")
-    expect(MemApi.getMemberById(id: elsewhere.id).status).toBe("invited")
+    expect(MemApi.getMemberById(id: elsewhere.id).status).toBe(invited)
   }
 
   test e2e "a member sees an invite into a second tenant in their feed, and one membership per tenant binds" against d {
@@ -228,7 +228,7 @@ system Mem {
     expect(mine.count()).toBe(2)
     expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberById(id: second.id).status).toBe("invited")
+    expect(MemApi.getMemberById(id: second.id).status).toBe(invited)
   }
 
   test e2e "leave is the member's own act" against d {
@@ -241,7 +241,7 @@ system Mem {
     as { id: "dave", tenantId: "acme", email: "dave@x.test", emailVerified: true }
     MemApi.leaveMember(id: a.id)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberById(id: a.id).status).toBe("left")
+    expect(MemApi.getMemberById(id: a.id).status).toBe(left)
   }
 
   test e2e "the role is the membership row's, not the token's" against d {
@@ -320,9 +320,9 @@ system Mem {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let m = MemApi.createMember(email: "fay@x.test", role: "clerk")
     MemApi.eraseMember(id: m.id)
-    let erased = MemApi.getMemberById(id: m.id)
-    expect(erased.status).toBe("erased")
-    expect(erased.name).toBe("")
+    let after = MemApi.getMemberById(id: m.id)
+    expect(after.status).toBe(erased)
+    expect(after.name).toBe("")
   }
 
   test e2e "erasing a membership needs the manage permission" against d {
@@ -335,7 +335,7 @@ system Mem {
     expect(MemApi.eraseMember(id: v.id)).toThrow(403)
     expect(MemApi.eraseMember(id: c.id)).toThrow(403)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberById(id: v.id).status).toBe("invited")
+    expect(MemApi.getMemberById(id: v.id).status).toBe(invited)
   }
 
   test e2e "a person grantee must be an active member of the sharing tenant" against d {

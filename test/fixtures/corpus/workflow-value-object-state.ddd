@@ -66,18 +66,18 @@ system WorkflowValueObjectState {
 
   test e2e "value objects in workflow state are stored, reloaded and answered whole" against d {
     let p = HiringApi.createPerson(handle: "dana")
-    HiringApi.startHire(who: p.id, contact: { name: "Dana", phone: "555", tier: "Gold" },
+    HiringApi.startHire(who: p.id, contact: { name: "Dana", phone: "555", tier: Gold },
       terms: { pay: "4.5", range: { low: 1.5, high: 2.25 }, stretch: null })
     let hire = HiringApi.listHireInstances().first()
     expect(hire.main.name).toBe("Dana")
-    expect(hire.main.tier).toBe("Gold")
+    expect(hire.main.tier).toBe(Gold)
     expect(hire.offer.pay).toBe("4.5000")
     expect(hire.offer.range.high).toBe(2.25)
     expect(hire.offer.stretch).toBe(null)
     expect(hire.rate).toBe(2.25)
 
-    HiringApi.callPerson(id: p.id, contact: { name: "Ann", phone: null, tier: "Basic" })
-    HiringApi.callPerson(id: p.id, contact: { name: "Bo", phone: "1", tier: "Gold" })
+    HiringApi.callPerson(id: p.id, contact: { name: "Ann", phone: null, tier: Basic })
+    HiringApi.callPerson(id: p.id, contact: { name: "Bo", phone: "1", tier: Gold })
     let track = HiringApi.getTrackInstance(id: p.id)
     expect(track.first.name).toBe("Ann")
     expect(track.first.phone).toBe(null)

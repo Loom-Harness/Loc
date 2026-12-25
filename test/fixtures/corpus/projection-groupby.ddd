@@ -178,9 +178,9 @@ system ProjectionGroupBySys {
 
     // Two Confirmed orders for Acme on 2026-08-01 (different hours — the same
     // day bucket), one Draft for Globex on 2026-08-02.
-    let o1 = OrdersApi.createOrder(code: "O-1", placedAt: "2026-08-01T09:00:00Z", total: money("10.00"), lineCount: 2, status: "Confirmed", customerId: acme.id)
-    let o2 = OrdersApi.createOrder(code: "O-2", placedAt: "2026-08-01T18:30:00Z", total: money("30.00"), lineCount: 4, status: "Confirmed", customerId: acme.id)
-    let o3 = OrdersApi.createOrder(code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: "Draft", customerId: globex.id)
+    let o1 = OrdersApi.createOrder(code: "O-1", placedAt: "2026-08-01T09:00:00Z", total: money("10.00"), lineCount: 2, status: OrderStatus.Confirmed, customerId: acme.id)
+    let o2 = OrdersApi.createOrder(code: "O-2", placedAt: "2026-08-01T18:30:00Z", total: money("30.00"), lineCount: 4, status: OrderStatus.Confirmed, customerId: acme.id)
+    let o3 = OrdersApi.createOrder(code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: Draft, customerId: globex.id)
 
     // ── single grouping column + criterion `where`, folded into ONE query ────
     // The Draft order must not appear at all: a backend that applied the
@@ -188,7 +188,7 @@ system ProjectionGroupBySys {
     let byStatus = OrdersApi.listSalesByStatus()
     expect(byStatus.count()).toBe(1)
     let confirmed = byStatus.first()
-    expect(confirmed.status).toBe("Confirmed")
+    expect(confirmed.status).toBe(OrderStatus.Confirmed)
     expect(confirmed.orders).toBe(2)
     expect(decimal(confirmed.revenue)).toBe(40)
     expect(decimal(confirmed.avgLines)).toBe(3)
@@ -207,9 +207,9 @@ system ProjectionGroupBySys {
     // pins the same order a second time from the raw response.
     let byStatusAll = OrdersApi.listOrdersByStatus()
     expect(byStatusAll.count()).toBe(2)
-    expect(byStatusAll.map(r => r.status).join("|")).toBe("Confirmed|Draft")
-    expect(byStatusAll.where(r => r.status == "Confirmed").first().orders).toBe(2)
-    expect(byStatusAll.where(r => r.status == "Draft").first().orders).toBe(1)
+    expect(byStatusAll.map(r => string(r.status)).join("|")).toBe("Confirmed|Draft")
+    expect(byStatusAll.where(r => r.status == OrderStatus.Confirmed).first().orders).toBe(2)
+    expect(byStatusAll.where(r => r.status == Draft).first().orders).toBe(1)
 
     // ── the COMPUTED key: `startOfDay()` in SELECT, GROUP BY and ORDER BY ────
     // Two days, ascending.  The two 2026-08-01 orders must land in ONE bucket
@@ -235,12 +235,12 @@ system ProjectionGroupBySys {
     let volume = OrdersApi.listVolumeByCustomerAndStatus()
     expect(volume.count()).toBe(2)
     let acmeRow = volume.where(r => r.customerId == acme.id).first()
-    expect(acmeRow.status).toBe("Confirmed")
+    expect(acmeRow.status).toBe(OrderStatus.Confirmed)
     expect(acmeRow.orders).toBe(2)
     expect(decimal(acmeRow.biggest)).toBe(30)
     expect(decimal(acmeRow.smallest)).toBe(10)
     let globexRow = volume.where(r => r.customerId == globex.id).first()
-    expect(globexRow.status).toBe("Draft")
+    expect(globexRow.status).toBe(Draft)
     expect(globexRow.orders).toBe(1)
     expect(decimal(globexRow.biggest)).toBe(5)
 
@@ -257,7 +257,7 @@ system ProjectionGroupBySys {
     // ── the groups MOVE with the rows ───────────────────────────────────────
     // Promoting the Draft order to Confirmed moves it between buckets in BOTH
     // the filtered single-column projection and the multi-column one.
-    OrdersApi.updateOrder(id: o3.id, code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: "Confirmed", customerId: globex.id)
+    OrdersApi.updateOrder(id: o3.id, code: "O-3", placedAt: "2026-08-02T05:00:00Z", total: money("5.00"), lineCount: 1, status: OrderStatus.Confirmed, customerId: globex.id)
     let afterPromote = OrdersApi.listSalesByStatus()
     expect(afterPromote.count()).toBe(1)
     expect(afterPromote.first().orders).toBe(3)
@@ -266,10 +266,10 @@ system ProjectionGroupBySys {
     // the ordering witness: the read is a live query, not a frozen row set.
     let afterAll = OrdersApi.listOrdersByStatus()
     expect(afterAll.count()).toBe(1)
-    expect(afterAll.first().status).toBe("Confirmed")
+    expect(afterAll.first().status).toBe(OrderStatus.Confirmed)
     expect(afterAll.first().orders).toBe(3)
     let afterVolume = OrdersApi.listVolumeByCustomerAndStatus()
-    expect(afterVolume.where(r => r.customerId == globex.id).first().status).toBe("Confirmed")
+    expect(afterVolume.where(r => r.customerId == globex.id).first().status).toBe(OrderStatus.Confirmed)
 
     // The aggregate's own routes beside the read models.
     let readBack = OrdersApi.getOrderById(id: o1.id)

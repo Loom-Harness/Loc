@@ -95,7 +95,7 @@ system VoFieldDefault {
     BillingApi.updateInvoice(id: i.id, reference: "R2",
       total: { amount: 5, currency: "GBP" },
       credit: { amount: 1, currency: "GBP" },
-      tier: "paid",
+      tier: paid,
       note: "changed",
       seats: 3,
       tags: ["vip"])

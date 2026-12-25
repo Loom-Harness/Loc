@@ -131,7 +131,7 @@ system FoldStatementsSys {
     let a = LedgerApi.createAccount(owner: "Ada", status: "Draft")
     LedgerApi.openItAccount(id: a.id)
     let opened = LedgerApi.getAccountBoard(key: a.id)
-    expect(opened.status).toBe("Opened")
+    expect(opened.status).toBe(Opened)
     expect(opened.entries).toBe(20)
     expect(LedgerApi.listAccountBoard().count()).toBe(1)
     expect(opened.visits).toBe(1)
@@ -140,14 +140,14 @@ system FoldStatementsSys {
 
     LedgerApi.closeItAccount(id: a.id)
     let closed = LedgerApi.getAccountBoard(key: a.id)
-    expect(closed.status).toBe("Closed")
+    expect(closed.status).toBe(Closed)
     expect(closed.entries).toBe(16)
     expect(closed.visits).toBe(2)
     expect(closed.tags.length).toBe(0)
     // The same rows read from handler bodies.
     expect(LedgerApi.boardEntries(accountId: a.id)).toBe(161)
     let row = LedgerApi.boardRow(accountId: a.id)
-    expect(row.status).toBe("Closed")
+    expect(row.status).toBe(Closed)
     expect(row.entries).toBe(16)
     expect(LedgerApi.boards().length).toBe(1)
 
@@ -163,7 +163,7 @@ system FoldStatementsSys {
     // A key the fold never saw has no row.
     let other = LedgerApi.createAccount(owner: "Lin", status: "Draft")
     expect(LedgerApi.boardRow(accountId: other.id)).toThrow(404)
-    expect(LedgerApi.getAccountBoard(key: a.id).status).toBe("Closed")
+    expect(LedgerApi.getAccountBoard(key: a.id).status).toBe(Closed)
   }
 }
 

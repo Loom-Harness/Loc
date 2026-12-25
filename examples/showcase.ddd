@@ -843,13 +843,13 @@ system DevPlatform {
     // End-to-end tests.
     // -----------------------------------------------------------------
     test e2e "create a project then read it back" against api verifies TC-002 {
-        let p = ProjectsApi.createProject(name: "Atlas", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")
+        let p = ProjectsApi.createProject(name: "Atlas", visibility: Public, active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")
         let read = ProjectsApi.getProjectById(id: p.id)
         expect(read.name).toBe("Atlas")
     }
 
     test e2e "create and read a build" against api {
-        let b = DeliveryApi.createBuild(commitSha: "abc1234", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z")
+        let b = DeliveryApi.createBuild(commitSha: "abc1234", buildState: Passed, total: 0, startedAt: "2024-01-01T00:00:00Z")
         let read = DeliveryApi.getBuildById(id: b.id)
         expect(read.commitSha).toBe("abc1234")
     }
@@ -864,7 +864,7 @@ system DevPlatform {
 
     // Operation route: `promote` runs its body (`total := total + 1`) + emits.
     test e2e "promoting a passing build increments its total" against api {
-        let b = DeliveryApi.createBuild(commitSha: "deadbee", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z")
+        let b = DeliveryApi.createBuild(commitSha: "deadbee", buildState: Passed, total: 0, startedAt: "2024-01-01T00:00:00Z")
         DeliveryApi.promoteBuild(id: b.id, env: "production")
         let read = DeliveryApi.getBuildById(id: b.id)
         expect(read.total).toBe(1)
@@ -875,7 +875,7 @@ system DevPlatform {
     // `unique (name)` on Project means reusing "Atlas" would collide (23505 →
     // 409) once both tests actually persist under auth.
     test e2e "renaming a project updates its name" against api {
-        let p = ProjectsApi.createProject(name: "Nebula", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")
+        let p = ProjectsApi.createProject(name: "Nebula", visibility: Public, active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")
         ProjectsApi.renameProject(id: p.id, newName: "Orion")
         let read = ProjectsApi.getProjectById(id: p.id)
         expect(read.name).toBe("Orion")
@@ -883,14 +883,14 @@ system DevPlatform {
 
     // Find route (nullable single): `byName` returns the created project.
     test e2e "finding a project by name returns it" against api {
-        let p = ProjectsApi.createProject(name: "Findable", visibility: "Public", active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")
+        let p = ProjectsApi.createProject(name: "Findable", visibility: Public, active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")
         let found = ProjectsApi.getProjectByName(name: "Findable")
         expect(found.name).toBe("Findable")
     }
 
     // Find route (nullable single): `bySha` on the Delivery module.
     test e2e "finding a build by commit sha returns it" against api {
-        let b = DeliveryApi.createBuild(commitSha: "sha9999", buildState: "Queued", total: 0, startedAt: "2024-01-01T00:00:00Z")
+        let b = DeliveryApi.createBuild(commitSha: "sha9999", buildState: Queued, total: 0, startedAt: "2024-01-01T00:00:00Z")
         let found = DeliveryApi.getBuildBySha(commitSha: "sha9999")
         expect(found.commitSha).toBe("sha9999")
     }
@@ -925,7 +925,7 @@ system DevPlatform {
 
     // 422 — invariant `name.length > 0` (Catalog.Project) must reject.
     test e2e "creating a project with an empty name is rejected" against api {
-        expect(ProjectsApi.createProject(name: "", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")).toThrow(422)
+        expect(ProjectsApi.createProject(name: "", visibility: Public, active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")).toThrow(422)
     }
 
     // 409 — the `unique (name)` domain invariant: a second create with the same
@@ -934,13 +934,13 @@ system DevPlatform {
     // gate).  Guards the drizzle-wraps-the-driver-error regression where Hono
     // read `err.code` (undefined under DrizzleQueryError) and 500'd instead.
     test e2e "creating a project with a duplicate name is rejected" against api {
-        ProjectsApi.createProject(name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")
-        expect(ProjectsApi.createProject(name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")).toThrow(409)
+        ProjectsApi.createProject(name: "DupeGuard", visibility: Public, active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")
+        expect(ProjectsApi.createProject(name: "DupeGuard", visibility: Public, active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")).toThrow(409)
     }
 
     // 422 — invariant `commitSha.length > 0` (Builds.Build) must reject.
     test e2e "creating a build with an empty commitSha is rejected" against api {
-        expect(DeliveryApi.createBuild(commitSha: "", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z")).toThrow(422)
+        expect(DeliveryApi.createBuild(commitSha: "", buildState: Passed, total: 0, startedAt: "2024-01-01T00:00:00Z")).toThrow(422)
     }
 
     // 404 — reading an id that was never created must error, not 200.

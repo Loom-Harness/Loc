@@ -68,7 +68,7 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
         test.statements,
         `${ctx.name}/${agg.name}.test:${test.name}`,
         diags,
-        true,
+        "memory",
       );
       for (const stmt of test.statements) {
         const reason = testStmtRefusal(stmt, UNIT_TEST_STMT_KINDS) ?? partBuilderRefusal(stmt);
@@ -178,7 +178,7 @@ export function validateContextIntegrationTests(
   const repoNames = new Set(ctx.repositories.map((r) => r.name));
   const aggNames = new Set(ctx.aggregates.map((a) => a.name));
   for (const test of ctx.tests) {
-    checkMatcherSubjects(test.statements, `${ctx.name}.test:${test.name}`, diags, true);
+    checkMatcherSubjects(test.statements, `${ctx.name}.test:${test.name}`, diags, "memory");
     // The integration vocabulary is aggregate-rooted (`Order.findById`); a call
     // rooted at the repository's own name (`Orders.getById`) resolves nowhere in
     // the emitted test, so it is refused instead of rendered verbatim.
@@ -379,7 +379,7 @@ export function validateE2ETest(test: TestE2EIR, sys: SystemIR, diags: LoomDiagn
     walkStmt(stmt, (e) => checkUnresolvedRef(e, bound, test.name, source, diags));
   }
 
-  checkMatcherSubjects(test.statements, source, diags);
+  checkMatcherSubjects(test.statements, source, diags, test.kind === "ui" ? "page" : "wire");
   if (test.kind === "ui") checkCachedInUi(test, target, source, diags);
 
   for (const stmt of test.statements) {
@@ -560,7 +560,7 @@ const TEMPORAL: ReadonlySet<string> = new Set(["datetime", "date"]);
  *  cannot satisfy passes on an untyped target and does not compile (or fails)
  *  on a typed one.  Only a LITERAL argument is judged: its type is known
  *  without inference.  (`test e2e` reads wire values — money is a string there
- *  — and is not judged.) */
+ *  — and is judged for enums alone, by `checkEnumText`.) */
 function checkMatcherLiteralType(
   e: ExprIR,
   source: string,
@@ -590,6 +590,10 @@ function checkMatcherLiteralType(
     bad = t.kind === "enum" || (prim !== undefined && prim !== "bool");
   }
   if (!bad) return;
+  if (t.kind === "enum" && !ordering && arg?.kind === "literal" && arg.lit === "string") {
+    refuseEnumText(e, subject, t, arg.value, source, diags);
+    return;
+  }
   diags.push({
     severity: "error",
     code: "loom.matcher-type-mismatch",
@@ -597,6 +601,46 @@ function checkMatcherLiteralType(
       actual: exprLabel(subject),
       type: typeLabel(t),
       matcher: e.member,
+    }),
+    source,
+  });
+}
+
+/** `test e2e` over an api: an enum value is written by name there too, never as
+ *  the string it travels as.  Every other subject reads as its JSON. */
+function checkEnumText(
+  e: ExprIR,
+  source: string,
+  diags: LoomDiagnostic[],
+  seen: Set<ExprIR>,
+): void {
+  if (e.kind !== "method-call" || !e.isIntrinsicMatcher || seen.has(e)) return;
+  if (e.member !== "toBe" && e.member !== "toContain") return;
+  seen.add(e);
+  const { subject, type } = matcherSubject(e);
+  const held = unwrapOptional(type);
+  const t = e.member === "toContain" && held.kind === "array" ? unwrapOptional(held.element) : held;
+  const arg = e.args[0];
+  if (t.kind !== "enum" || arg?.kind !== "literal" || arg.lit !== "string") return;
+  refuseEnumText(e, subject, t, arg.value, source, diags);
+}
+
+function refuseEnumText(
+  e: ExprIR & { kind: "method-call" },
+  subject: ExprIR,
+  type: TypeIR,
+  value: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  diags.push({
+    severity: "error",
+    code: "loom.matcher-type-mismatch",
+    message: diagMessage("loom.matcher-type-mismatch#enum-text", {
+      actual: exprLabel(subject),
+      type: typeLabel(type),
+      matcher: e.member,
+      value,
     }),
     source,
   });
@@ -675,7 +719,7 @@ export function checkMatcherSubjects(
   statements: readonly TestStmtIR[],
   source: string,
   diags: LoomDiagnostic[],
-  inMemory = false,
+  reads: "memory" | "wire" | "page",
 ): void {
   const seen = new Set<ExprIR>();
   const judged = new Set<ExprIR>();
@@ -683,7 +727,8 @@ export function checkMatcherSubjects(
     walkStmt(stmt, (e) => {
       checkContainReceiver(e, source, diags, seen);
       checkAbsentReceiver(e, source, diags, seen);
-      if (inMemory) checkMatcherLiteralType(e, source, diags, judged);
+      if (reads === "memory") checkMatcherLiteralType(e, source, diags, judged);
+      if (reads === "wire") checkEnumText(e, source, diags, judged);
     });
   }
   checkLocatorMatcherReceivers(statements, source, diags);

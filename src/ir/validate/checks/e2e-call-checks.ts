@@ -8,9 +8,9 @@
 // field the response does not carry.  A test that fails, or a `toThrow(422)`
 // that passes, for such a reason says nothing about the rule it names.
 //
-// A body speaks JSON, so a value is judged by its wire form: an enum value as
-// its name, a `datetime` as an ISO string, a `money` as its string.  Only a
-// literal, an enum value and a `let` bound to a call are judged; the type of
+// A body speaks JSON, so a value is judged by its wire form: a `datetime` as an
+// ISO string, a `money` as its string.  An enum value is written by name, as in
+// every other body, and sent as its string.  Only a literal, an enum value and a `let` bound to a call are judged; the type of
 // any other expression is not known here.  An explicit `null` is admitted
 // everywhere: a field's optionality does not always reach its `TypeIR`.
 
@@ -271,6 +271,24 @@ function checkValue(sent: Sent, key: string, value: ExprIR, type: TypeIR, t: Tes
     });
     return;
   }
+  const members =
+    type.kind === "enum"
+      ? t.contexts.flatMap((c) => c.enums).find((e) => e.name === type.name)?.values
+      : undefined;
+  if (value.kind === "literal" && value.lit === "string" && members?.includes(value.value)) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-body-type-mismatch",
+      source,
+      message: diagMessage("loom.e2e-body-type-mismatch#enum-text", {
+        call,
+        key,
+        declared: describeType(type),
+        value: value.value,
+      }),
+    });
+    return;
+  }
   if (!sent.json) return;
   const lit = wireLiteral(value);
   const accepted = lit && acceptedLiteralKinds(type);
@@ -297,9 +315,7 @@ function checkValue(sent: Sent, key: string, value: ExprIR, type: TypeIR, t: Tes
     });
     return;
   }
-  if (type.kind !== "enum") return;
-  const members = t.contexts.flatMap((c) => c.enums).find((e) => e.name === type.name)?.values;
-  if (!members || members.includes(lit.value)) return;
+  if (type.kind !== "enum" || !members || members.includes(lit.value)) return;
   diags.push({
     severity: "error",
     code: "loom.e2e-body-type-mismatch",

@@ -270,9 +270,9 @@ system PokemonWorld {
     // ──────────────────────────────────────────────────────────────
 
     test e2e "catch a pokemon and add it to the party" against api {
-        let pk = RosterApi.createPokemon(species: "Charmander", nickname: "Sparky", element: "Fire",
+        let pk = RosterApi.createPokemon(species: "Charmander", nickname: "Sparky", element: Fire,
             level: 5, experience: 0, maxHp: 39, currentHp: 39, attack: 12)
-        let t = RosterApi.createTrainer(name: "Ash", hometown: "Pallet Town", rank: "Novice",
+        let t = RosterApi.createTrainer(name: "Ash", hometown: "Pallet Town", rank: Novice,
             coins: 1000, badges: 0)
         RosterApi.catchPokemonTrainer(id: t.id, pokemon: pk.id)
         RosterApi.addToPartyTrainer(id: t.id, pokemon: pk.id)
@@ -282,7 +282,7 @@ system PokemonWorld {
     }
 
     test e2e "a pokemon gains experience and levels up" against api {
-        let pk = RosterApi.createPokemon(species: "Pikachu", nickname: "Volt", element: "Electric",
+        let pk = RosterApi.createPokemon(species: "Pikachu", nickname: "Volt", element: Electric,
             level: 5, experience: 0, maxHp: 35, currentHp: 35, attack: 15)
         RosterApi.gainExperiencePokemon(id: pk.id, amount: 600)
         RosterApi.levelUpPokemon(id: pk.id)
@@ -292,21 +292,21 @@ system PokemonWorld {
     }
 
     test e2e "run a battle through to a winner" against api {
-        let p1 = RosterApi.createPokemon(species: "Bulbasaur", nickname: "Bulby", element: "Grass",
+        let p1 = RosterApi.createPokemon(species: "Bulbasaur", nickname: "Bulby", element: Grass,
             level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 20)
-        let p2 = RosterApi.createPokemon(species: "Squirtle", nickname: "Squirt", element: "Water",
+        let p2 = RosterApi.createPokemon(species: "Squirtle", nickname: "Squirt", element: Water,
             level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 18)
-        let t1 = RosterApi.createTrainer(name: "Red", hometown: "Pallet Town", rank: "Ace",
+        let t1 = RosterApi.createTrainer(name: "Red", hometown: "Pallet Town", rank: Ace,
             coins: 500, badges: 1)
-        let t2 = RosterApi.createTrainer(name: "Blue", hometown: "Pallet Town", rank: "Ace",
+        let t2 = RosterApi.createTrainer(name: "Blue", hometown: "Pallet Town", rank: Ace,
             coins: 500, badges: 2)
         let b = CombatApi.createBattle(challenger: t1.id, opponent: t2.id,
             challengerPokemon: p1.id, opponentPokemon: p2.id,
-            status: "Ongoing")
+            status: Ongoing)
         CombatApi.recordRoundBattle(id: b.id, attacker: p1.id, damage: 25)
         CombatApi.declareChallengerWinnerBattle(id: b.id)
         let read = CombatApi.getBattleById(id: b.id)
-        expect(read.status).toBe("ChallengerWon")
+        expect(read.status).toBe(ChallengerWon)
         expect(read.rounds.length).toBe(1)
     }
 }

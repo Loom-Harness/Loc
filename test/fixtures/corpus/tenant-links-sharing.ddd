@@ -67,9 +67,9 @@ system TenantLinksSharing {
     expect(OpsApi.destroyPartner(id: "b0000000-0000-4000-8000-000000000001")).toThrow(403)
 
     // Initech is not a partner of acme: no share.
-    expect(OpsApi.createDocShare(doc: d.id, granteeKind: "Org", tenant: "a0000000-0000-4000-8000-000000000003", user: null, write: false)).toThrow(403)
+    expect(OpsApi.createDocShare(doc: d.id, granteeKind: Org, tenant: "a0000000-0000-4000-8000-000000000003", user: null, write: false)).toThrow(403)
     // Globex is (seeded): the share opens the row to globex.
-    OpsApi.createDocShare(doc: d.id, granteeKind: "Org", tenant: "a0000000-0000-4000-8000-000000000002", user: null, write: false)
+    OpsApi.createDocShare(doc: d.id, granteeKind: Org, tenant: "a0000000-0000-4000-8000-000000000002", user: null, write: false)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
     expect(OpsApi.getDocById(id: d.id).title).toBe("Q3")
 

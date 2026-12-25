@@ -52,11 +52,11 @@ system RecordDefaults {
   }
 
   test e2e "a construction holds the declared default of a field it leaves out" against d {
-    let p = ShopApi.createParcel(name: "p", box: { width: 9, size: "small", price: "1.00", note: "n" })
+    let p = ShopApi.createParcel(name: "p", box: { width: 9, size: small, price: "1.00", note: "n" })
     ShopApi.repackParcel(id: p.id, large: "sku-1")
     let read = ShopApi.getParcelById(id: p.id)
     expect(read.box.width).toBe(1)
-    expect(read.box.size).toBe("large")
+    expect(read.box.size).toBe(large)
     expect(read.box.price).toBe("5.0000")
     expect(read.box.note).toBe("std")
     expect(read.items.first().sku).toBe("sku-1")
@@ -65,7 +65,7 @@ system RecordDefaults {
     expect(l.text).toBe("none")
     expect(l.copies).toBe(2)
     expect(l.memo).toBe("p")
-    ShopApi.updateParcel(id: p.id, name: "q", box: { width: 2, size: "small", price: "1.00", note: "n" })
+    ShopApi.updateParcel(id: p.id, name: "q", box: { width: 2, size: small, price: "1.00", note: "n" })
     expect(ShopApi.getParcelById(id: p.id).box.note).toBe("n")
     expect(ShopApi.listParcels().total).toBe(1)
     ShopApi.destroyParcel(id: p.id)

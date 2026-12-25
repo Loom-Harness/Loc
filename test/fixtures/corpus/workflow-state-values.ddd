@@ -50,9 +50,9 @@ system WorkflowStateValues {
   test e2e "a workflow's state keeps the values its start wrote" against d {
     as { id: "ann", name: "Ann" }
     let item = ShopApi.createItem(title: "a")
-    ShopApi.startShip(itemId: item.id, total: { amount: "12.50", currency: "EUR" }, place: { row: 2, shelf: "b" }, tip: null)
+    ShopApi.startShip(itemId: item.id, total: { amount: "12.50", currency: EUR }, place: { row: 2, shelf: "b" }, tip: null)
     let ship = ShopApi.getShipInstance(id: item.id)
-    expect(ship.total.currency).toBe("EUR")
+    expect(ship.total.currency).toBe(EUR)
     expect(ship.place.row).toBe(2)
     expect(ship.place.shelf).toBe("b")
     expect(ship.tip).toBe(null)

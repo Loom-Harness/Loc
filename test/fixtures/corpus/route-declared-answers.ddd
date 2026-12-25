@@ -57,8 +57,8 @@ system RouteDeclaredAnswers {
     let made = ShopApi.publisher(title: "a")
     expect(made.type).toBe("Published")
     expect(made.rank).toBe(3)
-    expect(made.tone).toBe("Calm")
-    expect(ShopApi.publisher(title: "b", rank: 9, tone: "Loud").rank).toBe(9)
+    expect(made.tone).toBe(Calm)
+    expect(ShopApi.publisher(title: "b", rank: 9, tone: Loud).rank).toBe(9)
 
     let quoted = ShopApi.quoting(offset: 5)
     expect(quoted.total).toBe(25)

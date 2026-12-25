@@ -104,7 +104,7 @@ system JavaReservedWords {
     let a = SalesApi.createTicket(final: true,
       native: money("12.50"),
       synchronized: 3,
-      mode: "native",
+      mode: native,
       window: { transient: 7, label: "w" },
       label: "alpha")
 
@@ -122,7 +122,7 @@ system JavaReservedWords {
     // The ENUM value: `Mode.native` is the mangled constant `native_` in java,
     // and it must still serialise as `"native"` — and be STORED as `native`,
     // which the read-back proves by round-tripping through the column.
-    expect(readBack.mode).toBe("native")
+    expect(readBack.mode).toBe(native)
 
     // An operation whose parameter is also a reserved word — the request record
     // component, the service local and the entity method parameter all mangle.
@@ -136,13 +136,13 @@ system JavaReservedWords {
     SalesApi.updateTicket(id: a.id, final: false,
       native: money("9.00"),
       synchronized: 9,
-      mode: "plain",
+      mode: plain,
       window: { transient: 8, label: "w2" },
       label: "beta")
     let updated = SalesApi.getTicketById(id: a.id)
     expect(updated.final).toBe(false)
     expect(updated.label).toBe("beta")
-    expect(updated.mode).toBe("plain")
+    expect(updated.mode).toBe(plain)
     expect(updated.window.transient).toBe(8)
     expect(updated.synchronized).toBe(9)
     // …and the DERIVED member recomputes off the replaced value rather than

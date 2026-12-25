@@ -93,7 +93,7 @@ system PythonReservedWords {
       lambda: 3,
       pass: true,
       assertInvariants: "ai",
-      mode: "lambda",
+      mode: lambda,
       span: { yield: 7, label: "s" },
       label: "alpha")
 
@@ -102,7 +102,7 @@ system PythonReservedWords {
     expect(readBack.lambda).toBe(3)
     expect(readBack.pass).toBe(true)
     expect(readBack.assertInvariants).toBe("ai")
-    expect(readBack.mode).toBe("lambda")
+    expect(readBack.mode).toBe(lambda)
     expect(readBack.span.yield).toBe(7)
     expect(readBack.raise).toBe(4)
 
@@ -115,13 +115,13 @@ system PythonReservedWords {
       lambda: 9,
       pass: false,
       assertInvariants: "ai2",
-      mode: "plain",
+      mode: plain,
       span: { yield: 8, label: "s2" },
       label: "beta")
     let updated = SalesApi.getThingById(id: a.id)
     expect(updated.def).toBe("d2")
     expect(updated.pass).toBe(false)
-    expect(updated.mode).toBe("plain")
+    expect(updated.mode).toBe(plain)
     expect(updated.span.yield).toBe(8)
     expect(updated.raise).toBe(10)
 

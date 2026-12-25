@@ -219,6 +219,7 @@ import {
   lowerExprInContext,
   setAmbientEnumIndex,
   setModelTextIndex,
+  setProjectRoots,
   setTopLevelFnIndex,
 } from "./lower-expr.js";
 import {
@@ -335,6 +336,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     }
   }
   setAmbientEnumIndex(ambientEnumIndex);
+  setProjectRoots(models);
   setComposedRoles(models);
   setModelTextIndex(buildModelTextIndex(models), models);
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —

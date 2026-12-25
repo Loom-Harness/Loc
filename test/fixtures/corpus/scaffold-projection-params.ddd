@@ -104,8 +104,8 @@ system ScaffoldProjectionParamsSys {
     expect(none.count()).toBe(0)
 
     // ── an enum and an optional parameter ──────────────────────────────────
-    expect(RankingApi.getByTier(tier: "gold").providers).toBe(4)
-    expect(RankingApi.getByTier(tier: "silver", note: "x").providers).toBe(4)
+    expect(RankingApi.getByTier(tier: gold).providers).toBe(4)
+    expect(RankingApi.getByTier(tier: silver, note: "x").providers).toBe(4)
     expect(RankingApi.getByTier(tier: "bronze")).toThrow(422)
 
     // ── malformed params are refused before any query runs ─────────────────

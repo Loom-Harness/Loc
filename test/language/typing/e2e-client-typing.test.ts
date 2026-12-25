@@ -68,11 +68,12 @@ describe("the e2e api client, typed as the wire values it receives", () => {
     expect(await typeOfText(src, "c.id")).toBe("p:string");
   });
 
-  it("a read's fields are their JSON: money, datetime, ids and enums are strings", async () => {
+  it("a read's fields are their JSON: money, datetime and ids are strings, an enum its own type", async () => {
     const src = sys(`let rd = A.getOrderById(id: "x")
       let a = rd.total  let b = rd.placedAt  let c = rd.customer  let d = rd.status  let e = rd.code`);
-    for (const f of ["rd.total", "rd.placedAt", "rd.customer", "rd.status", "rd.code"])
+    for (const f of ["rd.total", "rd.placedAt", "rd.customer", "rd.code"])
       expect(await typeOfText(src, f), f).toBe("p:string");
+    expect(await typeOfText(src, "rd.status")).toBe("enum:Status");
   });
 
   it("the implicit list is the paged envelope over wire rows", async () => {
@@ -110,9 +111,9 @@ describe("the arguments of an e2e api call, typed as what the client sends", () 
     }
   });
 
-  it("a bare enum value is its name", async () => {
+  it("a bare enum value keeps its enum", async () => {
     const src = sys(`expect(A.getOrderById(id: "x").status).toBe(Open)`);
-    expect(await typeOfText(src, "Open")).toBe("p:string");
+    expect(await typeOfText(src, "Open")).toBe("enum:Status");
   });
 
   it("a route a macro splices (an unlinked context reference) still resolves", async () => {

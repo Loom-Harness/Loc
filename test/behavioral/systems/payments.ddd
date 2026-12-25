@@ -68,11 +68,11 @@ system Payments {
   // + RS-2 (enum "Visa") + RS-3 (no leaked columns). Crosses the TPH
   // base-field + subtype-field DTO projection.
   test e2e "create a credit card and read it back" against api {
-    let c = WalletApi.createCreditCard(holderName: "Ada Lovelace", last4: "4242", network: "Visa", expiryMonth: 4, expiryYear: 2030)
+    let c = WalletApi.createCreditCard(holderName: "Ada Lovelace", last4: "4242", network: Visa, expiryMonth: 4, expiryYear: 2030)
     let read = WalletApi.getCreditCardById(id: c.id)
     expect(read.holderName).toBe("Ada Lovelace")
     expect(read.last4).toBe("4242")
-    expect(read.network).toBe("Visa")
+    expect(read.network).toBe(Visa)
     expect(read.expiryMonth).toBe(4)
 
     // The canonical `update` (`POST /api/credit_cards/{id}/update`, 204 + empty
@@ -80,16 +80,16 @@ system Payments {
     // and the base's `holderName`/`last4` are not in the input at all — so they
     // must survive a write to the shared table.  RS-2 rides along (the enum
     // moves Visa → Mastercard through a write, not just a create).
-    WalletApi.updateCreditCard(id: c.id, network: "Mastercard", expiryMonth: 12, expiryYear: 2031)
+    WalletApi.updateCreditCard(id: c.id, network: Mastercard, expiryMonth: 12, expiryYear: 2031)
     let updated = WalletApi.getCreditCardById(id: c.id)
-    expect(updated.network).toBe("Mastercard")
+    expect(updated.network).toBe(Mastercard)
     expect(updated.expiryMonth).toBe(12)
     expect(updated.expiryYear).toBe(2031)
     expect(updated.holderName).toBe("Ada Lovelace")
     expect(updated.last4).toBe("4242")
     // A criterion over the enum column the update just moved, routed through a
     // queryHandler — the one subtype-scoped query on this system.
-    let byNet = WalletApi.listCreditCardsByNetwork(network: "Mastercard")
+    let byNet = WalletApi.listCreditCardsByNetwork(network: Mastercard)
     expect(byNet.length).toBe(1)
 
     // The LIST and DELETE routes on a TPH subtype.  `all` is a bare ARRAY here
@@ -105,7 +105,7 @@ system Payments {
     expect(WalletApi.getCreditCardById(id: c.id)).toThrow(404)
     let noCards = WalletApi.listCreditCards()
     expect(noCards.total).toBe(0)
-    let noneByNet = WalletApi.listCreditCardsByNetwork(network: "Mastercard")
+    let noneByNet = WalletApi.listCreditCardsByNetwork(network: Mastercard)
     expect(noneByNet.length).toBe(0)
   }
 

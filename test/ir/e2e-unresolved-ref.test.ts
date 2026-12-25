@@ -40,7 +40,7 @@ async function codesFor(body: string): Promise<string[]> {
 describe("validator — e2e unresolved ref", () => {
   it("rejects a name that is no `let`, api or enum value", async () => {
     const codes = await codesFor(`
-    let o = OrdersApi.createOrder(code: "C1", status: "Draft")
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
     OrdersApi.updateOrder(id: o.id, code: "C2", status: Plcaed)
   `);
     expect(codes).toEqual(["loom.e2e-unresolved-ref"]);
@@ -68,10 +68,10 @@ describe("validator — e2e unresolved ref", () => {
 
   it("accepts the wire string, `let` bindings and the apis", async () => {
     const codes = await codesFor(`
-    let o = OrdersApi.createOrder(code: "C1", status: "Draft")
-    OrdersApi.updateOrder(id: o.id, code: "C2", status: "Placed")
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    OrdersApi.updateOrder(id: o.id, code: "C2", status: Placed)
     let read = OrdersApi.getOrderById(id: o.id)
-    expect(read.status).toBe("Placed")
+    expect(read.status).toBe(Placed)
   `);
     expect(codes).not.toContain("loom.e2e-unresolved-ref");
   });
@@ -84,7 +84,7 @@ describe("validator — e2e unresolved ref", () => {
   // projection-aggregation's first runtime caller.
   it("rejects a call to a function that resolves to nothing", async () => {
     const codes = await codesFor(`
-    let o = OrdersApi.createOrder(code: "C1", status: "Draft")
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
     let r = OrdersApi.getOrderById(id: o.id)
     expect(number(r.code)).toBe(1)
   `);
@@ -95,7 +95,7 @@ describe("validator — e2e unresolved ref", () => {
     const diags = validateLoomModel(
       await buildLoomModel(
         SOURCE(`
-    let o = OrdersApi.createOrder(code: "C1", status: "Draft")
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
     let r = OrdersApi.getOrderById(id: o.id)
     expect(number(r.code)).toBe(1)
   `),
@@ -110,7 +110,7 @@ describe("validator — e2e unresolved ref", () => {
     // These lower to `convert` / `method-call` nodes, not to a free call — the
     // gate must not reach them, or every money/decimal assertion breaks.
     const codes = await codesFor(`
-    let o = OrdersApi.createOrder(code: "C1", status: "Draft")
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
     let r = OrdersApi.getOrderById(id: o.id)
     let all = OrdersApi.listOrders()
     expect(string(r.code)).toBe("C1")

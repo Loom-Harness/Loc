@@ -58,7 +58,7 @@ system Banking {
   // api e2e (Hono → vitest + fetch).  Seeds an account, then reads it back by
   // id — runtime proof on PGlite.
   test e2e "a created account reads back" against api {
-    let a = AccountsApi.createAccount(holder: "alice", balance: { amount: money("100"), currency: "USD" })
+    let a = AccountsApi.createAccount(holder: "alice", balance: { amount: money("100"), currency: USD })
     let found = AccountsApi.getAccountById(id: a.id)
     expect(found.holder).toBe("alice")
   }

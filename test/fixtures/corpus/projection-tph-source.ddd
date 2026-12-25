@@ -118,15 +118,15 @@ system ProjectionTphSource {
     let empty = ClaimsApi.getBillTotals()
     expect(empty.bills).toBe(0)
 
-    let b1 = ClaimsApi.createBill(amount: { amount: money("10.50"), currency: "EUR" })
-    let b2 = ClaimsApi.createBill(amount: { amount: money("4.25"), currency: "EUR" })
+    let b1 = ClaimsApi.createBill(amount: { amount: money("10.50"), currency: EUR })
+    let b2 = ClaimsApi.createBill(amount: { amount: money("4.25"), currency: EUR })
     let totals = ClaimsApi.getBillTotals()
     expect(totals.bills).toBe(2)
     expect(totals.total).toBe("14.7500")
 
     // The sum follows a rewrite of the jsonb leaf and a delete.
-    ClaimsApi.updateBill(id: b1.id, amount: { amount: money("20.00"), currency: "EUR" })
-    expect(ClaimsApi.getBillById(id: b1.id).amount.currency).toBe("EUR")
+    ClaimsApi.updateBill(id: b1.id, amount: { amount: money("20.00"), currency: EUR })
+    expect(ClaimsApi.getBillById(id: b1.id).amount.currency).toBe(EUR)
     expect(ClaimsApi.getBillTotals().total).toBe("24.2500")
     let listed = ClaimsApi.listBills()
     expect(listed.items.length).toBe(2)

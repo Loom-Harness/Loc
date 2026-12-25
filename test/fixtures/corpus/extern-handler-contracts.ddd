@@ -108,8 +108,8 @@ system ExternHandlerContracts {
     expect(SalesApi.asDatetime(sku: "s")).toThrow(501)
     expect(SalesApi.asInts(sku: "s")).toThrow(501)
     expect(SalesApi.asProjections(sku: "s")).toThrow(501)
-    expect(SalesApi.nothing(sku: "s", level: "Low", price: { amount: "5.00", at: "2026-01-02T03:04:05Z" }, order: "00000000-0000-4000-8000-000000000001")).toThrow(501)
-    expect(SalesApi.byRecord(sku: "s", level: "High", price: { amount: "5.00", at: "2026-01-02T03:04:05Z" })).toThrow(501)
+    expect(SalesApi.nothing(sku: "s", level: Low, price: { amount: "5.00", at: "2026-01-02T03:04:05Z" }, order: "00000000-0000-4000-8000-000000000001")).toThrow(501)
+    expect(SalesApi.byRecord(sku: "s", level: High, price: { amount: "5.00", at: "2026-01-02T03:04:05Z" })).toThrow(501)
     expect(SalesApi.asOrderResult(sku: "s", price: "5.00", at: "2026-01-02T03:04:05Z")).toThrow(501)
   }
 

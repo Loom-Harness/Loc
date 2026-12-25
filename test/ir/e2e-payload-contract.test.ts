@@ -70,7 +70,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string; ctx?: string } 
 
 /** Every create key this fixture requires — the baseline a positive case
  *  supplies so it is testing the thing it names and nothing else. */
-const FULL = `code: "c", qty: 1, price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z"`;
+const FULL = `code: "c", qty: 1, price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z"`;
 
 async function codesFor(body: string, opts: { extra?: string; agg?: string; ctx?: string } = {}) {
   const { model, errors } = await parseString(withPlurals(sys(body, opts)));
@@ -110,7 +110,7 @@ describe("e2e payload — an unknown key in a CREATE body", () => {
     // described twice, and fixing the key resolves the other.
     expect(
       await codesFor(
-        `let w = SalesApi.createWidget(kode: "A", qty: 1, price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
+        `let w = SalesApi.createWidget(kode: "A", qty: 1, price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
       ),
     ).toEqual(["loom.e2e-call-argument"]);
   });
@@ -157,14 +157,14 @@ describe("e2e payload — a missing required create field", () => {
   it("refuses the omission (probe 5)", async () => {
     expect(
       await codesFor(
-        `let w = SalesApi.createWidget(code: "c", price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
+        `let w = SalesApi.createWidget(code: "c", price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
       ),
     ).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("names the argument and what its absence would prove", async () => {
     const [msg] = await messagesFor(
-      `let w = SalesApi.createWidget(code: "c", price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
+      `let w = SalesApi.createWidget(code: "c", price: money("1.00"), status: Draft, cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z")`,
     );
     expect(msg).toContain("leaves out 'qty'");
     expect(msg).toContain("422");
@@ -265,18 +265,30 @@ describe("e2e payload — a literal of the wrong scalar type", () => {
   });
 });
 
-describe("e2e payload — an enum crosses the wire as its member STRING", () => {
-  it("accepts the serialized member name", async () => {
+describe("e2e payload — an enum value is written by name", () => {
+  it("refuses the member as a string, and shows its name", async () => {
+    const [msg] = await messagesFor(
+      `let w = SalesApi.createWidget(${FULL.replace("status: Draft", 'status: "Placed"')})`,
+    );
+    expect(msg).toContain("Write the enum value by name: 'Placed'");
+  });
+
+  it("refuses the string in an assertion over a value typed as the enum", async () => {
+    const read = `let w = SalesApi.createWidget(${FULL})  let r = SalesApi.getWidgetById(id: w.id)`;
+    for (const bad of ['toBe("Draft")', 'not.toBe("Draft")'])
+      expect(await codesFor(`${read}  expect(r.status).${bad}`)).toEqual([
+        "loom.matcher-type-mismatch",
+      ]);
+    const [msg] = await messagesFor(`${read}  expect(r.status).toBe("Draft")`);
+    expect(msg).toContain("Write the enum value by name: 'toBe(Draft)'");
     expect(
-      await codesFor(
-        `let w = SalesApi.createWidget(${FULL.replace('status: "Draft"', 'status: "Placed"')})`,
-      ),
+      await codesFor(`${read}  expect(r.status).toBe(Draft)  expect(r.code).toBe("Draft")`),
     ).toEqual([]);
   });
 
   it("refuses a string that is not a member, and lists the members", async () => {
     const [msg] = await messagesFor(
-      `let w = SalesApi.createWidget(${FULL.replace('status: "Draft"', 'status: "Shipped"')})`,
+      `let w = SalesApi.createWidget(${FULL.replace("status: Draft", 'status: "Shipped"')})`,
     );
     expect(msg).toContain(`the string "Shipped"`);
     expect(msg).toContain("Values of 'Status': Draft, Placed");
@@ -284,12 +296,9 @@ describe("e2e payload — an enum crosses the wire as its member STRING", () => 
 
   it("accepts the bare enum value, and refuses one of another enum", async () => {
     const withStatus = (v: string) =>
-      codesFor(
-        `let w = SalesApi.createWidget(${FULL.replace('status: "Draft"', `status: ${v}`)})`,
-        {
-          ctx: "enum Mood { Glad }",
-        },
-      );
+      codesFor(`let w = SalesApi.createWidget(${FULL.replace("status: Draft", `status: ${v}`)})`, {
+        ctx: "enum Mood { Glad }",
+      });
     expect(await withStatus("Placed")).toEqual([]);
     expect(await withStatus("Glad")).toEqual(["loom.e2e-body-type-mismatch"]);
   });

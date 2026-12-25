@@ -74,7 +74,7 @@ system CreateBodyStamps {
     let walk = ClubApi.createProposal(title: "Walk")
     let p = ClubApi.getProposalById(id: walk.id)
     expect(p.slug).toBe("s-Walk")
-    expect(p.decision.code).toBe("Pending")
+    expect(p.decision.code).toBe(Pending)
     expect(p.labels.length).toBe(1)
 
     expect(ClubApi.createProposal(title: "")).toThrow(422)

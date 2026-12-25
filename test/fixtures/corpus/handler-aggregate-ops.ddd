@@ -98,13 +98,13 @@ system HandlerAggregateOps {
     // Value-object body param beside a path id.  Read back through the
     // DERIVED getById, so a handler that dropped the body, mis-bound the VO or
     // forgot to save answers the old values.
-    let d1 = SalesApi.discount(orderId: o.id, amount: { amount: money("15"), currency: "EUR" }, reason: "loyalty")
+    let d1 = SalesApi.discount(orderId: o.id, amount: { amount: money("15"), currency: EUR }, reason: "loyalty")
     expect(SalesApi.getOrderById(id: d1.id).id).toBe(o.id)
     let afterDiscount = SalesApi.getOrderById(id: o.id)
     expect(afterDiscount.discount).toBe("15.0000")
     expect(afterDiscount.discountReason).toBe("loyalty")
     // A second call accumulates — the load reads what the first SAVE wrote.
-    SalesApi.discount(orderId: o.id, amount: { amount: money("5"), currency: "EUR" }, reason: "again")
+    SalesApi.discount(orderId: o.id, amount: { amount: money("5"), currency: EUR }, reason: "again")
     expect(SalesApi.getOrderById(id: o.id).discount).toBe("20.0000")
 
     // load → mutate → save → return id, observed through the other handler.
@@ -133,7 +133,7 @@ system HandlerAggregateOps {
   // routed handler must agree on what `cancel` / `applyDiscount` do.
   test e2e "the derived routes beside the routed handlers" against d {
     let o = SalesApi.createOrder(code: "B-1", status: "open", discount: money("0"), discountReason: "none")
-    SalesApi.applyDiscountOrder(id: o.id, amount: { amount: money("3"), currency: "EUR" }, reason: "derived")
+    SalesApi.applyDiscountOrder(id: o.id, amount: { amount: money("3"), currency: EUR }, reason: "derived")
     let discounted = SalesApi.getOrderById(id: o.id)
     expect(discounted.discount).toBe("3.0000")
     expect(discounted.discountReason).toBe("derived")

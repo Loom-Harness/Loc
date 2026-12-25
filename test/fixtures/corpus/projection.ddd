@@ -76,10 +76,10 @@ system ProjectionSys {
     let ord = OrdersApi.createOrder(customerId: "c-1", status: "Draft")
     OrdersApi.placeOrder(id: ord.id)
     let placed = OrdersApi.getOrderBoard(key: ord.id)
-    expect(placed.status).toBe("Placed")
+    expect(placed.status).toBe(Placed)
     OrdersApi.shipOrder(id: ord.id)
     let shipped = OrdersApi.getOrderBoard(key: ord.id)
-    expect(shipped.status).toBe("Shipped")
+    expect(shipped.status).toBe(Shipped)
 
     // The canonical `update` writes the AGGREGATE's own `status` column and
     // emits NOTHING — so the read model must NOT move.  That is the fold's
@@ -92,13 +92,13 @@ system ProjectionSys {
     expect(updated.customerId).toBe("c-2")
     expect(updated.status).toBe("Draft")
     let board = OrdersApi.getOrderBoard(key: ord.id)
-    expect(board.status).toBe("Shipped")
+    expect(board.status).toBe(Shipped)
     // The LIST read beside the by-key one (PROMOTED from the per-backend
     // `*-projection.test.ts` string copies, M-T9.42, which pinned both routes
     // under /api/projections as emitted text): one folded row, the same state.
     let boards = OrdersApi.listOrderBoard()
     expect(boards.count()).toBe(1)
-    expect(boards.first().status).toBe("Shipped")
+    expect(boards.first().status).toBe(Shipped)
 
     // The aggregate's own LIST route, beside the projection read.  Two
     // collections over the same lifecycle — one derived, one folded — and the
@@ -117,7 +117,7 @@ system ProjectionSys {
     let empty = OrdersApi.listOrders()
     expect(empty.items.length).toBe(0)
     let boardAfter = OrdersApi.getOrderBoard(key: ord.id)
-    expect(boardAfter.status).toBe("Shipped")
+    expect(boardAfter.status).toBe(Shipped)
   }
 }
 

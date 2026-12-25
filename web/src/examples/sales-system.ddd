@@ -181,13 +181,13 @@ system SalesSystem {
   // in the playground's Tests tab — the API suite against the booted PGlite
   // runtime, the UI suite by driving the preview iframe.
   test e2e "create a product and read it back" against api {
-    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: "USD" })
+    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD })
     let read = SalesApi.getProductById(id: p.id)
     expect(read.sku).toBe("WIDGET-1")
     // The canonical `update` (`POST /api/products/{id}/update` → 204, empty
     // body) carries the `Money` value object inbound and must land it: the
     // crud write path of this example had no caller at all.
-    SalesApi.updateProduct(id: p.id, sku: "WIDGET-1B", price: { amount: money("12.50"), currency: "EUR" })
+    SalesApi.updateProduct(id: p.id, sku: "WIDGET-1B", price: { amount: money("12.50"), currency: EUR })
     let updated = SalesApi.getProductById(id: p.id)
     expect(updated.sku).toBe("WIDGET-1B")
     expect(updated.price.amount).toBe("12.5000")
@@ -220,10 +220,10 @@ system SalesSystem {
     expect(readCust.name).toBe("Updated")
     expect(readCust.email).toBe("up2@acme.test")
 
-    let ord = SalesApi.createOrder(customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z")
-    SalesApi.updateOrder(id: ord.id, customerId: cust.id, status: "Cancelled", placedAt: "2024-02-02T12:30:00Z")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.updateOrder(id: ord.id, customerId: cust.id, status: Cancelled, placedAt: "2024-02-02T12:30:00Z")
     let readOrd = SalesApi.getOrderById(id: ord.id)
-    expect(readOrd.status).toBe("Cancelled")
+    expect(readOrd.status).toBe(Cancelled)
     expect(readOrd.customerId).toBe(cust.id)
 
     // The list and delete paths of the two remaining aggregates, in the order
@@ -251,13 +251,13 @@ system SalesSystem {
   }
 
   test e2e "create, add a line to, and confirm an order" against api {
-    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: "USD" })
+    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
     let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
-    let ord = SalesApi.createOrder(customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z")
+    let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
     SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
     SalesApi.confirmOrder(id: ord.id)
     let read = SalesApi.getOrderById(id: ord.id)
-    expect(read.status).toBe("Confirmed")
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
   }
 

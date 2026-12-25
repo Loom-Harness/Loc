@@ -92,10 +92,10 @@ system WireContract {
   // (2) RS-8 — `tags` was never appended to, so the read must carry an EMPTY
   // list; `note` was never supplied, so its key must be present and null.
   test e2e "money scale, empty collection and unset optional on one read" against api {
-    let l = CatalogApi.createListing(sku: "SKU-1", price: "19.5", availability: "InStock")
+    let l = CatalogApi.createListing(sku: "SKU-1", price: "19.5", availability: InStock)
     let read = CatalogApi.getListingById(id: l.id)
     expect(read.sku).toBe("SKU-1")
-    expect(read.availability).toBe("InStock")
+    expect(read.availability).toBe(InStock)
     expect(read.tags.length).toBe(0)
 
     // The same three axes INBOUND on the canonical `update` (204, empty body):
@@ -104,10 +104,10 @@ system WireContract {
     // `null`-vs-absent axis this fixture exists for — is populated by an update
     // rather than by a create.  `tags` is a containment and not an update
     // param, so the empty collection must still read back `[]`, not null.
-    CatalogApi.updateListing(id: l.id, sku: "SKU-1B", price: "24.75", availability: "BackOrdered", note: "clearance")
+    CatalogApi.updateListing(id: l.id, sku: "SKU-1B", price: "24.75", availability: BackOrdered, note: "clearance")
     let updated = CatalogApi.getListingById(id: l.id)
     expect(updated.sku).toBe("SKU-1B")
-    expect(updated.availability).toBe("BackOrdered")
+    expect(updated.availability).toBe(BackOrdered)
     expect(updated.note).toBe("clearance")
     expect(updated.tags.length).toBe(0)
     // The declared find over the column the update moved — the one query on
@@ -120,7 +120,7 @@ system WireContract {
   // golden pins both ends of the `[]`-vs-`null` axis rather than only the
   // empty one.
   test e2e "a containment collection round-trips once appended" against api {
-    let l = CatalogApi.createListing(sku: "SKU-2", price: "5", availability: "BackOrdered")
+    let l = CatalogApi.createListing(sku: "SKU-2", price: "5", availability: BackOrdered)
     CatalogApi.addTagListing(id: l.id, label: "clearance")
     let read = CatalogApi.getListingById(id: l.id)
     expect(read.tags.length).toBe(1)
@@ -143,7 +143,7 @@ system WireContract {
   // is why this test could not exist before: elixir's typed denial carried no
   // message.
   test e2e "a tripped precondition is a 422 problem+json on every backend" against api {
-    let l = CatalogApi.createListing(sku: "SKU-3", price: "1", availability: "InStock")
+    let l = CatalogApi.createListing(sku: "SKU-3", price: "1", availability: InStock)
     CatalogApi.discontinueListing(id: l.id)
     expect(CatalogApi.discontinueListing(id: l.id)).toThrow(422)
 

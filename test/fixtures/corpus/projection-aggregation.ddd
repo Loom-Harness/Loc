@@ -124,9 +124,9 @@ system ProjectionAggregationSys {
     // aggregate query, so the Draft row moves `OrderVolume` (unfiltered) but
     // not `SalesTotals` (filtered).  A backend that filtered after aggregating
     // — or not at all — reads 3 orders here instead of 2.
-    let a = OrdersApi.createOrder(code: "O-1", total: money("10.00"), lineCount: 2, status: "Confirmed")
-    let b = OrdersApi.createOrder(code: "O-2", total: money("30.00"), lineCount: 4, status: "Confirmed")
-    let draft = OrdersApi.createOrder(code: "O-3", total: money("5.00"), lineCount: 1, status: "Draft")
+    let a = OrdersApi.createOrder(code: "O-1", total: money("10.00"), lineCount: 2, status: Confirmed)
+    let b = OrdersApi.createOrder(code: "O-2", total: money("30.00"), lineCount: 4, status: Confirmed)
+    let draft = OrdersApi.createOrder(code: "O-3", total: money("5.00"), lineCount: 1, status: Draft)
 
     let totals = OrdersApi.getSalesTotals()
     expect(totals.orders).toBe(2)
@@ -150,7 +150,7 @@ system ProjectionAggregationSys {
     // MOVE the aggregation, which is the part a cached/stale read model fails.
     let readBack = OrdersApi.getOrderById(id: a.id)
     expect(readBack.code).toBe("O-1")
-    OrdersApi.updateOrder(id: a.id, code: "O-1b", total: money("20.00"), lineCount: 2, status: "Confirmed")
+    OrdersApi.updateOrder(id: a.id, code: "O-1b", total: money("20.00"), lineCount: 2, status: Confirmed)
     let afterUpdate = OrdersApi.getSalesTotals()
     expect(decimal(afterUpdate.revenue)).toBe(50)
     expect(afterUpdate.orders).toBe(2)

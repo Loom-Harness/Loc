@@ -160,7 +160,7 @@ system IfBranches {
   }
 
   test e2e "every if-branch shape behaves the same on each backend" against d {
-    let o = ShopApi.createOrder(code: "O1", status: "Open", stock: 2)
+    let o = ShopApi.createOrder(code: "O1", status: Open, stock: 2)
 
     // `ship`: the first call takes the else branch — guard, writes, emit,
     // `return this`; the second returns early with the error arm.
@@ -210,7 +210,7 @@ system IfBranches {
     // The remaining generated routes.
     let accounts = ShopApi.listAccounts()
     expect(accounts.length).toBe(1)
-    ShopApi.updateOrder(id: o.id, code: "O2", status: "Shipped", stock: 206)
+    ShopApi.updateOrder(id: o.id, code: "O2", status: Shipped, stock: 206)
     expect(ShopApi.getOrderById(id: o.id).code).toBe("O2")
     let orders = ShopApi.listOrders()
     expect(orders.items.length).toBe(1)

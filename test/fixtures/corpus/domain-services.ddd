@@ -151,7 +151,7 @@ system DomainSvc {
   // both `transactional` workflows: the READING tier gates a registration, and
   // MoveMoney moves money between two loaded accounts and persists both.
   test e2e "byHolder returns the account the reading service would find" against d {
-    let a = AccountsApi.createAccount(holder: "alice", balance: { amount: money("100"), currency: "USD" })
+    let a = AccountsApi.createAccount(holder: "alice", balance: { amount: money("100"), currency: USD })
     let found = AccountsApi.getAccountByHolder(holder: "alice")
     expect(found.holder).toBe("alice")
 
@@ -160,7 +160,7 @@ system DomainSvc {
     // (`isHolderFree`) sees the moved name: the old holder stops resolving and
     // the new one starts.  The by-id read in between is the account route the
     // workflows load through, and had no caller either.
-    AccountsApi.updateAccount(id: a.id, holder: "alice2", balance: { amount: money("100"), currency: "USD" })
+    AccountsApi.updateAccount(id: a.id, holder: "alice2", balance: { amount: money("100"), currency: USD })
     let read = AccountsApi.getAccountById(id: a.id)
     expect(read.holder).toBe("alice2")
     let moved = AccountsApi.getAccountByHolder(holder: "alice2")
@@ -172,10 +172,10 @@ system DomainSvc {
     // JSON object on the way in and a decimal on the way back.  Deposit then
     // withdraw so the balance returns to its starting value — a coercion that
     // rounds or string-widens on one leg shows as an inequality here.
-    AccountsApi.depositAccount(id: a.id, amount: { amount: money("25"), currency: "USD" })
+    AccountsApi.depositAccount(id: a.id, amount: { amount: money("25"), currency: USD })
     let deposited = AccountsApi.getAccountById(id: a.id)
     expect(deposited.balance.amount).toBe("125.0000")
-    AccountsApi.withdrawAccount(id: a.id, amount: { amount: money("25"), currency: "USD" })
+    AccountsApi.withdrawAccount(id: a.id, amount: { amount: money("25"), currency: USD })
     let withdrawn = AccountsApi.getAccountById(id: a.id)
     expect(withdrawn.balance.amount).toBe("100.0000")
 
@@ -183,10 +183,10 @@ system DomainSvc {
     // the READING service whether the holder is free, then creates the
     // account; MoveMoney loads both accounts, changes them, and persists both
     // — a transfer is only right if BOTH balances moved.
-    AccountsApi.startRegisterAccount(holder: "bob", balance: { amount: money("40"), currency: "USD" })
+    AccountsApi.startRegisterAccount(holder: "bob", balance: { amount: money("40"), currency: USD })
     let bob = AccountsApi.getAccountByHolder(holder: "bob")
     expect(bob.balance.amount).toBe("40.0000")
-    AccountsApi.startMoveMoney(source: a.id, dest: bob.id, amount: { amount: money("15"), currency: "USD" })
+    AccountsApi.startMoveMoney(source: a.id, dest: bob.id, amount: { amount: money("15"), currency: USD })
     expect(AccountsApi.getAccountById(id: a.id).balance.amount).toBe("85.0000")
     expect(AccountsApi.getAccountById(id: bob.id).balance.amount).toBe("55.0000")
 
