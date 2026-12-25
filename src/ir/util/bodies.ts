@@ -192,6 +192,13 @@ export interface BodyOwner {
   /** Set inside an aggregate and its entity parts. */
   readonly aggregate?: AggregateIR;
   readonly workflow?: WorkflowIR;
+  /** The name of the innermost named declaration around the body (operation,
+   *  handler, derived field, …); unset where nothing below the context or
+   *  aggregate is named. */
+  readonly member?: string;
+  /** Set on an answer: the kind of the statement body it follows, both
+   *  declared by the same `decl`. */
+  readonly entry?: "command-handler" | "query-handler" | "workflow-create";
   /** The same nodes are listed again under another kind or site. */
   readonly alias: boolean;
 }
@@ -251,7 +258,8 @@ function each<T>(
 ): void {
   for (const node of nodes ?? []) {
     const n = name(node);
-    visit(slots, node, n === undefined ? at : { ...at, source: `${at.source}/${n}` }, emit);
+    const inner = n === undefined ? at : { ...at, source: `${at.source}/${n}`, member: n };
+    visit(slots, node, inner, emit);
   }
 }
 
@@ -398,7 +406,7 @@ const PART: Slots<EntityPartIR> = {
 /** `displayDerived` / `inspectDerived` may point into `derived`. */
 const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Emit): void => {
   if (!d) return;
-  const where = { ...at, source: `${at.source}/${d.name}` };
+  const where = { ...at, source: `${at.source}/${d.name}`, member: d.name };
   exprBody(e, where, "derived", d, "DerivedIR.expr", d.expr, a.derived.includes(d));
 };
 
@@ -484,7 +492,14 @@ const CREATE: Slots<CreateIR> = {
       stmts: c.statements,
     }),
   returnValue: (c, at, e) =>
-    exprBody(e, at, "create-answer", c, "CreateIR.returnValue", c.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "workflow-create" },
+      "create-answer",
+      c,
+      "CreateIR.returnValue",
+      c.returnValue,
+    ),
   rateLimit: (c, at, e) =>
     exprBody(e, at, "rate-limit-key", c, "CreateIR.rateLimit", c.rateLimit?.key),
 };
@@ -684,7 +699,14 @@ const COMMAND_HANDLER: Slots<CommandHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "CommandHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "command-handler" },
+      "handler-answer",
+      h,
+      "CommandHandlerIR.returnValue",
+      h.returnValue,
+    ),
   rateLimit: (h, at, e) =>
     exprBody(e, at, "rate-limit-key", h, "CommandHandlerIR.rateLimit", h.rateLimit?.key),
 };
@@ -697,7 +719,14 @@ const QUERY_HANDLER: Slots<QueryHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "QueryHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "query-handler" },
+      "handler-answer",
+      h,
+      "QueryHandlerIR.returnValue",
+      h.returnValue,
+    ),
   rateLimit: (h, at, e) =>
     exprBody(e, at, "rate-limit-key", h, "QueryHandlerIR.rateLimit", h.rateLimit?.key),
 };
@@ -868,6 +897,14 @@ export function allContextBodies(ctx: BoundedContextIR, emit: Emit): void {
 /** Every body of one ui, aliases included. */
 export function allUiBodies(ui: UiIR, emit: Emit): void {
   visit(UI, ui, { source: ui.name, ui: true }, emit);
+}
+
+/** Every body of one page, component or store. */
+export function allHostBodies(host: PageIR | ComponentIR | StoreIR, emit: Emit): void {
+  const at: Ctx = { source: host.name, ui: true };
+  if ("lifetime" in host) visit(STORE, host, at, emit);
+  else if ("area" in host) visit(PAGE, host, at, emit);
+  else visit(COMPONENT, host, at, emit);
 }
 
 /** What a rule does not apply to: a body kind or a whole form, each with the

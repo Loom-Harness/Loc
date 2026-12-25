@@ -138,6 +138,9 @@ const FLUTTER_COMMENT_ORIGIN = {
 interface Frontend {
   /** Matrix key. */
   readonly name: string;
+  /** What the cell's copy of the ui renders in; omitted = the cell mounts the
+   *  showcase's own ui, which renders React. */
+  readonly framework?: string;
   /** The injected cell deployable for one ui — or, for a self-hosting
    *  frontend, the ui binding added to the showcase's backend `api`. */
   readonly deployable: (ui: string) => string;
@@ -160,21 +163,23 @@ interface Frontend {
 const spa =
   (platform: string) =>
   (ui: string): string =>
-    `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ${UIS[ui]!.bind} port: 3900 auth: ui }`;
+    `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ${cellBind(UIS[ui]!.bind, ui)} port: 3900 auth: ui }`;
 
-/** A `web` cell rendering `framework`.  A ui renders in exactly one framework
- *  and the showcase's own uis render React, so a non-React cell binds a copy
- *  of the ui (`<Ui>Cell`) that names the framework. */
+/** The binding of the cell's own copy of `ui`.  A ui renders in exactly one
+ *  framework and the showcase's own uis render React, so a non-React cell binds
+ *  a copy (`<Ui>Cell`) that names the framework. */
+const cellBind = (bind: string, ui: string): string => bind.replace(`ui: ${ui}`, `ui: ${ui}Cell`);
+
+/** A `web` cell rendering `framework`. */
 const web =
   (framework: string) =>
   (ui: string): string => {
-    const bind =
-      framework === "react" ? UIS[ui]!.bind : UIS[ui]!.bind.replace(`ui: ${ui}`, `ui: ${ui}Cell`);
+    const bind = framework === "react" ? UIS[ui]!.bind : cellBind(UIS[ui]!.bind, ui);
     return `    deployable feCell { platform: web${designClauseFor(framework)} targets: ${UIS[ui]!.api} ${bind} port: 3900 auth: ui }`;
   };
 
 /** The showcase's `ui <name>` declaration, copied as `<name>Cell` rendering
- *  `framework` — the ui a non-React `web` cell binds. */
+ *  `framework` — the ui a non-React cell binds. */
 function uiCopy(source: string, ui: string, framework: string): string {
   const start = source.search(new RegExp(`\\n {4}ui ${ui}\\b`)) + 1;
   const open = source.indexOf("{", start);
@@ -200,14 +205,15 @@ const FRAMEWORK_FILE: Readonly<Record<string, RegExp>> = {
 
 const FRONTENDS: ReadonlyArray<Frontend> = [
   { name: "react", deployable: web("react") },
-  { name: "vue", deployable: web("vue") },
-  { name: "svelte", deployable: web("svelte") },
-  { name: "angular", deployable: web("angular") },
-  { name: "feliz", deployable: spa("feliz") },
+  { name: "vue", framework: "vue", deployable: web("vue") },
+  { name: "svelte", framework: "svelte", deployable: web("svelte") },
+  { name: "angular", framework: "angular", deployable: web("angular") },
+  { name: "feliz", framework: "feliz", deployable: spa("feliz") },
   {
     // Flutter is self-building (the Flutter SDK, not the vite static pipeline)
     // but still a CLIENT frontend: `targets:` a backend, no db of its own.
     name: "flutter",
+    framework: "flutter",
     deployable: spa("flutter"),
     // On top of the shared markers, run the emitter's OWN fallback scanner
     // rather than re-deriving its wording here.  `analyzeFlutterParity` is what
@@ -228,8 +234,9 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
     // `api` owns the contexts; on Phoenix it renders the ui too, and
     // `serves:` is what lets `Console`'s api params bind back to it.
     name: "heex",
+    framework: "phoenixLiveView",
     selfHosted: "elixir",
-    deployable: (ui) => `        ${UIS[ui]!.selfBind}`,
+    deployable: (ui) => `        ${cellBind(UIS[ui]!.selfBind, ui)}`,
     // A Phoenix deployable emits the WHOLE backend under `fe_cell/`, not just
     // rendered markup — and one of those backend files legitimately contains a
     // `FALLBACK_MARKERS` substring: `not_found_controller.ex` answers a 404 with
@@ -266,22 +273,18 @@ const API_ANCHOR = `        serves: [ProjectsApi, DeliveryApi, AccountsApi]
 `;
 
 function sourceFor(frontend: Frontend, ui: string): string {
-  if (frontend.selfHosted) {
-    const bound = base.replace(API_ANCHOR, `${API_ANCHOR}${frontend.deployable(ui)}\n`);
-    if (bound === base) throw new Error("backend `api` anchor no longer matches showcase.ddd");
-    return bound;
-  }
-  const copy = ["vue", "svelte", "angular"].includes(frontend.name)
-    ? `${uiCopy(base, ui, frontend.name)}\n\n`
-    : "";
+  const copy = frontend.framework ? `${uiCopy(base, ui, frontend.framework)}\n\n` : "";
   const injected = base.replace(
     ADMIN_WEB_ANCHOR,
-    `${ADMIN_WEB_ANCHOR}\n\n${copy}${frontend.deployable(ui)}\n`,
+    `${ADMIN_WEB_ANCHOR}\n\n${copy}${frontend.selfHosted ? "" : `${frontend.deployable(ui)}\n`}`,
   );
   // Guard the anchor still matches — a showcase edit that moves it must fail
   // loudly here, not silently drop the whole matrix's coverage.
   if (injected === base) throw new Error("adminWeb anchor no longer matches showcase.ddd");
-  return injected;
+  if (!frontend.selfHosted) return injected;
+  const bound = injected.replace(API_ANCHOR, `${API_ANCHOR}${frontend.deployable(ui)}\n`);
+  if (bound === injected) throw new Error("backend `api` anchor no longer matches showcase.ddd");
+  return bound;
 }
 
 /** Render one cell; return the failure reason, or null when it renders clean. */
