@@ -215,7 +215,7 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `          flush = async () => {};`,
     `        }`,
     `        const res = c.res;`,
-    `        if (res.status >= 500) throw undo;`,
+    `        if (res.status >= 500 || ${T.wasRefused}(c)) throw undo;`,
     `        const body = res.body === null ? null : await res.clone().text();`,
     `        const contentType = res.headers.get("content-type");`,
     `        const own = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(tx, ${store("systemScope")}("request keys"));`,

@@ -32,6 +32,7 @@ import {
 import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { firstStores } from "../../../ir/plan/save-order.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
@@ -92,6 +93,13 @@ export interface BodyActs {
   remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
   save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
+  /** Whether that save is the one that first stores the row. */
+  inserts(entry: SaveEntry, at: AnnouncingSave | undefined): boolean;
+  /** The saves of several loaded rows of one type, written together. */
+  saveAll(
+    saves: readonly { entry: SaveEntry; at: AnnouncingSave | undefined }[],
+    indent: string,
+  ): string[];
 }
 
 export function bodyActs(env: ActEnv): BodyActs {
@@ -138,10 +146,8 @@ export function bodyActs(env: ActEnv): BodyActs {
       if (s.kind === "op-call") calls.push(s);
     });
   /** Whether the save `at` is the one that first stores the created row `name`. */
-  const inserts = (at: AnnouncingSave | undefined, name: string): boolean => {
-    const create = creates.get(name);
-    return create !== undefined && (at === undefined || at.writes.includes(create));
-  };
+  const inserts = (at: AnnouncingSave | undefined, name: string): boolean =>
+    firstStores(at, name, creates);
 
   /** The variable that holds the row an act returned, for the acts a save names: the
    *  last one it persists.  When that one stands in a block the save is outside of, it
@@ -309,22 +315,41 @@ export function bodyActs(env: ActEnv): BodyActs {
         indent,
       ),
 
+    inserts: (entry, at) => inserts(at, entry.name),
+
+    // A row whose operation may not have run is `undefined`, and `saveAll` skips it.
+    saveAll: (saves, indent) => [
+      `${indent}await ${env.handleOf(saves[0]!.entry.repoName)}.saveAll([${saves
+        .map(({ entry, at }) => changedRow(entry, heldFor(at)))
+        .join(", ")}]);`,
+    ],
+
     save: (entry, at, indent) => {
       const repo = env.handleOf(entry.repoName);
       const own = N.binding(entry.name);
-      const last = [...(at?.writes ?? [])].reverse().find((w) => w.kind === "op-call");
-      const held = last ? results.get(last as Call) : undefined;
+      const held = heldFor(at);
       const maybe = at !== undefined && shared.has(at);
       if (inserts(at, entry.name)) {
         const row = held === undefined ? own : maybe ? `${held} ?? ${own}` : held;
         const keep = stored.get(entry.name);
         return [`${indent}${keep ? `const ${keep} = ` : ""}await ${repo}.insert(${row});`];
       }
-      if (held === undefined)
-        throw new Error(`internal: a body saves '${entry.name}', which no operation changed`);
-      return [`${indent}${maybe ? `if (${held}) ` : ""}await ${repo}.save(${held});`];
+      const row = changedRow(entry, held);
+      return [`${indent}${maybe ? `if (${row}) ` : ""}await ${repo}.save(${row});`];
     },
   };
+
+  /** The variable that holds the row the last operation `at` persists returned. */
+  function heldFor(at: AnnouncingSave | undefined): string | undefined {
+    const last = [...(at?.writes ?? [])].reverse().find((w): w is Call => w.kind === "op-call");
+    return last && results.get(last);
+  }
+
+  function changedRow(entry: SaveEntry, held: string | undefined): string {
+    if (held === undefined)
+      throw new Error(`internal: a body saves '${entry.name}', which no operation changed`);
+    return held;
+  }
 
   /** The function that holds the row-independent gates of `call`, and which. */
   function callEntryGates(call: HoistedGate["call"]): {

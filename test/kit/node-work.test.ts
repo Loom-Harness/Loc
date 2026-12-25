@@ -461,6 +461,9 @@ describe("the work of code without an entry", () => {
     await work.transaction((work) => sql(work, "order"));
     expect(log).toEqual(["shop 1:begin", "shop 1:order", "shop 1:commit"]);
     expect(() => open([]).on("shop")).toThrow("no database 'shop'");
+    // A store opened in the transaction asks for its database by name again.
+    await work.transaction((work) => sql(work.on("shop"), "line"));
+    expect(log.slice(3)).toEqual(["shop 1:begin", "shop 1:line", "shop 1:commit"]);
   });
 
   it("runs two transactions side by side, each delivering its own events", async () => {
@@ -508,5 +511,63 @@ describe("the work of code without an entry", () => {
     await expect(open([]).apart(systemScope("access record"), async () => {})).rejects.toThrow(
       /before the entry opens its `work`/,
     );
+  });
+});
+
+describe("rows written in id order", () => {
+  const row = (id: string) => ({ id });
+  const save = async (work: Work<unknown>, { id }: { id: string }) => {
+    await sql(work, id);
+    await work.raise([event(`saved ${id}`)]);
+  };
+
+  it("writes them by id and raises what they raised in the order given, after the commit", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, delivery(log), (work) =>
+      work.inIdOrder([row("c"), undefined, row("a"), row("b")], save),
+    );
+    expect(log).toEqual([
+      "1:begin",
+      "1:a",
+      "1:b",
+      "1:c",
+      "1:commit",
+      "deliver saved c",
+      "deliver saved a",
+      "deliver saved b",
+    ]);
+  });
+
+  it("records the durable ones in the transaction, in the order given", async () => {
+    const log: string[] = [];
+    const durable = delivery(log, {
+      record: async (raised, db) => {
+        for (const r of raised) await (db as Fake).sql(`record ${r.event.type}`);
+        return [];
+      },
+    });
+    await withWork(fake(log), ann, durable, (work) => work.inIdOrder([row("b"), row("a")], save));
+    expect(log).toEqual([
+      "1:begin",
+      "1:a",
+      "1:b",
+      "1:record saved b",
+      "1:record saved a",
+      "1:commit",
+    ]);
+  });
+
+  it("raises nothing when one of them fails", async () => {
+    const log: string[] = [];
+    const failing = async (work: Work<unknown>, r: { id: string }) => {
+      await save(work, r);
+      if (r.id === "b") throw new Error("stale");
+    };
+    await expect(
+      withWork(fake(log), ann, delivery(log), (work) =>
+        work.inIdOrder([row("b"), row("a")], failing),
+      ),
+    ).rejects.toThrow("stale");
+    expect(log).toEqual(["1:begin", "1:a", "1:b", "1:rollback"]);
   });
 });

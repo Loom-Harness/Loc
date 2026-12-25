@@ -30,8 +30,10 @@ import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
+import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
+import { sendDelivery } from "../../../../ir/plan/workflow-sends.js";
 import {
   PAGED_DEFAULT_PAGE,
   PAGED_DEFAULT_PAGE_SIZE,
@@ -324,6 +326,8 @@ export function emitRouteHandler(
   /** The records a handler's `send` of a query dispatches.  A query commits
    *  nothing, so it needs no database here: its dispatch takes its own. */
   records: ReadonlyMap<string, SentRecord> = NO_RECORDS,
+  /** The deployable's contexts, which a started workflow may send to. */
+  contexts: readonly EnrichedBoundedContextIR[] = [ctx],
 ): string[] {
   // Whether the route's caller is resolved: a deployable with no sign-in emits
   // no principal module, so a body there is handed no principal.
@@ -373,8 +377,14 @@ export function emitRouteHandler(
           answers,
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
+  const effects = outsideEffects(h, {
+    contexts,
+    commitsApart: (send) =>
+      cacheHost !== undefined &&
+      sendDelivery(send, ctx, cacheHost.deployable, cacheHost.sys).kind === "own-database",
+  });
   return [
-    ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers }),
+    ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers, effects }),
     ...locals.lines,
     ...body.lines,
     `  },`,

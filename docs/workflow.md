@@ -780,6 +780,10 @@ commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 const result = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
 ```
 
+A transaction Postgres refuses, because it could not be serialized or because of a
+deadlock, answers 409 `problem.concurrent-write` on node, and is not repeated
+([Two requests that change the same rows](language-reference/13-workflows.md#two-requests-that-change-the-same-rows)).
+
 A sent handler runs in the block's open transaction, whose level is already
 fixed.  A handler that names another one is refused there
 (`loom.workflow-send-isolation`): declare the workflow

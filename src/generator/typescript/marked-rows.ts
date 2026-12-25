@@ -5,11 +5,14 @@
 //   async save(row: ChangedOrder)                 what an act returned: updates only
 //   async insert(row: NewOrder)                   what the create returned: inserts
 //                                                 only, and answers the stored row
+//   async saveAll(rows: ChangedOrder[])           several, written in id order; where a
+//                                                 handler does (`save-order.ts`)
 //   async remove(row: RemovedOrder)               what the destroy returned
 //
 // A store holds the class instance behind each of them, and is the one place that
 // writes it.
 
+import { writesTogether } from "../../ir/plan/save-order.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import {
@@ -23,6 +26,7 @@ import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { gateNames } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
+import { openOnWork } from "./open-repository.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
 import { T } from "./ts-symbols.js";
@@ -50,10 +54,11 @@ export const portRowTypes = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): P
 export const markLoaded = (agg: EnrichedAggregateIR, ctx: BoundedContextIR, expr: string): string =>
   `${expr} as unknown as ${storedRowType(agg, ctx)}`;
 
-/** `save`, and the head of the private write it shares with `insert`: `aggregate` is
- *  the instance the body writes, and `isNew` whether the row is not stored yet.  A row
- *  no gated function made what the method takes is refused before anything is read;
- *  where every update is refused, the write itself refuses it by its declared error. */
+/** `save`, `insert`, `saveAll` where a handler writes several rows together, and the
+ *  head of the private write they share: `aggregate` is the instance the body writes, and
+ *  `isNew` whether the row is not stored yet.  A row no gated function made what the
+ *  method takes is refused before anything is read; where every update is refused, the
+ *  write itself refuses it by its declared error. */
 export function saveOpening(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
@@ -78,6 +83,17 @@ export function saveOpening(
     `    return ${markLoaded(agg, ctx, "row")};`,
     `  }`,
     "",
+    ...(writesTogether(ctx, agg.name)
+      ? [
+          `  /** Store changed rows in the order of their ids, so that two requests changing the`,
+          `   *  same rows wait for each other instead of deadlocking.  Their events go out in the`,
+          `   *  order given.  An \`undefined\` is skipped. */`,
+          `  async saveAll(rows: readonly (${rowType(agg, ctx, "changed")} | undefined)[]): Promise<void> {`,
+          `    await this.work.inIdOrder(rows, (work, row) => ${openOnWork(`${agg.name}Repository`)}.save(row));`,
+          `  }`,
+          "",
+        ]
+      : []),
     asksNew
       ? "  /** Inserts a new row, updates a stored one. */"
       : "  /** Writes the row, new or stored. */",

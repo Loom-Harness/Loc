@@ -198,6 +198,38 @@ class Work<out Caller> extends Handed<Caller> {
     return value;
   }
 
+  /** Store `rows` with `save`, one at a time in the order of their ids, in one
+   *  transaction.  What each raises goes out in the order the rows are given: ids are
+   *  random, so events sent in id order would leave in a different order each time.  An
+   *  `undefined` is skipped. */
+  async inIdOrder<Row extends { readonly id: unknown }>(
+    rows: readonly (Row | undefined)[],
+    save: (work: Work<Caller>, row: Row) => Promise<void>,
+  ): Promise<void> {
+    const given = rows.filter((row) => row !== undefined);
+    const byId = given
+      .map((row) => ({ row, id: String(row.id) }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    await this.transaction(async (work) => {
+      const raised = new Map<Row, readonly Raised[]>();
+      for (const { row } of byId) {
+        const held: Raised[] = [];
+        const holding: Delivery = {
+          record: async (some) => {
+            held.push(...some);
+            return [];
+          },
+          deliver: (one) => work.#delivery.deliver(one),
+          failed: (one, error) => work.#delivery.failed(one, error),
+          unwritten: (caller, error) => work.#delivery.unwritten(caller, error),
+        };
+        await save(new Work(work.#connections, work.caller, holding, work.#unit), row);
+        raised.set(row, held);
+      }
+      for (const row of given) await work.raise(raised.get(row)!);
+    });
+  }
+
   /** Raise events: the durable ones are written now, in the open transaction. */
   async raise(raised: readonly Raised[]): Promise<void> {
     if (raised.length === 0) return;
@@ -381,15 +413,18 @@ class Unbounded<out Caller> extends Work<Caller> {
     caller: () => Caller,
     delivery: Delivery,
     own?: (name: string) => Db,
+    /** The database `connections` is, in an app with several: a transaction opened here
+     *  hands on a `work` the stores ask for it by name. */
+    at?: string,
   ) {
     const db = connections instanceof Map ? undefined : (connections as Db);
-    super(connections, undefined as Caller, delivery, unit(undefined, db));
+    super(connections, undefined as Caller, delivery, unit(at, db));
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, caller, delivery, unit(undefined, db));
+    this.#open = (caller) => new Work(connections, caller, delivery, unit(at, db));
     this.#on = (name) =>
       own === undefined
         ? this.#open(caller()).on(name)
-        : new Unbounded(own(name), caller, delivery, own);
+        : new Unbounded(own(name), caller, delivery, own, name);
     Object.defineProperty(this, "caller", { get: caller });
   }
 
