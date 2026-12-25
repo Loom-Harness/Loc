@@ -1,0 +1,54 @@
+{
+  "title": "The `params` of a rule broken in a `with currentUser` or `with currentTenant` block leave out what the caller of the request may not see",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:DELETE /api/products/{id}": "destroy",
+      "route:GET /api/products": "autoFindAll",
+      "route:POST /api/products/{id}/update": "crudishUpdate",
+      "route:POST /api/products/{id}/reprice": "domainOp"
+    },
+    "//": "The fixture's subject is elsewhere; the registry's derived routes are unreachable for the harness principal, and incidental CRUD is left to the CRUD fixtures."
+  },
+  "authzGate": {
+    "//": "Tenant-floored surfaces; the two harness identities share the tenant, so neither is refused by the floor.  The refusals that matter here are the fixture's own `test e2e` arms.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/products": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/products/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/products/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/products": "sharedTenancyIdentity",
+    "explicitHandler GET /api/products/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/{id}/reprice": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/products": "maskIsNotAStatus",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/products/{id}": "maskIsNotAStatus",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/products/{id}/reprice": "sharedTenancyIdentity",
+    "operation POST /api/products/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/reprice-as-payroll": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/reprice-there": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/reprice-there-as-payroll": "sharedTenancyIdentity",
+    "explicitHandler POST /api/products/reprice-as-payroll-there": "sharedTenancyIdentity"
+  }
+}
