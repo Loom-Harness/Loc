@@ -57,7 +57,12 @@ import { messageKeyBase } from "../effect-key-builder.js";
 import { instanceInBody } from "../instance-answer.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "../projection-builder.js";
 import { queryProjectionReaderName } from "../projection-query-routes-builder.js";
-import { honoSendLeaf, type SendRendering, structuralResultTs } from "../workflow-send-builder.js";
+import {
+  answerRecords,
+  honoSendLeaf,
+  type SendRendering,
+  structuralResultTs,
+} from "../workflow-send-builder.js";
 import { taggedRecord } from "./exits.js";
 import { instanceReaderName, instancesReaderName } from "./instances.js";
 import {
@@ -100,11 +105,12 @@ const carriedVar = (name: string): string => `__from_${name}`;
  *  their bindings under their own names (`tail`, ahead of the answer). */
 export function carriedLetLines(
   answer: BranchAnswer,
-  records: readonly PayloadIR[],
+  ctx: BoundedContextIR,
   indent: string,
 ): { head: string[]; tail: string[] } {
   // A record has no declared TypeScript type, so it is spelled by its fields; one
   // name two branches type differently has no type in common.
+  const records = answerRecords(ctx);
   const tsType = (t: TypeIR | undefined): string => (t ? structuralResultTs(t, records) : "any");
   return {
     head: answer.carried.map(

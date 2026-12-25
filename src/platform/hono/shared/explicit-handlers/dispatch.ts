@@ -252,7 +252,7 @@ export function entryHandlerBody(
     handleOf,
   });
   const answer = branchAnswer(h.statements, h.returnValue);
-  const carried = carriedLetLines(answer, ctx.payloads, "      ");
+  const carried = carriedLetLines(answer, ctx, "      ");
   out.push(...carried.head);
   const { target } = rowReads(
     announcer.wrap(

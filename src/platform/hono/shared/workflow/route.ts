@@ -540,7 +540,7 @@ function routeWrites(r: RouteFacts): string[] {
     );
   }
   const answer = branchAnswer(wf.statements, r.result?.value);
-  const carried = carriedLetLines(answer, ctx.payloads, bodyInd);
+  const carried = carriedLetLines(answer, ctx, bodyInd);
   out.push(...carried.head);
   // The body's statements, those the counted entry already ran left empty.
   const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
