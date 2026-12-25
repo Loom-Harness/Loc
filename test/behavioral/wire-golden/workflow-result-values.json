@@ -73,6 +73,9 @@
       "body": {
         "amount": "2.5000",
         "holdOf": "<uuid>",
+        "involved": [
+          "<uuid>"
+        ],
         "rate": 0.5,
         "type": "Hold"
       }
@@ -155,6 +158,9 @@
       "body": {
         "amount": "2.5000",
         "holdOf": "<uuid>",
+        "involved": [
+          "<uuid>"
+        ],
         "rate": 0.5,
         "type": "Hold"
       }
@@ -167,6 +173,9 @@
       "body": {
         "amount": "2.5000",
         "holdOf": "<uuid>",
+        "involved": [
+          "<uuid>"
+        ],
         "rate": 0.5
       }
     },
@@ -179,11 +188,17 @@
         {
           "amount": "2.5000",
           "holdOf": "<uuid>",
+          "involved": [
+            "<uuid>"
+          ],
           "rate": 0.5
         },
         {
           "amount": "2.5000",
           "holdOf": "<uuid>",
+          "involved": [
+            "<uuid>"
+          ],
           "rate": 0.5
         }
       ]
