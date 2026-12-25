@@ -1,7 +1,5 @@
 {
-  "rules": [
-    "UseProp"
-  ],
+  "rules": [],
   "keywords": [],
   "stdlib": []
 }
