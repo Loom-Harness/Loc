@@ -961,8 +961,8 @@ The trigger stays disabled until the probe answers `allowed`.
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
 - `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
   missing.
-- `loom.api-call-unmatched`: an action calls a write and drops its result; a write is called as the
-  subject of `match await`.
+- `loom.api-call-unmatched`: a write is called anywhere but as the subject of `match await` — as a
+  statement, bound to a `let`, passed as an argument or read in the body.  Nothing would send it.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
 - `loom.ui-binding-source-not-serving` / `loom.ui-binding-source-not-target`: the api is not served by
   the backend the page's frontend is generated against, so the call has no route to reach.
