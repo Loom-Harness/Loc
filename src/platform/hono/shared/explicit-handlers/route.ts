@@ -17,11 +17,11 @@ import { openRepository } from "../../../../generator/typescript/open-repository
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
-import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
+import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import {
   pagedRunReadTakesCurrentUser,
   pagedRunUsesCurrentUser,
