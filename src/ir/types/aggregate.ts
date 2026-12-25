@@ -189,7 +189,7 @@ export interface AggregateIR extends Sourced {
    *  outside a deployable's view. */
   derivedSurface?:
     | "unmounted"
-    | { readonly api: string; readonly writtenStarts?: readonly string[] };
+    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
   /** Set on a built-in aggregate (`src/util/builtin-aggregates.ts`): the
    *  runtime's own rows, read through the ordinary aggregate surface.  It has
    *  no table of its own, no Loom source, and its operations' effects are the

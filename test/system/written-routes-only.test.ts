@@ -20,6 +20,22 @@ function served(platform: DeployableIR["platform"]): boolean {
   return servesDerivedRoute(ctx!, "get", "/api/projections/open_orders");
 }
 
+describe("an abstract base's read", () => {
+  const mounts = (baseReadSlots: string[]): boolean => {
+    const [ctx] = mountedSurfaceView(
+      { platform: "node", serves: ["SalesApi"] },
+      { ...sys, apis: [{ ...api, baseReadSlots }] },
+      [{ name: "Ordering", aggregates: [], explicitRouteSlots: [] as string[] }],
+    );
+    return servesDerivedRoute(ctx!, "get", "/api/party");
+  };
+
+  it("is served by the base reader where the api writes it, and only there", () => {
+    expect(mounts(["get /api/party"])).toBe(true);
+    expect(mounts([])).toBe(false);
+  });
+});
+
 describe("a read no written route claims", () => {
   it("is not mounted on a live target", () => {
     expect(served("node")).toBe(false);
