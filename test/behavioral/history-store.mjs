@@ -45,6 +45,7 @@ import { AccountRepository } from ${J(join(dir, "people/account.repository.ts"))
 import { Tariff } from ${J(join(dir, "people/tariff.ts"))};
 import { TariffRepository } from ${J(join(dir, "people/tariff.repository.ts"))};
 import { runCommand } from ${J(join(dir, "platform/obs/command.ts"))};
+import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
 import { openAccountHistory, openTariffHistory } from ${J(join(dir, "people/history.store.ts"))};
 
 const A1 = ${J(A1)}, B1 = ${J(B1)};
@@ -62,7 +63,7 @@ export async function run() {
         correlationId: "req-" + id, currentUser: { id, tenantId, operatingTenant, role: "admin", email: id + "@x.test" },
         actorId: id, locale: "en", startedAt: 0, scopeId: "s-" + id, parentId: null, traceId: "t", spanId: "s", log: baseLogger,
       }, () => runCommand(command, fn));
-    const accounts = (tx) => new AccountRepository(tx, NoopDomainEventDispatcher);
+    const accounts = (tx) => new AccountRepository(ambientWork(tx, NoopDomainEventDispatcher));
     const rows = async () => (await pg.query("select * from people.audit_entries order by at")).rows;
     const lineages = async () => (await pg.query("select * from people.provenance_records")).rows;
     const create = (label) => as("carol", A1, A1, "create", () => db.transaction(async (tx) => {
@@ -136,7 +137,7 @@ export async function run() {
 
     const shared = await as("sam", B1, B1, "create", () => db.transaction(async (tx) => {
       const t = Tariff.create({ code: "T" });
-      await new TariffRepository(tx, NoopDomainEventDispatcher).save(t);
+      await new TariffRepository(ambientWork(tx, NoopDomainEventDispatcher)).save(t);
       return t;
     }));
     const [tariff] = await openTariffHistory(db).trail(shared);

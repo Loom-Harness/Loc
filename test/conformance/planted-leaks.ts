@@ -39,7 +39,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/read-scopes.ts",
-        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, requireCurrentUser().operatingTenant)',
+        find: 'drops(use, "tenantOwned") ? undefined : eq(schema.invoices.tenantId, whose(use).operatingTenant)',
         replace: "undefined",
       },
     ],
@@ -51,8 +51,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/dispatch.ts",
-        find: 'new InvoiceRepository(tx, deferredEvents);\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
-        replace: "new InvoiceRepository(tx, deferredEvents);\n    if (false)",
+        find: 'new InvoiceRepository(ambientWork(tx, deferredEvents));\n    if (!((!currentUser.isSystem) && (currentUser.role === "agent")))',
+        replace: "new InvoiceRepository(ambientWork(tx, deferredEvents));\n    if (false)",
       },
     ],
   },

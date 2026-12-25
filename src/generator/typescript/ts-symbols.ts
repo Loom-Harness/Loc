@@ -97,6 +97,10 @@ const TS_SYM = {
   Db: tsNamed(NODE_MODULES.store, "Db"),
   SystemScope: tsNamed(NODE_MODULES.store, "SystemScope"),
   sqlOf: tsNamed(NODE_MODULES.store, "sqlOf"),
+  ambientWork: tsNamed(NODE_MODULES.ambientWork, "ambientWork"),
+  raisedBy: tsNamed(authModule("callers"), "raisedBy"),
+  stampedBy: tsNamed(authModule("callers"), "stampedBy"),
+  userOf: tsNamed(authModule("callers"), "userOf"),
   systemScope: tsNamed(NODE_MODULES.store, "systemScope"),
   PrincipalScope: tsNamed(NODE_MODULES.store, "PrincipalScope"),
   principalScope: tsNamed(NODE_MODULES.store, "principalScope"),
@@ -195,6 +199,7 @@ const TS_SYM = {
   LockMode: tsNamed("@mikro-orm/postgresql", "LockMode"),
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  HandedWork: tsNamed(NODE_MODULES.work, "HandedWork"),
   storedRow: tsNamed(NODE_MODULES.row, "storedRow"),
   isStored: tsNamed(NODE_MODULES.row, "isStored"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
@@ -206,6 +211,8 @@ const TS_SYM = {
   CreateInput: tsNamed(NODE_MODULES.row, "CreateInput"),
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
+  own: tsNamed(NODE_MODULES.work, "own"),
+  assertSettled: tsNamed(NODE_MODULES.gate, "assertSettled"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

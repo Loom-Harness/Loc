@@ -32,7 +32,7 @@ describe("typescript generator — paged reads (P3b)", () => {
 
     // Signature gains page/pageSize + sort/dir and returns the pagination envelope.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: Warehouse\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredWarehouse\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     // Server-side sort (M-T2.6): whitelist map + orderBy on the page query.
     expect(repo).toContain(
@@ -47,7 +47,7 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(repo).toContain('const orderBy = dir === "desc" ? desc(sortColumn) : asc(sortColumn);');
     // count() for the total, with the same where-clause as the page query.
     expect(repo).toContain(
-      "const countRows = await this.db.select({ value: count() }).from(schema.warehouses)",
+      "const countRows = await conn.select({ value: count() }).from(schema.warehouses)",
     );
     expect(repo).toContain("const total = Number(countRows[0]?.value ?? 0);");
     expect(repo).toContain("const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;");

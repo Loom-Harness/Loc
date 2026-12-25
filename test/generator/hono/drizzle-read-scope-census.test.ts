@@ -119,11 +119,11 @@ const FIXTURES = [
   "find-bypass",
 ];
 
-/** A root-table read in a generated repository: `this.db` / `tx` selecting
+/** A root-table read in a generated repository: a handle of its `work` selecting
  *  whole rows.  A by-id lookup (one row by primary key) and a child-part load
  *  (keyed by `parentId`, ordered by its own `ordinal` where order matters) are
  *  not list reads. */
-const ROOT_READ = /(?:this\.db|tx)\.select\(\)\.from\(schema\.\w+\)/;
+const ROOT_READ = /\b(?:conn|db|tx)\.select\(\)\.from\(schema\.\w+\)/;
 const BY_ID = /\.id, id\)/;
 const CHILD = /\.parentId,/;
 

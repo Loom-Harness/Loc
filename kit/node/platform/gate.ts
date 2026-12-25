@@ -1,8 +1,8 @@
 // An act on a row.  Every act is awaited: its gate may ask the database
 // (`requires exists …`), now or once the model gains such a gate.
 //
-//   const once = await relabelNote(caller, db, note, "x"); // gatedAsync inside
-//   relabelNote(caller, db, once, "y");                    // not awaited
+//   const once = await relabelNote(work, note, "x"); // gatedAsync inside
+//   relabelNote(work, once, "y");                    // not awaited
 //   await notes.save(once);                                // assertSettled inside
 //
 // `save` takes only what an act returned, so the compiler sees a forgotten

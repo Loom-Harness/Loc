@@ -97,7 +97,7 @@ export {
   workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
-export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
+export { hasDurableEvents } from "./context-events.js";
 export {
   type DerivedSurface,
   derivedSurfaceOf,

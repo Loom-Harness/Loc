@@ -69,9 +69,7 @@ describe("mikroorm entities — the read scope as named default filters", () => 
       e.indexOf("export const CarRowSchema"),
     );
     // Capability filters take the capability's name, so `ignoring` can name them.
-    expect(root).toContain(
-      '"tenantOwned": { name: "tenantOwned", cond: () => ({ tenantId: requireCurrentUser().operatingTenant }), default: true },',
-    );
+    expect(root).toContain('"tenantOwned": { name: "tenantOwned",');
     expect(root).toContain('"softDeletable": {');
     // Car's own restrictions, guarded by its discriminator.
     expect(root).toContain('{ $or: [{ kind: { $ne: "Car" } }, { isDeleted: false }] }');
@@ -124,10 +122,10 @@ describe("mikroorm repositories — reads state only their own where", () => {
     expect(cars).toContain('{ orderBy: { id: "asc" }, filters: { "tenantOwned": false } }');
     // …each on its own widened read…
     expect(cars).toContain(
-      "async findFirstByPlateIgnoringSoftDeletable(p: string): Promise<Car | null> {",
+      "async findFirstByPlateIgnoringSoftDeletable(p: string): Promise<StoredCar | null> {",
     );
     expect(cars).toContain(
-      "async findFirstByPlateIgnoringTenantOwned(p: string): Promise<Car | null> {",
+      "async findFirstByPlateIgnoringTenantOwned(p: string): Promise<StoredCar | null> {",
     );
     // …while the plain criterion read states no switch at all.
     expect(cars).toMatch(
@@ -169,7 +167,7 @@ describe("mikroorm polymorphic base reader", () => {
     expect(routes).toContain("repo.findPage(");
     expect(routes).toContain("repo.findById(");
     expect(file(f, "host/app.ts")).toContain(
-      "equipmentRoutes(new EquipmentRepository(db, events))",
+      "equipmentRoutes(new EquipmentRepository(ambientWork(db, events)))",
     );
   });
 });

@@ -131,6 +131,7 @@ async function load(): Promise<Store> {
     },
     "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
     "../work/doc.repository": { DocRepository },
+    "../platform/ambient-work": { ambientWork: () => ({}) },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/obs/als": { requestContext },
     "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },

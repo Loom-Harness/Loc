@@ -15,6 +15,7 @@ import {
   aggregateModule,
   authModule,
   barrel,
+  historyStoreModule,
   NODE_MODULES,
   obsModule,
   repositoryModule,
@@ -117,7 +118,7 @@ import {
   emitWorkflowRoute,
   startTakesRecord,
 } from "./workflow/route.js";
-import { handlerName, wfDbType, workflowBodyStmts } from "./workflow/shared.js";
+import { handlerName, settlingUnit, wfDbType, workflowBodyStmts } from "./workflow/shared.js";
 import { type SentRecord, sendOnDatabaseLines } from "./workflow-send-builder.js";
 
 export { type CountedEntry, countedEntryLines, takeLine } from "./workflow/counted.js";
@@ -167,7 +168,7 @@ export type { SentRecord } from "./workflow-send-builder.js";
 //         events dispatch after the callback returns successfully (so
 //         rollbacks discard them)
 //
-// Repositories are constructed inline (`new XRepository(db, events)`)
+// Repositories are constructed inline (`openRepository`)
 // rather than passed in — keeps the route function self-contained
 // and matches how aggregate-routes wire their own repos.
 // ---------------------------------------------------------------------------
@@ -231,6 +232,9 @@ export function buildWorkflowsFile(
   /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
    *  each handler that saves an instance announces its key. */
   noticed: ReadonlySet<string> = new Set(),
+  /** A delivery may leave a write that survives its rollback
+   *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
+  settles = false,
   /** The member of the principal naming the tenant it works in; absent without
    *  a tenancy. */
   tenantMember?: string,
@@ -681,6 +685,7 @@ export function buildWorkflowsFile(
         durable,
         databaseOf,
         noticed,
+        settles,
         tenantMember,
       ),
     );
@@ -941,6 +946,7 @@ function emitSubscriptionHandlers(
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
+  settles = false,
   tenantMember?: string,
 ): string[] {
   const subs = ctx.eventSubscriptions;
@@ -1047,12 +1053,22 @@ function emitSubscriptionHandlers(
       carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
+      settles,
     ),
   );
   if (durable.size > 0) {
     out.push("");
     out.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        settles,
+      ),
     );
   }
   return out;
@@ -1142,7 +1158,9 @@ function emitDispatcherFactory(
    *  own whose principal is the system principal with no tenant
    *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
+  settles = false,
 ): string[] {
+  const [settle, settled] = settlingUnit(settles);
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
   // request path dispatches AFTER the command committed, so a reactor throw
@@ -1212,7 +1230,7 @@ function emitDispatcherFactory(
         : systemFrame(event)
           ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
           : call;
-      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${settle}${frame}${settled});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;

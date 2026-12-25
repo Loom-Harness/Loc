@@ -38,6 +38,7 @@ import {
   bodySends,
   collectReposFromStmts,
   dispatchWorkflowEvents,
+  homeOf,
   NO_CROSS_ORG,
   RUN_SCOPE,
   renderOrderKey,
@@ -188,7 +189,7 @@ export function emitHandlerFn(
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
   /** The principal's member naming its tenant (`runScopeLines`). */
@@ -303,6 +304,9 @@ export function emitHandlerFn(
       true,
       bodyCrossOrg,
       handleOf,
+      undefined,
+      undefined,
+      homeOf(wf, ctx, tenancy),
     ),
     "  ",
   );
@@ -371,7 +375,7 @@ export function emitEventSourcedHandlerFn(
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
   /** The principal's member naming its tenant (`runScopeLines`). */
@@ -464,6 +468,9 @@ export function emitEventSourcedHandlerFn(
       true,
       bodyCrossOrg,
       handleOf,
+      undefined,
+      undefined,
+      homeOf(wf, ctx, tenancy),
     ),
     "  ",
   );
