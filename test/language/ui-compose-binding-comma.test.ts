@@ -15,7 +15,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (deployableBody: string): string => `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Customer { name: string }
+    aggregate Customer has crud { name: string }
     } }
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
