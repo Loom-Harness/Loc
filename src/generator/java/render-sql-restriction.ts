@@ -93,8 +93,17 @@ export function renderSqlRestriction(
   return renderSql(e, undefined, { rows: new Map(), aggs, schema });
 }
 
+/** A filter condition binds the principal and nothing the model names, so its
+ *  parameters read as words: `currentUserTenantId`, not the prefixed name a
+ *  query beside a find's own parameters needs. */
+function filterParamName(entry: string): string {
+  return principalParamName(entry)
+    .replace(/^__cu/, "currentUser")
+    .replace(/^__pt/, "principalTerm_");
+}
+
 function bind(p: PrincipalCtx, entry: string, javaType: string): string {
-  const name = principalParamName(entry);
+  const name = filterParamName(entry);
   if (!p.params.has(name)) p.params.set(name, { name, entry, javaType });
   return `:${name}`;
 }

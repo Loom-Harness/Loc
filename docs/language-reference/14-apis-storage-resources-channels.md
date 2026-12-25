@@ -85,13 +85,13 @@ createRoute({
   request: { body: { content: { "application/json": { schema: z.object({ code: z.string() }) } } } },
   // …
 });
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
+async (c) => {
+  const body = c.req.valid("json");
   const cmd = { code: body.code };
   const orders = new OrderRepository(db, events);
   const order = Order.create({ code: cmd.code, status: "Draft" });
   await orders.save(order);
-  return httpCtx.json(order.id as unknown, 200);
+  return c.json(order.id as unknown, 200);
 }
 // the extern handler dispatches to a user-owned module
 const result = await getQuoteImpl(sku);
@@ -199,7 +199,7 @@ api BankApi has routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 // a/routes.ts
 const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
 const result = await dispatchOpenTab(db, events, cmd);
-return httpCtx.json(result as unknown, 200);
+return c.json(result as unknown, 200);
 
 // host/workflows.ts — the create's body, on the caller's handle
 export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
@@ -244,8 +244,8 @@ Each named field must be on the record and bound once; a mismatch is `loom.route
 // <api>/routes.ts
 request: { headers: z.object({ "stripe-signature": z.string() }), body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true } },
 // …
-const headers = httpCtx.req.valid("header");
-const rawBody = await readRawBody(httpCtx, 64);
+const headers = c.req.valid("header");
+const rawBody = await readRawBody(c, 64);
 const cmd = { payload: rawBody, signature: headers["stripe-signature"] };
 
 // route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
@@ -254,7 +254,7 @@ const q = { code: params.c, lang: queryParams.hl };
 
 // route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
 request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
-const form = httpCtx.req.valid("form");
+const form = c.req.valid("form");
 const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 ```
 ::: end
@@ -331,7 +331,7 @@ A handler that is the one catcher of its record is reached through one generated
 |---|---|---|
 | node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
-| java | `OrderingDispatch.shipOrder(ShipOrder record)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()))` |
+| java | `OrderingMessageRouter.dispatch(ShipOrder command)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
 | elixir | `D.Ordering.Dispatch.ship_order(record, current_user \\ nil)`, the record as its string-keyed wire map | `respond(conn, D.Ordering.Dispatch.ship_order(params))` |
 

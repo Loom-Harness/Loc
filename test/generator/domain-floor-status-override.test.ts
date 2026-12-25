@@ -73,7 +73,8 @@ const RUNTIME_ARM: Record<string, (status: number, title: string) => string> = {
   // The class code rides the error (`problem.domain-floor`, or the
   // arithmetic-overflow class a checked integer result raises).
   node: (s, t) => `return problem(${s}, "${t}", err.message, err.problemCode);`,
-  dotnet: (s, t) => `Problem(context, ${s}, "${t}", de.Message, trace_id, "problem.domain-floor");`,
+  dotnet: (s, t) =>
+    `Problem(context, ${s}, "${t}", domainError.Message, traceId, "problem.domain-floor");`,
   java: (s, t) =>
     `return respond(problem(${s}, "${t}", e.getMessage(), "problem.domain-floor", request), ${s});`,
   python: (s, t) => `return problem(request, ${s}, "${t}", str(err), code="problem.domain-floor")`,
@@ -137,7 +138,7 @@ describe("M-T5.20 — the `Forbidden` rung resolves the same way", () => {
       const arm: Record<string, string> = {
         node: 'return problem(402, "Payment Required", err.detail, "problem.forbidden");',
         dotnet:
-          'Problem(context, 402, "Payment Required", "Forbidden", trace_id, "problem.forbidden");',
+          'Problem(context, 402, "Payment Required", "Forbidden", traceId, "problem.forbidden");',
         java: 'return respond(problem(402, "Payment Required", "Forbidden", "problem.forbidden", request), 402);',
         python:
           'return problem(request, 402, "Payment Required", "Forbidden", code="problem.forbidden")',

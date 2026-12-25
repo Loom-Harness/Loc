@@ -82,8 +82,8 @@ public void confirm() {
     this.recompute();
     if (!(this.lines.size() > 0)) throw new DomainException("Business rule violated");
     this.status = Status.Placed;
-    this._domainEvents.add(new OrderConfirmed(this.id, Instant.now()));
-    this._assertInvariants();
+    this.domainEvents.add(new OrderConfirmed(this.id, Instant.now()));
+    this.assertInvariants();
 }
 ```
 == python
@@ -106,16 +106,16 @@ def confirm(self) -> None:
 # lib/ex_api/orders.ex — a context function: guards are a `with` chain, the
 # assignments rebuild the struct, the persist goes through a forced changeset,
 # and the event is broadcast over Phoenix.PubSub after the save.
-def confirm_order(%ExApi.Orders.Order{} = record, params) when is_map(params) do
-  with :ok <- ensure(record.status == :Draft, {:disallowed, "operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft)."}),
-       :ok <- ensure(is_mutable(record), {:precondition_failed, "Business rule violated"}),
-       :ok <- ensure(Enum.count(record.lines) > 0, {:precondition_failed, "Business rule violated"}) do
-    record = __op_recompute(record)  # the private op as a module-local pure transform
-    record = %{record | status: :Placed}
+def confirm_order(%ExApi.Orders.Order{} = order, params) when is_map(params) do
+  with :ok <- ensure(order.status == :Draft, {:disallowed, "operation 'confirm' is not allowed in the current state of Order (when status == Status.Draft)."}),
+       :ok <- ensure(is_mutable(order), {:precondition_failed, "Business rule violated"}),
+       :ok <- ensure(Enum.count(order.lines) > 0, {:precondition_failed, "Business rule violated"}) do
+    order = recompute(order)  # the private op as a module-local pure transform
+    order = %{order | status: :Placed}
     changeset =
-      record
+      order
       |> Ecto.Changeset.change(%{})
-      |> Ecto.Changeset.force_change(:status, record.status)
+      |> Ecto.Changeset.force_change(:status, order.status)
       |> Ecto.Changeset.optimistic_lock(:version)
       # |> ExApi.Orders.OrderChangeset.validate_invariants()  ← only when the
       #    aggregate carries a RESIDUAL invariant (cross-field, or named);
@@ -123,8 +123,8 @@ def confirm_order(%ExApi.Orders.Order{} = record, params) when is_map(params) do
 
     case ExApi.Orders.OrderRepository.persist_change(changeset) do
       {:ok, saved} ->
-        loom_event_0 = %ExApi.Orders.Events.OrderConfirmed{order: record.id, at: DateTime.utc_now()}
-        Phoenix.PubSub.broadcast(ExApi.PubSub, "events", loom_event_0)
+        event = %ExApi.Orders.Events.OrderConfirmed{order: order.id, at: DateTime.utc_now()}
+        Phoenix.PubSub.broadcast(ExApi.PubSub, "events", event)
         {:ok, saved}
       {:error, reason} -> {:error, reason}
     end
@@ -133,7 +133,7 @@ end
 ```
 ::: end
 
-A `private operation` is invoked from another op as a bare call — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `record = __op_recompute(record)` against a module-local `defp __op_recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **One narrow refusal on Elixir:** a private operation whose body reads `currentUser` is rejected with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
+A `private operation` is invoked from another op as a bare call — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `order = recompute(order)` against a module-local `defp recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **One narrow refusal on Elixir:** a private operation whose body reads `currentUser` is rejected with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
 
 **No repository is in scope.** An operation is a single-aggregate state transition over state that is already loaded, so a body may not read another aggregate — `precondition Technician.get(assignTo).skills.contains(requiredSkill)` is `loom.repository-access-outside-workflow`. The rule covers every body that renders into domain code (`operation`, `create` / `destroy` and their `when` guards, `invariant`, `derived`, and `function` in both body forms), and it covers an aggregate of any context, not just this one. Loading another aggregate belongs to a [workflow](13-workflows.md), which owns the transaction and the loads — read there and pass the value in the command:
 
@@ -390,7 +390,7 @@ _domainEvents.Add(new LinePriced(Order: this.Id, Total: next));
 ```java
 var next = this.subtotal.add(price);
 this.subtotal = next;
-this._domainEvents.add(new LinePriced(this.id, next));
+this.domainEvents.add(new LinePriced(this.id, next));
 ```
 == python
 ```python
@@ -403,8 +403,8 @@ self._events.append(LinePriced(order=self._id, total=next))
 next = Decimal.add(record.subtotal, price)
 record = %{record | subtotal: next}
 # … force_change(:subtotal, record.subtotal) + persist, then:
-loom_event_0 = %ExApi.Orders.Events.LinePriced{order: record.id, total: next}
-Phoenix.PubSub.broadcast(ExApi.PubSub, "events", loom_event_0)
+event = %ExApi.Orders.Events.LinePriced{order: record.id, total: next}
+Phoenix.PubSub.broadcast(ExApi.PubSub, "events", event)
 ```
 ::: end
 
@@ -519,7 +519,7 @@ Notes.Add("line");
 ```java
 this.status = Status.Placed;
 this.notes.add("line");
-{ var __rm = "draft"; this.notes.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }
+{ var removed = "draft"; this.notes.removeIf(e -> java.util.Objects.equals(e, removed)); }
 ```
 == python
 ```python
@@ -533,7 +533,7 @@ self._notes[:] = [__e for __e in self._notes if __e != __rm]
 # the struct is rebuilt, then every touched field is force_change'd onto the changeset
 record = %{record | status: :Placed}
 record = %{record | notes: (record.notes || []) ++ ["line"]}
-record = %{record | notes: Enum.reject(record.notes || [], fn loom_e -> loom_e == "draft" end)}
+record = %{record | notes: Enum.reject(record.notes || [], fn e -> e == "draft" end)}
 changeset =
   record
   |> Ecto.Changeset.change(%{})
@@ -604,14 +604,14 @@ private _createBody(patient: string): void {
 ```elixir
 # lib/app/scheduling.ex — guards over the validated draft, insert, then dispatch
 def create_appointment(attrs) do
-  with {:ok, record} <- Ecto.Changeset.apply_action(AppointmentChangeset.base_changeset(AppointmentChangeset.take_create_attrs(attrs)), :insert),
-       patient = record.patient,
+  with {:ok, appointment} <- Ecto.Changeset.apply_action(AppointmentChangeset.base_changeset(AppointmentChangeset.take_create_attrs(attrs)), :insert),
+       patient = appointment.patient,
        :ok <- ensure(length(String.to_charlist(patient)) >= 2, {:precondition_failed, %{detail: "Patient name length", code: "Scheduling.Appointment.rule.patientNameLength", pointer: "/patient"}}) do
     case AppointmentRepository.insert(attrs) do
-      {:ok, record} ->
-        loom_event_0 = %Scheduling.Events.AppointmentRequested{appointment: record.id, patient: patient}
-        Phoenix.PubSub.broadcast(App.PubSub, "events", loom_event_0)
-        {:ok, record}
+      {:ok, appointment} ->
+        event = %Scheduling.Events.AppointmentRequested{appointment: appointment.id, patient: patient}
+        Phoenix.PubSub.broadcast(App.PubSub, "events", event)
+        {:ok, appointment}
       error -> error
     end
   end
@@ -790,31 +790,31 @@ private void _Apply(IDomainEvent ev)
         case Deposited e: _ApplyDeposited(e); break;
     }
 }
-public static Account _FromEvents(AccountId id, IReadOnlyList<IDomainEvent> events) { /* fold from an empty shell */ }
+public static Account FromEvents(AccountId id, IReadOnlyList<IDomainEvent> events) { /* fold from an empty shell */ }
 ```
 == java
 ```java
 // accounts/domain/Account.java — a sealed-interface switch
-private void _applyOpened(Opened e) {
+private void applyOpened(Opened e) {
     this.owner = e.owner();
     this.balance = 0;
 }
-private void _applyDeposited(Deposited e) {
+private void applyDeposited(Deposited e) {
     this.balance = this.balance + e.amount();
 }
-void _apply(DomainEvent ev) {
+void apply(DomainEvent ev) {
     switch (ev) {
-        case Opened e -> _applyOpened(e);
-        case Deposited e -> _applyDeposited(e);
+        case Opened e -> applyOpened(e);
+        case Deposited e -> applyDeposited(e);
         default -> { }
     }
 }
-public static Account _fromEvents(AccountId id, List<DomainEvent> events) {
-    var e = new Account();
-    e.id = id;
-    for (var ev : events) e._apply(ev);
-    e._assertInvariants();
-    return e;
+public static Account fromEvents(AccountId id, List<DomainEvent> events) {
+    var account = new Account();
+    account.id = id;
+    for (var event : events) account.apply(event);
+    account.assertInvariants();
+    return account;
 }
 ```
 == python
@@ -827,11 +827,11 @@ def _apply_opened(self, e: Opened) -> None:
 def _apply_deposited(self, e: Deposited) -> None:
     self._balance = self._balance + e.amount
 
-def _apply(self, ev: DomainEvent) -> None:
-    if isinstance(ev, Opened):
-        self._apply_opened(ev)
-    elif isinstance(ev, Deposited):
-        self._apply_deposited(ev)
+def _apply(self, event: DomainEvent) -> None:
+    if isinstance(event, Opened):
+        self._apply_opened(event)
+    elif isinstance(event, Deposited):
+        self._apply_deposited(event)
 ```
 == elixir
 ```elixir
@@ -909,8 +909,8 @@ def place(self) -> dict[str, object]:
 == elixir
 ```elixir
 # lib/ex_api/orders.ex — the value is the last expression; an error variant is an {:error, tag, fields} tuple
-def place_order(%ExApi.Orders.Order{} = record, params) when is_map(params) do
-  with :ok <- ensure(record.status == :Draft, {:precondition_failed, "Business rule violated"}) do
+def place_order(%ExApi.Orders.Order{} = order, params) when is_map(params) do
+  with :ok <- ensure(order.status == :Draft, {:precondition_failed, "Business rule violated"}) do
     {:error, "NotAllowed", %{reason: "already placed"}}
   end
 end
@@ -1215,7 +1215,7 @@ api LedgerApi has routes(of: Core) {
 const w = await wallets.getById(walletId);
 w.rename(name);
 await wallets.save(w);
-return httpCtx.json(wallets.toWire(w) as z.infer<typeof WalletResponse>, 200);
+return c.json(wallets.toWire(w) as z.infer<typeof WalletResponse>, 200);
 ```
 == dotnet
 ```csharp
@@ -1233,9 +1233,9 @@ public async ValueTask<Wallet> Handle(RenameWalletCommand command, CancellationT
 ```java
 // <context>/application/RenameWalletHandler.java
 public Wallet handle(WalletId walletId, String name) {
-    var w = walletsRepository.getById(walletId);
+    var w = walletRepository.getById(walletId);
     w.rename(name);
-    walletsRepository.save(w);
+    walletRepository.save(w);
     return w;
 }
 ```
@@ -1255,8 +1255,8 @@ async def rename_wallet(session: AsyncSession, wallet_id: WalletId, name: str) -
 # function persists, so the handler only chains load → op
 def run(params) when is_map(params) do
   %{"wallet_id" => wallet_id, "name" => name} = params
-  with {:ok, w} <- Context.get_wallet(wallet_id),
-       {:ok, _} <- Context.rename_wallet(w, %{"label" => name}) do
+  with {:ok, w} <- Accounts.get_wallet(wallet_id),
+       {:ok, _} <- Accounts.rename_wallet(w, %{"label" => name}) do
     {:ok, w}
   end
 end

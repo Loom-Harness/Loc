@@ -17,7 +17,7 @@ import { configPkg } from "../layout.js";
 // → `http_requests_total` and the timer `http.request.duration` (base unit
 // seconds) → `http_request_duration_seconds_{bucket,count,sum}`.
 //
-// `record(...)` is called from RequestCatalogFilter's `finally` — the same
+// `record(...)` is called from RequestLoggingFilter's `finally` — the same
 // seam as the `request_end` log line.
 // ---------------------------------------------------------------------------
 
@@ -46,9 +46,9 @@ export function renderHttpMetrics(basePkg: string): string {
     `import io.micrometer.core.instrument.MeterRegistry;`,
     `import io.micrometer.core.instrument.Timer;`,
     ``,
-    `/** Prometheus HTTP metrics, catalog-driven (src/generator/_obs/metrics.ts).`,
+    `/** Prometheus HTTP metrics.`,
     ` *  Micrometer meters registered against the Actuator-provided registry;`,
-    ` *  served at GET /metrics.  Recorded from RequestCatalogFilter's`,
+    ` *  served at GET /metrics.  Recorded from RequestLoggingFilter's`,
     ` *  request_end seam, labelled by the matched route TEMPLATE (not the raw`,
     ` *  path) so cardinality stays bounded. */`,
     `@Component`,

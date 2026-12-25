@@ -73,8 +73,8 @@ describe("RS-10 · rehydration trusts the store (static, node + python)", () => 
     expect(repo).toMatch(/Order\._rehydrate\(/);
     expect(repo).not.toMatch(/Order\._create\(/);
     expect(domain).toMatch(/def _rehydrate\(/);
-    expect(domain).toMatch(/_trust_store=True/);
-    expect(domain).toMatch(/if not _trust_store:\s*\n\s*self\._assert_invariants\(\)/);
+    expect(domain).toMatch(/_skip_invariants=True/);
+    expect(domain).toMatch(/if not _skip_invariants:\s*\n\s*self\._assert_invariants\(\)/);
     expect(domain).toMatch(/def create\(/);
     const opBody = domain!.slice(domain!.indexOf("def bump("));
     expect(opBody).toMatch(/_assert_invariants\(\)/);

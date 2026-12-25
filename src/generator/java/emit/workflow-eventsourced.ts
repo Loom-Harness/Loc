@@ -23,7 +23,7 @@ import { javaStateDefault } from "./workflow-state.js";
 //   - `_apply<Event>` appliers rendered through the shared statement pipeline
 //     with `this` as the receiver (the fold mutates this instance), then an
 //     `_apply` dispatch + a `_fromEvents` rehydrator,
-//   - the stream codec (`_rowToEvent` / `_toData`) reusing Jackson, mirroring
+//   - the stream codec (`_toEvent` / `_toJson`) reusing Jackson, mirroring
 //     the aggregate event store.
 //
 // The fold-on-load / append-own-events handler is the ES branch of the
@@ -118,7 +118,7 @@ export function renderEsWorkflowFoldClass(
   // Fold-from-zero: seed correlation key + a typed default per required
   // (non-optional, non-correlation) state field.
   const seeds = requiredStateFields(wf).map(
-    (f) => `        s.${DOMAIN_NAMES.java.prop(f.name)} = ${javaStateDefault(f, ctx)};`,
+    (f) => `        __state.${DOMAIN_NAMES.java.prop(f.name)} = ${javaStateDefault(f, ctx)};`,
   );
 
   return lines(
@@ -144,8 +144,8 @@ export function renderEsWorkflowFoldClass(
     ...accessorMethods,
     ``,
     ...applierMethods,
-    `    void _apply(DomainEvent ev) {`,
-    `        switch (ev) {`,
+    `    void _apply(DomainEvent event) {`,
+    `        switch (event) {`,
     ...(wf.appliers ?? []).map(
       (ap) => `            case ${javaEventRef(ap.event)} e -> _apply${ap.event}(e);`,
     ),
@@ -154,14 +154,14 @@ export function renderEsWorkflowFoldClass(
     `    }`,
     ``,
     `    public static ${cls} _fromEvents(${corrId} ${corr}, List<DomainEvent> events) {`,
-    `        var s = new ${cls}();`,
-    `        s.${corr} = ${corr};`,
+    `        var __state = new ${cls}();`,
+    `        __state.${corr} = ${corr};`,
     ...seeds,
-    `        for (var ev : events) s._apply(ev);`,
-    `        return s;`,
+    `        for (var event : events) __state._apply(event);`,
+    `        return __state;`,
     `    }`,
     ``,
-    `    public static DomainEvent _rowToEvent(String type, String data) {`,
+    `    public static DomainEvent _toEvent(String type, String data) {`,
     `        try {`,
     `            return switch (type) {`,
     ...eventNames.map(
@@ -174,9 +174,9 @@ export function renderEsWorkflowFoldClass(
     `        }`,
     `    }`,
     ``,
-    `    public static String _toData(DomainEvent ev) {`,
+    `    public static String _toJson(DomainEvent event) {`,
     `        try {`,
-    `            return JSON.writeValueAsString(ev);`,
+    `            return JSON.writeValueAsString(event);`,
     `        } catch (tools.jackson.core.JacksonException e) {`,
     `            throw new IllegalStateException("event serialization failed", e);`,
     `        }`,

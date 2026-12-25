@@ -18,7 +18,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
  *
  *  `create(...) audited` rather than a header-wide `audited`: an aggregate that
  *  is BOTH masked and has an audited OPERATION does not compile on .NET today
- *  (the operation handler renders `maskWrap`'s `__maskUser` pattern variable
+ *  (the operation handler renders `maskWrap`'s `viewer` pattern variable
  *  twice in one scope, once for each snapshot → CS0128).  That is a pre-existing
  *  write-side defect, unrelated to the read path under test here; the fixture
  *  keeps to the lifecycle form so it stays a shape test of THIS feature. */
@@ -105,7 +105,7 @@ describe("entity history — .NET negative authz", () => {
     // The ambient NULLABLE accessor: no principal → the `is { }` pattern fails →
     // every masked entry drops.  Same fail-closed shape as `maskWrap` on the
     // entity read (NOT `_currentUser.User`, which is non-nullable).
-    expect(handler).toContain("RequestContext.Current?.CurrentUser is { } __maskUser0");
+    expect(handler).toContain("RequestContext.Current?.CurrentUser is { } viewer");
   });
 
   it("declares the 403 and 404 the history action can answer with", async () => {

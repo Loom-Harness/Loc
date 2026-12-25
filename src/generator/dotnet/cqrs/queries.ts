@@ -24,7 +24,9 @@ import {
 import { maskedHistoryFields } from "../../../ir/util/audit-history.js";
 import { isPermissionQueryOp, operationGates } from "../../../ir/util/op-gates.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
+import { plural } from "../../../util/naming.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { reservedLocal } from "../cs-names.js";
 import { CS_NAME } from "../cs-symbols.js";
 import { projectEntityExpr, projectionNamesDomainCommon } from "../dto-mapping.js";
 import {
@@ -414,6 +416,8 @@ function buildFindHandlerBody(
       `Forbidden: find ${find.name}`,
     )});\n`;
   }
+  const row = reservedLocal(DOMAIN_NAMES.csharp.stem(agg.name), "row");
+  const rows = reservedLocal(DOMAIN_NAMES.csharp.stem(plural(agg.name)), "rows");
   const baseArgs = find.params.map((p) => `query.${DOMAIN_NAMES.csharp.prop(p.name)}`);
   const allArgs = usesUser ? [...baseArgs, "_currentUser.User"] : baseArgs;
   // The repository signature ends with `CancellationToken cancellationToken`; drop the
@@ -435,8 +439,8 @@ function buildFindHandlerBody(
     const pagedCall = `${pagedArgs.join(", ")}, cancellationToken`;
     return (
       gate +
-      `        var domain = await _repo.${csFindMethodName(find.name)}(${pagedCall});\n` +
-      `        return new Paged<${agg.name}Response>(domain.Items.Select(d => ${projectEntityExpr("d", agg, ctx)}).ToList(), domain.Page, domain.PageSize, domain.Total, domain.TotalPages);\n`
+      `        var __page = await _repo.${csFindMethodName(find.name)}(${pagedCall});\n` +
+      `        return new Paged<${agg.name}Response>(__page.Items.Select(d => ${projectEntityExpr("d", agg, ctx)}).ToList(), __page.Page, __page.PageSize, __page.Total, __page.TotalPages);\n`
     );
   }
   if (find.returnType.kind === "union") {
@@ -450,28 +454,28 @@ function buildFindHandlerBody(
     // need a `oneOf`, are rejected for finds at IR validation.)
     return (
       gate +
-      `        var domain = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
-      `        return domain is null ? null : ${projectEntityExpr("domain", agg, ctx)};\n`
+      `        var ${row} = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
+      `        return ${row} is null ? null : ${projectEntityExpr(row, agg, ctx)};\n`
     );
   }
   if (find.returnType.kind === "array") {
     return (
       gate +
-      `        var domain = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
-      `        return domain.Select(d => ${projectEntityExpr("d", agg, ctx)}).ToList();\n`
+      `        var ${rows} = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
+      `        return ${rows}.Select(d => ${projectEntityExpr("d", agg, ctx)}).ToList();\n`
     );
   }
   if (find.returnType.kind === "optional") {
     return (
       gate +
-      `        var domain = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
-      `        return domain is null ? null : ${projectEntityExpr("domain", agg, ctx)};\n`
+      `        var ${row} = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
+      `        return ${row} is null ? null : ${projectEntityExpr(row, agg, ctx)};\n`
     );
   }
   return (
     gate +
-    `        var domain = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
-    `        return ${projectEntityExpr("domain", agg, ctx)};\n`
+    `        var ${row} = await _repo.${csFindMethodName(find.name)}(${callArgs});\n` +
+    `        return ${projectEntityExpr(row, agg, ctx)};\n`
   );
 }
 

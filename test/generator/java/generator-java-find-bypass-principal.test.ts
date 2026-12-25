@@ -69,7 +69,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
     it("the tenant restriction is the entity's filter, in no @Query", async () => {
       const files = await generateSystemFiles(SRC);
       expect(javaFile(files, `${ROOT}/orders/Order.java`)!).toContain(
-        '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :__cuOperatingTenant")',
+        '@Filter(name = "Order_tenantOwned", condition = "tenant_id = :currentUserOperatingTenant")',
       );
       const jpa = javaFile(files, `${ROOT}/orders/OrderJpaRepository.java`)!;
       expect(jpqlOf(jpa, "findFirstByCodeIgnoringTenantOwned")).toBe(
@@ -81,24 +81,24 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
         files,
         "d/src/main/java/com/loom/d/domain/criteria/OrderCriteria.java",
       )!;
-      expect(crit).toContain("Scoped(String c)");
+      expect(crit).toContain("scoped(String c)");
       expect(crit).not.toMatch(/tenantId|currentUserAccessor/);
     });
 
     it("a read with NO `ignoring` disables nothing", async () => {
-      expect(bodyOf(await impl(), "runFindAllByScoped")).not.toContain("disableFilter");
+      expect(bodyOf(await impl(), "findScoped")).not.toContain("disableFilter");
     });
 
     it("`ignoring tenantOwned` disables ONLY the tenant filter", async () => {
       const body = bodyOf(await impl(), "findFirstByCodeIgnoringTenantOwned");
-      expect(body).toContain('__session.disableFilter("Order_tenantOwned");');
+      expect(body).toContain('session.disableFilter("Order_tenantOwned");');
       expect(body).not.toContain('disableFilter("softDeletable")');
     });
 
     it("`ignoring *` disables the tenant filter too", async () => {
       const body = bodyOf(await impl(), "findFirstByCodeIgnoringAll");
-      expect(body).toContain('__session.disableFilter("Order_tenantOwned");');
-      expect(body).toContain('__session.disableFilter("softDeletable");');
+      expect(body).toContain('session.disableFilter("Order_tenantOwned");');
+      expect(body).toContain('session.disableFilter("softDeletable");');
     });
 
     it("the root findAll / findById disable nothing", async () => {
@@ -114,7 +114,7 @@ describe("java — `find(C) … ignoring` drops the principal conjunct", () => {
         await generateSystemFiles(SRC),
         `${ROOT}/notes/NoteRepositoryImpl.java`,
       )!;
-      const body = bodyOf(impl, "runFindAllByNoteBody");
+      const body = bodyOf(impl, "findNoteBody");
       expect(body).toContain(TENANT_INAPP);
       expect(body).toContain(DELETED_INAPP);
     });

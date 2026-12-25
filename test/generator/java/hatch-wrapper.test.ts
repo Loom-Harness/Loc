@@ -71,7 +71,7 @@ describe("Java hand-written handler wrapper", () => {
     const files = await generateSystemFiles(SRC);
     const handler = file(files, "PlaceOrderHandler.java");
     expect(handler).toContain(
-      "new PlaceOrderCtx(new PlaceOrderRepositories(ordersRepository), __events::add, currentUser)",
+      "new PlaceOrderCtx(new PlaceOrderRepositories(orderRepository), events::add, currentUser)",
     );
     expect(handler).toContain("return placeOrderPort.handle(request, ctx);");
     // The port takes exactly the request and the context.
@@ -104,7 +104,9 @@ describe("Java hand-written handler wrapper", () => {
 
   it("a record handler is its record's bus entry and takes the record", async () => {
     const files = await generateSystemFiles(SRC);
-    expect(file(files, "CDispatch.java")).toContain("return placeOrderHandler.handle(record);");
+    expect(file(files, "CMessageRouter.java")).toContain(
+      "return placeOrderHandler.handle(command);",
+    );
     expect(file(files, "PlaceOrderHandler.java")).toContain(
       "public OrderId handle(Place request) {",
     );
@@ -115,10 +117,10 @@ describe("Java hand-written handler wrapper", () => {
     const handler = file(files, "PlaceOrderHandler.java");
     const at = positions(handler, [
       "transactionManager.getTransaction(",
-      "__result = invoke(request, ctx);",
-      "transactionManager.rollback(__tx);",
-      "transactionManager.commit(__tx);",
-      "eventPublisher.publishEvent(__ev);",
+      "result = invoke(request, ctx);",
+      "transactionManager.rollback(transaction);",
+      "transactionManager.commit(transaction);",
+      "eventPublisher.publishEvent(event);",
     ]);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     // The log event and the span open before the body is called.
@@ -143,7 +145,7 @@ describe("Java hand-written handler wrapper", () => {
   it("puts the caller on ctx exactly when the host requires sign-in", async () => {
     const withUser = await generateSystemFiles(SRC);
     expect(file(withUser, "PlaceOrderCtx.java")).toContain("public User currentUser()");
-    expect(file(withUser, "PlaceOrderHandler.java")).toContain("__events::add, currentUser)");
+    expect(file(withUser, "PlaceOrderHandler.java")).toContain("events::add, currentUser)");
     const anonymous = await generateSystemFiles(src(false));
     expect(file(anonymous, "PlaceOrderCtx.java")).not.toContain("currentUser");
     expect(file(anonymous, "PlaceOrderHandler.java")).not.toContain("CurrentUserAccessor");

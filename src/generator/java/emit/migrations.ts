@@ -15,7 +15,7 @@ import { renderPgStep } from "../../sql-pg.js";
 //
 // Each chain is migrated by a Flyway run of its own over its own folder, with
 // its own `flyway_schema_history` in the chain's schema (a context's in the
-// context's schema, so it moves with the context) — `MigrationCatalogConfig`
+// context's schema, so it moves with the context) — `MigrationLoggingConfig`
 // runs them in order: the deployable's chain, then each context's.
 //
 // Version scheme: `V<version>__<Module>_<Name>.sql` — `<version>` is the

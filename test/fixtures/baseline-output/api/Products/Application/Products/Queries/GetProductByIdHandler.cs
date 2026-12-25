@@ -14,15 +14,15 @@ namespace Api.Products.Application.Products.Queries;
 
 public sealed class GetProductByIdHandler : IQueryHandler<GetProductByIdQuery, ProductResponse?>
 {
-    private readonly IProductRepository _repo;
-    public GetProductByIdHandler(IProductRepository repo)
+    private readonly IProductRepository _products;
+    public GetProductByIdHandler(IProductRepository products)
     {
-        _repo = repo;
+        _products = products;
     }
 
     public async ValueTask<ProductResponse?> Handle(GetProductByIdQuery query, CancellationToken cancellationToken)
     {
-        var found = await _repo.GetByIdAsync(query.Id, cancellationToken);
+        var found = await _products.GetByIdAsync(query.Id, cancellationToken);
         return found is null ? null : new ProductResponse(found.Id.Value, found.Sku, new MoneyResponse(global::System.Math.Round(found.Price.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", System.Globalization.CultureInfo.InvariantCulture), found.Price.Currency), found.RowVersion, found.Display);
     }
 }

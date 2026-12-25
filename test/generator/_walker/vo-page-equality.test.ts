@@ -84,42 +84,56 @@ async function boardFile(target: string, withVoCompare = true): Promise<string> 
   return hit![1];
 }
 
-const JS_TARGETS: ReadonlyArray<{ target: string; scope: RegExp }> = [
-  { target: "react", scope: /function loomValueEquals\(a: unknown, b: unknown\): boolean \{/ },
+const JS_TARGETS: ReadonlyArray<{
+  target: string;
+  helper: string;
+  scope: RegExp;
+}> = [
+  {
+    target: "react",
+    helper: "valueEquals",
+    scope: /function valueEquals\(a: unknown, b: unknown\): boolean \{/,
+  },
   // Inside the `<script setup>` block, which the template reads.
   {
     target: "vue",
-    scope: /<script setup lang="ts">[\s\S]*function loomValueEquals\([\s\S]*<\/script>/,
+    helper: "valueEquals",
+    scope: /<script setup lang="ts">[\s\S]*function valueEquals\([\s\S]*<\/script>/,
   },
   {
     target: "svelte",
-    scope: /<script lang="ts">[\s\S]*function loomValueEquals\([\s\S]*<\/script>/,
+    helper: "valueEquals",
+    scope: /<script lang="ts">[\s\S]*function valueEquals\([\s\S]*<\/script>/,
   },
-  { target: "angular", scope: /function loomValueEquals\(a: unknown, b: unknown\): boolean \{/ },
+  {
+    target: "angular",
+    helper: "valueEquals",
+    scope: /function valueEquals\(a: unknown, b: unknown\): boolean \{/,
+  },
 ];
 
 describe("value-object == in page expressions compares by value", () => {
-  for (const { target, scope } of JS_TARGETS) {
-    it(`${target}: renders loomValueEquals and defines it in scope`, async () => {
+  for (const { target, helper, scope } of JS_TARGETS) {
+    it(`${target}: renders the helper and defines it in scope`, async () => {
       const page = await boardFile(target);
-      expect(page).toContain(`loomValueEquals(row.shipTo, row.billTo) ? "same"`);
-      expect(page).toContain(`(!loomValueEquals(row.shipTo, row.billTo)) ? "moved"`);
+      expect(page).toContain(`${helper}(row.shipTo, row.billTo) ? "same"`);
+      expect(page).toContain(`(!${helper}(row.shipTo, row.billTo)) ? "moved"`);
       // `.equals` lowers to the same (parenthesised) node.
-      expect(page).toContain(`(loomValueEquals(row.shipTo, row.billTo)) ? "eqyes"`);
-      expect(page).toContain(`loomValueEquals(row.alt, row.shipTo) ? "altsame"`);
+      expect(page).toContain(`(${helper}(row.shipTo, row.billTo)) ? "eqyes"`);
+      expect(page).toContain(`${helper}(row.alt, row.shipTo) ? "altsame"`);
       expect(page).not.toMatch(/row\.shipTo !?== row\.billTo/);
       expect(page).toMatch(scope);
       // Scalar comparisons and the presence test keep the host operator.
       expect(page).toContain("(row.shipTo.zip === row.billTo.zip)");
       expect(page).toContain("(row.alt === null)");
       if (target === "angular") {
-        expect(page).toContain("protected readonly loomValueEquals = loomValueEquals;");
+        expect(page).toContain(`protected readonly ${helper} = ${helper};`);
       }
     });
 
     it(`${target}: a page with no value-object comparison carries no helper`, async () => {
       const page = await boardFile(target, false);
-      expect(page).not.toContain("loomValueEquals");
+      expect(page).not.toContain(`${helper}(`);
     });
   }
 });

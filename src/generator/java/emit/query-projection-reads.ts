@@ -32,7 +32,7 @@ import { projectionSourceContext } from "../../../ir/util/projection-source.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
-import { plural, snake } from "../../../util/naming.js";
+import { snake } from "../../../util/naming.js";
 import { javaProjectRef, javaRef } from "../../_imports/java.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
@@ -314,7 +314,7 @@ function aggregationQueryExpr(
     ...paramBinds,
     ...scope.binds.map(
       (a) =>
-        `.setParameter(${JSON.stringify(principalParamName(a))}, ${principalBindExpr(a, "__cu")})`,
+        `.setParameter(${JSON.stringify(principalParamName(a))}, ${principalBindExpr(a, "__caller")})`,
     ),
   ].join("");
   const factory = native ? "createNativeQuery" : "createQuery";
@@ -336,7 +336,7 @@ function paramsReadBy(filter: ExprIR | undefined): Set<string> {
  *  no claim. */
 function aggregationPrelude(scope: AggregationScope, basePkg: string): string[] {
   if (scope.binds.length === 0) return [];
-  return [`        var __cu = ${authPkg(basePkg)}.CurrentUserAccessor.currentOrNull();`];
+  return [`        var __caller = ${authPkg(basePkg)}.CurrentUserAccessor.currentOrNull();`];
 }
 
 /** Run an aggregation body with the PROMOTED capabilities it `ignoring`s
@@ -375,7 +375,7 @@ function queryProjectionReadNames(proj: ProjectionIR, ctx: EnrichedBoundedContex
   }
   return new Set([
     "a",
-    "__a",
+    "__loaded",
     repoField(source),
     ...proj.query!.joins.flatMap((j) => [repoField(j.aggregate), `${N.stem(j.aggregate)}ById`]),
   ]);
@@ -755,7 +755,7 @@ export function renderJavaQueryProjections(
           aggMapVar.set(join.aggregate, mapVar);
           mapLines.push(
             `        var ${mapVar} = ${repoField(join.aggregate)}.findAll().stream()`,
-            `            .collect(${javaRef("java.util.stream", "Collectors")}.toMap(__a -> __a.id().value(), __a -> __a));`,
+            `            .collect(${javaRef("java.util.stream", "Collectors")}.toMap(__loaded -> __loaded.id().value(), __loaded -> __loaded));`,
           );
         }
         // The join keys on `<idRef>` rendered off the source row `a`, then `.value()`
@@ -1124,7 +1124,7 @@ function renderSelectWire(t: TypeIR, expr: ExprIR, aliasMap: Map<string, JoinMap
 }
 
 function repoField(aggName: string): string {
-  return `${N.stem(plural(aggName))}Repository`;
+  return `${N.stem(aggName)}Repository`;
 }
 
 /** Normalise the optional flag into the type, matching `dto.ts`'s `eff` so a
