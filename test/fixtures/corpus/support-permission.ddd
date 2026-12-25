@@ -79,38 +79,38 @@ system SupportPermission {
   test e2e "the permission admits a caller who is no member, with a reason" against d {
     as { id: "sam", tenantId: "none", permissions: ["shop.support", "shop.ordersArchive"] }
     in { tenant: acme, reason: "ticket 42" }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.orders.getById(o).title).toBe("Desk")
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.sales.sweepAsSupport({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.getOrderById(id: o.id).title).toBe("Desk")
+    expect(ShopApi.listOrgs().total).toBe(2)
+    expect(ShopApi.sweepAsSupport(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
     in { tenant: acme }
-    expect(api.orders.all()).toThrow(400)
+    expect(ShopApi.listOrders()).toThrow(400)
   }
 
   test e2e "without the permission the same caller is refused" against d {
     as { id: "pat", tenantId: "none", permissions: ["shop.ordersArchive"] }
     in { tenant: acme, reason: "ticket 42" }
-    expect(api.orders.all()).toThrow(403)
-    expect(api.orgs.all()).toThrow(403)
+    expect(ShopApi.listOrders()).toThrow(403)
+    expect(ShopApi.listOrgs()).toThrow(403)
   }
 
   test e2e "a member's grants replace the permission inside their tenant, not in another" against d {
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.support"] }
-    expect(api.orgs.all().total).toBe(1)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2")).toThrow(404)
+    expect(ShopApi.listOrgs().total).toBe(1)
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2")).toThrow(404)
     in { tenant: globex, reason: "ticket 43" }
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orders.all().total).toBe(0)
+    expect(ShopApi.listOrgs().total).toBe(2)
+    expect(ShopApi.listOrders().total).toBe(0)
   }
 
   test e2e "the write rule reads the permission too" against d {
     as { id: "sam", tenantId: "none", permissions: ["shop.support"] }
     in { tenant: globex, reason: "ticket 44" }
-    api.orgs.update("00000000-0000-4000-8000-0000000000a1", { name: "Acme Ltd" })
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000a1").name).toBe("Acme Ltd")
+    ShopApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "Acme Ltd")
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000a1").name).toBe("Acme Ltd")
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.support"] }
-    expect(api.orgs.update("00000000-0000-4000-8000-0000000000a1", { name: "Mine" })).toThrow(403)
+    expect(ShopApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "Mine")).toThrow(403)
   }
 }
 

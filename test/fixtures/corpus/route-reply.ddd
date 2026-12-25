@@ -47,18 +47,18 @@ system RouteReply {
   }
 
   test e2e "the host aggregate's reads stay plain" against d {
-    expect(api.orders.all().items.length).toBe(0)
-    expect(api.orders.getById("00000000-0000-4000-8000-000000000000")).toThrow(404)
+    expect(SalesApi.listOrders().items.length).toBe(0)
+    expect(SalesApi.getOrderById(id: "00000000-0000-4000-8000-000000000000")).toThrow(404)
   }
 
   test e2e "a raw body answers the field's text and an attachment its file name" against d {
-    let csv = api.sales.exportOrders({ since: "2026-01-01" })
+    let csv = SalesApi.exportOrders(since: "2026-01-01")
     expect(csv.content).toBe("ref,since\na1,2026-01-01\n")
     expect(csv.name).toBe("orders-2026-01-01.csv")
   }
 
   test e2e "a header carries its field and the rest stays on the JSON body" against d {
-    let counted = api.sales.countOrders({ tag: "late" })
+    let counted = SalesApi.countOrders(tag: "late")
     expect(counted.total).toBe(3)
     expect(counted.note).toBe("late")
   }

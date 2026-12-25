@@ -48,17 +48,17 @@ system Ledger {
   // reads back the wrong balance here (compile-clean but runtime-wrong), which
   // the per-feature behavioural legs (all five backends) now catch.
   test e2e "the append-only fold reconstructs balance across deposit + withdraw" against d {
-    let a = api.accounts.create({ owner: "alice" })
-    api.accounts.deposit(a, { amount: 100 })
-    api.accounts.withdraw(a, { amount: 30 })
-    let read = api.accounts.getById(a)
+    let a = LedgerApi.openAccount(owner: "alice")
+    LedgerApi.depositAccount(id: a.id, amount: 100)
+    LedgerApi.withdrawAccount(id: a.id, amount: 30)
+    let read = LedgerApi.getAccountById(id: a.id)
     expect(read.owner).toBe("alice")
     expect(read.balance).toBe(70)
 
     // A command whose folded state breaks an invariant is refused before the
     // append, so the balance a later read folds is unchanged.
-    expect(api.accounts.deposit(a, { amount: 5000 })).toThrow(422)
-    expect(api.accounts.getById(a).balance).toBe(70)
+    expect(LedgerApi.depositAccount(id: a.id, amount: 5000)).toThrow(422)
+    expect(LedgerApi.getAccountById(id: a.id).balance).toBe(70)
 
     // The root LIST route — `all` on an event-sourced aggregate is a bare
     // ARRAY, not the paged envelope, because it FOLDS every stream rather than
@@ -70,7 +70,7 @@ system Ledger {
     // Read here, in the FIRST block, while exactly ONE stream exists — the
     // second block opens another account, and a multi-stream fold has no
     // declared order to record.
-    let listed = api.accounts.all()
+    let listed = LedgerApi.listAccounts()
     expect(listed.length).toBe(1)
   }
 }

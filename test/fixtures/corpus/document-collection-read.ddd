@@ -69,26 +69,26 @@ system DocCollectionRead {
   // a backend that filtered the wrong list, or lost the containment across the
   // re-embed, lands a different number here.
   test e2e "collection reads fold the document's own in-memory lists" against d {
-    let o = api.orders.create({ reference: "R1", tags: ["bulk", "rush"] })
-    api.orders.addLine(o, { sku: "A", qty: 4 })
-    api.orders.addLine(o, { sku: "B", qty: 11 })
+    let o = ShopApi.createOrder(reference: "R1", tags: ["bulk", "rush"])
+    ShopApi.addLineOrder(id: o.id, sku: "A", qty: 4)
+    ShopApi.addLineOrder(id: o.id, sku: "B", qty: 11)
 
     // `lines.sum(l => l.qty)` over the containment the two appends built.
-    api.orders.retotal(o)
-    let totalled = api.orders.getById(o)
+    ShopApi.retotalOrder(id: o.id)
+    let totalled = ShopApi.getOrderById(id: o.id)
     expect(totalled.total).toBe(15)
 
     // `lines.count` — the whole-list member read, not a lambda fold.
-    api.orders.recount(o)
-    let counted = api.orders.getById(o)
+    ShopApi.recountOrder(id: o.id)
+    let counted = ShopApi.getOrderById(id: o.id)
     expect(counted.lineCount).toBe(2)
 
     // Two collection PREDICATES in guards: `.any(λ)` over the containment (the
     // qty-11 line satisfies it) and `.contains` over the scalar array.  A
     // backend that read either list wrong fails the precondition and 422s
     // instead of reaching the increment.
-    api.orders.markBulk(o)
-    let bulked = api.orders.getById(o)
+    ShopApi.markBulkOrder(id: o.id)
+    let bulked = ShopApi.getOrderById(id: o.id)
     expect(bulked.total).toBe(16)
     expect(bulked.lines.length).toBe(2)
 
@@ -98,21 +98,21 @@ system DocCollectionRead {
     // fixture exercises both kinds in one body.
     expect(bulked.tags).toContain("bulk")
 
-    let listed = api.orders.all()
+    let listed = ShopApi.listOrders()
     expect(listed.length).toBe(1)
 
     // The canonical update rewrites root scalars only — the containment the
     // folds depend on must survive it (same trap `document.ddd` pins).
-    api.orders.update(o, { reference: "R2", total: 16, lineCount: 2, tags: ["bulk"] })
-    let updated = api.orders.getById(o)
+    ShopApi.updateOrder(id: o.id, reference: "R2", total: 16, lineCount: 2, tags: ["bulk"])
+    let updated = ShopApi.getOrderById(id: o.id)
     expect(updated.reference).toBe("R2")
     // `toContain` over a STRING subject — substring, the matcher's other
     // lowering, on a plain scalar field.
     expect(updated.reference).toContain("R")
     expect(updated.lines.length).toBe(2)
 
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

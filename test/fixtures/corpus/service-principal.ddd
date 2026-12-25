@@ -83,13 +83,13 @@ system ServicePrincipal {
 
   test e2e "a block run as the service principal holds its role's grants in the caller's tenant" against d {
     as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.orders.archive(o)).toThrow(403)
-    expect(api.sales.sweepAsCaller({ order: o.id })).toThrow(403)
-    expect(api.sales.sweepAsCause({ order: o.id })).toThrow(403)
-    expect(api.orders.getById(o).archived).toBe(false)
-    expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.archiveOrder(id: o.id)).toThrow(403)
+    expect(ShopApi.sweepAsCaller(order: o.id)).toThrow(403)
+    expect(ShopApi.sweepAsCause(order: o.id)).toThrow(403)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(false)
+    expect(ShopApi.sweepAsJanitor(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
 }
 

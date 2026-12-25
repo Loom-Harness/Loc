@@ -42,28 +42,28 @@ system IgnoringOnCreate {
   }
 
   test e2e "an ignored capability leaves the supplied values on the row" against d {
-    let imported = api.books.importEntryHandler({ memo: "old", at: "2001-02-03T04:05:06Z", author: "import-bot" })
-    let e = api.entries.getById(imported)
+    let imported = LedgerApi.importEntryHandler(memo: "old", at: "2001-02-03T04:05:06Z", author: "import-bot")
+    let e = LedgerApi.getEntryById(id: imported.id)
     expect(e.createdAt).toBe("2001-02-03T04:05:06Z")
     expect(e.updatedAt).toBe("2001-02-03T04:05:06Z")
     expect(e.createdBy).toBe("import-bot")
     expect(e.updatedBy).toBe("import-bot")
 
-    let back = api.books.backdateEntryHandler({ memo: "mine", at: "2002-02-03T04:05:06Z" })
-    let b = api.entries.getById(back)
+    let back = LedgerApi.backdateEntryHandler(memo: "mine", at: "2002-02-03T04:05:06Z")
+    let b = LedgerApi.getEntryById(id: back.id)
     expect(b.createdAt).toBe("2002-02-03T04:05:06Z")
     expect(b.createdBy).not.toBe("import-bot")
 
-    api.entries.update(imported, { memo: "edited" })
-    let edited = api.entries.getById(imported)
+    LedgerApi.updateEntry(id: imported.id, memo: "edited")
+    let edited = LedgerApi.getEntryById(id: imported.id)
     expect(edited.createdAt).toBe("2001-02-03T04:05:06Z")
     expect(edited.updatedAt).not.toBe("2001-02-03T04:05:06Z")
     expect(edited.createdBy).toBe("import-bot")
 
-    api.entries.create({ memo: "typed in" })
-    expect(api.entries.all().items.length).toBe(3)
-    api.entries.destroy(imported)
-    expect(api.entries.all().items.length).toBe(2)
+    LedgerApi.createEntry(memo: "typed in")
+    expect(LedgerApi.listEntries().items.length).toBe(3)
+    LedgerApi.destroyEntry(id: imported.id)
+    expect(LedgerApi.listEntries().items.length).toBe(2)
   }
 }
 

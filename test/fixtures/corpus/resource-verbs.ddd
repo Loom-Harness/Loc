@@ -53,28 +53,28 @@ system ResourceVerbs {
   }
 
   test e2e "a handler reads a queue's counters and an object store's keys" against d {
-    expect(api.desk.submit("a")).toBe(1)
-    expect(api.desk.submit("b")).toBe(1)
+    expect(DeskApi.submit(text: "a")).toBe(1)
+    expect(DeskApi.submit(text: "b")).toBe(1)
 
     // Nothing consumes the queue: both messages wait.
-    let stats = api.desk.jobStats()
+    let stats = DeskApi.jobStats()
     expect(stats.depth).toBe(2)
     expect(stats.consumers).toBe(0)
-    expect(api.desk.backlog()).toBe(2)
+    expect(DeskApi.backlog()).toBe(2)
 
     // Keys keep their `/` and answer unmangled, in key order, on every store.
-    let keys = api.desk.noteKeys("notes/")
+    let keys = DeskApi.noteKeys(prefix: "notes/")
     expect(keys.length).toBe(2)
     expect(keys.first()).toBe("notes/a")
     expect(keys.where(k => k == "notes/b").length).toBe(1)
-    expect(api.desk.noteKeys("notes_").length).toBe(0)
-    expect(api.desk.noteKeys("other/").length).toBe(0)
+    expect(DeskApi.noteKeys(prefix: "notes_").length).toBe(0)
+    expect(DeskApi.noteKeys(prefix: "other/").length).toBe(0)
 
-    let n = api.notes.create({ text: "x" })
-    api.notes.update(n, { text: "y" })
-    expect(api.notes.getById(n).text).toBe("y")
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n)
+    let n = DeskApi.createNote(text: "x")
+    DeskApi.updateNote(id: n.id, text: "y")
+    expect(DeskApi.getNoteById(id: n.id).text).toBe("y")
+    expect(DeskApi.listNotes().total).toBe(1)
+    DeskApi.destroyNote(id: n.id)
   }
 }
 

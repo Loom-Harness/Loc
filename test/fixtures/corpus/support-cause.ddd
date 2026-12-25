@@ -81,19 +81,19 @@ system SupportCause {
   test e2e "a support person's cause runs with their token permissions and no role" against d {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"] }
     in { tenant: acme, reason: "ticket 42" }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.sweepAsCause(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
 
   test e2e "a member's cause runs with the role's grants" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    let o = api.orders.create({ title: "Chair" })
-    expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Chair")
+    expect(ShopApi.sweepAsCause(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.ordersArchive"] }
-    let p = api.orders.create({ title: "Lamp" })
-    expect(api.sales.sweepAsCause({ order: p.id })).toThrow(403)
+    let p = ShopApi.createOrder(title: "Lamp")
+    expect(ShopApi.sweepAsCause(order: p.id)).toThrow(403)
   }
 }
 

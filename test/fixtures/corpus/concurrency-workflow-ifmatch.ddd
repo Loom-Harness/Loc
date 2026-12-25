@@ -40,18 +40,18 @@ system ConcurrencyWorkflowIfMatchSystem {
   }
 
   test e2e "a workflow's saves ignore the request's stale If-Match" against d {
-    let a = api.docs.create({ title: "a" })
-    let b = api.docs.create({ title: "b" })
-    let aRead = api.docs.getById(a)
+    let a = DocsApi.createDoc(title: "a")
+    let b = DocsApi.createDoc(title: "b")
+    let aRead = DocsApi.getDocById(id: a.id)
 
     // `a` moves to version 2; `b` stays at 1.  The tag below is 1: stale for
     // `a`, current for `b` — the header cannot be the version of both.
-    api.docs.rename(a, { t: "a2" }, { ifMatch: aRead.rowVersion })
+    DocsApi.renameDoc(id: a.id, t: "a2", ifMatch: aRead.rowVersion)
 
-    api.renameBoth.run({ a: a.id, b: b.id, t: "both" }, { ifMatch: aRead.rowVersion })
+    DocsApi.startRenameBoth(a: a.id, b: b.id, t: "both", ifMatch: aRead.rowVersion)
 
-    let aAfter = api.docs.getById(a)
-    let bAfter = api.docs.getById(b)
+    let aAfter = DocsApi.getDocById(id: a.id)
+    let bAfter = DocsApi.getDocById(id: b.id)
     expect(aAfter.title).toBe("both")
     expect(aAfter.rowVersion).toBe(aRead.rowVersion + 2)
     expect(bAfter.title).toBe("both")
@@ -59,14 +59,14 @@ system ConcurrencyWorkflowIfMatchSystem {
 
     // The same stale tag on the operation route itself IS refused: the header
     // is the operation's, not the workflow's.
-    expect(api.docs.rename(a, { t: "lost" }, { ifMatch: aRead.rowVersion })).toThrow(409)
+    expect(DocsApi.renameDoc(id: a.id, t: "lost", ifMatch: aRead.rowVersion)).toThrow(409)
 
     // The rest of the derived surface, so every route has a caller.
-    api.docs.update(b, { title: "edited" })
-    let docs = api.docs.all()
+    DocsApi.updateDoc(id: b.id, title: "edited")
+    let docs = DocsApi.listDocs()
     expect(docs.total).toBe(2)
-    api.docs.destroy(a)
-    api.docs.destroy(b)
+    DocsApi.destroyDoc(id: a.id)
+    DocsApi.destroyDoc(id: b.id)
   }
 }
 

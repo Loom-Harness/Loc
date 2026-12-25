@@ -42,24 +42,24 @@ system UniquePerOrg {
 
   test e2e "a sku is unique inside a tenant; a serial across every tenant" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let a1 = api.items.create({ sku: "A-1", serial: "S-1" })
+    let a1 = StockApi.createItem(sku: "A-1", serial: "S-1")
     // The same sku twice in one tenant is a conflict.
-    expect(api.items.create({ sku: "A-1", serial: "S-2" })).toThrow(409)
+    expect(StockApi.createItem(sku: "A-1", serial: "S-2")).toThrow(409)
 
     // Another tenant may hold the same sku.
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    let g1 = api.items.create({ sku: "A-1", serial: "S-3" })
-    expect(api.items.getById(g1).sku).toBe("A-1")
-    expect(api.items.all().total).toBe(1)
+    let g1 = StockApi.createItem(sku: "A-1", serial: "S-3")
+    expect(StockApi.getItemById(id: g1.id).sku).toBe("A-1")
+    expect(StockApi.listItems().total).toBe(1)
     // A serial is unique across every tenant.
-    expect(api.items.create({ sku: "B-1", serial: "S-1" })).toThrow(409)
+    expect(StockApi.createItem(sku: "B-1", serial: "S-1")).toThrow(409)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.items.getById(a1).serial).toBe("S-1")
-    api.items.update(a1, { sku: "A-2", serial: "S-1" })
-    expect(api.items.getById(g1)).toThrow(404)
-    api.items.destroy(a1)
-    expect(api.items.getById(a1)).toThrow(404)
+    expect(StockApi.getItemById(id: a1.id).serial).toBe("S-1")
+    StockApi.updateItem(id: a1.id, sku: "A-2", serial: "S-1")
+    expect(StockApi.getItemById(id: g1.id)).toThrow(404)
+    StockApi.destroyItem(id: a1.id)
+    expect(StockApi.getItemById(id: a1.id)).toThrow(404)
   }
 }
 

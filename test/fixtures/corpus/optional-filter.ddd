@@ -40,27 +40,27 @@ system OptionalFilterSys {
   }
 
   test e2e "an absent filter admits every row and a present one narrows" against d {
-    let a = api.items.create({ category: "book", tag: "new", claimed: false })
-    let b = api.items.create({ category: "book", tag: "used", claimed: false })
-    let c = api.items.create({ category: "pen", tag: "new", claimed: false })
-    expect(api.orders.search({}).total).toBe(3)
-    expect(api.orders.search({ category: "book" }).total).toBe(2)
-    expect(api.orders.search({ tag: "new" }).total).toBe(2)
-    expect(api.orders.search({ category: "book", tag: "used" }).total).toBe(1)
-    expect(api.orders.search({ category: "cup" }).total).toBe(0)
+    let a = ShopApi.createItem(category: "book", tag: "new", claimed: false)
+    let b = ShopApi.createItem(category: "book", tag: "used", claimed: false)
+    let c = ShopApi.createItem(category: "pen", tag: "new", claimed: false)
+    expect(ShopApi.search().total).toBe(3)
+    expect(ShopApi.search(category: "book").total).toBe(2)
+    expect(ShopApi.search(tag: "new").total).toBe(2)
+    expect(ShopApi.search(category: "book", tag: "used").total).toBe(1)
+    expect(ShopApi.search(category: "cup").total).toBe(0)
 
     // The same criterion in memory: absent parameters admit, a mismatch refuses.
-    api.items.claim(a, {})
-    api.items.claim(b, { wantCategory: "book" })
-    expect(api.items.claim(c, { wantCategory: "book" })).toThrow(422)
-    expect(api.items.getById(a).claimed).toBe(true)
-    expect(api.items.getById(b).claimed).toBe(true)
-    expect(api.items.getById(c).claimed).toBe(false)
+    ShopApi.claimItem(id: a.id)
+    ShopApi.claimItem(id: b.id, wantCategory: "book")
+    expect(ShopApi.claimItem(id: c.id, wantCategory: "book")).toThrow(422)
+    expect(ShopApi.getItemById(id: a.id).claimed).toBe(true)
+    expect(ShopApi.getItemById(id: b.id).claimed).toBe(true)
+    expect(ShopApi.getItemById(id: c.id).claimed).toBe(false)
 
-    api.items.update(a, { category: "book", tag: "old", claimed: true })
-    expect(api.items.all().total).toBe(3)
-    api.items.destroy(a)
-    expect(api.items.all().total).toBe(2)
+    ShopApi.updateItem(id: a.id, category: "book", tag: "old", claimed: true)
+    expect(ShopApi.listItems().total).toBe(3)
+    ShopApi.destroyItem(id: a.id)
+    expect(ShopApi.listItems().total).toBe(2)
   }
 }
 

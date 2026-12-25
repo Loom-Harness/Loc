@@ -120,46 +120,46 @@ system WorkflowTwoHandlesDocumentEventlog {
   }
 
   test e2e "two handles on one document row or one event stream: the stale save answers 409" against d {
-    let n = api.notes.create({ text: "n", hits: 0 })
+    let n = LedgerApi.createNote(text: "n", hits: 0)
 
-    api.ledger.hitViaSecond({ n: n.id })
-    let afterSecond = api.notes.getById(n)
+    LedgerApi.hitViaSecond(n: n.id)
+    let afterSecond = LedgerApi.getNoteById(id: n.id)
     expect(afterSecond.hits).toBe(1)
 
-    api.ledger.hitSameTwice({ n: n.id })
-    let afterSame = api.notes.getById(n)
+    LedgerApi.hitSameTwice(n: n.id)
+    let afterSame = LedgerApi.getNoteById(id: n.id)
     expect(afterSame.hits).toBe(3)
 
-    expect(api.ledger.hitTwice({ n: n.id })).toThrow(409)
-    let afterTwice = api.notes.getById(n)
+    expect(LedgerApi.hitTwice(n: n.id)).toThrow(409)
+    let afterTwice = LedgerApi.getNoteById(id: n.id)
     expect(afterTwice.hits).toBe(3)
 
-    let a = api.accounts.create({ owner: "o" })
+    let a = LedgerApi.openAccount(owner: "o")
 
-    api.ledger.withdrawViaSecond({ a: a.id, amount: 10 })
-    let w1 = api.accounts.getById(a)
+    LedgerApi.withdrawViaSecond(a: a.id, amount: 10)
+    let w1 = LedgerApi.getAccountById(id: a.id)
     expect(w1.balance).toBe(90)
 
-    api.ledger.withdrawSameTwice({ a: a.id })
-    let w2 = api.accounts.getById(a)
+    LedgerApi.withdrawSameTwice(a: a.id)
+    let w2 = LedgerApi.getAccountById(id: a.id)
     expect(w2.balance).toBe(70)
 
-    expect(api.ledger.withdrawTwice({ a: a.id, amount: 60 })).toThrow(409)
-    let w3 = api.accounts.getById(a)
+    expect(LedgerApi.withdrawTwice(a: a.id, amount: 60)).toThrow(409)
+    let w3 = LedgerApi.getAccountById(id: a.id)
     expect(w3.balance).toBe(70)
 
     // The rest of the derived surface, so every route has a caller.
-    api.accounts.withdraw(a, { amount: 5 })
-    let accts = api.accounts.all()
+    LedgerApi.withdrawAccount(id: a.id, amount: 5)
+    let accts = LedgerApi.listAccounts()
     expect(accts.length).toBe(1)
     expect(accts.first().balance).toBe(65)
-    api.notes.hit(n)
-    api.notes.update(n, { text: "renamed", hits: 9 })
-    let notes = api.notes.all()
+    LedgerApi.hitNote(id: n.id)
+    LedgerApi.updateNote(id: n.id, text: "renamed", hits: 9)
+    let notes = LedgerApi.listNotes()
     expect(notes.length).toBe(1)
     expect(notes.first().text).toBe("renamed")
-    api.notes.destroy(n)
-    let gone = api.notes.all()
+    LedgerApi.destroyNote(id: n.id)
+    let gone = LedgerApi.listNotes()
     expect(gone.length).toBe(0)
   }
 }

@@ -44,30 +44,30 @@ system HandlerUnionResult {
   }
 
   test e2e "a handler answers an inline union on the tagged wire" against d {
-    let t = api.tickets.create({ title: "pump" })
-    let n = api.tickets.classify(t, { kind: "number" })
+    let t = DeskApi.createTicket(title: "pump")
+    let n = DeskApi.classifyTicket(id: t.id, kind: "number")
     expect(n.type).toBe("int")
     expect(n.value).toBe(7)
-    let s = api.tickets.classify(t, { kind: "name" })
+    let s = DeskApi.classifyTicket(id: t.id, kind: "name")
     expect(s.type).toBe("string")
     expect(s.value).toBe("pump")
 
-    expect(api.tickets.decide(t, { kind: "reject", notes: "x" })).toThrow(422)
-    let repaired = api.tickets.decide(t, { kind: "repair", notes: "seal" })
+    expect(DeskApi.decideTicket(id: t.id, kind: "reject", notes: "x")).toThrow(422)
+    let repaired = DeskApi.decideTicket(id: t.id, kind: "repair", notes: "seal")
     expect(repaired.type).toBe("Repaired")
     expect(repaired.notes).toBe("seal")
-    let replaced = api.tickets.decide(t, { kind: "replace", notes: "impeller" })
+    let replaced = DeskApi.decideTicket(id: t.id, kind: "replace", notes: "impeller")
     expect(replaced.type).toBe("Replaced")
     expect(replaced.part).toBe("impeller")
 
     // The remaining generated routes.
-    expect(api.tickets.getById(t).title).toBe("pump")
-    api.tickets.update(t, { title: "pump 2" })
-    expect(api.tickets.getById(t).title).toBe("pump 2")
-    let listed = api.tickets.all({ sort: "title", dir: "asc" })
+    expect(DeskApi.getTicketById(id: t.id).title).toBe("pump")
+    DeskApi.updateTicket(id: t.id, title: "pump 2")
+    expect(DeskApi.getTicketById(id: t.id).title).toBe("pump 2")
+    let listed = DeskApi.listTickets(sortKey: "title", sortDir: "asc")
     expect(listed.items.length).toBe(1)
-    api.tickets.destroy(t)
-    expect(api.tickets.getById(t)).toThrow(404)
+    DeskApi.destroyTicket(id: t.id)
+    expect(DeskApi.getTicketById(id: t.id)).toThrow(404)
   }
 }
 

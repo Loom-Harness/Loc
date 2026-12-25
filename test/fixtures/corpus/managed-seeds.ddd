@@ -41,8 +41,8 @@ system ManagedSeeds {
   }
 
   test e2e "a server-owned field with no default reads back at its language-defined seed" against d {
-    let t = api.tickets.create({ title: "Seeded" })
-    let read = api.tickets.getById(t)
+    let t = DeskApi.createTicket(title: "Seeded")
+    let read = DeskApi.getTicketById(id: t.id)
     expect(read.title).toBe("Seeded")
     expect(read.hits).toBe(0)
     expect(read.weight).toBe(0)
@@ -51,7 +51,7 @@ system ManagedSeeds {
     expect(read.labels.length).toBe(0)
     // `openedAt` is now — the wire golden pins that it is a timestamp, not null.
     expect(read.openedAt).not.toBeNull()
-    let listed = api.tickets.all()
+    let listed = DeskApi.listTickets()
     expect(listed.items.length).toBe(1)
   }
 }

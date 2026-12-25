@@ -45,36 +45,36 @@ system UniqueConflictSystem {
 
   test e2e "a unique key is enforced by the database on every write" against d {
     // ── single-column key ───────────────────────────────────────────────────
-    let ada = api.members.create({ email: "ada@example.com", name: "Ada" })
-    let bob = api.members.create({ email: "bob@example.com", name: "Bob" })
-    expect(api.members.create({ email: "ada@example.com", name: "Imposter" })).toThrow(409)
-    expect(api.members.all().total).toBe(2)
+    let ada = DirectoryApi.createMember(email: "ada@example.com", name: "Ada")
+    let bob = DirectoryApi.createMember(email: "bob@example.com", name: "Bob")
+    expect(DirectoryApi.createMember(email: "ada@example.com", name: "Imposter")).toThrow(409)
+    expect(DirectoryApi.listMembers().total).toBe(2)
 
     // An update into a taken key is refused and changes nothing.
-    expect(api.members.update(bob, { email: "ada@example.com", name: "Bob" })).toThrow(409)
-    expect(api.members.getById(bob).email).toBe("bob@example.com")
+    expect(DirectoryApi.updateMember(id: bob.id, email: "ada@example.com", name: "Bob")).toThrow(409)
+    expect(DirectoryApi.getMemberById(id: bob.id).email).toBe("bob@example.com")
 
     // A key freed by a destroy can be taken again.
-    api.members.destroy(ada)
-    let again = api.members.create({ email: "ada@example.com", name: "Ada again" })
-    expect(api.members.getById(again).name).toBe("Ada again")
+    DirectoryApi.destroyMember(id: ada.id)
+    let again = DirectoryApi.createMember(email: "ada@example.com", name: "Ada again")
+    expect(DirectoryApi.getMemberById(id: again.id).name).toBe("Ada again")
 
     // ── compound key: the PAIR is unique, not each half ─────────────────────
-    let eu = api.listings.create({ sku: "A-1", region: "eu", title: "Lamp" })
-    let us = api.listings.create({ sku: "A-1", region: "us", title: "Lamp" })
-    let other = api.listings.create({ sku: "B-2", region: "eu", title: "Desk" })
-    expect(api.listings.create({ sku: "A-1", region: "eu", title: "Clone" })).toThrow(409)
-    expect(api.listings.all().total).toBe(3)
-    expect(api.listings.getById(eu).title).toBe("Lamp")
-    expect(api.listings.getById(us).region).toBe("us")
-    expect(api.listings.getById(other).sku).toBe("B-2")
+    let eu = DirectoryApi.createListing(sku: "A-1", region: "eu", title: "Lamp")
+    let us = DirectoryApi.createListing(sku: "A-1", region: "us", title: "Lamp")
+    let other = DirectoryApi.createListing(sku: "B-2", region: "eu", title: "Desk")
+    expect(DirectoryApi.createListing(sku: "A-1", region: "eu", title: "Clone")).toThrow(409)
+    expect(DirectoryApi.listListings().total).toBe(3)
+    expect(DirectoryApi.getListingById(id: eu.id).title).toBe("Lamp")
+    expect(DirectoryApi.getListingById(id: us.id).region).toBe("us")
+    expect(DirectoryApi.getListingById(id: other.id).sku).toBe("B-2")
 
     // Moving one half onto a taken pair is refused; onto a free pair, allowed.
-    expect(api.listings.update(other, { sku: "A-1", region: "us", title: "Desk" })).toThrow(409)
-    api.listings.update(other, { sku: "A-1", region: "apac", title: "Desk" })
-    expect(api.listings.getById(other).region).toBe("apac")
-    api.listings.destroy(us)
-    expect(api.listings.all().total).toBe(2)
+    expect(DirectoryApi.updateListing(id: other.id, sku: "A-1", region: "us", title: "Desk")).toThrow(409)
+    DirectoryApi.updateListing(id: other.id, sku: "A-1", region: "apac", title: "Desk")
+    expect(DirectoryApi.getListingById(id: other.id).region).toBe("apac")
+    DirectoryApi.destroyListing(id: us.id)
+    expect(DirectoryApi.listListings().total).toBe(2)
   }
 }
 

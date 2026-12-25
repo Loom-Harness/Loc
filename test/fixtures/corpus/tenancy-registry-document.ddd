@@ -43,40 +43,40 @@ system TenancyRegistryDocument {
 
   test e2e "a switch is admitted by the document registry's own read scope" against d {
     as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000f0", role: "founder" }
-    let globex = api.orgs.create({ name: "Globex" })
+    let globex = BooksApi.createOrg(name: "Globex")
 
     // A clerk reads no tenant but the one the claim names, so enters no other.
     as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
-    expect(api.orgs.all().length).toBe(0)
+    expect(BooksApi.listOrgs().length).toBe(0)
     in { tenant: globex, reason: "curious" }
-    expect(api.notes.all()).toThrow(403)
+    expect(BooksApi.listNotes()).toThrow(403)
 
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
     in { tenant: globex, reason: "ticket 1" }
-    expect(api.orgs.getById(globex).name).toBe("Globex")
-    let note = api.notes.create({ text: "entered" })
-    expect(api.notes.getById(note).text).toBe("entered")
-    expect(api.notes.all().items.length).toBe(1)
+    expect(BooksApi.getOrgById(id: globex.id).name).toBe("Globex")
+    let note = BooksApi.createNote(text: "entered")
+    expect(BooksApi.getNoteById(id: note.id).text).toBe("entered")
+    expect(BooksApi.listNotes().items.length).toBe(1)
 
     // The embedded rows are stored under the caller's tenant, so the caller
     // reads them back, and an update leaves the creator on the row.
-    let memo = api.memos.create({ title: "m" })
-    expect(api.memos.getById(memo).createdBy).toBe("sam")
-    api.memos.update(memo, { title: "m2" })
-    expect(api.memos.getById(memo).title).toBe("m2")
-    expect(api.memos.getById(memo).createdBy).toBe("sam")
-    let slip = api.slips.create({ title: "s" })
-    expect(api.slips.getById(slip).createdBy).toBe("sam")
-    api.slips.update(slip, { title: "s2" })
-    expect(api.slips.getById(slip).title).toBe("s2")
-    expect(api.slips.getById(slip).createdBy).toBe("sam")
+    let memo = BooksApi.createMemo(title: "m")
+    expect(BooksApi.getMemoById(id: memo.id).createdBy).toBe("sam")
+    BooksApi.updateMemo(id: memo.id, title: "m2")
+    expect(BooksApi.getMemoById(id: memo.id).title).toBe("m2")
+    expect(BooksApi.getMemoById(id: memo.id).createdBy).toBe("sam")
+    let slip = BooksApi.createSlip(title: "s")
+    expect(BooksApi.getSlipById(id: slip.id).createdBy).toBe("sam")
+    BooksApi.updateSlip(id: slip.id, title: "s2")
+    expect(BooksApi.getSlipById(id: slip.id).title).toBe("s2")
+    expect(BooksApi.getSlipById(id: slip.id).createdBy).toBe("sam")
     // …and the list reads them, under the same floor.
-    expect(api.memos.all().length).toBe(1)
-    expect(api.slips.all().length).toBe(1)
-    api.memos.destroy(memo)
-    api.slips.destroy(slip)
-    expect(api.memos.getById(memo)).toThrow(404)
-    expect(api.slips.getById(slip)).toThrow(404)
+    expect(BooksApi.listMemos().length).toBe(1)
+    expect(BooksApi.listSlips().length).toBe(1)
+    BooksApi.destroyMemo(id: memo.id)
+    BooksApi.destroySlip(id: slip.id)
+    expect(BooksApi.getMemoById(id: memo.id)).toThrow(404)
+    expect(BooksApi.getSlipById(id: slip.id)).toThrow(404)
   }
 }
 

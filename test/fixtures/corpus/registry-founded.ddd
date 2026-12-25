@@ -115,29 +115,29 @@ system RegistryFounded {
 
   test e2e "a founded tenant's event carries the owner the create request named" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let o = api.orgs.create({ name: "Acme", owner: "ann@acme.test" })
-    let found = api.foundings.all().items.where(f => f.org == o.id)
+    let o = PeopleApi.createOrg(name: "Acme", owner: "ann@acme.test")
+    let found = PeopleApi.listFoundings().items.where(f => f.org == o.id)
     expect(found.first().owner).toBe("ann@acme.test")
   }
 
   test e2e "the founding listener, with no tenant, reads every tenant in the registry" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let o = api.orgs.create({ name: "Hooli" })
-    let found = api.foundings.all().items.where(f => f.org == o.id)
+    let o = PeopleApi.createOrg(name: "Hooli")
+    let found = PeopleApi.listFoundings().items.where(f => f.org == o.id)
     expect(found.length >= 4).toBe(true)
   }
 
   test e2e "a tenant founded with no owner raises the event with none" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let o = api.orgs.create({ name: "Solo" })
-    let found = api.foundings.all().items.where(f => f.org == o.id)
+    let o = PeopleApi.createOrg(name: "Solo")
+    let found = PeopleApi.listFoundings().items.where(f => f.org == o.id)
     expect(found.first().owner).toBe(null)
   }
 
   test e2e "a member reads the registry row of every tenant they belong to, from any tenant" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
-    let names = api.orgs.all().items.map(o => o.name)
+    expect(PeopleApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    let names = PeopleApi.listOrgs().items.map(o => o.name)
     expect(names.contains("Acme")).toBe(true)
     expect(names.contains("Globex")).toBe(true)
     expect(names.contains("Initech")).toBe(false)
@@ -145,73 +145,73 @@ system RegistryFounded {
 
   test e2e "a member reads another tenant's row but writes only the tenant they operate in" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Globex Corp" })).toThrow(404)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    expect(PeopleApi.updateOrg(id: "00000000-0000-4000-8000-0000000000b2", name: "Globex Corp")).toThrow(404)
+    expect(PeopleApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
   }
 
   test e2e "a member searches the tenants they may read, and no others" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    let glo = api.directory.searchOrgs({ q: "gLo" })
+    let glo = PeopleApi.searchOrgs(q: "gLo")
     expect(glo.total).toBe(1)
     expect(glo.items.first().name).toBe("Globex")
-    expect(api.directory.searchOrgs({ q: "Initech" }).total).toBe(0)
-    let every = api.directory.searchOrgs({})
+    expect(PeopleApi.searchOrgs(q: "Initech").total).toBe(0)
+    let every = PeopleApi.searchOrgs()
     expect(every.items.map(o => o.name).contains("Acme")).toBe(true)
     expect(every.items.map(o => o.name).contains("Initech")).toBe(false)
   }
 
   test e2e "the feed names each of the caller's own active tenants, and no one else's" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    let mine = api.people.myMemberships()
+    let mine = PeopleApi.myMemberships()
     expect(mine.where(m => m.name == "Acme").count()).toBe(1)
     expect(mine.where(m => m.name == "Globex").count()).toBe(1)
     expect(mine.where(m => m.name == "Initech").count()).toBe(0)
     as { id: "zed", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    expect(api.people.myMemberships().count()).toBe(0)
+    expect(PeopleApi.myMemberships().count()).toBe(0)
   }
 
   test e2e "a membership that has ended reads no row" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000c3")).toThrow(404)
+    expect(PeopleApi.getOrgById(id: "00000000-0000-4000-8000-0000000000c3")).toThrow(404)
   }
 
   test e2e "founding a tenant with an owner invites them as its first member in the founder role" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let o = api.orgs.create({ name: "Umbrella", owner: "fay@umbrella.test" })
-    let sent = api.inviteLogs.all().items.where(l => l.email == "fay@umbrella.test")
+    let o = PeopleApi.createOrg(name: "Umbrella", owner: "fay@umbrella.test")
+    let sent = PeopleApi.listInviteLogs().items.where(l => l.email == "fay@umbrella.test")
     expect(sent.length).toBe(1)
     expect(sent.first().role).toBe("admin")
   }
 
   test e2e "the founding listener's instances have no tenant and no reader" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let o = api.orgs.create({ name: "Hidden", owner: "hal@hidden.test" })
-    expect(api.memberFounding.instances()).toThrow(403)
-    expect(api.memberFounding.instance(o.id)).toThrow(403)
+    let o = PeopleApi.createOrg(name: "Hidden", owner: "hal@hidden.test")
+    expect(PeopleApi.listMemberFoundingInstances()).toThrow(403)
+    expect(PeopleApi.getMemberFoundingInstance(id: o.id)).toThrow(403)
   }
 
   test e2e "the authored invite replaces the generated one and holds its role ceiling" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
-    expect(api.members.create({ email: "oz@acme.test", role: "owner" })).toThrow(422)
-    let m = api.members.create({ email: "amy@acme.test", role: "admin" })
-    expect(api.members.getById(m).role).toBe("admin")
-    expect(api.inviteLogs.all().items.where(l => l.email == "amy@acme.test").length).toBe(1)
+    expect(PeopleApi.createMember(email: "oz@acme.test", role: "owner")).toThrow(422)
+    let m = PeopleApi.createMember(email: "amy@acme.test", role: "admin")
+    expect(PeopleApi.getMemberById(id: m.id).role).toBe("admin")
+    expect(PeopleApi.listInviteLogs().items.where(l => l.email == "amy@acme.test").length).toBe(1)
   }
 
   test e2e "a tenant founded with no owner invites nobody" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let before = api.inviteLogs.all().items.length
-    let o = api.orgs.create({ name: "Quiet" })
-    expect(api.inviteLogs.all().items.length).toBe(before)
+    let before = PeopleApi.listInviteLogs().items.length
+    let o = PeopleApi.createOrg(name: "Quiet")
+    expect(PeopleApi.listInviteLogs().items.length).toBe(before)
   }
 
   test e2e "the founder's first request into the tenant they founded is admitted" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
-    let o = api.orgs.create({ name: "Vandelay", owner: "art@vandelay.test" })
+    let o = PeopleApi.createOrg(name: "Vandelay", owner: "art@vandelay.test")
     as { id: "art", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "art@vandelay.test", emailVerified: true, permissions: [] }
     in { tenant: o }
-    expect(api.orgs.getById(o.id).name).toBe("Vandelay")
-    let mine = api.people.myMemberships()
+    expect(PeopleApi.getOrgById(id: o.id).name).toBe("Vandelay")
+    let mine = PeopleApi.myMemberships()
     expect(mine.length).toBe(1)
     expect(mine.first().role).toBe("admin")
   }

@@ -40,8 +40,8 @@ system E2EProject {
   }
 
   test e2e "create an order then read it back" against api {
-    let o = api.orders.create({ code: "A-1", total: 10 })
-    let read = api.orders.getById(o)
+    let o = OrdersApi.createOrder(code: "A-1", total: 10)
+    let read = OrdersApi.getOrderById(id: o.id)
     expect(read.code).toBe("A-1")
   }
 }

@@ -48,23 +48,23 @@ system VoDateInvariant {
   }
 
   test e2e "a value-object date ordering invariant judges calendar order" against d {
-    let b = api.bookings.create({ guest: "Ada", stay: { checkIn: "2026-01-30", checkOut: "2026-02-02" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })
-    let read = api.bookings.getById(b)
+    let b = LodgingApi.createBooking(guest: "Ada", stay: { checkIn: "2026-01-30", checkOut: "2026-02-02" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" })
+    let read = LodgingApi.getBookingById(id: b.id)
     expect(read.stay.checkIn).toBe("2026-01-30")
     expect(read.stay.checkOut).toBe("2026-02-02")
-    expect(api.bookings.create({ guest: "Bob", stay: { checkIn: "2026-02-02", checkOut: "2026-01-30" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })).toThrow(422)
-    expect(api.bookings.create({ guest: "Cy", stay: { checkIn: "2026-03-01", checkOut: "2026-03-01" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })).toThrow(422)
-    let all = api.bookings.all()
+    expect(LodgingApi.createBooking(guest: "Bob", stay: { checkIn: "2026-02-02", checkOut: "2026-01-30" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" })).toThrow(422)
+    expect(LodgingApi.createBooking(guest: "Cy", stay: { checkIn: "2026-03-01", checkOut: "2026-03-01" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" })).toThrow(422)
+    let all = LodgingApi.listBookings()
     expect(all.total).toBe(1)
 
     // 09:00+02:00 is 07:00Z — BEFORE opens, though it sorts after it as text.
-    expect(api.bookings.create({ guest: "Di", stay: { checkIn: "2026-01-30", checkOut: "2026-02-02" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T09:00:00+02:00" } })).toThrow(422)
+    expect(LodgingApi.createBooking(guest: "Di", stay: { checkIn: "2026-01-30", checkOut: "2026-02-02" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T09:00:00+02:00" })).toThrow(422)
 
-    api.bookings.update(b, { guest: "Ada", stay: { checkIn: "2026-01-30", checkOut: "2026-02-05" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })
-    expect(api.bookings.getById(b).stay.checkOut).toBe("2026-02-05")
-    expect(api.bookings.update(b, { guest: "Ada", stay: { checkIn: "2026-02-05", checkOut: "2026-01-30" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" } })).toThrow(422)
-    api.bookings.destroy(b)
-    expect(api.bookings.getById(b)).toThrow(404)
+    LodgingApi.updateBooking(id: b.id, guest: "Ada", stay: { checkIn: "2026-01-30", checkOut: "2026-02-05" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" })
+    expect(LodgingApi.getBookingById(id: b.id).stay.checkOut).toBe("2026-02-05")
+    expect(LodgingApi.updateBooking(id: b.id, guest: "Ada", stay: { checkIn: "2026-02-05", checkOut: "2026-01-30" }, window: { opens: "2026-01-30T08:00:00Z", closes: "2026-01-30T11:00:00+02:00" })).toThrow(422)
+    LodgingApi.destroyBooking(id: b.id)
+    expect(LodgingApi.getBookingById(id: b.id)).toThrow(404)
   }
 }
 

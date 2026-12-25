@@ -65,34 +65,34 @@ system CrossTenantWrite {
 
   test e2e "a row read across tenants is written only in its own tenant" against d {
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    let a = api.jobs.create({ code: "x" })
+    let a = DeskApi.createJob(code: "x")
     as { id: "gus", tenantId: "globex", role: "clerk" }
-    let g = api.jobs.create({ code: "x" })
+    let g = DeskApi.createJob(code: "x")
 
     // A wrong tenant: refused, and the other tenant's row is not written.
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    expect(api.desk.closeAs("x", "initech")).toThrow(403)
-    expect(api.jobs.getById(a).closed).toBe(false)
+    expect(DeskApi.closeAs(c: "x", org: "initech")).toThrow(403)
+    expect(DeskApi.getJobById(id: a.id).closed).toBe(false)
     as { id: "gus", tenantId: "globex", role: "clerk" }
-    expect(api.jobs.getById(g).closed).toBe(false)
+    expect(DeskApi.getJobById(id: g.id).closed).toBe(false)
 
     // The same for the row a local held: a wrong tenant writes nothing of it.
-    let s = api.jobs.create({ code: "solo" })
-    expect(api.desk.closeFoundAs("solo", "acme")).toThrow(403)
-    expect(api.jobs.getById(s).closed).toBe(false)
-    api.desk.closeFoundAs("solo", "globex")
-    expect(api.jobs.getById(s).closed).toBe(true)
+    let s = DeskApi.createJob(code: "solo")
+    expect(DeskApi.closeFoundAs(c: "solo", org: "acme")).toThrow(403)
+    expect(DeskApi.getJobById(id: s.id).closed).toBe(false)
+    DeskApi.closeFoundAs(c: "solo", org: "globex")
+    expect(DeskApi.getJobById(id: s.id).closed).toBe(true)
 
     // Each row in its own tenant.
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    api.desk.closeEverywhere("x")
-    expect(api.jobs.getById(a).closed).toBe(true)
+    DeskApi.closeEverywhere(c: "x")
+    expect(DeskApi.getJobById(id: a.id).closed).toBe(true)
     as { id: "gus", tenantId: "globex", role: "clerk" }
-    expect(api.jobs.getById(g).closed).toBe(true)
+    expect(DeskApi.getJobById(id: g.id).closed).toBe(true)
 
     // The scoped routes keep to the caller's own tenant.
-    expect(api.jobs.all().total).toBe(2)
-    expect(api.jobs.close(a)).toThrow(404)
+    expect(DeskApi.listJobs().total).toBe(2)
+    expect(DeskApi.closeJob(id: a.id)).toThrow(404)
   }
 }
 

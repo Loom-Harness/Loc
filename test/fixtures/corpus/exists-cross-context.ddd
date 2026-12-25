@@ -61,26 +61,26 @@ system ExistsCrossContext {
   test e2e "an exists in one context reads another context's rows, inside their read scope" against d {
     // Globex's pass names dan and topic Q4; acme cannot see it.
     as { id: "carl", tenantId: "globex", role: "clerk" }
-    api.passes.create({ holder: "dan", topic: "Q4", open: true })
+    CoreApi.createPass(holder: "dan", topic: "Q4", open: true)
 
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    let q3 = api.passes.create({ holder: "ann", topic: "Q3", open: true })
-    expect(api.desk.getPassById({ id: q3.id }).holder).toBe("ann")
-    api.desk.updatePass({ id: q3.id, holder: "ann", topic: "Q3", open: true })
-    api.passes.create({ holder: "bob", topic: "Q4", open: false })
+    let q3 = CoreApi.createPass(holder: "ann", topic: "Q3", open: true)
+    expect(CoreApi.getPassById(id: q3.id).holder).toBe("ann")
+    CoreApi.updatePass(id: q3.id, holder: "ann", topic: "Q3", open: true)
+    CoreApi.createPass(holder: "bob", topic: "Q4", open: false)
 
     // The create gate: ann holds an open pass, bob's is closed, and dan's
     // pass belongs to another tenant.
-    api.docs.create({ title: "Q3" })
-    api.docs.create({ title: "Q4" })
+    CoreApi.createDoc(title: "Q3")
+    CoreApi.createDoc(title: "Q4")
     as { id: "bob", tenantId: "acme", role: "clerk" }
-    expect(api.docs.create({ title: "Q5" })).toThrow(403)
+    expect(CoreApi.createDoc(title: "Q5")).toThrow(403)
     as { id: "dan", tenantId: "acme", role: "clerk" }
-    expect(api.docs.create({ title: "Q6" })).toThrow(403)
+    expect(CoreApi.createDoc(title: "Q6")).toThrow(403)
 
     // The criterion: only Q3 has an open pass on its topic in acme.
-    expect(api.docs.passedDocs().count()).toBe(1)
-    expect(api.docs.passedDocs().first().title).toBe("Q3")
+    expect(CoreApi.passedDocs().count()).toBe(1)
+    expect(CoreApi.passedDocs().first().title).toBe("Q3")
   }
 }
 

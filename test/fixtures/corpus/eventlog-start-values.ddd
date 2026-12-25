@@ -54,8 +54,8 @@ system Tallies {
   }
 
   test e2e "every field has a value before an event assigns it" against d {
-    let t = api.tallies.create({ title: "June" })
-    let fresh = api.tallies.getById(t)
+    let t = TallyApi.openTally(title: "June")
+    let fresh = TallyApi.getTallyById(id: t.id)
     expect(fresh.title).toBe("June")
     expect(fresh.total).toBe(money("0.0000"))
     expect(fresh.entries).toBe(0)
@@ -65,23 +65,23 @@ system Tallies {
     expect(fresh.state).toBe("new")
     expect(fresh.lastSeenBy).toBe(null)
     expect(fresh.note).toBe(null)
-    expect(api.tallies.all().length).toBe(1)
+    expect(TallyApi.listTallies().length).toBe(1)
   }
 
   test e2e "arithmetic in an applier folds onto the start value" against d {
-    let t = api.tallies.create({ title: "July" })
-    api.tallies.add(t, { amount: money("2.50"), late: false })
-    api.tallies.add(t, { amount: money("4.00"), late: true })
-    api.tallies.take(t, { amount: money("1.25") })
-    let read = api.tallies.getById(t)
+    let t = TallyApi.openTally(title: "July")
+    TallyApi.addTally(id: t.id, amount: money("2.50"), late: false)
+    TallyApi.addTally(id: t.id, amount: money("4.00"), late: true)
+    TallyApi.takeTally(id: t.id, amount: money("1.25"))
+    let read = TallyApi.getTallyById(id: t.id)
     expect(read.total).toBe(money("5.2500"))
     expect(read.entries).toBe(3)
     expect(read.late).toBe(1)
-    api.tallies.inspect(t, { by: "Ada" })
-    expect(api.tallies.getById(t).lastSeenBy).toBe("Ada")
-    api.tallies.shut(t)
-    expect(api.tallies.getById(t).state).toBe("closed")
-    expect(api.tallies.add(t, { amount: money("1.00"), late: false })).toThrow(409)
+    TallyApi.inspectTally(id: t.id, by: "Ada")
+    expect(TallyApi.getTallyById(id: t.id).lastSeenBy).toBe("Ada")
+    TallyApi.shutTally(id: t.id)
+    expect(TallyApi.getTallyById(id: t.id).state).toBe("closed")
+    expect(TallyApi.addTally(id: t.id, amount: money("1.00"), late: false)).toThrow(409)
   }
 }
 

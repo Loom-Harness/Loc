@@ -111,9 +111,9 @@ system Desk {
 
   test e2e "a manager sweeps an order as the janitor" against d {
     as { id: "mia", tenantId: "acme", role: "manager", permissions: [] }
-    let o = api.orders.create({ title: "Desk" })
-    expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
-    expect(api.orders.getById(o).archived).toBe(true)
+    let o = ShopApi.createOrder(title: "Desk")
+    expect(ShopApi.sweepAsJanitor(order: o.id)).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
 }
 

@@ -48,32 +48,32 @@ system ScaffoldHandlersValueOps {
   }
 
   test e2e "a scaffolded operation handler answers its operation's value" against d {
-    let c = api.counters.create({ label: "a", total: 1, retired: false })
+    let c = TallyApi.createCounter(label: "a", total: 1, retired: false)
 
     // A scalar result answers 200 with the value, and the change persists.
-    expect(api.counters.bump(c, { by: 4 })).toBe(5)
-    expect(api.counters.getById(c).total).toBe(5)
-    expect(api.counters.rename(c, { to: "b" })).toBe("b")
-    expect(api.counters.getById(c).label).toBe("b")
+    expect(TallyApi.bumpCounter(id: c.id, by: 4)).toBe(5)
+    expect(TallyApi.getCounterById(id: c.id).total).toBe(5)
+    expect(TallyApi.renameCounter(id: c.id, to: "b")).toBe("b")
+    expect(TallyApi.getCounterById(id: c.id).label).toBe("b")
 
     // The aggregate answers its wire projection.
-    let touched = api.counters.touch(c, { by: 1 })
+    let touched = TallyApi.touchCounter(id: c.id, by: 1)
     expect(touched.id).toBe(c.id)
     expect(touched.label).toBe("b")
     expect(touched.total).toBe(6)
 
     // The permission probe answers `{ allowed }`, and the gate it reports holds.
-    expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(true)
-    api.counters.retire(c)
-    expect(api.counting.canRetireCounter({ id: c.id }).allowed).toBe(false)
-    expect(api.counters.retire(c)).toThrow(409)
+    expect(TallyApi.canRetireCounter(id: c.id).allowed).toBe(true)
+    TallyApi.retireCounter(id: c.id)
+    expect(TallyApi.canRetireCounter(id: c.id).allowed).toBe(false)
+    expect(TallyApi.retireCounter(id: c.id)).toThrow(409)
 
     // The remaining generated routes.
-    api.counters.update(c, { label: "z", total: 0 })
-    expect(api.counters.getById(c).label).toBe("z")
-    expect(api.counters.all().items.length).toBe(1)
-    api.counters.destroy(c)
-    expect(api.counters.getById(c)).toThrow(404)
+    TallyApi.updateCounter(id: c.id, label: "z", total: 0)
+    expect(TallyApi.getCounterById(id: c.id).label).toBe("z")
+    expect(TallyApi.listCounters().items.length).toBe(1)
+    TallyApi.destroyCounter(id: c.id)
+    expect(TallyApi.getCounterById(id: c.id)).toThrow(404)
   }
 }
 

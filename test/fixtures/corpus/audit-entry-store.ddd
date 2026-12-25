@@ -36,15 +36,15 @@ system AuditEntryStore {
   }
 
   test e2e "a permitted caller reads an empty audit trail" against d {
-    let trail = api.vault.trail()
+    let trail = OpsApi.trail()
     expect(trail.total).toBe(0)
     expect(trail.items.length).toBe(0)
-    let n = api.notes.create({ body: "first" })
-    api.notes.update(n, { body: "second" })
-    expect(api.notes.getById(n).body).toBe("second")
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n)
-    expect(api.vault.trail().total).toBe(0)
+    let n = OpsApi.createNote(body: "first")
+    OpsApi.updateNote(id: n.id, body: "second")
+    expect(OpsApi.getNoteById(id: n.id).body).toBe("second")
+    expect(OpsApi.listNotes().total).toBe(1)
+    OpsApi.destroyNote(id: n.id)
+    expect(OpsApi.trail().total).toBe(0)
   }
 }
 

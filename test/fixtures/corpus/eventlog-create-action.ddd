@@ -43,20 +43,20 @@ system EventLogCreate {
   }
 
   test e2e "a scaffolded create runs the create action, named by its parameters" against d {
-    let a = api.accounts.create({ holder: "alice", opening: 40 })
-    let read = api.accounts.getById(a)
+    let a = LedgerApi.createAccount(holder: "alice", opening: 40)
+    let read = LedgerApi.getAccountById(id: a.id)
     expect(read.owner).toBe("alice")
     expect(read.balance).toBe(40)
-    api.accounts.deposit(a, { amount: 2 })
-    expect(api.accounts.getById(a).balance).toBe(42)
-    expect(api.accounts.create({ holder: "bob", opening: -1 })).toThrow(422)
+    LedgerApi.depositAccount(id: a.id, amount: 2)
+    expect(LedgerApi.getAccountById(id: a.id).balance).toBe(42)
+    expect(LedgerApi.createAccount(holder: "bob", opening: -1)).toThrow(422)
     // The refused create appended nothing: one stream folds.
-    expect(api.accounts.all().length).toBe(1)
+    expect(LedgerApi.listAccounts().length).toBe(1)
   }
 
   test e2e "a handler's positional create runs the create action" against d {
-    let b = api.accounts.openFor("carol")
-    let read = api.accounts.getById(b)
+    let b = LedgerApi.openFor(holder: "carol")
+    let read = LedgerApi.getAccountById(id: b.id)
     expect(read.owner).toBe("carol")
     expect(read.balance).toBe(7)
   }

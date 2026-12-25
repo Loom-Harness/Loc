@@ -45,37 +45,37 @@ system ExistsReadGate {
 
   test e2e "who may not read bookings is not told which desks are booked" against d {
     as { id: "a", role: "agent" }
-    let a = api.desks.create({ label: "A1" })
-    let b = api.desks.create({ label: "B2" })
-    let held = api.bookings.create({ room: "A1", holder: "ann" })
-    expect(api.halls.takenDesks().count).toBe(1)
-    expect(api.halls.takenDesks().first().label).toBe("A1")
-    expect(api.halls.takenPage().total).toBe(1)
-    expect(api.halls.anyHeld("ann")).toBe(true)
-    expect(api.halls.anyHeld("bob")).toBe(false)
+    let a = HallsApi.createDesk(label: "A1")
+    let b = HallsApi.createDesk(label: "B2")
+    let held = HallsApi.createBooking(room: "A1", holder: "ann")
+    expect(HallsApi.takenDesks().count).toBe(1)
+    expect(HallsApi.takenDesks().first().label).toBe("A1")
+    expect(HallsApi.takenPage().total).toBe(1)
+    expect(HallsApi.anyHeld(holder: "ann")).toBe(true)
+    expect(HallsApi.anyHeld(holder: "bob")).toBe(false)
 
     as { id: "g", role: "guest" }
-    expect(api.bookings.all()).toThrow(403)
-    expect(api.halls.takenDesks()).toThrow(403)
-    expect(api.halls.takenPage()).toThrow(403)
+    expect(HallsApi.listBookings()).toThrow(403)
+    expect(HallsApi.takenDesks()).toThrow(403)
+    expect(HallsApi.takenPage()).toThrow(403)
     // A right guess and a wrong one get the same answer.
-    expect(api.halls.anyHeld("ann")).toThrow(403)
-    expect(api.halls.anyHeld("bob")).toThrow(403)
+    expect(HallsApi.anyHeld(holder: "ann")).toThrow(403)
+    expect(HallsApi.anyHeld(holder: "bob")).toThrow(403)
 
     // The author published this much, and no more of the booking.
-    expect(api.halls.occupiedDesks().count).toBe(1)
-    expect(api.halls.occupiedDesks().first().label).toBe("A1")
+    expect(HallsApi.occupiedDesks().count).toBe(1)
+    expect(HallsApi.occupiedDesks().first().label).toBe("A1")
 
     as { id: "a", role: "agent" }
-    expect(api.desks.all().total).toBe(2)
-    expect(api.desks.getById(b).label).toBe("B2")
-    api.desks.update(b, { label: "B3" })
-    api.bookings.update(held, { holder: "bob" })
-    expect(api.bookings.getById(held).holder).toBe("bob")
-    api.bookings.destroy(held)
-    expect(api.halls.occupiedDesks().count).toBe(0)
-    api.desks.destroy(a)
-    api.desks.destroy(b)
+    expect(HallsApi.listDesks().total).toBe(2)
+    expect(HallsApi.getDeskById(id: b.id).label).toBe("B2")
+    HallsApi.updateDesk(id: b.id, label: "B3")
+    HallsApi.updateBooking(id: held.id, holder: "bob")
+    expect(HallsApi.getBookingById(id: held.id).holder).toBe("bob")
+    HallsApi.destroyBooking(id: held.id)
+    expect(HallsApi.occupiedDesks().count).toBe(0)
+    HallsApi.destroyDesk(id: a.id)
+    HallsApi.destroyDesk(id: b.id)
   }
 }
 

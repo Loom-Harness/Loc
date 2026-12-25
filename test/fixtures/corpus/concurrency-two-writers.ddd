@@ -42,42 +42,42 @@ system ConcurrencyTwoWritersSystem {
   }
 
   test e2e "a stale If-Match on a named operation is refused with the 409, on every write path" against d {
-    let n = api.docs.create({ title: "first" })
-    let read = api.docs.getById(n)
+    let n = DocsApi.createDoc(title: "first")
+    let read = DocsApi.getDocById(id: n.id)
 
     // The current version is accepted on a named operation, and moves the row.
-    api.docs.rename(n, { t: "second" }, { ifMatch: read.rowVersion })
-    let moved = api.docs.getById(n)
+    DocsApi.renameDoc(id: n.id, t: "second", ifMatch: read.rowVersion)
+    let moved = DocsApi.getDocById(id: n.id)
     expect(moved.title).toBe("second")
     expect(moved.rowVersion).toBe(read.rowVersion + 1)
 
     // The same — now stale — version is refused, on a void and on a
     // value-returning operation; the row keeps the winning write.
-    expect(api.docs.rename(n, { t: "lost" }, { ifMatch: read.rowVersion })).toThrow(409)
-    expect(api.docs.retitle(n, { t: "lost" }, { ifMatch: read.rowVersion })).toThrow(409)
-    let kept = api.docs.getById(n)
+    expect(DocsApi.renameDoc(id: n.id, t: "lost", ifMatch: read.rowVersion)).toThrow(409)
+    expect(DocsApi.retitleDoc(id: n.id, t: "lost", ifMatch: read.rowVersion)).toThrow(409)
+    let kept = DocsApi.getDocById(id: n.id)
     expect(kept.title).toBe("second")
     expect(kept.rowVersion).toBe(moved.rowVersion)
 
     // A `shape: document` aggregate: the same contract on its guarded upsert.
-    let m = api.memos.create({ body: "draft" })
-    let mread = api.memos.getById(m)
-    api.memos.rewrite(m, { b: "final" }, { ifMatch: mread.rowVersion })
-    expect(api.memos.rewrite(m, { b: "lost" }, { ifMatch: mread.rowVersion })).toThrow(409)
-    let mkept = api.memos.getById(m)
+    let m = DocsApi.createMemo(body: "draft")
+    let mread = DocsApi.getMemoById(id: m.id)
+    DocsApi.rewriteMemo(id: m.id, b: "final", ifMatch: mread.rowVersion)
+    expect(DocsApi.rewriteMemo(id: m.id, b: "lost", ifMatch: mread.rowVersion)).toThrow(409)
+    let mkept = DocsApi.getMemoById(id: m.id)
     expect(mkept.body).toBe("final")
     expect(mkept.rowVersion).toBe(mread.rowVersion + 1)
 
     // The derived routes the case does not otherwise reach (the api-caller
     // census wants every one driven).  The row `n` stays for the probe.
-    api.docs.update(n, { title: "fourth" })
-    let spare = api.docs.create({ title: "spare" })
-    api.docs.destroy(spare)
-    let docs = api.docs.all()
+    DocsApi.updateDoc(id: n.id, title: "fourth")
+    let spare = DocsApi.createDoc(title: "spare")
+    DocsApi.destroyDoc(id: spare.id)
+    let docs = DocsApi.listDocs()
     expect(docs.total).toBe(1)
-    api.memos.update(m, { body: "edited" })
-    api.memos.destroy(m)
-    let memos = api.memos.all()
+    DocsApi.updateMemo(id: m.id, body: "edited")
+    DocsApi.destroyMemo(id: m.id)
+    let memos = DocsApi.listMemos()
     expect(memos.length).toBe(0)
   }
 }

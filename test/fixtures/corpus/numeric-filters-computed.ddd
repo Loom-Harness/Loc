@@ -33,20 +33,20 @@ system NumericFiltersComputed {
   }
 
   test e2e "an int or computed argument compares with a decimal field" against d {
-    let h = api.items.create({ label: "half", ratio: 0.5 })
-    api.items.create({ label: "nine", ratio: 9 })
-    api.items.create({ label: "ten", ratio: 10 })
-    api.items.create({ label: "hundred", ratio: 100 })
+    let h = ShopApi.createItem(label: "half", ratio: 0.5)
+    ShopApi.createItem(label: "nine", ratio: 9)
+    ShopApi.createItem(label: "ten", ratio: 10)
+    ShopApi.createItem(label: "hundred", ratio: 100)
 
     // As numbers 10 and 100 are over 9; as text neither is.
-    expect(api.shop.overWhole(9).total).toBe(2)
-    expect(api.shop.byAbsRatio(-10).total).toBe(1)
+    expect(ShopApi.overWhole(x: 9).total).toBe(2)
+    expect(ShopApi.byAbsRatio(x: -10).total).toBe(1)
 
-    api.items.update(h, { label: "halved", ratio: 0.5 })
-    expect(api.items.getById(h).label).toBe("halved")
-    expect(api.items.all().total).toBe(4)
-    api.items.destroy(h)
-    expect(api.shop.byAbsRatio(0.5).total).toBe(0)
+    ShopApi.updateItem(id: h.id, label: "halved", ratio: 0.5)
+    expect(ShopApi.getItemById(id: h.id).label).toBe("halved")
+    expect(ShopApi.listItems().total).toBe(4)
+    ShopApi.destroyItem(id: h.id)
+    expect(ShopApi.byAbsRatio(x: 0.5).total).toBe(0)
   }
 }
 

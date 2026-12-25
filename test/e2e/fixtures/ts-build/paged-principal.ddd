@@ -46,20 +46,20 @@ system PagedPrincipal {
 
   test e2e "a paged read over the principal answers each caller their own rows" against d {
     as { id: "ann", role: "clerk" }
-    let a = api.requests.create({ assignee: "ann", title: "Leave", open: true })
-    let b = api.requests.create({ assignee: "ann", title: "Sick", open: false })
-    let c = api.requests.create({ assignee: "bob", title: "Unpaid", open: true })
+    let a = LeaveApi.createRequest(assignee: "ann", title: "Leave", open: true)
+    let b = LeaveApi.createRequest(assignee: "ann", title: "Sick", open: false)
+    let c = LeaveApi.createRequest(assignee: "bob", title: "Unpaid", open: true)
 
-    expect(api.leave.listRequestByMyInbox({}).total).toBe(2)
-    expect(api.leave.listRequestByMyOpen({}).total).toBe(1)
-    expect(api.leave.listRequestByMyOpen({}).items.first().title).toBe("Leave")
-    expect(api.leave.assignedToCaller().total).toBe(2)
+    expect(LeaveApi.listRequestByMyInbox().total).toBe(2)
+    expect(LeaveApi.listRequestByMyOpen().total).toBe(1)
+    expect(LeaveApi.listRequestByMyOpen().items.first().title).toBe("Leave")
+    expect(LeaveApi.assignedToCaller().total).toBe(2)
 
     as { id: "bob", role: "clerk" }
-    expect(api.leave.listRequestByMyInbox({}).total).toBe(1)
-    expect(api.leave.listRequestByMyInbox({}).items.first().title).toBe("Unpaid")
-    expect(api.leave.listRequestByMyOpen({}).total).toBe(1)
-    expect(api.leave.assignedToCaller().total).toBe(1)
+    expect(LeaveApi.listRequestByMyInbox().total).toBe(1)
+    expect(LeaveApi.listRequestByMyInbox().items.first().title).toBe("Unpaid")
+    expect(LeaveApi.listRequestByMyOpen().total).toBe(1)
+    expect(LeaveApi.assignedToCaller().total).toBe(1)
   }
 }
 

@@ -51,31 +51,31 @@ system ValueCollectionCopy {
   }
 
   test e2e "a loaded value collection is copied, not shared" against d {
-    let first = api.ruleSets.create({ name: "first", rules: [
+    let first = RulesApi.createRuleSet(name: "first", rules: [
       { name: "a", weight: 1.5 },
       { name: "b", weight: 2 }
-    ] })
-    let next = api.draftNext.run({ source: first.id })
-    let copied = api.ruleSets.getById(next)
+    ])
+    let next = RulesApi.startDraftNext(source: first.id)
+    let copied = RulesApi.getRuleSetById(id: next)
     expect(copied.name).toBe("next")
     expect(copied.rules.count()).toBe(2)
     expect(copied.rules.first().name).toBe("a")
-    expect(api.ruleSets.getById(first).rules.count()).toBe(2)
+    expect(RulesApi.getRuleSetById(id: first.id).rules.count()).toBe(2)
 
-    let empty = api.ruleSets.create({ name: "empty", rules: [] })
-    api.adoptFrom.run({ target: empty.id, source: first.id })
-    let adopted = api.ruleSets.getById(empty)
+    let empty = RulesApi.createRuleSet(name: "empty", rules: [])
+    RulesApi.startAdoptFrom(target: empty.id, source: first.id)
+    let adopted = RulesApi.getRuleSetById(id: empty.id)
     expect(adopted.rules.count()).toBe(2)
     expect(decimal(adopted.rules.first().weight)).toBe(1.5)
-    expect(api.ruleSets.getById(first).rules.count()).toBe(2)
+    expect(RulesApi.getRuleSetById(id: first.id).rules.count()).toBe(2)
 
-    api.ruleSets.adopt(empty.id, { other: [{ name: "z", weight: 3 }] })
-    expect(api.ruleSets.getById(empty).rules.first().name).toBe("z")
-    api.ruleSets.update(next, { name: "renamed", rules: [] })
-    expect(api.ruleSets.getById(next).rules.count()).toBe(0)
-    expect(api.ruleSets.all().total).toBe(3)
-    api.ruleSets.destroy(next)
-    expect(api.ruleSets.getById(next)).toThrow(404)
+    RulesApi.adoptRuleSet(id: empty.id, other: [{ name: "z", weight: 3 }])
+    expect(RulesApi.getRuleSetById(id: empty.id).rules.first().name).toBe("z")
+    RulesApi.updateRuleSet(id: next, name: "renamed", rules: [])
+    expect(RulesApi.getRuleSetById(id: next).rules.count()).toBe(0)
+    expect(RulesApi.listRuleSets().total).toBe(3)
+    RulesApi.destroyRuleSet(id: next)
+    expect(RulesApi.getRuleSetById(id: next)).toThrow(404)
   }
 }
 

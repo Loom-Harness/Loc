@@ -49,34 +49,34 @@ system PartValueCollection {
   }
 
   test e2e "a part's value-object collection round-trips in order" against d {
-    let s = api.ruleSets.create({ name: "s" })
-    api.ruleSets.addRule(s, { key: "k", attr: "age", min: 18 })
-    let read = api.ruleSets.getById(s)
+    let s = MatchingApi.createRuleSet(name: "s")
+    MatchingApi.addRuleRuleSet(id: s.id, key: "k", attr: "age", min: 18)
+    let read = MatchingApi.getRuleSetById(id: s.id)
     expect(read.rules.length).toBe(1)
     expect(read.rules.first().conditions.length).toBe(2)
     expect(read.rules.first().conditions.first().attr).toBe("age")
     expect(read.rules.first().conditions.first().min).toBe(18)
 
     // A rebuilt rule replaces its conditions wholesale.
-    api.ruleSets.retune(s, { key: "k", attr: "income" })
-    let retuned = api.ruleSets.getById(s)
+    MatchingApi.retuneRuleSet(id: s.id, key: "k", attr: "income")
+    let retuned = MatchingApi.getRuleSetById(id: s.id)
     expect(retuned.rules.length).toBe(1)
     expect(retuned.rules.first().conditions.length).toBe(1)
     expect(retuned.rules.first().conditions.first().attr).toBe("income")
 
     // The list read loads the part's conditions through the bulk path.
-    let listed = api.ruleSets.all()
+    let listed = MatchingApi.listRuleSets()
     expect(listed.items.length).toBe(1)
     expect(listed.items.first().rules.first().conditions.length).toBe(1)
 
     // The canonical update leaves the rule and its conditions in place.
-    api.ruleSets.update(s, { name: "s2" })
-    let updated = api.ruleSets.getById(s)
+    MatchingApi.updateRuleSet(id: s.id, name: "s2")
+    let updated = MatchingApi.getRuleSetById(id: s.id)
     expect(updated.name).toBe("s2")
     expect(updated.rules.first().conditions.first().attr).toBe("income")
 
-    api.ruleSets.destroy(s)
-    let empty = api.ruleSets.all()
+    MatchingApi.destroyRuleSet(id: s.id)
+    let empty = MatchingApi.listRuleSets()
     expect(empty.items.length).toBe(0)
   }
 }

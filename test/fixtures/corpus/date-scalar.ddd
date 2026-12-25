@@ -71,46 +71,46 @@ system DateScalar {
   }
 
   test e2e "a date crosses the wire and the database as the calendar day it was written" against d {
-    let ada = api.patients.create({ name: "Ada", birthDate: "2026-01-01", nextVisit: null })
-    let bob = api.patients.create({ name: "Bob", birthDate: "1999-12-31", nextVisit: "2026-03-15" })
+    let ada = ClinicApi.createPatient(name: "Ada", birthDate: "2026-01-01", nextVisit: null)
+    let bob = ClinicApi.createPatient(name: "Bob", birthDate: "1999-12-31", nextVisit: "2026-03-15")
 
-    let read = api.patients.getById(ada)
+    let read = ClinicApi.getPatientById(id: ada.id)
     expect(read.birthDate).toBe("2026-01-01")
     expect(read.nextVisit).toBe(null)
     expect(read.birthYear).toBe(2026)
     expect(read.birthMonth).toBe(1)
     expect(read.birthDay).toBe(1)
     expect(read.label).toBe("Ada (2026-01-01)")
-    let bobFirst = api.patients.getById(bob)
+    let bobFirst = ClinicApi.getPatientById(id: bob.id)
     expect(bobFirst.nextVisit).toBe("2026-03-15")
     expect(bobFirst.daysToVisit).toBe(9571)
 
     // The operation-parameter ingress path.
-    api.patients.book(ada, { visit: "2026-02-28" })
-    expect(api.patients.getById(ada).nextVisit).toBe("2026-02-28")
+    ClinicApi.bookPatient(id: ada.id, visit: "2026-02-28")
+    expect(ClinicApi.getPatientById(id: ada.id).nextVisit).toBe("2026-02-28")
 
     // A date in a SQL comparison — the column against a bound date parameter.
     // Each cutoff answers at most one row (a `find` has no order, so a
     // two-row answer would be compared in whatever order each backend reads).
-    let older = api.clinic.listPatientsBornBefore("2000-01-01")
+    let older = ClinicApi.listPatientsBornBefore(cutoff: "2000-01-01")
     expect(older.count()).toBe(1)
     expect(older.first().name).toBe("Bob")
     // Strict `<` at the day boundary: Ada (2026-01-01) is not before 2026-01-01.
-    expect(api.clinic.listPatientsBornBefore("2026-01-01").count()).toBe(1)
-    expect(api.clinic.listPatientsBornBefore("1999-12-31").count()).toBe(0)
+    expect(ClinicApi.listPatientsBornBefore(cutoff: "2026-01-01").count()).toBe(1)
+    expect(ClinicApi.listPatientsBornBefore(cutoff: "1999-12-31").count()).toBe(0)
 
     // The update ingress path.
-    api.patients.update(bob, { name: "Bob", birthDate: "2000-02-29", nextVisit: null })
-    let bobRead = api.patients.getById(bob)
+    ClinicApi.updatePatient(id: bob.id, name: "Bob", birthDate: "2000-02-29", nextVisit: null)
+    let bobRead = ClinicApi.getPatientById(id: bob.id)
     expect(bobRead.birthDate).toBe("2000-02-29")
     expect(bobRead.nextVisit).toBe(null)
     expect(bobRead.birthDay).toBe(29)
 
-    let all = api.patients.all()
+    let all = ClinicApi.listPatients()
     expect(all.total).toBe(2)
-    api.patients.destroy(bob)
-    api.patients.destroy(ada)
-    expect(api.patients.getById(ada)).toThrow(404)
+    ClinicApi.destroyPatient(id: bob.id)
+    ClinicApi.destroyPatient(id: ada.id)
+    expect(ClinicApi.getPatientById(id: ada.id)).toThrow(404)
   }
 }
 

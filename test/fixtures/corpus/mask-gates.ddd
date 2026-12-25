@@ -60,37 +60,37 @@ system MaskGates {
 
   test e2e "a caller the mask refuses neither changes the field nor learns it" against d {
     as { id: "a", role: "agent" }
-    let e = api.emps.create({ name: "Ada", pay: 100 })
-    api.emps.regrade(e, { to: 200 })
-    expect(api.emps.getById(e).pay).toBe(200)
-    expect(api.staff.anyOver(150)).toBe(true)
-    let desk = api.desks.create({ room: "A1", holder: e.id })
-    expect(api.staff.desksOver(150).first().room).toBe("A1")
+    let e = PeopleApi.createEmp(name: "Ada", pay: 100)
+    PeopleApi.regradeEmp(id: e.id, to: 200)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(200)
+    expect(PeopleApi.anyOver(over: 150)).toBe(true)
+    let desk = PeopleApi.createDesk(room: "A1", holder: e.id)
+    expect(PeopleApi.desksOver(over: 150).first().room).toBe("A1")
 
     as { id: "s", role: "staff" }
-    expect(api.emps.regrade(e, { to: 1 })).toThrow(403)
-    expect(api.emps.propose(e, { to: 1 })).toThrow(403)
-    expect(api.adjust.run({ emp: e.id, to: 1 })).toThrow(403)
-    expect(api.staff.anyOver(150)).toThrow(403)
-    expect(api.staff.anyOver(900)).toThrow(403)
-    expect(api.staff.desksOver(150)).toThrow(403)
-    expect(api.desks.all().total).toBe(1)
-    expect(api.desks.getById(desk).room).toBe("A1")
-    expect(api.emps.all().items.first().pay).toBeNull()
+    expect(PeopleApi.regradeEmp(id: e.id, to: 1)).toThrow(403)
+    expect(PeopleApi.proposeEmp(id: e.id, to: 1)).toThrow(403)
+    expect(PeopleApi.startAdjust(emp: e.id, to: 1)).toThrow(403)
+    expect(PeopleApi.anyOver(over: 150)).toThrow(403)
+    expect(PeopleApi.anyOver(over: 900)).toThrow(403)
+    expect(PeopleApi.desksOver(over: 150)).toThrow(403)
+    expect(PeopleApi.listDesks().total).toBe(1)
+    expect(PeopleApi.getDeskById(id: desk.id).room).toBe("A1")
+    expect(PeopleApi.listEmps().items.first().pay).toBeNull()
 
     as { id: "a", role: "agent" }
-    expect(api.emps.getById(e).pay).toBe(200)
-    api.adjust.run({ emp: e.id, to: 300 })
-    expect(api.emps.getById(e).pay).toBe(300)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(200)
+    PeopleApi.startAdjust(emp: e.id, to: 300)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(300)
 
-    api.emps.propose(e, { to: 400 })
-    expect(api.emps.getById(e).pay).toBe(400)
+    PeopleApi.proposeEmp(id: e.id, to: 400)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(400)
 
     // A constant is the author's write, not the caller's.
     as { id: "s", role: "staff" }
-    api.emps.reset(e)
+    PeopleApi.resetEmp(id: e.id)
     as { id: "a", role: "agent" }
-    expect(api.emps.getById(e).pay).toBe(0)
+    expect(PeopleApi.getEmpById(id: e.id).pay).toBe(0)
   }
 }
 

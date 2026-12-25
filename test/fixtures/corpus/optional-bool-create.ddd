@@ -38,31 +38,31 @@ system Consents {
   }
 
   test e2e "an absent optional bool is null, a required one false" against d {
-    let sent = api.replies.create({ code: "a", agreed: null })
-    expect(api.replies.getById(sent).agreed).toBe(null)
-    expect(api.replies.getById(sent).seen).toBe(false)
-    let omitted = api.replies.create({ code: "b" })
-    expect(api.replies.getById(omitted).agreed).toBe(null)
-    let refused = api.replies.create({ code: "c", agreed: false })
-    expect(api.replies.getById(refused).agreed).toBe(false)
-    api.replies.answer(refused, { agreed: true })
-    expect(api.replies.getById(refused).agreed).toBe(true)
-    api.replies.update(refused, { code: "c", agreed: null, seen: true })
-    expect(api.replies.getById(refused).agreed).toBe(null)
-    api.replies.destroy(omitted)
-    expect(api.replies.all().total).toBe(2)
+    let sent = ConsentApi.createReply(code: "a", agreed: null)
+    expect(ConsentApi.getReplyById(id: sent.id).agreed).toBe(null)
+    expect(ConsentApi.getReplyById(id: sent.id).seen).toBe(false)
+    let omitted = ConsentApi.createReply(code: "b")
+    expect(ConsentApi.getReplyById(id: omitted.id).agreed).toBe(null)
+    let refused = ConsentApi.createReply(code: "c", agreed: false)
+    expect(ConsentApi.getReplyById(id: refused.id).agreed).toBe(false)
+    ConsentApi.answerReply(id: refused.id, agreed: true)
+    expect(ConsentApi.getReplyById(id: refused.id).agreed).toBe(true)
+    ConsentApi.updateReply(id: refused.id, code: "c", agreed: null, seen: true)
+    expect(ConsentApi.getReplyById(id: refused.id).agreed).toBe(null)
+    ConsentApi.destroyReply(id: omitted.id)
+    expect(ConsentApi.listReplies().total).toBe(2)
     // What a list page sends before a column is picked.
-    expect(api.replies.all({ sort: "", dir: "" }).total).toBe(2)
-    let noted = api.consent.take({ code: "d" })
-    expect(api.replies.getById(noted).agreed).toBe(null)
+    expect(ConsentApi.listReplies(sortKey: "", sortDir: "").total).toBe(2)
+    let noted = ConsentApi.take(code: "d")
+    expect(ConsentApi.getReplyById(id: noted.id).agreed).toBe(null)
   }
 
   test e2e "a miss answers 404 and a taken key 409" against d {
-    api.replies.create({ code: "x" })
-    expect(api.consent.one("x").code).toBe("x")
-    expect(api.consent.one("zz")).toThrow(404)
-    expect(api.replies.create({ code: "x" })).toThrow(409)
-    expect(api.consent.take({ code: "x" })).toThrow(409)
+    ConsentApi.createReply(code: "x")
+    expect(ConsentApi.one(code: "x").code).toBe("x")
+    expect(ConsentApi.one(code: "zz")).toThrow(404)
+    expect(ConsentApi.createReply(code: "x")).toThrow(409)
+    expect(ConsentApi.take(code: "x")).toThrow(409)
   }
 }
 

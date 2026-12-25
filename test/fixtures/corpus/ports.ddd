@@ -102,53 +102,53 @@ system Ports {
   }
 
   test e2e "each new charge is numbered by the provider" against d {
-    expect(api.billing.pay({ token: "tok_a" }).ref).toBe("ch_1")
-    expect(api.billing.pay({ token: "tok_b" }).ref).toBe("ch_2")
-    expect(api.billing.chargesMade()).toBe(2)
+    expect(BillingApi.pay(token: "tok_a").ref).toBe("ch_1")
+    expect(BillingApi.pay(token: "tok_b").ref).toBe("ch_2")
+    expect(BillingApi.chargesMade()).toBe(2)
   }
 
   test e2e "a declined card is the declared answer, an adapter failure is 502" against d {
-    expect(api.billing.pay({ token: "declined" })).toThrow(402)
-    expect(api.billing.pay({ token: "boom" })).toThrow(502)
-    expect(api.billing.chargesMade()).toBe(2)
+    expect(BillingApi.pay(token: "declined")).toThrow(402)
+    expect(BillingApi.pay(token: "boom")).toThrow(502)
+    expect(BillingApi.chargesMade()).toBe(2)
   }
 
   test e2e "a redelivered reaction charges under the same key and makes no new charge" against d {
-    let made = api.billing.chargesMade()
-    let calls = api.billing.chargeCalls()
-    let o = api.orders.create({ token: "tok_r" })
-    api.orders.checkout(o)
-    expect(api.billing.chargeCalls()).toBe(calls + 2)
-    expect(api.billing.chargesMade()).toBe(made + 1)
-    expect(api.receipts.all().items.length).toBe(1)
-    let rc = api.receipts.all().items.first()
-    expect(api.receipts.getById(rc).ref).toBe("ch_3")
-    expect(api.orders.all().items.length).toBe(1)
-    expect(api.orders.getById(o).token).toBe("tok_r")
-    api.orders.update(o, { token: "tok_s" })
-    api.receipts.update(rc, { ref: "ch_3x" })
-    expect(api.receipts.getById(rc).ref).toBe("ch_3x")
-    api.receipts.destroy(rc)
-    let m = api.receipts.create({ ref: "manual" })
-    expect(api.receipts.getById(m).ref).toBe("manual")
-    api.receipts.destroy(m)
-    api.orders.destroy(o)
-    expect(api.receipts.all().items.length).toBe(0)
+    let made = BillingApi.chargesMade()
+    let calls = BillingApi.chargeCalls()
+    let o = BillingApi.createOrder(token: "tok_r")
+    BillingApi.checkoutOrder(id: o.id)
+    expect(BillingApi.chargeCalls()).toBe(calls + 2)
+    expect(BillingApi.chargesMade()).toBe(made + 1)
+    expect(BillingApi.listReceipts().items.length).toBe(1)
+    let rc = BillingApi.listReceipts().items.first()
+    expect(BillingApi.getReceiptById(id: rc.id).ref).toBe("ch_3")
+    expect(BillingApi.listOrders().items.length).toBe(1)
+    expect(BillingApi.getOrderById(id: o.id).token).toBe("tok_r")
+    BillingApi.updateOrder(id: o.id, token: "tok_s")
+    BillingApi.updateReceipt(id: rc.id, ref: "ch_3x")
+    expect(BillingApi.getReceiptById(id: rc.id).ref).toBe("ch_3x")
+    BillingApi.destroyReceipt(id: rc.id)
+    let m = BillingApi.createReceipt(ref: "manual")
+    expect(BillingApi.getReceiptById(id: m.id).ref).toBe("manual")
+    BillingApi.destroyReceipt(id: m.id)
+    BillingApi.destroyOrder(id: o.id)
+    expect(BillingApi.listReceipts().items.length).toBe(0)
   }
 
   test e2e "a mail to an invalid recipient is 502, from a workflow and a handler" against d {
-    api.remind.run({ to: "ada@ports.test" })
-    expect(api.remind.run({ to: "" })).toThrow(502)
-    expect(api.billing.notify("bo@ports.test")).toBe(1)
-    expect(api.billing.notify("")).toThrow(502)
+    BillingApi.startRemind(to: "ada@ports.test")
+    expect(BillingApi.startRemind(to: "")).toThrow(502)
+    expect(BillingApi.notify(to: "bo@ports.test")).toBe(1)
+    expect(BillingApi.notify(to: "")).toThrow(502)
   }
 
   test e2e "a hand-written body calls the port under its own effect key" against d {
-    let made = api.billing.chargesMade()
-    let r = api.billing.payByHand({ token: "tok_h" })
+    let made = BillingApi.chargesMade()
+    let r = BillingApi.payByHand(token: "tok_h")
     expect(r.ref).toBe("ch_4")
-    expect(api.billing.chargesMade()).toBe(made + 1)
-    expect(api.billing.payByHand({ token: "boom" })).toThrow(502)
+    expect(BillingApi.chargesMade()).toBe(made + 1)
+    expect(BillingApi.payByHand(token: "boom")).toThrow(502)
   }
 }
 

@@ -59,20 +59,20 @@ system TimerEachTenant {
   test e2e "a timer's listener does each tenant's work" against d {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
     // A caller reads its own tenant's registry row alone; the listener reads all.
-    expect(api.orgs.all().items.map(o => o.name).join("|")).toBe("Acme")
-    expect(api.orgs.getById("a0000000-0000-4000-8000-000000000002")).toThrow(404)
-    let before = api.notes.all().items.where(n => n.text == "Acme").count
+    expect(CoreApi.listOrgs().items.map(o => o.name).join("|")).toBe("Acme")
+    expect(CoreApi.getOrgById(id: "a0000000-0000-4000-8000-000000000002")).toThrow(404)
+    let before = CoreApi.listNotes().items.where(n => n.text == "Acme").count
     advance 25h
     // One catch-up tick, so one note more, and only the tenant's own.
-    expect(api.notes.all().items.where(n => n.text == "Acme").count).toBe(before + 1)
-    expect(api.notes.all().items.where(n => n.text == "Globex").count).toBe(0)
+    expect(CoreApi.listNotes().items.where(n => n.text == "Acme").count).toBe(before + 1)
+    expect(CoreApi.listNotes().items.where(n => n.text == "Globex").count).toBe(0)
     as { id: "bob", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    let globex = api.notes.all().items.where(n => n.text == "Globex").first()
-    expect(api.notes.all().items.where(n => n.text == "Globex").count).toBe(before + 1)
+    let globex = CoreApi.listNotes().items.where(n => n.text == "Globex").first()
+    expect(CoreApi.listNotes().items.where(n => n.text == "Globex").count).toBe(before + 1)
     // Each note belongs to the tenant the listener entered: nobody else reads it.
-    expect(api.notes.getById(globex.id).text).toBe("Globex")
+    expect(CoreApi.getNoteById(id: globex.id).text).toBe("Globex")
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.notes.getById(globex.id)).toThrow(404)
+    expect(CoreApi.getNoteById(id: globex.id)).toThrow(404)
   }
 }
 

@@ -45,8 +45,8 @@ system MockedCatalog {
   }
 
   test e2e "a created product reads back" against catalogApi {
-    let p = api.products.create({ sku: "WIDGET-1", name: "Widget" })
-    let read = api.products.getById(p)
+    let p = CatalogApi.createProduct(sku: "WIDGET-1", name: "Widget")
+    let read = CatalogApi.getProductById(id: p.id)
     expect(read.sku).toBe("WIDGET-1")
   }
 }

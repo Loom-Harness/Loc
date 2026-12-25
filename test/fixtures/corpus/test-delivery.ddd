@@ -50,28 +50,28 @@ system Delivery {
   }
 
   test e2e "a reaction has run once the test settles" against api {
-    let stock = api.stocks.create({ reserved: 0 })
-    let order = api.orders.create({ stock: stock.id, qty: 2 })
-    api.orders.place(order)
+    let stock = ShopApi.createStock(reserved: 0)
+    let order = ShopApi.createOrder(stock: stock.id, qty: 2)
+    ShopApi.placeOrder(id: order.id)
     settle
-    expect(api.stocks.getById(stock).reserved).toBe(2)
+    expect(ShopApi.getStockById(id: stock.id).reserved).toBe(2)
   }
 
   test e2e "a failing send parks the reaction" against api {
-    let stock = api.stocks.create({ reserved: 0 })
-    let order = api.orders.create({ stock: stock.id, qty: 3 })
+    let stock = ShopApi.createStock(reserved: 0)
+    let order = ShopApi.createOrder(stock: stock.id, qty: 3)
     fail send TakeStock
-    api.orders.place(order)
+    ShopApi.placeOrder(id: order.id)
     expect(settle).toPark()
-    expect(api.stocks.getById(stock).reserved).toBe(0)
+    expect(ShopApi.getStockById(id: stock.id).reserved).toBe(0)
   }
 
   test e2e "the next block sends again" against api {
-    let stock = api.stocks.create({ reserved: 0 })
-    let order = api.orders.create({ stock: stock.id, qty: 4 })
-    api.orders.place(order)
+    let stock = ShopApi.createStock(reserved: 0)
+    let order = ShopApi.createOrder(stock: stock.id, qty: 4)
+    ShopApi.placeOrder(id: order.id)
     settle
-    expect(api.stocks.getById(stock).reserved).toBe(4)
+    expect(ShopApi.getStockById(id: stock.id).reserved).toBe(4)
   }
 }
 

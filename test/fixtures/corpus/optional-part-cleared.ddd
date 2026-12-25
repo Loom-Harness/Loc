@@ -26,19 +26,19 @@ system Registry {
   }
 
   test e2e "an optional part is set, cleared and set again" against d {
-    let asset = api.assets.create({ code: "A" })
-    expect(api.assets.claim(asset)).toThrow(422)
-    api.assets.cover(asset, { until: "2030" })
-    expect(api.assets.getById(asset).until).toBe("2030")
-    api.assets.claim(asset)
-    api.assets.lapse(asset)
-    expect(api.assets.getById(asset).warranty).toBe(null)
-    expect(api.assets.claim(asset)).toThrow(422)
-    api.assets.cover(asset, { until: "2031" })
-    api.assets.update(asset, { code: "B" })
-    expect(api.assets.getById(asset).warranty.until).toBe("2031")
-    expect(api.assets.all().total).toBe(1)
-    api.assets.destroy(asset)
+    let asset = AssetsApi.createAsset(code: "A")
+    expect(AssetsApi.claimAsset(id: asset.id)).toThrow(422)
+    AssetsApi.coverAsset(id: asset.id, until: "2030")
+    expect(AssetsApi.getAssetById(id: asset.id).until).toBe("2030")
+    AssetsApi.claimAsset(id: asset.id)
+    AssetsApi.lapseAsset(id: asset.id)
+    expect(AssetsApi.getAssetById(id: asset.id).warranty).toBe(null)
+    expect(AssetsApi.claimAsset(id: asset.id)).toThrow(422)
+    AssetsApi.coverAsset(id: asset.id, until: "2031")
+    AssetsApi.updateAsset(id: asset.id, code: "B")
+    expect(AssetsApi.getAssetById(id: asset.id).warranty.until).toBe("2031")
+    expect(AssetsApi.listAssets().total).toBe(1)
+    AssetsApi.destroyAsset(id: asset.id)
   }
 }
 

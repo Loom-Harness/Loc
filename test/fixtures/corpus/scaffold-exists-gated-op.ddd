@@ -42,31 +42,31 @@ system ScaffoldExistsGatedOp {
   }
 
   test e2e "an exists-gated operation is gated by the handler that calls it" against d {
-    let tools = api.categories.create({ name: "Tools" })
-    api.shop.createRack({ label: "A", category: tools.id })
-    let rack = api.racks.all().items.first()
+    let tools = ShopApi.createCategory(name: "Tools")
+    ShopApi.createRack(label: "A", category: tools.id)
+    let rack = ShopApi.listRacks().items.first()
 
-    api.shop.relabelRack({ id: rack.id, to: "B" })
-    expect(api.shop.getRackById({ id: rack.id }).label).toBe("B")
+    ShopApi.relabelRack(id: rack.id, to: "B")
+    expect(ShopApi.getRackById(id: rack.id).label).toBe("B")
 
-    api.categories.update(tools.id, { name: "Hand tools" })
-    expect(api.categories.getById(tools.id).name).toBe("Hand tools")
-    expect(api.categories.all().total).toBe(1)
-    let seal = api.seals.create({ category: tools.id })
-    expect(api.seals.getById(seal.id).category).toBe(tools.id)
-    expect(api.seals.all().total).toBe(1)
-    api.seals.update(seal.id, { category: tools.id })
-    expect(api.shop.relabelRack({ id: rack.id, to: "C" })).toThrow(403)
-    expect(api.relabeler.run({ rack: rack.id, to: "D" })).toThrow(403)
-    expect(api.shop.getRackById({ id: rack.id }).label).toBe("B")
+    ShopApi.updateCategory(id: tools.id, name: "Hand tools")
+    expect(ShopApi.getCategoryById(id: tools.id).name).toBe("Hand tools")
+    expect(ShopApi.listCategories().total).toBe(1)
+    let seal = ShopApi.createSeal(category: tools.id)
+    expect(ShopApi.getSealById(id: seal.id).category).toBe(tools.id)
+    expect(ShopApi.listSeals().total).toBe(1)
+    ShopApi.updateSeal(id: seal.id, category: tools.id)
+    expect(ShopApi.relabelRack(id: rack.id, to: "C")).toThrow(403)
+    expect(ShopApi.startRelabeler(rack: rack.id, to: "D")).toThrow(403)
+    expect(ShopApi.getRackById(id: rack.id).label).toBe("B")
 
-    api.seals.destroy(seal.id)
-    api.shop.relabelRack({ id: rack.id, to: "C" })
-    expect(api.shop.getRackById({ id: rack.id }).label).toBe("C")
-    api.relabeler.run({ rack: rack.id, to: "E" })
-    expect(api.shop.getRackById({ id: rack.id }).label).toBe("E")
-    let spare = api.categories.create({ name: "Spare" })
-    api.categories.destroy(spare.id)
+    ShopApi.destroySeal(id: seal.id)
+    ShopApi.relabelRack(id: rack.id, to: "C")
+    expect(ShopApi.getRackById(id: rack.id).label).toBe("C")
+    ShopApi.startRelabeler(rack: rack.id, to: "E")
+    expect(ShopApi.getRackById(id: rack.id).label).toBe("E")
+    let spare = ShopApi.createCategory(name: "Spare")
+    ShopApi.destroyCategory(id: spare.id)
   }
 }
 

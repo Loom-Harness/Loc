@@ -54,8 +54,8 @@ system Parties {
   }
 
   test e2e "TPH concrete (Customer) round-trips" against d {
-    let c = api.customers.create({ name: "Acme", email: "a@x.com", creditLimit: 100 })
-    let read = api.customers.getById(c)
+    let c = PartiesApi.createCustomer(name: "Acme", email: "a@x.com", creditLimit: 100)
+    let read = PartiesApi.getCustomerById(id: c.id)
     expect(read.name).toBe("Acme")
 
     // The canonical `update` of a TPH SUBTYPE carries only the subtype's own
@@ -63,26 +63,26 @@ system Parties {
     // not update params, so they must survive a write that touches the same
     // shared table.  A backend whose update projects the subtype DTO over the
     // whole row nulls the base columns here.
-    api.customers.update(c, { creditLimit: 250 })
-    let updated = api.customers.getById(c)
+    PartiesApi.updateCustomer(id: c.id, creditLimit: 250)
+    let updated = PartiesApi.getCustomerById(id: c.id)
     expect(updated.creditLimit).toBe(250)
     expect(updated.name).toBe("Acme")
     expect(updated.email).toBe("a@x.com")
 
     // Free adjacents: the subtype's own domain op reads-modifies-writes the
     // field the update just set, and the declared find keys on a BASE column.
-    api.customers.raiseLimit(c, { by: 50 })
-    let raised = api.customers.getById(c)
+    PartiesApi.raiseLimitCustomer(id: c.id, by: 50)
+    let raised = PartiesApi.getCustomerById(id: c.id)
     expect(raised.creditLimit).toBe(300)
-    let found = api.parties.getCustomerByEmail({ email: "a@x.com" })
+    let found = PartiesApi.getCustomerByEmail(email: "a@x.com")
     expect(found.creditLimit).toBe(300)
 
     // The polymorphic base reads: the TPH base answers the Customer as a
     // tagged row through its by-id read and its list; the TPC base, whose
     // concretes have no rows, answers an empty page.
-    expect(api.parties.getById(c).name).toBe("Acme")
-    expect(api.parties.all().total).toBe(1)
-    expect(api.assets.all().total).toBe(0)
+    expect(PartiesApi.getPartyById(id: c.id).name).toBe("Acme")
+    expect(PartiesApi.listParties().total).toBe(1)
+    expect(PartiesApi.listAssets().total).toBe(0)
 
     // The per-concrete LIST routes.  The two TPH subtypes answer a page; the
     // two TPC subtypes answer a bare array (the TPC base reader merges their
@@ -93,13 +93,13 @@ system Parties {
     // siblings must have real, separate, queryable tables of their own.  A
     // discriminator a backend forgot to filter on shows up as `vendors`
     // answering 1.
-    let customers = api.customers.all()
+    let customers = PartiesApi.listCustomers()
     expect(customers.total).toBe(1)
-    let vendors = api.vendors.all()
+    let vendors = PartiesApi.listVendors()
     expect(vendors.total).toBe(0)
-    let machines = api.machines.all()
+    let machines = PartiesApi.listMachines()
     expect(machines.length).toBe(0)
-    let vehicles = api.vehicles.all()
+    let vehicles = PartiesApi.listVehicles()
     expect(vehicles.length).toBe(0)
 
     // The by-id reads of the same three uncreatable CONCRETES, probed with a
@@ -109,17 +109,17 @@ system Parties {
     // (The literals are well-formed RFC-4122 v4 uuids — a version-0 uuid is
     // rejected at the id parameter's own validator and answers 422, which is a
     // different rung of the ladder than the absence 404 under test here.)
-    expect(api.vendors.getById("11111111-1111-4111-8111-111111111111")).toThrow(404)
-    expect(api.machines.getById("22222222-2222-4222-8222-222222222222")).toThrow(404)
-    expect(api.vehicles.getById("33333333-3333-4333-8333-333333333333")).toThrow(404)
+    expect(PartiesApi.getVendorById(id: "11111111-1111-4111-8111-111111111111")).toThrow(404)
+    expect(PartiesApi.getMachineById(id: "22222222-2222-4222-8222-222222222222")).toThrow(404)
+    expect(PartiesApi.getVehicleById(id: "33333333-3333-4333-8333-333333333333")).toThrow(404)
 
     // DELETE on a TPH concrete: the row leaves the SHARED table, so the
     // concrete route must stop resolving it and the declared find over a BASE
     // column must stop answering.
-    api.customers.destroy(c)
-    expect(api.customers.getById(c)).toThrow(404)
-    expect(api.parties.getCustomerByEmail({ email: "a@x.com" })).toThrow(404)
-    let afterDelete = api.customers.all()
+    PartiesApi.destroyCustomer(id: c.id)
+    expect(PartiesApi.getCustomerById(id: c.id)).toThrow(404)
+    expect(PartiesApi.getCustomerByEmail(email: "a@x.com")).toThrow(404)
+    let afterDelete = PartiesApi.listCustomers()
     expect(afterDelete.total).toBe(0)
   }
 }

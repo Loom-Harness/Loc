@@ -34,16 +34,16 @@ system ServiceCallsService {
   }
 
   test e2e "a service reads through the service it calls" against d {
-    expect(api.members.checkHandle("dana")).toBe("free")
-    api.members.create({ handle: "dana" })
-    expect(api.members.checkHandle("dana")).toBe("taken")
-    expect(api.members.checkHandle("al")).toBe("short")
-    let m = api.members.all().items.first()
-    api.members.update(m, { handle: "kim" })
-    expect(api.members.getById(m).handle).toBe("kim")
-    expect(api.members.checkHandle("dana")).toBe("free")
-    api.members.destroy(m)
-    expect(api.members.checkHandle("kim")).toBe("free")
+    expect(MembersApi.checkHandle(handle: "dana")).toBe("free")
+    MembersApi.createMember(handle: "dana")
+    expect(MembersApi.checkHandle(handle: "dana")).toBe("taken")
+    expect(MembersApi.checkHandle(handle: "al")).toBe("short")
+    let m = MembersApi.listMembers().items.first()
+    MembersApi.updateMember(id: m.id, handle: "kim")
+    expect(MembersApi.getMemberById(id: m.id).handle).toBe("kim")
+    expect(MembersApi.checkHandle(handle: "dana")).toBe("free")
+    MembersApi.destroyMember(id: m.id)
+    expect(MembersApi.checkHandle(handle: "kim")).toBe("free")
   }
 }
 

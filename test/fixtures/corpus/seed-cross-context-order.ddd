@@ -33,16 +33,16 @@ system SeedCrossContextOrder {
   }
 
   test e2e "a seeded row names a row of a context declared after it" against d {
-    expect(api.partners.all().items.length).toBe(1)
-    let made = api.partners.create({ name: "New", other: "00000000-0000-4000-8000-0000000000a1" })
-    api.partners.update(made, { name: "Renamed" })
-    expect(api.partners.getById(made).name).toBe("Renamed")
-    api.partners.destroy(made)
-    let org = api.orgs.create({ name: "Globex" })
-    api.orgs.update(org, { name: "Globex Corp" })
-    expect(api.orgs.getById(org).name).toBe("Globex Corp")
-    api.orgs.destroy(org)
-    expect(api.orgs.all().items.length).toBe(1)
+    expect(CoreApi.listPartners().items.length).toBe(1)
+    let made = CoreApi.createPartner(name: "New", other: "00000000-0000-4000-8000-0000000000a1")
+    CoreApi.updatePartner(id: made.id, name: "Renamed")
+    expect(CoreApi.getPartnerById(id: made.id).name).toBe("Renamed")
+    CoreApi.destroyPartner(id: made.id)
+    let org = CoreApi.createOrg(name: "Globex")
+    CoreApi.updateOrg(id: org.id, name: "Globex Corp")
+    expect(CoreApi.getOrgById(id: org.id).name).toBe("Globex Corp")
+    CoreApi.destroyOrg(id: org.id)
+    expect(CoreApi.listOrgs().items.length).toBe(1)
   }
 }
 

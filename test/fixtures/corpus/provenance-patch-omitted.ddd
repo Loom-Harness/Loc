@@ -22,18 +22,18 @@ system ProvenancePatchOmitted {
   }
 
   test e2e "a patch that omits a provenanced field leaves its lineage" against d {
-    let quote = api.quotes.create({ note: "a", price: 1 })
-    api.quotes.assess(quote, { unit: 6, count: 7 })
-    api.quotes.update(quote, { note: "b" })
-    let read = api.quotes.getById(quote)
+    let quote = ShopApi.createQuote(note: "a", price: 1)
+    ShopApi.assessQuote(id: quote.id, unit: 6, count: 7)
+    ShopApi.updateQuote(id: quote.id, note: "b")
+    let read = ShopApi.getQuoteById(id: quote.id)
     expect(read.note).toBe("b")
     expect(read.price.value).toBe(42)
     expect(read.price.lineage.inputs.where(i => i.path == "unit").length).toBe(1)
     expect(read.price.lineage.inputs.where(i => i.path == "price").length).toBe(0)
-    api.quotes.update(quote, { price: 9 })
-    expect(api.quotes.getById(quote).price.lineage.inputs.where(i => i.path == "price").length).toBe(1)
-    expect(api.quotes.all().items.length).toBe(1)
-    api.quotes.destroy(quote)
+    ShopApi.updateQuote(id: quote.id, price: 9)
+    expect(ShopApi.getQuoteById(id: quote.id).price.lineage.inputs.where(i => i.path == "price").length).toBe(1)
+    expect(ShopApi.listQuotes().items.length).toBe(1)
+    ShopApi.destroyQuote(id: quote.id)
   }
 }
 

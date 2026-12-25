@@ -72,10 +72,10 @@ system Ledger {
   // RS-1 (`owner` round-trip) + RS-8/RS-4-flavored fold: create opens the
   // stream (balance folds to 0), then two ops emit events the fold sums.
   test e2e "open an account, deposit and withdraw, read the folded balance" against api {
-    let a = api.accounts.create({ owner: "alice" })
-    api.accounts.deposit(a, { amount: 100 })
-    api.accounts.withdraw(a, { amount: 30 })
-    let read = api.accounts.getById(a)
+    let a = CoreApi.createAccount(owner: "alice")
+    CoreApi.depositAccount(id: a.id, amount: 100)
+    CoreApi.withdrawAccount(id: a.id, amount: 30)
+    let read = CoreApi.getAccountById(id: a.id)
     expect(read.owner).toBe("alice")
     expect(read.balance).toBe(70)
 
@@ -89,7 +89,7 @@ system Ledger {
     // Read in the FIRST block on purpose: the second block opens another
     // account, and a multi-stream fold has no declared order for the golden to
     // record.
-    let listed = api.accounts.all()
+    let listed = CoreApi.listAccounts()
     expect(listed.length).toBe(1)
   }
 }

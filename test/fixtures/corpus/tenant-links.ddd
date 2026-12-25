@@ -137,99 +137,99 @@ system TenantLinks {
   test e2e "an admin links and unlinks two tenants; each tenant reads its own partners" against d {
     // The seed linked acme and initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.listPartners().total).toBe(1)
 
     // A caller without `manage` writes no partner row, on any route.
-    expect(api.partners.create({ other: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.partners.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
-    expect(api.links.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.createPartner(other: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.destroyPartner(id: "b0000000-0000-4000-8000-000000000001")).toThrow(403)
+    expect(OpsApi.linkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.listPartners().total).toBe(1)
 
     // The admin links acme and globex: one row in each tenant.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.links.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
+    OpsApi.linkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.partners.all().total).toBe(2)
+    expect(OpsApi.listPartners().total).toBe(2)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
-    expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
+    expect(OpsApi.listPartners().total).toBe(1)
+    expect(OpsApi.listPartners().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
 
     // A caller without `manage` deletes no link.
-    expect(api.links.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.listPartners().total).toBe(1)
 
     // The admin unlinks them: both rows go; the seeded link stays.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.links.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
+    OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001")
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.partners.all().total).toBe(0)
+    expect(OpsApi.listPartners().total).toBe(0)
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
-    expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
+    expect(OpsApi.listPartners().total).toBe(1)
+    expect(OpsApi.listPartners().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.partners.all().total).toBe(1)
+    expect(OpsApi.listPartners().total).toBe(1)
   }
 
   test e2e "an event raised in another tenant passes only between partners, and reacts there" against d {
     // acme and initech are partners (the seed): acme's notice lands in initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000003", text: "hello" })).toBe(1)
-    expect(api.notices.all().total).toBe(0)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "hello")).toBe(1)
+    expect(OpsApi.listNotices().total).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.notices.all().total).toBe(1)
-    expect(api.notices.all().items.first().text).toBe("hello")
+    expect(OpsApi.listNotices().total).toBe(1)
+    expect(OpsApi.listNotices().items.first().text).toBe("hello")
 
     // acme and globex are not partners: the notice is refused and none lands.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "stranger" })).toThrow(403)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000002", text: "stranger")).toThrow(403)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.notices.all().total).toBe(0)
+    expect(OpsApi.listNotices().total).toBe(0)
 
     // An event raised in the caller's own tenant crosses nothing.
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "self" })).toBe(1)
-    expect(api.notices.all().total).toBe(1)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000002", text: "self")).toBe(1)
+    expect(OpsApi.listNotices().total).toBe(1)
   }
 
   test e2e "an operation raises an event in a partner tenant only, and it reacts there" against d {
     // acme tells initech, its partner: the event reacts in initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    let b = api.bulletins.create({ text: "news" })
-    api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000003" })
-    expect(api.bulletins.getById(b.id).told).toBe(1)
-    expect(api.heards.all().total).toBe(0)
+    let b = OpsApi.createBulletin(text: "news")
+    OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000003")
+    expect(OpsApi.getBulletinById(id: b.id).told).toBe(1)
+    expect(OpsApi.listHeards().total).toBe(0)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.heards.all().total).toBe(1)
-    expect(api.heards.all().items.first().text).toBe("news")
+    expect(OpsApi.listHeards().total).toBe(1)
+    expect(OpsApi.listHeards().items.first().text).toBe("news")
 
     // acme tells globex, a stranger: refused, and the save writes nothing.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.bulletins.getById(b.id).told).toBe(1)
-    expect(api.bulletins.all().total).toBe(1)
+    expect(OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000002")).toThrow(403)
+    expect(OpsApi.getBulletinById(id: b.id).told).toBe(1)
+    expect(OpsApi.listBulletins().total).toBe(1)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.heards.all().total).toBe(0)
+    expect(OpsApi.listHeards().total).toBe(0)
   }
 
   test e2e "a delivery between tenants carries the sending tenant and no user" against d {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000003", text: "who" })).toBe(1)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "who")).toBe(1)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    let n = api.notices.all().items.where(x => x.text == "who").first()
+    let n = OpsApi.listNotices().items.where(x => x.text == "who").first()
     // No user crosses: the reaction's save is stamped by the system id.
     expect(n.createdBy).toBe("00000000-0000-0000-0000-000000000000")
     expect(n.updatedBy).toBe("00000000-0000-0000-0000-000000000000")
     // The copy of the principal the save ran as is the system sent from acme
     // (`homeOrg`), with no user (`causedBy` null); the wire golden keeps it.
-    let seen = api.sightings.all().items.where(x => x.text == "who").first()
+    let seen = OpsApi.listSightings().items.where(x => x.text == "who").first()
     expect(seen.actor).not.toBeNull()
 
     // An operation's event delivered into a partner tenant leaves its user
     // behind the same way.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    let b = api.bulletins.create({ text: "whose" })
-    api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000003" })
+    let b = OpsApi.createBulletin(text: "whose")
+    OpsApi.tellBulletin(id: b.id, partner: "a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    let h = api.heards.all().items.where(x => x.text == "whose").first()
+    let h = OpsApi.listHeards().items.where(x => x.text == "whose").first()
     expect(h.createdBy).toBe("00000000-0000-0000-0000-000000000000")
   }
 }

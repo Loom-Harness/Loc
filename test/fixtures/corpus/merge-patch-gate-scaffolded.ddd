@@ -48,35 +48,35 @@ system MergePatchGateScaffolded {
   }
 
   test e2e "a scaffolded merge-patch update's parameter gate reads the merged value" against d {
-    let low = api.budgets.create({ label: "low", amount: 50 })
+    let low = LedgerApi.createBudget(label: "low", amount: 50)
     // `amount` omitted: the gate reads the stored 50, which passes.
-    api.budgets.update(low, { label: "low renamed" })
-    expect(api.budgets.getById(low).label).toBe("low renamed")
-    expect(api.budgets.getById(low).amount).toBe(50)
-    let high = api.budgets.create({ label: "high", amount: 500 })
+    LedgerApi.updateBudget(id: low.id, label: "low renamed")
+    expect(LedgerApi.getBudgetById(id: low.id).label).toBe("low renamed")
+    expect(LedgerApi.getBudgetById(id: low.id).amount).toBe(50)
+    let high = LedgerApi.createBudget(label: "high", amount: 500)
     // `amount` omitted: the gate reads the stored 500, which refuses.
-    expect(api.budgets.update(high, { label: "high renamed" })).toThrow(403)
-    expect(api.budgets.getById(high).label).toBe("high")
+    expect(LedgerApi.updateBudget(id: high.id, label: "high renamed")).toThrow(403)
+    expect(LedgerApi.getBudgetById(id: high.id).label).toBe("high")
     // A body that carries `amount` is judged on the value it sets.
-    api.budgets.update(high, { amount: 10 })
-    expect(api.budgets.getById(high).amount).toBe(10)
-    expect(api.budgets.update(high, { amount: 200 })).toThrow(403)
-    expect(api.budgets.getById(high).amount).toBe(10)
-    expect(api.budgets.all().items.length).toBe(2)
+    LedgerApi.updateBudget(id: high.id, amount: 10)
+    expect(LedgerApi.getBudgetById(id: high.id).amount).toBe(10)
+    expect(LedgerApi.updateBudget(id: high.id, amount: 200)).toThrow(403)
+    expect(LedgerApi.getBudgetById(id: high.id).amount).toBe(10)
+    expect(LedgerApi.listBudgets().items.length).toBe(2)
   }
 
   test e2e "a scaffolded merge-patch update runs a mask write gate only for a key the body carries" against d {
-    let v = api.vaults.create({ label: "box", secret: "s1" })
+    let v = LedgerApi.createVault(label: "box", secret: "s1")
     // The masked key is refused, and the row keeps its label.
-    expect(api.vaults.update(v, { label: "box 2", secret: "s2" })).toThrow(403)
-    expect(api.vaults.getById(v).label).toBe("box")
+    expect(LedgerApi.updateVault(id: v.id, label: "box 2", secret: "s2")).toThrow(403)
+    expect(LedgerApi.getVaultById(id: v.id).label).toBe("box")
     // The rest of the patch is not.
-    api.vaults.update(v, { label: "box 3" })
-    expect(api.vaults.getById(v).label).toBe("box 3")
-    expect(api.vaults.getById(v).secret).toBeNull()
-    expect(api.vaults.all().items.length).toBe(1)
-    api.vaults.destroy(v)
-    expect(api.vaults.getById(v)).toThrow(404)
+    LedgerApi.updateVault(id: v.id, label: "box 3")
+    expect(LedgerApi.getVaultById(id: v.id).label).toBe("box 3")
+    expect(LedgerApi.getVaultById(id: v.id).secret).toBeNull()
+    expect(LedgerApi.listVaults().items.length).toBe(1)
+    LedgerApi.destroyVault(id: v.id)
+    expect(LedgerApi.getVaultById(id: v.id)).toThrow(404)
   }
 }
 

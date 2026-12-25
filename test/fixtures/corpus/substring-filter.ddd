@@ -52,51 +52,51 @@ system SubstringFilter {
   }
 
   test e2e "contains is a case-sensitive, wildcard-literal substring match" against d {
-    let alpha = api.notes.create({ title: "a", body: "Alpha release notes" })
-    api.notes.create({ title: "b", body: "the alpha build" })
-    api.notes.create({ title: "c", body: "discount 50% off" })
-    api.notes.create({ title: "d", body: "file_name and filename" })
-    api.notes.create({ title: "e", body: "café crème" })
-    let hidden = api.notes.create({ title: "[archived] old", body: "alpha from last year" })
+    let alpha = NotesApi.createNote(title: "a", body: "Alpha release notes")
+    NotesApi.createNote(title: "b", body: "the alpha build")
+    NotesApi.createNote(title: "c", body: "discount 50% off")
+    NotesApi.createNote(title: "d", body: "file_name and filename")
+    NotesApi.createNote(title: "e", body: "café crème")
+    let hidden = NotesApi.createNote(title: "[archived] old", body: "alpha from last year")
 
     // The negated capability filter hides the archived note from every read.
-    expect(api.notes.getById(alpha).title).toBe("a")
-    expect(api.notes.all().total).toBe(5)
-    expect(api.notes.getById(hidden)).toThrow(404)
+    expect(NotesApi.getNoteById(id: alpha.id).title).toBe("a")
+    expect(NotesApi.listNotes().total).toBe(5)
+    expect(NotesApi.getNoteById(id: hidden.id)).toThrow(404)
 
     // 1. Case-sensitive: `Alpha` finds only the capitalised body.
-    let upper = api.notes.listNotesMatching("Alpha")
+    let upper = NotesApi.listNotesMatching(q: "Alpha")
     expect(upper.length).toBe(1)
     expect(upper.first().title).toBe("a")
-    let lower = api.notes.listNotesMatching("alpha")
+    let lower = NotesApi.listNotesMatching(q: "alpha")
     expect(lower.length).toBe(1)
     expect(lower.first().title).toBe("b")
 
     // 2. Wildcards are data.
-    let pct = api.notes.listNotesMatching("0%")
+    let pct = NotesApi.listNotesMatching(q: "0%")
     expect(pct.length).toBe(1)
     expect(pct.first().title).toBe("c")
-    let under = api.notes.listNotesMatching("e_n")
+    let under = NotesApi.listNotesMatching(q: "e_n")
     expect(under.length).toBe(1)
     expect(under.first().title).toBe("d")
-    expect(api.notes.listNotesMatching("%").length).toBe(1)
+    expect(NotesApi.listNotesMatching(q: "%").length).toBe(1)
 
     // 3. Anywhere in the text, and non-ASCII.
-    expect(api.notes.listNotesMatching("notes").length).toBe(1)
-    let accent = api.notes.listNotesMatching("é c")
+    expect(NotesApi.listNotesMatching(q: "notes").length).toBe(1)
+    let accent = NotesApi.listNotesMatching(q: "é c")
     expect(accent.length).toBe(1)
     expect(accent.first().title).toBe("e")
-    expect(api.notes.listNotesMatching("zzz").length).toBe(0)
+    expect(NotesApi.listNotesMatching(q: "zzz").length).toBe(0)
 
     // 4. `toLower()` on both sides finds every casing (the archived note stays
     //    hidden by the filter).
-    expect(api.notes.listNotesMatchingAnyCase("ALPHA").length).toBe(2)
+    expect(NotesApi.listNotesMatchingAnyCase(q: "ALPHA").length).toBe(2)
 
     // The write path loads through the same filter.
-    api.notes.update(alpha, { title: "a", body: "Beta release notes" })
-    expect(api.notes.listNotesMatching("Alpha").length).toBe(0)
-    api.notes.destroy(alpha)
-    expect(api.notes.all().total).toBe(4)
+    NotesApi.updateNote(id: alpha.id, title: "a", body: "Beta release notes")
+    expect(NotesApi.listNotesMatching(q: "Alpha").length).toBe(0)
+    NotesApi.destroyNote(id: alpha.id)
+    expect(NotesApi.listNotes().total).toBe(4)
   }
 }
 

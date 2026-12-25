@@ -38,16 +38,16 @@ system RootRecordTwoContexts {
   }
 
   test e2e "both contexts start a workflow with the shared record and parse text" against d {
-    api.addLead.run({ contact: { email: "a@x.test" } })
-    api.addVendor.run({ contact: { email: "b@x.test" } })
-    expect(api.leads.all().items.first().email).toBe("a@x.test")
-    expect(api.vendors.all().items.first().email).toBe("b@x.test")
-    expect(api.sales.countingLead({ text: "12" })).toBe(12)
-    expect(api.stock.countingVendor({ text: "x" })).toBe(0)
-    let lead = api.leads.create({ email: "c@x.test", n: 2 })
-    expect(api.leads.getById(lead).n).toBe(2)
-    let vendor = api.vendors.create({ email: "d@x.test", n: 3 })
-    expect(api.vendors.getById(vendor).n).toBe(3)
+    ShopApi.startAddLead(contact: { email: "a@x.test" })
+    ShopApi.startAddVendor(contact: { email: "b@x.test" })
+    expect(ShopApi.listLeads().items.first().email).toBe("a@x.test")
+    expect(ShopApi.listVendors().items.first().email).toBe("b@x.test")
+    expect(ShopApi.countingLead(text: "12")).toBe(12)
+    expect(ShopApi.countingVendor(text: "x")).toBe(0)
+    let lead = ShopApi.createLead(email: "c@x.test", n: 2)
+    expect(ShopApi.getLeadById(id: lead.id).n).toBe(2)
+    let vendor = ShopApi.createVendor(email: "d@x.test", n: 3)
+    expect(ShopApi.getVendorById(id: vendor.id).n).toBe(3)
   }
 }
 

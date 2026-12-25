@@ -45,13 +45,13 @@ system AnonymousRoutes {
   }
 
   test e2e "a signed-in agent posts a notice, and it reads back" against d {
-    let n = api.notices.create({ text: "office closed friday" })
-    expect(api.notices.getById(n).text).toBe("office closed friday")
-    expect(api.notices.all().items.length).toBe(1)
-    api.notices.update(n, { text: "office open friday" })
-    expect(api.notices.getById(n).text).toBe("office open friday")
-    api.notices.destroy(n)
-    expect(api.notices.all().items.length).toBe(0)
+    let n = BoardApi.createNotice(text: "office closed friday")
+    expect(BoardApi.getNoticeById(id: n.id).text).toBe("office closed friday")
+    expect(BoardApi.listNotices().items.length).toBe(1)
+    BoardApi.updateNotice(id: n.id, text: "office open friday")
+    expect(BoardApi.getNoticeById(id: n.id).text).toBe("office open friday")
+    BoardApi.destroyNotice(id: n.id)
+    expect(BoardApi.listNotices().items.length).toBe(0)
   }
 }
 

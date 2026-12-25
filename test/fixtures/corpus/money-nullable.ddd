@@ -199,8 +199,8 @@ system MoneyNullable {
 
   test e2e "a money? compares null-safely and by value on the wire" against d {
     // Present: `10.00` equals `10`.
-    let paid = api.invoices.create({ subtotal: money("10"), fee: money("10.00") })
-    let readPaid = api.invoices.getById(paid)
+    let paid = BillingApi.createInvoice(subtotal: money("10"), fee: money("10.00"))
+    let readPaid = BillingApi.getInvoiceById(id: paid.id)
     expect(readPaid.hasFee).toBe(true)
     expect(readPaid.noFee).toBe(false)
     expect(readPaid.feeIsSubtotal).toBe(true)
@@ -208,8 +208,8 @@ system MoneyNullable {
     expect(readPaid.subtotalNotFee).toBe(false)
 
     // Absent: every comparison answers, none throws.
-    let free = api.invoices.create({ subtotal: money("10") })
-    let readFree = api.invoices.getById(free)
+    let free = BillingApi.createInvoice(subtotal: money("10"))
+    let readFree = BillingApi.getInvoiceById(id: free.id)
     expect(readFree.hasFee).toBe(false)
     expect(readFree.noFee).toBe(true)
     expect(readFree.feeIsSubtotal).toBe(false)
@@ -217,25 +217,25 @@ system MoneyNullable {
     expect(readFree.subtotalNotFee).toBe(true)
 
     // The guarded ordering admits the absent fee and the positive one.
-    api.invoices.charge(free)
-    api.invoices.charge(paid)
+    BillingApi.chargeInvoice(id: free.id)
+    BillingApi.chargeInvoice(id: paid.id)
 
     // A negative fee is refused by value, not by term order.
-    expect(api.invoices.setFee(free, { x: money("-5") })).toThrow(422)
+    expect(BillingApi.setFeeInvoice(id: free.id, x: money("-5"))).toThrow(422)
     // `fee != x` with both absent: equal, so refused.
-    expect(api.invoices.setFee(free, { x: null })).toThrow(422)
-    api.invoices.setFee(free, { x: money("2.50") })
-    let charged = api.invoices.getById(free)
+    expect(BillingApi.setFeeInvoice(id: free.id, x: null)).toThrow(422)
+    BillingApi.setFeeInvoice(id: free.id, x: money("2.50"))
+    let charged = BillingApi.getInvoiceById(id: free.id)
     expect(charged.hasFee).toBe(true)
     expect(charged.subtotalIsFee).toBe(false)
 
-    let all = api.invoices.all()
+    let all = BillingApi.listInvoices()
     expect(all.items.length).toBe(2)
   }
 
   test e2e "an ordering against an absent money? / decimal? is false on the wire" against d {
-    let full = api.quotes.create({ fee: money("10.00"), qty: 3, rate: 3.0, cap: 4.5 })
-    let readFull = api.quotes.getById(full)
+    let full = BillingApi.createQuote(fee: money("10.00"), qty: 3, rate: 3.0, cap: 4.5)
+    let readFull = BillingApi.getQuoteById(id: full.id)
     expect(readFull.feeOverFive).toBe(true)
     expect(readFull.feeAtMostFive).toBe(false)
     expect(readFull.fiveUnderFee).toBe(true)
@@ -243,8 +243,8 @@ system MoneyNullable {
     expect(readFull.qtyOverRate).toBe(false)
     expect(readFull.qtyIsRate).toBe(true)
 
-    let empty = api.quotes.create({ rate: 2.5 })
-    let readEmpty = api.quotes.getById(empty)
+    let empty = BillingApi.createQuote(rate: 2.5)
+    let readEmpty = BillingApi.getQuoteById(id: empty.id)
     expect(readEmpty.feeOverFive).toBe(false)
     expect(readEmpty.feeAtMostFive).toBe(false)
     expect(readEmpty.fiveUnderFee).toBe(false)
@@ -253,39 +253,39 @@ system MoneyNullable {
     expect(readEmpty.qtyIsRate).toBe(false)
 
     // An absent bid is refused by the precondition, not a 500.
-    expect(api.quotes.bid(empty, { x: null })).toThrow(422)
-    expect(api.quotes.bid(empty, { x: money("-1") })).toThrow(422)
-    api.quotes.bid(empty, { x: money("7") })
-    let bid = api.quotes.getById(empty)
+    expect(BillingApi.bidQuote(id: empty.id, x: null)).toThrow(422)
+    expect(BillingApi.bidQuote(id: empty.id, x: money("-1"))).toThrow(422)
+    BillingApi.bidQuote(id: empty.id, x: money("7"))
+    let bid = BillingApi.getQuoteById(id: empty.id)
     expect(bid.feeOverFive).toBe(true)
-    let quotes = api.quotes.all()
+    let quotes = BillingApi.listQuotes()
     expect(quotes.items.length).toBe(2)
   }
 
   test e2e "a document aggregate compares and adds money by value" against d {
-    let l = api.ledgers.create({ balance: money("10"), limit: money("20.00") })
+    let l = BillingApi.createLedger(balance: money("10"), limit: money("20.00"))
     // 10 + 10.00 <= 20: admitted.
-    api.ledgers.spend(l, { amount: money("10.00") })
+    BillingApi.spendLedger(id: l.id, amount: money("10.00"))
     // 20 + 0.01 > 20: refused by value.
-    expect(api.ledgers.spend(l, { amount: money("0.01") })).toThrow(422)
+    expect(BillingApi.spendLedger(id: l.id, amount: money("0.01"))).toThrow(422)
     // A negative amount is refused by value, not by term order.
-    expect(api.ledgers.spend(l, { amount: money("-5") })).toThrow(422)
+    expect(BillingApi.spendLedger(id: l.id, amount: money("-5"))).toThrow(422)
     // `x != limit` with `20.0` against `20.00`: equal by value, so refused.
-    expect(api.ledgers.setLimit(l, { x: money("20.0") })).toThrow(422)
+    expect(BillingApi.setLimitLedger(id: l.id, x: money("20.0"))).toThrow(422)
     // `x >= balance` with an absent `x`: false, so refused.
-    expect(api.ledgers.setLimit(l, { x: null })).toThrow(422)
-    api.ledgers.setLimit(l, { x: money("25") })
+    expect(BillingApi.setLimitLedger(id: l.id, x: null)).toThrow(422)
+    BillingApi.setLimitLedger(id: l.id, x: money("25"))
     // The new limit is stored as money, not as the raw request text: the read
     // (and this fixture's wire golden) sees the canonical scale.
-    let limited = api.ledgers.getById(l)
+    let limited = BillingApi.getLedgerById(id: l.id)
     expect(limited.rowVersion).toBe(3)
     // The in-memory find orders by value: 20 > 9.5 (term order on the
     // `%Decimal{}` structs said no).
-    let over = api.billing.listLedgersOver(money("9.5"))
+    let over = BillingApi.listLedgersOver(min: money("9.5"))
     expect(over.items.length).toBe(1)
-    let none = api.billing.listLedgersOver(money("100"))
+    let none = BillingApi.listLedgersOver(min: money("100"))
     expect(none.items.length).toBe(0)
-    let ledgers = api.ledgers.all()
+    let ledgers = BillingApi.listLedgers()
     expect(ledgers.length).toBe(1)
   }
 }

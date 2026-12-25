@@ -71,38 +71,38 @@ system AccessRecords {
     // The gate writes the record before the read runs, so each read sees it.
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
     // The rung lets support read every tenant's registry row, so it may enter one.
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    expect(BooksApi.listOrgs().total).toBe(2)
+    expect(BooksApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
     in { tenant: globex, reason: "ticket 4711" }
-    expect(api.directory.accesses("ticket 4711").total).toBe(1)
-    let n = api.notes.create({ text: "checked" })
-    api.notes.update(n, { text: "checked twice" })
-    expect(api.notes.getById(n).text).toBe("checked twice")
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n)
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
+    let n = BooksApi.createNote(text: "checked")
+    BooksApi.updateNote(id: n.id, text: "checked twice")
+    expect(BooksApi.getNoteById(id: n.id).text).toBe("checked twice")
+    expect(BooksApi.listNotes().total).toBe(1)
+    BooksApi.destroyNote(id: n.id)
     // Every switch that day for the same reason is the same row.
-    expect(api.directory.accesses("ticket 4711").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
     in { tenant: globex, reason: "ticket 4712" }
     // A second reason is a second row; the first reason's row is unchanged.
-    expect(api.directory.accesses("ticket 4712").total).toBe(1)
-    expect(api.directory.accesses("ticket 4711").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4712").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
 
     // Globex's auditing agent reads the records at home: one row per reason.
     as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
     in { tenant: globex }
-    expect(api.directory.accesses("ticket 4711").total).toBe(1)
-    expect(api.directory.accesses("ticket 4712").total).toBe(1)
-    expect(api.directory.accesses("ticket 4713").total).toBe(0)
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4712").total).toBe(1)
+    expect(BooksApi.accesses(reason: "ticket 4713").total).toBe(0)
 
     // A clerk is not admitted by the gate.
     as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     in { tenant: globex }
-    expect(api.directory.accesses("ticket 4711")).toThrow(403)
+    expect(BooksApi.accesses(reason: "ticket 4711")).toThrow(403)
 
     // Acme was only left, never entered: its agent reads no record.
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
     in { tenant: acme }
-    expect(api.directory.accesses("ticket 4711").total).toBe(0)
+    expect(BooksApi.accesses(reason: "ticket 4711").total).toBe(0)
   }
 }
 

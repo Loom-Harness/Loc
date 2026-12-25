@@ -63,31 +63,31 @@ system RowRulesStream {
 
   test e2e "a caller no rule admits reads no stream, in their tenant or beyond it" against d {
     as { id: "ann", tenantId: "acme", role: "admin" }
-    let a = api.entries.create({ text: "acme" })
+    let a = ShopApi.createEntry(text: "acme")
     as { id: "bob", tenantId: "globex", role: "buyer" }
-    api.entries.create({ text: "globex" })
-    expect(api.entries.all().length).toBe(0)
-    expect(api.journal.entriesAnywhere().length).toBe(0)
-    expect(api.entries.getById(a)).toThrow(404)
+    ShopApi.createEntry(text: "globex")
+    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.entriesAnywhere().length).toBe(0)
+    expect(ShopApi.getEntryById(id: a.id)).toThrow(404)
     as { id: "ann", tenantId: "acme", role: "admin" }
-    expect(api.entries.all().length).toBe(1)
-    expect(api.journal.entriesAnywhere().length).toBe(2)
+    expect(ShopApi.listEntries().length).toBe(1)
+    expect(ShopApi.entriesAnywhere().length).toBe(2)
     as { id: "cleo", tenantId: "globex", role: "clerk" }
-    expect(api.entries.all().length).toBe(0)
-    expect(api.journal.entriesAnywhere().length).toBe(1)
+    expect(ShopApi.listEntries().length).toBe(0)
+    expect(ShopApi.entriesAnywhere().length).toBe(1)
   }
 
   test e2e "a `filter` and a `deny` hide a stream from its own tenant too" against d {
     as { id: "ada", tenantId: "initech", role: "admin" }
-    let e = api.entries.create({ text: "listed" })
-    expect(api.entries.getById(e).text).toBe("listed")
-    api.entries.amend(e, { text: "withdrawn" })
-    expect(api.entries.getById(e)).toThrow(404)
-    expect(api.entries.amend(e, { text: "back" })).toThrow(404)
-    expect(api.entries.all().length).toBe(0)
-    let s = api.secrets.create({ text: "sealed" })
-    expect(api.secrets.all().length).toBe(0)
-    expect(api.secrets.getById(s)).toThrow(404)
+    let e = ShopApi.createEntry(text: "listed")
+    expect(ShopApi.getEntryById(id: e.id).text).toBe("listed")
+    ShopApi.amendEntry(id: e.id, text: "withdrawn")
+    expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
+    expect(ShopApi.amendEntry(id: e.id, text: "back")).toThrow(404)
+    expect(ShopApi.listEntries().length).toBe(0)
+    let s = ShopApi.createSecret(text: "sealed")
+    expect(ShopApi.listSecrets().length).toBe(0)
+    expect(ShopApi.getSecretById(id: s.id)).toThrow(404)
   }
 }
 

@@ -38,16 +38,16 @@ system EsDurableOutbox {
   }
 
   test e2e "a durable event-sourced append folds back what it appended" against d {
-    let a = api.accounts.create({ owner: "alice" })
-    api.accounts.deposit(a, { amount: 40 })
-    api.accounts.deposit(a, { amount: 2 })
-    let read = api.accounts.getById(a)
+    let a = LedgerApi.openAccount(owner: "alice")
+    LedgerApi.depositAccount(id: a.id, amount: 40)
+    LedgerApi.depositAccount(id: a.id, amount: 2)
+    let read = LedgerApi.getAccountById(id: a.id)
     expect(read.owner).toBe("alice")
     expect(read.balance).toBe(42)
     // A refused command appends nothing.
-    expect(api.accounts.deposit(a, { amount: 0 })).toThrow(422)
-    expect(api.accounts.getById(a).balance).toBe(42)
-    let listed = api.accounts.all()
+    expect(LedgerApi.depositAccount(id: a.id, amount: 0)).toThrow(422)
+    expect(LedgerApi.getAccountById(id: a.id).balance).toBe(42)
+    let listed = LedgerApi.listAccounts()
     expect(listed.length).toBe(1)
   }
 }
