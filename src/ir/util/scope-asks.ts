@@ -2,6 +2,10 @@
 // the conformance sweep reads it and may not import `../plan/`
 // (`test/conformance/sweep.test.ts`); it answers with names, so no stored
 // filter leaves `ir/`.
+//
+// It reads the model's declarations and asks no plan function: each
+// aggregate's row filters, and the `where` of the context's `policy` row rules,
+// read levels and write levels.
 
 import type { BoundedContextIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
