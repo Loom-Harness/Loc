@@ -541,6 +541,15 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
     const t = f.optional ? renderTsType({ kind: "optional", inner: f.type }) : renderTsType(f.type);
     return `  ${f.name}: ${t};`;
   });
+  // The same, as a body holds them (`principalScope` freezes the user).
+  const kept = user.fields.map((f) => {
+    const type =
+      f.optional && f.type.kind !== "optional"
+        ? ({ kind: "optional", inner: f.type } as const)
+        : f.type;
+    const list = type.kind === "array" || (type.kind === "optional" && type.inner.kind === "array");
+    return `  readonly ${f.name}: ${list ? "readonly " : ""}${renderTsType(type)};`;
+  });
   // `UserClaims` is the raw token→field projection the verifier returns; the
   // request principal `User` extends it with the derived, per-request
   // `operatingTenant` when the operating-scope switch gate is emitted.  The split
@@ -552,19 +561,21 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   const systemSlots = [
     "  /** `currentUser.isSystem` — true only on the system principal an event",
     "   *  reactor runs as; absent (false) on every request principal. */",
-    "  isSystem?: boolean;",
+    "  readonly isSystem?: boolean;",
     "  /** The originating user's id on the system principal — audit and logs",
     "   *  only, never read by a gate. */",
-    "  causedBy?: string | null;",
+    "  readonly causedBy?: string | null;",
     "  /** The copy of the originating user on the system principal: what a",
     "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
-    "  causeCopy?: Record<string, unknown> | null;",
+    "  readonly causeCopy?: Readonly<Record<string, unknown>> | null;",
     "  /** On the system principal of a delivery between two orgs: the tenant it",
     "   *  was sent from.  Null within one tenant. */",
-    "  sentFrom?: string | null;",
+    "  readonly sentFrom?: string | null;",
   ];
   const userDecl = [
-    "export interface User extends UserClaims {",
+    "/** Who a body runs for.  Nothing in it can be changed. */",
+    "export interface User {",
+    ...kept,
     ...systemSlots,
     ...(tenantContext
       ? [
@@ -572,7 +583,7 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
           `   *  caller's home tenant (the tenancy claim), or the tenant a \`${CURRENT_TENANT_HEADER}\``,
           "   *  header names when the caller can read that registry row.  Set once,",
           "   *  by the auth middleware's fail-closed switch gate; never read off the token. */",
-          "  operatingTenant: string;",
+          "  readonly operatingTenant: string;",
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
@@ -580,7 +591,7 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
           "  /** `currentUser.role` — the role of the caller's active membership in the",
           "   *  operating tenant (`membershipRoleMiddleware`); null on a route that admits a",
           "   *  caller with none. */",
-          "  role?: string | null;",
+          "  readonly role?: string | null;",
         ]
       : []),
     "}",
@@ -789,7 +800,7 @@ function linkTenant(c: Context): string | undefined {
     : [
         arrayClaimDefaults.length > 0
           ? `const user: User = { ${claimsSpread} };`
-          : `const user: User = claims;`,
+          : `const user: User = { ...claims };`,
         ...refuseClosed(homeTenantExpr),
       ].join("\n");
   // Without a membership aggregate the token's role is the caller's role, and
@@ -801,7 +812,7 @@ function linkTenant(c: Context): string | undefined {
     ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeTenantExpr} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
-      : `const user: User = claims;`;
+      : `const user: User = { ...claims };`;
   // The operating-scope switch gate (`currentTenant`).  A request-level
   // fact: the `x-tenant-context` header names the tenant the request operates
   // in.  Absent (or empty) ⇒ the caller's home tenant (the tenancy claim).
@@ -1021,11 +1032,12 @@ async function bindPendingInvites(user: User): Promise<boolean> {
 export function membershipRoleMiddleware(roles: MembershipRoles) {
   bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
-    const user = c.get("currentUser");
-    if (!user) {
+    const caller = c.get("currentUser");
+    if (!caller) {
       await next();
       return;
     }
+    const user: User = { ...caller };
     const org = ${membershipOrgExpr};
     let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first, and so does the
@@ -1045,6 +1057,9 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
+    const frame = requestContext();
+    if (frame) frame.currentUser = user;
+    c.set("currentUser", user);
     await next();
   });
 }
@@ -1265,7 +1280,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 ${fn} addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
-  if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
+  if (extra.length > 0) (user as { ${field}: readonly string[] }).${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
 }
 `;
   }
@@ -1283,7 +1298,7 @@ ${fn} applyRolePermissions(user: User, role: string | null): void {
   const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
   if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
   const token = own[TOKEN_PERMISSIONS];
-  user.${field} =
+  (user as { ${field}: readonly string[] }).${field} =
     role === null ? [...token] : Object.hasOwn(ROLE_GRANTS, role) ? [...ROLE_GRANTS[role]] : [];
 }
 `;
@@ -1516,7 +1531,7 @@ function renderSystemPrincipal(
           "      // floor, which there is this tenant.",
           "      const roleIn = orgRoleLookup;",
           "      (next as { role?: string | null }).role = await requestContextStore.run(",
-          "        { ...ctx!, currentUser: next },",
+          "        { ...ctx!, currentUser: { ...next } },",
           `        () => roleIn(String(user.${idField}), target, handle),`,
           "      );",
           ...(grants?.source === "membership"

@@ -254,7 +254,7 @@ function callLines(
     ...(hatch.ctx.emit
       ? [`${pad}    emit: (event) => {`, `${pad}      workflowEvents.push(event);`, `${pad}    },`]
       : []),
-    ...(hatch.ctx.principal ? [`${pad}    currentUser,`] : []),
+    ...(hatch.ctx.principal ? [`${pad}    currentUser: __work.caller.user,`] : []),
     ...(hatch.ctx.ports.length > 0
       ? [
           `${pad}    ports: ${T.portCalls}.${hatch.owner.split(".")[0]},`,

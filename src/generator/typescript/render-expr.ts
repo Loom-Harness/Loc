@@ -150,13 +150,16 @@ export const rowsOf = (ctx: {
   readonly aggregates: readonly { readonly name: string }[];
 }): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
 
-/** The list `e` reads off a row held read-only: one that is there, or one that may be
- *  absent. */
+/** The list `e` reads off the caller, or off a row held read-only: one that is there, or
+ *  one that may be absent. */
 function heldList(e: ExprIR, ctx: TsRenderContext): "list" | "optional" | undefined {
   let type: TypeIR | undefined;
   if (e.kind === "member") {
-    if (e.receiverType.kind !== "entity" || !ctx.readOnlyRows?.has(e.receiverType.name))
-      return undefined;
+    const from = unparen(e.receiver);
+    const held =
+      (from.kind === "ref" && from.refKind === "current-user") ||
+      (e.receiverType.kind === "entity" && ctx.readOnlyRows?.has(e.receiverType.name));
+    if (!held) return undefined;
     type = e.memberType;
   } else if (e.kind === "ref") {
     if (!ctx.readOnlyThis || (e.refKind !== "this-prop" && e.refKind !== "this-derived"))
