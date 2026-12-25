@@ -16,15 +16,14 @@ const SOURCE = `system Answers {
     projection Due keyed by order { order: Order id  paid: money  on(p: Paid) { paid := paid + p.amount } }
     projection Codes { code: string  fee: Fee  from Order as o  select code = o.code, fee = o.fee }
     payload Quote { fee: Fee  note: string?  tones: Tone[] }
-    criterion Coded(c: string) of Order = code == c
 
     queryHandler Texts(): string[] extern;
-    queryHandler MaybeText(n: int): string? { return n > 0 ? "a" : null }
+    queryHandler MaybeText(n: int): string? extern;
     queryHandler MaybeQuote(n: int): Quote? extern;
     queryHandler Quotes(): Quote[] extern;
     queryHandler QuotePage(n: int): Quote paged extern;
     queryHandler OrderPage(n: int): Order paged extern;
-    queryHandler Orders(c: string): Order[] { let os = Order.all(Coded(c))  return os }
+    queryHandler Orders(c: string): Order[] extern;
     queryHandler OneOf(n: int): int or Quote extern;
     queryHandler Dues(): Due paged { let ds = Due.all()  return ds }
     queryHandler AllCodes(): Codes paged { let cs = Codes.all()  return cs }

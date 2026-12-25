@@ -45,5 +45,45 @@
         "reason": "frozen target: a query handler loads the row through the write scope, so the query answers 404"
       }
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/cases/{id}": "destroy",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/cases": "autoFindAll",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/cases/{id}/update": "crudishUpdate",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "Tenant-floored surfaces; the two harness identities share the tenant, so neither is refused by the floor.  The refusals that matter here are the fixture's own `test e2e` arms.",
+    "create POST /api/cases": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/cases/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/cases/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cases": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cases/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cases/{id}/can_remark": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doors/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/cases/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/cases/{id}/remark": "sharedTenancyIdentity",
+    "explicitHandler POST /api/cases/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/cases": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "gateProbe GET /api/cases/{id}/can_remark": "sharedTenancyIdentity",
+    "getById GET /api/cases/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/cases/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/cases/{id}/remark": "sharedTenancyIdentity",
+    "operation POST /api/cases/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   }
 }

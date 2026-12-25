@@ -87,6 +87,7 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
   "src/platform/hono/shared/workflow/statements.ts": [],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
   "src/platform/hono/shared/explicit-handlers-builder.ts": [],
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts": [],
   "src/platform/hono/shared/explicit-handlers/dispatch.ts": [],
   "src/platform/hono/shared/explicit-handlers/route.ts": [],
   "src/platform/hono/shared/explicit-handlers/route-answers.ts": [],

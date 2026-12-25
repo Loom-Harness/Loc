@@ -1764,9 +1764,25 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
   },
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts#answerZod": {
+    invariant:
+      "`none`, `slot` and `action` are types of a page's component parameters and of a handler without an answer; a handler's return type parses as none of them, and the callers screen an absent one.",
+  },
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts#recordZod": {
+    invariant:
+      "The record is one the handler's own return type names, which lowering resolved in this context; an entity's `<Entity>Response` is normalised to its entity above the throw.",
+  },
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts#rowZod": {
+    invariant:
+      "`rowZod` receives the entity kinds that are not payload records, and the switch renders each of them (an aggregate, a part, a workflow, a projection).",
+  },
   "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
+  },
+  "src/platform/hono/shared/explicit-handlers/request.ts#pageControlZod": {
+    invariant:
+      "A caller passes a literal control name or one `writtenPageControls` lists, and that list holds the four cases of the switch.",
   },
   "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
     invariant:
