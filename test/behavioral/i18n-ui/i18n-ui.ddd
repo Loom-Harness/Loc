@@ -2,12 +2,12 @@
 //
 // One page per chrome claim the i18n runtime makes, shipped with a `fr`
 // translator tree (`locales/fr/`) so the leg can assert the TRANSLATED text in
-// a real browser, per JSX frontend:
+// a real browser, per JSX frontend (the pages under /invoices on React alone,
+// the one that renders api calls):
 //   - /admin       a page `requires` gate -> the Forbidden view
 //                  (`chrome.forbiddenTitle` / `chrome.forbiddenBody`);
-//   - /price       a `money` hole `{amount, number, ::currency/EUR}`;
 //   - the nav      a titled page (`title:`) and an untitled page (`name` key);
-//   - /invoices/:id  a `ProvenanceInfo` disclosure and an `Action { x.op }`;
+//   - /invoices/:id  a `money` hole `{amount, number, ::currency/EUR}`, a `ProvenanceInfo` disclosure and an `Action { x.op }`;
 //   - /invoices    a `Table { filter: … }` search box (placeholder + accessible
 //                  name: `chrome.tableFilterPlaceholder` / `chrome.tableFilterAria`).
 // The backend registers its dev-stub verifier, so `x-dev-claims` picks the

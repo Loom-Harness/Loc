@@ -5,7 +5,6 @@
 // aggregate-shaped reads for every other target; this is applied only to the reference pair's.
 
 import { bindUiApis } from "./bind-ui-apis.js";
-import { livePages } from "./live-pages.js";
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -103,8 +102,8 @@ export function apiReads(src: string, whole: string = src): string {
   return out;
 }
 
-/** A detail link written as a path to a scaffolded page (`"/employees/" + e.id`) names the page
- *  there: only the reference pair's scaffold declares the page's `id` for a link to pass. */
+/** A detail link written as a path to a detail page (`"/employees/" + e.id`) names the page
+ *  there. */
 function typedDetailLinks(block: string): string {
   return block.replace(
     /\bto:\s*"\/(\w+)\/"\s*\+\s*([\w.]+)(?=\s*[,}])/g,
@@ -150,7 +149,7 @@ export function forReferencePair(src: string): string {
     if (rewritten !== block) any = true;
     out = out.slice(0, head.index) + rewritten + out.slice(close + 1);
   }
-  if (!any) return livePages(out);
+  if (!any) return out;
   // A form that named the aggregate names an api now, which the host binds.
-  return livePages(bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {")));
+  return bindUiApis(out.replace(/\bcontext\s+(\w+)\s*\{/g, "context $1 has handlers {"));
 }

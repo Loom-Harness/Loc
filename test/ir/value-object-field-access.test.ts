@@ -14,7 +14,6 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { livePages } from "../_helpers/live-pages.js";
 import { parseString } from "../_helpers/parse.js";
 
 interface Opts {
@@ -30,8 +29,7 @@ const SYS = ({
   framework = "react",
   body = "",
 }: Opts = {}): string =>
-  livePages(
-    bindUiApis(`
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -48,8 +46,7 @@ system S {
   deployable w { platform: web  design: ${framework === "react" ? "shadcn" : "shadcnVue"}  targets: d  ui: Web  port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`),
-  );
+`);
 
 async function refusals(opts: Opts, code = "loom.mask-value-object-field"): Promise<string[]> {
   const { model } = await parseString(SYS(opts), { validate: false });

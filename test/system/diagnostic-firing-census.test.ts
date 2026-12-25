@@ -1920,13 +1920,13 @@ system S {
     }
   } }
 
-  ui WebApp has scaffold(subdomains: [D]) { }
+  api DApi has routes(of: D)
+  ui WebApp has pages(of: [DApi]) { }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
-}
-  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: DApi }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { DApi: api }, port: 3001 }
 
   test e2e "a ui body cannot assert an absence" against webApp {
     let t = ui.technicians.create({ name: "Grace" })
@@ -1948,13 +1948,13 @@ system S {
     }
   } }
 
-  ui WebApp has scaffold(subdomains: [D]) { }
+  api DApi has routes(of: D)
+  ui WebApp has pages(of: [DApi]) { }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
-}
-  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: DApi }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { DApi: api }, port: 3001 }
 
   test e2e "a ui body cannot pin a status" against webApp {
     expect(ui.technicians.create({ name: "" })).toThrow(422)
@@ -2913,7 +2913,7 @@ system P {
   // (`Card(Text(i.name))`) that nothing imports.  `For { each: … }` is the
   // slot that renders markup.
   "loom.markup-primitive-in-collection-lambda": uiPage(
-    `QueryView { of: Item.all, data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
+    `QueryView { of: StockApi.listItem(), data: rows => Stack { rows.map(i => Card { Text { i.sku } }) } }`,
   ),
   // A value computed from a masked field in a handler's result.
   "loom.mask-flow": `
@@ -3097,7 +3097,8 @@ system S {
     context Beta has handlers { aggregate Gadget has crud { n: int } enum Status { Up, Down } }
     context Home has handlers { aggregate Hub has crud { s: Status } }
   }
-  ui WebApp has scaffold(subdomains: [D]) { }
+  api DApi has routes(of: D)
+  ui WebApp has pages(of: [DApi]) { }
 }`,
   "loom.model-text-in-template": uiPage("Text { `All {plural(Item)}` }"),
   "loom.model-text-outside-ui": repoOnly(`    aggregate Item has crud {
@@ -3113,7 +3114,7 @@ system S {
   // `money` deserialises client-side to a \`Decimal\` object, which is not a
   // renderable node — the emitted frontend fails its OWN typecheck.
   "loom.money-in-text-slot": uiPage(
-    `QueryView { of: Item.all, data: rows => For { each: rows, i => Text { i.price } } }`,
+    `QueryView { of: StockApi.listItem(), data: rows => For { each: rows, i => Text { i.price } } }`,
   ),
 
   // A `money("…")` literal whose string is not a decimal.  One grammar rule now
@@ -3373,7 +3374,7 @@ system S {
   // envelope does not carry.
   "loom.page-unlinked": uiMembers('page ThingView { route: "/things/:id"  body: Text { "t" } }'),
   "loom.paged-envelope-unknown-member": uiPage(
-    `QueryView { of: StockApi.Item.all, paged: true, data: rows => Text { rows.frob } }`,
+    `QueryView { of: StockApi.listItem(), paged: true, data: rows => Text { rows.frob } }`,
   ),
   // The whole-collection read in a paged handler over an event-log aggregate.
   "loom.paged-list-unsupported": `
@@ -3434,7 +3435,7 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
-  ui WebApp has scaffold(subdomains: [Sub]) { }
+  ui WebApp { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
@@ -4217,7 +4218,7 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
-  // A page macro over the domain, on a React/shadcn ui.
+  // A page macro over the domain.
   "loom.removed-scaffold": `
 system S {
   subdomain Sub { context C has handlers {
@@ -5153,7 +5154,7 @@ system S {
       route: "/"
       state { q: string = "" pageNum: int = 1 }
       body: QueryView {
-        of: Api.Thing.all(pageNum, 20),
+        of: Api.listThing(page: pageNum, pageSize: 20),
         paged: true,
         data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
           filter: q, Column { "Name", o => Text { o.name } } }
@@ -5179,7 +5180,7 @@ system S {
     page Home {
       route: "/"
       body: QueryView {
-        of: Api.Thing.all,
+        of: Api.listThing(),
         data: rows => Table { rows: rows, Column { "Name", o => Text { o.name } } }
       }
     }
@@ -5201,7 +5202,7 @@ system GridOnFlutter {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: flutter
-    page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
+    page X { route: "/x"  body: QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid(
       Column("Name", o => o.name, sortable: true), rows: rows) } }
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -6117,10 +6118,10 @@ system S {
   ),
 
   // `area Workflows { page Ship }` lands on `src/pages/workflows/ship.tsx` —
-  // exactly where the scaffold's `ShipWorkflow` page goes.  The two classify
+  // exactly where the macro's `ShipWorkflow` page goes.  The two classify
   // DIFFERENTLY, so only the path check sees this one.
   "loom.ui-page-path-collision": uiPages(
-    " has scaffold(workflows: [ship])",
+    " has pages(of: [SalesApi])",
     `    area Workflows {
       page Ship {
         route: "/workflows/ship-custom"
@@ -6139,7 +6140,7 @@ system S {
     page Beta { route: "/dup" body: Stack { Heading { "Beta", level: 1 } } }`,
   ),
 
-  // The author's `area Sales { area Orders { page List } }` and the SCAFFOLD's
+  // The author's `area Sales { area Orders { page List } }` and the macro's
   // `area Orders { page List }` both classify as aggregate Order's list page.
   // Only one can be routed; the other was emitted as an unreachable file.
   //
@@ -6148,7 +6149,7 @@ system S {
   // nothing at all.
   "loom.ui-page-slot-collision": withPlurals(
     uiPages(
-      " has scaffold(aggregates: [Order])",
+      " has pages(of: [SalesApi])",
       `    area Sales {
       area Orders {
         page List {
@@ -6450,7 +6451,7 @@ system Reserved {
 }`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
-    `QueryView { of: Item.all, data: rows => For { each: rows, i => Text { i.place } } }`,
+    `QueryView { of: StockApi.listItem(), data: rows => For { each: rows, i => Text { i.place } } }`,
   ).replace("price: money }", "price: money  place: Spot }\n    valueObject Spot { city: string }"),
   // A bare call to a PRIVATE operation whose body reads `currentUser`.  Vanilla
   // lowers the call to a module-local `__op_<name>(record, …)` pure transform

@@ -11,7 +11,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
-import { livePages } from "../_helpers/live-pages.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 async function filesFor(src: string, emitKubernetes: boolean): Promise<Map<string, string>> {
@@ -569,7 +568,7 @@ describe("kubernetes / helm — running in production", () => {
 // own settings; the smoke tests reach the page as localhost on a writable disk.
 describe("web image on the shadcn pack", () => {
   it("answers for any hostname and writes no file", async () => {
-    const files = await filesFor(livePages(SRC.replace("design: shadcn", "design: shadcn")), false);
+    const files = await filesFor(SRC, false);
     expect(files.get("web/vite.config.ts")).toMatch(/preview: \{[^\n]*allowedHosts: true/);
     expect(files.get("web/vite.config.ts")).not.toMatch(/server: \{[^\n]*allowedHosts/);
     // `native` runs the config as a module, where `__dirname` does not exist.

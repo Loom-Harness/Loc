@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildValidateReport } from "../../src/api/report.js";
 import type { ModelPatch } from "../../src/diagnostics/contract.js";
 import { applyPatches } from "../../src/language/model-patch.js";
-import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 // ---------------------------------------------------------------------------
@@ -211,7 +210,7 @@ describe("fix-hints", () => {
     ["one entry short", "ui: Web { SalesApi: api }", "ui: Web { SalesApi: api, AdminApi: api }"],
     ["`hosts:`, which has no block", "hosts: [Web]", "ui: Web { SalesApi: api, AdminApi: api }"],
   ])("ui-binding-missing: writes the whole clause over %s", async (_label, mount, clause) => {
-    const src = bindUiApis(`system S {
+    const src = `system S {
   subdomain D { context Sales has handlers { aggregate Order has crud { total: int } } }
   api SalesApi has routes(of: D)
   api AdminApi has routes(of: D)
@@ -220,7 +219,7 @@ describe("fix-hints", () => {
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: [SalesApi, AdminApi] port: 3000 }
   deployable web { platform: web design: shadcn targets: api ${mount} port: 3001 }
-}`);
+}`;
     const { doc, model, diagnostics } = await parseString(src);
     const report = buildValidateReport({
       modelPath: "m.ddd",
