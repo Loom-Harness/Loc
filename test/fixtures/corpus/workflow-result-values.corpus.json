@@ -15,7 +15,8 @@
     "//": "The workflow routes the fixture runs; not-lifted workflow-route class.",
     "unattributed": [
       "api.hold.run (no such aggregate)",
-      "api.pay.run (no such aggregate)"
+      "api.pay.run (no such aggregate)",
+      "api.pick.run (no such aggregate)"
     ]
   }
 }

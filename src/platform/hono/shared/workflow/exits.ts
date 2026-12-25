@@ -1,5 +1,6 @@
 // How a workflow route answers its result: the success value, an expected failure, a union arm.
 
+import { groupOperand } from "../../../../generator/_expr/grouping.js";
 import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { aggregateModule } from "../../../../generator/typescript/layout.js";
@@ -43,8 +44,9 @@ export function taggedRecord(tag: string, rendered: string): string {
  *  the version the save advanced to, which the in-memory one does not.  The id is
  *  re-branded: a bound union arm of an operation's result carries the aggregate's
  *  wire projection, whose id is a plain string. */
-export function savedRow(aggregate: string, rendered: string, repo: string): string {
-  return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${rendered}.id)))`;
+export function savedRow(aggregate: string, value: ExprIR, rendered: string, repo: string): string {
+  const row = groupOperand(rendered, value, { parent: "postfix" });
+  return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${row}.id)))`;
 }
 
 /** One answered value, tagged with the declared variant it produces: a payload /
@@ -64,7 +66,7 @@ export function taggedEntryValue(
       return taggedRecord(leaf.arm.tag, rendered);
     case "aggregate": {
       const repo = repoVarByAgg.get(leaf.arm.name) ?? tsRepoHandle(repositoryName(leaf.arm.name));
-      return `{ type: ${tag}, value: ${savedRow(leaf.arm.name, rendered, repo)} }`;
+      return `{ type: ${tag}, value: ${savedRow(leaf.arm.name, leaf.value, rendered, repo)} }`;
     }
     case "workflow":
       return `{ type: ${tag}, value: state }`;
