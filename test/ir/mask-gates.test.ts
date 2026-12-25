@@ -107,9 +107,62 @@ describe("mask write gate", () => {
     expect(await writeGates("inner", { agg })).toEqual([]);
   });
 
-  it("an existing part's masked field is gated under the part's name", async () => {
-    const agg = "contains main: Line  operation set(x: int) { main.cost := x }";
-    expect(await writeGates("set", { agg })).toEqual(["Line.cost"]);
+  describe("a replaced part carries its field gates", () => {
+    const parts = `contains main: Line?  contains box: Box?
+      entity Box { note: string  contains inner: Line? }
+      function made(x: int): Line = Line { label: name, cost: x }`;
+    const line = (cost: string) => `Line { label: t, cost: ${cost} }`;
+    it.each([
+      ["a part", `main := ${line("x")}`],
+      ["a part held by a local", `let l = ${line("x")}  main := l`],
+      ["a part a function builds", "main := made(x)"],
+      ["one of two parts", `main := name == "" ? ${line("x")} : ${line("0")}`],
+      ["a constant the caller chose to write", `if (x > 0) { main := ${line("0")} }`],
+      ["which of two parts the caller chose", `main := x > 0 ? ${line("1")} : ${line("0")}`],
+      ["a part inside a part", `box := Box { note: t, inner: ${line("x")} }`],
+      ["a whole list", `lines := [${line("x")}]`],
+      ["another list, one item longer", `lines := [${line("0")}] + ${line("x")}`],
+    ])("%s", async (_, body) => {
+      const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual(["Line.cost"]);
+    });
+
+    it.each([
+      ["a constant", `main := ${line("0")}`],
+      ["a removal", "main := null"],
+      ["a removal of its holder", "box := null"],
+      ["a removal the caller chose", "if (x > 0) { main := null }"],
+      ["an empty list", "lines := []"],
+      ["a list without an item", "lines := lines.where(l => l.label != t)"],
+      ["a new item", `lines += ${line("x")}`],
+      ["a new item, as `list + item`", `lines := lines + ${line("x")}`],
+      ["two of them", `lines := lines + ${line("x")} + ${line("x")}`],
+      ["a new item the caller chose to add", `if (x > 0) { lines += ${line("0")} }`],
+      ["the same, as `list + item`", `if (x > 0) { lines := lines + ${line("0")} }`],
+    ])("not for %s, as for a plain field or a new part", async (_, body) => {
+      const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual([]);
+    });
+
+    it("in the fold of an event", async () => {
+      const ctx = `event Moved { who: A id, pay: int }
+        aggregate A persistedAs: eventLog {
+          contains main: Part?
+          entity Part { cost: int mask unless currentUser.role == hr }
+          create open() { emit Opened { who: id } }
+          operation set(x: int) { emit Moved { who: id, pay: x } }
+          apply(e: Opened) { main := null }
+          apply(e: Moved) { main := Part { cost: e.pay } }
+        }
+        event Opened { who: A id }`;
+      expect(await writeGates("set", { ctx }, "A")).toEqual(["Part.cost"]);
+    });
+  });
+
+  it("an item added to a list carries its mask into the field", async () => {
+    const agg = `marks: int[] mask unless currentUser.role == hr
+      operation set(x: int) { marks := marks + x }`;
+    expect(await writeGates("set", { agg })).toEqual(["marks"]);
   });
 
   it("an event the operation raises carries the value into the fold", async () => {

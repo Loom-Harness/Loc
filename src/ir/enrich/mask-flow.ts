@@ -28,6 +28,7 @@
 // Every switch is exhaustive: a new expression or statement kind does not
 // compile until it says how a label passes through it.
 
+import { LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import type {
   ApplyIR,
   DomainServiceOperationIR,
@@ -41,6 +42,7 @@ import type {
   ValueObjectIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { isListPlusItem } from "../util/collection-op-site.js";
 import { lineageInputs } from "../util/lineage-inputs.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { walkExprChildren } from "../util/walk.js";
@@ -98,6 +100,11 @@ export interface MaskStore {
   /** For an assignment, the hidden values among its recorded inputs
    *  (`lineageInputs`), which the lineage of a `provenanced` field lists. */
   named?: Label;
+  /** An assignment that puts the value beside the ones already there (`xs += x`,
+   *  `xs := xs + x`), not in their place. */
+  adds?: true;
+  /** For `callerWrites`: the fields of the parts built into the value. */
+  built?: readonly BuiltField[];
 }
 
 /** What a body does besides answering. */
@@ -146,6 +153,8 @@ export function conjunctsOf(e: ExprIR): ExprIR[] {
 interface Flow {
   own: Label;
   fields?: ReadonlyMap<string, Flow>;
+  /** The fields of the parts built into it, nested ones included. */
+  built?: readonly BuiltField[];
 }
 
 const NONE: Label = new Map();
@@ -162,15 +171,21 @@ function union(...labels: Label[]): Label {
 /** Everything the value carries, whichever field holds it. */
 const whole = (v: Flow): Label => union(v.own, ...[...(v.fields?.values() ?? [])].map(whole));
 
+/** `v` with the parts built into any of `from` built into it too. */
+function withBuilt(v: Flow, ...from: readonly Flow[]): Flow {
+  const built = from.flatMap((x) => x.built ?? []);
+  return built.length > 0 ? { ...v, built } : v;
+}
+
 const plus = (v: Flow, l: Label): Flow => ({ ...v, own: union(v.own, l) });
 
 /** The value of either of two branches. */
 function either(a: Flow, b: Flow): Flow {
-  if (!a.fields && !b.fields) return { own: union(a.own, b.own) };
-  if (!a.fields || !b.fields) return { own: union(whole(a), whole(b)) };
+  if (!a.fields && !b.fields) return withBuilt({ own: union(a.own, b.own) }, a, b);
+  if (!a.fields || !b.fields) return withBuilt({ own: union(whole(a), whole(b)) }, a, b);
   const fields = new Map(a.fields);
   for (const [k, v] of b.fields) fields.set(k, either(fields.get(k) ?? CLEAN, v));
-  return { own: union(a.own, b.own), fields };
+  return withBuilt({ own: union(a.own, b.own), fields }, a, b);
 }
 
 // ── Frames ───────────────────────────────────────────────────────────────────
@@ -226,8 +241,9 @@ function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?:
   const outside = to.exit === "resource" || to.exit === "remoteApi" || to.exit === "port";
   const content = taken ? contentTaken(taken, f, outside) : NONE;
   const carried = union(whole(v), content, f.decidedBy);
-  if (carried.size > 0 || (to.named?.size ?? 0) > 0) {
-    f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  const built = f.callerSent && v.built?.length ? { built: v.built } : {};
+  if (carried.size > 0 || (to.named?.size ?? 0) > 0 || "built" in built) {
+    f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried, ...built });
   }
 }
 
@@ -300,6 +316,7 @@ const hiddenFlow = (f: Frame, v: Flow): Flow => ({
   ...(v.fields
     ? { fields: new Map([...v.fields].map(([k, x]) => [k, hiddenFlow(f, x)] as const)) }
     : {}),
+  ...(v.built ? { built: v.built } : {}),
 });
 
 /** The frame of an expression asked about on its own. */
@@ -463,6 +480,7 @@ const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
   "distinct",
   "take",
   "skip",
+  LIST_PLUS_ITEM,
 ]);
 
 function flowOf(e: ExprIR, f: Frame): Flow {
@@ -501,9 +519,10 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       if (e.isCollectionOp) {
         const by = mixed(args).own;
         if (e.member === "map" && args[0]) return plus(args[0], receiver.own);
-        return KEEPS_ELEMENTS.has(e.member)
+        const answer = KEEPS_ELEMENTS.has(e.member)
           ? plus(receiver, by)
           : { own: union(whole(receiver), by) };
+        return withBuilt(answer, receiver, ...args);
       }
       const owner = e.receiver.kind === "this" ? f.owner : holderNameOf(e.receiverType);
       if (e.receiver.kind !== "this" && owner === undefined) {
@@ -631,11 +650,17 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f, f.outside)));
       return CLEAN;
     }
-    case "new":
+    case "new": {
+      const built: BuiltField[] = [];
       for (const x of e.fields) {
-        store(f, { exit: "newRow", owner: e.partName, field: x.name }, flowOf(x.value, f));
+        const value = flowOf(x.value, f);
+        store(f, { exit: "newRow", owner: e.partName, field: x.name }, value);
+        const labelled = whole(value).size > 0;
+        built.push({ owner: e.partName, field: x.name, labelled });
+        built.push(...(value.built ?? []));
       }
-      return CLEAN;
+      return { own: NONE, built };
+    }
     case "binary": {
       const left = whole(flowOf(e.left, f));
       const right = flowOf(e.right, e.op === "&&" ? holding(f, e.left) : f);
@@ -654,9 +679,9 @@ function flowOf(e: ExprIR, f: Frame): Flow {
     case "convert":
     case "duration":
     case "i18nFormat": {
-      const parts: Label[] = [];
-      walkExprChildren(e, { expr: (c) => parts.push(whole(flowOf(c, f))) });
-      return { own: union(...parts) };
+      const parts: Flow[] = [];
+      walkExprChildren(e, { expr: (c) => parts.push(flowOf(c, f)) });
+      return withBuilt({ own: union(...parts.map(whole)) }, ...parts);
     }
     default: {
       const unhandled: never = e;
@@ -745,6 +770,21 @@ function echoValueObject(
   }
 }
 
+/** `xs := xs + x`: what `xs += x` does. */
+function appendsToItself(s: Extract<StmtIR, { kind: "assign" }>): boolean {
+  let list = s.value;
+  while (list.kind === "paren" || isListPlusItem(list)) {
+    list = list.kind === "paren" ? list.inner : (list as { receiver: ExprIR }).receiver;
+  }
+  return (
+    list !== s.value &&
+    list.kind === "ref" &&
+    list.refKind === "this-prop" &&
+    s.target.segments.length === 1 &&
+    list.name === s.target.segments[0]
+  );
+}
+
 /** What a statement block returns. */
 function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
   let f = outer;
@@ -816,7 +856,12 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "remove":
         store(
           f,
-          { exit: "field", ...landsIn(f, s.target.segments), named: namedIn(s.value, f) },
+          {
+            exit: "field",
+            ...landsIn(f, s.target.segments),
+            named: namedIn(s.value, f),
+            ...(s.kind !== "assign" || appendsToItself(s) ? { adds: true } : {}),
+          },
           flowOf(s.value, f),
         );
         break;
@@ -1067,12 +1112,21 @@ export interface FieldRef {
   field: string;
 }
 
+/** A field of a part a body builds, and whether a labelled value went into it. */
+interface BuiltField extends FieldRef {
+  labelled: boolean;
+}
+
 /** The label of a value the caller sent. */
 const SENT: Label = new Map([["caller", { kind: "literal", lit: "bool", value: "true" }]]);
 
 /** The fields of the row that `op`, of `owner`, writes something its caller
  *  sent into, in the order it reaches them.  An event `appliers` fold carries
- *  the value on to the state the fold writes. */
+ *  the value on to the state the fold writes.
+ *
+ *  A part put in the place of another writes its fields as an assignment to each would:
+ *  the ones the caller's value went into, or all of them where the caller chose which part
+ *  it is.  A part added beside the others writes over nothing. */
 export function callerWrites(
   op: OperationIR,
   owner: string,
@@ -1105,6 +1159,12 @@ export function callerWrites(
     sinks: {
       accept: () => {},
       store(s) {
+        if (s.exit === "field" && s.built && !s.adds) {
+          const chosen = s.carried.size > 0;
+          for (const { owner: part, field, labelled } of s.built) {
+            if (chosen || labelled) written.push({ owner: part, field });
+          }
+        }
         if (s.field === undefined || s.carried.size === 0) return;
         if (s.exit === "field") written.push({ owner: s.owner, field: s.field });
         if (s.exit !== "event") return;
