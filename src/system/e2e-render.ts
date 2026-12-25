@@ -884,10 +884,15 @@ function requestOf(
   });
   const sent = (source: E2eParam["source"]): SentValue[] =>
     values.filter((v) => v.source === source);
-  const path = sent("path").reduce(
-    (p, v) => p.replace(`{${v.name}}`, `\${encodeURIComponent(String(${v.expr}))}`),
-    op.path,
-  );
+  // An id is a UUID, which a path carries as it is; any other value is escaped.
+  const path = op.params
+    .filter((p) => p.source === "path")
+    .reduce((path, p) => {
+      const value = values.find((v) => v.name === p.wire)?.expr;
+      if (value === undefined) return path;
+      const segment = p.type.kind === "id" ? value : `encodeURIComponent(String(${value}))`;
+      return path.replace(`{${p.wire}}`, `\${${segment}}`);
+    }, op.path);
   const url = `\`\${base}${path}\``;
   const query = sent("query");
   return {
@@ -904,8 +909,7 @@ const objectOf = (values: readonly SentValue[]): string =>
     ? "{}"
     : `{ ${values.map((v) => `${/^[A-Za-z_$][\w$]*$/.test(v.name) ? v.name : JSON.stringify(v.name)}: ${v.expr}`).join(", ")} }`;
 
-/** Emit the request a call sends.  A command always sends a JSON body, `{}`
- *  when it takes no body value. */
+/** Emit the request a call sends. */
 function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
   const { op, url, target, sent, ifMatch } = requestOf(call, ctx);
   const method = JSON.stringify(op.method);
@@ -961,7 +965,7 @@ function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
       ? `await __getQuery(${url}, ${objectOf(query)})`
       : `await __get(${url})`;
   }
-  if (op.method === "POST") {
+  if (op.method === "POST" && (op.sendsRecord || body.length > 0 || ifMatch !== undefined)) {
     return ifMatch !== undefined
       ? `await __postIfMatch(${target}, ${objectOf(body)}, ${ifMatch})`
       : `await __post(${target}, ${objectOf(body)})`;

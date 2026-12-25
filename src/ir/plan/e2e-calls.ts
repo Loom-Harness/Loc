@@ -121,6 +121,10 @@ export interface E2eOperation {
   readonly base?: AggregateIR;
   /** The route checks an `If-Match` header against the row's version. */
   readonly readsIfMatch: boolean;
+  /** The route sends a declared record, so a request with no body field still
+   *  carries an empty one (`{}`).  A `-> <Ctx>.<Handler>` route has no record:
+   *  with nothing to send, its request has no body. */
+  readonly sendsRecord: boolean;
   /** What it answers when it succeeds. */
   readonly answer: E2eAnswer;
 }
@@ -181,6 +185,7 @@ export function e2eOperations(
         ...(r.routed.kind === "command" && r.routed.start
           ? { starts: r.routed.start.workflow }
           : {}),
+        sendsRecord: r.route.binding.kind === "send",
         readsIfMatch: routeConcurrency(r.route, r.context, handler)?.readsIfMatch ?? false,
         answer: {
           ...routeSuccess(api, r.route, handler),
@@ -203,6 +208,7 @@ export function e2eOperations(
         })),
         context: s.context,
         starts: s.workflow,
+        sendsRecord: true,
         readsIfMatch: false,
         answer: commandAnswer(s.workflow),
       });
@@ -227,6 +233,7 @@ export function e2eOperations(
               })),
             context,
             base,
+            sendsRecord: false,
             readsIfMatch: false,
             answer: { status: 200, body: "value" },
           });
