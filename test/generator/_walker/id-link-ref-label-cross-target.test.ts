@@ -48,7 +48,7 @@ const displaySystem = (target: string): string =>
         }
       }
     }
-    ui WebApp has scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
+    ui WebApp has pages(of: [CoreApi]), home { ${frameworkClause(target)} }
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
     api CoreApi has routes(of: Core)

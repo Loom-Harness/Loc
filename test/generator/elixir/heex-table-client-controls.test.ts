@@ -41,8 +41,8 @@ system Sales {
     }
   }
   api SalesApi has routes(of: M)
-  ui SalesUi has scaffold(subdomains: [M], api: [SalesApi]) { }
-  ui SalesWeb has scaffold(subdomains: [M], api: [SalesApi]) { }
+  ui SalesUi has pages(of: [SalesApi]), home { }
+  ui SalesWeb has pages(of: [SalesApi]), home { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
@@ -50,7 +50,7 @@ system Sales {
     ui: SalesUi { SalesApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: SalesWeb { SalesApi: phoenixApp }, port: 3000
+    platform: web design: shadcn, targets: phoenixApp, ui: SalesWeb { SalesApi: phoenixApp }, port: 3000
   }
 }
 `;
@@ -98,7 +98,7 @@ ${filterUi("ShopUi")}${filterUi("ShopWeb")}  storage loomDb { type: postgres }
     ui: ShopUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb, port: 3000
+    platform: web design: shadcn, targets: phoenixApp, ui: ShopWeb, port: 3000
   }
 }
 `);
@@ -115,7 +115,7 @@ system Depot {
     }
   }
   api DepotApi has routes(of: M)
-  ui DepotUi has scaffold(subdomains: [M], api: [DepotApi]) { }
+  ui DepotUi has pages(of: [DepotApi]), home { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {

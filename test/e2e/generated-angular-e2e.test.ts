@@ -62,7 +62,7 @@ const SOURCE = `
         }
       }
     }
-    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: angular }
+    ui WebApp has pages(of: [SalesApi]), home { framework: angular }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     api SalesApi has routes(of: Sales)

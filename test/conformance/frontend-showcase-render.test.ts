@@ -262,10 +262,7 @@ const API_ANCHOR = `        serves: [ProjectsApi, DeliveryApi, AccountsApi]
 
 /** Every cell renders on a frozen target, which builds pages from the domain. */
 const onFrozen = (source: string): string =>
-  source.replace(
-    / has pages\(of: \[AccountsApi\]\), home/,
-    " has scaffold(subdomains: [Accounts], api: [AccountsApi])",
-  );
+  source.replace(/ has pages\(of: \[AccountsApi\]\), home/, " has pages(of: [AccountsApi]), home");
 
 function sourceFor(frontend: Frontend, ui: string): string {
   // A cell with no copy hosts the showcase's own ui, beside the shadcn one.

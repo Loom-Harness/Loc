@@ -50,13 +50,13 @@ const SYSTEM = `
         }
       }
     }
-    ui WF has scaffold(subdomains: [S]) { framework: feliz }
+    ui WF has pages(of: [SApi]), home { framework: feliz }
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     api SApi has routes(of: S)
     deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000   serves: SApi
 }
-    deployable webF { platform: feliz design: corporate  targets: api  ui: WF  port: 3005 }
+    deployable webF { platform: feliz design: corporate  targets: api  ui: WF { SApi: api }  port: 3005 }
   }
 `;
 

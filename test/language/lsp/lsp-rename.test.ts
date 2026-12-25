@@ -363,7 +363,7 @@ describe("RenameProvider — system-scoped declarations", () => {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: backend
     ui: WebUi
     port: 3000
@@ -398,7 +398,7 @@ describe("RenameProvider — macro arguments", () => {
     bindUiApis(`
 system S {
   api SalesApi has routes(of: ${at("routes")}Sales)
-  ui Web has scaffold(subdomains: [${at("list")}Sales], api: [SalesApi]) { }
+  ui Web has pages(of: [SalesApi]), home { }
   subdomain ${at("decl")}Sales {
     context Orders has handlers { aggregate Order has crud { n: int } }
   }

@@ -29,9 +29,9 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
   api ShopApi has routes(of: Catalog)
-  ui Storefront has scaffold(subdomains: [Catalog], api: [ShopApi]) { }
+  ui Storefront has pages(of: [ShopApi]), home { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: Storefront { ShopApi: api } port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: Storefront { ShopApi: api } port: 3000 }
 }
 language Domain { term Product { plural: Products } }
 `;
@@ -569,10 +569,7 @@ describe("kubernetes / helm — running in production", () => {
 // own settings; the smoke tests reach the page as localhost on a writable disk.
 describe("web image on the shadcn pack", () => {
   it("answers for any hostname and writes no file", async () => {
-    const files = await filesFor(
-      livePages(SRC.replace("design: mantine", "design: shadcn")),
-      false,
-    );
+    const files = await filesFor(livePages(SRC.replace("design: shadcn", "design: shadcn")), false);
     expect(files.get("web/vite.config.ts")).toMatch(/preview: \{[^\n]*allowedHosts: true/);
     expect(files.get("web/vite.config.ts")).not.toMatch(/server: \{[^\n]*allowedHosts/);
     // `native` runs the config as a module, where `__dirname` does not exist.

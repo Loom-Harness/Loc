@@ -23,11 +23,11 @@ const SRC = (design = "") =>
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
+    ui WebApp has pages(of: [SalesApi]), home { }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-    deployable web { platform: web ${design.includes("design:") ? "" : "design: mantine"} targets: api ui: WebApp { SalesApi: api }${design} port: 3001 }
+    deployable web { platform: web ${design.includes("design:") ? "" : "design: shadcn"} targets: api ui: WebApp { SalesApi: api }${design} port: 3001 }
   }
 `);
 
@@ -67,11 +67,11 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
           }
         }
         api SalesApi has routes(of: Sales)
-        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
+        ui WebApp has pages(of: [SalesApi]), home { }
         storage loomDb { type: postgres }
         resource salesState { for: Sales, kind: state, use: loomDb }
         deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-        deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 }
+        deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
       }
     `;
     const files = await generateSystemFiles(withPlurals(src));

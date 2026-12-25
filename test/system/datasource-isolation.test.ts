@@ -151,7 +151,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
         api CApi has routes(of: M)
-        ui Admin has scaffold(subdomains: [M], api: [CApi]) { }
+        ui Admin has pages(of: [CApi]), home { }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: repeatableRead
@@ -199,7 +199,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
         api CApi has routes(of: M)
-        ui Admin has scaffold(subdomains: [M], api: [CApi]) { }
+        ui Admin has pages(of: [CApi]), home { }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg

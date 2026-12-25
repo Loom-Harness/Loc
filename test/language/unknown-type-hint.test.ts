@@ -25,7 +25,7 @@ const hintFor = (errors: string[]): string | undefined =>
 describe("unknown-type hint candidates are declared types, not every named node", () => {
   it("does not suggest a macro-synthesised operation (`has crud` → 'update')", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         aggregate A has crud { occurredOn: moment }
       }
     `);
@@ -56,7 +56,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
 
   it("still suggests the user's own value object on a near miss", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         valueObject Cost { amount: decimal }
         aggregate A has crud { m: Cosst  name: string }
       }
@@ -66,7 +66,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
 
   it("still suggests the user's own enum on a near miss", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         enum Status { Open, Closed }
         aggregate A has crud { s: Staus  name: string }
       }
@@ -76,7 +76,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
 
   it("still suggests a primitive on a near miss", async () => {
     const { errors } = await parseString(`
-      context C {
+      context C has handlers {
         aggregate A has crud { n: strng  name: string }
       }
     `);

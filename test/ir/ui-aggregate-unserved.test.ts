@@ -86,9 +86,7 @@ const hits = async (src: string) => (await diags(src)).filter((d) => d.code === 
 
 describe(CODE, () => {
   it("fires for a scaffolded subdomain the targets: backend does not serve ", async () => {
-    const found = await hits(
-      system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])" }),
-    );
+    const found = await hits(system({ scaffold: "has pages(of: [NotesApi]), home" }));
     // Once per unserved context — not once per page.
     expect(found).toHaveLength(1);
     const [d] = found;
@@ -120,9 +118,7 @@ describe(CODE, () => {
 
   it("fires on every frontend, not just a react web bundle", async () => {
     for (const frontend of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
-      const found = await hits(
-        system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])", frontend }),
-      );
+      const found = await hits(system({ scaffold: "has pages(of: [NotesApi]), home", frontend }));
       expect(
         found.map((d) => d.source),
         frontend,
@@ -131,16 +127,14 @@ describe(CODE, () => {
   });
 
   it("stays silent when the scaffold selects only served subdomains", async () => {
-    expect(
-      await hits(system({ scaffold: "has scaffold(subdomains: [Notes], api: [NotesApi])" })),
-    ).toEqual([]);
+    expect(await hits(system({ scaffold: "has pages(of: [NotesApi]), home" }))).toEqual([]);
   });
 
   it("stays silent when the targets: backend serves every scaffolded subdomain", async () => {
     expect(
       await hits(
         system({
-          scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])",
+          scaffold: "has pages(of: [NotesApi]), home",
           apiContexts: "[NotesCtx, TasksCtx]",
           apiServes: "[NotesApi, TasksApi]",
           apiDataSources: "[notesState, tasksState]",

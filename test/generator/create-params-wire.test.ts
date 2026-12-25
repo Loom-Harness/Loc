@@ -27,12 +27,12 @@ const withPlatform = (p: string, ui = false) => {
   return src
     .replace(
       "  storage primary",
-      "  ui Front has scaffold(subdomains: [Care]) { }\n\n  storage primary",
+      "  api CareApi has routes(of: Care) ui Front has pages(of: [CareApi]), home { }\n\n  storage primary",
     )
     .replace(
       // the system's own closing brace: the dictionary follows it
       /\n}(?=\s*(?:language\s|$))/,
-      "\n  deployable web { platform: web design: mantine, targets: d, ui: Front, port: 3001 }\n}\n",
+      "\n  deployable web { platform: web design: shadcn, targets: d, ui: Front, port: 3001 }\n}\n",
     );
 };
 

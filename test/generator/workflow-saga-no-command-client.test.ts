@@ -38,7 +38,7 @@ const SYS = (opts: {
 
     workflow replicatePolicies { p: P id  create(e: Went) by e.p { send AddR2 { p: e.p } } }
   } }
-    ui W has scaffold(subdomains: [S]) {
+    ui W has pages(of: [SApi]), home {
       ${WEB_FRAMEWORKS.has(opts.target) ? `framework: ${opts.target}` : ""}
       ${opts.page ? 'page Rp { route: "/rp" body: Card(WorkflowForm(runs: replicatePolicies)) }' : ""}
     }
@@ -56,7 +56,7 @@ const SYS = (opts: {
 
 /** The four static-bundle frontends emit a `workflows.ts` API module. */
 const MODULE_FRONTENDS = [
-  { target: "react", design: "mantine", path: "web/src/api/workflows.ts" },
+  { target: "react", design: shadcn, path: "web/src/api/workflows.ts" },
   { target: "vue", design: "vuetify", path: "web/src/api/workflows.ts" },
   { target: "svelte", design: "shadcnSvelte", path: "web/src/lib/api/workflows.ts" },
   { target: "angular", design: "angularMaterial", path: "web/src/api/workflows.ts" },
@@ -119,7 +119,7 @@ describe("WorkflowForm(runs: <event-only saga>) gives up on every frontend", () 
   const GIVE_UP =
     /loom:unrendered \[loom\.page-ref-unreachable\] WorkflowForm\(runs: replicatePolicies\)/;
   const TARGETS = [
-    { target: "react", design: "mantine" },
+    { target: "react", design: shadcn },
     { target: "vue", design: "vuetify" },
     { target: "svelte", design: "shadcnSvelte" },
     { target: "angular", design: "angularMaterial" },

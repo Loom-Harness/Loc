@@ -43,7 +43,7 @@ system Library {
     }
   }
   api CoreApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) {
+  ui WebApp has pages(of: [CoreApi]), home {
     ${frameworkClause(target)}
   }
   storage primary { type: postgres }
@@ -70,7 +70,7 @@ const CASES: Case[] = [
   {
     name: "react / mantine (call-site trigger)",
     target: "react",
-    design: "mantine",
+    design: shadcn,
     client: "/can_complete`",
     disabled: "disabled={ canComplete.data?.allowed === false }",
     ungated: /canRename|can_rename/,

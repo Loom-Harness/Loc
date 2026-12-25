@@ -16,10 +16,7 @@ import { DATABASE_UNAVAILABLE } from "../../../src/ir/plan/database-unavailable.
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (
-  pageBody: string,
-  scaffold = " has scaffold(subdomains: [Sales], api: [SalesApi])",
-) =>
+const SYSTEM = (pageBody: string, scaffold = " has pages(of: [SalesApi]), home") =>
   bindUiApis(`
   system Shop {
     subdomain Sales {
@@ -44,7 +41,7 @@ const SYSTEM = (
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web design: mantine targets: api ui: Web port: 3100 }
+    deployable web { platform: web design: shadcn targets: api ui: Web port: 3100 }
   }
 `);
 

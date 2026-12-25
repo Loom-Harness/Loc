@@ -104,7 +104,7 @@ system Shop {
   }
   storage db { type: postgres }
   resource ordState { for: Ordering, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) { framework: svelte, }
+  ui WebApp has pages(of: [ShopApi]), home { framework: svelte, }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }

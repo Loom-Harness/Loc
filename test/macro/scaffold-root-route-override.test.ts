@@ -18,7 +18,7 @@ function source(framework: "react" | "vue" | "angular", uiExtra: string): string
       api SalesApi has routes(of: Sales)
       storage db { type: postgres }
       resource st { for: Orders, kind: state, use: db }
-      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+      ui WebApp has pages(of: [SalesApi]), home {
         framework: ${framework}
         ${uiExtra}
       }

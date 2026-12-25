@@ -45,7 +45,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     framework: svelte
     page Dash {
       route: "/dash"
@@ -135,7 +135,7 @@ describe("svelte projection client", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     framework: svelte
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
@@ -190,7 +190,7 @@ describe("the shared projections module across React, Vue and Svelte", () => {
     // grow this list — see the decision comment at the head of the module.
     const svelte = (await files()).get("src/lib/api/projections.ts")!;
     const react = (await files(
-      SRC.replace("    framework: svelte\n", "").replace("design: shadcnSvelte", "design: mantine"),
+      SRC.replace("    framework: svelte\n", "").replace("design: shadcnSvelte", "design: shadcn"),
     ))!.get("src/api/projections.ts")!;
     const undone = svelte
       .replace("@tanstack/svelte-query", "@tanstack/react-query")

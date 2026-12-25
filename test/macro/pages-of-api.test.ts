@@ -40,7 +40,7 @@ language Domain { term Order { plural: Orders } term Note { plural: Notes } }
 `);
 
 const PAGES = "ui Web has pages(of: [SalesApi]), home { framework: react }";
-const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
+const SCAFFOLD = "ui Web has pages(of: [SalesApi]), home { framework: react }";
 
 /** A Vue ui over the same backend, beside the React one. */
 const withFrozenUi = (src: string): string =>

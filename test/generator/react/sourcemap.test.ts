@@ -25,13 +25,13 @@ const SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    ui WebApp has pages(of: [SalesApi]), home {
       component StatusPill(label: string) {
         body: Stack { Badge { label } }
       }
     }
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
   }
 `;
 

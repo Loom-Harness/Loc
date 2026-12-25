@@ -38,7 +38,7 @@ function pageWithBody(body: string): string {
 }
       deployable web {
         platform: web
-        design: mantine
+        design: shadcn
         targets: api
         ui: WebApp
         port: 3001
@@ -119,7 +119,7 @@ describe("formatter primitives", () => {
 }
         deployable web {
           platform: web
-          design: mantine
+          design: shadcn
           targets: api
           ui: WebApp
           port: 3001
@@ -155,12 +155,12 @@ language Domain { term Customer { plural: Customers } }
           }
         }
         api ShopApi has routes(of: Core)
-        ui WebApp has scaffold(aggregates: [Invoice], api: [ShopApi]) {
+        ui WebApp has pages(of: [ShopApi]), home {
         }
         storage loomDb { type: postgres }
         resource shopState { for: Shop, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { ShopApi: api }, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp { ShopApi: api }, port: 3001 }
       }
     
 language Domain { term Invoice { plural: Invoices } }
@@ -200,7 +200,7 @@ language Domain { term Invoice { plural: Invoices } }
 }
         deployable web {
           platform: web
-          design: mantine
+          design: shadcn
           targets: api
           ui: WebApp
           port: 3001

@@ -52,7 +52,7 @@ const PRELUDE = `
 
 const TAIL = `
   deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 `;
 
 // ---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ describe("loom.ui-page-path-collision", () => {
       bindUiApis(`
       system Clash {
         ${PRELUDE}
-        ui WebApp has scaffold(workflows: [ship], api: [SalesApi]) {
+        ui WebApp has pages(of: [SalesApi]), home {
           area Workflows {
             page Ship {
               route: "/workflows/ship-custom"
@@ -177,7 +177,7 @@ describe("loom.ui-page-slot-collision", () => {
       bindUiApis(`
       system Slot {
         ${PRELUDE}
-        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+        ui WebApp has pages(of: [SalesApi]), home {
           area Sales {
             area Orders {
               page List {
@@ -205,7 +205,7 @@ describe("loom.ui-page-slot-collision", () => {
       bindUiApis(`
       system Ok {
         ${PRELUDE}
-        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+        ui WebApp has pages(of: [SalesApi]), home {
           area Orders {
             page List {
               route: "/orders"
@@ -234,9 +234,9 @@ describe("loom.ui-page-slot-collision", () => {
         api ShopApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui App has scaffold(aggregates: [Product, Customer], api: [ShopApi]) { }
+        ui App has pages(of: [ShopApi]), home { }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: App { ShopApi: api }, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: App { ShopApi: api }, port: 3001 }
       }
     `,
       "loom.ui-page-slot-collision",

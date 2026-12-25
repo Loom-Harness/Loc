@@ -26,7 +26,7 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
 
     workflow replicatePolicies { p: P id  create(e: Went) by e.p { send AddR2 { p: e.p } } }
   } }
-    ui W has scaffold(subdomains: [S]) { framework: ${opts.framework} }
+    ui W has pages(of: [SApi]), home { framework: ${opts.framework} }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
     api SApi has routes(of: S)
@@ -36,7 +36,7 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
 `);
 
 const FRONTENDS = [
-  { framework: "react", design: "mantine" },
+  { framework: "react", design: shadcn },
   { framework: "vue", design: "vuetify" },
   { framework: "svelte", design: "shadcnSvelte" },
   { framework: "angular", design: "angularMaterial" },

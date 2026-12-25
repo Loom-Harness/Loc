@@ -234,8 +234,8 @@ describe("the scaffolded frame", () => {
   it("writes nothing for a frozen ui", async () => {
     expect(
       await frameOf({
-        design: "mantine",
-        header: "has scaffold(subdomains: [Sales], api: [SalesApi])",
+        design: shadcn,
+        header: "has pages(of: [SalesApi]), home",
       }),
     ).toBe("");
   });

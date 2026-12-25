@@ -28,7 +28,7 @@ const SRC = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+    ui WebApp has pages(of: [SalesApi]), home {
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
@@ -40,7 +40,7 @@ const SRC = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp { SalesApi: api }
       port: 3001
@@ -122,7 +122,7 @@ const COMPONENT_SRC = `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp
       port: 3001
@@ -185,7 +185,7 @@ const BARE_OPFORM_SRC = `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp { SalesApi: api }
       port: 3001

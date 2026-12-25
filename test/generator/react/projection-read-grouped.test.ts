@@ -42,7 +42,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     page Dash {
       route: "/dash"
       title: "Dashboard"
@@ -53,7 +53,7 @@ system Shop {
   }
 
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
 }
 `);
 

@@ -197,7 +197,7 @@ const hasTitledPage = (t: FrontendTarget): boolean => t.platform !== "elixir";
  *  pages' own menu metadata — the path those keys exist for. */
 function uiBlock(t: FrontendTarget): string {
   return `
-  ui WebApp has scaffold(aggregates: [Product, Review], api: [ShopApi]) {
+  ui WebApp has pages(of: [ShopApi]), home {
     ${t.framework ? `framework: ${t.framework}` : ""}
     page Probe {
       route: "/probe"
@@ -1083,7 +1083,7 @@ const provSystem = (framework: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ordering]) {
+    ui Web has pages(of: [OrderingApi]), home {
       ${SELF_HOSTED.has(framework) ? "" : `framework: ${framework}`}
       page Notes { route: "/notes" body: Text { "Some notes" } }
     }

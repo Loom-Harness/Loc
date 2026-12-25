@@ -57,17 +57,17 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product is optimisticallyConcurrent, has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Kiosk has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Fz has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Mob has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Back has pages(of: [CatalogApi]), home { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Shop has pages(of: [CatalogApi]), home { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Kiosk has pages(of: [CatalogApi]), home { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Ops has pages(of: [CatalogApi]), home { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Fz has pages(of: [CatalogApi]), home { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Mob has pages(of: [CatalogApi]), home { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
-  deployable back { platform: web design: mantine targets: admin ui: Back { CatalogApi: admin } port: 3001 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back { CatalogApi: admin } port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop { CatalogApi: admin } port: 3002 }
   deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk { CatalogApi: admin } port: 3003 }
   deployable ops { platform: web design: angularMaterial targets: admin ui: Ops { CatalogApi: admin } port: 3004 }

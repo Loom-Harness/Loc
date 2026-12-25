@@ -26,7 +26,7 @@ system SourceMapDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui SalesUi has pages(of: [SalesApi]), home { }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";

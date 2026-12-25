@@ -38,7 +38,7 @@ const scaffoldFileSystem = (frontend: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Media], api: [DocsApi]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
+    ui Web has pages(of: [DocsApi]), home { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
     api DocsApi has routes(of: Media)
     storage primary { type: postgres }
     storage uploads { type: localDisk }
@@ -65,7 +65,7 @@ const phoenixFileSystem = (): string => `
         }
       }
     }
-    ui Web has scaffold(subdomains: [Media], api: [DocsApi]) { }
+    ui Web has pages(of: [DocsApi]), home { }
     api DocsApi has routes(of: Media)
     storage primary { type: postgres }
     storage uploads { type: localDisk }

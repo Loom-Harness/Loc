@@ -43,7 +43,7 @@ system Soft {
     }
   }
   api WorkApi has routes(of: Work)
-  ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) {
+  ui WebApp has pages(of: [WorkApi]), home {
     framework: ${framework}
   }
   storage primary { type: postgres }

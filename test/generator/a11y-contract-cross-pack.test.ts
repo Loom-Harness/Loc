@@ -56,7 +56,7 @@ const system = (pack: string, framework: string): string =>
     }
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }
-    ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { framework: ${framework} }
+    ui WebApp has pages(of: [ShopApi]), home { framework: ${framework} }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web { platform: web design: "${pack}" targets: api ui: WebApp port: 3005 }
   }

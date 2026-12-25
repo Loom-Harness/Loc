@@ -14,7 +14,7 @@ const SRC = `
       }
     }
     api ShopApi has routes(of: S)
-    ui Web has scaffold(aggregates: [Order], api: [ShopApi]) { }
+    ui Web has pages(of: [ShopApi]), home { }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg, shape: { Order: document } }
     deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000, ui: Web { ShopApi: api } }

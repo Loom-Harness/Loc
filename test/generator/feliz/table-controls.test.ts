@@ -209,7 +209,7 @@ system Shop {
   api ShopApi has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui WebApp has scaffold(aggregates: [Product], api: [ShopApi]) { }
+  ui WebApp has pages(of: [ShopApi]), home { }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }

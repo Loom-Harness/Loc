@@ -478,7 +478,7 @@ system Shop {
   storage blobs { type: localDisk }
   resource ordState { for: Ordering, kind: state, use: db }
   resource ordFiles { for: Ordering, kind: objectStore, use: blobs }
-  ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) {
+  ui WebApp has pages(of: [ShopApi]), home {
     framework: ${framework}
     page Board {
       route: "/board"

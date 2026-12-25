@@ -33,7 +33,7 @@ system R {
   api A has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W has scaffold(subdomains: [S], api: [A]) { ${isWeb(frontend) ? `framework: ${frontend}` : ""} }
+  ui W has pages(of: [A]), home { ${isWeb(frontend) ? `framework: ${frontend}` : ""} }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
   deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W port: 3001 }
 }`);

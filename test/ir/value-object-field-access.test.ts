@@ -43,7 +43,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  ui Web has scaffold(subdomains: [Sales], api: [A]) { framework: ${framework}  }
+  ui Web has pages(of: [A]), home { framework: ${framework}  }
   deployable d { platform: ${platform}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
   deployable w { platform: web  design: ${framework === "react" ? "shadcn" : "shadcnVue"}  targets: d  ui: Web  port: 3001 }
 }

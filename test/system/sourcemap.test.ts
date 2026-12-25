@@ -149,7 +149,7 @@ system SourceMapDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui SalesUi has pages(of: [SalesApi]), home { }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
@@ -160,7 +160,7 @@ const BACKENDS: readonly Backend[] = ["node", "dotnet", "python", "java", "elixi
 const DEPLOYABLES: Record<Backend, string> = {
   node: [
     "  deployable honoApi  { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
-    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
+    "  deployable reactApp { platform: web design: shadcn targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
   ].join("\n"),
   dotnet:
     "  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",

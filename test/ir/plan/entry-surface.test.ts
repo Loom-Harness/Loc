@@ -101,11 +101,12 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { }
+  api CatalogApi has routes(of: Catalog)
+  ui Back has pages(of: [CatalogApi]), home { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back port: 3001 }
   deployable site {
     platform: gateway
     port: 8088

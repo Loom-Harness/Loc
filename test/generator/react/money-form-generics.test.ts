@@ -39,7 +39,7 @@ system MoneyForm {
     }
   }
   api OpsApi has routes(of: Ops)
-  ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) {
+  ui Web has pages(of: [OpsApi]), home {
     page Issue {
       route: "/issue"
       body: WorkflowForm(runs: IssueInvoice)

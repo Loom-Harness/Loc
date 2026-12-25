@@ -46,7 +46,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     framework: vue
     page Dash {
       route: "/dash"
@@ -122,7 +122,7 @@ describe("vue projection client", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     framework: vue
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
@@ -180,7 +180,7 @@ describe("the shared projections module across React and Vue", () => {
     // see the decision comment at the head of the module.
     const vue = (await files()).get("src/api/projections.ts")!;
     const react = (await files(
-      SRC.replace("    framework: vue\n", "").replace("design: vuetify", "design: mantine"),
+      SRC.replace("    framework: vue\n", "").replace("design: vuetify", "design: shadcn"),
     ))!.get("src/api/projections.ts")!;
     expect(vue.replace("@tanstack/vue-query", "@tanstack/react-query")).toBe(react);
   });

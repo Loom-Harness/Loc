@@ -94,34 +94,37 @@ system S {
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`);
 
-const uiWith = (clause: string, word: "is" | "has" = "has") => `
+const uiWith = (clause: string, word: "is" | "has" = "has") =>
+  bindUiApis(`
 system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
   ui WebApp ${word} ${clause} { }
-}`;
+}`);
 
-const repoOnly = (body: string) => `
+const repoOnly = (body: string) =>
+  bindUiApis(`
 system S {
   subdomain Sub { context C has handlers {
 ${body}
   } }
-}`;
+}`);
 
 /** One context `C` holding `body`, bound by a `resource` of `kind` carrying `layout`
  *  (the binding's `shape: { … }` / `inheritanceUsing: { … }` clause). */
-const layoutSystem = (body: string, layout?: string, kind = "state") => `
+const layoutSystem = (body: string, layout?: string, kind = "state") =>
+  bindUiApis(`
 system S {
   subdomain Sub { context C has handlers {
     ${body}
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: ${kind}, use: pg${layout ? `, ${layout}` : ""} }
-}`;
+}`);
 
 const ES_ACCOUNT = `event Opened is tenantOwned { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
@@ -149,12 +152,13 @@ system S {
       body: ${body}
     }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`);
 
 /** A deployable-bearing system — needed by the checks that read the deployment
  *  side (auth wiring, persistence mode) rather than the declaration alone. */
-const deployed = (agg: string) => `
+const deployed = (agg: string) =>
+  bindUiApis(`
 system P {
   subdomain D {
     context Orders has handlers {
@@ -164,13 +168,14 @@ ${agg}
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
-}`;
+}`);
 
 /** A frontend SPA deployable that declares no `ui:` — the four
  *  `loom.<platform>-deployable-missing-ui` codes differ only in the platform
  *  they name, and stay four codes because the fix-hint registry dispatches on
  *  them per platform (`src/language/fix-hints.ts` → `missingUiFix`). */
-const spaMissingUi = (platform: string) => `
+const spaMissingUi = (platform: string) =>
+  bindUiApis(`
 system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud { name: string }
@@ -179,35 +184,38 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
   deployable web { platform: ${platform}${designClauseFor(platform)} targets: api port: 3001 }
-}`;
+}`);
 
 /** A system whose SYSTEM-SCOPE members are the defect — the five
  *  name-uniqueness rules and the api → subdomain resolution rule that
  *  `ddd-validator.ts` owns (M-T9.56). */
-const systemScope = (members: string): string => `
+const systemScope = (members: string): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
 ${members}
-}`;
+}`);
 
 /** One aggregate whose MEMBERS are the defect, for the `structural.ts` shape
  *  rules (M-T9.56).  `modifiers`
  *  goes on the aggregate itself (`audited`). */
-const aggShape = (modifiers: string, members: string): string => `
+const aggShape = (modifiers: string, members: string): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     aggregate Thing ${modifiers} {
 ${members}
     }
   } }
-}`;
+}`);
 
 /** One context plus a relational AND a key-value storage, so the
  *  `datasource.ts` drain (M-T9.56) can state a `resource` whose kind, knob or
  *  storage is the mismatch under test. */
-const resourced = (resources: string): string => `
+const resourced = (resources: string): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
@@ -215,21 +223,23 @@ system S {
   storage pg { type: postgres }
   storage kv { type: redis }
   ${resources}
-}`;
+}`);
 
 /** Top-level `requirement` declarations (they are Model members, not system
  *  members) over a minimal system, for the `traceability.ts` drain. */
-const requirements = (decls: string): string => `
+const requirements = (decls: string): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
 }
-${decls}`;
+${decls}`);
 
 /** One in-process `test … for <Aggregate>` block holding a single `expect`,
  *  for the matcher-vocabulary half of the `match.ts` drain (M-T9.56). */
-const matcherTest = (expectStmt: string): string => `
+const matcherTest = (expectStmt: string): string =>
+  bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud { name: string  total: int }
@@ -237,12 +247,13 @@ system S {
       ${expectStmt}
     }
   } }
-}`;
+}`);
 
 /** One aggregate with a field of every kind the `types.ts` drain (M-T9.56)
  *  type-checks against — a string, an int, a bool and a value object — so each
  *  fixture is the single member whose TYPE is wrong. */
-const orderTypes = (member: string): string => `
+const orderTypes = (member: string): string =>
+  bindUiApis(`
 system P {
   subdomain D { context Orders has handlers {
     valueObject Tag { label: string }
@@ -254,12 +265,13 @@ system P {
       ${member}
     }
   } }
-}`;
+}`);
 
 /** A system whose only content is a `theme { … }` block carrying one bad
  *  property — the shape every `theme` rule in the `ui.ts` drain (M-T9.56)
  *  needs, and nothing else. */
-const themed = (props: string): string => `
+const themed = (props: string): string =>
+  bindUiApis(`
 system S {
   theme {
     ${props}
@@ -267,7 +279,7 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
-}`;
+}`);
 
 /** A `ui { … }` whose members ARE the defect, over a minimal module + api so
  *  an `api <P>: SubApi` parameter resolves. */
@@ -288,7 +300,8 @@ system S {
  *  needs to reach — a derived field, a collection, a value-object member and
  *  an event to `emit` — so each fixture is one line: the member whose body IS
  *  the defect. */
-const orderOps = (members: string): string => `
+const orderOps = (members: string): string =>
+  bindUiApis(`
 system P {
   subdomain D { context Orders has handlers {
     valueObject Tag { label: string }
@@ -302,7 +315,7 @@ system P {
       ${members}
     }
   } }
-}`;
+}`);
 
 /**
  * The shared base for the `deployable.ts` drain (M-T9.56): one clean backend
@@ -328,7 +341,7 @@ function topology(
     duplicateResource?: boolean;
   } = {},
 ): string {
-  return `
+  return bindUiApis(`
 system P {
   subdomain D {
     context Orders has handlers {
@@ -359,7 +372,7 @@ system P {
   }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
 ${extra}
-}`;
+}`);
 }
 
 /**
@@ -390,7 +403,7 @@ system S {
 ${uiBody}
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080 }
-  deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
 }`);
 
 /** The same shape, hosted by an ELIXIR deployable that also serves the ui — the
@@ -443,7 +456,7 @@ function throwKindProbe(opts: {
   e2eTest?: string;
   precondMessage?: string;
 }): string {
-  return `
+  return bindUiApis(`
 system Probe {
   subdomain Ops {
     context Work has handlers {
@@ -506,12 +519,13 @@ ${opts.e2eTest}
     serves: WorkApi
     port: 4000
   }
-}`;
+}`);
 }
 
 /** A bank context whose `workflow` members are the defect under test — the
  *  `create(…): T { … return x }` pairing rules (`loom.workflow-return-*`). */
-const workflowResult = (members: string, header = "") => `
+const workflowResult = (members: string, header = "") =>
+  bindUiApis(`
 system S {
   subdomain D { context Bank has handlers {
     aggregate Account has crud { number: string  balance: int }
@@ -520,7 +534,7 @@ system S {
       ${members}
     }
   } }
-}`;
+}`);
 
 /** What a fixture needs from the HOST beyond its source — the toolkit parses in
  *  memory and reads no disk, so a check that inspects a file the model names
@@ -539,7 +553,8 @@ const principalSys = (opts: {
   ctxTest?: string;
   e2e?: string;
   extra?: string;
-}): string => `
+}): string =>
+  bindUiApis(`
 system P {
 ${opts.user ?? "  user { id: guid  role: string  level: int  nick: string? }"}
 ${opts.extra ?? ""}
@@ -552,11 +567,12 @@ ${opts.ctxTest ?? ""}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 ${opts.e2e ?? ""}
-}`;
+}`);
 
 /** Two contexts: `Ordering`'s workflow `Place` sends `body` from its create;
  *  `Billing` is hosted by the same deployable, or by its own when `remote`. */
-const sendModel = (body: string, remote = false, header = ""): string => `
+const sendModel = (body: string, remote = false, header = ""): string =>
+  bindUiApis(`
 system S {
   subdomain M {
     context Ordering has handlers {
@@ -588,7 +604,7 @@ system S {
   resource bs { for: Billing, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000, serves: none }
   ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
-}`;
+}`);
 
 /** A tenant system whose deployable and tests are the knobs of the `tenant:` /
  *  `in { tenant }` firing arms.  The registry's seed row names the tenant `acme`. */
@@ -599,7 +615,8 @@ const tenantSourceSys = (opts: {
   ctxTest?: string;
   e2e?: string;
   web?: string;
-}): string => `
+}): string =>
+  bindUiApis(`
 system T {
   user { id: string  tenantId: string }
   subdomain D { ${opts.tenancy === false ? "" : "tenancy using Org "}context C has handlers {
@@ -616,7 +633,7 @@ ${opts.extra ?? ""}
   ${opts.deployable ?? 'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }'}
 ${opts.web ?? ""}
 ${opts.e2e ?? ""}
-}`;
+}`);
 
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
@@ -956,7 +973,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // `AuditEntry` written as a stored field — it stands only as a queryHandler
   // `AuditEntry[]` return.
@@ -997,7 +1014,7 @@ system P {
   subdomain D { context Orders has handlers { aggregate Order { total: int } } }
   ui W { }
   deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
-  deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // A property block's clauses come in any order; a repeated or absent one is
@@ -1240,7 +1257,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
 
   // A `component` whose NAME is a walker primitive.  The page-body dispatcher
@@ -1351,7 +1368,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // A declared `create(…)` is the create input, so a param must BE a
   // client-suppliable field — `n` names none.
@@ -1455,7 +1472,7 @@ system RtShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
+  ui WebApp has pages(of: [FulfillmentApi]), home {
     on Fulfillment.OrderPlaced(e) { toast("placed") }
   }
   deployable backend {
@@ -1466,7 +1483,7 @@ system RtShop {
     port: 3000
     tenant: user.tenantId
   }
-  deployable webApp { platform: web design: mantine  targets: backend  ui: WebApp { FulfillmentApi: backend }  port: 3001 }
+  deployable webApp { platform: web design: shadcn  targets: backend  ui: WebApp { FulfillmentApi: backend }  port: 3001 }
 }`,
   // The registry rung with no `when`.
   "loom.cross-tenant-rung-ungated": `
@@ -1528,7 +1545,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   "loom.datasource-context-unlisted": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
@@ -1682,7 +1699,7 @@ system P {
     { ui: true },
   ),
   "loom.design-pack-ignored": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: mantine port: 3002  serves: none }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: shadcn port: 3002  serves: none }",
   ),
   // Driven with the CLI's disk-backed pack reader (see FIXTURE_HOST_OPTIONS):
   // the path names no directory, so the pack has no `pack.json`.
@@ -1703,7 +1720,7 @@ system P {
     { ui: true },
   ),
   "loom.design-theme-unknown": topology(
-    "deployable web { platform: feliz targets: api ui: WebApp design: mantine port: 3001 }",
+    "deployable web { platform: feliz targets: api ui: WebApp design: shadcn port: 3001 }",
     { ui: true, uiFramework: "feliz" },
   ),
   // `DestroyForm { of: … }` whose `of:` is not an aggregate carrying a canonical
@@ -1723,7 +1740,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // A service calling the operation of an aggregate it was handed.
   "loom.domain-service-changes-aggregate": `
@@ -1876,7 +1893,7 @@ system S {
     extra: `  ui WebApp {
     page Home { route: "/"  body: Stack { } }
   }`,
-    e2e: `  deployable web { platform: web design: mantine targets: d ui: WebApp { A: d } port: 3001 }
+    e2e: `  deployable web { platform: web design: shadcn targets: d ui: WebApp { A: d } port: 3001 }
   test e2e "e" against web as { role: "agent" } { expect(1).toBe(1) }`,
   }),
 
@@ -1909,7 +1926,7 @@ system S {
 
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "a ui body cannot assert an absence" against webApp {
     let t = ui.technicians.create({ name: "Grace" })
@@ -1937,7 +1954,7 @@ system S {
 
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
-  deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+  deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "a ui body cannot pin a status" against webApp {
     expect(ui.technicians.create({ name: "" })).toThrow(422)
@@ -1950,7 +1967,7 @@ system S {
     aggregate Order has crud { code: string  operation close() { } }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: [A]) { }
+  ui W has pages(of: [A]), home { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -1983,7 +2000,7 @@ system S {
     aggregate Order { code: string  operation close() { } }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: [A]) { }
+  ui W has pages(of: [A]), home { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -2384,7 +2401,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: flutter targets: api ui: WebApp port: 3001 }
+  deployable app { platform: flutter targets: api ui: WebApp { Api: api } port: 3001 }
 }`,
   "loom.flutter-deployable-missing-ui": spaMissingUi("flutter"),
 
@@ -2430,7 +2447,7 @@ system P {
   "loom.frame-subframe-with-frame": uiMembers("area A { frame: none  subframe: Subframe { } }"),
   "loom.frame-value": uiMembers('frame: Text { "x" }'),
   "loom.frontend-contexts-ignored": topology(
-    "deployable web { platform: web design: mantine targets: api contexts: [Orders] port: 3001 }",
+    "deployable web { platform: web design: shadcn targets: api contexts: [Orders] port: 3001 }",
   ),
 
   // A `component` param whose declared type the shared TypeScript prop layer
@@ -2450,10 +2467,10 @@ system P {
     }`,
   ),
   "loom.frontend-targets-invalid": topology(`
-  deployable web2 { platform: web design: mantine targets: api port: 3002 }
-  deployable web { platform: web design: mantine targets: web2 port: 3001 }`),
+  deployable web2 { platform: web design: shadcn targets: api port: 3002 }
+  deployable web { platform: web design: shadcn targets: web2 port: 3001 }`),
   "loom.frontend-targets-missing": topology(
-    "deployable web { platform: web design: mantine port: 3001 }",
+    "deployable web { platform: web design: shadcn port: 3001 }",
   ),
 
   // A block-bodied `function` that mutates aggregate state.  The purity gate had
@@ -2475,32 +2492,32 @@ system P {
   // The `gateway` platform's `gathers:` clause (test/language/gateway-deployable.test.ts
   // drives every arm).  `topology` hosts `api`; these add the gathered parts.
   "loom.gateway-app-duplicate": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "/" ] apps { app web label "A" app web label "B" } }`,
     { ui: true },
   ),
   "loom.gateway-app-not-gathered": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
-  deployable web2 { platform: web design: mantine targets: api ui: WebApp port: 3002 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
+  deployable web2 { platform: web design: shadcn targets: api ui: WebApp port: 3002 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "/" ] apps { app web2 label "Two" } }`,
     { ui: true },
   ),
   "loom.gateway-apps-misplaced": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 apps { app web label "Web" } }`,
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 apps { app web label "Web" } }`,
     { ui: true },
   ),
   "loom.gateway-clause-invalid": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
   deployable site { platform: gateway port: 8080 contexts: [Orders] gathers: [ web at "/" ] }`,
     { ui: true },
   ),
   "loom.gateway-gathers-misplaced": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 gathers: [ web at "/" ] }`,
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 gathers: [ web at "/" ] }`,
     { ui: true },
   ),
   "loom.gateway-gathers-missing": topology("deployable site { platform: gateway port: 8080 }"),
   "loom.gateway-part-duplicate": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "/", web at "/b" ] }`,
     { ui: true },
   ),
@@ -2508,26 +2525,26 @@ system P {
     `deployable site { platform: gateway port: 8080 gathers: [ api at "/" ] }`,
   ),
   "loom.gateway-part-shared": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "/" ] }
   deployable site2 { platform: gateway port: 8081 gathers: [ web at "/" ] }`,
     { ui: true },
   ),
   "loom.gateway-path-duplicate": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
-  deployable web2 { platform: web design: mantine targets: api ui: WebApp port: 3002 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
+  deployable web2 { platform: web design: shadcn targets: api ui: WebApp port: 3002 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "/", web2 at "/" ] }`,
     { ui: true },
   ),
   "loom.gateway-path-invalid": topology(
-    `deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+    `deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "ops" ] }`,
     { ui: true },
   ),
   "loom.gateway-targets-mixed": topology(
     `deployable api2 { platform: python contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3009 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
-  deployable web2 { platform: web design: mantine targets: api2 ui: WebApp port: 3002 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
+  deployable web2 { platform: web design: shadcn targets: api2 ui: WebApp port: 3002 }
   deployable site { platform: gateway port: 8080 gathers: [ web at "/", web2 at "/b" ] }`,
     { ui: true },
   ),
@@ -2703,7 +2720,7 @@ system P {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
 
   // M-T5.25 — an `ignoring` bypass written on a `group by` operand.  It parses
@@ -2826,7 +2843,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   "loom.language-term-duplicate": requirements(
     "language L { term Thing { plural: Things } term Thing { plural: Thingz } }",
@@ -3069,7 +3086,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // `Home` references `Status`, declared by neither it nor the system level but by
   // both `Alpha` and `Beta`: the implicit form labels have no single owner.
@@ -3220,7 +3237,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   "loom.operation-self-call": orderOps("operation p() { p() }"),
 
@@ -3251,7 +3268,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
 
   // --- page-body / gate shapes that used to reach CODEGEN (audit D2/D3/D4) --
@@ -3287,7 +3304,7 @@ system S {
     }
   }
   deployable web {
-    platform: web design: mantine
+    platform: web design: shadcn
     targets: api
     auth: ui
     ui: WebApp
@@ -3309,7 +3326,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
 
   // A named argument no emitter reads: `Card`'s caption is positional 0, so
@@ -3328,7 +3345,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // A closed-vocabulary argument VALUE: `variant:` accepts primary/secondary/
   // ghost, and every pack's template falls to `ghost` for anything else — so
@@ -3347,7 +3364,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   "loom.page-property-duplicate": uiMembers(
     'page P { route: "/a"  route: "/b"  body: Stack { Text { "hi" } } }',
@@ -4861,7 +4878,7 @@ system S {
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: none serves: OrdersApi port: 3002 }",
   ),
   "loom.serves-on-frontend": topology(
-    "deployable web { platform: web design: mantine targets: api ui: WebApp serves: OrdersApi port: 3001 }",
+    "deployable web { platform: web design: shadcn targets: api ui: WebApp serves: OrdersApi port: 3001 }",
     { ui: true },
   ),
   "loom.serves-required": topology(
@@ -4987,7 +5004,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // A snapshot of an aggregate with no declared response record has no members.
   "loom.snapshot-no-response": `
@@ -5064,7 +5081,7 @@ system S {
     store Prefs { state { stamp: string = now().toString() } }
     page Browse { route: "/browse" body: Stack { Text { "x" } } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
 
   // The `persist:` ladder now ships on EVERY frontend, so the platform-wide arm
@@ -5119,7 +5136,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
 
   // A client-side `Table { filter: … }` over a SERVER-PAGED table narrows one
@@ -5146,7 +5163,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { Api: api } port: 3001 }
 }`,
 
   // A `Table` binding the rows of a paged read, with no pager: the rows after
@@ -5170,7 +5187,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { Api: api } port: 3001 }
 }`,
   // A construct its target's capability table refuses: `DataGrid` on Flutter
   // (no JS runtime, so no TanStack row model).
@@ -5430,7 +5447,7 @@ system S {
   // missing, so the first tenant can never exist.
   "loom.tenancy-source-frontend": tenantSourceSys({
     extra: '  ui WebApp { page P { route: "/p"  body: Stack { } } }',
-    web: '  deployable web { platform: web design: mantine targets: d ui: WebApp { T: d } port: 3001 tenant: header "x-tenant" }',
+    web: '  deployable web { platform: web design: shadcn targets: d ui: WebApp { T: d } port: 3001 tenant: header "x-tenant" }',
   }),
   "loom.tenancy-source-needs-auth": tenantSourceSys({
     deployable:
@@ -5716,11 +5733,11 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: [A]) { }
+  ui W has pages(of: [A]), home { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-  deployable app { platform: web, targets: api, ui: W { A: api }, design: mantine, port: 3001 }
+  deployable app { platform: web, targets: api, ui: W { A: api }, design: shadcn, port: 3001 }
 }`,
   "loom.theme-property-duplicate": themed('primary: "#3b82f6"\n    primary: "#3b82f6"'),
 
@@ -5738,7 +5755,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: [A]) { }
+  ui W has pages(of: [A]), home { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5802,7 +5819,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   "loom.tothrow-arity": matcherTest('expect("x").toThrow(404, 500)'),
   // The mirror of `#throw-status`: INSIDE a `test e2e`, the status argument
@@ -5840,13 +5857,13 @@ system S {
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
-  ui U has scaffold(subdomains: [One, Two], api: [OneApi]) { }
+  ui U has pages(of: [OneApi]), home { }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }
   deployable apiOne { platform: node, contexts: [A], dataSources: [aState], port: 3000, serves: OneApi }
   deployable apiTwo { platform: node, contexts: [B], dataSources: [bState], port: 3001, serves: TwoApi }
-  deployable web { platform: web design: mantine, targets: apiOne, ui: U { OneApi: apiOne }, port: 3002 }
+  deployable web { platform: web design: shadcn, targets: apiOne, ui: U { OneApi: apiOne }, port: 3002 }
 }
 `,
   // The `<Api>.<Aggregate>.<op>` body chain — an aggregate the api's
@@ -5873,29 +5890,29 @@ system S {
   // `OrdersApi`, so each shape below is a defect of the binding alone.
   "loom.ui-binding-duplicate": topology(
     `
-  deployable web { platform: web design: mantine targets: api ui: WebApp { OrdersApi: api, OrdersApi: api } port: 3001 }`,
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { OrdersApi: api, OrdersApi: api } port: 3001 }`,
     { ui: true, namesApi: true },
   ),
   "loom.ui-binding-missing": topology(
     `
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }`,
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }`,
     { ui: true, namesApi: true },
   ),
   "loom.ui-binding-source-not-serving": topology(
     `
   deployable plain { platform: node contexts: [Orders] dataSources: [st] port: 3002  serves: none }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { OrdersApi: plain } port: 3001 }`,
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { OrdersApi: plain } port: 3001 }`,
     { ui: true, namesApi: true },
   ),
   "loom.ui-binding-source-not-target": topology(
     `
   deployable other { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3002 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { OrdersApi: other } port: 3001 }`,
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { OrdersApi: other } port: 3001 }`,
     { ui: true, namesApi: true },
   ),
   "loom.ui-binding-unknown-source": topology(
     `
-  deployable web { platform: web design: mantine targets: api ui: WebApp { OrdersApi: ghost } port: 3001 }`,
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { OrdersApi: ghost } port: 3001 }`,
     { ui: true, namesApi: true },
   ),
   "loom.ui-binding-unmountable-platform": `
@@ -5911,7 +5928,7 @@ system P {
 }`,
   "loom.ui-binding-unused": topology(
     `
-  deployable web { platform: web design: mantine targets: api ui: WebApp { OrdersApi: api } port: 3001 }`,
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { OrdersApi: api } port: 3001 }`,
     { ui: true },
   ),
   "loom.ui-body-feature-unsupported": flutterUi(
@@ -6019,7 +6036,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 auth: ui }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 auth: ui }
 }`,
 
   // A UI-mounting deployable whose form would need a Select picker for an
@@ -6035,7 +6052,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ui W { }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
 }`,
   "loom.ui-instance-view-of": `
 system S {
@@ -6180,7 +6197,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // `this` in a page action on a walker frontend: no aggregate instance is in
   // scope there.  Without the gate the model reports `0 error(s)` and then the
@@ -6202,7 +6219,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // `unchecked` belongs on an `X id` field of an aggregate or part; a plain
   // field has no reference to opt out of.
@@ -6356,7 +6373,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // The lowering backstop: a ui body reading a name nothing declares — the
   // names validator leaves ui bodies to the typing pass, so nothing else
@@ -6369,7 +6386,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web design: mantine targets: d ui: U port: 3001 }
+  deployable web { platform: web design: shadcn targets: d ui: U port: 3001 }
 }`,
   // F-113.  A PARTIALLY-wired command body: `reference` is read (the control —
   // it proves the gate is not a blanket "a create has params"), `notes` is
@@ -6423,7 +6440,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable app { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
   // `isSystem` / `causedBy` are the system principal's built-in slots.
   "loom.user-reserved-field": `

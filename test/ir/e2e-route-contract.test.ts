@@ -192,8 +192,8 @@ const uiSys = (orderDecl: string, body: string) => `
       port: 4300
       serves: DApi
 }
-    ui W has scaffold(subdomains: [D]) { }
-    deployable web { platform: web design: mantine, targets: api, ui: W, port: 4301 }
+    ui W has pages(of: [DApi]), home { }
+    deployable web { platform: web design: shadcn, targets: api, ui: W { DApi: api }, port: 4301 }
     test e2e "t" against web {
       ${body}
     }

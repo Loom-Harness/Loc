@@ -33,7 +33,7 @@ const spa = (framework: string): string => {
   const selfHosted = framework === "feliz" || framework === "flutter";
   return bindUiApis(`
   system Fable {${DOMAIN}
-    ui Web has scaffold(subdomains: [S], api: [DemoApi]) {
+    ui Web has pages(of: [DemoApi]), home {
       ${selfHosted ? "" : `framework: ${framework}`}
     }
     storage loomDb { type: postgres }
@@ -86,7 +86,7 @@ describe("a page's own static title still wins", () => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
+    deployable webApp { platform: web design: shadcn, targets: api, ui: Web, port: 3001 }
   }
 `),
     );

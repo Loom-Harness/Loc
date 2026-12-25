@@ -8,12 +8,14 @@
 import { describe, expect, it } from "vitest";
 import type { Model, Ui, UiMember } from "../../src/language/generated/ast.js";
 import { isPage } from "../../src/language/generated/ast.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
-const wrapWith = (uiArgs: string) => `
+const wrapWith = (uiArgs: string) =>
+  bindUiApis(`
   system Demo {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent { subject: string }
         aggregate Customer is optimisticallyConcurrent { name: string }
         workflow placeOrder {
@@ -25,7 +27,7 @@ const wrapWith = (uiArgs: string) => `
   }
 
 language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
-`;
+`);
 
 function findUi(model: Model): Ui {
   for (const sm of model.members ?? []) {
@@ -153,7 +155,7 @@ describe("scaffold macro: workflow / module selectors", () => {
 const ES_OBS = `
   system Demo {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
@@ -166,7 +168,8 @@ const ES_OBS = `
         }
       }
     }
-    ui App has scaffold(workflows: [Fulfillment]) { }
+    api SalesApi has routes(of: Sales)
+    ui App has pages(of: [SalesApi]), home { }
   }
 
 language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
@@ -175,7 +178,7 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
 const ES_STATELESS = `
   system Demo {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
@@ -187,7 +190,7 @@ const ES_STATELESS = `
         }
       }
     }
-    ui App has scaffold(workflows: [Counter]) { }
+    ui App has pages(of: [SalesApi]), home { }
   }
 
 language Domain { term Order { plural: Orders } term Counter { plural: Counters } }
@@ -235,11 +238,11 @@ describe("scaffold macro: composition rules", () => {
     const { model } = await parseString(`
       system Demo {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
-        ui App has scaffold(aggregates: [Order]) {
+        ui App has pages(of: [SalesApi]), home {
           area Orders {
             page List { route: "/custom"  body: Stack { Heading { "Orders" } } }
           }
@@ -271,11 +274,11 @@ language Domain { term Order { plural: Orders } }
     const { model } = await parseString(`
       system Demo {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
-        ui App has scaffold(aggregates: [Order]) { }
+        ui App has pages(of: [SalesApi]), home { }
       }
     
 language Domain { term Order { plural: Orders } }

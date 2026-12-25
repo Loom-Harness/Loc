@@ -39,7 +39,7 @@ const SRC = (frontend: string) => {
       aggregate Order has crud { code: string  derived display: string = code }
     } }
     api ShopApi has routes(of: Shop)
-    ui Web has scaffold(aggregates: [Item, Order], api: [ShopApi]) {
+    ui Web has pages(of: [ShopApi]), home {
       framework: ${fw}
       page Landing { route: "/landing" body: Stack { Heading { "Welcome" } } }
       page Kiosk { route: "/kiosk" body: Heading { "Kiosk" } }
@@ -47,7 +47,7 @@ const SRC = (frontend: string) => {
     storage loomDb { type: postgres }
     resource cartState { for: Cart, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
-    deployable web { platform: web${rest.includes("design:") ? "" : " design: mantine"}${rest}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: web${rest.includes("design:") ? "" : " design: shadcn"}${rest}, targets: api, ui: Web, port: 3001 }
   }
 `),
   );

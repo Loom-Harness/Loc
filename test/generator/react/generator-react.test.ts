@@ -322,13 +322,13 @@ describe("react generator", () => {
               aggregate Thing is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
-          ui WebApp has scaffold(subdomains: [M]) { }
+          ui WebApp has pages(of: [MApi]), home { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
           deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
         }
       `,
       );
@@ -368,7 +368,7 @@ describe("react generator", () => {
             }
           }
           api SalesApi has routes(of: Sales)
-          ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+          ui WebApp has pages(of: [SalesApi]), home {
             ${page}
           }
           storage primarySql { type: postgres }
@@ -381,7 +381,7 @@ describe("react generator", () => {
           }
           deployable web_app {
             platform: web
-            design: mantine
+            design: shadcn
             targets: api
             ui: WebApp
             port: 5173
@@ -457,13 +457,13 @@ describe("react generator", () => {
               aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
-          ui WebApp has scaffold(subdomains: [M]) { }
+          ui WebApp has pages(of: [MApi]), home { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
         }
       `,
       );
@@ -696,13 +696,13 @@ describe("react generator", () => {
               aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
             }
           }
-          ui WebApp has scaffold(subdomains: [M]) { }
+          ui WebApp has pages(of: [MApi]), home { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
 }
-          deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+          deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           test e2e "bad" against web {
             ui.workflows.doesNotExist({})
           }
@@ -812,13 +812,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );
@@ -841,13 +841,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );
@@ -875,13 +875,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );
@@ -911,13 +911,13 @@ describe("react generator", () => {
                 }
               }
             }
-            ui WebApp has scaffold(subdomains: [M]) { }
+            ui WebApp has pages(of: [MApi]), home { }
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
             api MApi has routes(of: M)
             deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: MApi
 }
-            deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+            deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
         `,
       );

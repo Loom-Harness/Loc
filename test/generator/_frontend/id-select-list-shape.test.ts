@@ -48,7 +48,7 @@ system FindAllShape {
       workflow touch { create(doc: Doc id) { let d = Doc.get(doc) } }
     }
   }
-  ui Web has scaffold(subdomains: [S]) { ${framework} }
+  ui Web has pages(of: [SApi]), home { ${framework} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary${layout} }
   api SApi has routes(of: S)

@@ -15,7 +15,7 @@ system Acme {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     page Confirm {
       route: "/confirm"
       title: "Confirm"

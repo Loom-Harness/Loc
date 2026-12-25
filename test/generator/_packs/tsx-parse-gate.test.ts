@@ -84,7 +84,7 @@ system X {
     }
   }
   api TicketApi has routes(of: S)
-  ui Web has scaffold(subdomains: [S], api: [TicketApi]) {
+  ui Web has pages(of: [TicketApi]), home {
     framework: react
     page Dash {
       route: "/dash"

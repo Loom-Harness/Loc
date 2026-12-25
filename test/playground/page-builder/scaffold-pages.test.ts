@@ -14,7 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // each one), an ejection produces a real `page` the builder can mount, and
 // "Add a page" always yields one editable page — even with no `ui` at all.
 
-const SCAFFOLDED = withPlurals(`system Shop {
+const scaffoldFOLDED = withPlurals(`system Shop {
   subdomain Sales {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
@@ -26,7 +26,8 @@ const SCAFFOLDED = withPlurals(`system Shop {
       }
     }
   }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  api SalesApi has routes(of: Sales)
+  ui WebApp has pages(of: [SalesApi]), home {
   }
   deployable api {
     platform: node
@@ -48,16 +49,16 @@ const HAND_WRITTEN = `system Shop {
 
 describe("scaffold awareness", () => {
   it("the cheap pre-check says whether a ui carries a macro call", () => {
-    expect(mayHaveScaffoldedPages(parseDdd(SCAFFOLDED).ast)).toBe(true);
+    expect(mayHaveScaffoldedPages(parseDdd(scaffoldFOLDED).ast)).toBe(true);
     expect(mayHaveScaffoldedPages(parseDdd(HAND_WRITTEN).ast)).toBe(false);
   });
 
   it("the raw parse sees NO page bodies for a scaffolded ui — the gap this closes", () => {
-    expect(collectBodies(parseDdd(SCAFFOLDED).ast)).toEqual([]);
+    expect(collectBodies(parseDdd(scaffoldFOLDED).ast)).toEqual([]);
   });
 
   it("lists every page the scaffold produces, area-qualified, with its ui + macro", async () => {
-    const pages = await listScaffoldedPages(SCAFFOLDED);
+    const pages = await listScaffoldedPages(scaffoldFOLDED);
     const keys = pages.map((p) => p.key);
     expect(keys).toContain("Orders/List");
     expect(keys).toContain("Orders/Detail");
@@ -77,13 +78,13 @@ describe("scaffold awareness", () => {
   });
 
   it("unfolding one page yields source with a real `page List` inside `area Orders`, and the builder sees it", async () => {
-    const pages = await listScaffoldedPages(SCAFFOLDED);
+    const pages = await listScaffoldedPages(scaffoldFOLDED);
     const list = pages.find((p) => p.key === "Orders/List")!;
-    const next = unfoldScaffoldedPage(SCAFFOLDED, list);
+    const next = unfoldScaffoldedPage(scaffoldFOLDED, list);
     expect(next).not.toBeNull();
     expect(next).toMatch(/area Orders \{[\s\S]*page List \{/);
     // The macro call stays — its siblings remain generated.
-    expect(next).toContain("has scaffold(subdomains: [Sales])");
+    expect(next).toContain("has pages(of: [SalesApi]), home");
     const bodies = collectBodies(parseDdd(next!).ast);
     expect(bodies.map((b) => b.name)).toEqual(["List"]);
     // Still scaffolded afterwards: the OTHER pages are still offered.

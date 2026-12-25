@@ -13,7 +13,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
   system Demo {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent { subject: string }
         enum FulfillmentStatus { Pending, Shipped }
         workflow Fulfillment {
@@ -23,7 +23,8 @@ const SRC = `
         }
       }
     }
-    ui App has scaffold(workflows: [Fulfillment]) { }
+    api SalesApi has routes(of: Sales)
+    ui App has pages(of: [SalesApi]), home { }
   }
 
 language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
@@ -95,7 +96,7 @@ describe("scaffold — observable workflow instance pages", () => {
     const loom = await buildLoomModel(`
       system Demo {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent { subject: string }
             enum FulfillmentStatus { Pending, Shipped }
             workflow Fulfillment {
@@ -105,7 +106,7 @@ describe("scaffold — observable workflow instance pages", () => {
             }
           }
         }
-        ui App has scaffold(workflows: [Fulfillment]) { }
+        ui App has pages(of: [SalesApi]), home { }
       }
     
 language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
@@ -143,7 +144,7 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
       roles { agent supervisor }
       user { id: guid  role: string }
       subdomain Sales {
-        context Orders {
+        context Orders has handlers {
           aggregate Order is optimisticallyConcurrent, has crud { subject: string }
           policy { read Order requires currentUser.role == agent }
           workflow Fulfillment requires currentUser.role == supervisor {
@@ -153,7 +154,7 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
           }
         }
       }
-      ui App has scaffold(subdomains: [Sales]) { }
+      ui App has pages(of: [SalesApi]), home { }
     }
   
 language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }

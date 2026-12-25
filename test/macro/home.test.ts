@@ -110,9 +110,7 @@ describe("has home", () => {
     page Start { route: "/" body: Heading { "Start" } }
   }`);
     expect(own.home).toEqual([]);
-    const both = await parsed(
-      "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]), home { framework: react }",
-    );
+    const both = await parsed("ui Web has pages(of: [SalesApi]), home { framework: react }");
     expect(both.home).toHaveLength(1);
   });
 });

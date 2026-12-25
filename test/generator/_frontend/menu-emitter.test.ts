@@ -48,14 +48,14 @@ const HEAD = `
 const CUSTOM = bindUiApis(`
 system Shop {
 ${HEAD}
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     area Ops {
       page Dashboard { route: "/ops/dashboard" title: "Ops dashboard" body: Heading { "Ops" } }
     }
     page Secret { route: "/secret" body: Heading { "Secret" } }
     page Lookup(id: string) { route: "/lookup/:id" body: Heading { "Lookup" } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }
 `);
 
@@ -64,9 +64,9 @@ ${HEAD}
 const SCAFFOLD_ONLY = bindUiApis(`
 system Shop3 {
 ${HEAD}
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }
 `);
 

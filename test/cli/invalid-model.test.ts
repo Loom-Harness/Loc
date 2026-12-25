@@ -70,7 +70,7 @@ system M {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  ui Web has scaffold(subdomains: [D], api: [A]) { }
+  ui Web has pages(of: [A]), home { }
   deployable d { platform: node contexts: [C] ${binding}serves: A port: 4000 }
   deployable w { platform: web design: ${design} targets: d ui: Web { A: d } port: 3001 }
 }

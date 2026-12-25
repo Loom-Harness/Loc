@@ -13,10 +13,7 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const system = (
-  contextWith: string,
-  uiWith = "has scaffold(subdomains: [Sales], api: [SalesApi])",
-) =>
+const system = (contextWith: string, uiWith = "has pages(of: [SalesApi]), home") =>
   bindUiApis(`system Shop {
   subdomain Sales {
     context Orders ${contextWith} {
@@ -34,7 +31,7 @@ const system = (
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp ${uiWith} { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `);
@@ -146,9 +143,9 @@ describe("dashboard — agreement between the halves", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
 `;

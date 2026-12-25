@@ -42,7 +42,7 @@ system W {
     }
   }
   api OpsApi has routes(of: Ops)
-  ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) { }
+  ui Web has pages(of: [OpsApi]), home { }
   storage db { type: postgres }
   resource st { for: Shipping, kind: state, use: db }
   deployable api { platform: node  contexts: [Shipping]  dataSources: [st]  serves: OpsApi  port: 3000 }

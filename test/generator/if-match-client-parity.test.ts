@@ -45,7 +45,7 @@ system OccDemo {
     }
   }
 ${backend}
-  ui Web has scaffold(subdomains: [S], api: [CApi]) {
+  ui Web has pages(of: [CApi]), home {
     framework: ${framework}
   }
   deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
@@ -182,7 +182,7 @@ system OccDemo {
     }
   }
 ${backend}
-  ui Web has scaffold(subdomains: [S]) { }
+  ui Web has pages(of: [CApi]), home { }
   deployable web { platform: ${platform}${designClauseFor(platform)}, targets: api, ui: Web, port: 3001 }
 }
 `);

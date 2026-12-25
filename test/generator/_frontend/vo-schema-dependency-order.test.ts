@@ -36,16 +36,16 @@ system ZO {
       aggregate Thing has crud { spec: Outer }
     }
   }
-  ui U has scaffold(subdomains: [S]) { }
-  ui UV has scaffold(subdomains: [S]) { framework: vue }
-  ui US has scaffold(subdomains: [S]) { framework: svelte }
+  ui U has pages(of: [SApi]), home { }
+  ui UV has pages(of: [SApi]), home { framework: vue }
+  ui US has pages(of: [SApi]), home { framework: svelte }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)
   deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: SApi }
-  deployable web  { platform: web design: mantine,  targets: api, ui: U,  port: 3001 }
-  deployable webV { platform: web design: vuetify,    targets: api, ui: UV, port: 3002 }
-  deployable webS { platform: web design: shadcnSvelte, targets: api, ui: US, port: 3003 }
+  deployable web  { platform: web design: shadcn,  targets: api, ui: U { SApi: api },  port: 3001 }
+  deployable webV { platform: web design: vuetify,    targets: api, ui: UV { SApi: api }, port: 3002 }
+  deployable webS { platform: web design: shadcnSvelte, targets: api, ui: US { SApi: api }, port: 3003 }
 }
 `;
 
@@ -99,7 +99,7 @@ system FeEnum {
   subdomain S2 { context Consumer has handlers {
     aggregate Away is optimisticallyConcurrent, has crud { g: Owner.Grade }
   } }
-  ui U has scaffold(subdomains: [S1, S2]) { }
+  ui U has pages(of: [S1Api, S2Api]), home { }
   storage primary { type: postgres }
   resource s1 { for: Owner, kind: state, use: primary }
   resource s2 { for: Consumer, kind: state, use: primary }
@@ -107,7 +107,7 @@ system FeEnum {
   api S1Api has routes(of: S1)
   deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000, serves: [S1Api, S2Api]
 }
-  deployable web { platform: web design: mantine, targets: api, ui: U, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: U { S2Api: api, S1Api: api }, port: 3001 }
 }
 `);
     const key = [...files.keys()].find((k) => k.endsWith("web/src/api/away.ts"));

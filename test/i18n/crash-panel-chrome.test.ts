@@ -16,7 +16,7 @@ system Shop {
   storage primary { type: postgres }
   resource orderState { for: Ordering, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
-  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react  page About { route: "/about"  title: "About"  body: Text { "About us" } } }
+  ui Web has pages(of: [SalesApi]), home { framework: react  page About { route: "/about"  title: "About"  body: Text { "About us" } } }
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web { SalesApi: svc }, port: 3001 }
 }`);
 

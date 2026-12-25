@@ -105,7 +105,7 @@ const HOSTILE_TOAST = `system HostileToast {
     }
   }
   api OrdersApi has routes(of: Sales)
-  ui Admin has scaffold(subdomains: [Sales], api: [OrdersApi]) {
+  ui Admin has pages(of: [OrdersApi]), home {
     on Orders.OrderPlaced(e) { toast("Order placed #{System.halt(9)}") }
   }
   storage pg { type: postgres }

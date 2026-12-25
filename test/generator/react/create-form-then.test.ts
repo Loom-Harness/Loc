@@ -23,7 +23,7 @@ system Shop {
     }
   }
   api CoreApi has routes(of: Core)
-  ui Web has scaffold(subdomains: [Core], api: [CoreApi]) { ${framework} }
+  ui Web has pages(of: [CoreApi]), home { ${framework} }
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
   deployable api { platform: node contexts: [Accounts] dataSources: [st] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
@@ -61,8 +61,8 @@ describe("scaffolded tenant-registry create page", () => {
 
   it("refuses a hand-written `then:` on a frozen target", async () => {
     const src = SRC("mantine").replace(
-      "scaffold(subdomains: [Core], api: [CoreApi]) {",
-      'scaffold(subdomains: [Core], api: [CoreApi]) { page Add { route: "/add" body: CreateForm { of: Plan, then: navigate("/") } }',
+      "pages(of: [CoreApi]), home {",
+      'pages(of: [CoreApi]), home { page Add { route: "/add" body: CreateForm { of: Plan, then: navigate("/") } }',
     );
     const refused = validateLoomModel(await buildLoomModel(src))
       .filter((d) => d.code === "loom.target-frozen-unsupported")

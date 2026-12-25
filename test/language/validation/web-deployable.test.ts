@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -14,13 +15,14 @@ const BASE = `
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
 `;
 
-const sys = (body: string): string => `
+const sys = (body: string): string =>
+  bindUiApis(`
   system S {
     ${BASE}
     deployable api { platform: node, contexts: [C], port: 3000, serves: none }
     ${body}
   }
-`;
+`);
 
 describe("validator: web deployable", () => {
   it.each([
@@ -45,10 +47,11 @@ describe("validator: web deployable", () => {
             aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }
-        ui WebApp has scaffold(subdomains: [M]) { }
+        api MApi has routes(of: M)
+        ui WebApp has pages(of: [MApi]), home { }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
     `);
     expect(errors, errors.join("\n")).toEqual([]);
@@ -56,7 +59,7 @@ describe("validator: web deployable", () => {
 
   it("emits `loom.web-deployable-missing-ui` on a web deployable with no ui binding", async () => {
     const { errors } = await parseString(
-      sys(`deployable web { platform: web design: mantine, targets: api }`),
+      sys(`deployable web { platform: web design: shadcn, targets: api }`),
     );
     expect(
       errors.some(
@@ -69,7 +72,7 @@ describe("validator: web deployable", () => {
   it("requires `targets:`", async () => {
     const { errors } = await parseString(
       sys(`ui WebApp { }
-           deployable web { platform: web design: mantine, ui: WebApp }`),
+           deployable web { platform: web design: shadcn, ui: WebApp }`),
     );
     expect(
       errors.some((e) => /Frontend deployable 'web' must declare 'targets:/.test(e)),
@@ -80,8 +83,8 @@ describe("validator: web deployable", () => {
   it("rejects a web deployable targeting another frontend", async () => {
     const { errors } = await parseString(
       sys(`ui WebApp { }
-           deployable web1 { platform: web design: mantine, targets: api, ui: WebApp }
-           deployable web2 { platform: web design: mantine, targets: web1, ui: WebApp }`),
+           deployable web1 { platform: web design: shadcn, targets: api, ui: WebApp }
+           deployable web2 { platform: web design: shadcn, targets: web1, ui: WebApp }`),
     );
     expect(
       errors.some((e) => /cannot target another frontend/.test(e)),
@@ -93,7 +96,7 @@ describe("validator: web deployable", () => {
     { fw: "", design: "vuetify", says: /is a vue pack but framework 'react' renders tsx/ },
     {
       fw: "framework: vue",
-      design: "mantine",
+      design: shadcn,
       says: /is a tsx pack but framework 'vue' renders vue/,
     },
     {
@@ -103,7 +106,7 @@ describe("validator: web deployable", () => {
     },
     {
       fw: "framework: angular",
-      design: "mantine",
+      design: shadcn,
       says: /is a tsx pack but framework 'angular' renders angular.*angularMaterial.*primeng.*spartanNg/s,
     },
   ])("rejects a $design pack under a ui with `$fw` (format mismatch)", async ({
@@ -124,7 +127,7 @@ describe("validator: web deployable", () => {
   it("rejects realization axes (frontends carry none)", async () => {
     const { errors } = await parseString(
       sys(`ui WebApp { }
-           deployable web { platform: web { persistence: drizzle } design: mantine, targets: api, ui: WebApp }`),
+           deployable web { platform: web { persistence: drizzle } design: shadcn, targets: api, ui: WebApp }`),
     );
     expect(
       errors.some((e) => /realization axes apply to backend deployables/.test(e)),
@@ -134,7 +137,8 @@ describe("validator: web deployable", () => {
 });
 
 describe("validator: a web deployable of an `auth: required` backend", () => {
-  const app = (guard: string): string => `
+  const app = (guard: string): string =>
+    bindUiApis(`
     system S {
       user { id: string }
       ${BASE}
@@ -142,7 +146,7 @@ describe("validator: a web deployable of an `auth: required` backend", () => {
       deployable api { platform: node, contexts: [C], auth: required, port: 3000, serves: none }
       deployable web { platform: web design: shadcn, targets: api, ui: WebApp${guard}, port: 3001 }
     }
-  `;
+  `);
 
   it("warns that it has no sign-in without `auth: ui`", async () => {
     const { warnings } = await parseString(app(""));

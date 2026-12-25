@@ -24,7 +24,7 @@ const SRC = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+    ui WebApp has pages(of: [SalesApi]), home {
       component OrderPanel(order: Order) {
         body: Toolbar {
           Action { order.confirm, then: navigate(OrderHome, { customerId: order.customerId }) },
@@ -43,7 +43,7 @@ const SRC = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp { SalesApi: api }
       port: 3001

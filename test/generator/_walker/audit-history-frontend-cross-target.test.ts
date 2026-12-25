@@ -64,7 +64,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ordering]) { ${framework} }
+    ui Web has pages(of: [OrderingApi]), home { ${framework} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)

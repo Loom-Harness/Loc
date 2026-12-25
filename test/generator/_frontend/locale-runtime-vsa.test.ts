@@ -21,7 +21,7 @@ const system = (
   design: string,
   uiBody = UI_BODY,
   i18n = "",
-  scaffold = " has scaffold(subdomains: [S], api: [DemoApi])",
+  scaffold = " has pages(of: [DemoApi]), home",
 ): string =>
   bindUiApis(`
   system Demo {${i18n}

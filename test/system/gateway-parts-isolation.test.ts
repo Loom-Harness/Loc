@@ -22,17 +22,17 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog]) { ${LAUNCHER} }
-  ui Shop has scaffold(subdomains: [Catalog]) { framework: vue ${LAUNCHER} }
-  ui Kiosk has scaffold(subdomains: [Catalog]) { framework: svelte ${LAUNCHER} }
-  ui Ops has scaffold(subdomains: [Catalog]) { framework: angular ${LAUNCHER} }
-  ui Fz has scaffold(subdomains: [Catalog]) { framework: feliz ${LAUNCHER} }
-  ui Mob has scaffold(subdomains: [Catalog]) { framework: flutter ${LAUNCHER} }
+  ui Back has pages(of: [CatalogApi]), home { ${LAUNCHER} }
+  ui Shop has pages(of: [CatalogApi]), home { framework: vue ${LAUNCHER} }
+  ui Kiosk has pages(of: [CatalogApi]), home { framework: svelte ${LAUNCHER} }
+  ui Ops has pages(of: [CatalogApi]), home { framework: angular ${LAUNCHER} }
+  ui Fz has pages(of: [CatalogApi]), home { framework: feliz ${LAUNCHER} }
+  ui Mob has pages(of: [CatalogApi]), home { framework: flutter ${LAUNCHER} }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
-  deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
   deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }
   deployable ops { platform: web design: angularMaterial targets: admin ui: Ops port: 3004 }

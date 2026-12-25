@@ -27,23 +27,23 @@ import {
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
-/** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
+/** `api BApi has routes(of: B) ui Web has pages(of: [AApi, BApi]), home` where the target backend hosts
  *  only `A` — so every `B` page is emitted against a receiver that resolves to
  *  nothing. */
 const UNSERVED = `
 system X {
   subdomain A { context CA has handlers { aggregate Foo is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
  } }
-  subdomain B { context CB { aggregate Bar is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
+  subdomain B { context CB has handlers { aggregate Bar is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
  } }
-  ui Web has scaffold(subdomains: [A, B]) { framework: react }
+  ui Web has pages(of: [AApi, BApi]), home { framework: react }
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }
   resource rb { for: CB, kind: state, use: p }
   api AApi has routes(of: A)
   deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000, serves: AApi
 }
-  deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: Web { AApi: api }, port: 3001 }
 }
 `;
 
@@ -57,7 +57,7 @@ const UNSERVED_WHY =
 const generateUnserved = () => generateSystemFilesUnchecked(withPlurals(UNSERVED), UNSERVED_WHY);
 
 /** The same system with the ui scaffolding only what the backend hosts. */
-const SERVED = UNSERVED.replace("scaffold(subdomains: [A, B])", "scaffold(subdomains: [A])");
+const SERVED = UNSERVED.replace("pages(of: [AApi, BApi]), home", "pages(of: [AApi]), home");
 
 describe("a walker give-up becomes a reported diagnostic", () => {
   it("the unserved-subdomain scaffold is reported, not silent", async () => {

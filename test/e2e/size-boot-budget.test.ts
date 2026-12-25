@@ -68,7 +68,7 @@ const DOMAIN = `
 const frontendSystem = (framework: string, pack: string): string =>
   bindUiApis(`
 system Budget {${DOMAIN}
-  ui Web has scaffold(aggregates: [Customer, Order], api: [SalesApi]) {
+  ui Web has pages(of: [SalesApi]), home {
     framework: ${framework}
   }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }

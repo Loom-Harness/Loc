@@ -68,16 +68,16 @@ system Shared {
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
   deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
-  ui WebReact  has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: react   }
-  ui WebVue    has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: vue     }
-  ui WebSvelte has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: svelte  }
-  ui WebNg     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: angular }
-  ui WebFl     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: flutter }
-  deployable webReact  { platform: web design: mantine, targets: apiNet, ui: WebReact { LeftApi: apiNet }, port: 3001 }
-  deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue { LeftApi: apiNet }, port: 3002 }
-  deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { LeftApi: apiNet }, port: 3003 }
-  deployable webNg     { platform: web design: angularMaterial,  targets: apiNet, ui: WebNg { LeftApi: apiNet }, port: 3004 }
-  deployable webFl     { platform: flutter, targets: apiNet, ui: WebFl { LeftApi: apiNet }, port: 3006 }
+  ui WebReact  has pages(of: [LeftApi, RightApi]), home { framework: react   }
+  ui WebVue    has pages(of: [LeftApi, RightApi]), home { framework: vue     }
+  ui WebSvelte has pages(of: [LeftApi, RightApi]), home { framework: svelte  }
+  ui WebNg     has pages(of: [LeftApi, RightApi]), home { framework: angular }
+  ui WebFl     has pages(of: [LeftApi, RightApi]), home { framework: flutter }
+  deployable webReact  { platform: web design: shadcn, targets: apiNet, ui: WebReact { LeftApi: apiNet, RightApi: apiNet }, port: 3001 }
+  deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue { LeftApi: apiNet, RightApi: apiNet }, port: 3002 }
+  deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { LeftApi: apiNet, RightApi: apiNet }, port: 3003 }
+  deployable webNg     { platform: web design: angularMaterial,  targets: apiNet, ui: WebNg { LeftApi: apiNet, RightApi: apiNet }, port: 3004 }
+  deployable webFl     { platform: flutter, targets: apiNet, ui: WebFl { LeftApi: apiNet, RightApi: apiNet }, port: 3006 }
 }
 `;
 

@@ -29,7 +29,7 @@ const system = (aggName: string) => `
         }
       }
     }
-    ui W has scaffold(subdomains: [S], api: [PApi]) { }
+    ui W has pages(of: [PApi]), home { }
     api PApi has routes(of: S)
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
@@ -83,7 +83,7 @@ const OP_SYSTEM = `
         }
       }
     }
-    ui W has scaffold(subdomains: [S], api: [PApi]) { }
+    ui W has pages(of: [PApi]), home { }
     api PApi has routes(of: S)
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }

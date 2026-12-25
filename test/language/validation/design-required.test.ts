@@ -7,16 +7,19 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { requireDesign } from "../../../src/generator/_packs/require-design.js";
 import { TARGET_FACTS } from "../../../src/platform/target-facts.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const src = (deployables: string, uiFramework = "") => `
+const src = (deployables: string, uiFramework = "") =>
+  bindUiApis(`
 system S {
-  subdomain Sales { context Orders { aggregate Order { total: int } } }
-  ui Web has scaffold(subdomains: [Sales]) {${uiFramework ? ` framework: ${uiFramework}` : ""} }
+  subdomain Sales { context Orders has handlers { aggregate Order { total: int } } }
+  api SalesApi has routes(of: Sales)
+  ui Web has pages(of: [SalesApi]), home {${uiFramework ? ` framework: ${uiFramework}` : ""} }
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   ${deployables}
-}`;
+}`);
 
 async function required(source: string) {
   const { diagnostics } = await parseString(source);
@@ -69,7 +72,7 @@ describe("loom.design-required", () => {
     expect(
       await required(
         src(
-          `${API} deployable web { platform: web targets: api ui: Web design: mantine port: 3001 }`,
+          `${API} deployable web { platform: web targets: api ui: Web design: shadcn port: 3001 }`,
         ),
       ),
     ).toEqual([]);
@@ -95,7 +98,7 @@ describe("loom.design-required", () => {
 describe("no fallback pack (census)", () => {
   it("a generator never defaults a missing design", () => {
     expect(() => requireDesign({ deployable: "web" })).toThrow(/loom\.design-required/);
-    expect(requireDesign({ deployable: "web", design: "mantine@v9" })).toBe("mantine@v9");
+    expect(requireDesign({ deployable: "web", design: shadcn })).toBe("mantine@v9");
   });
 
   it("the target facts name no pack", () => {

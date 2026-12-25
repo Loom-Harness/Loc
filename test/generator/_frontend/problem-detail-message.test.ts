@@ -55,7 +55,7 @@ system Detail {
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) {
+  ui WebApp has pages(of: [PeopleApi]), home {
     framework: ${framework}
   }
   storage primarySql { type: postgres }

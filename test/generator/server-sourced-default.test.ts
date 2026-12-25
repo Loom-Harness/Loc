@@ -29,7 +29,7 @@ const SYS = (field: string, design: string, extra = "") =>
     resource st { for: Sales, kind: state, use: db }
     deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
     deployable web { platform: web targets: api ui: WebApp { SalesApi: api } design: "${design}" port: 3001 }
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
+    ui WebApp has pages(of: [SalesApi]), home { }
   }
 `);
 

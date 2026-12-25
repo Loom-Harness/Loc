@@ -53,7 +53,7 @@ const provScaffoldSystem = (frontend: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ordering]) { ${frameworkClause(frontend)} }
+    ui Web has pages(of: [OrderingApi]), home { ${frameworkClause(frontend)} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)

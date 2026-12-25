@@ -20,7 +20,7 @@ system S {
     aggregate Team has crud { name: string }
   } }
   api Api has routes(of: Sub)
-  ui Web has scaffold(subdomains: [Sub], api: [Api]) { framework: ${frontend} }
+  ui Web has pages(of: [Api]), home { framework: ${frontend} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: Api port: 3000 }

@@ -402,7 +402,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: ${framework}  }
+    ui Web has pages(of: [SalesApi]), home { framework: ${framework}  }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api {

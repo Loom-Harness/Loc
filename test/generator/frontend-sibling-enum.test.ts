@@ -43,13 +43,13 @@ system R {
       }
     }
   }
-  ui W has scaffold(subdomains: [S]) { framework: ${fw} }
+  ui W has pages(of: [SApi]), home { framework: ${fw} }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
   api SApi has routes(of: S)
   deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: SApi }
-  deployable web { platform: web ${rest.includes("design:") ? "" : "design: mantine"}${rest}, targets: api, ui: W, port: 3001 }
+  deployable web { platform: web ${rest.includes("design:") ? "" : "design: shadcn"}${rest}, targets: api, ui: W, port: 3001 }
 }
 `);
 };
@@ -62,7 +62,7 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 
 describe("a sibling-context enum renders as an enum on the frontends", () => {
   it("react: create + workflow forms default to the first member and render the enum Select", async () => {
-    const files = await generateSystemFiles(withPlurals(src("framework: react, design: mantine")));
+    const files = await generateSystemFiles(withPlurals(src("framework: react, design: shadcn")));
     for (const [page, testId] of [
       ["pages/clms/new.tsx", "clms-new-input-kind"],
       ["pages/workflows/file-clm.tsx", "workflow-file_clm-input-kind"],

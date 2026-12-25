@@ -31,7 +31,7 @@ system PackWire {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui Admin has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui Admin has pages(of: [SalesApi]), home { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable phoenixApp {

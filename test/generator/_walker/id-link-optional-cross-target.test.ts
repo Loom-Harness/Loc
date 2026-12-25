@@ -54,7 +54,7 @@ const scaffoldReferenceSystem = (framework: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) { ${isWeb(framework) ? `framework: ${framework}` : ""} }
+    ui Web has pages(of: [OpsApi]), home { ${isWeb(framework) ? `framework: ${framework}` : ""} }
     api OpsApi has routes(of: Ops)
     storage primary { type: postgres }
     resource opsState { for: Booking, kind: state, use: primary }

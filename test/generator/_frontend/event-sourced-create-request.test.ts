@@ -54,7 +54,7 @@ system L {
   api A has routes(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
-  ui W has scaffold(subdomains: [S], api: [A]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}}
+  ui W has pages(of: [A]), home { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}}
   deployable api { platform: ${platformSource(backend)} contexts: [Ledger] dataSources: [log] serves: A ${frontend === "liveview" ? "ui: W " : ""}port: 3000 }
   ${frontend === "liveview" ? "" : `deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W port: 3001 }`}
 }`);
