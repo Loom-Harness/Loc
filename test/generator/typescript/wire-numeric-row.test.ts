@@ -65,13 +65,14 @@ class FakeDecimal {
 }
 const D = (s: string) => new FakeDecimal(s);
 
-/** The body of `invoiceWire(invoice: Invoice) { … }`, brace-balanced.  Fails
+/** The body of `invoiceWire(invoice: ReadOnlyInvoice) { … }`, brace-balanced.  Fails
  *  loudly if the method moves or is renamed — better than a gate that quietly
  *  stops reaching the thing it names. */
 function extractToWire(file: string): string {
-  const head = "invoiceWire(invoice: Invoice) {";
+  const head = "invoiceWire(invoice: ReadOnlyInvoice) {";
   const at = file.indexOf(head);
-  if (at < 0) throw new Error("invoiceWire(invoice: Invoice) not found in the emitted serializer");
+  if (at < 0)
+    throw new Error("invoiceWire(invoice: ReadOnlyInvoice) not found in the emitted serializer");
   let depth = 0;
   for (let i = at + head.length - 1; i < file.length; i++) {
     if (file[i] === "{") depth++;

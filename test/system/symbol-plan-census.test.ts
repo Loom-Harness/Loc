@@ -56,14 +56,44 @@ interface CasingWaiver {
   readonly standing: string;
 }
 
+/** Modules of a split emitter that spell no domain name of their own: they
+ *  take names already rendered.  One that starts to read the plan leaves this
+ *  list. */
+const SPELLS_NO_NAME: ReadonlySet<string> = new Set([
+  "src/platform/hono/shared/workflow-builder.ts",
+  "src/platform/hono/shared/workflow/counted.ts",
+  "src/platform/hono/shared/workflow/exits.ts",
+  "src/platform/hono/shared/workflow/outbox.ts",
+  "src/platform/hono/shared/workflow/reactors.ts",
+  "src/platform/hono/shared/workflow/request.ts",
+  "src/platform/hono/shared/workflow/state.ts",
+]);
+
 /** The workflow and command / query handler emitters, per backend, with the
  *  casing calls each one keeps. */
 const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
-  "src/platform/hono/shared/workflow-builder.ts": [
-    { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },
+  "src/platform/hono/shared/workflow-builder.ts": [],
+  "src/platform/hono/shared/workflow/counted.ts": [],
+  "src/platform/hono/shared/workflow/exits.ts": [],
+  "src/platform/hono/shared/workflow/instances.ts": [
+    { call: "snake(wf.name)", count: 1, standing: "route segment of the workflow's endpoints" },
   ],
+  "src/platform/hono/shared/workflow/outbox.ts": [],
+  "src/platform/hono/shared/workflow/reactors.ts": [],
+  "src/platform/hono/shared/workflow/request.ts": [],
+  "src/platform/hono/shared/workflow/route.ts": [],
+  "src/platform/hono/shared/workflow/shared.ts": [],
+  "src/platform/hono/shared/workflow/state.ts": [],
+  "src/platform/hono/shared/workflow/statements.ts": [],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
-  "src/platform/hono/shared/explicit-handlers-builder.ts": [
+  "src/platform/hono/shared/explicit-handlers-builder.ts": [],
+  "src/platform/hono/shared/explicit-handlers/dispatch.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-answers.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-body.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts": [],
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts": [],
+  "src/platform/hono/shared/explicit-handlers/shared.ts": [
     { call: "snake(stem)", count: 1, standing: "file stem of the extern handler module" },
   ],
   // node: repository / query / projection emitters
@@ -195,9 +225,28 @@ describe("symbol-plan census: the use-site emitters spell names through the plan
         `${rel} cases a name itself — read DOMAIN_NAMES.<target>.{op,prop,type,stem}, or waive ` +
           `the call in USE_SITE_EMITTERS when the name is not a code symbol`,
       ).toEqual(Object.fromEntries(waivers.map((w) => [w.call, w.count])));
-      expect(PLAN_READ.test(stripComments(src)), `${rel} never reads the symbol plan`).toBe(true);
+      expect(PLAN_READ.test(stripComments(src)), `${rel} reads the symbol plan`).toBe(
+        !SPELLS_NO_NAME.has(rel),
+      );
     });
   }
+
+  it("a file of the handler emitter that spells no name is not listed, and cases none", () => {
+    const dir = "src/platform/hono/shared/explicit-handlers";
+    const unlisted = fs
+      .readdirSync(path.join(ROOT, dir))
+      .map((f) => `${dir}/${f}`)
+      .filter((rel) => !Object.hasOwn(USE_SITE_EMITTERS, rel));
+    const offenders = unlisted.filter((rel) => {
+      const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      return (
+        rawFunnelCalls(src).length > 0 ||
+        casingCalls(src).length > 0 ||
+        PLAN_READ.test(stripComments(src))
+      );
+    });
+    expect(offenders, "list each in USE_SITE_EMITTERS").toEqual([]);
+  });
 
   it("scans every listed use-site emitter", () => {
     const present = Object.keys(USE_SITE_EMITTERS).filter((rel) =>
