@@ -535,7 +535,7 @@ projection — §8.1). Declare the handler and reference it by name:
 
 ```ddd
 page PlaceOrderWizard {
-  state { step: int = 0  draft: PlaceOrderRequest = {} }
+  state { step: int = 0  customerName: string = ""  draft: PlaceOrderRequest = {} }
   action toItems(c: PlaceOrderRequest) {
     draft.customerId := c.customerId   // nested state write
     step := 1                          // scalar state write

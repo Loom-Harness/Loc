@@ -227,6 +227,7 @@ loom.page-unlinked <= A page nothing links to builds with a warning; for that ch
 loom.target-frozen-unsupported <= New primitives are rendered on React; frozen targets refuse them.
 run time <= A refused `DestroyForm` or action shows a toast with the server's message; the page stays as it was.
 loom.table-filter-server-paged <= A server-paged table has no search box (`loom.table-filter-server-paged`); the pattern is a declared query with a text parameter.
+loom.page-primitive-arg-form loom.page-primitive-unknown-arg-value loom.ui-slot-type <= An argument of the wrong type, or a value the primitive cannot show (`Heading { level: 9 }`, `Table { rows: 3 }`), is refused.
 run time <= `QueryView` (loading, error, optional forbidden, empty and data arms; a read the server refuses with 403 shows `forbidden:` in place of `error:`), `InstanceView`, `Table` and `DataGrid` with `Column`, `Chart`, `For`
 loom.ui-several-frameworks <= One page is one framework; several frameworks inside one page are not part of the language.
 run time <= A required form field left blank is a value, not a client refusal: a number field starts at 0 and the server decides validity.

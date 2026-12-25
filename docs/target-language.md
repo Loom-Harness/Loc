@@ -691,6 +691,7 @@ The reference with every argument is [`language-reference/16-ui-walker-primitive
 
 | Group | Primitives |
 | --- | --- |
+| Arguments | An argument of the wrong type, or a value the primitive cannot show (`Heading { level: 9 }`, `Table { rows: 3 }`), is refused. |
 | Layout | `Stack`, `Group`, `Grid`, `Container`, `Card`, `Paper`, `Section`, `Sticky`, `Tabs` with `Tab`, `Toolbar`, `Divider`, `Modal`, `Slot` |
 | Text and display | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `CodeBlock`, `Badge`, `Stat`, `KeyValueRow`, `Alert`, `Icon`, `Image`, `Avatar`, `Empty`, `Loader`, `Skeleton` |
 | Values | `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline` |

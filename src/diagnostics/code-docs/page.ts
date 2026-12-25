@@ -60,6 +60,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-ref-unreachable": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-expr-unrenderable": "16-ui-walker-primitives.md#the-dispatch-model",
+  "loom.page-primitive-arg-form": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   // The VALUE twin of `loom.page-primitive-unknown-arg`, which anchors on the
   // gate section above.  This one gets its own subsection, because the
   // vocabulary it enforces is the part a reader needs.

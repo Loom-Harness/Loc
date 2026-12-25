@@ -457,6 +457,8 @@ export const messages = {
     `catalog either, so translators cannot even see it went missing).  On a fixed-slot ` +
     `primitive it also DISPLACES the positional the content was meant to fill ` +
     `(\`Tab { title: "One", … }\` renders as "Tab 1").  ${p.known}`,
+  "loom.page-primitive-arg-form": (p: { name: unknown; arg: unknown; form: unknown }) =>
+    `\`${p.name}\` reads \`${p.arg}:\` as ${p.form}. Any other value is dropped.`,
   "loom.page-primitive-unknown-arg-value#bare-word": (p: Record<string, unknown>) =>
     `\`${p.name} { ${p.arg}: ${p.value} }\` is a bare word, which renders as the default. ` +
     `Write it as a string: one of ${p.known}.`,

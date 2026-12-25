@@ -96,6 +96,8 @@ Box { title: 3 }                     // loom.component-prop-type — the compone
 
 ### Closed-vocabulary argument values
 
+Some arguments are read in one written form only: a literal (`Heading { level: 2 }`, `Table { striped: true }`) or the bare name of a `state` field (`Field { bind: note }`, `Table { page: pageNum }`). Anything else there, a computed value included, is `loom.page-primitive-arg-form`. They are listed in `src/util/walker-primitive-arg-forms.ts`.
+
 A handful of named arguments take a fixed set of strings rather than free text. They are listed in `src/util/walker-primitive-arg-values.ts` and enforced by `loom.page-primitive-unknown-arg-value`:
 
 | Argument | Accepted | What an unrecognised value used to render |

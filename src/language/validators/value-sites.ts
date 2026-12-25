@@ -525,7 +525,7 @@ function checkAssignment(
     );
 }
 
-type SlotKind = "bool" | "number" | "string";
+type SlotKind = "array" | "bool" | "number" | "string";
 
 /** What a page primitive reads from a named slot, where only one kind of value
  *  makes sense.  `bind:` is read and written: the control's own value type. */
@@ -533,11 +533,21 @@ const SLOT_KINDS: Readonly<Record<string, Readonly<Record<string, SlotKind>>>> =
   Anchor: { to: "string", href: "string" },
   Avatar: { src: "string", alt: "string" },
   Button: { to: "string", disabled: "bool", loading: "bool" },
+  DataGrid: { rows: "array" },
   Field: { bind: "string" },
+  For: { each: "array" },
   Image: { src: "string", alt: "string" },
   MultilineField: { bind: "string" },
   NumberField: { bind: "number" },
   PasswordField: { bind: "string" },
+  Table: {
+    rows: "array",
+    page: "number",
+    totalPages: "number",
+    sortKey: "string",
+    sortDir: "string",
+    filter: "string",
+  },
   Toggle: { bind: "bool" },
 };
 
@@ -554,6 +564,7 @@ function checkPrimitiveSlot(entry: BuilderEntry, env: Env, accept: ValidationAcc
     const one = t.kind === "optional" ? t.inner : t;
     // A link to a page, and the id a link ends in, are written as a string.
     if (kind === "string") return !isKind(one, "bool") && !isKind(one, "number");
+    if (kind === "array") return one.kind === "array";
     return isKind(one, kind);
   });
   if (bad)
