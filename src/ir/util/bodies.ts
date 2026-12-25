@@ -60,7 +60,6 @@ import type {
   PortIR,
   PortOperationIR,
   ProjectionFillIntentIR,
-  ProjectionIR,
   ProjectionOnIR,
   ProjectionQueryIR,
   QueryHandlerIR,
@@ -94,10 +93,12 @@ import { aggregateArg } from "../types/loom-ir.js";
 import {
   type LoweredAggregateIR,
   type LoweredFieldIR,
+  type LoweredProjectionIR,
   type LoweredProjectionOnIR,
   type LoweredWireField,
   loweredAggregate,
   loweredField,
+  loweredProjection,
   loweredProjectionOn,
   loweredWireField,
 } from "../types/lowered.js";
@@ -591,7 +592,7 @@ const PROJECTION_ON: Slots<LoweredProjectionOnIR> = {
     }),
 };
 
-const PROJECTION: Slots<ProjectionIR> = {
+const PROJECTION: Slots<LoweredProjectionIR> = {
   params: (p, at, e) => params(p.params, at, e),
   stateFields: (p, at, e) => fields(p.stateFields, at, e),
   wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape?.map(loweredWireField), at, byName, e),
@@ -692,7 +693,7 @@ const CONTEXT: Slots<BoundedContextIR> = {
       visit(WORKFLOW, w, { ...at, workflow: w, source: `${at.source}/${w.name}` }, e);
     }
   },
-  projections: (c, at, e) => each(PROJECTION, c.projections, at, byName, e),
+  projections: (c, at, e) => each(PROJECTION, c.projections.map(loweredProjection), at, byName, e),
   criteria: (c, at, e) => each(CRITERION, c.criteria, at, byName, e),
   retrievals: (c, at, e) => each(RETRIEVAL, c.retrievals, at, byName, e),
   domainServices: (c, at, e) => each(DOMAIN_SERVICE, c.domainServices, at, byName, e),

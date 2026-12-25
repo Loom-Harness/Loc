@@ -1,6 +1,6 @@
 import type { Bypassing, CriterionReified, Filtered, ReadGated } from "./context.js";
 import type { ExprIR } from "./expr.js";
-import type { FieldIR, ParamIR, WireField } from "./members.js";
+import type { FieldIR, WireField } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { Correlating } from "./workflow.js";
 
@@ -14,10 +14,6 @@ import type { Correlating } from "./workflow.js";
  *  `wireShape` read surface, state-table migration). */
 export interface ProjectionIR extends Sourced, Correlating {
   name: string;
-  /** Query parameters — a query-time projection may be parameterised
-   *  (`projection OrdersInRegion(region: string) …`), exactly like a
-   *  criterion / retrieval.  Empty for the folded flavor. */
-  params: ParamIR[];
   /** The read-model schema — the fold-target columns and the wire shape.
    *  Lowered with the same `lowerField` as aggregate / workflow state. */
   stateFields: FieldIR[];
