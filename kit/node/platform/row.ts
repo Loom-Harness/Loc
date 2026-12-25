@@ -48,8 +48,10 @@ export type Removed<Row> = Row & RemovedMark;
 export type ReadOnlyRow<Row, Operations extends keyof Row = never> = {
   readonly [K in keyof Row as K extends Operations | "drainLineage" | "pullEvents" | `_${string}`
     ? never
-    : K]: Row[K] extends readonly (infer Item)[] ? readonly Item[] : Row[K];
+    : K]: ReadOnlyList<Row[K]>;
 };
+/** A list, or each list in a union: a list that may be absent is one too. */
+type ReadOnlyList<Value> = Value extends readonly (infer Item)[] ? readonly Item[] : Value;
 
 /** What an aggregate's `create` takes. */
 export type CreateInput<Class extends { create(input: never, ...rest: never[]): unknown }> =

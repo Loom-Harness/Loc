@@ -303,6 +303,7 @@
       "status": 200,
       "body": {
         "amount": 6,
+        "extras": null,
         "id": "<volatile:key>",
         "labels": [],
         "note": null,
@@ -339,6 +340,7 @@
       "status": 200,
       "body": {
         "amount": 7,
+        "extras": null,
         "id": "<volatile:key>",
         "labels": [],
         "note": null,
@@ -405,6 +407,7 @@
       "status": 200,
       "body": {
         "amount": 10,
+        "extras": null,
         "id": "<volatile:key>",
         "labels": [],
         "note": null,
@@ -425,9 +428,19 @@
     {
       "seq": 35,
       "method": "POST",
+      "path": "/api/budgets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
       "path": "/api/budgets/copy-labels",
       "status": 200,
       "body": {
+        "extras": null,
         "few": true,
         "labels": [
           "a",
@@ -436,12 +449,13 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "GET",
       "path": "/api/budgets/{id}",
       "status": 200,
       "body": {
         "amount": 10,
+        "extras": null,
         "id": "<volatile:key>",
         "labels": [
           "a",
@@ -454,19 +468,13 @@
       }
     },
     {
-      "seq": 37,
-      "method": "POST",
-      "path": "/api/budgets/take-twice",
-      "status": 200,
-      "body": 2
-    },
-    {
       "seq": 38,
       "method": "GET",
       "path": "/api/budgets/{id}",
       "status": 200,
       "body": {
-        "amount": 7,
+        "amount": 10,
+        "extras": null,
         "id": "<volatile:key>",
         "labels": [
           "a",
@@ -474,12 +482,95 @@
         ],
         "note": null,
         "owner": "ann",
-        "rowVersion": 5,
+        "rowVersion": 4,
         "sponsor": "ann"
       }
     },
     {
       "seq": 39,
+      "method": "POST",
+      "path": "/api/budgets/copy-labels",
+      "status": 200,
+      "body": {
+        "extras": [
+          "c"
+        ],
+        "few": true,
+        "labels": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/budgets/{id}",
+      "status": 200,
+      "body": {
+        "amount": 10,
+        "extras": [
+          "c"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "c"
+        ],
+        "note": null,
+        "owner": "ann",
+        "rowVersion": 6,
+        "sponsor": "ann"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/budgets/{id}",
+      "status": 200,
+      "body": {
+        "amount": 10,
+        "extras": [
+          "c"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "c"
+        ],
+        "note": null,
+        "owner": "ann",
+        "rowVersion": 6,
+        "sponsor": "ann"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/budgets/take-twice",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/budgets/{id}",
+      "status": 200,
+      "body": {
+        "amount": 7,
+        "extras": [
+          "c"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "c"
+        ],
+        "note": null,
+        "owner": "ann",
+        "rowVersion": 7,
+        "sponsor": "ann"
+      }
+    },
+    {
+      "seq": 44,
       "method": "PATCH",
       "path": "/api/grants",
       "status": 405,
@@ -493,7 +584,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 45,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -507,7 +598,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 46,
       "method": "POST",
       "path": "/api/grants",
       "status": 400,
@@ -521,7 +612,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 47,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -532,7 +623,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 48,
       "method": "POST",
       "path": "/api/requests/{id}/submit",
       "status": 404,
@@ -549,7 +640,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 49,
       "method": "POST",
       "path": "/api/requests/{id}/submit",
       "status": 404,
@@ -566,7 +657,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 50,
       "method": "POST",
       "path": "/api/requests/{id}/submit",
       "status": 404,
@@ -583,7 +674,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 51,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 403,

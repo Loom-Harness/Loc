@@ -11,6 +11,7 @@ class Order {
   private _code = "A";
   _version = 1;
   tags: string[] = ["x"];
+  extra: string[] | null = ["x"];
   get code(): string {
     return this._code;
   }
@@ -97,10 +98,14 @@ describe("a marked row", () => {
       () => loaded._version,
       // @ts-expect-error a list
       () => loaded.tags.push("y"),
+      // @ts-expect-error a list that may be absent
+      () => loaded.extra?.push("y"),
+      // @ts-expect-error
+      () => loaded.extra?.reverse(),
       // @ts-expect-error a field
       () => (loaded.tags = []),
     ];
-    expect(changes).toHaveLength(5);
+    expect(changes).toHaveLength(7);
     expect(loaded.tags[0]).toBe("x");
   });
 });

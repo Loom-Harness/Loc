@@ -150,26 +150,37 @@ export const rowsOf = (ctx: {
   readonly aggregates: readonly { readonly name: string }[];
 }): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
 
-/** Whether `e` reads a list off a row held read-only. */
-function readsHeldList(e: ExprIR, ctx: TsRenderContext): boolean {
-  if (e.kind === "member")
-    return (
-      e.memberType.kind === "array" &&
-      e.receiverType.kind === "entity" &&
-      ctx.readOnlyRows?.has(e.receiverType.name) === true
-    );
-  return (
-    e.kind === "ref" &&
-    ctx.readOnlyThis === true &&
-    (e.refKind === "this-prop" || e.refKind === "this-derived") &&
-    e.type?.kind === "array"
-  );
+/** The list `e` reads off a row held read-only: one that is there, or one that may be
+ *  absent. */
+function heldList(e: ExprIR, ctx: TsRenderContext): "list" | "optional" | undefined {
+  let type: TypeIR | undefined;
+  if (e.kind === "member") {
+    if (e.receiverType.kind !== "entity" || !ctx.readOnlyRows?.has(e.receiverType.name))
+      return undefined;
+    type = e.memberType;
+  } else if (e.kind === "ref") {
+    if (!ctx.readOnlyThis || (e.refKind !== "this-prop" && e.refKind !== "this-derived"))
+      return undefined;
+    type = e.type;
+  }
+  if (type?.kind === "array") return "list";
+  return type?.kind === "optional" && type.inner.kind === "array" ? "optional" : undefined;
 }
-const copied = (text: string, e: ExprIR, ctx: TsRenderContext): string =>
-  readsHeldList(e, ctx) ? `[...${text}]` : text;
-/** The receiver of a read or a collection operation: nothing takes the list there. */
-const uncopied = (text: string, receiver: ExprIR, ctx: TsRenderContext): string =>
-  readsHeldList(receiver, ctx) ? text.slice("[...".length, -1) : text;
+/** `&&` on the list itself, so `tsc` still narrows it where the model has asked whether
+ *  it is there. */
+function copied(text: string, e: ExprIR, ctx: TsRenderContext): string {
+  const held = heldList(e, ctx);
+  if (held === undefined) return text;
+  return held === "list" ? `[...${text}]` : `(${text} && [...${text}])`;
+}
+/** An operand nothing keeps: the receiver of a read or a collection operation, a side of
+ *  a comparison. */
+function uncopied(text: string, e: ExprIR, ctx: TsRenderContext): string {
+  const held = heldList(e, ctx);
+  if (held === undefined) return text;
+  const list = text.slice(text.lastIndexOf("[...") + "[...".length);
+  return list.slice(0, held === "list" ? -1 : -2);
+}
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
@@ -223,7 +234,8 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
         op === "!" && isPrincipalIsSystem(unparen(e.operand))
         ? `!${operand.replace(/^\(+/, "").replace(/ === true\)+$/, "")}`
         : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
-  binary: renderBinary,
+  binary: (left, right, e, ctx) =>
+    renderBinary(uncopied(left, e.left, ctx), uncopied(right, e.right, ctx), e, ctx),
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
   coalesce: (left, fallback) => `(${nullishOperand(left)} ?? ${nullishOperand(fallback)})`,

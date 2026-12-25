@@ -49,6 +49,7 @@ const SOURCE = `system Undo {
         code: string
         cost: int mask unless currentUser.permissions.contains(permissions.unmask)
         open: bool
+        notes: string[]?
         create(code: string, cost: int, open: bool) requires currentUser.role == agent { }
         operation ship(carrier: string) requires currentUser.role == agent {
           open := false
@@ -293,6 +294,14 @@ const ROWS: readonly Row[] = [
     on: "node",
     edits: [body("Reopen", actOf("reopenOrder"), "")],
     refusedBy: ["census"],
+  },
+  {
+    undo: "a list on the loaded row changed beside the act",
+    on: "node",
+    edits: [
+      body("Ship", "const changedOrder =", 'order.notes?.push("x");\n    const changedOrder ='),
+    ],
+    refusedBy: ["tsc"],
   },
   {
     undo: "destroy: the loaded row removed",
