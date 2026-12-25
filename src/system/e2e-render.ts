@@ -726,11 +726,11 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
 
 /** Parenthesize a receiver that is an awaited api call before a `.member`
  *  rides on it.  `await` binds LOOSER than member access, so
- *  `api.orders.getById(o).placedAt` rendered `await __get(…).placedAt` —
+ *  `SalesApi.getOrderById(id: o.id).placedAt` rendered `await __get(…).placedAt` —
  *  which reads `.placedAt` off the PROMISE (always `undefined`) and leaves the
  *  request in flight, so the assertion compares undefined and the late response
  *  lands after the test's database has closed.  An inline call as a receiver is
- *  ordinary `.ddd` (`expect(api.customers.getById(c).name).toBe(…)`), so the
+ *  ordinary `.ddd` (`expect(SalesApi.getCustomerById(id: c.id).name).toBe(…)`), so the
  *  parens belong in the renderer, not in a rule against writing it. */
 function parenAwaited(rendered: string): string {
   return rendered.startsWith("await ") ? `(${rendered})` : rendered;
@@ -763,10 +763,8 @@ function renderLiteral(lit: string, value: string, moves?: boolean): string {
   if (lit === "null") return "null";
   // `money` crosses the wire as a STRING on every backend — the request schema
   // is `z.string()` (Hono `moneySchema`) / `decimal` / `BigDecimal`, and the
-  // response field is `z.string()` too.  Rendering the literal bare emitted a
-  // JSON NUMBER into the request body, which every backend rejects with 422:
-  // `api.orders.create({ total: money("10.00") })` could not be written at all
-  // until the first fixture tried (projection-aggregation).  Quoting also makes
+  // response field is `z.string()` too.  A bare literal would put a JSON NUMBER
+  // in the request body, which every backend rejects with 422.  Quoting also makes
   // the literal comparable to a read-back value (`expect(o.total).toBe(
   // money("10.00"))`), which is a string on the wire.  `decimal` stays bare —
   // it rides as a JSON number.
@@ -1016,8 +1014,7 @@ function serviceSlug(name: string): string {
  *  correct for them and coercing would produce NaN. */
 const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
   {
-    // `api.<aggs>.update(id, body, { ifMatch: v })` (e2e-call-options.ts) — the
-    // operation POST with the optimistic-concurrency precondition.  The version
+    // `SalesApi.updateOrder(…, ifMatch: v)` — the operation POST with the optimistic-concurrency precondition.  The version
     // is sent as a quoted entity-tag, the form every backend's If-Match parser
     // accepts (it is what the API's own ETag hands a client).  On demand, so a
     // suite without the option carries no dead helper.
@@ -1038,7 +1035,7 @@ const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
 }`,
   },
   {
-    // `expect(api.<aggs>.getById(id)).toBeCached()` — the by-id read's cache
+    // `expect(SalesApi.getOrderById(id: …)).toBeCached()` — the by-id read's cache
     // status header (`hit` / `miss`).
     name: "__cacheStatus",
     src: `async function __cacheStatus(url: string): Promise<string | null> {

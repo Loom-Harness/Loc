@@ -193,7 +193,7 @@ export function isRecordFormCreate(args: readonly CallArg[]): boolean {
 }
 
 /** The aggregate an `Agg.create(…)` chain constructs, with its argument
- *  list, or `undefined` when the chain is no factory call: `api.orders.create(…)`
+ *  list, or `undefined` when the chain is no factory call: `ui.orders.create(…)`
  *  in a `test e2e` body has a member receiver, and a name that is no aggregate
  *  calls some other `create`.  The enclosing context's aggregates win; a body
  *  outside any context resolves model-wide.  An `observe` body's

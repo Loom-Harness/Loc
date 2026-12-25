@@ -9,7 +9,7 @@
 //
 // `has crud` makes the aggregate `optimisticallyConcurrent`; `handlers` +
 // `routes` write the handlers and routes the e2e block drives.
-// `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
+// `ifMatch: v` in an e2e call sends `If-Match: "v"`.
 system ScaffoldHandlersConcurrency {
   subdomain Notes {
     context Notes has handlers {

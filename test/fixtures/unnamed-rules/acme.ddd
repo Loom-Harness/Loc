@@ -292,9 +292,8 @@ system Acme {
     }
 
     // ------------------------------------------------------------------
-    // End-to-end tests — exercise the deployable through HTTP.  The
-    // `api` magic identifier resolves to the named deployable's HTTP
-    // surface; method calls on `api.<aggregate>.<verb>(…)` lower to
+    // End-to-end tests — exercise the deployable through HTTP.  A call
+    // names an operation of an api the deployable serves and lowers to
     // typed fetch + JSON.
     // ------------------------------------------------------------------
 

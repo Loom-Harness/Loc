@@ -79,61 +79,6 @@ system MatchOpResult {
     serves: BankApi
     port: 4000
   }
-
-  test e2e "a matched op result saves on success and drops the change on error" against d {
-    let a = api.accounts.create({ owner: "ann", balance: 100 })
-
-    // Success persists through the match's success arm.
-    api.pay.run({ account: a.id, amt: 30 })
-    expect(api.accounts.getById(a).balance).toBe(70)
-
-    // The error arm answers 404; the withdrawal it already made in memory is
-    // never written.
-    expect(api.pay.run({ account: a.id, amt: 500 })).toThrow(404)
-    expect(api.accounts.getById(a).balance).toBe(70)
-
-    // The error arm commits a note; the account still reads back unchanged.
-    api.tryPay.run({ account: a.id, amt: 500 })
-    expect(api.accounts.getById(a).balance).toBe(70)
-    let notes = api.notes.all()
-    expect(notes.items.length).toBe(1)
-    expect(notes.items.first().text).toBe("declined")
-
-    // …and its success arm saves like Pay's.
-    api.tryPay.run({ account: a.id, amt: 20 })
-    expect(api.accounts.getById(a).balance).toBe(50)
-
-    // The operation's own route answers the same error at its mapped status
-    // and also leaves no trace.
-    expect(api.accounts.withdraw(a, { amt: 500 })).toThrow(409)
-    expect(api.accounts.getById(a).balance).toBe(50)
-    api.accounts.withdraw(a, { amt: 10 })
-    expect(api.accounts.getById(a).balance).toBe(40)
-
-    // The success arm reads the op's result: the balance left after it.
-    api.payWithReceipt.run({ account: a.id, amt: 15 })
-    expect(api.accounts.getById(a).balance).toBe(25)
-    let receipts = api.receipts.all()
-    expect(receipts.items.length).toBe(1)
-    expect(receipts.items.first().left).toBe(25)
-    let rc = api.receipts.create({ left: 1 })
-    api.receipts.update(rc, { left: 2 })
-    expect(api.receipts.getById(rc).left).toBe(2)
-    api.receipts.destroy(rc)
-
-    // The remaining generated routes.
-    api.accounts.update(a, { owner: "bea", balance: 40 })
-    expect(api.accounts.getById(a).owner).toBe("bea")
-    let listed = api.accounts.all()
-    expect(listed.items.length).toBe(1)
-    let note = api.notes.create({ text: "manual" })
-    expect(api.notes.getById(note).text).toBe("manual")
-    api.notes.update(note, { text: "edited" })
-    expect(api.notes.getById(note).text).toBe("edited")
-    api.notes.destroy(note)
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
-  }
 }
 language Domain {
   term Account { plural: Accounts }

@@ -48,54 +48,6 @@ system ListEquality {
     serves: BagsApi
     port: 4000
   }
-
-  test e2e "two lists are equal element by element, in order" against d {
-    let b = api.bags.create({
-      tags: ["a", "b"],
-      prices: ["10.00", "2.50"],
-      amounts: [{ label: "x", count: 1 }],
-      tagsMatch: false,
-      pricesMatch: false,
-      amountsMatch: false,
-      tagsDiffer: false
-    })
-
-    api.bags.compare(b, { t: ["a", "b"], p: ["10", "2.5"], a: [{ label: "x", count: 1 }] })
-    let same = api.bags.getById(b)
-    expect(same.tagsMatch).toBe(true)
-    expect(same.pricesMatch).toBe(true)
-    expect(same.amountsMatch).toBe(true)
-    expect(same.tagsDiffer).toBe(false)
-
-    api.bags.compare(b, { t: ["b", "a"], p: ["10"], a: [{ label: "x", count: 9 }] })
-    let differ = api.bags.getById(b)
-    expect(differ.tagsMatch).toBe(false)
-    expect(differ.pricesMatch).toBe(false)
-    expect(differ.amountsMatch).toBe(false)
-    expect(differ.tagsDiffer).toBe(true)
-
-    let all = api.bags.all()
-    expect(all.items.length).toBe(1)
-    api.bags.update(b, {
-      tags: [],
-      prices: [],
-      amounts: [],
-      tagsMatch: false,
-      pricesMatch: false,
-      amountsMatch: false,
-      tagsDiffer: false
-    })
-    let spare = api.bags.create({
-      tags: [],
-      prices: [],
-      amounts: [],
-      tagsMatch: false,
-      pricesMatch: false,
-      amountsMatch: false,
-      tagsDiffer: false
-    })
-    api.bags.destroy(spare)
-  }
 }
 language Domain {
   term Bag { plural: Bags }

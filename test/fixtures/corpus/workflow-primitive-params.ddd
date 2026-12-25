@@ -16,10 +16,7 @@
 // enum), an OPTIONAL one (which must NOT gain a required annotation), and a
 // value object (nested record — the descend-into case).
 //
-// RUNTIME + COMPILE (wave C3 packet 3a, M-T9.13).  The register entry that kept
-// this compile-only said "the behavioural runner cannot yet address a
-// workflow's create surface" — stale since the workflow accessor
-// (`api.<wf>.run(…)`, M-T5.36 F5).  What the block at the bottom proves is the
+// RUNTIME + COMPILE (wave C3 packet 3a, M-T9.13).  What the block at the bottom proves is the
 // PRESENT-value half: every param kind above crosses the wire, is coerced,
 // and reaches the body, which writes three of them into a row read back
 // verbatim (a boxed `Integer` that unboxed to 0, or a `Boolean` that bound

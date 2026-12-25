@@ -88,7 +88,7 @@ ${
   opts.e2eTest
     ? `
     test e2e "wire" against d {
-      let wo = api.workOrders.create({ reference: "WO-1", customerName: "Ada", status: Draft })
+      let wo = WorkApi.createWorkOrder(reference: "WO-1", customerName: "Ada", status: Draft)
 ${opts.e2eTest}
     }`
     : ""
@@ -137,7 +137,7 @@ describe("toThrow(<kind>) — the unit tier can say WHICH rule rejected", () => 
 
   it("refuses the kind form in a `test e2e` body, naming the wire-level form", async () => {
     const src = system({
-      e2eTest: `      expect(api.workOrders.complete(wo, { })).toThrow(precondition)`,
+      e2eTest: `      expect(WorkApi.completeWorkOrder(id: wo.id)).toThrow(precondition)`,
     });
     expect(await codes(src)).toContain("loom.e2e-throw-kind-invalid");
     const { errors } = await parseString(src);
@@ -148,7 +148,7 @@ describe("toThrow(<kind>) — the unit tier can say WHICH rule rejected", () => 
 
   it("keeps toThrow(<status>) legal in an e2e body — only the KIND form is refused", async () => {
     const { errors } = await parseString(
-      system({ e2eTest: `      expect(api.workOrders.complete(wo, { })).toThrow(422)` }),
+      system({ e2eTest: `      expect(WorkApi.completeWorkOrder(id: wo.id)).toThrow(422)` }),
     );
     expect(errors).toEqual([]);
   });

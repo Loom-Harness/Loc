@@ -23,12 +23,12 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AstUtils, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
-import { createDddServices } from "../out/language/ddd-module.js";
 import { enrichLoomModel } from "../out/ir/enrich/enrichments.js";
 import { lowerModel } from "../out/ir/lower/lower.js";
 import { e2eOperations } from "../out/ir/plan/e2e-calls.js";
-import { commandCreateResult, workflowRunPath } from "../out/ir/util/workflow-command-route.js";
 import { routedParamBindings } from "../out/ir/util/routed-handler.js";
+import { commandCreateResult, workflowRunPath } from "../out/ir/util/workflow-command-route.js";
+import { createDddServices } from "../out/language/ddd-module.js";
 import { lowerFirst, plural, snake } from "../out/util/naming.js";
 import { routeSegmentFor } from "../out/util/storage-names.js";
 
@@ -62,11 +62,15 @@ function legacyRequest(slug, verb, contexts, args) {
     const op = agg.operations.find((o) => o.visibility === "public" && o.name === verb);
     if (verb === "create") return { request: ["POST", base], roles: ["body"], agg };
     if (verb === "getById") return { request: ["GET", `${base}/{id}`], roles: ["path"], agg };
-    if (verb === "destroy") return { request: ["DELETE", `${base}/{id}`], roles: ["path", "options"] };
+    if (verb === "destroy")
+      return { request: ["DELETE", `${base}/{id}`], roles: ["path", "options"] };
     if (verb === "history" && !op)
       return { request: ["GET", `${base}/{id}/history`], roles: ["path", "body"] };
     if (op && !isAll)
-      return { request: ["POST", `${base}/{id}/${snake(verb)}`], roles: ["path", "body", "options"] };
+      return {
+        request: ["POST", `${base}/{id}/${snake(verb)}`],
+        roles: ["path", "body", "options"],
+      };
     if (verb === "all") return { request: ["GET", base], roles: ["body"] };
     const find = contexts
       .flatMap((c) => c.repositories)
@@ -77,7 +81,8 @@ function legacyRequest(slug, verb, contexts, args) {
   const wf = !agg && contexts.flatMap((c) => c.workflows).find((w) => same(w.name, slug));
   if (wf) {
     const base = `/workflows/${snake(wf.name)}/instances`;
-    if (verb === "run") return { request: ["POST", workflowRunPath(wf)], roles: ["body", "options"], wf };
+    if (verb === "run")
+      return { request: ["POST", workflowRunPath(wf)], roles: ["body", "options"], wf };
     if (verb === "instances") return { request: ["GET", base], roles: ["body"] };
     if (verb === "instance") return { request: ["GET", `${base}/{key}`], roles: ["path"] };
   }
@@ -111,15 +116,21 @@ async function load(source) {
 /** `{ text, missed }`: the rewritten model, and the old calls no route answers. */
 export async function rewriteModel(source) {
   const missed = [];
-  if (!/\bapi\.\w+\.\w+/.test(source) || !/\btest\s+e2e\b/.test(source)) return { text: source, missed };
+  if (!/\bapi\.\w+\.\w+/.test(source) || !/\btest\s+e2e\b/.test(source))
+    return { text: source, missed };
   const platformed = source.replaceAll("__PLATFORM__", "node        ");
   const { doc, drop } = await load(platformed);
   try {
     if (doc.parseResult.parserErrors.length > 0)
-      return { text: source, missed: [{ call: "(does not parse)", why: doc.parseResult.parserErrors[0].message }] };
+      return {
+        text: source,
+        missed: [{ call: "(does not parse)", why: doc.parseResult.parserErrors[0].message }],
+      };
     const loom = enrichLoomModel(lowerModel(doc.parseResult.value));
     const edits = [];
-    for (const block of AstUtils.streamAllContents(doc.parseResult.value).filter((n) => n.$type === "TestE2E"))
+    for (const block of AstUtils.streamAllContents(doc.parseResult.value).filter(
+      (n) => n.$type === "TestE2E",
+    ))
       rewriteBlock(block, loom, edits, missed);
     edits.sort((a, b) => b.at - a.at || b.end - a.end);
     let text = source;
@@ -154,13 +165,15 @@ function rewriteBlock(block, loom, edits, missed) {
 
   const idIfLocal = (e) => {
     const n = local(e);
-    if (n && lets.all.has(n) && !lets.bare.has(n)) edits.push({ at: e.$cstNode.end, end: e.$cstNode.end, text: ".id" });
+    if (n && lets.all.has(n) && !lets.bare.has(n))
+      edits.push({ at: e.$cstNode.end, end: e.$cstNode.end, text: ".id" });
   };
   const idsInBody = (e, type) => {
     if (!type) return;
     if (type.kind === "optional") idsInBody(e, type.inner);
     else if (type.kind === "id") {
-      if (lets.record.has(local(e))) edits.push({ at: e.$cstNode.end, end: e.$cstNode.end, text: ".id" });
+      if (lets.record.has(local(e)))
+        edits.push({ at: e.$cstNode.end, end: e.$cstNode.end, text: ".id" });
     } else if (type.kind === "array" && e.$type === "ListLit") {
       for (const x of e.elements) idsInBody(x, type.element);
     } else if (type.kind === "valueobject" && e.$type === "ObjectLit") {
@@ -182,7 +195,8 @@ function rewriteBlock(block, loom, edits, missed) {
         b.record ? "body" : { name: b.param.name, type: b.param.type },
       );
     }
-    if (!op) return miss(legacy ? `no served api routes ${legacy.request.join(" ")}` : "names nothing");
+    if (!op)
+      return miss(legacy ? `no served api routes ${legacy.request.join(" ")}` : "names nothing");
     const slots = op.params;
     const mine = [];
     for (const [i, a] of args.entries()) {
@@ -270,7 +284,10 @@ function oldCall(node) {
 /** The files to read: the arguments, else every tracked model. */
 function targets(args) {
   if (args.length > 0) return args.map((f) => resolve(f));
-  return execFileSync("git", ["ls-files", "*.ddd", "*.ddd.txt"], { encoding: "utf8", maxBuffer: 1 << 26 })
+  return execFileSync("git", ["ls-files", "*.ddd", "*.ddd.txt"], {
+    encoding: "utf8",
+    maxBuffer: 1 << 26,
+  })
     .split("\n")
     .filter(Boolean);
 }

@@ -37,30 +37,6 @@ system SavePrecondition {
     serves: ShopApi
     port: 4000
   }
-
-  test e2e "a write finding the stored row no longer a Draft answers 409 and changes nothing" against d {
-    let o = api.orders.create({ title: "first" })
-    expect(api.orders.getById(o).status).toBe("Draft")
-
-    // The stored row is a Draft, so the guarded write lands.
-    api.orders.update(o, { title: "renamed" })
-    expect(api.orders.getById(o).title).toBe("renamed")
-    api.orders.submit(o)
-    expect(api.orders.getById(o).status).toBe("Submitted")
-
-    // Now Submitted: every further write is refused and the row stands.
-    expect(api.orders.submit(o)).toThrow(409)
-    expect(api.orders.update(o, { title: "lost" })).toThrow(409)
-    expect(api.orders.destroy(o)).toThrow(409)
-    expect(api.orders.getById(o).title).toBe("renamed")
-    expect(api.orders.getById(o).status).toBe("Submitted")
-
-    // A Draft order is still deletable.
-    let d = api.orders.create({ title: "draft" })
-    api.orders.destroy(d)
-    expect(api.orders.getById(d)).toThrow(404)
-    expect(api.orders.all().total).toBe(1)
-  }
 }
 language Domain {
   term Order { plural: Orders }

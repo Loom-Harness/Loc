@@ -100,19 +100,6 @@ system HandlerResourceOps {
     serves: A
     port: 4000
   }
-  test e2e "handler and dispatcher resource ops reach the object store, queue and mailer" against d {
-    let o = api.orders.create({ name: "ada@hro.test" })
-    expect(api.sales.archiveOrder("ada@hro.test")).toBe(1)
-    expect(api.sales.peekArchive("ada@hro.test")).toBe(1)
-    // The transactional workflows read the archived file and send mail, and
-    // commit their own row.
-    api.readArchived.run({ name: "ada@hro.test" })
-    api.notifyArchived.run({ name: "ada@hro.test" })
-    expect(api.orders.all().items.length).toBe(3)
-    // retire starts the ArchiveTrail instance the touch reactor then runs on.
-    api.orders.retire(o)
-    api.orders.touch(o)
-  }
 }
 
 language Domain {

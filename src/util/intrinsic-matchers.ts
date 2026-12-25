@@ -102,7 +102,7 @@ const INTRINSIC_MATCHER_SIGNATURES: ReadonlyArray<MatcherSig> = [
   // phase 5, so no backend re-resolves it) and `checkContainReceiver`
   // rejects every other subject type at the author's own source span.
   { name: "toContain", arity: 1, on: "value", negatable: true },
-  // `expect(api.<aggregates>.getById(id)).toBeCached()` — E2E ONLY: the read
+  // `expect(SalesApi.getOrderById(id: …)).toBeCached()` — E2E ONLY: the read
   // was answered from the by-id read cache (`kind: cache`); `.not.` — it was
   // read from the database.  The claim is about the route's `x-cache-status`
   // status, so its subject is a by-id api read of an aggregate the target

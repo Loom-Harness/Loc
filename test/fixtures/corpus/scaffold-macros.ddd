@@ -161,8 +161,8 @@ system MacroShop {
     // for disposition rather than fixed in a coverage change.
     expect(CatalogApi.restoreItem(id: it.id)).toThrow(404)
     // WANTED, once the filter/load interaction is decided:
-    //   api.items.restore(it)
-    //   let restored = api.items.getById(it)
+    //   CatalogApi.restoreItem(id: it.id)
+    //   let restored = CatalogApi.getItemById(id: it.id)
     //   expect(restored.label).toBe("L2")
     expect(CatalogApi.getItemById(id: it.id)).toThrow(404)
     let stillHidden = CatalogApi.listItems()

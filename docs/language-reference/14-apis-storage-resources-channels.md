@@ -186,7 +186,7 @@ route POST "/workflows/ship" send Ordering.StartShip
 
 A workflow whose `create` takes one declared `command` record (`create(c: FileClaim)`) is started the same way: `route POST "/workflows/claim_handling" send Claims.FileClaim`. The body is the record itself, flat: its fields, with no `c` key around them.
 
-A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` call names the route after the workflow (`api.ledger.tab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` calls the route by its operation (`LedgerApi.startTab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
 ```ddd
 command OpenTab { acct: Account id, n: int }

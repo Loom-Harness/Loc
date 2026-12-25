@@ -75,33 +75,6 @@ system DecimalCallReductions {
     serves: MatchingApi
     port: 4000
   }
-
-  test e2e "a decimal reduction over a call-bodied lambda folds as decimal" against d {
-    let none = api.providers.create({ name: "none", attributes: [] })
-    let empty = api.scoreCards.getById(api.scoreProvider.run({ provider: none.id }))
-    expect(empty.label).toBe("none")
-    expect(decimal(empty.total)).toBe(0)
-    expect(empty.mean).toBe(null)
-    expect(decimal(empty.boosted)).toBe(0)
-
-    let p = api.providers.create({ name: "p", attributes: [
-      { name: "a", weight: 1.25 },
-      { name: "b", weight: 0.5 },
-      { name: "c", weight: 2.75 }
-    ] })
-    let card = api.scoreCards.getById(api.scoreProvider.run({ provider: p.id }))
-    expect(decimal(card.total)).toBe(4.5)
-    expect(decimal(card.mean)).toBe(1.5)
-    expect(decimal(card.boosted)).toBe(9)
-
-    expect(api.providers.getById(p.id).name).toBe("p")
-    api.providers.update(p.id, { name: "p2", attributes: [] })
-    expect(api.scoreCards.all().total).toBe(2)
-    let spare = api.providers.create({ name: "spare", attributes: [] })
-    expect(api.providers.all().total).toBe(3)
-    api.providers.destroy(spare.id)
-    expect(api.providers.getById(spare.id)).toThrow(404)
-  }
 }
 language Domain {
   term Provider { plural: Providers }

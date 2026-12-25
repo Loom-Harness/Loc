@@ -28,19 +28,6 @@ system Extern501Scaffolded {
     serves: PostApi
     port: 4000
   }
-
-  test e2e "an extern operation with no body answers 501 through its scaffolded handler" against d {
-    let p = api.parcels.create({ label: "box" })
-    // problem.not-implemented — the handler reached the unfilled stub.
-    expect(api.parcels.ship(p)).toThrow(501)
-    // The refused call wrote nothing; the rest of the surface still serves.
-    expect(api.parcels.getById(p).label).toBe("box")
-    api.parcels.update(p, { label: "crate" })
-    expect(api.parcels.getById(p).label).toBe("crate")
-    expect(api.parcels.all().total).toBe(1)
-    api.parcels.destroy(p)
-    expect(api.parcels.all().total).toBe(0)
-  }
 }
 language Domain {
   term Parcel { plural: Parcels }

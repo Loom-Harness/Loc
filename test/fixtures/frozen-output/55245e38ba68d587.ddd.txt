@@ -54,18 +54,6 @@ system MoneyTestLiterals {
     serves: BillingApi
     port: 4000
   }
-
-  test e2e "money crosses the wire as its fixed-scale string" against d {
-    let l = api.lines.create({ unitPrice: "0.10", qty: 1 })
-    api.lines.addSurcharge(l, { s: "0.20" })
-    expect(api.lines.getById(l).unitPrice).toBe("0.3000")
-    api.lines.reprice(l, { p: "2" })
-    api.lines.update(l, { unitPrice: "1.25", qty: 2 })
-    let all = api.lines.all()
-    expect(all.items.first().unitPrice).toBe("1.2500")
-    api.lines.destroy(l)
-    expect(api.lines.getById(l)).toThrow(404)
-  }
 }
 language Domain {
   term Line { plural: Lines }

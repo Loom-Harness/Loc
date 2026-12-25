@@ -58,7 +58,7 @@ async function diagsFor(src: string): Promise<{ codes: string[]; messages: strin
 }
 
 // ---------------------------------------------------------------------------
-// The body half — `api.<wf>.run({…})`
+// The body half — `OrdersApi.start<Workflow>(…)`
 // ---------------------------------------------------------------------------
 
 describe("workflow `run` body — against the facade's declared parameters", () => {
@@ -125,7 +125,7 @@ describe("workflow `run` body — against the facade's declared parameters", () 
 });
 
 // ---------------------------------------------------------------------------
-// The read half — `let one = api.<wf>.instance(key)`
+// The read half — `let one = OrdersApi.get<Workflow>Instance(id: …)`
 // ---------------------------------------------------------------------------
 
 const SEED = `let ord = OrdersApi.createOrder(code: "A", status: "Placed")

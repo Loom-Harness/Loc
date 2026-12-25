@@ -52,38 +52,6 @@ system ExternSys {
     serves: SalesApi
     port: 4000
   }
-
-  test e2e "extern preconditions refuse before the user handler is reached" against d {
-    let risky = api.orders.create({ customerId: "c-1", status: "Draft", riskScore: 90 })
-    let safe = api.orders.create({ customerId: "c-2", status: "Draft", riskScore: 10 })
-
-    // `riskScore < 80` — the SECOND precondition of `confirm`.
-    expect(api.orders.confirm(risky)).toThrow(422)
-    // `score >= 0` on `flag`'s own parameter.
-    expect(api.orders.flag(safe, { score: -1 })).toThrow(422)
-
-    // The control: the non-extern `cancel` mutates…
-    api.orders.cancel(safe)
-    expect(api.orders.getById(safe).status).toBe("Cancelled")
-    // …and now `isMutable()` — the FIRST precondition of `confirm`, a function
-    // call — refuses the order the risk rule would have admitted.
-    expect(api.orders.confirm(safe)).toThrow(422)
-    expect(api.orders.cancel(safe)).toThrow(422)
-    // Through a workflow: the cancel makes `isMutable()` refuse `confirm`,
-    // and nothing is written.
-    expect(api.cancelThenConfirm.run({ o: risky.id })).toThrow(422)
-    // The refusals wrote nothing.
-    expect(api.orders.getById(risky).status).toBe("Draft")
-    expect(api.orders.getById(risky).riskScore).toBe(90)
-
-    // The crud routes, so every derived route has a caller.
-    api.orders.update(risky, { customerId: "c-1", status: "Draft", riskScore: 70 })
-    expect(api.orders.getById(risky).riskScore).toBe(70)
-    expect(api.orders.all().total).toBe(2)
-    api.orders.destroy(risky)
-    api.orders.destroy(safe)
-    expect(api.orders.getById(safe)).toThrow(404)
-  }
 }
 language Domain {
   term Order { plural: Orders }

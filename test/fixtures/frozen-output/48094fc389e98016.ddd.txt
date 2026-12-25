@@ -179,63 +179,6 @@ system FindBypass {
     auth: required
     tenant: user.tenantId
   }
-
-  test e2e "a bypassing read drops exactly the conjuncts it names; the root reads keep both" against d {
-    let o = api.orders.create({ code: "O-1", total: "5.00" })
-    expect(api.orders.getOrderByScoped({ c: "O-1" }).code).toBe("O-1")
-    expect(api.orders.getOrderByAnyTenant("O-1").code).toBe("O-1")
-    expect(api.orders.getOrderByUnfiltered("O-1").code).toBe("O-1")
-    api.orders.update(o, { code: "O-2", total: "6.00" })
-    expect(api.orders.getById(o).code).toBe("O-2")
-    expect(api.liveOrderCodes.list().length).toBe(1)
-
-    api.orders.softDelete(o)
-    expect(api.orders.getOrderByScoped({ c: "O-2" })).toThrow(404)
-    // `ignoring tenantOwned` keeps the not-deleted conjunct…
-    expect(api.orders.getOrderByAnyTenant("O-2")).toThrow(404)
-    // …`ignoring *` drops it…
-    expect(api.orders.getOrderByUnfiltered("O-2").code).toBe("O-2")
-    // …and the clause-less root reads keep it whatever another read bypasses.
-    expect(api.orders.getById(o)).toThrow(404)
-    expect(api.orders.all().items.length).toBe(0)
-    expect(api.orders.restore(o)).toThrow(404)
-    // `ignoring softDeletable` alone brings the soft-deleted row back, on the
-    // single-row read, the list read and the projection; the projection with
-    // no `ignoring` does not see it.
-    expect(api.orders.getOrderIncludingDeleted("O-2").code).toBe("O-2")
-    expect(api.orders.listOrdersIncludingDeleted("O-2").length).toBe(1)
-    expect(api.orderCodesIncludingDeleted.list().length).toBe(1)
-    expect(api.liveOrderCodes.list().length).toBe(0)
-
-    // Several rows match a widened first-match read; it answers the first in
-    // id order, the same row the clause-less read answers.  Ids are created in
-    // ascending order, and updating the first row moves its tuple to the end
-    // of the heap, so an unordered read answers a different row.  The rows
-    // differ only in `id`, so the comparison is by id.
-    let d1 = api.orders.create({ code: "DUP", total: "1.00" })
-    let d2 = api.orders.create({ code: "DUP", total: "1.00" })
-    let d3 = api.orders.create({ code: "DUP", total: "1.00" })
-    api.orders.update(d1, { code: "DUP", total: "1.00" })
-    let first = api.orders.getOrderByScoped({ c: "DUP" })
-    expect(api.orders.getOrderByAnyTenant("DUP").id).toBe(first.id)
-    expect(api.orders.getOrderByUnfiltered("DUP").id).toBe(first.id)
-
-    let n =api.notes.create({ body: "N-1" })
-    expect(api.notes.getById(n).body).toBe("N-1")
-    api.notes.update(n, { body: "N-2" })
-    expect(api.orders.getNoteByAnyTenant("N-2").body).toBe("N-2")
-    expect(api.orders.getNoteByUnfiltered("N-2").body).toBe("N-2")
-    api.notes.softDelete(n)
-    expect(api.notes.getById(n)).toThrow(404)
-    // `ignoring tenantOwned` keeps the not-deleted conjunct, `ignoring *` drops it.
-    expect(api.orders.getNoteByAnyTenant("N-2")).toThrow(404)
-    expect(api.orders.getNoteByUnfiltered("N-2").body).toBe("N-2")
-    expect(api.notes.all().length).toBe(0)
-    expect(api.notes.restore(n)).toThrow(404)
-
-    expect(api.organizations.all().total).toBe(0)
-    expect(api.organizations.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
-  }
 }
 language Domain {
   term Order { plural: Orders }

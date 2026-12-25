@@ -22,14 +22,9 @@
 // persisted, so a backend that binds the receiver but skips the save still
 // compiles and still drops the event.
 //
-// THE BEHAVIOURAL HALF, added by M-T5.36 P9 (finding F5).  It used to say here
-// that driving the full command → event → reactor cascade over the wire "needs
-// the saga row read back through the workflow-instance route", which the
-// `test e2e` DSL had no verb for — a `test e2e` body could reach aggregates and
-// folded projections and nothing else, so the orchestration tier had no runtime
-// test path at all and `api.fulfillment.run(…)` was refused as an unknown
-// AGGREGATE.  `api.<wf>.run(…)` / `.instances()` / `.instance(key)` are that
-// verb set, and the block at the foot of this file is the cascade.
+// The behavioural half is the block at the foot of this file: it drives the
+// command → event → reactor cascade over the wire and reads the saga row back
+// through the workflow's instance reads.
 system WorkflowCreateState {
   subdomain Fulfil {
     context Fulfil has handlers {
@@ -148,14 +143,13 @@ system WorkflowCreateState {
     // field, so the single argument is the facade's params by name.
     FulfilApi.startFulfillment(orderId: ord.id)
 
-    // ② The row it allocated. `instances()` is the list read; one row, because
-    // one order has been enrolled.
+    // ② The row it allocated. One row, because one order
+    // has been enrolled.
     let running = FulfilApi.listFulfillmentInstances()
     expect(running.length).toBe(1)
 
     // ③ The same row by its CORRELATION key — the order's id, which is what
-    // `by`-less name-matching routes on. A `let` bound to a create gets `.id`
-    // appended, exactly like every other e2e accessor.
+    // `by`-less name-matching routes on.
     let started = FulfilApi.getFulfillmentInstance(id: ord.id)
     expect(started.orderId).toBe(ord.id)
     expect(started.status).toBe("Pending")

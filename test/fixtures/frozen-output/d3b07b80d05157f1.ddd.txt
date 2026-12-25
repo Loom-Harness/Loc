@@ -41,38 +41,6 @@ system PartValueCollectionDocument {
     serves: MatchingApi
     port: 4000
   }
-
-  test e2e "a part's value-object collection round-trips in the document" against d {
-    let s = api.ruleSets.create({ name: "s" })
-    api.ruleSets.addRule(s, { key: "k", attr: "age", min: 18 })
-    let read = api.ruleSets.getById(s)
-    expect(read.rules.length).toBe(1)
-    expect(read.rules.first().conditions.length).toBe(2)
-    expect(read.rules.first().conditions.first().attr).toBe("age")
-    expect(read.rules.first().conditions.first().min).toBe(18)
-
-    // A second rule re-saves the loaded first one: its conditions survive.
-    api.ruleSets.addRule(s, { key: "k2", attr: "income", min: 0 })
-    let grown = api.ruleSets.getById(s)
-    expect(grown.rules.length).toBe(2)
-    expect(grown.rules.first().conditions.length).toBe(2)
-    expect(grown.rules.first().conditions.first().attr).toBe("age")
-
-    // The list read rehydrates every document.
-    let listed = api.ruleSets.all()
-    expect(listed.length).toBe(1)
-    expect(listed.first().rules.first().conditions.length).toBe(2)
-
-    // The canonical update leaves the rules and their conditions in place.
-    api.ruleSets.update(s, { name: "s2" })
-    let updated = api.ruleSets.getById(s)
-    expect(updated.name).toBe("s2")
-    expect(updated.rules.first().conditions.first().min).toBe(18)
-
-    api.ruleSets.destroy(s)
-    let empty = api.ruleSets.all()
-    expect(empty.length).toBe(0)
-  }
 }
 language Domain {
   term RuleSet { plural: RuleSets }

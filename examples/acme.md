@@ -243,8 +243,8 @@ test e2e "create then confirm an order with one line" against api {
 The tests sit in `system Acme`, next to the deployables they target.
 This one lowers to
 a vitest spec, `e2e/Acme.e2e.test.ts`, that talks HTTP+JSON to the `api`
-deployable.  `api.<aggregate>.<verb>(…)` lowers to typed `fetch` calls
-built from the same schemas the backend emits.
+deployable.  Each call names an operation of the api that deployable
+serves and lowers to a typed `fetch` call on its route.
 
 A test whose target is the frontend deployable lowers to Playwright
 through generated page objects instead:

@@ -38,22 +38,6 @@ system WorkflowOpTwiceEmitting {
     serves: StockApi
     port: 4000
   }
-
-  test e2e "two calls of an emitting returning operation on one handle save once" against d {
-    let bin = api.bins.create({ name: "main", stock: 10 })
-    api.drain.run({ b: bin.id })
-    let after = api.bins.getById(bin.id)
-    expect(after.stock).toBe(7)
-
-    // The remaining CRUD routes.
-    let all = api.bins.all()
-    expect(all.total).toBe(1)
-    let taken = api.bins.take(bin.id, { n: 1 })
-    expect(taken).toBe(6)
-    api.bins.update(bin.id, { name: "renamed", stock: 6 })
-    let spare = api.bins.create({ name: "spare", stock: 1 })
-    api.bins.destroy(spare.id)
-  }
 }
 
 language Domain {

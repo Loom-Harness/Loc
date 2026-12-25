@@ -16,7 +16,7 @@
 // The stale `If-Match` is the route every backend shares (a two-handle
 // conflict inside a workflow is not: EF tracks one entity for both loads,
 // M-T6.90, and elixir answers 500 inside a `transactional` one, M-T6.92).
-// `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
+// `ifMatch: v` in an e2e call sends `If-Match: "v"`.
 system ConcurrencyConflictSystem {
   subdomain Notes {
     context Notes has handlers {

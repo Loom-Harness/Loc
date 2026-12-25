@@ -63,7 +63,7 @@ system Seeding {
     let updatedGadget = CatalogApi.getGadgetById(id: g.id)
     expect(updatedGadget.label).toBe("g2")
 
-    // NO `api.widgets.all()` / `api.gadgets.all()` here — see
+    // NO `CatalogApi.listWidgets()` / `CatalogApi.listGadgets()` here — see
     // `R.seededListReadUnwritten` in `test/ir/api-caller-census-pins.ts`.  A
     // collection read is the only route class that can SEE seed data, and the
     // wire golden compares whole bodies, so one here would be a divergence on

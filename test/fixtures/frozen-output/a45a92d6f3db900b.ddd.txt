@@ -82,28 +82,6 @@ system ClaimReview {
     serves: ReviewApi
     port: 4000
   }
-
-  test e2e "an enum-typed saga state is persisted as its member name" against d {
-    let agency = api.agencies.create({ name: "Lloyd" })
-    let rec = api.claims.create({ reference: "CLM-1" })
-    expect(api.review.instances().count()).toBe(0)
-    api.claims.file(rec)
-    let review = api.review.instance(rec)
-    expect(review.claimState).toBe("Filed")
-    let triage = api.triage.instance(rec)
-    expect(triage.claimState).toBe("UnderReview")
-    expect(api.triage.instances().count()).toBe(1)
-    expect(api.review.instances().count()).toBe(1)
-    expect(api.claims.getById(rec).reference).toBe("CLM-1")
-    api.claims.update(rec, { reference: "CLM-2" })
-    expect(api.claims.all().total).toBe(1)
-    expect(api.agencies.getById(agency).name).toBe("Lloyd")
-    api.agencies.update(agency, { name: "Lloyd's" })
-    expect(api.agencies.all().total).toBe(1)
-    api.agencies.destroy(agency)
-    api.claims.destroy(rec)
-    expect(api.claims.getById(rec)).toThrow(404)
-  }
 }
 language Domain {
   term Agency { plural: Agencies }

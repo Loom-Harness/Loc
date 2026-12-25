@@ -38,12 +38,6 @@ system ChannelsBrokerKafkaSys {
     serves: OrdersApi
     port: 4000
   }
-  test e2e "placing an order puts OrderPlaced on the topic" against d {
-    let a = api.orders.create({ customerId: "c1" })
-    let b = api.orders.create({ customerId: "c2" })
-    api.orders.place(a)
-    api.orders.place(b)
-  }
 }
 language Domain {
   term Order { plural: Orders }

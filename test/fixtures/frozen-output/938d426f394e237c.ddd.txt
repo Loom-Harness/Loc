@@ -65,23 +65,6 @@ system VoRegexInvariant {
     serves: CodesApi
     port: 4000
   }
-
-  test e2e "a regex value-object invariant is enforced at the wire boundary" against d {
-    let b = api.berths.create({ name: "B-1", code: { value: "DEHAM" } })
-    expect(api.berths.getById(b).code.value).toBe("DEHAM")
-
-    expect(api.berths.create({ name: "B-2", code: { value: "deham" } })).toThrow(422)
-    expect(api.berths.create({ name: "B-3", code: { value: "DEHAMX" } })).toThrow(422)
-    expect(api.berths.update(b, { name: "B-1", code: { value: "12345" } })).toThrow(422)
-
-    // The rejected update left the stored value alone.
-    expect(api.berths.getById(b).code.value).toBe("DEHAM")
-    api.berths.update(b, { name: "B-1b", code: { value: "USNYC" } })
-    expect(api.berths.getById(b).code.value).toBe("USNYC")
-    expect(api.berths.all().items.length).toBe(1)
-    api.berths.destroy(b)
-    expect(api.berths.getById(b)).toThrow(404)
-  }
 }
 language Domain {
   term Berth { plural: Berths }

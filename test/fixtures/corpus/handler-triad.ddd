@@ -129,13 +129,8 @@ system HandlerTriad {
   }
 
   // Every route in this api is a ROUTED HANDLER (`route <METHOD> <PATH> ->
-  // <Ctx>.<Handler>`), and until this block landed none of them had a caller:
-  // `api.<x>.<y>(…)` resolved to an aggregate or a projection only, so probing
-  // one answered `loom.e2e-unknown-aggregate: unknown aggregate 'api.sales'`.
-  // A routed handler is now addressable through the SAME two-level shape the
-  // route arrow already spells — context in the slug position, handler in the
-  // method position — with arguments bound POSITIONALLY to the declared params
-  // and a `{token}` param substituted into the path.
+  // <Ctx>.<Handler>`), called by its operation's name; a parameter the path
+  // names as a `{token}` is substituted into it.
   //
   // NO ROW IS MINTED and none is needed: `Order` declares no create (see the
   // `UNCALLED_PINS` entry for `corpus/handler-triad`), and every assertion here

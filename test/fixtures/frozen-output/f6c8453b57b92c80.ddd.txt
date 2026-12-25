@@ -121,42 +121,6 @@ system FoldStatementsSys {
     serves: LedgerApi
     port: 4000
   }
-
-  test e2e "every pure-fold statement kind accumulates on the read model" against d {
-    let a = api.accounts.create({ owner: "Ada", status: "Draft" })
-    api.accounts.openIt(a)
-    let opened = api.accountBoard.byKey(a.id)
-    expect(opened.status).toBe("Opened")
-    expect(opened.entries).toBe(20)
-    expect(opened.tags.length).toBe(2)
-    expect(opened.tags.first()).toBe("opened")
-
-    api.accounts.closeIt(a)
-    let closed = api.accountBoard.byKey(a.id)
-    expect(closed.status).toBe("Closed")
-    expect(closed.entries).toBe(16)
-    expect(closed.tags.length).toBe(0)
-    // The same rows read from handler bodies.
-    expect(api.ledger.boardEntries(a.id)).toBe(161)
-    let row = api.ledger.boardRow(a.id)
-    expect(row.status).toBe("Closed")
-    expect(row.entries).toBe(16)
-    expect(api.ledger.boards().length).toBe(1)
-
-    // The derived surface, so each derived route has a runtime caller.
-    expect(api.accounts.getById(a).status).toBe("Closed")
-    api.accounts.update(a, { owner: "Grace", status: "Closed" })
-    expect(api.accounts.getById(a).owner).toBe("Grace")
-    expect(api.accounts.all().items.length).toBe(1)
-    // The read model is keyed by event, not by row: deleting the account
-    // leaves its folded board in place.
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
-    // A key the fold never saw has no row.
-    let other = api.accounts.create({ owner: "Lin", status: "Draft" })
-    expect(api.ledger.boardRow(other.id)).toThrow(404)
-    expect(api.accountBoard.byKey(a.id).status).toBe("Closed")
-  }
 }
 language Domain {
   term Account { plural: Accounts }

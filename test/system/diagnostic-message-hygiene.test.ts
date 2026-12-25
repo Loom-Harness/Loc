@@ -161,7 +161,8 @@ const VARIABLE_ARG_SITES: { site: string; why: string }[] = [
 const PROSE_SAYS_UNDEFINED = [
   "loom.current-user-needs-auth-ui",
   "loom.e2e-unresolved-call",
-  // Same reason as its sibling above: an e2e body is emitted as
+  "loom.e2e-unresolved-ref",
+  // Same reason as its two siblings above: an e2e body is emitted as
   // JavaScript, and a read of a field the JSON response does not carry
   // evaluates to `undefined` there.  That IS the defect being described — an
   // assertion over it passes or fails for the wrong reason — so the word is

@@ -144,7 +144,7 @@ export const messages = {
     "path throws, so this 'toThrow' could only fail: 'toThrow' asserts a thrown rejection (an " +
     "invariant, a precondition, a 'when' gate, a 'requires').  Assert the answered arm with " +
     "`expect(<call>).toBe(<ErrorArm>)`, which checks which arm came back; over the wire, a " +
-    "'test e2e' block asserts it at its mapped status: `expect(api.<aggregates>.<op>(…)).toThrow(<status>)`.",
+    "'test e2e' block asserts it at its mapped status: `expect(<Api>.<operation>(…)).toThrow(<status>)`.",
   "loom.test-throw-unsupported": (p: {
     test: unknown;
     aggregate: unknown;
