@@ -11,6 +11,8 @@
 //   name.one   the type's singular name      humanize(Type)
 //   name.other the type's plural name        humanize(plural(Type))
 //   field      a field / containment / input humanize(member)
+//   picker     an `X id` field whose name   humanize(member) without the "Id"
+//              ends in "Id", as a picker
 //   op         an operation / create / ...   humanize(member)
 //   value      an enum value                 humanize(member)
 //   rule       a declared rule               sentence(member) — "Name required"
@@ -37,6 +39,7 @@ export type ModelTextFacet =
   | "name.one"
   | "name.other"
   | "field"
+  | "picker"
   | "op"
   | "value"
   | "rule"
@@ -58,7 +61,13 @@ export interface ModelTextEntry {
 }
 
 /** The facets that name a member of the type (and so carry `member`). */
-const MEMBER_FACETS: ReadonlySet<ModelTextFacet> = new Set(["field", "op", "value", "rule"]);
+const MEMBER_FACETS: ReadonlySet<ModelTextFacet> = new Set([
+  "field",
+  "picker",
+  "op",
+  "value",
+  "rule",
+]);
 
 /** The catalog key of a model fact: `<Ctx>.<Type>.<facet>[.<member>]`. */
 export function modelTextKey(ref: ModelTextRef): string {
@@ -70,6 +79,20 @@ export function modelTextKey(ref: ModelTextRef): string {
   return `${base}.${ref.member}`;
 }
 
+/** The word a picker's label drops: the reader chooses a customer, not an id. */
+const PICKER_ID = /\s+Id$/;
+
+/** The facet a reference field's label is keyed under where the field is shown
+ *  as a picker: `field` when its name says no "Id" to drop. */
+export function pickerLabelFacet(member: string): "picker" | "field" {
+  return PICKER_ID.test(humanize(member)) ? "picker" : "field";
+}
+
+/** The English label of a reference field shown as a picker. */
+export function pickerLabel(member: string): string {
+  return humanize(member).replace(PICKER_ID, "");
+}
+
 /** The English default of a model fact, derived from its identifiers. */
 function modelTextDefault(ref: ModelTextRef): string {
   switch (ref.facet) {
@@ -78,6 +101,8 @@ function modelTextDefault(ref: ModelTextRef): string {
       return humanize(ref.type);
     case "name.other":
       return humanize(plural(ref.type));
+    case "picker":
+      return pickerLabel(ref.member ?? "");
     case "field":
     case "op":
     case "value":

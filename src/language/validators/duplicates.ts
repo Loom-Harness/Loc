@@ -217,6 +217,25 @@ function checkMemberNamespace(
   }
 }
 
+/** An entity part carries a back-reference to its owning aggregate that no
+ *  source declares: \`parentId\`, the property over its \`<parent>_id\` foreign
+ *  key.  A declared member of the name is a second property of it. */
+function checkPartParentId(
+  part: string,
+  members: readonly AstNode[],
+  accept: ValidationAcceptor,
+): void {
+  for (const m of members) {
+    if (!isProperty(m) && !isDerivedProp(m) && !isContainment(m)) continue;
+    if (m.name !== "parentId") continue;
+    accept("error", diagMessage("loom.member-name-collision#part-parent", { part }), {
+      node: m,
+      property: "name",
+      code: "loom.member-name-collision",
+    });
+  }
+}
+
 /** Field-position names on a value object — properties and derived fields
  *  (value objects cannot contain entities). */
 function checkValueObjectFieldNames(vo: ValueObject, accept: ValidationAcceptor): void {
@@ -303,6 +322,7 @@ export function checkDuplicateNames(model: Model, accept: ValidationAcceptor): v
       checkMemberNamespace(`aggregate '${node.name}'`, node.members, accept);
     } else if (isEntityPart(node)) {
       checkMemberNamespace(`entity '${node.name}'`, node.members, accept);
+      checkPartParentId(node.name, node.members, accept);
     } else if (isValueObject(node)) {
       checkValueObjectFieldNames(node, accept);
       checkMemberNamespace(`value object '${node.name}'`, node.members, accept);
