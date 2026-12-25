@@ -27,7 +27,7 @@ const onClick = (stmt: string) => page('Button { "Go", onClick: go }', `action g
 
 /** Every place a page can call `verb`, keyed by how it is written. */
 const PLACES: [string, string, string][] = [
-  ["a statement through a handle", "create", onClick('Shop.Order.create(code: "x")')],
+  ["a statement through a handle", "create", onClick('A.Order.create(code: "x")')],
   ["a statement by name", "delete", onClick('Order.delete("x")')],
   ["a lambda", "delete", page('Button { "Go", onClick: e => { A.Order.delete("x") } }')],
   [
