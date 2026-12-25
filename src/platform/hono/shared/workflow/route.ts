@@ -319,6 +319,7 @@ function routeHead(r: RouteFacts): string[] {
       { kind: "workflowStart", owner: { workflow: wf.name } },
       "    ",
       r.level,
+      facadeCreate(wf)?.rateLimit !== undefined,
     ),
   );
   out.push(`    request: {`);

@@ -27,6 +27,7 @@ import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
+import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
@@ -375,7 +376,16 @@ export function emitRouteHandler(
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
   return [
-    ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers }),
+    ...routeRegistration({
+      api,
+      route,
+      h,
+      ctx,
+      tenancyHost,
+      request,
+      answers,
+      counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
+    }),
     ...locals.lines,
     ...body.lines,
     `  },`,

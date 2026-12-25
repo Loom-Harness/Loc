@@ -103,7 +103,7 @@ import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./wo
 import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
 import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
 
-export { type CountedEntry, countedEntryLines, takeLine } from "./workflow/counted.js";
+export { type CountedEntry, countedEntryLines, countLines, takeLine } from "./workflow/counted.js";
 export { entryResultLines, savedRow, taggedRecord } from "./workflow/exits.js";
 export {
   emitInstanceResponseSchemas,

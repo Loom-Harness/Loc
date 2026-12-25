@@ -24,7 +24,7 @@ import {
   hatchResultName,
   renderHatchWrapper,
 } from "../hatch-wrapper.js";
-import { takeLine } from "../workflow-builder.js";
+import { countLines, takeLine } from "../workflow-builder.js";
 import { dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
@@ -96,7 +96,11 @@ export function hatchBody(at: {
       : {}),
     exit: (value) =>
       value === undefined ? [answerEmptyLine(success.status)] : exitLines(answers, wireOf(value)),
-    ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
+    ...(h.rateLimit
+      ? {
+          count: countLines([takeLine(h.rateLimit, ctx, paramExprs, "      ", dispatched)], "    "),
+        }
+      : {}),
   });
   if (dispatched && only?.kind === "record" && record?.kind === "entity") {
     const dispatch = dispatchFunction(h, ctx, record.name, only, wrapper, usingMikro);
