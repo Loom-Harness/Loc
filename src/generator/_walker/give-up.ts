@@ -74,7 +74,7 @@ import type { WalkerTarget } from "./target.js";
  *  the matrix greps emitted output for it.  Short prefixes like `Action(` or
  *  `Form(` (real give-up wordings) match ordinary emitted code, which is why the
  *  wording itself can never be the thing tests look for. */
-export const GIVE_UP_SENTINEL = "unrendered:";
+export const GIVE_UP_SENTINEL = "codegen:unrendered";
 
 /** The `loom.*` code a give-up names.  A catalog KEY rather than a bare string
  *  so the compiler rejects an invented one; the bare code (the `#slug` dropped)

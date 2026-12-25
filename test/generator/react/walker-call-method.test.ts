@@ -126,7 +126,7 @@ describe("function + method calls in walker bodies", () => {
     // `loom.method-call-unresolved-receiver`, the phase-⑦ gate that makes this
     // arm unreachable through `ddd generate` (hence `…Unchecked` above).
     expect(content).toMatch(
-      /unrendered: \[method-call-unresolved-receiver\] method-call Orders\.create\(draft\): receiver did not resolve/,
+      /codegen:unrendered \[method-call-unresolved-receiver\] method-call Orders\.create\(draft\): receiver did not resolve/,
     );
     expect(content).not.toMatch(/needs hooks \{\} binding/);
     expect(content).not.toMatch(/undefined\.create\(/);
@@ -193,7 +193,7 @@ describe("function + method calls in walker bodies", () => {
     );
     const content = files.get("web/src/pages/x.tsx")!;
     expect(content).toMatch(
-      /unrendered: \[method-call-unresolved-receiver\] method-call mixer\.combine\(a, b, "extra"\): receiver did not resolve/,
+      /codegen:unrendered \[method-call-unresolved-receiver\] method-call mixer\.combine\(a, b, "extra"\): receiver did not resolve/,
     );
     expect(content).not.toMatch(/undefined\.combine\(/);
   });

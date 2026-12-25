@@ -210,7 +210,7 @@ describe("row-scoped Action — each row's button mutates its own row", () => {
       expect(rows.length, `${cell.id}: Rows page not emitted`).toBeGreaterThan(40);
       expect(items.length, `${cell.id}: Items page not emitted`).toBeGreaterThan(40);
       expect({
-        unrendered: [rows, items].some((s) => s.includes("unrendered:")),
+        unrendered: [rows, items].some((s) => s.includes("codegen:unrendered")),
         table: missing(rows, cell.tableRow),
         for: missing(items, cell.forItem),
         wiring: missing(`${rows}\n${items}`, cell.wiring),

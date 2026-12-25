@@ -121,7 +121,7 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
     note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",
   },
   {
-    name: "unrendered:",
+    name: "codegen:unrendered",
     group: "pending",
     step: "pending-design",
     note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",

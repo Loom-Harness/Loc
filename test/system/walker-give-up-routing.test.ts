@@ -115,7 +115,7 @@ describe("walker give-ups all route through the sentinel", () => {
     const direct = directSeamCalls().map((h) => `${h.file}:${h.line}  ${h.text}(…)`);
     expect(
       direct,
-      "a walker degradation is being emitted without the `unrendered:` sentinel. " +
+      "a walker degradation is being emitted without the `codegen:unrendered` sentinel. " +
         "The cross-frontend render matrix finds silent gaps by that marker, so a give-up " +
         "that skips it is invisible there — which is exactly how the previous wording-list " +
         "version came to recognise 1 of 36. Use `giveUp(ctx.target, …)` (or `giveUpNotice`), " +
@@ -239,7 +239,7 @@ describe("walker give-ups all route through the sentinel", () => {
     // output turns every cell of the matrix into a false positive; one that is
     // too short (the real give-up wordings include `Action(` and `Form(`) does
     // the same, which is why the wording could never be the thing to match on.
-    expect(GIVE_UP_SENTINEL).toMatch(/^loom:[a-z]+$/);
+    expect(GIVE_UP_SENTINEL).toMatch(/^codegen:[a-z]+$/);
     expect(GIVE_UP_SENTINEL.length).toBeGreaterThan(8);
   });
 });

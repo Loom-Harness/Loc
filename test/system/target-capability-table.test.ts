@@ -7,7 +7,7 @@
 // target:
 //
 //   supported — the witness validates clean and `generate system` renders it
-//               with no `unrendered:` give-up (and no throw).
+//               with no `codegen:unrendered` give-up (and no throw).
 //   refused   — the witness draws `loom.target-unsupported` with the row's own
 //               `loom.target-unsupported#<slug>` message.
 //   owned     — the witness draws the owning check's code.

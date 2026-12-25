@@ -62,7 +62,7 @@ describe("flutter navigate() in a page action", () => {
     expect(page).not.toContain("navigateTo('/other')");
     // The dropped-statement marker is gone.
     expect(page).not.toContain("TODO(flutter full-parity)");
-    expect(page).not.toContain("unrendered:");
+    expect(page).not.toContain("codegen:unrendered");
     // The state write in the same action still lands, in order.
     const src = page!;
     expect(src.indexOf("state = state.copyWith(n: (state.n + 1));")).toBeLessThan(
@@ -121,7 +121,7 @@ describe("flutter navigate() in a page action", () => {
       SRC.replace('page Other { route: "/somewhere-else"', 'page Other { route: "/products/:id"'),
     );
     const page = pick("lib/pages/home_page.dart")!;
-    expect(page).toContain("unrendered:");
+    expect(page).toContain("codegen:unrendered");
     expect(page).toContain("navigate(Other)");
     expect(page).toContain("':param' segment");
     // Never the broken interpolation.

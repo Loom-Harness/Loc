@@ -156,13 +156,6 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
   eventsRuntime("DomainEvent", ["node", "java"], "the type every event of the context has"),
   eventsRuntime("DomainEventDispatcher", ["node"], "the dispatcher boundary"),
   {
-    name: "EventEnvelope",
-    category: "generated",
-    bindings: [
-      n("node", "the channels module's envelope interface, beside the event classes it imports"),
-    ],
-  },
-  {
     name: "Entities",
     category: "generated",
     bindings: [
@@ -171,6 +164,13 @@ export const RESERVED_TYPE_NAMES: readonly ReservedTypeName[] = [
         "the generated module <context>/entities.ts, which an aggregate Entities would write",
         "mikroorm",
       ),
+    ],
+  },
+  {
+    name: "EventEnvelope",
+    category: "generated",
+    bindings: [
+      n("node", "the channels module's envelope interface, beside the event classes it imports"),
     ],
   },
   domainModule("Events", "<context>/events.ts"),

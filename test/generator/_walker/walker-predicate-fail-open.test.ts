@@ -23,7 +23,7 @@
 //        The `Text` twin is the control: same expression, same page, so a
 //        regression shows up as the two disagreeing.
 //
-// Neither finding is visible to the `unrendered:` sentinel #2774 added:
+// Neither finding is visible to the `codegen:unrendered` sentinel #2774 added:
 // both decline UPSTREAM of any `giveUp()` call, which is exactly why a
 // sentinel-based matrix could not catch them.
 // ---------------------------------------------------------------------------
