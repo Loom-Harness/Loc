@@ -878,7 +878,7 @@ function allRoute(
   // contract as `findRoute` below, down to the message and the negated-guard
   // rendering (`x not in y`, ruff E713).
   const listRead = listReadFind(repo);
-  const gate = listRead?.requires;
+  const [gate] = ladderPredicates(findLadder(listRead));
   const gateUsesUser = !!gate && exprUsesCurrentUser(gate);
   const userParam = gateUsesUser ? [PY_REQUEST_PARAM] : [];
   const gateLines: LinesPart = gate

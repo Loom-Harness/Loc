@@ -11,6 +11,7 @@ import { MACROS_WITH_REQUIRES_PARAM } from "../../../util/macro-gate-params.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { routeContext, routeHandler } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { aggregateSegment } from "../../util/api-surface.js";
 import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
@@ -279,7 +280,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
         // skips `all`.  `defaultDenied` = the deny gate enrichment stamped, not
         // the author's: the read is refused at runtime, still worth reporting.
         const all = repo?.finds.find((f) => f.name === "all");
-        if (all && (!all.requires || all.defaultDenied)) {
+        if (all && (!loweredFind(all).requires || all.defaultDenied)) {
           diags.push({
             severity: readSeverity,
             code: "loom.default-deny-list-ungated",
@@ -297,7 +298,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       for (const repo of c.repositories) {
         for (const find of repo.finds) {
           if (find.synthesized || find.name === "all") continue;
-          if (!find.requires) {
+          if (!loweredFind(find).requires) {
             diags.push({
               severity: "error",
               code: "loom.default-deny-ungated",
@@ -318,7 +319,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
         // under denyByDefault an ungated CHANGE HISTORY is a worse default than
         // an ungated current-state read: it discloses who changed what and
         // when, over the row's whole lifetime, in one request.
-        if (repo.historyFind && !repo.historyFind.requires) {
+        if (repo.historyFind && !loweredFind(repo.historyFind).requires) {
           diags.push({
             severity: "error",
             code: "loom.audit-history-ungated",
@@ -340,7 +341,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       // projection can SPELL a `requires` gate and the backends emit it, so
       // demanding one is satisfiable.
       for (const proj of c.projections) {
-        if (proj.query?.requires) continue;
+        if (proj.query && loweredProjectionQuery(proj.query).requires) continue;
         // One that reads past a gate is refused by the rule that names the gate.
         if (skippedReadGate(proj, c, contexts)) continue;
         // A MACRO-emitted projection has no declaration header, so "add a
@@ -382,7 +383,7 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
       // Keyed on `instanceWireShape`: a stateless workflow (no correlation
       // field) serves no instance routes, so there is nothing to gate.
       for (const wf of c.workflows) {
-        if (!wf.instanceWireShape || wf.instanceReadGate) continue;
+        if (!wf.instanceWireShape || loweredWorkflow(wf).instanceReadGate) continue;
         diags.push({
           severity: "error",
           code: "loom.default-deny-ungated",

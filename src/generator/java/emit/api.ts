@@ -237,14 +237,16 @@ export function renderJavaController(
   // has to be picked up explicitly or it is silently dropped and the list
   // serves ungated (`listReadGate`'s header for why this is a shared helper).
   const listRead = listReadFind(repo);
-  const listReadGated = listRead?.requires ? listRead : undefined;
+  const listReadGated = ladderPredicates(findLadder(listRead))[0] ? listRead : undefined;
   const gatedFinds = [
-    ...declaredFinds(repo).filter((f) => !f.synthesized && f.requires),
+    ...declaredFinds(repo).filter((f) => !f.synthesized && ladderPredicates(findLadder(f))[0]),
     ...(listReadGated ? [listReadGated] : []),
     ...(historyFind && ladderPredicates(findLadder(historyFind))[0] ? [historyFind] : []),
   ];
   const anyFindGate = gatedFinds.length > 0;
-  const anyFindGateUsesUser = gatedFinds.some((f) => exprUsesCurrentUser(f.requires));
+  const anyFindGateUsesUser = gatedFinds.some((f) =>
+    ladderPredicates(findLadder(f)).some(exprUsesCurrentUser),
+  );
   /** Gate lines for one find action: bind the principal (when the predicate
    *  reads it) then a 403 on failure. */
   const findGateLines = (
@@ -252,14 +254,14 @@ export function renderJavaController(
     locals?: ReadonlyMap<string, string>,
   ): string[] => {
     const gl: string[] = [];
-    if (exprUsesCurrentUser(f.requires)) {
+    if (ladderPredicates(findLadder(f)).some(exprUsesCurrentUser)) {
       gl.push(`        var currentUser = currentUserAccessor.user();`);
     }
     const ctx = locals
       ? { thisName: "this", paramExpr: (n: string) => locals.get(n) }
       : { thisName: "this" };
     gl.push(
-      `        if (!(${renderJavaExpr(f.requires!, ctx)})) throw new ForbiddenException(${JSON.stringify(
+      `        if (!(${renderJavaExpr(ladderPredicates(findLadder(f))[0], ctx)})) throw new ForbiddenException(${JSON.stringify(
         `Forbidden: find ${f.name}`,
       )});`,
     );

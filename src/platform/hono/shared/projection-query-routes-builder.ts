@@ -97,6 +97,7 @@ import {
   gatheredRecord,
   recordMembers,
 } from "../../../ir/plan/disclosures.js";
+import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   type GatheredSource,
   joinedMembers,
@@ -673,7 +674,7 @@ function emitQueryProjectionRoute(
   }
   out.push(`    },`);
   out.push(`  }),`);
-  const gate = p.query!.requires;
+  const [gate] = ladderPredicates(projectionLadder(p));
   const grouped = groupedAggregates(p);
   const aggregates = wholeTableAggregates(p);
   // The row's DECLARED wire types, by field name — what each `select` must

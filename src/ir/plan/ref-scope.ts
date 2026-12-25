@@ -61,6 +61,7 @@ import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { isTphConcrete } from "../util/inheritance.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
+import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import { declaringContext, sharesStorage } from "./gathered-read.js";
 
 /** Where a persisted reference must resolve. */
@@ -264,7 +265,7 @@ export function foreignReferences(
       : undefined;
     const reached = shares === undefined ? "unreachable" : shares ? "checked" : "port";
     const repo = producer.repositories.find((r) => r.aggregateName === ref.target);
-    const gate = byIdRouteFind(repo)?.requires;
+    const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
     const { scope: _local, ...shape } = ref;
     out.push({
       ...shape,

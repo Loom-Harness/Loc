@@ -50,7 +50,13 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
-import { loweredAggregate, loweredProjection, loweredProjectionOn } from "../types/lowered.js";
+import {
+  loweredAggregate,
+  loweredFind,
+  loweredProjection,
+  loweredProjectionOn,
+  loweredProjectionQuery,
+} from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
 import { uiContextsByPrecedence } from "../util/ui-contexts.js";
@@ -659,7 +665,12 @@ export function verifyLoweredModel(model: LoomModel): LoweringViolation[] {
             origin: repo.origin,
           },
           [],
-          [f.filter, f.requires, ...(f.criterionRef?.args ?? []), ...paramDefaults(f.params)],
+          [
+            f.filter,
+            loweredFind(f).requires,
+            ...(f.criterionRef?.args ?? []),
+            ...paramDefaults(f.params),
+          ],
           out,
         );
       }
@@ -1311,7 +1322,7 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
     [],
     [
       q.filter,
-      q.requires,
+      loweredProjectionQuery(q).requires,
       ...(q.criterionRef?.args ?? []),
       // An aggregation select carries its column as `aggregate.arg`; its
       // `expr` is the source spelling (a bare `count` is an unbound ref).

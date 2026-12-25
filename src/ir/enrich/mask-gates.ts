@@ -40,7 +40,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { loweredAggregate } from "../types/lowered.js";
+import { type LoweredFindIR, loweredAggregate, loweredFind } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import {
@@ -315,11 +315,11 @@ function withFindGates(repos: RepositoryIR[], rows: Rows, gates: ReadGates): Rep
       const owed = [...(mask ? [mask] : []), ...asked];
       const requires = owed.reduce<ExprIR | undefined>(
         (gate, m) => (gate && conjoins(gate, m) ? gate : withMask(gate, m)),
-        f.requires,
+        loweredFind(f).requires,
       );
-      if (requires === f.requires) return f;
+      if (requires === loweredFind(f).requires) return f;
       changed = true;
-      return { ...f, requires };
+      return { ...f, requires } satisfies Partial<LoweredFindIR>;
     });
     return changed ? { ...r, finds } : r;
   });

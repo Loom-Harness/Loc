@@ -52,11 +52,15 @@ import type {
   AggregateIR,
   BoundedContextIR,
   ExprIR,
+  FindIR,
   OperationIR,
+  ProjectionIR,
   TypeIR,
+  WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { stmtUsesCurrentUser } from "../types/loom-ir.js";
+import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../types/lowered.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import {
@@ -139,7 +143,7 @@ export function addressedReadGate(
   if (!ctx?.readsBeforeWrites) return undefined;
   const find = byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === aggName));
   // A read gate of `true` refuses no caller, so the write has nothing to pass first.
-  const gate = find?.requires;
+  const gate = find && loweredFind(find).requires;
   if (!gate || (gate.kind === "literal" && gate.lit === "bool" && gate.value === "true")) {
     return undefined;
   }
@@ -384,24 +388,20 @@ function predicateLadder(pred: ExprIR | undefined): PredicateCheck[] {
 
 /** The ordered checks a derived read renders (`GET /{id}`, a list or find,
  *  `GET /{id}/history`): the find's `requires`, then the load. */
-export function findLadder(
-  find: { readonly requires?: ExprIR } | null | undefined,
-): PredicateCheck[] {
-  return predicateLadder(find?.requires);
+export function findLadder(find: FindIR | null | undefined): PredicateCheck[] {
+  return predicateLadder(find ? loweredFind(find).requires : undefined);
 }
 
 /** The ordered checks a projection read renders (a folded projection's list
  *  and get, a query-time projection): its `requires`, then the load. */
-export function projectionLadder(p: {
-  readonly query?: { readonly requires?: ExprIR } | null;
-}): PredicateCheck[] {
-  return predicateLadder(p.query?.requires ?? undefined);
+export function projectionLadder(p: ProjectionIR): PredicateCheck[] {
+  return predicateLadder(p.query && loweredProjectionQuery(p.query).requires);
 }
 
 /** The ordered checks a workflow-instance read renders: the workflow's
  *  instance read gate, then the load. */
-export function instanceLadder(wf: { readonly instanceReadGate?: ExprIR }): PredicateCheck[] {
-  return predicateLadder(wf.instanceReadGate);
+export function instanceLadder(wf: WorkflowIR): PredicateCheck[] {
+  return predicateLadder(loweredWorkflow(wf).instanceReadGate);
 }
 
 /** The read gates a predicate ladder renders before its load, in order. */
@@ -545,9 +545,10 @@ export function byIdReadGates(
 ): RequiresStmtIR[] {
   if (door !== "request" || entry !== "query" || !isByIdRead(stmt)) return [];
   const find = byIdRouteFind(ctx.repositories.find((r) => r.name === stmt.repoName));
-  if (!find?.defaultDenied || !find.requires) return [];
-  if (opensWithReadGate(body, stmt.aggName, find.requires)) return [];
-  return [{ kind: "requires", expr: find.requires, source: `find ${BY_ID_FIND_NAME}` }];
+  const requires = find?.defaultDenied ? loweredFind(find).requires : undefined;
+  if (!requires) return [];
+  if (opensWithReadGate(body, stmt.aggName, requires)) return [];
+  return [{ kind: "requires", expr: requires, source: `find ${BY_ID_FIND_NAME}` }];
 }
 
 /** The aggregate-changing call statements of a body. */

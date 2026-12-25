@@ -20,6 +20,7 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { loweredWorkflow } from "../types/lowered.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { observersOf } from "./observers.js";
@@ -96,8 +97,9 @@ export function eventReadGates(ctx: BoundedContextIR): Map<string, readonly Expr
     for (const name of raisedBy(agg)) add(name, gate);
   }
   for (const wf of ctx.workflows) {
-    if (!wf.instanceReadGate) continue;
-    for (const name of raisedByWorkflow(wf)) add(name, wf.instanceReadGate);
+    const { instanceReadGate } = loweredWorkflow(wf);
+    if (!instanceReadGate) continue;
+    for (const name of raisedByWorkflow(wf)) add(name, instanceReadGate);
   }
   return out;
 }

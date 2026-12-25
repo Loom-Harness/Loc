@@ -23,6 +23,7 @@ import type {
   ExprIR,
   ProjectionIR,
 } from "../../types/loom-ir.js";
+import { loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -43,7 +44,7 @@ export function skippedReadGate(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): SkippedReadGate | undefined {
-  if (!p.query || p.query.requires) return undefined;
+  if (!p.query || loweredProjectionQuery(p.query).requires) return undefined;
   for (const s of gatheredRead(p, ctx, { contexts })) {
     if (s.relation !== "own") continue;
     // An abstract base answers every subtype's rows.
@@ -57,10 +58,12 @@ export function skippedReadGate(
   const { source, sourceKind } = p.query;
   const home = projectionSourceContext(p, ctx, contexts);
   if (!home || !source || sourceKind === "aggregate") return undefined;
+  const query = home.projections.find((x) => x.name === source)?.query;
+  const workflow = home.workflows.find((w) => w.name === source);
   const gate =
     sourceKind === "projection"
-      ? home.projections.find((x) => x.name === source)?.query?.requires
-      : home.workflows.find((w) => w.name === source)?.instanceReadGate;
+      ? query && loweredProjectionQuery(query).requires
+      : workflow && loweredWorkflow(workflow).instanceReadGate;
   return gate && !admitsAll(gate) ? { kind: sourceKind, name: source } : undefined;
 }
 

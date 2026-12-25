@@ -32,6 +32,7 @@ import type {
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantRegistry } from "../util/tenant-stance.js";
 import { concretes, gatheredRecord, recordMembers } from "./disclosures.js";
+import { findLadder, ladderPredicates } from "./gate-ladder.js";
 import {
   type GatheredSource,
   gatheredRead,
@@ -124,7 +125,7 @@ export function readPorts<C extends BoundedContextIR>(
       .map((aggregate) => {
         if (admitsByExistence(aggregate)) return { aggregate, existsOnly: true as const };
         const repo = context.repositories.find((r) => r.aggregateName === aggregate.name);
-        const gate = byIdRouteFind(repo)?.requires;
+        const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
         return { aggregate, ...(gate ? { gate } : {}) };
       });
     const rows = context.aggregates.flatMap((aggregate) => {

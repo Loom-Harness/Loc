@@ -10,7 +10,9 @@ import {
   canOpLadder,
   createLadder,
   destroyLadder,
+  findLadder,
   ladderGates,
+  ladderPredicates,
   operationLadder,
   probeUndecided,
 } from "../../../ir/plan/gate-ladder.js";
@@ -958,7 +960,7 @@ export function renderJavaService(
     exprsCallDomainService([
       ...callerGates(agg).map((g) => g.expr),
       ...agg.operations.map((o) => o.when),
-      ...declaredFinds(repo).map((f) => f.requires),
+      ...declaredFinds(repo).flatMap((f) => ladderPredicates(findLadder(f))),
     ])
       ? projectTypesImport(ctx.basePkg)
       : null,

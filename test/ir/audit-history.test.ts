@@ -17,6 +17,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { withChangeAuditAsAudited } from "../../src/ir/plan/frozen-change-audit.js";
 import { snapshotMembers } from "../../src/ir/plan/snapshot.js";
 import type { EnrichedBoundedContextIR, RepositoryIR } from "../../src/ir/types/loom-ir.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import {
   aggServesHistory,
   historyDiffFields,
@@ -162,8 +163,8 @@ describe("entity history — the diff boundary (security)", () => {
 describe("entity history — read gate", () => {
   const text = (gate: unknown) => JSON.stringify(gate, (k, v) => (k === "origin" ? undefined : v));
   const gates = (ctx: EnrichedBoundedContextIR) => ({
-    history: text(repoFor(ctx, "Employee").historyFind?.requires),
-    list: text(repoFor(ctx, "Employee").finds.find((f) => f.name === "all")?.requires),
+    history: text(loweredFind(repoFor(ctx, "Employee").historyFind)?.requires),
+    list: text(loweredFind(repoFor(ctx, "Employee").finds.find((f) => f.name === "all"))?.requires),
   });
   const READ_ROW = "read Employee requires currentUser.role == hr";
   const READ_TRAIL =

@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { loweredFind } from "../../src/ir/types/lowered.js";
 import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { byIdRouteFind, listReadGate } from "../../src/ir/util/read-gates.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -60,25 +61,27 @@ describe("policy read gate — lowering and enrichment", () => {
     const gate = JSON.stringify(ctx.policyReadGates![0]!.gate);
     expect(JSON.stringify(listReadGate(repo))).toBe(gate);
     // History also takes the trail's own gate, so it holds this one as a part.
-    expect(text(repo.historyFind?.requires)).toContain(text(ctx.policyReadGates![0]!.gate));
+    expect(text(loweredFind(repo.historyFind)?.requires)).toContain(
+      text(ctx.policyReadGates![0]!.gate),
+    );
     const byId = byIdRouteFind(repo);
-    expect(JSON.stringify(byId?.requires)).toBe(gate);
+    expect(JSON.stringify(loweredFind(byId)?.requires)).toBe(gate);
     expect(byId?.defaultDenied).toBe(false);
     // …and the derived route list hands that find to every backend.
     const op = deriveContextOperations(ctx).find((o) => o.kind === "getById");
-    expect(JSON.stringify(op?.find?.requires)).toBe(gate);
+    expect(JSON.stringify(loweredFind(op?.find)?.requires)).toBe(gate);
   });
 
   it("each carrier is its own node (IR nodes are not shared)", async () => {
     const ctx = (await enriched(src(GATE))).systems[0]!.subdomains[0]!.contexts[0]!;
     const repo = ctx.repositories.find((r) => r.aggregateName === "Ticket")!;
-    expect(listReadGate(repo)).not.toBe(repo.historyFind?.requires);
+    expect(listReadGate(repo)).not.toBe(loweredFind(repo.historyFind)?.requires);
   });
 
   it("leaves another aggregate's reads alone, and an ungated model ungated", async () => {
     const ctx = (await enriched(src(""))).systems[0]!.subdomains[0]!.contexts[0]!;
     const repo = ctx.repositories.find((r) => r.aggregateName === "Ticket")!;
-    expect(repo.finds.every((f) => f.requires === undefined)).toBe(true);
+    expect(repo.finds.every((f) => loweredFind(f).requires === undefined)).toBe(true);
     expect(byIdRouteFind(repo)).toBeUndefined();
   });
 });

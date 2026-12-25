@@ -1,4 +1,4 @@
-import type { Bypassing, CriterionReified, Filtered, ReadGated } from "./context.js";
+import type { Bypassing, CriterionReified, Filtered } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, WireField } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
@@ -46,7 +46,7 @@ export interface ProjectionIR extends Sourced, Correlating {
  *  (read-path-architecture.md rev.13).  Every expression inside is Loom's one
  *  candidate-rooted language (the same `criterion` / `find … where` dialect);
  *  the LINQ shape is purely structural. */
-export interface ProjectionQueryIR extends Bypassing, ReadGated, Filtered, CriterionReified {
+export interface ProjectionQueryIR extends Bypassing, Filtered, CriterionReified {
   /** `from <Source> [as <alias>]` — the query source aggregate / workflow, by
    *  name.  Undefined for the folded+`join` hybrid (no `from`; `join`s resolve
    *  stored id columns instead). */
