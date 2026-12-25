@@ -457,7 +457,12 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
-      ? [`      if (isNew) ${create}`, `      else if (persisted !== null) ${update}`]
+      ? [
+          // A stored row its writer cannot read (one of the tenant a block left) has no
+          // row before it to show: the change is recorded as the row it leaves.
+          `      if (persisted === null) ${create}`,
+          `      else ${update}`,
+        ]
       : onCreate
         ? [`      if (isNew) ${create}`]
         : [`      if (persisted !== null) ${update}`];

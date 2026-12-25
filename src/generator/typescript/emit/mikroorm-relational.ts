@@ -77,11 +77,9 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
-  insertStampEntries,
   stampImportLine,
   stampInsertCall,
   stampUpdateCall,
-  updateStampEntries,
 } from "./audit-stamp.js";
 import {
   joinRowClassOf,

@@ -18,6 +18,12 @@ change a row:
 - Every operation gets a function, gated or not.
 - Every act is awaited, because a gate may ask the database. `save` refuses a
   row an act is still running on.
+- `insert` only inserts and `save` only updates. A `save` that finds its row gone, because
+  another request removed it, answers 404 (409 for a row with a version) and brings
+  nothing back.
+- The repository class itself takes and answers these types, so nothing gets a row
+  another way by naming the class. The class instance stays inside the store and the gates
+  module.
 - The generic update is gated by its own `requires`, judged on the merged
   values. A caller who sends a field they cannot read is refused
   ([masked fields](../auth.md#masked-fields-and-the-generated-update)).

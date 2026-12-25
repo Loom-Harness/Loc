@@ -62,13 +62,14 @@ describe("node hand-written handler wrapper", () => {
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
     expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
-    const work = (over: string): RegExp =>
+    const work = (over: string, member: string): RegExp =>
       new RegExp(
-        `const (\\w+) = ambientWork\\(${over}\\);\\n[^\\n]*\\n *work(?:: \\1)?,\\n *repositories: \\{ orders: new OrderRepository\\(\\1\\)`,
+        `const (\\w+) = ambientWork\\(${over}\\);\\n[^\\n]*\\n${member} *repositories: \\{ orders: new OrderRepository\\(\\1\\)`,
       );
-    expect(dispatch).toMatch(work("tx, deferredEvents"));
-    // The query holds no transaction: its repositories sit on the request handle.
-    expect(dispatch).toMatch(work("db, events"));
+    expect(dispatch).toMatch(work("tx, deferredEvents", " *work(?:: \\1)?,\\n"));
+    // The query holds no transaction: its repositories sit on the request handle, and it
+    // is handed no `work`.
+    expect(dispatch).toMatch(work("db, events", ""));
     const routes = file(files, /\/api\/routes\.ts$/);
     expect(routes).toContain("await dispatchPlace(db, events, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
@@ -376,10 +377,14 @@ export async function ${fn}Impl(request: ${handler}Request, ctx: ${handler}Ctx):
     expect(errorsOf("ByHand", lines)).toContain(code);
   });
 
-  it("lets a query read and store nothing", () => {
+  it("lets a query read", () => {
     expect(errorsOf("Look", "")).toBe("");
-    expect(
-      errorsOf("Look", `await orders.save(await shipOrder(ctx.work, order, "DHL"));`),
-    ).toContain("TS2339");
+  });
+
+  it.each([
+    ["act", `await newOrder(ctx.work, { code: "a", tags: [] });`, "'work' does not exist"],
+    ["store", `await orders.save(order);`, "'save' does not exist"],
+  ])("does not let a query %s", (_what, lines, error) => {
+    expect(errorsOf("Look", lines)).toContain(error);
   });
 });

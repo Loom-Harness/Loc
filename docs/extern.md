@@ -520,9 +520,16 @@ export async function shipByHandImpl(request: ShipByHandRequest, ctx: ShipByHand
 
 A caller the gate refuses gets 403, and the transaction rolls back. A loaded row has no
 operations and no field you can assign (`order.ship("DHL")` and `order.code = "x"` do
-not compile), and a repository takes back only what a gated function returned. The
-repositories of a `queryHandler` have their reads alone; a body that writes belongs in a
-`commandHandler`.
+not compile), and a repository takes back only what a gated function returned.
+
+A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
+`work`, so it can neither act on a row nor store one. A body that writes does not compile
+there, and belongs in a `commandHandler`:
+
+```
+get-quote-handler-impl.ts: error TS2339: Property 'work' does not exist on type 'GetQuoteCtx'.
+get-quote-handler-impl.ts: error TS2339: Property 'save' does not exist on type 'OrderRepositoryPort'.
+```
 
 To adapt a body written before this:
 

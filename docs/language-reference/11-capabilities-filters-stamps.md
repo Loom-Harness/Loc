@@ -116,7 +116,7 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ::: tabs backend
 == node
-Persist-time, in the Drizzle upsert: `db/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient `ctx.actorId`; a save outside a request scope (seed / system) is left unstamped:
+Persist-time, in the Drizzle write: `db/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. An insert stamps the create fields; an update overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient `ctx.actorId`; a save outside a request scope (seed / system) is left unstamped:
 ```ts
 // db/audit-stamp.ts
 export function stampInsertOrder<T extends Record<string, unknown>>(row: T): T {

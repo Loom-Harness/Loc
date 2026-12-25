@@ -28,13 +28,14 @@ parameters receives them as one object keyed by name.
   resolved, so there is none to copy and the member is absent from the type,
   not null. The plan decides this (`ctx.principal`); no backend does.
 
-**On node** `ctx` carries `work` as well: the value a gated function takes
+**On node** a command's `ctx` carries `work` as well: the value a gated function takes
 ([D-GATED-WRITES](D-GATED-WRITES.md)). It has no `transaction`, `as`, `apart` or
 `run`, so a hand-written body cannot open a transaction, name another caller or
 reach the database. Its repositories are the ones a generated body holds: a row
 they answer is read-only, and a command's `save`, `insert` and `remove` take only
-what a gated function returned. A query's repositories have the reads alone. A
-hand-written change is therefore gated like a generated one:
+what a gated function returned. A query opens no transaction and raises no events, so
+its `ctx` has no `work`, and its repositories have the reads alone. A hand-written
+change is therefore gated like a generated one:
 
 ```ts
 const order = await ctx.repositories.orders.getById(request.id);

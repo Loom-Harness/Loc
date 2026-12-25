@@ -249,7 +249,7 @@ function callLines(
       : []),
     `${pad}  const __work = ${T.ambientWork}(${handle}, ${dispatcher});`,
     `${pad}  const __ctx: ${env.ctxType} = {`,
-    `${pad}    work: __work,`,
+    ...(hatch.role === "command" ? [`${pad}    work: __work,`] : []),
     `${pad}    repositories: { ${repos.join(", ")} },`,
     ...(hatch.ctx.emit
       ? [`${pad}    emit: (event) => {`, `${pad}      workflowEvents.push(event);`, `${pad}    },`]
@@ -289,18 +289,25 @@ export function renderHatchContract(
   ctx: BoundedContextIR,
 ): { decl: string; requestType: string } {
   const hasUser = hatch.ctx.principal;
-  // As a generated body holds them: a command stores what a gated function returned, a
-  // query reads.
-  const repository = hatch.role === "command" ? handedRepoRef : repoPortRef;
+  // As a generated body holds them: a command stores what a gated function returned.  A
+  // query reads, opens no transaction and raises no events, so it has no `work` to act with.
+  const acts = hatch.role === "command";
+  const repository = acts ? handedRepoRef : repoPortRef;
   const repos = hatch.ctx.repositories.map(
     (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${repository(r.aggName)}`,
   );
   const decl = [
-    `/** What the hand-written body reaches: \`work\`, to pass to the functions of the`,
-    ` *  \`<aggregate>.gates.ts\` modules (\`newOrder(ctx.work, …)\`), this context's`,
-    ` *  repositories (inside the handler's unit of work)${hatch.ctx.emit ? ", `emit` for its events" : ""}${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
+    ...(acts
+      ? [
+          "/** What the hand-written body reaches: `work`, to pass to the functions of the",
+          " *  `<aggregate>.gates.ts` modules (`newOrder(ctx.work, …)`), this context's",
+        ]
+      : ["/** What the hand-written body reaches: this context's"]),
+    ` *  repositories (${acts ? "inside the handler's unit of work" : "their reads"})${hatch.ctx.emit ? ", `emit` for its events" : ""}${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
     `export interface ${hatchCtxName(h)} {`,
-    `  work: ${TT.HandedWork}<${refType(tsNamed(authModule("callers"), "StoreCaller"))}>;`,
+    ...(acts
+      ? [`  work: ${TT.HandedWork}<${refType(tsNamed(authModule("callers"), "StoreCaller"))}>;`]
+      : []),
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
