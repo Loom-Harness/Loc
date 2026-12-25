@@ -834,9 +834,9 @@ export function generateReactFromContract(
   emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
   emitShellGlobs(pack, out);
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
-  emitJsValueEqualsHelpers(out);
+  emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
   // Path-prefix transform — applied once at the end so the per-page
   // emitters, pack shellFiles, shellGlobs, e2e harness, and every

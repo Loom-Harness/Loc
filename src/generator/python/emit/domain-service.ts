@@ -27,6 +27,7 @@
 // datetime / DomainError / ForbiddenError) the body reaches, so the file
 // passes `mypy --strict` with no unused imports.
 
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   BoundedContextIR,
   DomainServiceIR,
@@ -61,7 +62,7 @@ export function renderPyDomainServices(ctx: BoundedContextIR): PyDomainServicePa
 }
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const fns = svc.operations.map(renderOperation);
+  const fns = svc.operations.map((op) => renderOperation(op, ctx));
   const body = fns.join("\n\n\n");
 
   // --- import resolution -------------------------------------------------
@@ -98,7 +99,7 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
   return `${header}\n\n\n${body}\n`;
 }
 
-function renderOperation(op: DomainServiceOperationIR): string {
+function renderOperation(op: DomainServiceOperationIR, ctx: BoundedContextIR): string {
   // Read-repo parameters (domain-services.md rev. 4): a `reading`-tier
   // op takes one repository handle per repo it reads, AHEAD of the user params —
   // `accounts: AccountRepository` — exactly the handle the body's `repo-read`
@@ -121,7 +122,9 @@ function renderOperation(op: DomainServiceOperationIR): string {
   const isReading = ports.length > 0;
   const kw = isReading ? "async def" : "def";
   const ret = op.returnType ? renderPyOperationReturnType(op.returnType) : "None";
-  const body = renderPyStatements(op.body, "    ");
+  const body = renderPyStatements(op.body, "    ", {
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+  });
   return lines(
     `${kw} ${snake(op.name)}(${params}) -> ${ret}:`,
     ...(body.length > 0 ? [body] : ["    pass"]),

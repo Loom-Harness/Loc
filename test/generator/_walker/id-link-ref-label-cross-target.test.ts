@@ -120,7 +120,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/components/RefLabel.vue",
     listWrap:
       /<RefLabel path="\/projects\/" :id="row\.project">\{\{ shortId\(row\.project\) \}\}<\/RefLabel>/,
-    detailWrap: /<RefLabel path="\/projects\/" :id="taskById\.data\.project">/,
+    detailWrap: /<RefLabel path="\/projects\/" :id="task\.data\.project">/,
     importLine: /import RefLabel from "\.\.\/\.\.\/components\/RefLabel\.vue";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
     token: "RefLabel",
@@ -130,7 +130,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/components/RefLabel.svelte",
     listWrap:
       /<RefLabel path="\/projects\/" id=\{ row\.project \}><code[^>]*>\{formatId\(row\.project\)\}<\/code><\/RefLabel>/,
-    detailWrap: /<RefLabel path="\/projects\/" id=\{ taskById\.data\.project \}>/,
+    detailWrap: /<RefLabel path="\/projects\/" id=\{ task\.data\.project \}>/,
     importLine: /import RefLabel from "\$lib\/components\/RefLabel\.svelte";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
     token: "RefLabel",
@@ -140,7 +140,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/ref-label.ts",
     listWrap:
       /<app-ref-label path="\/projects\/" \[refId\]='row\.project'>\{\{ shortId\(row\.project\) \}\}<\/app-ref-label>/,
-    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='taskById\.data\(\)!\.project'>/,
+    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='task\.data\(\)!\.project'>/,
     importLine:
       /import \{ RefLabel \} from "\.\.\/\.\.\/lib\/ref-label";[\s\S]*imports: \[[^\]]*\bRefLabel\b/,
     selfWrap: /<app-ref-label path="\/tasks\/"/,
@@ -151,7 +151,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/App.fs",
     listWrap:
       /prop\.children \[ RefLabel\.view "\/projects\/" \(row\.project\) \(Html\.text \(string \(row\.project\)\)\) \]/,
-    detailWrap: /RefLabel\.view "\/projects\/" \(taskById\.project\)/,
+    detailWrap: /RefLabel\.view "\/projects\/" \(task\.project\)/,
     importLine: /module RefLabel =/,
     selfWrap: /RefLabel\.view "\/tasks\/"/,
     token: "RefLabel",
@@ -161,7 +161,7 @@ const CASES: readonly Case[] = [
     runtime: "web/lib/ref_label.dart",
     listWrap:
       /child: RefLabel\(path: '\/projects\/\$\{row\.project\}', fallback: Text\(row\.project\.toString\(\)\)\)/,
-    detailWrap: /RefLabel\(path: '\/projects\/\$\{taskById\.project\}'/,
+    detailWrap: /RefLabel\(path: '\/projects\/\$\{task\.project\}'/,
     importLine: /import '\.\.\/ref_label\.dart';/,
     selfWrap: /RefLabel\(path: '\/tasks\//,
     token: "RefLabel",

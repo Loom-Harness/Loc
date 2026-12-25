@@ -8,7 +8,7 @@ import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
 import { classifyPage, type PageNameCtx, pageConstructId } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, plural, snake } from "../../util/naming.js";
+import { humanize, kebabFile, plural, snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import {
   e2ePackageName,
@@ -102,6 +102,7 @@ import { loadPack, resolvePackDir } from "../_packs/loader-fs.js";
 import { packChromeCatalog } from "../_packs/pack-chrome.js";
 import { requireDesign } from "../_packs/require-design.js";
 import { emitShellFiles, emitShellGlobs } from "../_packs/shell-emits.js";
+import { spellFileLocals } from "../_symbols/component-locals.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import {
@@ -524,7 +525,7 @@ export function generateVueFromContract(
   // shells import these (`../stores/cart`) and bind one local per used member.
   for (const store of ui.stores) {
     out.set(
-      `src/stores/${snake(store.name)}.ts`,
+      `src/stores/${kebabFile(snake(store.name))}.ts`,
       renderVueStoreModule(store, systemNamespace(host.system)),
     );
   }
@@ -548,7 +549,7 @@ export function generateVueFromContract(
       walkerModel,
       frontendAggregate: frontendAggregatesOfContract(contract),
     },
-    { walkerTarget: vueTarget },
+    { walkerTarget: vueTarget, spellPath: kebabFile },
   );
   for (const [path, content] of pageObjects) out.set(path, content);
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {
@@ -658,7 +659,7 @@ export function generateVueFromContract(
   // use-driven rule the react leg applies to its chart DEPENDENCY and the
   // Flutter leg to `lib/chart.dart`.
   if (uiUsesChart(ui)) {
-    out.set("src/components/LoomChart.vue", renderVueChartRuntime());
+    out.set("src/components/AppChart.vue", renderVueChartRuntime());
   }
   // The toast queue + app-shell host serve realtime `on` handlers AND
   // form-submit success toasts; emit `lib/toast.ts` when either needs it.
@@ -855,13 +856,15 @@ export function generateVueFromContract(
   // registers the whole library in the entry chunk.
   if (pack.manifest.componentImports) addComponentImports(out, pack.manifest.componentImports);
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
-  emitJsValueEqualsHelpers(out);
+  emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
   // Path-prefix transform — applied once at the end (mirrors the
   // React generator) so every emitter above stays path-agnostic.
   const pathPrefix = options.pathPrefix ?? "";
+  // The locals the emitters reserve are spelled as words.
+  for (const [path, content] of [...out]) out.replace(path, spellFileLocals(path, content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/vue/index");
   for (const [path, content] of out) {

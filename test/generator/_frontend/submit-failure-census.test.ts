@@ -59,7 +59,7 @@ const FRAMEWORKS: Record<string, Framework> = {
   vue: {
     runtime: "src/lib/form.ts",
     sources: /^web_app\/src\/(pages|components)\/.*\.vue$/,
-    element: /errors\["__global"\]/,
+    element: /\.failure\b/,
     call: /\.handleSubmit\(/,
   },
   svelte: {
@@ -112,7 +112,7 @@ function catchBlocks(src: string): string[] {
 
 /** Anything a failed submit must not reach. */
 const FORBIDDEN =
-  /\b(toast|toaster|notifications|enqueueSnackbar|pushToast|snackBar|console|LoomErrorHandler|handleError)\b|\bthrow\b/;
+  /\b(toast|toaster|notifications|enqueueSnackbar|pushToast|snackBar|console|AppErrorHandler|handleError)\b|\bthrow\b/;
 
 describe("submit failure census", () => {
   const all = cases();

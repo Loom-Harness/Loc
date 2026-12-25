@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Java backend — exception-less operation returns (exception-less.md).
 // An `operation foo(): X or NotFound` emits a sealed domain union
-// (entity package, domain-typed) the aggregate method returns, a
+// (entity package, domain-typed) the order method returns, a
 // Jackson-polymorphic wire DTO (`type` discriminator, the pinned
 // cross-backend tag), a service that threads the union through
 // (capture → save → return), and a controller switch translating
@@ -71,9 +71,11 @@ describe("java generator — exception-less operation returns", () => {
 
   it("service threads the union through: capture, save, publish, return", async () => {
     const svc = javaFile(await files(), `${ROOT}/features/orders/OrderService.java`)!;
-    expect(svc).toContain("    public stringOrNotFound accept(OrderId id, Integer ifMatch) {");
-    expect(svc).toContain("        var result = aggregate.accept();");
-    expect(svc).toContain("        repository.save(aggregate);");
+    expect(svc).toContain(
+      "    public stringOrNotFound accept(OrderId id, Integer expectedVersion) {",
+    );
+    expect(svc).toContain("        var result = order.accept();");
+    expect(svc).toContain("        repository.save(order);");
     expect(svc).toContain("        return result;");
   });
 

@@ -107,7 +107,7 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
     const host = layout === "sharedTable" ? "VehicleRow" : "TruckRow";
     const scope = file(files, "app/db/read_scope.py");
     expect(scope).toContain(
-      `out.append(with_loader_criteria(${host}, lambda cls: not_(cls.is_deleted), include_aliases=True))`,
+      `criteria.append(with_loader_criteria(${host}, lambda cls: not_(cls.is_deleted), include_aliases=True))`,
     );
     expect(scope).toContain('if not _bypassed("softDeletable", ignoring):');
     const repo = file(files, "db/repositories/truck_repository.py");
@@ -119,12 +119,12 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
     const repo = file(files, "fleet/truck_repository.ex");
     // Both reads start from Truck's schema scope, where `Repo.prepare_query/3`
     // applies the inherited filter unless the read's `skip_filters:` lifts it.
-    const byId = lineWith(repo, "RepoRecords.one(", "record.id == ^id");
+    const byId = lineWith(repo, "RepoRecords.one(", "truck.id == ^id");
     expect(byId).toContain("Api.Fleet.Truck.base_query()");
     expect(byId).not.toContain("skip_filters");
     expect(ectoScope(files, "Api.Fleet.Truck")).toContain("not record.is_deleted");
     // The bypassing find lifts exactly that filter.
-    expect(lineWith(repo, "record.plate == ^plate")).toContain("Api.Fleet.Truck.base_query()");
+    expect(lineWith(repo, "truck.plate == ^plate")).toContain("Api.Fleet.Truck.base_query()");
     expect(repo).toContain("RepoRecords.one(query, skip_filters: [:soft_deletable])");
     expect(ectoScope(files, "Api.Fleet.Truck", ["soft_deletable"])).not.toContain("is_deleted");
   });
@@ -140,7 +140,7 @@ describe.each<Layout>(["sharedTable", "ownTable"])("inherited softDeletable — 
     expect(host).toContain('@Filter(name = "softDeletable", condition = "not (is_deleted)")');
     if (tph) expect(file(files, "/Truck.java")).not.toContain("@Filter");
     const impl = file(files, "/TruckRepositoryImpl.java");
-    expect(impl).toContain('__session.disableFilter("softDeletable");');
+    expect(impl).toContain('session.disableFilter("softDeletable");');
     // Car never bypasses it: under TPC an unconditional restriction on its own
     // table; under TPH the root's one filter already covers Car's rows.
     if (!tph) expect(file(files, "/Car.java")).toContain(`@SQLRestriction("not (is_deleted)")`);
