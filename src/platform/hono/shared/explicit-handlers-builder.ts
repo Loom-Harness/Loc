@@ -371,6 +371,18 @@ function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   return "z.string()";
 }
 
+/** The query-string parse of a paged route's parameter.  A list arrives as one
+ *  repeated key, so a lone value is a list of one.  An enum, alone or in a
+ *  list, is validated inline: this router declares no `<E>Schema` for it. */
+function pagedQueryParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
+  if (t.kind === "optional") return `${pagedQueryParse(t.inner, ctx)}.optional()`;
+  if (t.kind === "array") {
+    const list = `z.array(${pagedQueryParse(t.element, ctx)})`;
+    return `z.preprocess((v) => (typeof v === "string" ? [v] : v), ${list})`;
+  }
+  return t.kind === "enum" ? paramParse(t, ctx) : zodFor(t, "query");
+}
+
 /** A plain identifier: a wire name spelled bare as an object key or member. */
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
@@ -663,7 +675,7 @@ function emitPagedRunHandler(
   }
   const queryFields = [
     ...queryParams.map((p) => {
-      const parse = zodFor(p.type, "query");
+      const parse = pagedQueryParse(p.type, ctx);
       return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
     }),
     // Declared upper bounds — see the sibling paged-find schema in

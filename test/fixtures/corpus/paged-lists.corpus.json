@@ -133,6 +133,16 @@
         "path": "/api/projections/order_board?page=2&pageSize=2"
       },
       {
+        "label": "a projection with a list parameter",
+        "method": "GET",
+        "path": "/api/projections/picked?codes=a&codes=b&page=1&pageSize=2"
+      },
+      {
+        "label": "a projection with a list parameter of one element",
+        "method": "GET",
+        "path": "/api/projections/picked?codes=a&page=1&pageSize=2"
+      },
+      {
         "label": "the orders the scaffold lists",
         "method": "GET",
         "path": "/api/orders"

@@ -143,9 +143,9 @@ export function servesDerivedRoute(
   return !(ctx.explicitRouteSlots ?? []).includes(slot);
 }
 
-/** A query-time projection with a parameter the query string does not carry as
- *  one scalar: a body cannot pass it on, so no handler and no route can be
- *  written for it. */
+/** A query-time projection with a parameter a query string does not carry
+ *  (`isQueryStringType`): a body cannot pass it on, so no handler and no route
+ *  can be written for it. */
 export function isUnwritableProjectionRead(p: {
   readonly query?: unknown;
   readonly params?: readonly { readonly type: TypeIR }[];

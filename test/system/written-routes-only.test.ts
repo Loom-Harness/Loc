@@ -37,15 +37,16 @@ describe("an abstract base's read", () => {
   });
 });
 
-// No body can pass an array or value-object parameter on, so nothing can be
-// written for such a projection: a live target keeps serving it rather than
-// dropping it.
-describe("a projection read with no written form", () => {
-  it.each(["string[]", "int[]"])("is still served with a `%s` parameter", async (type) => {
-    const files = await generateSystemFiles(`
+// The route's presence in the contract is the same either way, so each case also
+// reads the handler name it is served under: `listPicked` is the written route,
+// `projectionPicked` the derived one.
+const picked = async (type: string): Promise<string | undefined> => {
+  const files = await generateSystemFiles(`
 system S {
   subdomain Sales {
     context Ordering has handlers {
+      valueObject Lim { n: int }
+      enum Color { red, blue }
       aggregate Order has crud { code: string }
       projection Picked(codes: ${type}) { code: string  from Order as o  select code = o.code }
     }
@@ -55,8 +56,29 @@ system S {
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
 }`);
-    const contract = [...files].find(([path]) => path.endsWith("d.openapi.json"))![1];
-    expect(Object.keys(JSON.parse(contract).paths)).toContain("/api/projections/picked");
+  const contract = [...files].find(([path]) => path.endsWith("d.openapi.json"))![1];
+  // No router of the written route declares an `<Enum>Schema`, so naming one
+  // there is a project that does not compile.
+  const routes = [...files].find(([path]) => path.endsWith("/a/routes.ts"))![1];
+  expect(routes).not.toContain("ColorSchema");
+  return JSON.parse(contract).paths["/api/projections/picked"]?.get.operationId;
+};
+
+describe("a parameterised projection read", () => {
+  it.each([
+    "string[]",
+    "int[]",
+    "string[]?",
+    "Color",
+    "Color[]",
+  ])("is written for a `%s` parameter", async (type) => {
+    expect(await picked(type)).toBe("listPicked");
+  });
+
+  // No body can pass a value object on, so nothing can be written for such a
+  // projection: a live target keeps serving it rather than dropping it.
+  it("is still served with a value-object parameter", async () => {
+    expect(await picked("Lim")).toBe("projectionPicked");
   });
 });
 
