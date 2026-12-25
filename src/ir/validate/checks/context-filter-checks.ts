@@ -84,7 +84,7 @@ export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomD
       const ctx = ctxByName.get(ctxName);
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
-        const filters = loweredAggregate(agg).contextFilters ?? [];
+        const filters = loweredAggregate(agg).contextFilters;
         if (!filters.some((p) => exprUsesCurrentUser(p))) continue;
         diags.push({
           severity: "error",
@@ -247,9 +247,7 @@ export function validateFilterBypassSupport(
     const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
     const caps = new Set(agg?.capabilities ?? []);
     const filterOrigins = new Set(
-      ((agg && loweredAggregate(agg).contextFilterOrigins) ?? []).filter(
-        (o): o is string => o != null,
-      ),
+      (agg ? loweredAggregate(agg).contextFilterOrigins : []).filter((o): o is string => o != null),
     );
     // Per named capability: must be implemented AND contribute a filter.
     //    `ignoring *` skips both checks (it's keyed on nothing specific).
@@ -322,9 +320,7 @@ export function validateFilterBypassSupport(
  *  on an untenanted aggregate). */
 function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): string[] {
   const origins = new Set(
-    ((agg && loweredAggregate(agg).contextFilterOrigins) ?? []).filter(
-      (o): o is string => o != null,
-    ),
+    (agg ? loweredAggregate(agg).contextFilterOrigins : []).filter((o): o is string => o != null),
   );
   const dropped: string[] = [];
   const named = (read.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);

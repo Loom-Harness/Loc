@@ -42,11 +42,11 @@ system FastRun {
   }
 
   test e2e "an order reads back" against d {
-    let order = api.orders.create({ total: 5 })
-    expect(api.orders.getById(order).total).toBe(5)
+    let order = OrderingApi.createOrder(total: 5)
+    expect(OrderingApi.getOrderById(id: order.id).total).toBe(5)
   }
   test e2e "an order reads back wrong" against d verifies TC-2 {
-    let order = api.orders.create({ total: 5 })
-    expect(api.orders.getById(order).total).toBe(6)
+    let order = OrderingApi.createOrder(total: 5)
+    expect(OrderingApi.getOrderById(id: order.id).total).toBe(6)
   }
 }

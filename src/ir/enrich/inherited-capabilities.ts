@@ -38,10 +38,10 @@ type FilterEntry = {
 };
 
 function filterEntries(a: AggregateIR): FilterEntry[] {
-  return (loweredAggregate(a).contextFilters ?? []).map((predicate, i) => ({
+  return loweredAggregate(a).contextFilters.map((predicate, i) => ({
     predicate,
-    ref: loweredAggregate(a).contextFilterRefs?.[i],
-    origin: loweredAggregate(a).contextFilterOrigins?.[i],
+    ref: loweredAggregate(a).contextFilterRefs[i],
+    origin: loweredAggregate(a).contextFilterOrigins[i],
   }));
 }
 

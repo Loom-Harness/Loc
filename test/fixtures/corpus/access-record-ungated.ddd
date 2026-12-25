@@ -64,20 +64,20 @@ system UngatedAccessRecords {
 
   test e2e "no one reads the access records before a gate names who may" against d {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
-    expect(api.orgs.all().total).toBe(2)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    expect(BooksApi.listOrgs().total).toBe(2)
+    expect(BooksApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
     in { tenant: globex, reason: "ticket 4711" }
-    let n = api.notes.create({ text: "checked" })
-    api.notes.update(n, { text: "checked twice" })
-    expect(api.notes.getById(n).text).toBe("checked twice")
-    expect(api.notes.all().total).toBe(1)
-    api.notes.destroy(n)
-    expect(api.directory.accesses()).toThrow(403)
-    expect(api.directory.accessedViaService("ticket 4711")).toThrow(403)
+    let n = BooksApi.createNote(text: "checked")
+    BooksApi.updateNote(id: n.id, text: "checked twice")
+    expect(BooksApi.getNoteById(id: n.id).text).toBe("checked twice")
+    expect(BooksApi.listNotes().total).toBe(1)
+    BooksApi.destroyNote(id: n.id)
+    expect(BooksApi.accesses()).toThrow(403)
+    expect(BooksApi.accessedViaService(id: "ticket 4711")).toThrow(403)
 
     as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
     in { tenant: globex }
-    expect(api.directory.accesses()).toThrow(403)
+    expect(BooksApi.accesses()).toThrow(403)
   }
 }
 

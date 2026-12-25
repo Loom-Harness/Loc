@@ -36,30 +36,30 @@ system ReferencedDeleteScaffolded {
   }
 
   test e2e "a rack a book still names refuses its delete, an unnamed rack deletes" against d {
-    let held = api.racks.create({ label: "held" })
-    let empty = api.racks.create({ label: "empty" })
-    let book = api.books.create({ title: "Dune", rack: held.id })
+    let held = LibraryApi.createRack(label: "held")
+    let empty = LibraryApi.createRack(label: "empty")
+    let book = LibraryApi.createBook(title: "Dune", rack: held.id)
 
-    expect(api.books.getById(book).rack).toBe(held.id)
-    expect(api.racks.all().total).toBe(2)
-    expect(api.books.all().total).toBe(1)
+    expect(LibraryApi.getBookById(id: book.id).rack).toBe(held.id)
+    expect(LibraryApi.listRacks().total).toBe(2)
+    expect(LibraryApi.listBooks().total).toBe(1)
 
     // Still referenced → 409, and the rack stays.
-    expect(api.racks.destroy(held)).toThrow(409)
-    expect(api.racks.getById(held).label).toBe("held")
+    expect(LibraryApi.destroyRack(id: held.id)).toThrow(409)
+    expect(LibraryApi.getRackById(id: held.id).label).toBe("held")
 
     // The same refusal through a workflow's send to the destroy handler.
-    expect(api.clearing.run({ rack: held.id })).toThrow(409)
-    expect(api.racks.getById(held).label).toBe("held")
+    expect(LibraryApi.startClearing(rack: held.id)).toThrow(409)
+    expect(LibraryApi.getRackById(id: held.id).label).toBe("held")
 
     // Nothing names it → 204.
-    api.racks.destroy(empty)
-    expect(api.racks.getById(empty)).toThrow(404)
+    LibraryApi.destroyRack(id: empty.id)
+    expect(LibraryApi.getRackById(id: empty.id)).toThrow(404)
 
     // Once the book goes, the rack deletes.
-    api.books.destroy(book)
-    api.racks.destroy(held)
-    expect(api.racks.getById(held)).toThrow(404)
+    LibraryApi.destroyBook(id: book.id)
+    LibraryApi.destroyRack(id: held.id)
+    expect(LibraryApi.getRackById(id: held.id)).toThrow(404)
   }
 
   api LibraryApi has routes(of: Library)

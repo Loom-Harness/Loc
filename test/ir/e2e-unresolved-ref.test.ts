@@ -1,19 +1,13 @@
 // A bare name in a `test e2e` body that binds to nothing.
 //
-// `lower-expr.ts` deliberately does not resolve context-scoped names inside an
-// e2e body — one body may drive several contexts, so there is no single `ctx`
-// to resolve against — and the e2e renderer emits bare names VERBATIM.  That is
-// right for a `let` local and silently wrong for anything else: an enum value
-// in an api-call payload lowered to `refKind: "unknown"` and emitted
-// `{ status: Placed }`, an undefined identifier.  Valid `.ddd` in, uncompilable
-// TypeScript out, with no diagnostic in between.
-//
-// An e2e test speaks WIRE — it POSTs JSON and reads JSON back — so the fix is
-// the serialized string, and the message says so.
+// A test speaks JSON, so no domain name resolves in its body, and the renderer
+// emits an unresolved name VERBATIM: right for a `let` local, an undefined
+// identifier for anything else.  The one domain name with a JSON form is an
+// enum's value: its name, as a string.
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { buildLoomModel } from "../_helpers/index.js";
+import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 
 const SOURCE = (body: string): string => `
 system Shop {
@@ -26,9 +20,10 @@ system Shop {
       }
     }
   }
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: OrdersApi
 }
 
   test e2e "t" against d {
@@ -43,36 +38,40 @@ async function codesFor(body: string): Promise<string[]> {
 }
 
 describe("validator — e2e unresolved ref", () => {
-  it("rejects an enum value spelled as a bare domain name", async () => {
+  it("rejects a name that is no `let`, api or enum value", async () => {
     const codes = await codesFor(`
-    let o = api.orders.create({ code: "C1", status: "Draft" })
-    api.orders.update(o, { code: "C2", status: Placed })
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    OrdersApi.updateOrder(id: o.id, code: "C2", status: Plcaed)
   `);
-    expect(codes).toContain("loom.e2e-unresolved-ref");
+    expect(codes).toEqual(["loom.e2e-unresolved-ref"]);
   });
 
-  it("names the offending identifier and the wire form to use instead", async () => {
+  it("names the offending identifier", async () => {
     const diags = validateLoomModel(
-      await buildLoomModel(
-        SOURCE(`
-    let o = api.orders.create({ code: "C1", status: "Draft" })
-    api.orders.update(o, { code: "C2", status: Placed })
-  `),
-      ),
+      await buildLoomModel(SOURCE(`    OrdersApi.createOrder(code: "C1", status: Plcaed)`)),
     );
     const d = diags.find((x) => x.code === "loom.e2e-unresolved-ref");
-    expect(d?.message).toContain("'Placed'");
-    // The remedy has to be IN the message — an author who reaches this has
-    // just written the form that reads most naturally.
-    expect(d?.message).toContain('"Placed"');
+    expect(d?.message).toContain("'Plcaed'");
   });
 
-  it("accepts the wire string, `let` bindings, and the magic receivers", async () => {
+  it("sends and compares a bare enum value as its name", async () => {
+    const src = SOURCE(`
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    expect(OrdersApi.getOrderById(id: o.id).status).toBe(Status.Draft)
+    expect(OrdersApi.getOrderById(id: o.id).status).not.toBe(Placed)
+  `);
+    const e2e = (await generateSystemFiles(src)).get("e2e/Shop.e2e.test.ts")!;
+    expect(e2e).toContain('{ code: "C1", status: "Draft" }');
+    expect(e2e).toContain('.toBe("Draft")');
+    expect(e2e).toContain('.not.toBe("Placed")');
+  });
+
+  it("accepts the wire string, `let` bindings and the apis", async () => {
     const codes = await codesFor(`
-    let o = api.orders.create({ code: "C1", status: "Draft" })
-    api.orders.update(o, { code: "C2", status: "Placed" })
-    let read = api.orders.getById(o)
-    expect(read.status).toBe("Placed")
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    OrdersApi.updateOrder(id: o.id, code: "C2", status: Placed)
+    let read = OrdersApi.getOrderById(id: o.id)
+    expect(read.status).toBe(Placed)
   `);
     expect(codes).not.toContain("loom.e2e-unresolved-ref");
   });
@@ -85,8 +84,8 @@ describe("validator — e2e unresolved ref", () => {
   // projection-aggregation's first runtime caller.
   it("rejects a call to a function that resolves to nothing", async () => {
     const codes = await codesFor(`
-    let o = api.orders.create({ code: "C1", status: "Draft" })
-    let r = api.orders.getById(o)
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    let r = OrdersApi.getOrderById(id: o.id)
     expect(number(r.code)).toBe(1)
   `);
     expect(codes).toContain("loom.e2e-unresolved-call");
@@ -96,8 +95,8 @@ describe("validator — e2e unresolved ref", () => {
     const diags = validateLoomModel(
       await buildLoomModel(
         SOURCE(`
-    let o = api.orders.create({ code: "C1", status: "Draft" })
-    let r = api.orders.getById(o)
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    let r = OrdersApi.getOrderById(id: o.id)
     expect(number(r.code)).toBe(1)
   `),
       ),
@@ -111,9 +110,9 @@ describe("validator — e2e unresolved ref", () => {
     // These lower to `convert` / `method-call` nodes, not to a free call — the
     // gate must not reach them, or every money/decimal assertion breaks.
     const codes = await codesFor(`
-    let o = api.orders.create({ code: "C1", status: "Draft" })
-    let r = api.orders.getById(o)
-    let all = api.orders.all()
+    let o = OrdersApi.createOrder(code: "C1", status: Draft)
+    let r = OrdersApi.getOrderById(id: o.id)
+    let all = OrdersApi.listOrders()
     expect(string(r.code)).toBe("C1")
     expect(all.items.count()).toBe(1)
   `);
@@ -121,11 +120,8 @@ describe("validator — e2e unresolved ref", () => {
   });
 
   it("accepts an api-shaped body aimed at a UI-mounting deployable", async () => {
-    // A test's kind comes from the TARGET DEPLOYABLE's platform, not from what
-    // the body spells, so this classifies as `ui` while correctly spelling
-    // `api`.  Binding only the classified magic id rejected every such test and
-    // took out the whole behavioral Phoenix leg at generate time — caught by
-    // running that leg, not by any assertion.
+    // A fullstack platform carries either kind of block; the calls in the body
+    // say which one this is.
     const src = `
 system Shop {
   subdomain Sales {
@@ -133,14 +129,15 @@ system Shop {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] port: 4000   serves: none
+  deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] port: 4000   serves: OrdersApi
 }
 
   test e2e "t" against d {
-    let o = api.orders.create({ code: "C1" })
-    let read = api.orders.getById(o)
+    let o = OrdersApi.createOrder(code: "C1")
+    let read = OrdersApi.getOrderById(id: o.id)
     expect(read.code).toBe("C1")
   }
 }

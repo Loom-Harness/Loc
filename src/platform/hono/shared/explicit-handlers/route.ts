@@ -65,12 +65,11 @@ import {
   SORT_DIR_ZOD,
   serverDefaultCoalesce,
   wireToDomainExpr,
-  zodFor,
 } from "../routes-builder.js";
 import { honoWorkflowStmtTarget, renderExprWithParams, takeLine } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
-import { pathParamZod, sortZod } from "./request.js";
+import { pagedQueryParse, pathParamZod, sortZod } from "./request.js";
 import { maskBind, pagedSchema, routedProblemResponseLines } from "./responses.js";
 import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
@@ -140,7 +139,7 @@ function emitPagedRunHandler(
   }
   const queryFields = [
     ...queryParams.map((p) => {
-      const parse = zodFor(p.type, "query");
+      const parse = pagedQueryParse(p.type, ctx);
       return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
     }),
     // Declared upper bounds — see the sibling paged-find schema in
@@ -163,7 +162,7 @@ function emitPagedRunHandler(
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);

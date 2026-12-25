@@ -428,7 +428,7 @@ function checkScopeCycles(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void 
   for (const agg of ctx.aggregates) {
     const out = new Set<string>();
     for (const f of [
-      ...(loweredAggregate(agg).contextFilters ?? []),
+      ...loweredAggregate(agg).contextFilters,
       ...(loweredAggregate(agg).writeScopeFilter ? [loweredAggregate(agg).writeScopeFilter] : []),
     ]) {
       walkExprDeep(f, (x) => {

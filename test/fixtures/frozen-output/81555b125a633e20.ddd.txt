@@ -103,48 +103,6 @@ system TransactionalWorkflowPostCommitDispatch {
     serves: LedgerApi
     port: 4000
   }
-
-  test e2e "a transactional workflow's events reach their reactor only after it commits" against d {
-    let a = api.accts.create({ name: "a", balance: 100 })
-    let b = api.accts.create({ name: "b", balance: 100 })
-
-    // The committed run: the reactor ran after the commit, so it read `b`
-    // already credited.
-    api.debitOnce.run({ name: "a", dst: b.id })
-    let once = api.accts.getById(a)
-    expect(once.balance).toBe(90)
-    let credited = api.accts.getById(b)
-    expect(credited.balance).toBe(110)
-    let afterOnce = api.audits.all()
-    expect(afterOnce.total).toBe(1)
-    let seen = api.audits.getById(afterOnce.items.first().id)
-    expect(seen.peerBalance).toBe(110)
-
-    // The rolled-back run: `a`'s debit was saved and its `Debited` drained
-    // before the overdraft failed — neither the debit nor the event survives.
-    expect(api.debitThenOverdraw.run({ name: "a", dst: b.id })).toThrow(422)
-    let after = api.accts.getById(a)
-    expect(after.balance).toBe(90)
-    let afterRollback = api.audits.all()
-    expect(afterRollback.total).toBe(1)
-
-    // Contrast: the operation over its own route owns its commit, so it
-    // dispatches right after it — a second Audit, reading `b` as it stands.
-    api.accts.debit(a, { amount: 5, peer: b.id })
-    let direct = api.audits.all()
-    expect(direct.total).toBe(2)
-
-    // The rest of the crud surface, so every derived route has a caller.
-    api.accts.credit(b, { amount: 1 })
-    api.accts.update(a, { name: "renamed", balance: 85 })
-    api.accts.destroy(b)
-    let accts = api.accts.all()
-    expect(accts.total).toBe(1)
-    expect(accts.items.first().name).toBe("renamed")
-    api.accts.destroy(a)
-    let gone = api.accts.all()
-    expect(gone.total).toBe(0)
-  }
 }
 language Domain {
   term Acct { plural: Accts }

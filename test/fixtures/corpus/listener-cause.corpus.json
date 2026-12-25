@@ -21,6 +21,7 @@
   },
   "apiCaller": {
     "uncalled": {
+      "route:GET /api/projections/my_org": "unwritten",
       "route:DELETE /api/orders/{id}": "destroy",
       "route:DELETE /api/orgs/{id}": "destroy",
       "route:GET /api/me/memberships": "autoFindAll",
@@ -46,10 +47,7 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:POST /api/orgs": "create",
       "route:POST /api/orgs/{id}/update": "crudishUpdate"
-    },
-    "unattributed": [
-      "api.fileThenLeave.run (no such aggregate)"
-    ]
+    }
   },
   "authzGate": {
     "create POST /api/member_erasures": "requestDataGate",
@@ -102,6 +100,7 @@
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate"
   },

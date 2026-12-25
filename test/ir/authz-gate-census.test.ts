@@ -95,6 +95,7 @@ import {
   type BoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
+  isQueryTimeProjection,
   type LoomModel,
   type ProjectionIR,
   type RepositoryIR,
@@ -284,7 +285,10 @@ function servedContexts(sys: SystemIR): Set<string> {
 function projectionRoutes(proj: ProjectionIR): { method: string; path: string }[] {
   const base = `${API_BASE_PATH}/projections/${snake(proj.name)}`;
   const out = [{ method: "GET", path: base }];
-  if (proj.correlationField) out.push({ method: "GET", path: `${base}/{id}` });
+  // A query-time projection keyed by a field is read as rows only; a folded
+  // one also has the read by key.
+  if (proj.correlationField && !isQueryTimeProjection(proj))
+    out.push({ method: "GET", path: `${base}/{id}` });
   return out;
 }
 

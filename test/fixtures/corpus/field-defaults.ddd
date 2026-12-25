@@ -72,8 +72,8 @@ system Defaults {
   }
 
   test e2e "create omitting every defaulted field applies the declared values" against d {
-    let i = api.items.create({ name: "Widget" })
-    let read = api.items.getById(i)
+    let i = ItemsApi.createItem(name: "Widget")
+    let read = ItemsApi.getItemById(id: i.id)
     expect(read.qty).toBe(1)
     expect(read.note).toBe("none")
     expect(read.active).toBe(true)
@@ -86,8 +86,8 @@ system Defaults {
     // `flag` (the bare bool, on the implicit rule) is the discriminator: a
     // backend that carried its create-side relaxation onto update would let a
     // value through and re-zero it.
-    api.items.update(i, { name: "Widget-2", qty: 7, note: "sent", active: false, archived: true, flag: true })
-    let updated = api.items.getById(i)
+    ItemsApi.updateItem(id: i.id, name: "Widget-2", qty: 7, note: "sent", active: false, archived: true, flag: true)
+    let updated = ItemsApi.getItemById(id: i.id)
     expect(updated.name).toBe("Widget-2")
     expect(updated.qty).toBe(7)
     expect(updated.note).toBe("sent")
@@ -101,28 +101,28 @@ system Defaults {
     // a bulk projection can silently re-zero — so this is the read that shows a
     // declared `true` arriving as `false` in a collection while `GET /{id}`
     // stays correct.  Sorted by the one field neither row shares.
-    let defaulted = api.items.create({ name: "Widget-3" })
-    let listed = api.items.all({ sort: "name", dir: "asc" })
+    let defaulted = ItemsApi.createItem(name: "Widget-3")
+    let listed = ItemsApi.listItems(sortKey: "name", sortDir: "asc")
     expect(listed.items.length).toBe(2)
     expect(listed.total).toBe(2)
 
-    api.items.destroy(defaulted)
-    expect(api.items.getById(defaulted)).toThrow(404)
-    let left = api.items.all()
+    ItemsApi.destroyItem(id: defaulted.id)
+    expect(ItemsApi.getItemById(id: defaulted.id)).toThrow(404)
+    let left = ItemsApi.listItems()
     expect(left.items.length).toBe(1)
     expect(left.total).toBe(1)
 
     // The command over the same bools (RS-26): every parameter is required
     // input, and each is written exactly as sent.
-    api.items.configure(i, { active: true, archived: false, flag: false })
-    let configured = api.items.getById(i)
+    ItemsApi.configureItem(id: i.id, active: true, archived: false, flag: false)
+    let configured = ItemsApi.getItemById(id: i.id)
     expect(configured.active).toBe(true)
     expect(configured.archived).toBe(false)
     expect(configured.flag).toBe(false)
 
-    api.items.destroy(i)
-    expect(api.items.getById(i)).toThrow(404)
-    let empty = api.items.all()
+    ItemsApi.destroyItem(id: i.id)
+    expect(ItemsApi.getItemById(id: i.id)).toThrow(404)
+    let empty = ItemsApi.listItems()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }

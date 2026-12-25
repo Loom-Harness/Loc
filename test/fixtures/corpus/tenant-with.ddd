@@ -172,93 +172,93 @@ system TenantWith {
 
   test e2e "a with block creates each reminder in the named tenant, from a reactor and from a request" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let a1 = api.invoices.create({ number: "A-1", amountDue: 5 })
-    let a2 = api.invoices.create({ number: "A-2", amountDue: 0 })
+    let a1 = CoreApi.createInvoice(number: "A-1", amountDue: 5)
+    let a2 = CoreApi.createInvoice(number: "A-2", amountDue: 0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    let g1 = api.invoices.create({ number: "G-1", amountDue: 7 })
+    let g1 = CoreApi.createInvoice(number: "G-1", amountDue: 7)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let basic = api.plans.create({ code: "basic" })
-    api.plans.reprice(basic)
+    let basic = CoreApi.createPlan(code: "basic")
+    CoreApi.repricePlan(id: basic.id)
 
     // Each tenant sees the one reminder for its own owing invoice.
-    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
     // The reaction entered each owing tenant once, as the system.  Alice caused it,
     // and only her own tenant is told.
     as { id: "gaud", tenantId: "globex", role: "auditor" }
-    expect(api.billing.trail().items.where(e => e.kind == "override" && e.action == "remind").count).toBe(1)
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind").count).toBe(1)
     as { id: "aud", tenantId: "acme", role: "auditor" }
-    expect(api.billing.trail().items.where(e => e.kind == "override" && e.action == "remind").count).toBe(1)
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind").count).toBe(1)
     as { id: "alice", tenantId: "acme", role: "clerk" }
     // `remind` has no header gate and a shared event starts it: its instance
     // has no tenant, so nobody reads it.
-    expect(api.remind.instances().count()).toBe(0)
-    expect(api.remind.instance(basic)).toThrow(404)
+    expect(CoreApi.listRemindInstances().items.count()).toBe(0)
+    expect(CoreApi.getRemindInstance(id: basic.id)).toThrow(404)
     // The invoices' own routes, inside the caller's tenant.
-    expect(api.invoices.getById(a1).number).toBe("A-1")
-    api.invoices.update(a1, { number: "A-1b", amountDue: 5 })
-    expect(api.invoices.getById(a1).number).toBe("A-1b")
-    expect(api.invoices.all().total).toBe(2)
-    api.invoices.destroy(a2)
-    expect(api.invoices.getById(a2)).toThrow(404)
+    expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1")
+    CoreApi.updateInvoice(id: a1.id, number: "A-1b", amountDue: 5)
+    expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1b")
+    expect(CoreApi.listInvoices().total).toBe(2)
+    CoreApi.destroyInvoice(id: a2.id)
+    expect(CoreApi.getInvoiceById(id: a2.id)).toThrow(404)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
 
     // A request frame: acme's caller puts a reminder into globex.  The row is
     // globex's, acme still sees only its own, and the caller stays alice.
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let sent = api.billing.remindOrgHandler({ org: "globex", note: "from acme" })
+    let sent = CoreApi.remindOrgHandler(org: "globex", note: "from acme")
     expect(sent).toBe(1)
-    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(0)
+    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.note == "from acme").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "from acme").count).toBe(1)
   }
 
   test e2e "each entry into a tenant leaves an override entry there, also when the block fails" against d {
     as { id: "dora", tenantId: "umbrella", role: "auditor" }
-    let before = api.billing.trail().total
+    let before = CoreApi.trail().total
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.billing.trail()).toThrow(403)
-    expect(api.billing.remindOrgHandler({ org: "umbrella", note: "kept" })).toBe(1)
-    expect(api.billing.remindOrgHandler({ org: "umbrella", note: "refused" })).toThrow(422)
+    expect(CoreApi.trail()).toThrow(403)
+    expect(CoreApi.remindOrgHandler(org: "umbrella", note: "kept")).toBe(1)
+    expect(CoreApi.remindOrgHandler(org: "umbrella", note: "refused")).toThrow(422)
 
     as { id: "dora", tenantId: "umbrella", role: "auditor" }
     expect(before).toBe(0)
-    let trail = api.billing.trail()
+    let trail = CoreApi.trail()
     expect(trail.total).toBe(2)
-    expect(trail.items.where(e => e.kind == "override" && e.targetType == "Org" && e.targetId == "umbrella" && e.action == "RemindOrgHandler").count).toBe(2)
-    expect(api.reminders.all().items.count).toBe(1)
+    expect(trail.items.where(e => e.kind == override && e.targetType == "Org" && e.targetId == "umbrella" && e.action == "RemindOrgHandler").count).toBe(2)
+    expect(CoreApi.listReminders().items.count).toBe(1)
     // Entries belong to the tenant entered.
     as { id: "alice", tenantId: "acme", role: "auditor" }
-    expect(api.billing.trail().items.where(e => e.targetId == "umbrella").count).toBe(0)
+    expect(CoreApi.trail().items.where(e => e.targetId == "umbrella").count).toBe(0)
   }
 
   test e2e "an event raised in a create body reacts in the new row's tenant" against d {
     as { id: "carol", tenantId: "initech", role: "clerk" }
-    let i = api.invoices.create({ number: "I-1", amountDue: 0 })
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
+    let i = CoreApi.createInvoice(number: "I-1", amountDue: 0)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(api.reminders.all().items.where(r => r.invoice == "I-1").count).toBe(0)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1").count).toBe(0)
   }
 
   test e2e "a row saved in another tenant delivers its events there with no user" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    expect(api.billing.postHandler({ org: "globex", text: "flyer" })).toBe(1)
-    expect(api.billing.postAsJanitorHandler({ org: "globex", text: "swept" })).toBe(1)
-    expect(api.heards.all().total).toBe(0)
+    expect(CoreApi.postHandler(org: "globex", text: "flyer")).toBe(1)
+    expect(CoreApi.postAsJanitorHandler(org: "globex", text: "swept")).toBe(1)
+    expect(CoreApi.listHeards().total).toBe(0)
     as { id: "bob", tenantId: "globex", role: "clerk" }
     // No user crosses: each reaction's save is stamped by the system id.
-    let system = api.heards.all({ sort: "text", dir: "asc" }).items.where(h => h.createdBy == "00000000-0000-0000-0000-000000000000")
+    let system = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "00000000-0000-0000-0000-000000000000")
     expect(system.where(h => h.text == "posted flyer").count).toBe(1)
     expect(system.where(h => h.text == "filed flyer").count).toBe(1)
     expect(system.where(h => h.text == "flashed flyer").count).toBe(1)
     expect(system.count).toBe(6)
 
     // In the caller's own tenant nothing crosses: the user stays the cause.
-    expect(api.billing.postHandler({ org: "globex", text: "own" })).toBe(1)
-    let mine = api.heards.all({ sort: "text", dir: "asc" }).items.where(h => h.createdBy == "bob")
+    expect(CoreApi.postHandler(org: "globex", text: "own")).toBe(1)
+    let mine = CoreApi.listHeards(sortKey: "text", sortDir: "asc").items.where(h => h.createdBy == "bob")
     expect(mine.where(h => h.text == "posted own").count).toBe(1)
     expect(mine.where(h => h.text == "filed own").count).toBe(1)
     expect(mine.where(h => h.text == "flashed own").count).toBe(1)

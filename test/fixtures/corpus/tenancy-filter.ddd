@@ -39,9 +39,9 @@ system Tenancy {
   // the out-of-tenant row must be invisible.  A backend that fails to apply the
   // filter returns 2 (cross-tenant leak); the correct answer is 1.
   test e2e "capability filter scopes reads to the authenticated principal's tenant" against d {
-    let mineAcct = api.accounts.create({ tenantId: "acme", balance: 100 })
-    let theirAcct = api.accounts.create({ tenantId: "other", balance: 200 })
-    let mine = api.ledger.listAccountsByMinBalance(0)
+    let mineAcct = LedgerApi.createAccount(tenantId: "acme", balance: 100)
+    let theirAcct = LedgerApi.createAccount(tenantId: "other", balance: 200)
+    let mine = LedgerApi.listAccountsByMinBalance(min: 0)
     expect(mine.length).toBe(1)
 
     // The WRITE side of the same capability filter, which no test reached: the
@@ -51,8 +51,8 @@ system Tenancy {
     // one exchange pins filter application on the update path AND on
     // `GET /{id}`, the two routes the tenancy fixtures only ever exercised
     // through a declared find.
-    api.accounts.update(mineAcct, { tenantId: "acme", balance: 150 })
-    let read = api.accounts.getById(mineAcct)
+    LedgerApi.updateAccount(id: mineAcct.id, tenantId: "acme", balance: 150)
+    let read = LedgerApi.getAccountById(id: mineAcct.id)
     expect(read.balance).toBe(150)
     expect(read.tenantId).toBe("acme")
 
@@ -62,7 +62,7 @@ system Tenancy {
     // filtered too.  A count that forgot the tenant predicate reports `total: 2`
     // over a one-row page: a cross-tenant COUNT leak that every existing
     // assertion (all of them on `items`) is blind to.
-    let listed = api.accounts.all()
+    let listed = LedgerApi.listAccounts()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
@@ -71,14 +71,14 @@ system Tenancy {
     // invisible to this principal, so its delete must be refused exactly the
     // way its read is (404, not 204-and-gone): the filter has to narrow the
     // load-before-delete, not just the read path.
-    expect(api.accounts.destroy(theirAcct)).toThrow(404)
+    expect(LedgerApi.destroyAccount(id: theirAcct.id)).toThrow(404)
 
     // …and the in-tenant delete succeeds.  The list is then empty even though
     // the other tenant's row is still in the table — the filter reading zero,
     // which is the shape a filter dropped on the empty path would break.
-    api.accounts.destroy(mineAcct)
-    expect(api.accounts.getById(mineAcct)).toThrow(404)
-    let empty = api.accounts.all()
+    LedgerApi.destroyAccount(id: mineAcct.id)
+    expect(LedgerApi.getAccountById(id: mineAcct.id)).toThrow(404)
+    let empty = LedgerApi.listAccounts()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }

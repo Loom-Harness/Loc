@@ -56,31 +56,31 @@ system ReadAuditCommand {
 
   test e2e "a hand-written command keeps nothing when its answer cannot be recorded" against d {
     as { id: "cleo", role: "clerk" }
-    let box = api.boxes.create({ label: "new" })
-    expect(api.vault.refill(box, "one").label).toBe("one")
-    expect(api.openings.all().total).toBe(1)
-    expect(api.vault.refill(box, "two")).toThrow(500)
-    expect(api.vault.labelOf(box)).toBe("one")
-    expect(api.openings.all().total).toBe(1)
+    let box = VaultApi.createBox(label: "new")
+    expect(VaultApi.refill(box: box.id, label: "one").label).toBe("one")
+    expect(VaultApi.listOpenings().total).toBe(1)
+    expect(VaultApi.refill(box: box.id, label: "two")).toThrow(500)
+    expect(VaultApi.labelOf(box: box.id)).toBe("one")
+    expect(VaultApi.listOpenings().total).toBe(1)
   }
 
   test e2e "one that answers an error records nothing for it" against d {
     as { id: "cleo", role: "clerk" }
-    let box = api.boxes.create({ label: "new" })
-    expect(api.vault.reseal(box, "sealed")).toThrow(409)
-    expect(api.vault.labelOf(box)).toBe("new")
-    expect(api.vault.reseal(box, "one").label).toBe("one")
-    expect(api.vault.reseal(box, "two")).toThrow(500)
-    expect(api.vault.labelOf(box)).toBe("one")
+    let box = VaultApi.createBox(label: "new")
+    expect(VaultApi.reseal(box: box.id, label: "sealed")).toThrow(409)
+    expect(VaultApi.labelOf(box: box.id)).toBe("new")
+    expect(VaultApi.reseal(box: box.id, label: "one").label).toBe("one")
+    expect(VaultApi.reseal(box: box.id, label: "two")).toThrow(500)
+    expect(VaultApi.labelOf(box: box.id)).toBe("one")
   }
 
   test e2e "a workflow's start keeps nothing either" against d {
     as { id: "cleo", role: "clerk" }
-    let box = api.boxes.create({ label: "new" })
-    api.boxes.relabel(box, { label: "newer" })
-    expect(api.restock.run({ box: box.id, label: "one" }).label).toBe("one")
-    expect(api.restock.run({ box: box.id, label: "two" })).toThrow(500)
-    expect(api.vault.labelOf(box)).toBe("one")
+    let box = VaultApi.createBox(label: "new")
+    VaultApi.relabelBox(id: box.id, label: "newer")
+    expect(VaultApi.startRestock(box: box.id, label: "one").label).toBe("one")
+    expect(VaultApi.startRestock(box: box.id, label: "two")).toThrow(500)
+    expect(VaultApi.labelOf(box: box.id)).toBe("one")
   }
 }
 

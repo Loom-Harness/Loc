@@ -54,44 +54,44 @@ system RefInProcessHeld {
   test e2e "an order keeps the references its editor cannot read" against d {
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
     in { tenant: acme }
-    let acct = api.accts.create({ name: "main" })
-    let other = api.accts.create({ name: "other" })
-    let loc = api.locs.create({ name: "north" })
-    let south = api.locs.create({ name: "south" })
-    let order = api.orders.create({ acct: acct.id, loc: loc.id })
+    let acct = ShopApi.createAcct(name: "main")
+    let other = ShopApi.createAcct(name: "other")
+    let loc = ShopApi.createLoc(name: "north")
+    let south = ShopApi.createLoc(name: "south")
+    let order = ShopApi.createOrder(acct: acct.id, loc: loc.id)
 
     as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     in { tenant: acme }
-    expect(api.accts.getById(acct)).toThrow(403)
-    expect(api.accts.all()).toThrow(403)
-    expect(api.locs.getById(loc)).toThrow(404)
-    api.orders.annotate(order, { text: "seen" })
-    expect(api.orders.getById(order).note).toBe("seen")
-    expect(api.orders.rebill(order, { to: other.id })).toThrow(422)
-    expect(api.orders.relocate(order, { to: south.id })).toThrow(422)
-    expect(api.orders.getById(order).acct).toBe(acct.id)
-    expect(api.orders.getById(order).loc).toBe(loc.id)
+    expect(ShopApi.getAcctById(id: acct.id)).toThrow(403)
+    expect(ShopApi.listAccts()).toThrow(403)
+    expect(ShopApi.getLocById(id: loc.id)).toThrow(404)
+    ShopApi.annotateOrder(id: order.id, text: "seen")
+    expect(ShopApi.getOrderById(id: order.id).note).toBe("seen")
+    expect(ShopApi.rebillOrder(id: order.id, to: other.id)).toThrow(422)
+    expect(ShopApi.relocateOrder(id: order.id, to: south.id)).toThrow(422)
+    expect(ShopApi.getOrderById(id: order.id).acct).toBe(acct.id)
+    expect(ShopApi.getOrderById(id: order.id).loc).toBe(loc.id)
 
     // Another tenant reaches none of the order's operations.
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "manager" }
     in { tenant: globex }
-    expect(api.orders.annotate(order, { text: "x" })).toThrow(404)
-    expect(api.orders.rebill(order, { to: other.id })).toThrow(404)
-    expect(api.orders.relocate(order, { to: south.id })).toThrow(404)
-    expect(api.orders.getById(order)).toThrow(404)
-    expect(api.accts.getById(acct)).toThrow(404)
-    expect(api.locs.getById(loc)).toThrow(404)
-    expect(api.orders.all().items.length).toBe(0)
-    expect(api.accts.all().length).toBe(0)
-    expect(api.locs.all().length).toBe(0)
-    expect(api.orgs.all().items.length).toBe(1)
-    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    expect(ShopApi.annotateOrder(id: order.id, text: "x")).toThrow(404)
+    expect(ShopApi.rebillOrder(id: order.id, to: other.id)).toThrow(404)
+    expect(ShopApi.relocateOrder(id: order.id, to: south.id)).toThrow(404)
+    expect(ShopApi.getOrderById(id: order.id)).toThrow(404)
+    expect(ShopApi.getAcctById(id: acct.id)).toThrow(404)
+    expect(ShopApi.getLocById(id: loc.id)).toThrow(404)
+    expect(ShopApi.listOrders().items.length).toBe(0)
+    expect(ShopApi.listAccts().length).toBe(0)
+    expect(ShopApi.listLocs().length).toBe(0)
+    expect(ShopApi.listOrgs().items.length).toBe(1)
+    expect(ShopApi.getOrgById(id: "00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
 
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
     in { tenant: acme }
-    api.orders.rebill(order, { to: other.id })
-    api.orders.relocate(order, { to: south.id })
-    expect(api.orders.getById(order).loc).toBe(south.id)
+    ShopApi.rebillOrder(id: order.id, to: other.id)
+    ShopApi.relocateOrder(id: order.id, to: south.id)
+    expect(ShopApi.getOrderById(id: order.id).loc).toBe(south.id)
   }
 }
 

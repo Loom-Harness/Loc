@@ -44,9 +44,6 @@
     "uncalled": {
       "route:GET /api/workflows/collect/instances": "relayTimed",
       "route:GET /api/workflows/collect/instances/{id}": "relayTimed"
-    },
-    "unattributed": [
-      "api.remind.run (no such aggregate)"
-    ]
+    }
   }
 }
