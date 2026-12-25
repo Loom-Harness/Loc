@@ -1,0 +1,36 @@
+{
+  "title": "a NAMED rule reading a `money` and a `datetime` value \u2014 its wire `params` spell each as every other answer does",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "behavioural": {
+    "xfail": {
+      "dapper": {
+        "issue": "#8543",
+        "expect": "wire",
+        "reason": "frozen backend: a refusal's `params` echo money as a JSON number, not the four-decimal string"
+      },
+      "dotnet": {
+        "issue": "#8543",
+        "expect": "wire",
+        "reason": "frozen backend: a refusal's `params` echo money as a JSON number, not the four-decimal string"
+      },
+      "java": {
+        "issue": "#8543",
+        "expect": "wire",
+        "reason": "frozen backend: a refusal's `params` echo money as a JSON number, not the four-decimal string"
+      },
+      "python": {
+        "issue": "#8543",
+        "expect": "wire",
+        "reason": "frozen backend: a refusal's `params` echo money as a JSON number, not the four-decimal string; a datetime keeps a `+00:00` offset and six fractional digits"
+      },
+      "elixir": {
+        "issue": "#8543",
+        "expect": "wire",
+        "reason": "frozen backend: a refusal's `params` echo a `money` parameter in its own scale (`\"12\"`), not at four decimals"
+      }
+    }
+  }
+}
