@@ -15,13 +15,6 @@
 //
 // Angular is immune (it emits hoisted `interface`s, not `const` bindings), so
 // the three Zod-emitting frontends are the ones asserted here.
-//
-// The ordering fix landed in the SHARED `collectUsedTypes`, but react and vue
-// did not pick it up: `api-module.ts` carried a byte-identical PRIVATE copy of
-// that function which shadowed the shared one, so only svelte (which imports
-// the shared one) changed. The duplicate is deleted rather than patched twice —
-// that duplication is what let the two paths diverge in the first place, and it
-// is why this test asserts all three frontends rather than one.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";

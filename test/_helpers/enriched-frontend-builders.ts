@@ -20,22 +20,28 @@ import type {
 } from "../../src/generator/_frontend/aggregate-model.js";
 import type { ClientFind } from "../../src/generator/_frontend/contract.js";
 import type { WorkflowPageObjectResolver } from "../../src/generator/_frontend/workflow-page-object.js";
-import { collectUsedTypes } from "../../src/generator/_frontend/zod-schemas.js";
 import { createRequestFields } from "../../src/ir/plan/create-request.js";
 import { unionReturn } from "../../src/ir/stdlib/unions.js";
 import {
   type AggregateIR,
   aggregateUsesMoneyDeep,
   type BoundedContextIR,
+  type EnumIR,
   type ExprIR,
   isPayloadDeclKind,
   type TypeIR,
+  type ValueObjectIR,
 } from "../../src/ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../src/ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../src/ir/util/containment-parent.js";
 import { isPermissionQueryOp, operationFormParams } from "../../src/ir/util/op-gates.js";
 import type { PageNameCtx } from "../../src/ir/util/page-kind.js";
-import { collectReachableTypes, valueObjectPool } from "../../src/ir/util/reachable-types.js";
+import {
+  collectReachableTypes,
+  enumPool,
+  orderValueObjectsByDependency,
+  valueObjectPool,
+} from "../../src/ir/util/reachable-types.js";
 import { requestNamesForContexts } from "../../src/ir/util/request-names.js";
 import { snake } from "../../src/util/naming.js";
 
@@ -89,6 +95,31 @@ function unionSurface(
     for (const v of unionReturn(o.returnType)?.variants ?? []) visit(v);
   }
   return { records: [...records.values()], types };
+}
+
+/** Every value object and enum `agg`'s own surface reaches, a value object after
+ *  those its fields name. */
+function collectUsedTypes(
+  agg: AggregateIR,
+  repo: { readonly finds: readonly { readonly params: readonly { type: TypeIR }[] }[] } | undefined,
+  ctx: BoundedContextIR,
+): { valueObjects: ValueObjectIR[]; enums: EnumIR[] } {
+  const seeds = function* (): Generator<TypeIR> {
+    for (const f of agg.fields) yield f.type;
+    for (const d of agg.derived) yield d.type;
+    for (const op of agg.operations) for (const p of op.params) yield p.type;
+    for (const f of repo?.finds ?? []) for (const p of f.params) yield p.type;
+    for (const part of agg.parts) {
+      for (const f of part.fields) yield f.type;
+      for (const d of part.derived) yield d.type;
+    }
+  };
+  const pool = valueObjectPool(ctx);
+  const { valueObjects, enums } = collectReachableTypes(seeds(), pool);
+  return {
+    valueObjects: orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name))),
+    enums: enumPool(ctx).filter((e) => enums.has(e.name)),
+  };
 }
 
 /** The model of `agg` built from its enriched node and declaring context. */

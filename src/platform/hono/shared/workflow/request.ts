@@ -10,13 +10,9 @@ import { workflowRequestParams } from "../../../../ir/plan/workflow-request.js";
 import type { BoundedContextIR, PayloadIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../../../ir/types/wire-types.js";
 import { wholeRecord } from "../../../../ir/util/request-record.js";
-import {
-  commandCreateResult,
-  commandStarts,
-  emitsCommandRoute,
-} from "../../../../ir/util/workflow-command-route.js";
+import { commandStarts, emitsCommandRoute } from "../../../../ir/util/workflow-command-route.js";
 import { dedupeByName } from "../../../../util/dedupe.js";
-import { bodyZod, recordFieldSeeds } from "../record-body.js";
+import { bodyZod } from "../record-body.js";
 
 /** The schema constant of a record payload a workflow takes. */
 export const payloadSchemaName = (payload: string): string => `${payload}Response`;
@@ -39,63 +35,6 @@ export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
   // A payload schema is a named component: wrapped, so `null` stays off it.
   if (info.isNullable) z = info.isCollection ? `${z}.nullish()` : `z.lazy(() => ${z}).nullish()`;
   return z;
-}
-
-/** Value objects referenced by any workflow's parameters.  Same
- *  shape as `routes-builder.collectUsedValueObjects` but scoped to
- *  workflow params instead of aggregate-level surfaces.  Used to
- *  decide which `<Vo>Schema` declarations the workflows file needs
- *  to emit so its request schemas don't reference undefined names. */
-/** Type seeds named on the context's workflow surface.  Two emission sites
- *  reference `<Vo>Schema` / `<Enum>Schema` names in this file, so both have to
- *  seed the collector or the reference resolves to nothing:
- *
- *    1. the per-workflow REQUEST schema  — `zodFor(p.type)` over `wf.params`;
- *    2. the per-workflow INSTANCE RESPONSE schema (`emitInstanceResponseSchemas`)
- *       — `zodForResponse(f.type)` over `wf.instanceWireShape`, the persisted
- *       correlation-state row.
- *
- *  (2) was missing, so a workflow whose STATE carries an enum (`claimState:
- *  ClaimState`) emitted `claimState: ClaimStateSchema` with `ClaimStateSchema`
- *  declared nowhere in the tree — TS2304 (#2864 D4).  The id-source row is the
- *  correlation token, emitted as a bare `z.string()`, so it names no schema and
- *  is not seeded: over-seeding would emit an unused `const` and trip the
- *  generated-code Biome gate.
- *
- *  The schema collectors take the transitive closure of these through value
- *  objects' own fields (see `collectReachableTypes`) so a `<Vo>Schema` body
- *  never references an undeclared `<Enum>Schema`. */
-export function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
-  for (const wf of ctx.workflows) {
-    for (const p of workflowRequestParams(wf, ctx)) yield p.type;
-    for (const start of commandStarts(wf)) {
-      if (start.beside) for (const p of workflowRequestParams(start.wf, ctx)) yield p.type;
-    }
-    for (const f of wf.instanceWireShape ?? []) {
-      if (f.source !== "id") yield f.type;
-    }
-  }
-  // A payload param's own `<Payload>Response` schema body references the
-  // schema of each of ITS fields, and a payload is not a value object, so
-  // `collectReachableTypes` does not descend into it.  Seeding the fields
-  // directly keeps a payload holding a VO / enum from emitting a schema whose
-  // body names an undeclared `<Vo>Schema`.
-  for (const pl of requestPayloads(ctx)) {
-    for (const f of pl.fields) yield f.type;
-  }
-  for (const u of requestUnions(ctx)) yield* recordFieldSeeds(u, ctx);
-  // A workflow's declared result publishes its variants' fields in the same
-  // file (`opUnionResponses`), a value object among them.
-  for (const { wf } of ctx.workflows.flatMap(commandStarts)) {
-    const t = commandCreateResult(wf)?.type;
-    if (!t) continue;
-    yield t;
-    for (const v of t.kind === "union" ? t.variants : [t]) {
-      if (v.kind !== "entity") continue;
-      const pl = ctx.payloads.find((p) => p.name === v.name);
-      for (const f of pl?.fields ?? []) yield f.type;
-    }
-  }
 }
 
 /** The record payloads a workflow's request body names: the ones a flat record
