@@ -225,6 +225,15 @@ export const messages = {
     `aggregate '${p.name}' is a \`tenantMembership\` with no \`manage\`: inviting, re-roling and removing members ` +
     `is gated by a named permission that roles grant.  Write \`tenantMembership(manage: <permission>)\`, and grant ` +
     `that permission to the roles that manage members in \`roles { … }\`.`,
+  "loom.tenant-membership-erase-gate": (p: {
+    workflow: unknown;
+    member: unknown;
+    where: unknown;
+    gate: unknown;
+  }) =>
+    `workflow '${p.workflow}' erases a person's '${p.member}' rows in every tenant.  It runs as the system ` +
+    `principal, whose claims are all absent, and ${p.where} is gated by \`requires ${p.gate}\`, which refuses it: ` +
+    `no row would be erased.  Admit it in that gate: \`requires currentUser.isSystem || …\`.`,
   "loom.tenant-membership-user-fields": (p: { name: unknown; missing: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\`, but the \`user { … }\` block has no ${p.missing}: a member is ` +
     `invited by e-mail, the invite binds on the first request whose token carries that e-mail, verified, and ` +

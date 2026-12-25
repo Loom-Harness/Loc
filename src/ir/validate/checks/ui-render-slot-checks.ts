@@ -41,6 +41,7 @@ import type {
   StoreIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { walkExprChildren, walkExprDeep, walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { positionalArgsOf } from "./ui-collection-display-checks.js";
@@ -112,7 +113,9 @@ export function checkMarkupInCollectionLambda(
   };
   const visitStmt = (s: StmtIR): void => walkStmtChildren(s, visit, visitStmt);
   for (const e of renderedExprs(host)) visit(e);
-  for (const action of host.actions) for (const s of action.body) visitStmt(s);
+  allHostBodies(host, (b) => {
+    if (b.kind === "action" && b.form === "stmts") for (const s of b.stmts) visitStmt(s);
+  });
 }
 
 // =========================================================================
@@ -377,13 +380,16 @@ function namedOf(e: Extract<ExprIR, { kind: "call" }>, name: string): ExprIR | u
  *  only state initialisers). */
 function renderedExprs(host: PageIR | ComponentIR | StoreIR): ExprIR[] {
   const out: ExprIR[] = [];
-  const push = (e?: ExprIR) => {
-    if (e) out.push(e);
-  };
-  if ("body" in host) push(host.body);
-  if ("title" in host) push(host.title);
-  if ("derived" in host) for (const d of host.derived) push(d.expr);
-  for (const s of host.state) push(s.init);
+  allHostBodies(host, (b) => {
+    // Gates, menu entries and parameter defaults render into no slot.
+    const rendered =
+      b.kind === "page-body" ||
+      b.kind === "component-body" ||
+      b.kind === "page-title" ||
+      b.kind === "derived" ||
+      b.kind === "state-init";
+    if (rendered && b.form === "expr") out.push(b.expr);
+  });
   return out;
 }
 

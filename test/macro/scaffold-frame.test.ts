@@ -19,6 +19,8 @@ interface Opts {
   auth?: boolean;
   tenancy?: string;
   tenant?: string;
+  /** A second context with its own aggregate and workflow. */
+  billing?: boolean;
 }
 
 const HEADER = "has scaffold(subdomains: [Sales], api: [SalesApi])";
@@ -36,12 +38,21 @@ system PetShop {
       aggregate Order has crud { code: string }
       workflow placeOrder { create(code: string) { send CreateOrderCommand { code: code } } }
     }
+    ${
+      o.billing
+        ? `context Billing has handlers {
+      aggregate Invoice has crud { code: string }
+      workflow billOrder { create(code: string) { send CreateInvoiceCommand { code: code } } }
+    }`
+        : ""
+    }
   }
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Ordering, kind: state, use: primary }
+  ${o.billing ? "resource billingState { for: Billing, kind: state, use: primary }" : ""}
   deployable svc {
-    platform: node  contexts: [Ordering]  dataSources: [orderState]  serves: [SalesApi]  port: 3000
+    platform: node  contexts: [Ordering${o.billing ? ", Billing" : ""}]  dataSources: [orderState${o.billing ? ", billingState" : ""}]  serves: [SalesApi]  port: 3000
     ${o.auth ? "auth: required" : ""} ${o.tenant ?? ""}
   }
   ui Web ${o.header ?? HEADER} { ${o.body ?? ""} }
@@ -49,6 +60,7 @@ system PetShop {
 }
 language Domain {
   term Order { plural: Orders }
+  ${o.billing ? "term Invoice { plural: Invoices }" : ""}
   ${
     o.tenancy
       ? `term Org { plural: Orgs } term Member { plural: Members } term MemberErasure { plural: MemberErasures }
@@ -105,6 +117,24 @@ describe("the scaffolded frame", () => {
     // The landing page is the brand's link, not a menu entry.
     expect(nav).not.toContain("Home()");
     expect(frame.slice(0, frame.indexOf("nav:"))).toMatch(/Anchor.*"Pet Shop".*Home\(\)/);
+  });
+
+  it("heads each context's section with its name, workflows beside its aggregates", async () => {
+    const frame = await frameOf({
+      body: `page About { route: "/about" title: "About us" body: Text { "x" } }`,
+    });
+    const sections = [...frame.matchAll(/NavSection \{ "([^"]+)"/g)].map((m) => m[1]);
+    expect(sections).toEqual(["Ordering", "Pages"]);
+    const ordering = frame.slice(frame.indexOf('"Ordering"'), frame.indexOf('"Pages"'));
+    for (const id of ["nav-orders", "nav-workflows", "nav-workflow-place_order"])
+      expect(ordering).toContain(id);
+    expect(ordering).toContain('"All workflows"');
+  });
+
+  it("keeps the workflow index apart when workflows span contexts", async () => {
+    const frame = await frameOf({ billing: true });
+    const sections = [...frame.matchAll(/NavSection \{ "([^"]+)"/g)].map((m) => m[1]);
+    expect(sections).toEqual(["Ordering", "Billing", "Workflows"]);
   });
 
   it("offers sign-out only where the ui signs in", async () => {
