@@ -75,6 +75,7 @@ import {
 } from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
+import { optionalColumnTest } from "../../language/optional-column-test.js";
 import {
   constantPageTitle,
   navLinkTarget,
@@ -753,12 +754,49 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
   }
   let recv = lowerExpr(chain.head, env);
   let recvType = passType(chain.head, env);
-  for (const s of chain.suffixes) {
+  const columnEnd = optionalColumnTest(chain);
+  let column: { read: ExprIR; type: TypeIR } | undefined;
+  for (const [i, s] of chain.suffixes.entries()) {
+    if (i === columnEnd) {
+      column = { read: structuredClone(recv), type: recvType };
+      if (recvType.kind === "optional") recvType = recvType.inner;
+      // Behind its null test the column reads as present, as a hand-written
+      // guard's does.
+      if (recv.kind === "member") recv = { ...recv, memberType: recvType };
+      else if (recv.kind === "ref") recv = { ...recv, type: recvType };
+    }
     const out = applySuffixToRecv(recv, recvType, s, env);
     recv = out.recv;
     recvType = out.recvType;
   }
-  return recv;
+  return column ? presentAnd(column.read, column.type, recv) : recv;
+}
+
+/** `(<column> != null && <test>)`: a text test over an optional column, false
+ *  for a row with an empty value (`language/optional-column-test.ts`). */
+function presentAnd(column: ExprIR, type: TypeIR, test: ExprIR): ExprIR {
+  const bool: TypeIR = { kind: "primitive", name: "bool" };
+  const present: ExprIR = {
+    kind: "binary",
+    op: "!=",
+    left: column,
+    right: lit("null", "null"),
+    leftType: type,
+    rightType: type,
+    resultType: bool,
+  };
+  return {
+    kind: "paren",
+    inner: {
+      kind: "binary",
+      op: "&&",
+      left: present,
+      right: test,
+      leftType: bool,
+      rightType: bool,
+      resultType: bool,
+    },
+  };
 }
 
 /** GUARDED OPTIONAL RECEIVER — unwrap one `optional` level for an INTRINSIC call.

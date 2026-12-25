@@ -74,6 +74,9 @@ const SORTED = [
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
   "expr:moneyOp@body",
+  /** A query `where` testing a column against a list parameter
+   *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
+  "expr:listMembership@query",
   /** A query `where` with a leaf the parameters alone decide (`type == null`,
    *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
   "expr:paramTerm@query",

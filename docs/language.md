@@ -1042,7 +1042,9 @@ A `T?` is not usable where a `T` is required — `+` needs two `string`s, and
 every member read needs a receiver that cannot be null (`loom.nullable-receiver`
 rejects `path.trim()`, `path.length` and `addr.city` on a `string?` / `Addr?`,
 because every backend emits a bare dereference; a field read in a `ui` body is
-spelled null-safe and passes).  A **null test is the guard**: it narrows the
+spelled null-safe and passes, and a query condition tests an optional text
+column unguarded: a row with an empty value answers false to
+`this.path.startsWith(p)`).  A **null test is the guard**: it narrows the
 ternary branch it proves safe, the later operands of an `&&` (`x != null && …`)
 or `||` (`x == null || …`) chain, an `if` block, and the rest of a body after a
 `precondition x != null` or an `if x == null { return … }` guard
