@@ -2,7 +2,7 @@
 
 Reading data: the aggregate's read contract (`Order.get(id)`), the natural-key reads `getBy` / `findBy` over a declared `unique (…)` key, the restricted "queryable subset" a `where` clause admits, reusable `criterion` predicate specifications, `Agg.find(<Criterion>)` / `Agg.all(<Criterion>, sort:)` and `retrieval` query bundles with `sort`/`loads`, the `paged` read shape, the `ignoring` capability-filter bypass, and — the read-model surface that replaced the removed `view` — `projection` in its two flavours: **query-time** (`from … where … join … group by … select …`, computed on every read) and **folded** (`keyed by` + `on(e: Event) { … }`, a materialized read-model table). Reach for it when you need to know exactly what SQL a read lowers to on each backend, why a `where` is rejected, or which read shape (contract verb / criterion / retrieval / projection) to pick.
 
-> **Grammar:** `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.duplicate-repository`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.mask-flow`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`getHandler`, `pagedHandler`, `dashboard`)
+> **Grammar:** `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.mask-flow`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`getHandler`, `pagedHandler`, `dashboard`)
 
 All multi-backend examples below are generated from one scratch `system` (`Catalog` context: `Product`, `Customer`, `Order is softDeletable`) once per backend pin; output is excerpted.
 
@@ -45,7 +45,7 @@ let i = Invoice.getBy(number: n)        // this tenant's invoice `n`
 ```ts
 // node — the key read filters on `number`; `invoiceScope()` is the tenant floor every read ANDs in
 async getByNumber(number: string): Promise<Invoice> {
-  const rootRows = await this.db.select().from(schema.invoices)
+  const invoiceRows = await this.db.select().from(schema.invoices)
     .where(and(eq(schema.invoices.number, number), invoiceScope())).orderBy(asc(schema.invoices.id)).limit(1);
 ```
 
@@ -57,7 +57,7 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 - **`get` takes an id only.** `get(<Criterion>)` is refused (`loom.repo-get-criterion`), and the message points at `find`.
 - **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. In a workflow body an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`).
 - **`remove` is the one write.** It deletes the aggregate and yields no value.
-- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (no `audited` command, or a response record with no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
+- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (it is not `is changeAudited`, or its response record has no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
 
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
@@ -109,7 +109,7 @@ h = await read_order_history(orders, order_id)
 == elixir
 ```elixir
 # lib/shop/ordering/handlers/order_change_count.ex — the context's history reader
-with {:ok, h} <- Context.order_history(order_id) do
+with {:ok, h} <- Ordering.order_history(order_id) do
   {:ok, Enum.count(h)}
 end
 ```
@@ -161,7 +161,7 @@ async def order_trail(session: AsyncSession, order_id: OrderId) -> list[dict[str
 == elixir
 ```elixir
 # lib/shop/ordering/handlers/order_trail.ex
-with {:ok, h} <- (case Context.order_history(order_id) do
+with {:ok, h} <- (case Ordering.order_history(order_id) do
        {:error, :not_found} -> {:error, {:not_found, "Order #{order_id} not found"}}
        found -> found
      end) do
@@ -243,13 +243,13 @@ Each backend emits **one repository method per used (verb, tuple, `ignoring` sta
 ```ts
 // <context>/product.repository.ts
 async getBySku(sku: string): Promise<Product> {
-  const rootRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
-  if (rootRows.length === 0) throw new AggregateNotFoundError("not_found");
+  const productRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
+  if (productRows.length === 0) throw new AggregateNotFoundError("not_found");
   // …rehydrate
 }
 async findByRegionAndName(region: string, name: string): Promise<Product | null> { /* …returns null on a miss */ }
 async getBySkuIgnoringAll(sku: string): Promise<Product> {
-  const rootRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
+  const productRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
 // host/workflows.ts — the call site
@@ -294,7 +294,7 @@ async def get_by_sku(self, sku: str) -> Product:
 ```elixir
 # lib/elixir_api/catalog/product_repository.ex
 def get_by_sku(sku) do
-  query = from(record in ElixirApi.Catalog.Product, where: (record.sku == ^sku) and (not record.is_deleted))
+  query = from(product in ElixirApi.Catalog.Product, where: (product.sku == ^sku) and (not product.is_deleted))
 
   case Repo.one(query) do
     nil -> {:error, :not_found}
@@ -405,7 +405,7 @@ aggregate Rack is optimisticallyConcurrent {
 if (!(((await new CategoryShareRepository(db, events).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
 // …and the synthesized read on CategoryShare's repository
 async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<CategoryShare | null> {
-  const rootRows = await this.db.select().from(schema.categoryShares)
+  const categoryShareRows = await this.db.select().from(schema.categoryShares)
     .where(and(and(eq(schema.categoryShares.category, category), eq(schema.categoryShares.grantee, grantee)), categoryShareScope()))
     .orderBy(asc(schema.categoryShares.id)).limit(1);
   …
@@ -451,7 +451,7 @@ async findAllByOrdersForCustomer(c: string, page: number, pageSize: number, sort
   const countRows = await this.db.select({ value: count() }).from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true))));
   const total = Number(countRows[0]?.value ?? 0);
   const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;
-  const rootRows = await this.db.select().from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true)))).orderBy(orderBy).limit(pageSize).offset(offset);
+  const orderRows = await this.db.select().from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true)))).orderBy(orderBy).limit(pageSize).offset(offset);
   // …
   return { items, page, pageSize, total, totalPages };
 }
@@ -473,9 +473,9 @@ public async Task<Paged<Order>> FindAllByOrdersForCustomer(string c, int page, i
 ```java
 // OrderJpaRepository:  @Query("select e from Order e where e.customer = :c") Page<Order> findAllByOrdersForCustomer(@Param("c") String c, Pageable pageable);
 public Paged<Order> findAllByOrdersForCustomer(String c, int page, int pageSize, String sort, String dir) {
-    String __sortField = java.util.List.of("id", "customer", "ref", "total", "status", "placedAt").contains(sort) ? sort : "id";
-    Sort __sort = Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, __sortField);
-    var result = jpa.findAllByOrdersForCustomer(c, PageRequest.of(page - 1, pageSize, __sort));
+    String sortField = java.util.List.of("id", "customer", "ref", "total", "status", "placedAt").contains(sort) ? sort : "id";
+    Sort sortOrder = Sort.by("desc".equals(dir) ? Sort.Direction.DESC : Sort.Direction.ASC, sortField);
+    var result = jpa.findAllByOrdersForCustomer(c, PageRequest.of(page - 1, pageSize, sortOrder));
     return new Paged<>(result.getContent(), page, pageSize, (int) result.getTotalElements(), result.getTotalPages());
 }
 ```
@@ -492,13 +492,13 @@ async def find_all_by_orders_for_customer(self, c: str, page: int, page_size: in
 ```
 == elixir
 ```elixir
-def find_all_by_orders_for_customer(c, page \\ 1, page_size \\ 20, sort \\ "id", dir \\ "asc") do
-  query = from(record in D.Catalog.Order, where: (record.customer == ^c) and (not record.is_deleted))
+def page_orders_for_customer(c, page \\ 1, page_size \\ 20, sort \\ "id", dir \\ "asc") do
+  query = from(order in D.Catalog.Order, where: (order.customer == ^c) and (not order.is_deleted))
   total = Repo.aggregate(query, :count, :id)
   offset = (page - 1) * page_size
   sort_col = case sort do "customer" -> :customer  "ref" -> :ref  "total" -> :total  "status" -> :status  "placedAt" -> :placed_at  _ -> :id end
   dir_atom = if dir == "desc", do: :desc, else: :asc
-  items = query |> order_by([record], [{^dir_atom, field(record, ^sort_col)}]) |> limit(^page_size) |> offset(^offset) |> Repo.all()
+  items = query |> order_by([order], [{^dir_atom, field(order, ^sort_col)}]) |> limit(^page_size) |> offset(^offset) |> Repo.all()
   {:ok, %{items: items, page: page, pageSize: page_size, total: total, totalPages: if(page_size > 0, do: ceil(total / page_size), else: 0)}}
 end
 ```
@@ -586,7 +586,7 @@ retrieval BigActive(min: money) of Order {
 
 A retrieval is a domain declaration: it has no route and no `requires` of its own. To put one on the wire, expose it with [`pagedHandler(of: <Retrieval>, requires?: <Policy>)`](22-macros.md) + `pagedRoute(of: <Retrieval>)` — a paged route whose default order is the retrieval's `sort:` (§[paged `queryHandler`](#orderall--the-paged-queryhandler)).
 
-A retrieval lowers to one repository method (on node a phrase with its repository, `orders.findBigActive`; elsewhere `run<Name>`) that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Agg.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
+A retrieval lowers to one repository method (on node and java a phrase with its repository, `orders.findBigActive`; elsewhere `run<Name>`) that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Agg.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
 
 ::: tabs backend
 == node
@@ -600,27 +600,27 @@ async findBigActive(min: Decimal, page?: { offset?: number; limit?: number }): P
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Orders/BigActiveSpec.cs — an Ardalis Specification bundling the criterion + sort
-public sealed class BigActiveSpec : Specification<Order>
+// <Context>/Domain/Orders/OrdersBigActiveSpec.cs — an Ardalis Specification bundling the criterion + sort
+public sealed class OrdersBigActiveSpec : Specification<Order>
 {
-    public BigActiveSpec(decimal min)
+    public OrdersBigActiveSpec(decimal min)
     {
         Query.Where(new HighValueCriterion(min).ToExpression()).OrderByDescending(x => x.Total).ThenBy(x => x.Ref);
     }
 }
-// OrderRepository.RunBigActiveAsync(decimal min, (int? offset, int? limit)? page = null, FilterBypass bypass = default, …)
+// OrderRepository.FindBigActiveAsync(decimal min, (int? offset, int? limit)? page = null, FilterBypass bypass = default, …)
 //   var __q = _db.Orders.AsQueryable();  if (bypass.All) __q = __q.IgnoreQueryFilters(); …
 ```
 == java
 ```java
-public List<Order> runBigActive(BigDecimal min, Integer offset, Integer limit) {
-    return jpa.findAll(OrderCriteria.HighValue(min),
+public List<Order> findBigActive(BigDecimal min, Integer offset, Integer limit) {
+    return jpa.findAll(OrderCriteria.highValue(min),
         new OffsetLimitPageRequest(offset, limit, Sort.by(Sort.Order.desc("total"), Sort.Order.asc("ref")))).getContent();
 }
 ```
 == python
 ```python
-async def run_big_active(self, min: Decimal, offset: int | None = None, limit: int | None = None) -> list[Order]:
+async def big_active(self, min: Decimal, offset: int | None = None, limit: int | None = None) -> list[Order]:
     query = select(OrderRow).where(and_((OrderRow.total >= min), not_(OrderRow.is_deleted))).order_by(OrderRow.total.desc(), OrderRow.ref.asc())
     if offset is not None:
         query = query.offset(offset)
@@ -674,7 +674,7 @@ var domain = await _orders.All(query.Page, query.PageSize, query.Sort, query.Dir
 ```
 == java
 ```java
-return ordersRepository.findAllPaged(page, pageSize, sort, dir);
+return orderRepository.findAllPaged(page, pageSize, sort, dir);
 ```
 == python
 ```python
@@ -702,7 +702,7 @@ api CatalogApi has routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
 request: { query: z.object({ min: moneySchema, page: z.coerce.number().int().min(1).max(1000000).default(1), pageSize: z.coerce.number().int().min(1).max(500).default(20), sort: z.string().default("id"), dir: z.string().default("asc") }) },
 // …
 const result = await orders.findAllByHighValue(min, query.page, query.pageSize, query.sort, query.dir);
-return httpCtx.json({ ...result, items: result.items.map((item) => orders.toWire(item)) }, 200);
+return c.json({ ...result, items: result.items.map((item) => orders.toWire(item)) }, 200);
 ```
 == dotnet
 ```csharp
@@ -717,7 +717,7 @@ public async ValueTask<Paged<OrderResponse>> Handle(ListBigQuery query, Cancella
 ```java
 // <context>/application/ListBigHandler.java
 public Paged<Order> handle(BigDecimal min, int page, int pageSize, String sort, String dir) {
-    return ordersRepository.findAllByHighValue(min, page, pageSize, sort, dir);
+    return orderRepository.findAllByHighValue(min, page, pageSize, sort, dir);
 }
 ```
 == python
@@ -732,9 +732,9 @@ async def list_big(session: AsyncSession, min: Decimal, page: int, page_size: in
 ```elixir
 # lib/d_web/<api>/catalog_api_routes_controller.ex
 def list_big(conn, params) do
-  with {:ok, page_arg} <- page_param(params, "page", 1, 1000000),
-       {:ok, page_size_arg} <- page_param(params, "pageSize", 20, 500),
-       {:ok, result} <- D.Catalog.find_all_by_high_value_order(params["min"], page_arg, page_size_arg, Map.get(params, "sort", "id"), Map.get(params, "dir", "asc")) do
+  with {:ok, page} <- page_param(params, "page", 1, 1000000),
+       {:ok, page_size} <- page_param(params, "pageSize", 20, 500),
+       {:ok, result} <- Catalog.page_orders_high_value(params["min"], page, page_size, Map.get(params, "sort", "id"), Map.get(params, "dir", "asc")) do
     json(conn, %{result | items: Enum.map(result.items, &serialize/1)})
   end
 end
@@ -777,7 +777,7 @@ async findBigIgnoringSoftDeletable(page?: { offset?: number; limit?: number }): 
 
 ```python
 # python — the same read
-async def run_find_all_by_big_ignoring_soft_deletable(self, offset: int | None = None, limit: int | None = None) -> list[Order]:
+async def find_big_ignoring_soft_deletable(self, offset: int | None = None, limit: int | None = None) -> list[Order]:
     query = select(OrderRow).where((OrderRow.total > 10)).execution_options(ignoring=frozenset({"softDeletable"}))
 ```
 
@@ -804,7 +804,7 @@ domainService ProductQueries {
 == node
 ```ts
 async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<Product | null> {
-  const rootRows = await this.db.select().from(schema.products)
+  const productRows = await this.db.select().from(schema.products)
     .where(productsInRegionCriterion(region)).orderBy(asc(schema.products.id)).limit(1);
   …
 }
@@ -824,12 +824,12 @@ public async Task<Product?> FindByIdIgnoringSoftDeletable(ProductId id, Cancella
 java.util.List<Product> findFirstProductsInRegionIgnoringSoftDeletable(@Param("region") String region, Pageable pageable);
 
 // ProductRepositoryImpl: the promoted softDeletable @Filter is disabled around the read
-__session.disableFilter("softDeletable");
+session.disableFilter("softDeletable");
 try {
     var result = jpa.findFirstProductsInRegionIgnoringSoftDeletable(region, PageRequest.of(0, 1)).stream().findFirst().orElse(null);
     …
 } finally {
-    __session.enableFilter("softDeletable");
+    session.enableFilter("softDeletable");
 }
 ```
 == python
@@ -841,8 +841,8 @@ async def find_by_id_ignoring_soft_deletable(self, id: ProductId) -> Product | N
 == elixir
 ```elixir
 def find_first_products_in_region_ignoring_soft_deletable(region) do
-  query = from(record in ElixirApi.Catalog.Product, where: record.region == ^region)
-  {:ok, Repo.one(from(record in query, order_by: [asc: record.id], limit: 1))}
+  query = from(product in ElixirApi.Catalog.Product, where: product.region == ^region)
+  {:ok, Repo.one(from(product in query, order_by: [asc: product.id], limit: 1))}
 end
 ```
 ::: end
@@ -862,7 +862,7 @@ Both may declare row fields (`name: type`), take parameters (`projection OrdersI
 
 ### Query-time — `from … select …`
 
-The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the key is an `<Agg> id`, on the source row or on an earlier join's row, as in `join Region as r on c.region`; anything else is refused with `loom.projection-join-key-mismatch`; two joins may load the same aggregate under two aliases), and `select` fills each declared field from the source alias and join aliases. The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
+The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the key is an `<Agg> id`, on the source row or on an earlier join's row, as in `join Region as r on c.region`; anything else is refused with `loom.projection-join-key-mismatch`; two joins may load the same aggregate under two aliases), and `select` fills each declared field from the source alias and join aliases, with a value of the field's type (`loom.projection-select-type`). The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
 
 ```ddd
 projection OrderWithCustomer {
@@ -892,32 +892,33 @@ const projected = rows.map((r) => {
 ```csharp
 // <Context>/Application/Projections/OrderWithCustomerQpHandler.cs
 var domain = await _repo.OrderWithCustomer(cancellationToken);
-var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);
-return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById.TryGetValue(d.CustomerId, out var __j0) ? (string?)(__j0.Name) : null)).ToList();
+var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(item => item.Id);
+return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById.TryGetValue(d.CustomerId, out var joined) ? (string?)(joined.Name) : null)).ToList();
 ```
 == java
 ```java
 // application/views/CatalogQueryProjections.java
 public List<OrderWithCustomerRow> orderWithCustomer() {
-    var customerById = customersRepository.findAll().stream().collect(Collectors.toMap(__a -> __a.id().value(), __a -> __a));
-    return ordersRepository.orderWithCustomer().stream()
+    var customerById = customerRepository.findAll().stream()
+        .collect(Collectors.toMap(loaded -> loaded.id().value(), loaded -> loaded));
+    return orderRepository.orderWithCustomer().stream()
         .map(a -> new OrderWithCustomerRow(a.id().value(), a.ref(), customerById.get(a.customerId().value()) == null ? null : customerById.get(a.customerId().value()).name()))
         .toList();
 }
 ```
 == python
 ```python
-# app/host/query_projections_routes.py
+# app/host/query_projection_routes.py
 rows = await repo.order_with_customer()
-customer_by_id = {str(a.id): a for a in await customer_repo.find_many_by_ids([r.customer_id for r in rows])}
-return [{"orderId": r.id, "ref": r.ref, "customerName": (__j0.name if (__j0 := customer_by_id.get(str(r.customer_id))) is not None else None)} for r in rows]
+customer_by_id = {str(customer.id): customer for customer in await customer_repo.find_many_by_ids([order.customer_id for order in rows])}
+return [{"orderId": order.id, "ref": order.ref, "customerName": (joined.name if (joined := customer_by_id.get(str(order.customer_id))) is not None else None)} for order in rows]
 ```
 == elixir
 ```elixir
 # lib/d/catalog/query_projections/order_with_customer.ex
 rows = from(record in D.Catalog.Order, where: not record.is_deleted) |> Repo.all()
 customer_by_id = from(row in D.Catalog.Customer, where: row.id in ^Enum.map(rows, fn record -> record.customer_id end)) |> Repo.all() |> Map.new(&{&1.id, &1})
-Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: __joined(Map.get(customer_by_id, record.customer_id), :name)} end)
+Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: joined(Map.get(customer_by_id, record.customer_id), :name)} end)
 ```
 ::: end
 
@@ -986,8 +987,8 @@ return {"total": int(row[0] or 0), "revenue": money_str(Decimal(row[1] or 0))}
 ```
 == elixir
 ```elixir
-row = from(record in D.Catalog.Order, where: (record.status == ^"Confirmed") and (not record.is_deleted), select: %{total: count(record.id), revenue: sum(record.total)}) |> Repo.one()
-%{total: row.total || 0, revenue: __money_wire(row.revenue || 0)}
+row = from(order in D.Catalog.Order, where: (order.status == ^"Confirmed") and (not order.is_deleted), select: %{total: count(order.id), revenue: sum(order.total)}) |> Repo.one()
+%{total: row.total || 0, revenue: money_to_wire(row.revenue || 0)}
 ```
 ::: end
 
@@ -1042,7 +1043,7 @@ select(OrderRow.status, func.count(), func.sum(OrderRow.total)).select_from(Orde
 ```
 == elixir
 ```elixir
-from(record in D.Catalog.Order, where: not record.is_deleted, group_by: record.status, order_by: record.status, select: %{status: record.status, orders: count(record.id), revenue: sum(record.total)})
+from(order in D.Catalog.Order, where: not order.is_deleted, group_by: order.status, order_by: order.status, select: %{status: order.status, orders: count(order.id), revenue: sum(order.total)})
 ```
 ::: end
 
@@ -1074,10 +1075,10 @@ const rows = await db.select({ day: sql`date_trunc('day', ${schema.orders.placed
 ```
 == elixir
 ```elixir
-from(record in D.Catalog.Order, where: not record.is_deleted,
-  group_by: fragment("date_trunc('day', ?)", record.placed_at),
-  order_by: fragment("date_trunc('day', ?)", record.placed_at),
-  select: %{day: fragment("date_trunc('day', ?)", record.placed_at), revenue: sum(record.total)})
+from(order in D.Catalog.Order, where: not order.is_deleted,
+  group_by: fragment("date_trunc('day', ?)", order.placed_at),
+  order_by: fragment("date_trunc('day', ?)", order.placed_at),
+  select: %{day: fragment("date_trunc('day', ?)", order.placed_at), revenue: sum(order.total)})
 ```
 ::: end
 
@@ -1104,12 +1105,12 @@ const TopRankedQuery = z.object({
   maxRank: z.coerce.number().int().min(-2147483648, "Integer out of range").max(2147483647, "Integer out of range").openapi({ format: "int32" }),
 }).openapi("TopRankedQuery");
 // …
-      const { maxRank } = httpCtx.req.valid("query");
+      const { maxRank } = c.req.valid("query");
       const [row] = await db.select({ providers: count() }).from(schema.matchResults).where(lte(schema.matchResults.rank, maxRank));
 ```
 == python
 ```python
-# app/host/query_projections_routes.py
+# app/host/query_projection_routes.py
 async def top_ranked_projection(max_rank: Annotated[Int32Param, Query(alias="maxRank")], session: SessionDep) -> dict[str, object]:
     row = (await session.execute(select(func.count()).select_from(MatchResultRow).where((MatchResultRow.rank <= max_rank)))).one()
 ```
@@ -1130,12 +1131,12 @@ public TopRankedRow topRanked(int maxRank) {
 == elixir
 ```elixir
 # lib/d_web/<api>/query_projections_controller.ex
-case __check_find_params(params, [{"maxRank", {:integer, -2147483648, 2147483647}, true}]) do
+case check_params(params, [{"maxRank", {:integer, -2147483648, 2147483647}, true}]) do
   {:error, param_errors} ->
     DWeb.Platform.ProblemDetails.validation_errors_response(conn, param_errors)
 
   :ok ->
-    data = D.Runs.QueryProjections.TopRanked.run(__find_int(params["maxRank"]), current_user)
+    data = D.Runs.QueryProjections.TopRanked.run(parse_int(params["maxRank"]), current_user)
     json(conn, data)
 end
 ```
@@ -1203,7 +1204,7 @@ One more condition bites the surviving document `count()`: a capability-filtered
 
 ### Folded — `keyed by` + `on(e: Event)`
 
-A projection with no query clauses and one or more `on(e: <Event>) { … }` handlers is a **materialized read model**: a table with one row per `keyed by` key, updated by a pure fold on each event. `keyed by` must name a declared id-shaped field (`loom.projection-key-unknown` / `-key-not-id`); the routing key is `e.<key>` unless `by <expr>` says otherwise (an event without the key field and no `by` is `loom.projection-event-unkeyed`). The grammar makes `keyed by` optional — but a *fold* without it has no key to route by and is refused by that same `loom.projection-event-unkeyed`; the keyless ("singleton") projection is the query-time whole-table aggregation above, not a fold. Each event type folds in exactly one handler (`loom.projection-duplicate-on`), and the body is a **pure fold** — `:=` assignments, `+=` / `-=` and `let` only; an `emit`, a call, a guard or a `return` is `loom.projection-fold-impure` (use a workflow `on(e)` reactor instead). The statements apply in order, each reading the row as the ones before it left it; a collection `+=` appends one element and a collection `-=` removes every equal element. The key field is never assigned (`loom.projection-key-assign`): the row is created with the key the fold routes by (**D-PROJECTION-FOLD**). A fresh row starts each column at its declared default, else a required column at its type's neutral zero (`0`, `false`, `""`, the empty list), else (an optional column) null; a required column whose type has no zero (a datetime, an enum, an id, a value object) must declare a default (`loom.projection-field-no-start`) (**D-PROJECTION-ROW-SEED**); a `+=` / `-=` on an optional field with no default has nothing to start from and is refused (`loom.projection-accumulate-optional`). A fold runs after the command that raised its event commits, isolated per handler: a failing fold is logged `reactor_failed` and never fails the command (**D-PROJECTION-FOLD-AFTER-COMMIT**). A durably delivered event folds once: the fold claims the event in the consumer inbox in the transaction that saves the row, so a redelivery changes nothing (**D-CONSUMER-INBOX**). An `on(e: E)` handler IS the subscription (**D-PROJECTION-IMPLICIT-SUB**): a fold whose event no `channel` carries still dispatches in-process on all five backends, so no carrying channel is required. The warning that once demanded one, `loom.projection-event-uncarried`, was retired with the decision; folding an event that carries a `mask unless` field would launder the masked value into an unredacted row, so it is refused too (`loom.field-mask-projection-source` — see [chapter 17](17-auth.md)). In a tenant system a fold over `tenantOwned` producers' events is tenant-scoped: each row is stamped with the event's tenant (read from the event metadata), keyed by `(tenant_id, <key>)`, and every read applies the tenant floor; a fold over only shared (tenant-less) events is exempt, and one mixing the two is refused (`loom.tenancy-folded-projection-mixed`) — see [`../tenancy.md`](../tenancy.md#folded-projections--rows-carry-the-events-tenant).
+A projection with no query clauses and one or more `on(e: <Event>) { … }` handlers is a **materialized read model**: a table with one row per `keyed by` key, updated by a pure fold on each event. `keyed by` must name a declared id-shaped field (`loom.projection-key-unknown` / `-key-not-id`); the routing key is `e.<key>` unless `by <expr>` says otherwise (an event without the key field and no `by` is `loom.projection-event-unkeyed`, and one whose key may be absent is `loom.event-key-optional`). The grammar makes `keyed by` optional — but a *fold* without it has no key to route by and is refused by that same `loom.projection-event-unkeyed`; the keyless ("singleton") projection is the query-time whole-table aggregation above, not a fold. Each event type folds in exactly one handler (`loom.projection-duplicate-on`), and the body is a **pure fold** — `:=` assignments, `+=` / `-=` and `let` only; an `emit`, a call, a guard or a `return` is `loom.projection-fold-impure` (use a workflow `on(e)` reactor instead). The statements apply in order, each reading the row as the ones before it left it; a collection `+=` appends one element and a collection `-=` removes every equal element. The key field is never assigned (`loom.projection-key-assign`): the row is created with the key the fold routes by (**D-PROJECTION-FOLD**). A fresh row starts each column at its declared default, else a required column at its type's neutral zero (`0`, `false`, `""`, the empty list), else (an optional column) null; a required column whose type has no zero (a datetime, an enum, an id, a value object) must declare a default (`loom.projection-field-no-start`) (**D-PROJECTION-ROW-SEED**); a `+=` / `-=` on an optional field with no default has nothing to start from and is refused (`loom.projection-accumulate-optional`). A fold runs after the command that raised its event commits, isolated per handler: a failing fold is logged `reactor_failed` and never fails the command (**D-PROJECTION-FOLD-AFTER-COMMIT**). A durably delivered event folds once: the fold claims the event in the consumer inbox in the transaction that saves the row, so a redelivery changes nothing (**D-CONSUMER-INBOX**). An `on(e: E)` handler IS the subscription (**D-PROJECTION-IMPLICIT-SUB**): a fold whose event no `channel` carries still dispatches in-process on all five backends, so no carrying channel is required. The warning that once demanded one, `loom.projection-event-uncarried`, was retired with the decision; folding an event that carries a `mask unless` field would launder the masked value into an unredacted row, so it is refused too (`loom.field-mask-projection-source` — see [chapter 17](17-auth.md)). In a tenant system a fold over `tenantOwned` producers' events is tenant-scoped: each row is stamped with the event's tenant (read from the event metadata), keyed by `(tenant_id, <key>)`, and every read applies the tenant floor; a fold over only shared (tenant-less) events is exempt, and one mixing the two is refused (`loom.tenancy-folded-projection-mixed`) — see [`../tenancy.md`](../tenancy.md#folded-projections--rows-carry-the-events-tenant).
 
 ```ddd
 event OrderConfirmed { orderRef: Order id, at: datetime }
@@ -1239,7 +1240,7 @@ export async function foldOrderConfirmedIntoOrderBoard(db, e: Events.OrderConfir
 ```
 == python
 ```python
-# app/host/projections_routes.py — the fold + GET /projections/order_board[/{key}]
+# app/host/projection_routes.py — the fold + GET /projections/order_board[/{key}]
 ```
 == elixir
 ```elixir

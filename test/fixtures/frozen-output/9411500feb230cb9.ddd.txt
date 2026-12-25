@@ -1,4 +1,4 @@
-system Shop { subdomain Sales { context Orders {
+system Shop { subdomain Sales { context Orders has handlers {
   enum OrderStatus { Placed Shipped }
   event OrderPlaced  { order: Order id, customer: Customer id }
   event OrderShipped { order: Order id }

@@ -4,16 +4,17 @@
 
 import { describe, expect, it } from "vitest";
 import { messageKey } from "../../../src/generator/_walker/i18n-extract.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const system = (pageBody: string): string => `
+const system = (pageBody: string): string =>
+  bindUiApis(`
 system S {
   subdomain Shop { context Cart has handlers { aggregate Item is optimisticallyConcurrent, has crud { name: string } } }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource cartState { for: Cart, kind: state, use: primary }
   ui Web {
-    api Cart: ShopApi
     frame: Frame {
       banner: { start: Heading { "Acme", level: 3 } },
       footer: Text { "Read the ", Bold { "terms" }, " first" }
@@ -21,8 +22,8 @@ system S {
     page Landing { route: "/" body: ${pageBody} }
   }
   deployable api { platform: node contexts: [Cart] dataSources: [cartState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: shadcn targets: api ui: Web { Cart: api } port: 3001 }
-}`;
+  deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 }
+}`);
 
 describe("frame region text", () => {
   it("is catalogued under the frame key prefix, even when it is the only text", async () => {

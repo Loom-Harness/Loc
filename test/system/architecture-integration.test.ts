@@ -21,7 +21,7 @@ system Acme {
   // ── LAYER 1: domain ─────────────────────────────────────────
   subdomain Sales {
     context Orders has handlers, pagedHandler(of: Email) {
-      aggregate Customer is optimisticallyConcurrent { name: string  email: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
       criterion Email(email: string) of Customer = this.email == email
     }
   }
@@ -42,14 +42,11 @@ system Acme {
 
   // ── LAYER 4: UI consumer ────────────────────────────────────
   ui WebApp {
-    api Sales: SalesApi
-    api Mktg:  MarketingApi
-
     page Home {
       route: "/"
       body: Stack {
         Heading { "Acme" },
-        Text { Sales.Customer.all.isLoading }
+        Text { SalesApi.Customer.all.isLoading }
       }
     }
 
@@ -59,9 +56,9 @@ system Acme {
       body: Stack {
         Field { "Name", bind: name },
         Button {"Save",
-          disabled: Sales.Customer.create.isPending,
+          disabled: SalesApi.Customer.create.isPending,
           onClick: e => {
-            Sales.Customer.create.mutate({ name: name })
+            SalesApi.Customer.create.mutate({ name: name })
           }}
       }
     }
@@ -98,7 +95,7 @@ system Acme {
     platform: web
     design: mantine
     targets: salesApi
-    ui: WebApp { Sales: salesApi, Mktg: mktgApi }
+    ui: WebApp { SalesApi: salesApi }
     port: 3002
   }
 }
@@ -167,21 +164,18 @@ describe("Architecture integration — full Acme example", () => {
     expect(lookup).toMatch(/const \{ email \} = useParams<\{ email: string \}>\(\);/);
   });
 
-  it("rejects shape if a UI param is unbound at deployable level", async () => {
-    const broken = ACME_EXPLICIT.replace(
-      "ui: WebApp { Sales: salesApi, Mktg: mktgApi }",
-      "ui: WebApp { Sales: salesApi }",
+  it("rejects an api the ui names and the deployable leaves unbound", async () => {
+    const { errors } = await build(
+      ACME_EXPLICIT.replace("ui: WebApp { SalesApi: salesApi }", "ui: WebApp"),
     );
-    const { errors } = await build(broken);
-    expect(
-      errors.some((e) => /missing a binding for ui parameter 'Mktg: MarketingApi'/.test(e)),
-    ).toBe(true);
+    expect(errors.join("\n")).toContain("Write `ui: WebApp { SalesApi: salesApi }` on 'webApp'");
   });
 
-  it("rejects shape if backend doesn't serve a bound UI param's api", async () => {
-    const broken = ACME_EXPLICIT.replace("serves: MarketingApi\n    port: 3001", "port: 3001");
-    const { errors } = await build(broken);
-    expect(errors.some((e) => /'mktgApi' does not 'serves: MarketingApi'/.test(e))).toBe(true);
+  it("rejects a bound backend that doesn't serve the api", async () => {
+    const { errors } = await build(
+      ACME_EXPLICIT.replace("serves: SalesApi", "serves: MarketingApi"),
+    );
+    expect(errors.join("\n")).toContain("'salesApi' does not 'serves: SalesApi'");
   });
 
   // The legacy "primary storage missing" validation is gone — per

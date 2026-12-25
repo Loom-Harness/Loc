@@ -1,15 +1,7 @@
-// Printer coverage for the aggregate-header modifier REGION.
-//
-// The corpus round-trip (`print-structural-roundtrip.test.ts`) only exercises
-// what `examples/` + `web/src/examples/` happen to declare, and neither
-// `crossTenant` nor `audited` appears there — so both printer branches were
-// unpinned.  A dropped branch is silent: the printer just omits the modifier,
-// so `.ddd` source ejected by the LSP "unfold macro" action loses the flag and
-// the aggregate quietly stops being cross-tenant / audited.
-//
-// These pin the emission AND the round-trip (print → re-parse → same flags),
-// including the M-T5.17 sort-by-meaning ordering: realization modifiers land in
-// the header region after the name, with `abstract` still leading.
+// Printer coverage for the aggregate-header modifier REGION: `persistedAs:` and
+// the `is` / `has` items follow the name, with `abstract` leading.  A dropped
+// printer branch is silent (`unfold` ejects source without the modifier), so
+// these pin the emission and the round-trip.
 
 import { describe, expect, it } from "vitest";
 import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
@@ -49,39 +41,22 @@ function findAggregate(model: Model): Aggregate {
 }
 
 describe("aggregate-header modifier printing", () => {
-  it("prints `crossTenant` in the header region, not the prefix slot", () => {
-    const printed = printedFor("aggregate Plan crossTenant");
-    expect(printed).toContain("aggregate Plan crossTenant");
-    expect(printed).not.toContain("crossTenant aggregate");
+  it("keeps `abstract` leading while the modifiers follow the name", () => {
+    const printed = printedFor("abstract aggregate Base persistedAs: eventLog is softDeletable");
+    expect(printed).toContain("abstract aggregate Base persistedAs: eventLog is softDeletable");
   });
 
-  it("prints `audited` in the header region", () => {
-    const printed = printedFor("aggregate Cart audited");
-    expect(printed).toContain("aggregate Cart audited");
-    expect(printed).not.toContain("audited aggregate");
-  });
-
-  it("keeps `abstract` leading while the realization modifiers follow the name", () => {
-    const printed = printedFor("abstract aggregate Base crossTenant audited");
-    expect(printed).toContain("abstract aggregate Base");
-    expect(printed.indexOf("abstract")).toBeLessThan(printed.indexOf("aggregate Base"));
-    expect(printed.indexOf("aggregate Base")).toBeLessThan(printed.indexOf("crossTenant"));
-  });
-
-  // The point of a printer test: what it emits must parse back to the same flags.
-  it("round-trips both flags through print → re-parse", () => {
-    const printed = printedFor("aggregate Cart crossTenant audited");
+  // The point of a printer test: what it emits must parse back to the same model.
+  it("round-trips through print → re-parse", () => {
+    const printed = printedFor("aggregate Cart persistedAs: eventLog has crud");
     const re = parseRawResult(printed);
     expect(re.parserErrors, `printed source must parse:\n${printed}`).toEqual([]);
     const agg = findAggregate(re.value as Model);
-    expect(agg.crossTenant).toBe(true);
-    expect(agg.audited).toBe(true);
+    expect(agg.persistedAs).toBe("eventLog");
+    expect(agg.header?.items.map((i) => [i.word, i.call.name])).toEqual([["has", "crud"]]);
   });
 
-  it("omits both when unset (off pays nothing in the printed source)", () => {
-    const printed = printedFor("aggregate Plain");
-    expect(printed).toContain("aggregate Plain");
-    expect(printed).not.toContain("crossTenant");
-    expect(printed).not.toContain("audited");
+  it("omits the modifiers when unset (off pays nothing in the printed source)", () => {
+    expect(printedFor("aggregate Plain")).toContain("aggregate Plain {");
   });
 });

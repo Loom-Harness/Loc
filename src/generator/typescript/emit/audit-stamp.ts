@@ -303,8 +303,8 @@ export function stampDocumentUpdateData(agg: EnrichedAggregateIR, row: string): 
     : row;
 }
 
-/** True when a document aggregate's update path stamps (`onUpdate` assignments). */
-export function documentUpdateStamps(agg: EnrichedAggregateIR): boolean {
+/** True when `agg`'s update path stamps (`onUpdate` assignments). */
+export function stampsOnUpdate(agg: EnrichedAggregateIR): boolean {
   return updateStampEntries(agg).length > 0;
 }
 

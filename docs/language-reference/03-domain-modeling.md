@@ -180,7 +180,7 @@ class Money:
 == elixir
 ```elixir
 # lib/api_elixir/orders/order.ex — a VO is its leaf columns plus a virtual field
-field :total, Loom.ValueObject, fields: [...], virtual: true
+field :total, App.ValueObject, fields: [...], virtual: true
 field :total_amount, :decimal
 field :total_currency, Ecto.Enum, values: [:USD, :EUR]
 
@@ -232,13 +232,13 @@ def is_at(self, pier: str, position: int) -> bool:
 ```
 == elixir
 ```elixir
-def is_at(%Api.C.Ship{} = record, pier, position) do
-  (Loom.ValueObject.equal?(record.berth, %{pier: pier, position: position}))
+def is_at(%Api.C.Ship{} = ship, pier, position) do
+  Api.ValueObject.equal?(ship.berth, %{pier: pier, position: position})
 end
 ```
 :::
 
-A `ui` expression compares by fields too. On the JavaScript frontends a value object is the plain JSON the wire delivered, so `===` would compare references; the comparison renders through a `loomValueEquals` helper emitted into the file that uses it (Flutter: `lib/value_equals.dart`). Feliz renders F# structural `=` and HEEx Elixir's `==`. A comparison with `null` is a presence test on every frontend.
+A `ui` expression compares by fields too. On the JavaScript frontends a value object is the plain JSON the wire delivered, so `===` would compare references; the comparison renders through a `valueEquals` helper emitted into the file that uses it (Flutter: `lib/value_equals.dart`). Feliz renders F# structural `=` and HEEx Elixir's `==`. A comparison with `null` is a presence test on every frontend.
 
 ```ddd
 component Split(a: Berth, b: Berth) { body: Text { a == b ? "same" : "split" } }
@@ -246,7 +246,7 @@ component Split(a: Berth, b: Berth) { body: Text { a == b ? "same" : "split" } }
 
 ```tsx
 // web/src/components/Split.tsx
-<p className="text-sm leading-relaxed">{(loomValueEquals(a, b) ? "same" : "split")}</p>
+<p className="text-sm leading-relaxed">{(valueEquals(a, b) ? "same" : "split")}</p>
 ```
 
 ## `entity` parts & `contains`
@@ -506,7 +506,7 @@ account._streamVersion = version;
 
 ## `enum`
 
-An `enum` is a closed set of bare-identifier values, referenced bare in expressions and defaults (`status := Confirmed`). It emits as a native enum on every backend and as a **`TEXT` column** for the DB layer on every backend (`mapTypeToColumn` maps `enum → text`; node keeps the literal union via `text(col, { enum: … })`, .NET via `HasConversion<string>()`, java via `@Enumerated(STRING)`, Ecto via `Ecto.Enum`) — members re-quoted into string literals (the source `US` arrives at the compiler as the 2-char string `US`; see [Lexical structure](01-lexical-structure.md) §Literals). Duplicate members are `loom.duplicate-enum-value`; an enum may not share a name with an aggregate (`loom.enum-shadows-root`).
+An `enum` is a closed set of bare-identifier values, referenced bare in expressions and defaults (`status := Confirmed`). It emits as a native enum on every backend and as a **`TEXT` column** for the DB layer on every backend (`mapTypeToColumn` maps `enum → text`; node keeps the literal union via `text(col, { enum: … })`, .NET via `HasConversion<string>()`, java via `@Enumerated(STRING)`, Ecto via `Ecto.Enum`) — members re-quoted into string literals (the source `US` arrives at the compiler as the 2-char string `US`; see [Lexical structure](01-lexical-structure.md) §Literals). Duplicate members are `loom.duplicate-enum-value`; an enum may not share a name with another type of its context (`loom.duplicate-context-type`) or with a root-level enum (`loom.enum-shadows-root`).
 
 ```ddd
 context Orders {
@@ -648,7 +648,7 @@ class CreateOrderRequest(BaseModel):
 # lib/api_elixir/orders/order.ex — default on the Ecto field …
 field :note, :string, default: "pending"
 # lib/api_elixir/orders/order_changeset.ex — … and on the create changeset
-|> __default(:note, "pending")
+|> put_default(:note, "pending")
 ```
 ::: end
 
@@ -1015,7 +1015,7 @@ if (context.Exception is Npgsql.PostgresException { SqlState: "23505" }
     || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException due
         && due.InnerException is Npgsql.PostgresException { SqlState: "23505" }))
 {
-    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", trace_id);
+    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", traceId);
     context.ExceptionHandled = true;
     return;
 }
@@ -1047,7 +1047,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ## `sensitive(...)`
 
-`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted (`audited` is a keyword, so `sensitive(audited)` is refused). The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) of this secret` for a field that is both write-only and log-redacted.
+`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted. The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) of this secret` for a field that is both write-only and log-redacted.
 
 **Whose data it is.** Every clause names the row the value is about, because an audit trail records disclosures per person and nothing in a `Visit` with a patient and a doctor says which of them its notes concern. Leaving it out is `loom.sensitive-subject-missing`, in an audited model or not.
 
@@ -1148,14 +1148,14 @@ app.openapi(
     request: { body: { content: { "application/json": { schema: z.object({ orderId: z.string().uuid() }) } } } },
     responses: { 200: { /* OrderResponse */ }, 400: { /* … */ }, 404: { /* … */ }, 415: { /* … */ } },
   }),
-  async (httpCtx) => {
-    const body = httpCtx.req.valid("json");
+  async (c) => {
+    const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
     const orders = new OrderRepository(db, events);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);
-    return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+    return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
   },
 );
 ```

@@ -27,7 +27,7 @@ system Multi {
 
   subdomain S {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Widget is tenantOwned, optimisticallyConcurrent has crud { label: string }
       policy { write Org requires currentUser.isSystem }

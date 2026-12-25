@@ -198,6 +198,7 @@ import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
@@ -2686,7 +2687,18 @@ export function generateTypeScriptForContexts(
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
+  emitObservabilityFiles(
+    out,
+    system.deployable.name,
+    system.deployable.persistence === "mikroorm",
+    channelBindings.length > 0 ||
+      callsOtherSystems(contexts, {
+        resourceKinds: system.sys.dataSources
+          .filter((r) => system.deployable.dataSourceNames.includes(r.name))
+          .map((r) => r.kind),
+        apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
+      }),
+  );
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -4210,7 +4222,8 @@ import pg from "pg";
 import { serve } from "@hono/node-server";
 import * as schema from "${NODE_MODULES.hostSchema}";
 import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { baseLogger } from "${obsModule("log")}";
+${migImport}import { watchDatabase } from "${obsModule("database")}";
+import { baseLogger } from "${obsModule("log")}";
 import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`

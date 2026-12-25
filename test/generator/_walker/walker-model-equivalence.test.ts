@@ -24,6 +24,7 @@ import {
   type FrontendContract,
 } from "../../../src/ir/contract/frontend-contract.js";
 import type { BoundedContextIR, EnrichedSystemIR } from "../../../src/ir/types/loom-ir.js";
+import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
 import { enumPool, findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { CONTRACT_FRAMEWORKS, trackedFrontendModels } from "../../_helpers/frontend-models.js";
@@ -210,7 +211,11 @@ async function cells(): Promise<Cell[]> {
       for (const d of sys.deployables) {
         if (!d.uiName || !CONTRACT_FRAMEWORKS.has(d.uiFramework ?? "")) continue;
         // The contract a deployable is emitted from: built over the contexts it reads.
-        const contract = buildFrontendContract(model, sys, new Set(d.contextNames));
+        // The subject is the two adapters, so both models list the same
+        // operations: every one the context declares, as the enriched side does.
+        const contract = buildFrontendContract(model, sys, new Set(d.contextNames), (ctx) =>
+          frozenContractOperations(sys, ctx),
+        );
         out.push({
           file,
           deployable: d.name,

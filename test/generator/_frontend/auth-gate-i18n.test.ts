@@ -4,10 +4,12 @@
 // emitted widgets look them up instead of spelling English.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYS = (platform: "flutter" | "feliz", auth: string) => `
+const SYS = (platform: "flutter" | "feliz", auth: string) =>
+  bindUiApis(`
 system Helpdesk {
   roles { admin }
   user { id: string  role: string }
@@ -23,7 +25,6 @@ system Helpdesk {
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
-    api Support: SupportApi
     page Home {
       route: "/"
       title: "Helpdesk home"
@@ -35,8 +36,8 @@ system Helpdesk {
       body: Stack { Heading { "Admin", level: 1 } }
     }
   }
-  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp port: 3001 ${auth} }
+}`);
 
 const AUTH_KEYS = [
   "chrome.signIn",

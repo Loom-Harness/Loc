@@ -32,6 +32,7 @@ import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../../ir/types/migrations-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
+import { onStoringEntities } from "../../../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTphBase,
@@ -168,7 +169,7 @@ export function renderSchema(
   const schemaFor = (agg: AggregateIR): string | undefined => registerSchema(lookup?.(agg)?.schema);
   const prefixFor = (agg: AggregateIR): string | undefined => lookup?.(agg)?.tablePrefix;
   const manualOf = (agg: AggregateIR): ManualIndexIR[] => [
-    ...(lookup?.(agg)?.manualIndexes ?? []),
+    ...onStoringEntities(lookup?.(agg)?.manualIndexes ?? [], ctx.aggregates),
     ...builtinIndexesOf(agg),
   ];
   const tables: string[] = [];
@@ -235,7 +236,7 @@ export function renderSchema(
       continue;
     }
     if (isTphBase(agg, ctx.aggregates)) {
-      tables.push(emitTphTable(agg, ctx, { schema, prefix }));
+      tables.push(emitTphTable(agg, ctx, { schema, prefix, manual: manualOf(agg) }));
       continue;
     }
     // Event-sourced (`persistedAs: eventLog`): the aggregate's truth is its
@@ -997,7 +998,7 @@ function emitDocumentTable(
 function emitTphTable(
   base: AggregateIR,
   ctx: BoundedContextIR,
-  options: { schema?: string; prefix?: string } = {},
+  options: { schema?: string; prefix?: string; manual?: readonly ManualIndexIR[] } = {},
 ): string {
   const baseTable = aggregateTableName(base, ctx.aggregates);
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
@@ -1020,12 +1021,13 @@ function emitTphTable(
     }
   }
   // The indexes the migration puts on the shared table: its `X id` columns,
-  // the unique keys, the tenant read index.
+  // the unique keys, the tenant read index, the manual ones.
   const shared = [
     ...base.fields,
     ...tphConcretesOf(base, ctx.aggregates).flatMap((c) => ownFieldsOf(c, base)),
   ];
-  const entries = [...idColumnKeys(shared, ctx)].map(
+  const idColumns = [...idColumnKeys(shared, ctx)];
+  const entries = idColumns.map(
     (col) =>
       `    ${lowerFirst(base.name)}${pascalize(col)}Idx: index("${tableName}_${snake(col)}_idx").on(table.${col}),`,
   );
@@ -1034,8 +1036,8 @@ function emitTphTable(
     ...extraIndexEntries({
       entity: base.name,
       tableName,
-      declared: new Set(),
-      manual: undefined,
+      declared: new Set(idColumns.map((c) => `${tableName}_${snake(c)}_idx`)),
+      manual: options.manual,
       tenantReadsOf: tableReadsByTenant(base, ctx.aggregates) ? base : undefined,
       isColumn: (c) => c === "id" || seen.has(c),
     }),

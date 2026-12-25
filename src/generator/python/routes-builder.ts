@@ -46,7 +46,6 @@ import {
 import {
   type ApiOperationIR,
   apiStatusContext,
-  deriveAggregateOperations,
   derivedRouteTag,
   isAllFind,
   relativeOpPath,
@@ -59,6 +58,7 @@ import {
 } from "../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { deriveAggregateOperations } from "../../ir/util/derived-operations.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../ir/util/merge-patch.js";
 import {
   lifecycleGatesReadRow,
@@ -122,6 +122,7 @@ import {
   createModelValidator,
   withFieldConstraint,
 } from "./emit/wire-constraints.js";
+import { instanceVar } from "./instance-names.js";
 import { authModule, PYM, vAgg, vRepo } from "./layout.js";
 import { PY_NUMERIC } from "./numeric-codec.js";
 import { type PyResponseUnion, pyResponsesKwarg } from "./openapi-responses-py.js";
@@ -249,7 +250,7 @@ export function buildPyRoutesFile(
   const parts: EnrichedEntityPartIR[] = partsChildrenFirst(agg.parts);
   // Extern ops (docs/extern.md, extern (b)) route exactly like any
   // other public operation: the aggregate's `<op>` method (preconditions → hook
-  // → invariants) is a real method now, so `found.<op>(…)` drives the whole
+  // → invariants) is a real method now, so `<aggregate>.<op>(…)` drives the whole
   // framework flow — no separate registry dispatch.
   const publicOps = agg.operations.filter((o) => o.visibility === "public");
 
@@ -690,8 +691,8 @@ export function pyWireToDomain(expr: string, t: TypeIR, ctx: BoundedContextIR): 
       return `${pyVoOrEnum(t.name)}(${args})`;
     }
     case "array": {
-      const inner = pyWireToDomain("__v", t.element, ctx);
-      return inner === "__v" ? `list(${expr})` : `[${inner} for __v in ${expr}]`;
+      const inner = pyWireToDomain("__item", t.element, ctx);
+      return inner === "__item" ? `list(${expr})` : `[${inner} for __item in ${expr}]`;
     }
     case "optional": {
       const inner = pyWireToDomain(expr, t.inner, ctx);
@@ -761,9 +762,9 @@ function createAuditCall(agg: EnrichedAggregateIR): string[] {
     `        operation_id=${JSON.stringify(camelId(opCreate(agg.name)))},`,
     '        action="create",',
     `        target_type=${JSON.stringify(agg.name)},`,
-    "        target_id=str(created.id),",
+    `        target_id=str(${instanceVar(agg)}.id),`,
     `        before=${H.JSON}.NULL,`,
-    "        after=repo.to_wire(created),",
+    `        after=repo.to_wire(${instanceVar(agg)}),`,
     "    )",
   ];
 }
@@ -786,13 +787,15 @@ function createRoute(
     return lines(
       `@router.post("${relativeOpPath(apiOp)}", status_code=201, response_model=Create${agg.name}Response, operation_id="${camelId(apiOp.idTokens)}"${derivedResponsesKwarg(apiOp)})`,
       `async def create_${snake(agg.name)}(${pyCommandBodyParam(`Create${agg.name}Request`, createInputFields(agg))}, session: SessionDep) -> dict[str, object]:`,
-      `    created = ${aggClassRef(agg.name)}.create(${args})`,
+      `    ${instanceVar(agg)} = ${aggClassRef(agg.name)}.create(${args})`,
       auditCreate ? "    repo = _repo(session)" : null,
-      auditCreate ? "    await repo.save(created)" : "    await _repo(session).save(created)",
+      auditCreate
+        ? `    await repo.save(${instanceVar(agg)})`
+        : `    await _repo(session).save(${instanceVar(agg)})`,
       ...(auditCreate ? createAuditCall(agg) : []),
-      `    ${PY.log}("info", "aggregate_created", aggregate=${JSON.stringify(agg.name)}, id=created.id)`,
+      `    ${PY.log}("info", "aggregate_created", aggregate=${JSON.stringify(agg.name)}, id=${instanceVar(agg)}.id)`,
       `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, "create")`,
-      `    return {"id": created.id}`,
+      `    return {"id": ${instanceVar(agg)}.id}`,
     );
   }
   const inputs = createInputFields(agg);
@@ -842,14 +845,16 @@ function createRoute(
       const f = inputs.find((q) => q.name === name);
       return f ? pyWireToDomain(`body.${pythonWireIdent(f.name)}`, f.type, ctx) : undefined;
     }),
-    `    created = ${aggClassRef(agg.name)}.create(${args})`,
-    hasStamp(agg, "create") ? stampCall(agg, "create", "created") : null,
+    `    ${instanceVar(agg)} = ${aggClassRef(agg.name)}.create(${args})`,
+    hasStamp(agg, "create") ? stampCall(agg, "create", instanceVar(agg)) : null,
     auditCreate ? "    repo = _repo(session)" : null,
-    auditCreate ? "    await repo.save(created)" : "    await _repo(session).save(created)",
+    auditCreate
+      ? `    await repo.save(${instanceVar(agg)})`
+      : `    await _repo(session).save(${instanceVar(agg)})`,
     ...(auditCreate ? createAuditCall(agg) : []),
-    `    ${PY.log}("info", "aggregate_created", aggregate=${JSON.stringify(agg.name)}, id=created.id)`,
+    `    ${PY.log}("info", "aggregate_created", aggregate=${JSON.stringify(agg.name)}, id=${instanceVar(agg)}.id)`,
     `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, "create")`,
-    `    return {"id": created.id}`,
+    `    return {"id": ${instanceVar(agg)}.id}`,
   );
 }
 
@@ -898,7 +903,7 @@ function allRoute(
       "    repo = _repo(session)",
       "    result = await repo.all(page, pageSize, sort, dir)",
       "    return {",
-      `        "items": [${wireResp(agg, "r")} for r in result.items],`,
+      `        "items": [${wireResp(agg, instanceVar(agg))} for ${instanceVar(agg)} in result.items],`,
       '        "page": result.page,',
       '        "pageSize": result.page_size,',
       '        "total": result.total,',
@@ -1003,7 +1008,7 @@ function renderPyHistoryReader(agg: EnrichedAggregateIR): string {
     `async def ${pyHistoryReaderName(agg)}(repo: ${repoClassRef(agg.name)}, id: ${pyIdType(agg.name)}) -> list[dict[str, object]]:`,
     `    await repo.get_by_id(id)`,
     `    __rows = await repo.history(id)`,
-    `    return [${pyHistoryMapperName(agg)}(__r) for __r in __rows]`,
+    `    return [${pyHistoryMapperName(agg)}(__row) for __row in __rows]`,
   );
 }
 
@@ -1062,11 +1067,11 @@ function destroyRoute(
       step.step === "requires"
         ? lifecycleGateStmt(step.gate)
         : step.step === "row-requires"
-          ? lifecycleGateStmt(step.gate, "__loaded")
+          ? lifecycleGateStmt(step.gate, instanceVar(agg))
           : step.step === "load"
             ? [
                 bindLoaded
-                  ? `    __loaded = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`
+                  ? `    ${instanceVar(agg)} = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`
                   : `    await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
               ]
             : [],
@@ -1074,16 +1079,16 @@ function destroyRoute(
     ...(destroyIfMatch
       ? [
           // `chr(34)` is a literal double-quote (see `versionedSave`).
-          '    _if_match = request.headers.get("if-match", "").strip(chr(34))',
-          `    if _if_match.isdigit() and int(_if_match) != __loaded.${ROW_VERSION_COLUMN}:`,
+          '    __if_match = request.headers.get("if-match", "").strip(chr(34))',
+          `    if __if_match.isdigit() and int(__if_match) != ${instanceVar(agg)}.${ROW_VERSION_COLUMN}:`,
           `        ${pyConflictRaise(H.ConcurrencyError, agg.name, "id")}`,
         ]
       : []),
-    auditDestroy ? "    __before = repo.to_wire(__loaded)" : null,
+    auditDestroy ? `    __before = repo.to_wire(${instanceVar(agg)})` : null,
     ...destroyAuditCall,
-    deleteGuard.expected ? `    _expected = ${H.parse_if_match}(request)` : null,
+    deleteGuard.expected ? `    __expected = ${H.parse_if_match}(request)` : null,
     "    try:",
-    `        await repo.delete(${pyIdType(agg.name)}(id)${deleteGuard.loaded ? ", loaded=__loaded" : ""}${deleteGuard.expected ? ", expected_version=_expected" : ""})`,
+    `        await repo.delete(${pyIdType(agg.name)}(id)${deleteGuard.loaded ? `, loaded=${instanceVar(agg)}` : ""}${deleteGuard.expected ? ", expected_version=__expected" : ""})`,
     `    except ${H.IntegrityError}:`,
     "        await session.rollback()",
     `        return ${H.problem}(`,
@@ -1102,7 +1107,12 @@ function destroyRoute(
  *  or, on a merge-patch update (RS-47), the stored value when the body left the
  *  key out.  A required field's `None` can only mean absent (the model refused
  *  an explicit null); an optional one asks `model_fields_set`. */
-function opArgExpr(op: OperationIR, p: ParamIR, ctx: BoundedContextIR): string {
+function opArgExpr(
+  agg: EnrichedAggregateIR,
+  op: OperationIR,
+  p: ParamIR,
+  ctx: BoundedContextIR,
+): string {
   const attr = `body.${pythonWireIdent(p.name)}`;
   const value = pyWireToDomain(attr, p.type, ctx);
   if (!isMergePatchUpdate(op)) return value;
@@ -1110,16 +1120,17 @@ function opArgExpr(op: OperationIR, p: ParamIR, ctx: BoundedContextIR): string {
     p.type.kind === "optional"
       ? `${JSON.stringify(pythonWireIdent(p.name))} in body.model_fields_set`
       : `${attr} is not None`;
-  return `(${value} if ${present} else found.${pythonIdent(p.name)})`;
+  return `(${value} if ${present} else ${instanceVar(agg)}.${pythonIdent(p.name)})`;
 }
 
 /** The hoisted authorization gate — the leading run of `requires` statements,
  *  evaluated by the HANDLER rather than the aggregate (`src/ir/util/op-gates.ts`).
  *
- *  Emitted post-load (so a row-aware term reads the loaded `found`) and BEFORE
+ *  Emitted post-load (so a row-aware term reads the loaded aggregate) and BEFORE
  *  the `when` state gate: 403 precedes 409, so an unauthorized caller never
  *  learns the row's state. */
 function requiresGate(
+  agg: EnrichedAggregateIR,
   op: OperationIR,
   ctx: BoundedContextIR,
   which: "row-free" | "row-reading" = "row-reading",
@@ -1134,13 +1145,13 @@ function requiresGate(
     // the idiomatic `x not in y` the statement renderer produced before the
     // hoist — the check moved, its spelling shouldn't.
     const guard = renderPyNegatedGuard(g.expr, {
-      thisName: "found",
+      thisName: instanceVar(agg),
       // Operation params are NOT locals here — the handler holds them at the
       // wire-read expression the call is about to pass (on a merge-patch
       // update, the merged value — `opArgExpr`).
       paramExpr: (name) => {
         const p = op.params.find((q) => q.name === name);
-        return p ? opArgExpr(op, p, ctx) : undefined;
+        return p ? opArgExpr(agg, op, p, ctx) : undefined;
       },
     });
     // A merge-patch update's mask write gate runs only when the body carries
@@ -1163,7 +1174,7 @@ function requiresGate(
  *
  *    create  — none.  It runs BEFORE the factory, so it reads the principal
  *              only (`loom.lifecycle-guard-unreadable` enforces that).
- *    destroy — `__loaded` for a gate that reads the row, after the load; a
+ *    destroy — the loaded aggregate for a gate that reads the row, after the load; a
  *              gate that reads no row runs before it (`destroyLadder`). */
 function lifecycleGate(
   action: OperationIR | null | undefined,
@@ -1195,7 +1206,7 @@ function lifecycleGateStmt(
 function whenGate(agg: EnrichedAggregateIR, op: OperationIR): string[] {
   if (!op.when) return [];
   return [
-    `    if ${renderPyNegatedGuard(op.when, { thisName: "found" })}:`,
+    `    if ${renderPyNegatedGuard(op.when, { thisName: instanceVar(agg) })}:`,
     `        raise ${PY.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, agg.name))})`,
   ];
 }
@@ -1215,7 +1226,7 @@ function canOpRoute(
   apiOp: ApiOperationIR,
   readFind: FindIR | undefined,
 ): string {
-  const pred = renderPyExpr(op.when as ExprIR, { thisName: "found" });
+  const pred = renderPyExpr(op.when as ExprIR, { thisName: instanceVar(agg) });
   const readGate = ladderPredicates(findLadder(readFind))[0];
   // The probe's ladder (`canOpLadder`): a gate that reads an operation
   // parameter cannot be decided without a body, so the probe answers `False`
@@ -1224,7 +1235,7 @@ function canOpRoute(
   const undecidable = probeUndecided(ladder);
   const gateLines = (rowReading: boolean): string[] =>
     ladderGates(ladder, rowReading ? "row-requires" : "requires").flatMap((g) => [
-      `    if ${renderPyNegatedGuard(g.expr, { thisName: "found" })}:`,
+      `    if ${renderPyNegatedGuard(g.expr, { thisName: instanceVar(agg) })}:`,
       '        return {"allowed": False}',
     ]);
   const bindsFound = !undecidable || ladderGates(ladder, "row-requires").length > 0;
@@ -1240,7 +1251,7 @@ function canOpRoute(
       : null,
     ...gateLines(false),
     "    repo = _repo(session)",
-    `    ${bindsFound ? "found = " : ""}await repo.get_by_id(${pyIdType(agg.name)}(id))`,
+    `    ${bindsFound ? `${instanceVar(agg)} = ` : ""}await repo.get_by_id(${pyIdType(agg.name)}(id))`,
     ...gateLines(true),
     `    return {"allowed": ${undecidable ? "False" : pred}}`,
   );
@@ -1278,10 +1289,10 @@ function preconditionIfMatch(agg: EnrichedAggregateIR): boolean | undefined {
  *  (absent ⇒ write-time CAS against the loaded version; malformed ⇒ 400) and threads
  *  it to the guarded repository save, which raises ConcurrencyError → 409 when
  *  the stored version no longer matches.  A non-versioned aggregate keeps the
- *  bare `save(found)` and emits nothing extra (byte-identical). */
+ *  bare `save` and emits nothing extra (byte-identical). */
 function versionedSave(
   agg: EnrichedAggregateIR,
-  foundVar = "found",
+  foundVar = instanceVar(agg),
 ): { ifMatch: string[]; save: string } {
   if (!(preconditionIfMatch(agg) ?? aggregateIsVersioned(agg))) {
     return { ifMatch: [], save: `    await repo.save(${foundVar})` };
@@ -1289,8 +1300,8 @@ function versionedSave(
   return {
     // Absent or `*` ⇒ write-time CAS against the loaded version; a malformed
     // header is a 400 (RFC 9110 13.1.1).
-    ifMatch: [`    _expected = ${H.parse_if_match}(request)`],
-    save: `    await repo.save(${foundVar}, expected_version=_expected)`,
+    ifMatch: [`    __expected = ${H.parse_if_match}(request)`],
+    save: `    await repo.save(${foundVar}, expected_version=__expected)`,
   };
 }
 
@@ -1344,7 +1355,7 @@ function hostArmReturn(agg: EnrichedAggregateIR, op: OperationIR): string[] {
   // advanced to.
   return [
     `    if result["type"] == ${tag}:`,
-    `        return {"type": ${tag}, **repo.to_wire(await repo.get_by_id(found.id))}`,
+    `        return {"type": ${tag}, **repo.to_wire(await repo.get_by_id(${instanceVar(agg)}.id))}`,
     "    return result",
   ];
 }
@@ -1392,22 +1403,22 @@ function operationRoute(
       `@router.post("${relativeOpPath(apiOp)}", response_model=None, operation_id="${camelId(opOperation(agg.name, op.name))}"${derivedResponsesKwarg(apiOp, { variants: op.returnType.variants, ctx })})`,
       `async def ${snake(op.name)}_${snake(agg.name)}(${[ID_PARAM, ...opBodyParam(agg, op), PY_REQUEST_PARAM, "session: SessionDep"].join(", ")}) -> dict[str, object] | ${H.JSONResponse}:`,
       usesUser || gateUsesUser || stampUpdateUsesUser ? PY_USER_BIND : null,
-      ...requiresGate(op, ctx, "row-free"),
+      ...requiresGate(agg, op, ctx, "row-free"),
       "    repo = _repo(session)",
-      `    found = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
+      `    ${instanceVar(agg)} = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
       `    ${PY.log}("info", "operation_invoked", aggregate=${JSON.stringify(agg.name)}, op=${JSON.stringify(op.name)}, id=id)`,
       `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, ${JSON.stringify(op.name)})`,
-      ...requiresGate(op, ctx),
+      ...requiresGate(agg, op, ctx),
       ...whenGate(agg, op),
-      op.audited ? "    __before = repo.to_wire(found)" : null,
-      `    result = found.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
+      op.audited ? `    __before = repo.to_wire(${instanceVar(agg)})` : null,
+      `    result = ${instanceVar(agg)}.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
       // An error leaves no trace (D-FAILURE-MODEL): it answers before the
       // stamp, the save and the audit row, so the loaded aggregate is dropped.
       ...translations,
-      hasStamp(agg, "update") ? stampCall(agg, "update", "found") : null,
+      hasStamp(agg, "update") ? stampCall(agg, "update", instanceVar(agg)) : null,
       ...vsave.ifMatch,
       vsave.save,
-      op.audited ? "    __after = repo.to_wire(found)" : null,
+      op.audited ? `    __after = repo.to_wire(${instanceVar(agg)})` : null,
       ...(op.audited ? auditRecordCall(agg, op) : []),
       ...unionMoneyReturn(op.returnType.variants, ctx),
       ...hostArmReturn(agg, op),
@@ -1432,7 +1443,7 @@ function operationRoute(
   // A merge-patch update (RS-47) passes the stored value for every key the
   // body left out.  A required field's `None` can only mean absent (the model
   // refused an explicit null); an optional one asks `model_fields_set`.
-  const callArgs = op.params.map((p) => opArgExpr(op, p, ctx));
+  const callArgs = op.params.map((p) => opArgExpr(agg, op, p, ctx));
   if (usesUser) callArgs.push("current_user");
   const vsave = versionedSave(agg);
   // A scalar (non-void, non-union) return type — `operation describe(): string`.
@@ -1450,24 +1461,24 @@ function operationRoute(
       `@router.post("${relativeOpPath(apiOp)}", response_model=${wireType}, operation_id="${camelId(opOperation(agg.name, op.name))}"${derivedResponsesKwarg(apiOp)})`,
       `async def ${snake(op.name)}_${snake(agg.name)}(${opSig}) -> ${annotation}:`,
       usesUser || gateUsesUser || stampUpdateUsesUser ? PY_USER_BIND : null,
-      ...requiresGate(op, ctx, "row-free"),
+      ...requiresGate(agg, op, ctx, "row-free"),
       "    repo = _repo(session)",
-      `    found = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
+      `    ${instanceVar(agg)} = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
       `    ${PY.log}("info", "operation_invoked", aggregate=${JSON.stringify(agg.name)}, op=${JSON.stringify(op.name)}, id=id)`,
       `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, ${JSON.stringify(op.name)})`,
-      ...requiresGate(op, ctx),
+      ...requiresGate(agg, op, ctx),
       ...whenGate(agg, op),
-      op.audited ? "    __before = repo.to_wire(found)" : null,
+      op.audited ? `    __before = repo.to_wire(${instanceVar(agg)})` : null,
       hostReturn
-        ? `    found.${pythonIdent(op.name)}(${callArgs.join(", ")})`
-        : `    result = found.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
-      hasStamp(agg, "update") ? stampCall(agg, "update", "found") : null,
+        ? `    ${instanceVar(agg)}.${pythonIdent(op.name)}(${callArgs.join(", ")})`
+        : `    result = ${instanceVar(agg)}.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
+      hasStamp(agg, "update") ? stampCall(agg, "update", instanceVar(agg)) : null,
       ...vsave.ifMatch,
       vsave.save,
-      op.audited ? "    __after = repo.to_wire(found)" : null,
+      op.audited ? `    __after = repo.to_wire(${instanceVar(agg)})` : null,
       ...(op.audited ? auditRecordCall(agg, op) : []),
       hostReturn
-        ? "    return repo.to_wire(await repo.get_by_id(found.id))"
+        ? `    return repo.to_wire(await repo.get_by_id(${instanceVar(agg)}.id))`
         : `    return ${pyScalarReturnToWire("result", op.returnType)}`,
     );
   }
@@ -1475,19 +1486,19 @@ function operationRoute(
     `@router.post("${relativeOpPath(apiOp)}", status_code=204, operation_id="${camelId(opOperation(agg.name, op.name))}"${derivedResponsesKwarg(apiOp)})`,
     `async def ${snake(op.name)}_${snake(agg.name)}(${opSig}) -> ${H.Response}:`,
     usesUser || gateUsesUser || stampUpdateUsesUser ? PY_USER_BIND : null,
-    ...requiresGate(op, ctx, "row-free"),
+    ...requiresGate(agg, op, ctx, "row-free"),
     "    repo = _repo(session)",
-    `    found = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
+    `    ${instanceVar(agg)} = await repo.${cmdLoad(agg)}(${pyIdType(agg.name)}(id))`,
     `    ${PY.log}("info", "operation_invoked", aggregate=${JSON.stringify(agg.name)}, op=${JSON.stringify(op.name)}, id=id)`,
     `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, ${JSON.stringify(op.name)})`,
-    ...requiresGate(op, ctx),
+    ...requiresGate(agg, op, ctx),
     ...whenGate(agg, op),
-    op.audited ? "    __before = repo.to_wire(found)" : null,
-    `    found.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
-    hasStamp(agg, "update") ? stampCall(agg, "update", "found") : null,
+    op.audited ? `    __before = repo.to_wire(${instanceVar(agg)})` : null,
+    `    ${instanceVar(agg)}.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
+    hasStamp(agg, "update") ? stampCall(agg, "update", instanceVar(agg)) : null,
     ...vsave.ifMatch,
     vsave.save,
-    op.audited ? "    __after = repo.to_wire(found)" : null,
+    op.audited ? `    __after = repo.to_wire(${instanceVar(agg)})` : null,
     ...(op.audited ? auditRecordCall(agg, op) : []),
     `    return ${H.Response}(status_code=204)`,
   );
@@ -1550,7 +1561,7 @@ function _findRoute(
     const absent =
       unionSpec.absent.kind === "none"
         ? [
-            `    if (found := await repo.${findSnake}(${args})) is None:`,
+            `    if (${instanceVar(agg)} := await repo.${findSnake}(${args})) is None:`,
             `        raise ${H.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)})`,
           ]
         : (() => {
@@ -1559,7 +1570,7 @@ function _findRoute(
               ? `"resource": ${JSON.stringify(agg.name)}, `
               : "";
             return [
-              `    if (found := await repo.${findSnake}(${args})) is None:`,
+              `    if (${instanceVar(agg)} := await repo.${findSnake}(${args})) is None:`,
               ...pyErrorVariantReturn({
                 ctx,
                 fieldValue: () => JSON.stringify(agg.name),
@@ -1586,7 +1597,7 @@ function _findRoute(
       ...absent,
       // Found → the success variant directly (untagged); a single-success union
       // find is wire-identical to `<Agg>?` / `<Agg> option`.
-      `    return ${wireResp(agg, "found")}`,
+      `    return ${wireResp(agg, instanceVar(agg))}`,
     );
   }
   const paged = pagedReturn(find.returnType);
@@ -1617,7 +1628,7 @@ function _findRoute(
       "    repo = _repo(session)",
       `    result = await repo.${findSnake}(${callArgs.join(", ")})`,
       "    return {",
-      `        "items": [${wireResp(agg, "r")} for r in result.items],`,
+      `        "items": [${wireResp(agg, instanceVar(agg))} for ${instanceVar(agg)} in result.items],`,
       '        "page": result.page,',
       '        "pageSize": result.page_size,',
       '        "total": result.total,',
@@ -1632,7 +1643,7 @@ function _findRoute(
       userBind,
       gateLines,
       "    repo = _repo(session)",
-      `    return [${wireResp(agg, "r")} for r in await repo.${findSnake}(${args})]`,
+      `    return [${wireResp(agg, instanceVar(agg))} for ${instanceVar(agg)} in await repo.${findSnake}(${args})]`,
     );
   }
   return lines(
@@ -1641,10 +1652,10 @@ function _findRoute(
     userBind,
     gateLines,
     "    repo = _repo(session)",
-    `    found = await repo.${findSnake}(${args})`,
-    "    if found is None:",
+    `    ${instanceVar(agg)} = await repo.${findSnake}(${args})`,
+    `    if ${instanceVar(agg)} is None:`,
     `        raise ${H.AggregateNotFoundError}("not_found")`,
-    `    return ${wireResp(agg, "found")}`,
+    `    return ${wireResp(agg, instanceVar(agg))}`,
   );
 }
 

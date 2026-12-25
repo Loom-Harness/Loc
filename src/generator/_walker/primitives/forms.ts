@@ -12,7 +12,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { typeParsesFormText } from "../../_frontend/api-module.js";
+import { formStateDiffers } from "../../_frontend/api-module.js";
 import {
   clientPrefillSource,
   clockInputJs,
@@ -104,7 +104,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => typeParsesFormText(f.type, home)) ? `${action}FormState` : undefined;
+  return fields.some((f) => formStateDiffers(f.type, home)) ? `${action}FormState` : undefined;
 }
 
 export function emitCreateForm(
@@ -314,7 +314,7 @@ export function emitWorkflowForm(
  *  This used to sit inline in `emitFormOfOperation` only, so the by-name shape
  *  (`OperationForm(of:, op:)`) still emitted a component referencing
  *  un-imported `modals`/`notifications`/`Button`/`Group` — a Svelte page that
- *  called `createForm` / declared `LoomForm<…>` / called `toast.*` with none of
+ *  called `createForm` / declared `AppForm<…>` / called `toast.*` with none of
  *  the three imported.  A no-op for packs that ship no `primitive-modal` key;
  *  idempotent when a Modal registers it too. */
 function registerOperationFormChrome(ctx: WalkContext): void {
@@ -367,7 +367,7 @@ function routeIdExpr(ctx: WalkContext): string {
  *  authored trigger; so returning the default trigger here reaches only the
  *  un-wrapped shape, which previously returned `""` and rendered NOTHING — the
  *  page-shell emitted the opener + form component and no call site ever reached
- *  them (React), or `{@render <op>OpModal(<op>Form)}` was never emitted at all
+ *  them (React), or `{@render <op>Modal(<op>Form)}` was never emitted at all
  *  (Svelte).  Label/emphasis are the same defaults the state carries. */
 function renderBareOperationFormTrigger(
   ctx: WalkContext,
@@ -531,6 +531,7 @@ function renderFormResult(
         ? ctx
         : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
     const message = emitExpr(effect.message, armCtx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);

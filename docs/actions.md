@@ -233,9 +233,8 @@ On HEEx each variant is its own `case` clause (`{:error, "Rejected", r}`,
 
 An `error` declared inside a `context` is **context-scoped** — it is not exported
 globally (so it can't collide across contexts). It is still nameable in a
-match-await arm **when the page's `api X: Y` handle binds the context that owns
-it** — the page can only match errors from contexts it actually talks to. An error
-from an unbound context does not resolve.
+match-await arm **when an api of the page's system routes the context that owns
+it**. An error from a context no api covers does not resolve.
 
 ## signOut()
 

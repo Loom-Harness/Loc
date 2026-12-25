@@ -60,11 +60,17 @@
       "method": "GET",
       "path": "/api/workflows/archive/instances",
       "status": 200,
-      "body": [
-        {
-          "noteId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "noteId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,

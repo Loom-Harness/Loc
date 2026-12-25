@@ -1,7 +1,7 @@
 
   system S {
     subdomain D {
-      context A {
+      context A has handlers {
         published valueObject Code { value: string }
         aggregate Holder is optimisticallyConcurrent, has crud {
           name: string
@@ -9,7 +9,7 @@
           derived display: string = name
         }
       }
-      context B {
+      context B has handlers {
         event Opened { ledger: Ledger id, code: A.Code }
         aggregate Ledger persistedAs: eventLog {
           code: A.Code

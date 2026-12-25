@@ -40,7 +40,7 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ### Catalog — a value object and an aggregate
 
 ```ddd
-context Products {
+context Products has handlers {
 
     aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40

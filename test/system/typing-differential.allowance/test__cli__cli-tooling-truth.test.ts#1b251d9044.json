@@ -1,3 +1,0 @@
-{
-  "test/cli/cli-tooling-truth.test.ts#1b251d9044 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

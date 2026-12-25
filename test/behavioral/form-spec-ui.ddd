@@ -92,7 +92,7 @@ system FormSpecUi {
       // that record.
       workflow openProvider {
         create(name: string): Provider id {
-          let provider: Provider id = send CreateProviderCommand { name: name }
+          let provider: Provider id = send CreateProvider { name: name }
           return provider
         }
       }
@@ -110,7 +110,7 @@ system FormSpecUi {
       }
       workflow enrolProvider {
         create(name: string, contact: ContactInput): Provider id {
-          let provider: Provider id = send CreateProviderCommand { name: name + " <" + contact.email + "> " + contact.postal.city }
+          let provider: Provider id = send CreateProvider { name: name + " <" + contact.email + "> " + contact.postal.city }
           return provider
         }
       }
@@ -190,15 +190,13 @@ system FormSpecUi {
 
   ui WebApp has scaffold(subdomains: [Cover], api: [CoverApi]) {
     __FRAMEWORK__
-    api C: CoverApi
-
     // A refused `Action` or `DestroyForm` shows the server's message in a
     // toast and leaves the page as it was.
     page LockDesk(id: Lock id) {
       route: "/lock-desk/:id"
       title: "Lock desk"
       body: QueryView {
-        of: C.Lock.byId(id),
+        of: CoverApi.Lock.byId(id),
         single: true,
         data: lock => Stack {
           Text { lock.label, testid: "lock-label" },
@@ -226,7 +224,7 @@ system FormSpecUi {
     platform: __FRONTEND__
     design: __DESIGN__
     targets: api
-    ui: WebApp { C: api }
+    ui: WebApp { CoverApi: api }
     port: 3001
     auth: ui
   }

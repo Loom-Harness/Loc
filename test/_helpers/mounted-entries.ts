@@ -430,7 +430,7 @@ const EVENT_ARMS: Record<
     arm: /^\s*case "(\w+)":/gm,
   },
   dotnet: { file: /\.cs$/, arm: /: INotificationHandler<(\w+)>/g },
-  java: { file: /Dispatcher\.java$/, arm: /^ {4}public void on\w*\((\w+) \w+\)/gm },
+  java: { file: /EventListener\.java$/, arm: /^ {4}public void on\w*\((\w+) \w+\)/gm },
   python: {
     file: /(^|\/)app\/(?:host\/)?dispatch\.py$/,
     body: { start: /^ {4}async def dispatch\(self/m, end: /^ {0,4}(?:async )?def |^class /m },

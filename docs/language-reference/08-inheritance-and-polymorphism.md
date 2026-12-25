@@ -130,7 +130,7 @@ public sealed class Customer : Party
 @DiscriminatorValue("Customer")
 public class Customer extends Party {
     @Column(name = "credit_limit") BigDecimal creditLimit;
-    public void _assertInvariants() { }   // the base's invariant is NOT inherited
+    public void assertInvariants() { }   // the base's invariant is NOT inherited
 }
 // customers/application/responses/CustomerResponse.java — the merged wire shape
 public record CustomerResponse(UUID id, String name, String email, double creditLimit, int rowVersion) { }
@@ -332,7 +332,7 @@ async findAll(): Promise<Party[]> {
 public sealed class PartyController : ControllerBase { /* GET, GET {id} */ }
 
 // <Context>/Infrastructure/Repositories/PartyRepository.cs (TPH) — EF reads the set polymorphically
-var __items = await _db.Party.AsNoTracking().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+var items = await _db.Party.AsNoTracking().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
 // AssetRepository.cs (TPC): read each concrete repository, merge by id
 ```
 == java
@@ -364,7 +364,7 @@ get "/asset", AssetController, :index
 
 # lib/<app>/parties/party_repository.ex (TPH): one query over the base schema,
 # each row projected onto its concrete schema by `kind`
-query = from(record in <App>.Parties.Party.base_query(), where: record.kind in ^Map.keys(@kinds))
+query = from(party in <App>.Parties.Party.base_query(), where: party.kind in ^Map.keys(@kinds))
 ```
 ::: end
 

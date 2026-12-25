@@ -44,7 +44,7 @@ const CORPUS = [
  *  the AST `$type` suffixes the address space is meant to cover, so a new
  *  declaration kind joins the gate by existing rather than by being listed. */
 const DECLARATION_TYPES =
-  /^(Aggregate|ValueObject|EnumDecl|EventDecl|Repository|Workflow|Projection|Page|Component|Area|Ui|Deployable|Operation|FunctionDecl|ActionDecl|StateField|DerivedProp|Property)$/;
+  /^(Aggregate|ValueObject|EnumDecl|EventDecl|Workflow|Projection|Page|Component|Area|Ui|Deployable|Operation|FunctionDecl|ActionDecl|StateField|DerivedProp|Property)$/;
 
 async function modelsOf(): Promise<{ path: string; model: Model }[]> {
   return Promise.all(

@@ -611,10 +611,9 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     const sub = subdomainNamed(chain, chain.head.name);
     if (sub) {
       const decl = subdomainPermissions(sub).find((d) => d.name === second.member);
-      let recv: ExprIR = lit(
-        "string",
-        decl ? decl.runtimeString : `__unknown_permission__:${second.member}`,
-      );
+      let recv: ExprIR = decl
+        ? lit("string", decl.runtimeString)
+        : unknownPermissionLit(second.member, chain);
       let recvType: TypeIR = { kind: "primitive", name: "string" };
       for (let i = 2; i < chain.suffixes.length; i++) {
         const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
@@ -645,7 +644,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
       // Unknown permission name — leave a sentinel string so the
       // validator surfaces a clear diagnostic; downstream rendering
       // still has a typed expression.
-      permIR = lit("string", `__unknown_permission__:${first.member}`);
+      permIR = unknownPermissionLit(first.member, chain);
     }
     let recv = permIR;
     let recvType: TypeIR = { kind: "primitive", name: "string" };
@@ -1209,35 +1208,14 @@ function applySuffixToRecv(
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
-      const ops = findApiOperations(recv.resourceApiName);
-      const opDef = ops?.find((o) => operationCallName(o) === ms.member);
-      if (opDef) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "remote-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          remoteApiOp: {
-            resourceName: recv.resourceName ?? recv.name,
-            apiName: recv.resourceApiName,
-            operationId: opDef.id,
-            method: opDef.method,
-            path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
-            errorStatuses: [...opDef.errorStatuses],
-            ...(opDef.kind === "create" ? { answersId: true as const } : {}),
-          },
-        };
-        // A 204 (destroy) has no success body.  There is no `void` primitive in
-        // the IR, so it falls back to `string` exactly as the existing void
-        // resource verbs (`put` / `enqueue` / `send`) do in `verbResultType`.
-        // Consistent, but a known wart: `let x = orders.destroyOrder(id)` will
-        // type-check against a value that isn't there.  Minting a real `void`
-        // primitive touches every backend's TypeTarget — its own change.
-        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
-        return { recv: callIR, recvType: resultType };
-      }
+      const remote = remoteApiCall(
+        recv.resourceApiName,
+        recv.resourceName ?? recv.name,
+        ms.member,
+        args,
+        argNames,
+      );
+      if (remote) return { recv: remote.call, recvType: remote.resultType };
       // Unknown operation: fall through so the call lowers as a `free` call and
       // the IR validator reports it precisely, rather than lowering silently.
     }
@@ -1386,7 +1364,7 @@ function applySuffixToRecv(
     // (src/util/value-object-intrinsics.ts).  It lowers to the SAME
     // `binary ==` node a `vo == other` writes, so every backend renders it
     // through its one value-equality leaf (python `==` on the frozen
-    // dataclass, java `Objects.equals`, .NET record `==`, elixir `Loom.ValueObject.equal?/2`,
+    // dataclass, java `Objects.equals`, .NET record `==`, elixir `<App>.ValueObject.equal?/2`,
     // node `.equals(…)`) instead of each emitter meeting a `method-call` named
     // `equals` it has no idiom for — python rendered `x.equals(…)` (no such
     // attribute; mypy rejects it) and elixir's test emitter threw.  A value
@@ -3179,6 +3157,43 @@ function hasIdBinding(env: Env): boolean {
   );
 }
 
+/** The typed call `<resource>.<operationId>(…)` on a resource bound to an
+ *  in-system api, or `undefined` when the api serves no such operation.  Read
+ *  by the expression path and by a workflow's bare call statement, so the two
+ *  lower to the same node. */
+export function remoteApiCall(
+  apiName: string,
+  resourceName: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): { call: ExprIR; resultType: TypeIR } | undefined {
+  const opDef = findApiOperations(apiName)?.find((o) => operationCallName(o) === operationId);
+  if (!opDef) return undefined;
+  const call: ExprIR = {
+    kind: "call",
+    callKind: "remote-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    remoteApiOp: {
+      resourceName,
+      apiName,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+      ...(opDef.kind === "create" ? { answersId: true as const } : {}),
+    },
+  };
+  // A 204 (destroy) has no success body.  There is no `void` primitive in the
+  // IR, so it falls back to `string` as the void resource verbs (`put` /
+  // `enqueue` / `send`) do in `verbResultType`: `let x = orders.destroyOrder(id)`
+  // type-checks against a value that is not there.
+  return { call, resultType: opDef.responseType ?? { kind: "primitive", name: "string" } };
+}
+
 /** `{ boundApi }` when the resource handle `name` binds an in-system `api`
  *  (M-T4.8), else `{}` — spread into a `resourceOp` so the IR validator can
  *  refuse a raw verb on such a resource (`loom.resource-verb-invalid`). */
@@ -3188,14 +3203,19 @@ export function boundApiOf(name: string, env: Env): { boundApi?: string } {
 }
 
 /** The kind of the ambient resource handle `name` names, or `undefined` when
- *  no resource of that name is in scope OR a lexical binder (a param, a `let`,
- *  an absence-match alias) shadows it — ruling D7.  The single test every
- *  "is this head a resource handle" site asks, so the expression path and the
- *  two statement paths (`lower-stmt.ts`, `lower-workflow.ts`) cannot disagree
- *  about what a shadowed name means. */
+ *  no resource of that name is in scope or an inner name shadows it: a lexical
+ *  binder (a param, a `let`, an absence-match alias), or a data member of the
+ *  enclosing aggregate / part / value object / workflow / projection.  The
+ *  single test every "is this head a resource handle" site asks, so the
+ *  expression path and the two statement paths (`lower-stmt.ts`,
+ *  `lower-workflow.ts`) cannot disagree about what a shadowed name means. */
 export function ambientResourceKind(name: string, env: Env): DataSourceKind | undefined {
-  if (env.locals.has(name) || env.refAliases?.has(name)) return undefined;
-  return env.resources?.get(name);
+  const kind = env.resources?.get(name);
+  if (!kind || env.locals.has(name) || env.refAliases?.has(name)) return undefined;
+  const owner = ownerOfEnv(env);
+  const shadowed =
+    owner && ownerMembersOf(owner, env).some((m) => dataMemberRef(m, name, false) !== undefined);
+  return shadowed ? undefined : kind;
 }
 
 /** The enclosing entity / value object / workflow / projection a bare name or `this.` read resolves against. */
@@ -3324,15 +3344,9 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     return { kind: "ref", name, refKind, type: local.type };
   }
   // Ambient resource handle (`files`, `jobs`, …) — a `resource X { for:
-  // <thisCtx>, … }` declaration in scope.  Resolved AFTER the lexical binders
-  // above (ruling D7): a param or `let` named like a resource shadows it, the
-  // way any inner binding shadows an outer name.  It used to be resolved
-  // first ("not shadowable"), so `create(name, st) { st := st }` next to a
-  // `resource st` lowered the RHS to the resource handle and the lifecycle
-  // gate reported a spurious `loom.lifecycle-body-dropped`.  Still ahead of
-  // the enclosing entity's fields.  The type is a synthetic marker; a
-  // `.verb(...)` call on this ref lowers to a `resource-op` (see
-  // `applySuffixToRecv`).
+  // <thisCtx>, … }` declaration in scope, unless an inner name shadows it
+  // (`ambientResourceKind`).  The type is a synthetic marker; a `.verb(...)`
+  // call on this ref lowers to a `resource-op` (see `applySuffixToRecv`).
   const resourceKind = ambientResourceKind(name, env);
   if (resourceKind) {
     const boundApi = env.resourceApis?.get(name);
@@ -3486,6 +3500,17 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     };
   }
   return { kind: "ref", name, refKind: "unknown" };
+}
+
+/** The literal an undeclared `permissions.<name>` lowers to: a sentinel string
+ *  no principal holds, which `loom.unknown-permission` refuses. */
+function unknownPermissionLit(name: string, node: AstNode): ExprIR {
+  return {
+    kind: "literal",
+    lit: "string",
+    value: `__unknown_permission__:${name}`,
+    origin: originFor(node),
+  };
 }
 
 /** The target of a call `resolveCallKind` classified, with the payload its

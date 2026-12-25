@@ -13,7 +13,7 @@
 
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
-import { clientSortTieBreak } from "../../ir/plan/index.js";
+import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/index.js";
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
@@ -430,6 +430,10 @@ export function lowerToDrizzleSymbols(
       // value, so the other side renders as its column reference.
       const valueExpr = renderValue(oriented.value) ?? renderColumnRef(oriented.value);
       if (colExpr === null || valueExpr === null) return null;
+      // Text orders by code point, as a sort does; equality needs no collation.
+      const collates = orderingCollatesByCodePoint(e);
+      if (collates) ops.add("sql");
+      const compared = collates ? `${T.sql}\`\${${colExpr}} collate "C"\`` : colExpr;
       // A NULLABLE value operand — `this.techId == currentUser.techId` with the
       // claim declared `Technician id?`, or an optional find param.  Drizzle
       // types the value slot `column | value` with no `null`, so binding it
@@ -454,9 +458,9 @@ export function lowerToDrizzleSymbols(
         // capability-filter accessor), so the non-null branch asserts what the
         // ternary just tested.
         const narrowed = valueExpr.includes("(") ? `${valueExpr}!` : valueExpr;
-        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
+        return `(${valueExpr} == null ? ${onNull} : ${op(orientedFn)}(${compared}, ${boundValue(oriented.value, narrowed, oriented.column, colExpr, true)}))`;
       }
-      return `${op(orientedFn)}(${colExpr}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
+      return `${op(orientedFn)}(${compared}, ${boundValue(oriented.value, valueExpr, oriented.column, colExpr)})`;
     }
     if (e.kind === "unary" && e.op === "!") {
       // A bare boolean column under `!` — `!this.isDeleted` — has no

@@ -80,7 +80,7 @@ system WorkflowInstanceTenancy {
         planId: Plan id
         // The write proves the shared start ran.
         create(p: Published) by p.plan {
-          send SeePlanCommand { id: p.plan }
+          send SeePlan { id: p.plan }
         }
       }
       event Shelved { planId: Plan id }

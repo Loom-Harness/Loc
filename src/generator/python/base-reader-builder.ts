@@ -19,6 +19,7 @@ import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { PY_IMPORTS, pyRef } from "../_imports/python.js";
 import { camelId, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
+import { instanceVar, localNamed } from "./instance-names.js";
 import { vAgg, vRepo, vRoutes } from "./layout.js";
 import { rowClassName } from "./py-columns.js";
 import { PY, pyIdType } from "./py-symbols.js";
@@ -142,7 +143,7 @@ function pagedResultLines(): string[] {
   ];
 }
 
-/** `to_wire(root)` — the row's tagged wire body: `{"type": "<Concrete>", …the
+/** `to_wire` — the row's tagged wire body: `{"type": "<Concrete>", …the
  *  concrete's own wire fields}`, the tagged-union shape (docs/payloads.md).  A
  *  concrete in `masked` serializes through its own `to_wire_masked` (which reads
  *  the ambient principal), so the base read redacts exactly what that
@@ -153,14 +154,15 @@ function toWireLines(
   masked: ReadonlySet<string>,
 ): string[] {
   if (!read) return [];
+  const self = instanceVar(base);
   return [
     "",
-    `    def to_wire(self, root: ${aggRef(base)}) -> dict[str, object]:`,
+    `    def to_wire(self, ${self}: ${aggRef(base)}) -> dict[str, object]:`,
     ...read.variants.flatMap((v) => [
-      `        if isinstance(root, ${pyRef(vAgg(v.aggregate), v.aggregate)}):`,
-      `            return {"type": ${JSON.stringify(v.tag)}, **${repoCall(v.aggregate)}.${masked.has(v.aggregate) ? "to_wire_masked" : "to_wire"}(root)}`,
+      `        if isinstance(${self}, ${pyRef(vAgg(v.aggregate), v.aggregate)}):`,
+      `            return {"type": ${JSON.stringify(v.tag)}, **${repoCall(v.aggregate)}.${masked.has(v.aggregate) ? "to_wire_masked" : "to_wire"}(${self})}`,
     ]),
-    `        raise ValueError(f"unknown ${base.name} subtype: {type(root).__name__}")`,
+    `        raise ValueError(f"unknown ${base.name} subtype: {type(${self}).__name__}")`,
   ];
 }
 
@@ -219,23 +221,24 @@ function tpcReader(
   paged: boolean,
   masked: ReadonlySet<string>,
 ): string {
+  const all = localNamed("found");
   return lines(
     ...readerHead(base),
     "",
     `    async def find_by_id(self, id: str) -> ${aggRef(base)} | None:`,
     ...concretes.flatMap((c) => [
-      `        ${snake(c.name)} = await ${repoCall(c.name)}.find_by_id(${pyIdType(c.name)}(id))`,
-      `        if ${snake(c.name)} is not None:`,
-      `            return ${snake(c.name)}`,
+      `        ${instanceVar(c)} = await ${repoCall(c.name)}.find_by_id(${pyIdType(c.name)}(id))`,
+      `        if ${instanceVar(c)} is not None:`,
+      `            return ${instanceVar(c)}`,
     ]),
     "        return None",
     "",
     // Each concrete's own read applies that concrete's whole scope; the merge
     // is the one global `id` order the base read answers in.
     `    async def all(self) -> list[${aggRef(base)}]:`,
-    `        out: list[${aggRef(base)}] = []`,
-    ...concretes.map((c) => `        out.extend(await ${repoCall(c.name)}.all())`),
-    "        return sorted(out, key=lambda item: str(item.id))",
+    `        ${all}: list[${aggRef(base)}] = []`,
+    ...concretes.map((c) => `        ${all}.extend(await ${repoCall(c.name)}.all())`),
+    `        return sorted(${all}, key=lambda ${instanceVar(base)}: str(${instanceVar(base)}.id))`,
     ...(paged
       ? [
           "",
@@ -310,10 +313,10 @@ export function buildPyBaseRoutesFile(
           `async def get_${snake(B)}_by_id(${ID_PARAM}, ${requestParam}session: SessionDep) -> dict[str, object]:`,
           ...gateLines(),
           "    repo = _repo(session)",
-          "    found = await repo.find_by_id(id)",
-          "    if found is None:",
+          `    ${instanceVar(base)} = await repo.find_by_id(id)`,
+          `    if ${instanceVar(base)} is None:`,
           `        ${pyNotFoundRaise(H.AggregateNotFoundError, B, "id")}`,
-          "    return repo.to_wire(found)",
+          `    return repo.to_wire(${instanceVar(base)})`,
         ]
       : [];
   return lines(
@@ -349,7 +352,7 @@ export function buildPyBaseRoutesFile(
     "    repo = _repo(session)",
     "    result = await repo.find_page(page, pageSize)",
     "    return {",
-    '        "items": [repo.to_wire(root) for root in result.items],',
+    `        "items": [repo.to_wire(${instanceVar(base)}) for ${instanceVar(base)} in result.items],`,
     '        "page": result.page,',
     '        "pageSize": result.page_size,',
     '        "total": result.total,',

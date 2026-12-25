@@ -47,7 +47,8 @@ export function typeToString(t: Ty): string {
       case "array":
         return `${typeToString(t.element)}[]`;
       case "optional":
-        return `${typeToString(t.inner)}?`;
+        // The type of the `null` literal.
+        return t.inner.kind === "never" ? "null" : `${typeToString(t.inner)}?`;
       case "union": {
         const arg = optionArg(t);
         return arg ? `${typeToString(arg)} option` : t.variants.map(typeToString).join(" or ");

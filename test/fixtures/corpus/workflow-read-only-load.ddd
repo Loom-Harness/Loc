@@ -13,15 +13,15 @@ system WorkflowReadOnlyLoad {
       workflow CopyName {
         create(badge: Badge id) {
           let b = Badge.get(badge)
-          send CreateSeatCommand { name: b.name }
+          send CreateSeat { name: b.name }
         }
       }
       workflow Relabel {
         create(badge: Badge id, to: string) {
           let b = Badge.get(badge)
           precondition b.name != to
-          send CreateSeatCommand { name: to }
-          send RenameBadgeCommand { id: badge, to: to }
+          send CreateSeat { name: to }
+          send RenameBadge { id: badge, to: to }
         }
       }
       commandHandler ReadName(badge: Badge id): string {

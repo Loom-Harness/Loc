@@ -13,6 +13,7 @@
 // census in `test/system/enum-pool-census.test.ts` keeps new sites honest.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
@@ -20,7 +21,7 @@ import { withPlurals } from "../_helpers/plurals.js";
  *  rest on the `web` deployable. */
 const src = (ui: string): string => {
   const [, fw, rest] = /^framework: (\w+)(.*)$/.exec(ui)!;
-  return `
+  return bindUiApis(`
 system R {
   subdomain S {
     context A has handlers {
@@ -50,7 +51,7 @@ system R {
   deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: SApi }
   deployable web { platform: web ${rest.includes("design:") ? "" : "design: mantine"}${rest}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 };
 
 function bySuffix(files: Map<string, string>, suffix: string): string {

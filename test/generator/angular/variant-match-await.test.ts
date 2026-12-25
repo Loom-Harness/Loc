@@ -32,12 +32,11 @@ const STAGE2 = `
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
       framework: angular
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.placeOrder() {
+          match await SalesApi.Order.placeOrder() {
             Order o => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -56,7 +55,7 @@ const STAGE2 = `
       platform: web
       design: angularMaterial
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }
@@ -72,8 +71,8 @@ describe("Angular variant-`match await` (MVU Stage 2)", () => {
     expect(comp).toContain("async submit() {");
     // The mutation is hoisted off the route id as a class field and awaited via
     // `this.` (class-method scope).
-    expect(comp).toContain('readonly orderPlaceOrder = usePlaceOrderOrder(this.id ?? "");');
-    expect(comp).toContain("result = await this.orderPlaceOrder.mutateAsync({});");
+    expect(comp).toContain('readonly placeOrder = usePlaceOrderOrder(this.id ?? "");');
+    expect(comp).toContain("result = await this.placeOrder.mutateAsync({});");
     // A caught ApiError is reified into the error variant (its `type` re-stamped
     // to the statically-known error tag — the backend overwrote it with the URI).
     expect(comp).toContain("if (e instanceof ApiError) {");

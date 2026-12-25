@@ -178,7 +178,7 @@ export function renderStdlibMarkdown(): string {
     "on two value objects.  It lowers to that same comparison, so each backend",
     "renders its own value-equality idiom: python `==` (frozen-dataclass",
     "`__eq__`), Java `Objects.equals` (record `equals`), .NET record `==`, Elixir",
-    "`Loom.ValueObject.equal?/2` (field-wise across the map, column and",
+    "`<App>.ValueObject.equal?/2` (field-wise across the map, column and",
     "collection-element shapes a value object takes there), TypeScript the",
     "`equals()` method every value-object class emits.  The",
     "argument must be the same value object type and the receiver must be",

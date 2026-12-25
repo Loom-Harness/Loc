@@ -21,7 +21,6 @@ import {
   isAggregate,
   isBoundedContext,
   isComponent,
-  isLayout,
   isMacroCall,
   isMemberSuffix,
   isNameRef,
@@ -206,7 +205,7 @@ export function checkTenantContextSurface(model: Model, accept: ValidationAccept
     }
     const uiHost = AstUtils.getContainerOfType(
       node,
-      (n) => isUi(n) || isPage(n) || isComponent(n) || isLayout(n) || isStoreDecl(n),
+      (n) => isUi(n) || isPage(n) || isComponent(n) || isStoreDecl(n),
     );
     if (uiHost) {
       accept("error", diagMessage("loom.tenant-context-surface#frontend"), {

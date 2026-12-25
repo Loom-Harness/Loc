@@ -1,0 +1,5 @@
+// advice: 'requires <expr> extern;'
+system S { user { id: string } subdomain D { context C has handlers {
+ aggregate A has crud { n: int }
+ commandHandler H(id: A id) requires currentUser.id == "a" extern;
+ } } }

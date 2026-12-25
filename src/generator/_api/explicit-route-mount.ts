@@ -21,11 +21,8 @@
 // ---------------------------------------------------------------------------
 
 import type { EnrichedBoundedContextIR, RouteIR } from "../../ir/types/loom-ir.js";
-import {
-  deriveContextOperations,
-  explicitRouteSlot,
-  routeSlot,
-} from "../../ir/util/api-surface.js";
+import { explicitRouteSlot, routeSlot } from "../../ir/util/api-surface.js";
+import { deriveContextOperations } from "../../ir/util/derived-operations.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 
 /** The path an explicit route serves at, absolute from the host root —

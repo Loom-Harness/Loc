@@ -70,7 +70,6 @@ export type DddKeywordNames =
     | "adapters"
     | "against"
     | "aggregate"
-    | "aggregates"
     | "allow"
     | "api"
     | "app"
@@ -82,10 +81,8 @@ export type DddKeywordNames =
     | "at"
     | "attachment"
     | "audience"
-    | "audited"
     | "auth"
     | "await"
-    | "bind"
     | "body"
     | "bool"
     | "by"
@@ -113,7 +110,6 @@ export type DddKeywordNames =
     | "create"
     | "criterion"
     | "cron"
-    | "crossTenant"
     | "dataSources"
     | "date"
     | "datetime"
@@ -140,7 +136,6 @@ export type DddKeywordNames =
     | "error"
     | "event"
     | "eventLog"
-    | "eventSourced"
     | "every"
     | "exists"
     | "expect"
@@ -174,7 +169,6 @@ export type DddKeywordNames =
     | "if"
     | "ignoring"
     | "immutable"
-    | "implements"
     | "implies"
     | "import"
     | "in"
@@ -197,21 +191,16 @@ export type DddKeywordNames =
     | "kind"
     | "label"
     | "language"
-    | "layout"
     | "let"
-    | "link"
     | "literal"
     | "loads"
     | "local"
     | "long"
-    | "main"
     | "managed"
     | "mask"
     | "match"
-    | "menu"
     | "migration"
     | "mock"
-    | "modules"
     | "money"
     | "node"
     | "none"
@@ -231,7 +220,6 @@ export type DddKeywordNames =
     | "operation"
     | "or"
     | "origins"
-    | "overlap"
     | "own"
     | "page"
     | "paged"
@@ -260,12 +248,10 @@ export type DddKeywordNames =
     | "raw"
     | "readonly"
     | "reply"
-    | "repository"
     | "requirement"
     | "requires"
     | "resource"
     | "response"
-    | "retain"
     | "retention"
     | "retrieval"
     | "return"
@@ -274,7 +260,6 @@ export type DddKeywordNames =
     | "schema"
     | "scopes"
     | "secret"
-    | "section"
     | "seed"
     | "select"
     | "send"
@@ -326,19 +311,15 @@ export type DddKeywordNames =
     | "user"
     | "using"
     | "valueObject"
-    | "valueobject"
     | "verifies"
     | "version"
-    | "views"
     | "web"
     | "when"
     | "where"
     | "with"
     | "workflow"
-    | "workflows"
     | "write"
     | "{"
-    | "|"
     | "||"
     | "}";
 
@@ -347,7 +328,6 @@ export type DddTokenNames = DddTerminalNames | DddKeywordNames;
 export interface ActionDecl extends langium.AstNode {
     readonly $container: Component | Page | Store;
     readonly $type: 'ActionDecl';
-    audited: boolean;
     extern: boolean;
     gates: Array<Expression>;
     limits: Array<RateLimit>;
@@ -360,7 +340,6 @@ export interface ActionDecl extends langium.AstNode {
 
 export const ActionDecl = {
     $type: 'ActionDecl',
-    audited: 'audited',
     extern: 'extern',
     gates: 'gates',
     limits: 'limits',
@@ -435,12 +414,8 @@ export function isAdapterParam(item: unknown): item is AdapterParam {
 export interface Aggregate extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Aggregate';
-    audited: boolean;
-    crossTenant: boolean;
     header?: DeclHeader;
     isAbstract: boolean;
-    legacyInheritanceUsing?: InheritanceLayout;
-    legacyShape?: SavingShape;
     limits: Array<RateLimit>;
     members: Array<AggregateMember>;
     name: string;
@@ -450,12 +425,8 @@ export interface Aggregate extends langium.AstNode {
 
 export const Aggregate = {
     $type: 'Aggregate',
-    audited: 'audited',
-    crossTenant: 'crossTenant',
     header: 'header',
     isAbstract: 'isAbstract',
-    legacyInheritanceUsing: 'legacyInheritanceUsing',
-    legacyShape: 'legacyShape',
     limits: 'limits',
     members: 'members',
     name: 'name',
@@ -467,7 +438,7 @@ export function isAggregate(item: unknown): item is Aggregate {
     return reflection.isInstance(item, Aggregate.$type);
 }
 
-export type AggregateMember = Apply | Containment | Create | DerivedProp | Destroy | EntityPart | FilterDecl | FunctionDecl | ImplementsDecl | Invariant | ObserveDecl | Operation | Property | SavePrecondition | StampDecl | TestBlock | Unique;
+export type AggregateMember = AppliedCapability | Apply | Containment | Create | DerivedProp | Destroy | EntityPart | FilterDecl | FunctionDecl | Invariant | ObserveDecl | Operation | Property | SavePrecondition | StampDecl | TestBlock | Unique;
 
 export const AggregateMember = {
     $type: 'AggregateMember'
@@ -483,7 +454,6 @@ export interface Api extends langium.AstNode {
     header?: DeclHeader;
     name: string;
     routes: Array<Route>;
-    source?: langium.Reference<Subdomain>;
     statuses: Array<ApiStatus>;
     urlStyle?: 'literal' | 'resource';
 }
@@ -493,7 +463,6 @@ export const Api = {
     header: 'header',
     name: 'name',
     routes: 'routes',
-    source: 'source',
     statuses: 'statuses',
     urlStyle: 'urlStyle'
 } as const;
@@ -519,10 +488,24 @@ export function isApiStatus(item: unknown): item is ApiStatus {
     return reflection.isInstance(item, ApiStatus.$type);
 }
 
+export interface AppliedCapability extends langium.AstNode {
+    readonly $container: Aggregate | BoundedContext;
+    readonly $type: 'AppliedCapability';
+    cap: string;
+}
+
+export const AppliedCapability = {
+    $type: 'AppliedCapability',
+    cap: 'cap'
+} as const;
+
+export function isAppliedCapability(item: unknown): item is AppliedCapability {
+    return reflection.isInstance(item, AppliedCapability.$type);
+}
+
 export interface Apply extends langium.AstNode {
     readonly $container: Aggregate | Workflow;
     readonly $type: 'Apply';
-    audited: boolean;
     body: Array<Statement>;
     event: langium.Reference<EventDecl>;
     extern: boolean;
@@ -535,7 +518,6 @@ export interface Apply extends langium.AstNode {
 
 export const Apply = {
     $type: 'Apply',
-    audited: 'audited',
     body: 'body',
     event: 'event',
     extern: 'extern',
@@ -578,7 +560,7 @@ export function isAreaMember(item: unknown): item is AreaMember {
 }
 
 export interface AssignOrCallStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StampDecl | StepStmt | TestBlock | TestE2E | UiNotification | UiReadModelUpdate | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StampDecl | StepStmt | TestBlock | TestE2E | UiNotification | UiReadModelUpdate | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'AssignOrCallStmt';
     op?: '+=' | '-=' | ':=';
     target: LValue;
@@ -594,25 +576,6 @@ export const AssignOrCallStmt = {
 
 export function isAssignOrCallStmt(item: unknown): item is AssignOrCallStmt {
     return reflection.isInstance(item, AssignOrCallStmt.$type);
-}
-
-export interface AsTenantStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
-    readonly $type: 'AsTenantStmt';
-    body: Array<Statement>;
-    legacyAsTenant: boolean;
-    row: Expression;
-}
-
-export const AsTenantStmt = {
-    $type: 'AsTenantStmt',
-    body: 'body',
-    legacyAsTenant: 'legacyAsTenant',
-    row: 'row'
-} as const;
-
-export function isAsTenantStmt(item: unknown): item is AsTenantStmt {
-    return reflection.isInstance(item, AsTenantStmt.$type);
 }
 
 export interface AuthBlock extends langium.AstNode {
@@ -652,7 +615,7 @@ export type AuthMode = Word;
 
 
 export interface AwaitExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'AwaitExpr';
     inner: Expression;
 }
@@ -677,7 +640,7 @@ export function isBaseType(item: unknown): item is BaseType {
 }
 
 export interface BinaryChain extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'BinaryChain';
     head: Expression;
     ops: Array<'!=' | '%' | '&&' | '*' | '+' | '-' | '/' | '<' | '<=' | '==' | '>' | '>=' | '??' | '||'>;
@@ -711,7 +674,7 @@ export function isBodyProp(item: unknown): item is BodyProp {
 }
 
 export interface BoolLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'BoolLit';
     value: 'false' | 'true';
 }
@@ -745,7 +708,7 @@ export function isBoundedContext(item: unknown): item is BoundedContext {
 }
 
 export interface BuilderCall extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'BuilderCall';
     entries: Array<BuilderEntry>;
     type: string;
@@ -817,7 +780,7 @@ export function isCallSuffix(item: unknown): item is CallSuffix {
 }
 
 export interface CanExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'CanExpr';
     args: Array<Expression>;
     op: 'exists' | 'final' | 'send' | 'step' | 'undo' | 'write' | string;
@@ -961,7 +924,6 @@ export interface ColumnStep extends langium.AstNode {
     readonly $container: Migration;
     readonly $type: 'ColumnStep';
     field: Name;
-    legacyEquals: boolean;
     owner: langium.Reference<MigrationStepOwner>;
     renamedTo?: Name;
     value?: Expression;
@@ -970,7 +932,6 @@ export interface ColumnStep extends langium.AstNode {
 export const ColumnStep = {
     $type: 'ColumnStep',
     field: 'field',
-    legacyEquals: 'legacyEquals',
     owner: 'owner',
     renamedTo: 'renamedTo',
     value: 'value'
@@ -983,7 +944,6 @@ export function isColumnStep(item: unknown): item is ColumnStep {
 export interface CommandHandler extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'CommandHandler';
-    audited: boolean;
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
@@ -998,7 +958,6 @@ export interface CommandHandler extends langium.AstNode {
 
 export const CommandHandler = {
     $type: 'CommandHandler',
-    audited: 'audited',
     body: 'body',
     extern: 'extern',
     gates: 'gates',
@@ -1108,7 +1067,7 @@ export function isContainment(item: unknown): item is Containment {
     return reflection.isInstance(item, Containment.$type);
 }
 
-export type ContextMember = Aggregate | Channel | CommandHandler | Criterion | DomainService | EnumDecl | EventDecl | FilterDecl | ImplementsDecl | ObserveDecl | PayloadDecl | PolicyDecl | PortDecl | Projection | QueryHandler | Repository | Retrieval | SavePrecondition | Seed | StampDecl | TestBlock | ValueObject | Workflow;
+export type ContextMember = Aggregate | AppliedCapability | Channel | CommandHandler | Criterion | DomainService | EnumDecl | EventDecl | FilterDecl | ObserveDecl | PayloadDecl | PolicyDecl | PortDecl | Projection | QueryHandler | Repository | Retrieval | SavePrecondition | Seed | StampDecl | TestBlock | ValueObject | Workflow;
 
 export const ContextMember = {
     $type: 'ContextMember'
@@ -1133,7 +1092,6 @@ export function isContextQualifiedName(item: unknown): item is ContextQualifiedN
 export interface Create extends langium.AstNode {
     readonly $container: Aggregate;
     readonly $type: 'Create';
-    audited: boolean;
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
@@ -1146,7 +1104,6 @@ export interface Create extends langium.AstNode {
 
 export const Create = {
     $type: 'Create',
-    audited: 'audited',
     body: 'body',
     extern: 'extern',
     gates: 'gates',
@@ -1203,7 +1160,7 @@ export function isDeclHeader(item: unknown): item is DeclHeader {
 }
 
 export interface DecLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'DecLit';
     value: string;
 }
@@ -1315,7 +1272,6 @@ export function isDesignPack(item: unknown): item is DesignPack {
 export interface Destroy extends langium.AstNode {
     readonly $container: Aggregate;
     readonly $type: 'Destroy';
-    audited: boolean;
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
@@ -1328,7 +1284,6 @@ export interface Destroy extends langium.AstNode {
 
 export const Destroy = {
     $type: 'Destroy',
-    audited: 'audited',
     body: 'body',
     extern: 'extern',
     gates: 'gates',
@@ -1365,7 +1320,6 @@ export function isDomainService(item: unknown): item is DomainService {
 export interface DomainServiceOperation extends langium.AstNode {
     readonly $container: DomainService;
     readonly $type: 'DomainServiceOperation';
-    audited: boolean;
     extern: boolean;
     gates: Array<Expression>;
     limits: Array<RateLimit>;
@@ -1379,7 +1333,6 @@ export interface DomainServiceOperation extends langium.AstNode {
 
 export const DomainServiceOperation = {
     $type: 'DomainServiceOperation',
-    audited: 'audited',
     extern: 'extern',
     gates: 'gates',
     limits: 'limits',
@@ -1413,7 +1366,7 @@ export function isEmitField(item: unknown): item is EmitField {
 }
 
 export interface EmitStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | TestBlock | TestE2E | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | TestBlock | TestE2E | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'EmitStmt';
     event: langium.Reference<EventDecl>;
     fields: Array<EmitField>;
@@ -1526,7 +1479,6 @@ export function isEnvConnectionSource(item: unknown): item is EnvConnectionSourc
 export interface EventDecl extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'EventDecl';
-    crossTenant: boolean;
     fields: Array<Property>;
     header?: DeclHeader;
     name: string;
@@ -1535,7 +1487,6 @@ export interface EventDecl extends langium.AstNode {
 
 export const EventDecl = {
     $type: 'EventDecl',
-    crossTenant: 'crossTenant',
     fields: 'fields',
     header: 'header',
     name: 'name',
@@ -1547,7 +1498,7 @@ export function isEventDecl(item: unknown): item is EventDecl {
 }
 
 export interface ExistsExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ExistsExpr';
     aggregate: langium.Reference<Aggregate>;
     binding: string;
@@ -1614,7 +1565,7 @@ export function isFilterDecl(item: unknown): item is FilterDecl {
 }
 
 export interface ForStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'ForStmt';
     body: Array<Statement>;
     iterable: Expression;
@@ -1657,7 +1608,6 @@ export type Framework = Word;
 export interface FunctionDecl extends langium.AstNode {
     readonly $container: Aggregate | EntityPart | Model | System | ValueObject | Workflow;
     readonly $type: 'FunctionDecl';
-    audited: boolean;
     block: Array<Statement>;
     body?: Expression;
     extern: boolean;
@@ -1672,7 +1622,6 @@ export interface FunctionDecl extends langium.AstNode {
 
 export const FunctionDecl = {
     $type: 'FunctionDecl',
-    audited: 'audited',
     block: 'block',
     body: 'body',
     extern: 'extern',
@@ -1750,14 +1699,12 @@ export interface HeaderItem extends langium.AstNode {
     readonly $container: DeclHeader;
     readonly $type: 'HeaderItem';
     call: MacroCall;
-    legacyWith: boolean;
     word?: 'has' | 'is';
 }
 
 export const HeaderItem = {
     $type: 'HeaderItem',
     call: 'call',
-    legacyWith: 'legacyWith',
     word: 'word'
 } as const;
 
@@ -1787,7 +1734,7 @@ export function isI18nBlock(item: unknown): item is I18nBlock {
 }
 
 export interface IdRef extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'IdRef';
 }
 
@@ -1815,7 +1762,7 @@ export function isIdType(item: unknown): item is IdType {
 }
 
 export interface IfLetStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'IfLetStmt';
     elseBody: Array<Statement>;
     source: Expression;
@@ -1836,7 +1783,7 @@ export function isIfLetStmt(item: unknown): item is IfLetStmt {
 }
 
 export interface IfStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'IfStmt';
     cond: Expression;
     elseBody: Array<Statement>;
@@ -1854,21 +1801,6 @@ export const IfStmt = {
 
 export function isIfStmt(item: unknown): item is IfStmt {
     return reflection.isInstance(item, IfStmt.$type);
-}
-
-export interface ImplementsDecl extends langium.AstNode {
-    readonly $container: Aggregate | BoundedContext;
-    readonly $type: 'ImplementsDecl';
-    cap: string;
-}
-
-export const ImplementsDecl = {
-    $type: 'ImplementsDecl',
-    cap: 'cap'
-} as const;
-
-export function isImplementsDecl(item: unknown): item is ImplementsDecl {
-    return reflection.isInstance(item, ImplementsDecl.$type);
 }
 
 export interface ImportStmt extends langium.AstNode {
@@ -1907,7 +1839,7 @@ export type InheritanceLayout = Word;
 
 
 export interface IntLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'IntLit';
     value: number;
 }
@@ -1946,7 +1878,7 @@ export type IsolationLevel = Word;
 
 
 export interface Lambda extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'Lambda';
     body?: Expression;
     param: 'final' | 'step' | 'undo' | string;
@@ -1998,25 +1930,6 @@ export function isLanguageTerm(item: unknown): item is LanguageTerm {
     return reflection.isInstance(item, LanguageTerm.$type);
 }
 
-export interface Layout extends langium.AstNode {
-    readonly $container: Model | System;
-    readonly $type: 'Layout';
-    legacySpelling: boolean;
-    name: string;
-    slots: Array<LayoutSlot>;
-}
-
-export const Layout = {
-    $type: 'Layout',
-    legacySpelling: 'legacySpelling',
-    name: 'name',
-    slots: 'slots'
-} as const;
-
-export function isLayout(item: unknown): item is Layout {
-    return reflection.isInstance(item, Layout.$type);
-}
-
 export interface LayoutEntry extends langium.AstNode {
     readonly $container: Resource;
     readonly $type: 'LayoutEntry';
@@ -2034,65 +1947,8 @@ export function isLayoutEntry(item: unknown): item is LayoutEntry {
     return reflection.isInstance(item, LayoutEntry.$type);
 }
 
-export interface LayoutMainSlot extends langium.AstNode {
-    readonly $container: Layout;
-    readonly $type: 'LayoutMainSlot';
-}
-
-export const LayoutMainSlot = {
-    $type: 'LayoutMainSlot'
-} as const;
-
-export function isLayoutMainSlot(item: unknown): item is LayoutMainSlot {
-    return reflection.isInstance(item, LayoutMainSlot.$type);
-}
-
-export interface LayoutNamedSlot extends langium.AstNode {
-    readonly $container: Layout;
-    readonly $type: 'LayoutNamedSlot';
-    body: Expression;
-    name: Word;
-}
-
-export const LayoutNamedSlot = {
-    $type: 'LayoutNamedSlot',
-    body: 'body',
-    name: 'name'
-} as const;
-
-export function isLayoutNamedSlot(item: unknown): item is LayoutNamedSlot {
-    return reflection.isInstance(item, LayoutNamedSlot.$type);
-}
-
-export interface LayoutProp extends langium.AstNode {
-    readonly $container: Page;
-    readonly $type: 'LayoutProp';
-    legacySpelling: boolean;
-    value: LooseName;
-}
-
-export const LayoutProp = {
-    $type: 'LayoutProp',
-    legacySpelling: 'legacySpelling',
-    value: 'value'
-} as const;
-
-export function isLayoutProp(item: unknown): item is LayoutProp {
-    return reflection.isInstance(item, LayoutProp.$type);
-}
-
-export type LayoutSlot = LayoutMainSlot | LayoutNamedSlot;
-
-export const LayoutSlot = {
-    $type: 'LayoutSlot'
-} as const;
-
-export function isLayoutSlot(item: unknown): item is LayoutSlot {
-    return reflection.isInstance(item, LayoutSlot.$type);
-}
-
 export interface LetStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | TestBlock | TestE2E | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | TestBlock | TestE2E | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'LetStmt';
     expr?: Expression;
     name: Name;
@@ -2113,7 +1969,7 @@ export function isLetStmt(item: unknown): item is LetStmt {
 }
 
 export interface ListLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ListLit';
     elements: Array<Expression>;
 }
@@ -2391,7 +2247,7 @@ export function isMatchArm(item: unknown): item is MatchArm {
 }
 
 export interface MatchExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'MatchExpr';
     arms: Array<MatchArm>;
     elseExpr?: Expression;
@@ -2412,7 +2268,7 @@ export function isMatchExpr(item: unknown): item is MatchExpr {
 }
 
 export interface MatchStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'MatchStmt';
     elseBody: Array<Statement>;
     subject: Expression;
@@ -2461,65 +2317,10 @@ export function isMemberSuffix(item: unknown): item is MemberSuffix {
     return reflection.isInstance(item, MemberSuffix.$type);
 }
 
-export interface MenuBlock extends langium.AstNode {
-    readonly $container: Ui;
-    readonly $type: 'MenuBlock';
-    legacySpelling: boolean;
-    sections: Array<MenuSection>;
-}
-
-export const MenuBlock = {
-    $type: 'MenuBlock',
-    legacySpelling: 'legacySpelling',
-    sections: 'sections'
-} as const;
-
-export function isMenuBlock(item: unknown): item is MenuBlock {
-    return reflection.isInstance(item, MenuBlock.$type);
-}
-
-export interface MenuLink extends langium.AstNode {
-    readonly $container: MenuSection;
-    readonly $type: 'MenuLink';
-    externalLabel?: string;
-    externalUrl?: string;
-    page?: langium.Reference<Page>;
-    props: Array<MenuLinkProp>;
-}
-
-export const MenuLink = {
-    $type: 'MenuLink',
-    externalLabel: 'externalLabel',
-    externalUrl: 'externalUrl',
-    page: 'page',
-    props: 'props'
-} as const;
-
-export function isMenuLink(item: unknown): item is MenuLink {
-    return reflection.isInstance(item, MenuLink.$type);
-}
-
-export interface MenuLinkProp extends langium.AstNode {
-    readonly $container: MenuLink;
-    readonly $type: 'MenuLinkProp';
-    name: LooseName;
-    value: Expression;
-}
-
-export const MenuLinkProp = {
-    $type: 'MenuLinkProp',
-    name: 'name',
-    value: 'value'
-} as const;
-
-export function isMenuLinkProp(item: unknown): item is MenuLinkProp {
-    return reflection.isInstance(item, MenuLinkProp.$type);
-}
-
 export interface MenuMetaEntry extends langium.AstNode {
     readonly $container: PageMenuMeta;
     readonly $type: 'MenuMetaEntry';
-    name: LooseName;
+    name: string;
     value: Expression;
 }
 
@@ -2531,23 +2332,6 @@ export const MenuMetaEntry = {
 
 export function isMenuMetaEntry(item: unknown): item is MenuMetaEntry {
     return reflection.isInstance(item, MenuMetaEntry.$type);
-}
-
-export interface MenuSection extends langium.AstNode {
-    readonly $container: MenuBlock;
-    readonly $type: 'MenuSection';
-    label: string;
-    links: Array<MenuLink>;
-}
-
-export const MenuSection = {
-    $type: 'MenuSection',
-    label: 'label',
-    links: 'links'
-} as const;
-
-export function isMenuSection(item: unknown): item is MenuSection {
-    return reflection.isInstance(item, MenuSection.$type);
 }
 
 export interface Migration extends langium.AstNode {
@@ -2605,7 +2389,7 @@ export function isModel(item: unknown): item is Model {
     return reflection.isInstance(item, Model.$type);
 }
 
-export type ModelMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Component | Deployable | EnumDecl | FunctionDecl | LanguageDecl | Layout | Migration | PayloadDecl | Requirement | Resource | Solution | Storage | Subdomain | System | TestBlock | TestCase | TestE2E | ThemeBlock | Ui | UserBlock | ValueObject;
+export type ModelMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Component | Deployable | EnumDecl | FunctionDecl | LanguageDecl | Migration | PayloadDecl | Requirement | Resource | Solution | Storage | Subdomain | System | TestBlock | TestCase | TestE2E | ThemeBlock | Ui | UserBlock | ValueObject;
 
 export const ModelMember = {
     $type: 'ModelMember'
@@ -2616,7 +2400,7 @@ export function isModelMember(item: unknown): item is ModelMember {
 }
 
 export interface ModelText extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ModelText';
     kind?: 'label' | 'plural';
     path: Array<MemberName | Name>;
@@ -2670,7 +2454,7 @@ export function isNamedType(item: unknown): item is NamedType {
 }
 
 export interface NameRef extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'NameRef';
     name: Name;
 }
@@ -2685,7 +2469,7 @@ export function isNameRef(item: unknown): item is NameRef {
 }
 
 export interface NotFoundStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'NotFoundStmt';
     detail?: string;
 }
@@ -2700,7 +2484,7 @@ export function isNotFoundStmt(item: unknown): item is NotFoundStmt {
 }
 
 export interface NowExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'NowExpr';
 }
 
@@ -2713,7 +2497,7 @@ export function isNowExpr(item: unknown): item is NowExpr {
 }
 
 export interface NullLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'NullLit';
     value: 'null';
 }
@@ -2745,7 +2529,7 @@ export function isObjectFieldInit(item: unknown): item is ObjectFieldInit {
 }
 
 export interface ObjectLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | SeedRow | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | SeedRow | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ObjectLit';
     fields: Array<ObjectFieldInit>;
 }
@@ -2827,7 +2611,6 @@ export function isOidcConfig(item: unknown): item is OidcConfig {
 export interface OnDecl extends langium.AstNode {
     readonly $container: Workflow;
     readonly $type: 'OnDecl';
-    audited: boolean;
     body: Array<Statement>;
     correlation?: Expression;
     event: langium.Reference<EventDecl>;
@@ -2841,7 +2624,6 @@ export interface OnDecl extends langium.AstNode {
 
 export const OnDecl = {
     $type: 'OnDecl',
-    audited: 'audited',
     body: 'body',
     correlation: 'correlation',
     event: 'event',
@@ -2860,7 +2642,6 @@ export function isOnDecl(item: unknown): item is OnDecl {
 export interface Operation extends langium.AstNode {
     readonly $container: Aggregate;
     readonly $type: 'Operation';
-    audited: boolean;
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
@@ -2874,7 +2655,6 @@ export interface Operation extends langium.AstNode {
 
 export const Operation = {
     $type: 'Operation',
-    audited: 'audited',
     body: 'body',
     extern: 'extern',
     gates: 'gates',
@@ -2913,20 +2693,18 @@ export interface PageMenuMeta extends langium.AstNode {
     readonly $container: Page;
     readonly $type: 'PageMenuMeta';
     entries: Array<MenuMetaEntry>;
-    legacySpelling: boolean;
 }
 
 export const PageMenuMeta = {
     $type: 'PageMenuMeta',
-    entries: 'entries',
-    legacySpelling: 'legacySpelling'
+    entries: 'entries'
 } as const;
 
 export function isPageMenuMeta(item: unknown): item is PageMenuMeta {
     return reflection.isInstance(item, PageMenuMeta.$type);
 }
 
-export type PageProp = ActionDecl | BodyProp | CanonicalProp | DerivedProp | DescriptionProp | LayoutProp | OgImageProp | PageMenuMeta | RequiresProp | RouteProp | StateBlock | TitleProp | UseProp;
+export type PageProp = ActionDecl | BodyProp | CanonicalProp | DerivedProp | DescriptionProp | OgImageProp | PageMenuMeta | RequiresProp | RouteProp | StateBlock | TitleProp | UseProp;
 
 export const PageProp = {
     $type: 'PageProp'
@@ -2956,7 +2734,7 @@ export function isParameter(item: unknown): item is Parameter {
 }
 
 export interface ParenExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ParenExpr';
     exposed: boolean;
     inner: Expression;
@@ -2977,7 +2755,6 @@ export interface PayloadDecl extends langium.AstNode {
     readonly $type: 'PayloadDecl';
     fields: Array<Property>;
     kind: PayloadKind;
-    legacyBar: boolean;
     name: string;
     published: boolean;
     variants: Array<TypeAtom>;
@@ -2987,7 +2764,6 @@ export const PayloadDecl = {
     $type: 'PayloadDecl',
     fields: 'fields',
     kind: 'kind',
-    legacyBar: 'legacyBar',
     name: 'name',
     published: 'published',
     variants: 'variants'
@@ -3080,7 +2856,6 @@ export interface PolicyReadRule extends langium.AstNode {
     readonly $container: PolicyDecl;
     readonly $type: 'PolicyReadRule';
     binding?: string;
-    crossTenant: boolean;
     effect: 'allow' | 'deny' | PolicyGateVerb | PolicyVerb;
     gate?: Expression;
     level?: ReadLevel;
@@ -3093,7 +2868,6 @@ export interface PolicyReadRule extends langium.AstNode {
 export const PolicyReadRule = {
     $type: 'PolicyReadRule',
     binding: 'binding',
-    crossTenant: 'crossTenant',
     effect: 'effect',
     gate: 'gate',
     level: 'level',
@@ -3164,7 +2938,7 @@ export function isPortOperation(item: unknown): item is PortOperation {
 }
 
 export interface PostfixChain extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'PostfixChain';
     bypass: Array<string>;
     bypassAll: boolean;
@@ -3195,7 +2969,7 @@ export function isPostfixSuffix(item: unknown): item is PostfixSuffix {
 }
 
 export interface PreconditionStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | TestBlock | TestE2E | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | TestBlock | TestE2E | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'PreconditionStmt';
     expr: Expression;
     name?: string;
@@ -3212,7 +2986,7 @@ export function isPreconditionStmt(item: unknown): item is PreconditionStmt {
 }
 
 export interface PrimitiveConversion extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'PrimitiveConversion';
     target?: 'decimal' | 'long' | 'money' | 'string';
     value?: Expression;
@@ -3444,16 +3218,9 @@ export function isQualifiedName(item: unknown): item is QualifiedName {
     return typeof item === 'string';
 }
 
-export type QualifiedPageName = string;
-
-export function isQualifiedPageName(item: unknown): item is QualifiedPageName {
-    return typeof item === 'string';
-}
-
 export interface QueryHandler extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'QueryHandler';
-    audited: boolean;
     body: Array<Statement>;
     extern: boolean;
     gates: Array<Expression>;
@@ -3467,7 +3234,6 @@ export interface QueryHandler extends langium.AstNode {
 
 export const QueryHandler = {
     $type: 'QueryHandler',
-    audited: 'audited',
     body: 'body',
     extern: 'extern',
     gates: 'gates',
@@ -3629,7 +3395,7 @@ export function isRequiresProp(item: unknown): item is RequiresProp {
 }
 
 export interface RequiresStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'RequiresStmt';
     expr: Expression;
 }
@@ -3653,10 +3419,6 @@ export interface Resource extends langium.AstNode {
     keyPrefix?: string;
     kind?: DataSourceKind;
     layouts: Array<LayoutEntry>;
-    legacyEvery?: number;
-    legacyRetain?: number;
-    legacyShape?: SavingShape;
-    legacyTtl?: number;
     name: LooseName;
     readonly: boolean;
     schema?: string;
@@ -3675,10 +3437,6 @@ export const Resource = {
     keyPrefix: 'keyPrefix',
     kind: 'kind',
     layouts: 'layouts',
-    legacyEvery: 'legacyEvery',
-    legacyRetain: 'legacyRetain',
-    legacyShape: 'legacyShape',
-    legacyTtl: 'legacyTtl',
     name: 'name',
     readonly: 'readonly',
     schema: 'schema',
@@ -3705,7 +3463,6 @@ export function isResourceTarget(item: unknown): item is ResourceTarget {
 export interface Retrieval extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Retrieval';
-    legacyColon: boolean;
     loads: Array<LoadPath>;
     name: string;
     params: Array<Parameter>;
@@ -3716,7 +3473,6 @@ export interface Retrieval extends langium.AstNode {
 
 export const Retrieval = {
     $type: 'Retrieval',
-    legacyColon: 'legacyColon',
     loads: 'loads',
     name: 'name',
     params: 'params',
@@ -3730,7 +3486,7 @@ export function isRetrieval(item: unknown): item is Retrieval {
 }
 
 export interface ReturnStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'ReturnStmt';
     fail: boolean;
     value: Expression;
@@ -3969,7 +3725,7 @@ export function isSendRhs(item: unknown): item is SendRhs {
 }
 
 export interface SendStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'SendStmt';
     rhs: SendRhs;
 }
@@ -4099,10 +3855,10 @@ export function isSlotType(item: unknown): item is SlotType {
     return reflection.isInstance(item, SlotType.$type);
 }
 
-export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregate' | 'aggregates' | 'allow' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'audited' | 'auth' | 'bind' | 'body' | 'by' | 'bytes' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'covers' | 'criterion' | 'cron' | 'crossTenant' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'deployable' | 'desc' | 'description' | 'design' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'error' | 'event' | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'exposed' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implements' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock' | 'modules' | 'money' | 'node' | 'none' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate' | 'or' | 'origins' | 'overlap' | 'own' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw' | 'readonly' | 'reply' | 'repository' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'slot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'term' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'updated' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'valueobject' | 'verifies' | 'version' | 'views' | 'web' | 'workflow' | 'workflows' | 'write';
+export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregate' | 'allow' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'auth' | 'body' | 'by' | 'bytes' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'covers' | 'criterion' | 'cron' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'deployable' | 'desc' | 'description' | 'design' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'error' | 'event' | 'eventLog' | 'every' | 'exists' | 'exposed' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' | 'managed' | 'mask' | 'migration' | 'mock' | 'money' | 'node' | 'none' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate' | 'or' | 'origins' | 'own' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw' | 'readonly' | 'reply' | 'requirement' | 'resource' | 'response' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'slot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'term' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'updated' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'verifies' | 'version' | 'web' | 'workflow' | 'write';
 
 export function isSoftKeywordsExceptSort(item: unknown): item is SoftKeywordsExceptSort {
-    return item === 'abstract' || item === 'action' || item === 'adapter' || item === 'adapters' || item === 'against' || item === 'aggregates' || item === 'allow' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'audited' || item === 'auth' || item === 'bind' || item === 'body' || item === 'bytes' || item === 'by' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'crossTenant' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'exposed' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'eventSourced' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implements' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolation' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'language' || item === 'layout' || item === 'link' || item === 'literal' || item === 'loads' || item === 'local' || item === 'main' || item === 'managed' || item === 'mask' || item === 'menu' || item === 'migration' || item === 'mock' || item === 'modules' || item === 'money' || item === 'node' || item === 'none' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onDisclose' || item === 'onRead' || item === 'onUpdate' || item === 'or' || item === 'origins' || item === 'overlap' || item === 'own' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'rateLimited' || item === 'raw' || item === 'readonly' || item === 'reply' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retain' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'section' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'slot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'tablePrefix' || item === 'targets' || item === 'term' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'updated' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueobject' || item === 'valueObject' || item === 'verifies' || item === 'views' || item === 'workflow' || item === 'workflows' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'repository' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
+    return item === 'abstract' || item === 'action' || item === 'adapter' || item === 'adapters' || item === 'against' || item === 'allow' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'auth' || item === 'body' || item === 'bytes' || item === 'by' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'exposed' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolation' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'language' || item === 'literal' || item === 'loads' || item === 'local' || item === 'managed' || item === 'mask' || item === 'migration' || item === 'mock' || item === 'money' || item === 'node' || item === 'none' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onDisclose' || item === 'onRead' || item === 'onUpdate' || item === 'or' || item === 'origins' || item === 'own' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'rateLimited' || item === 'raw' || item === 'readonly' || item === 'reply' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'slot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'tablePrefix' || item === 'targets' || item === 'term' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'updated' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueObject' || item === 'verifies' || item === 'workflow' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
 }
 
 export interface Solution extends langium.AstNode {
@@ -4223,7 +3979,7 @@ export function isStateField(item: unknown): item is StateField {
     return reflection.isInstance(item, StateField.$type);
 }
 
-export type Statement = AsTenantStmt | AssignOrCallStmt | EmitStmt | ForStmt | IfLetStmt | IfStmt | LetStmt | MatchStmt | NotFoundStmt | PreconditionStmt | RequiresStmt | ReturnStmt | SendStmt | StepStmt | WithStmt;
+export type Statement = AssignOrCallStmt | EmitStmt | ForStmt | IfLetStmt | IfStmt | LetStmt | MatchStmt | NotFoundStmt | PreconditionStmt | RequiresStmt | ReturnStmt | SendStmt | StepStmt | WithStmt;
 
 export const Statement = {
     $type: 'Statement'
@@ -4234,7 +3990,7 @@ export function isStatement(item: unknown): item is Statement {
 }
 
 export interface StepStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'StepStmt';
     body: Array<Statement>;
     final: boolean;
@@ -4330,7 +4086,7 @@ export function isStringConfigValue(item: unknown): item is StringConfigValue {
 }
 
 export interface StringLit extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'StringLit';
     value: string;
 }
@@ -4399,7 +4155,7 @@ export function isSystem(item: unknown): item is System {
     return reflection.isInstance(item, System.$type);
 }
 
-export type SystemMember = Adapter | Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | ServicePrincipal | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
+export type SystemMember = Adapter | Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Resource | RolesBlock | ServicePrincipal | Storage | Subdomain | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
 
 export const SystemMember = {
     $type: 'SystemMember'
@@ -4430,7 +4186,7 @@ export function isTableRename(item: unknown): item is TableRename {
     return reflection.isInstance(item, TableRename.$type);
 }
 
-export type Targetable = ActionDecl | Adapter | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Layout | LayoutNamedSlot | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PortDecl | PortOperation | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
+export type Targetable = ActionDecl | Adapter | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PortDecl | PortOperation | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
 
 export const Targetable = {
     $type: 'Targetable'
@@ -4458,7 +4214,7 @@ export function isTemplateHole(item: unknown): item is TemplateHole {
 }
 
 export interface TemplateStr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'TemplateStr';
     holes: Array<TemplateHole>;
     strings: Array<string>;
@@ -4489,23 +4245,6 @@ export const TenancyBlock = {
 
 export function isTenancyBlock(item: unknown): item is TenancyBlock {
     return reflection.isInstance(item, TenancyBlock.$type);
-}
-
-export interface TenancyDecl extends langium.AstNode {
-    readonly $container: System;
-    readonly $type: 'TenancyDecl';
-    claim: langium.Reference<UserField>;
-    registry: langium.Reference<Aggregate>;
-}
-
-export const TenancyDecl = {
-    $type: 'TenancyDecl',
-    claim: 'claim',
-    registry: 'registry'
-} as const;
-
-export function isTenancyDecl(item: unknown): item is TenancyDecl {
-    return reflection.isInstance(item, TenancyDecl.$type);
 }
 
 export interface TenancyEntry extends langium.AstNode {
@@ -4551,7 +4290,7 @@ export function isTenantViaWord(item: unknown): item is TenantViaWord {
 }
 
 export interface TernaryExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'TernaryExpr';
     cond: Expression;
     elseExpr: Expression;
@@ -4789,7 +4528,7 @@ export function isThemeProp(item: unknown): item is ThemeProp {
 }
 
 export interface ThisRef extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ThisRef';
 }
 
@@ -4814,8 +4553,6 @@ export interface TimerSource extends langium.AstNode {
     event?: langium.Reference<EventDecl>;
     every?: string;
     name: LooseName;
-    overlap: boolean;
-    timezone?: string;
 }
 
 export const TimerSource = {
@@ -4823,9 +4560,7 @@ export const TimerSource = {
     cron: 'cron',
     event: 'event',
     every: 'every',
-    name: 'name',
-    overlap: 'overlap',
-    timezone: 'timezone'
+    name: 'name'
 } as const;
 
 export function isTimerSource(item: unknown): item is TimerSource {
@@ -4921,46 +4656,27 @@ export function isUi(item: unknown): item is Ui {
     return reflection.isInstance(item, Ui.$type);
 }
 
-export interface UiApiParam extends langium.AstNode {
-    readonly $container: Ui;
-    readonly $type: 'UiApiParam';
-    apiRef: langium.Reference<Api>;
-    name: string;
+export interface UiApiBinding extends langium.AstNode {
+    readonly $container: UiComposeBinding;
+    readonly $type: 'UiApiBinding';
+    api: langium.Reference<Api>;
+    source: langium.Reference<Deployable>;
 }
 
-export const UiApiParam = {
-    $type: 'UiApiParam',
-    apiRef: 'apiRef',
-    name: 'name'
+export const UiApiBinding = {
+    $type: 'UiApiBinding',
+    api: 'api',
+    source: 'source'
 } as const;
 
-export function isUiApiParam(item: unknown): item is UiApiParam {
-    return reflection.isInstance(item, UiApiParam.$type);
-}
-
-export interface UiChannelParam extends langium.AstNode {
-    readonly $container: Ui;
-    readonly $type: 'UiChannelParam';
-    channel: LooseName;
-    context: LooseName;
-    name: string;
-}
-
-export const UiChannelParam = {
-    $type: 'UiChannelParam',
-    channel: 'channel',
-    context: 'context',
-    name: 'name'
-} as const;
-
-export function isUiChannelParam(item: unknown): item is UiChannelParam {
-    return reflection.isInstance(item, UiChannelParam.$type);
+export function isUiApiBinding(item: unknown): item is UiApiBinding {
+    return reflection.isInstance(item, UiApiBinding.$type);
 }
 
 export interface UiComposeBinding extends langium.AstNode {
     readonly $container: Deployable;
     readonly $type: 'UiComposeBinding';
-    bindings: Array<UiParamBinding>;
+    bindings: Array<UiApiBinding>;
     ref: langium.Reference<Ui>;
 }
 
@@ -4995,7 +4711,7 @@ export function isUiFunction(item: unknown): item is UiFunction {
     return reflection.isInstance(item, UiFunction.$type);
 }
 
-export type UiMember = Area | Component | FrameClause | MenuBlock | Page | Store | SubframeClause | UiApiParam | UiChannelParam | UiFunction | UiNotification | UiReadModelUpdate;
+export type UiMember = Area | Component | FrameClause | Page | Store | SubframeClause | UiFunction | UiNotification | UiReadModelUpdate;
 
 export const UiMember = {
     $type: 'UiMember'
@@ -5030,23 +4746,6 @@ export const UiNotification = {
 
 export function isUiNotification(item: unknown): item is UiNotification {
     return reflection.isInstance(item, UiNotification.$type);
-}
-
-export interface UiParamBinding extends langium.AstNode {
-    readonly $container: UiComposeBinding;
-    readonly $type: 'UiParamBinding';
-    name: LooseName;
-    source: langium.Reference<Deployable>;
-}
-
-export const UiParamBinding = {
-    $type: 'UiParamBinding',
-    name: 'name',
-    source: 'source'
-} as const;
-
-export function isUiParamBinding(item: unknown): item is UiParamBinding {
-    return reflection.isInstance(item, UiParamBinding.$type);
 }
 
 export interface UiReadModelUpdate extends langium.AstNode {
@@ -5084,7 +4783,7 @@ export function isUiSugarBinding(item: unknown): item is UiSugarBinding {
 }
 
 export interface UnaryExpr extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'UnaryExpr';
     op: '!' | '-';
     operand: Expression;
@@ -5169,7 +4868,6 @@ export function isUserField(item: unknown): item is UserField {
 export interface ValueObject extends langium.AstNode {
     readonly $container: BoundedContext | Model;
     readonly $type: 'ValueObject';
-    legacySpelling: boolean;
     members: Array<ValueObjectMember>;
     name: string;
     published: boolean;
@@ -5177,7 +4875,6 @@ export interface ValueObject extends langium.AstNode {
 
 export const ValueObject = {
     $type: 'ValueObject',
-    legacySpelling: 'legacySpelling',
     members: 'members',
     name: 'name',
     published: 'published'
@@ -5257,7 +4954,7 @@ export function isWithProvider(item: unknown): item is WithProvider {
 }
 
 export interface WithStmt extends langium.AstNode {
-    readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
+    readonly $container: ActionDecl | Apply | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'WithStmt';
     body: Array<Statement>;
     provider: WithProvider;
@@ -5287,7 +4984,6 @@ export interface Workflow extends langium.AstNode {
     eventSourced: boolean;
     gate?: Expression;
     isolation?: IsolationLevel;
-    legacyEventSourced: boolean;
     members: Array<WorkflowMember>;
     name: string;
     transactional: boolean;
@@ -5298,7 +4994,6 @@ export const Workflow = {
     eventSourced: 'eventSourced',
     gate: 'gate',
     isolation: 'isolation',
-    legacyEventSourced: 'legacyEventSourced',
     members: 'members',
     name: 'name',
     transactional: 'transactional'
@@ -5311,7 +5006,6 @@ export function isWorkflow(item: unknown): item is Workflow {
 export interface WorkflowCreateDecl extends langium.AstNode {
     readonly $container: Workflow;
     readonly $type: 'WorkflowCreateDecl';
-    audited: boolean;
     body: Array<Statement>;
     correlation?: Expression;
     extern: boolean;
@@ -5326,7 +5020,6 @@ export interface WorkflowCreateDecl extends langium.AstNode {
 
 export const WorkflowCreateDecl = {
     $type: 'WorkflowCreateDecl',
-    audited: 'audited',
     body: 'body',
     correlation: 'correlation',
     extern: 'extern',
@@ -5362,10 +5055,10 @@ export type DddAstType = {
     AggregateMember: AggregateMember
     Api: Api
     ApiStatus: ApiStatus
+    AppliedCapability: AppliedCapability
     Apply: Apply
     Area: Area
     AreaMember: AreaMember
-    AsTenantStmt: AsTenantStmt
     AssignOrCallStmt: AssignOrCallStmt
     AuthBlock: AuthBlock
     AuthConfigValue: AuthConfigValue
@@ -5431,7 +5124,6 @@ export type DddAstType = {
     IdType: IdType
     IfLetStmt: IfLetStmt
     IfStmt: IfStmt
-    ImplementsDecl: ImplementsDecl
     ImportStmt: ImportStmt
     IndexSpec: IndexSpec
     IntLit: IntLit
@@ -5440,12 +5132,7 @@ export type DddAstType = {
     Lambda: Lambda
     LanguageDecl: LanguageDecl
     LanguageTerm: LanguageTerm
-    Layout: Layout
     LayoutEntry: LayoutEntry
-    LayoutMainSlot: LayoutMainSlot
-    LayoutNamedSlot: LayoutNamedSlot
-    LayoutProp: LayoutProp
-    LayoutSlot: LayoutSlot
     LetStmt: LetStmt
     ListLit: ListLit
     LiteralAuthValue: LiteralAuthValue
@@ -5465,11 +5152,7 @@ export type DddAstType = {
     MatchExpr: MatchExpr
     MatchStmt: MatchStmt
     MemberSuffix: MemberSuffix
-    MenuBlock: MenuBlock
-    MenuLink: MenuLink
-    MenuLinkProp: MenuLinkProp
     MenuMetaEntry: MenuMetaEntry
-    MenuSection: MenuSection
     Migration: Migration
     MigrationStepDecl: MigrationStepDecl
     MigrationStepOwner: MigrationStepOwner
@@ -5570,7 +5253,6 @@ export type DddAstType = {
     TemplateHole: TemplateHole
     TemplateStr: TemplateStr
     TenancyBlock: TenancyBlock
-    TenancyDecl: TenancyDecl
     TenancyEntry: TenancyEntry
     TenantSource: TenantSource
     TernaryExpr: TernaryExpr
@@ -5593,13 +5275,11 @@ export type DddAstType = {
     TypeAtom: TypeAtom
     TypeRef: TypeRef
     Ui: Ui
-    UiApiParam: UiApiParam
-    UiChannelParam: UiChannelParam
+    UiApiBinding: UiApiBinding
     UiComposeBinding: UiComposeBinding
     UiFunction: UiFunction
     UiMember: UiMember
     UiNotification: UiNotification
-    UiParamBinding: UiParamBinding
     UiReadModelUpdate: UiReadModelUpdate
     UiSugarBinding: UiSugarBinding
     UnaryExpr: UnaryExpr
@@ -5623,11 +5303,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         ActionDecl: {
             name: ActionDecl.$type,
             properties: {
-                audited: {
-                    name: ActionDecl.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 extern: {
                     name: ActionDecl.extern,
                     defaultValue: false,
@@ -5724,16 +5399,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Aggregate: {
             name: Aggregate.$type,
             properties: {
-                audited: {
-                    name: Aggregate.audited,
-                    defaultValue: false,
-                    optional: true
-                },
-                crossTenant: {
-                    name: Aggregate.crossTenant,
-                    defaultValue: false,
-                    optional: true
-                },
                 header: {
                     name: Aggregate.header,
                     optional: true
@@ -5741,14 +5406,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 isAbstract: {
                     name: Aggregate.isAbstract,
                     defaultValue: false,
-                    optional: true
-                },
-                legacyInheritanceUsing: {
-                    name: Aggregate.legacyInheritanceUsing,
-                    optional: true
-                },
-                legacyShape: {
-                    name: Aggregate.legacyShape,
                     optional: true
                 },
                 limits: {
@@ -5797,11 +5454,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
-                source: {
-                    name: Api.source,
-                    referenceType: Subdomain.$type,
-                    optional: true
-                },
                 statuses: {
                     name: Api.statuses,
                     defaultValue: [],
@@ -5826,14 +5478,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        AppliedCapability: {
+            name: AppliedCapability.$type,
+            properties: {
+                cap: {
+                    name: AppliedCapability.cap
+                }
+            },
+            superTypes: [AggregateMember.$type, ContextMember.$type]
+        },
         Apply: {
             name: Apply.$type,
             properties: {
-                audited: {
-                    name: Apply.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: Apply.body,
                     defaultValue: [],
@@ -5892,24 +5548,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
             },
             superTypes: []
-        },
-        AsTenantStmt: {
-            name: AsTenantStmt.$type,
-            properties: {
-                body: {
-                    name: AsTenantStmt.body,
-                    defaultValue: [],
-                    optional: true
-                },
-                legacyAsTenant: {
-                    name: AsTenantStmt.legacyAsTenant,
-                    defaultValue: false
-                },
-                row: {
-                    name: AsTenantStmt.row
-                }
-            },
-            superTypes: [Statement.$type]
         },
         AssignOrCallStmt: {
             name: AssignOrCallStmt.$type,
@@ -6200,11 +5838,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 field: {
                     name: ColumnStep.field
                 },
-                legacyEquals: {
-                    name: ColumnStep.legacyEquals,
-                    defaultValue: false,
-                    optional: true
-                },
                 owner: {
                     name: ColumnStep.owner,
                     referenceType: MigrationStepOwner.$type
@@ -6223,11 +5856,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         CommandHandler: {
             name: CommandHandler.$type,
             properties: {
-                audited: {
-                    name: CommandHandler.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: CommandHandler.body,
                     defaultValue: [],
@@ -6370,11 +5998,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Create: {
             name: Create.$type,
             properties: {
-                audited: {
-                    name: Create.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: Create.body,
                     defaultValue: [],
@@ -6592,11 +6215,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Destroy: {
             name: Destroy.$type,
             properties: {
-                audited: {
-                    name: Destroy.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: Destroy.body,
                     defaultValue: [],
@@ -6660,11 +6278,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         DomainServiceOperation: {
             name: DomainServiceOperation.$type,
             properties: {
-                audited: {
-                    name: DomainServiceOperation.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 extern: {
                     name: DomainServiceOperation.extern,
                     defaultValue: false,
@@ -6804,11 +6417,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         EventDecl: {
             name: EventDecl.$type,
             properties: {
-                crossTenant: {
-                    name: EventDecl.crossTenant,
-                    defaultValue: false,
-                    optional: true
-                },
                 fields: {
                     name: EventDecl.fields,
                     defaultValue: [],
@@ -6913,11 +6521,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         FunctionDecl: {
             name: FunctionDecl.$type,
             properties: {
-                audited: {
-                    name: FunctionDecl.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 block: {
                     name: FunctionDecl.block,
                     defaultValue: [],
@@ -7010,10 +6613,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 call: {
                     name: HeaderItem.call
                 },
-                legacyWith: {
-                    name: HeaderItem.legacyWith,
-                    defaultValue: false
-                },
                 word: {
                     name: HeaderItem.word,
                     optional: true
@@ -7091,15 +6690,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [Statement.$type]
-        },
-        ImplementsDecl: {
-            name: ImplementsDecl.$type,
-            properties: {
-                cap: {
-                    name: ImplementsDecl.cap
-                }
-            },
-            superTypes: [AggregateMember.$type, ContextMember.$type]
         },
         ImportStmt: {
             name: ImportStmt.$type,
@@ -7229,23 +6819,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
-        Layout: {
-            name: Layout.$type,
-            properties: {
-                legacySpelling: {
-                    name: Layout.legacySpelling,
-                    defaultValue: false
-                },
-                name: {
-                    name: Layout.name
-                },
-                slots: {
-                    name: Layout.slots,
-                    defaultValue: []
-                }
-            },
-            superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
-        },
         LayoutEntry: {
             name: LayoutEntry.$type,
             properties: {
@@ -7255,43 +6828,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 layout: {
                     name: LayoutEntry.layout
                 }
-            },
-            superTypes: []
-        },
-        LayoutMainSlot: {
-            name: LayoutMainSlot.$type,
-            properties: {
-            },
-            superTypes: [LayoutSlot.$type]
-        },
-        LayoutNamedSlot: {
-            name: LayoutNamedSlot.$type,
-            properties: {
-                body: {
-                    name: LayoutNamedSlot.body
-                },
-                name: {
-                    name: LayoutNamedSlot.name
-                }
-            },
-            superTypes: [LayoutSlot.$type, Targetable.$type]
-        },
-        LayoutProp: {
-            name: LayoutProp.$type,
-            properties: {
-                legacySpelling: {
-                    name: LayoutProp.legacySpelling,
-                    defaultValue: false
-                },
-                value: {
-                    name: LayoutProp.value
-                }
-            },
-            superTypes: [PageProp.$type]
-        },
-        LayoutSlot: {
-            name: LayoutSlot.$type,
-            properties: {
             },
             superTypes: []
         },
@@ -7546,57 +7082,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [PostfixSuffix.$type]
         },
-        MenuBlock: {
-            name: MenuBlock.$type,
-            properties: {
-                legacySpelling: {
-                    name: MenuBlock.legacySpelling,
-                    defaultValue: false
-                },
-                sections: {
-                    name: MenuBlock.sections,
-                    defaultValue: [],
-                    optional: true
-                }
-            },
-            superTypes: [UiMember.$type]
-        },
-        MenuLink: {
-            name: MenuLink.$type,
-            properties: {
-                externalLabel: {
-                    name: MenuLink.externalLabel,
-                    optional: true
-                },
-                externalUrl: {
-                    name: MenuLink.externalUrl,
-                    optional: true
-                },
-                page: {
-                    name: MenuLink.page,
-                    referenceType: Page.$type,
-                    optional: true
-                },
-                props: {
-                    name: MenuLink.props,
-                    defaultValue: [],
-                    optional: true
-                }
-            },
-            superTypes: []
-        },
-        MenuLinkProp: {
-            name: MenuLinkProp.$type,
-            properties: {
-                name: {
-                    name: MenuLinkProp.name
-                },
-                value: {
-                    name: MenuLinkProp.value
-                }
-            },
-            superTypes: []
-        },
         MenuMetaEntry: {
             name: MenuMetaEntry.$type,
             properties: {
@@ -7605,20 +7090,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 value: {
                     name: MenuMetaEntry.value
-                }
-            },
-            superTypes: []
-        },
-        MenuSection: {
-            name: MenuSection.$type,
-            properties: {
-                label: {
-                    name: MenuSection.label
-                },
-                links: {
-                    name: MenuSection.links,
-                    defaultValue: [],
-                    optional: true
                 }
             },
             superTypes: []
@@ -7827,11 +7298,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         OnDecl: {
             name: OnDecl.$type,
             properties: {
-                audited: {
-                    name: OnDecl.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: OnDecl.body,
                     defaultValue: [],
@@ -7878,11 +7344,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Operation: {
             name: Operation.$type,
             properties: {
-                audited: {
-                    name: Operation.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: Operation.body,
                     defaultValue: [],
@@ -7951,12 +7412,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 entries: {
                     name: PageMenuMeta.entries,
-                    defaultValue: [],
-                    optional: true
-                },
-                legacySpelling: {
-                    name: PageMenuMeta.legacySpelling,
-                    defaultValue: false
+                    defaultValue: []
                 }
             },
             superTypes: [PageProp.$type]
@@ -8007,11 +7463,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 kind: {
                     name: PayloadDecl.kind
-                },
-                legacyBar: {
-                    name: PayloadDecl.legacyBar,
-                    defaultValue: false,
-                    optional: true
                 },
                 name: {
                     name: PayloadDecl.name
@@ -8087,11 +7538,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 binding: {
                     name: PolicyReadRule.binding,
-                    optional: true
-                },
-                crossTenant: {
-                    name: PolicyReadRule.crossTenant,
-                    defaultValue: false,
                     optional: true
                 },
                 effect: {
@@ -8450,11 +7896,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         QueryHandler: {
             name: QueryHandler.$type,
             properties: {
-                audited: {
-                    name: QueryHandler.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: QueryHandler.body,
                     defaultValue: [],
@@ -8652,22 +8093,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
-                legacyEvery: {
-                    name: Resource.legacyEvery,
-                    optional: true
-                },
-                legacyRetain: {
-                    name: Resource.legacyRetain,
-                    optional: true
-                },
-                legacyShape: {
-                    name: Resource.legacyShape,
-                    optional: true
-                },
-                legacyTtl: {
-                    name: Resource.legacyTtl,
-                    optional: true
-                },
                 name: {
                     name: Resource.name
                 },
@@ -8710,11 +8135,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Retrieval: {
             name: Retrieval.$type,
             properties: {
-                legacyColon: {
-                    name: Retrieval.legacyColon,
-                    defaultValue: false,
-                    optional: true
-                },
                 loads: {
                     name: Retrieval.loads,
                     defaultValue: [],
@@ -9352,20 +8772,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
-        TenancyDecl: {
-            name: TenancyDecl.$type,
-            properties: {
-                claim: {
-                    name: TenancyDecl.claim,
-                    referenceType: UserField.$type
-                },
-                registry: {
-                    name: TenancyDecl.registry,
-                    referenceType: Aggregate.$type
-                }
-            },
-            superTypes: [SystemMember.$type]
-        },
         TenancyEntry: {
             name: TenancyEntry.$type,
             properties: {
@@ -9623,15 +9029,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 name: {
                     name: TimerSource.name
-                },
-                overlap: {
-                    name: TimerSource.overlap,
-                    defaultValue: false,
-                    optional: true
-                },
-                timezone: {
-                    name: TimerSource.timezone,
-                    optional: true
                 }
             },
             superTypes: [SystemMember.$type, Targetable.$type]
@@ -9720,33 +9117,19 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
-        UiApiParam: {
-            name: UiApiParam.$type,
+        UiApiBinding: {
+            name: UiApiBinding.$type,
             properties: {
-                apiRef: {
-                    name: UiApiParam.apiRef,
+                api: {
+                    name: UiApiBinding.api,
                     referenceType: Api.$type
                 },
-                name: {
-                    name: UiApiParam.name
+                source: {
+                    name: UiApiBinding.source,
+                    referenceType: Deployable.$type
                 }
             },
-            superTypes: [UiMember.$type]
-        },
-        UiChannelParam: {
-            name: UiChannelParam.$type,
-            properties: {
-                channel: {
-                    name: UiChannelParam.channel
-                },
-                context: {
-                    name: UiChannelParam.context
-                },
-                name: {
-                    name: UiChannelParam.name
-                }
-            },
-            superTypes: [UiMember.$type]
+            superTypes: []
         },
         UiComposeBinding: {
             name: UiComposeBinding.$type,
@@ -9810,19 +9193,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [UiMember.$type]
-        },
-        UiParamBinding: {
-            name: UiParamBinding.$type,
-            properties: {
-                name: {
-                    name: UiParamBinding.name
-                },
-                source: {
-                    name: UiParamBinding.source,
-                    referenceType: Deployable.$type
-                }
-            },
-            superTypes: []
         },
         UiReadModelUpdate: {
             name: UiReadModelUpdate.$type,
@@ -9916,11 +9286,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         ValueObject: {
             name: ValueObject.$type,
             properties: {
-                legacySpelling: {
-                    name: ValueObject.legacySpelling,
-                    defaultValue: false,
-                    optional: true
-                },
                 members: {
                     name: ValueObject.members,
                     defaultValue: [],
@@ -10019,11 +9384,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Workflow.isolation,
                     optional: true
                 },
-                legacyEventSourced: {
-                    name: Workflow.legacyEventSourced,
-                    defaultValue: false,
-                    optional: true
-                },
                 members: {
                     name: Workflow.members,
                     defaultValue: [],
@@ -10043,11 +9403,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         WorkflowCreateDecl: {
             name: WorkflowCreateDecl.$type,
             properties: {
-                audited: {
-                    name: WorkflowCreateDecl.audited,
-                    defaultValue: false,
-                    optional: true
-                },
                 body: {
                     name: WorkflowCreateDecl.body,
                     defaultValue: [],

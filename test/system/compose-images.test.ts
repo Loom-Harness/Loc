@@ -44,7 +44,7 @@ const COMPOSE_IMAGES: readonly string[] = [
 /** A model touching every storage/resource kind that contributes a sidecar. */
 const SRC = `
 system Sys {
-  subdomain Sales { context Sales { aggregate Order is optimisticallyConcurrent { name: string } } }
+  subdomain Sales { context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage pg    { type: postgres }
   storage files { type: s3,       config: { bucket: "app-files" } }
   storage bus   { type: rabbitmq, config: { vhost: "/" } }

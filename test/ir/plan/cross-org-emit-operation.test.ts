@@ -60,8 +60,8 @@ describe("an operation's with block", () => {
   });
 
   it("the partnership host's own link events are exempt, and so warn as an override", async () => {
-    const src = model(`operation note(partner: Org id) {
-          with currentTenant = partner { emit PartnerLinked { partner: partner, other: partner } }
+    const src = model(`operation note(link: Partner id, partner: Org id) {
+          with currentTenant = partner { emit PartnerLinked { partner: link, other: partner } }
         }`);
     const loom = await buildLoomModel(src);
     const sys = theSystem(loom);

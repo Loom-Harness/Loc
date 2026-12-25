@@ -1,0 +1,4 @@
+// advice: write a 'requires' gate in the header
+system S { user { id: string } subdomain D { context C has handlers {
+ aggregate A has crud { n: int
+ operation p() extern requires currentUser.id == "a" { } } } } }

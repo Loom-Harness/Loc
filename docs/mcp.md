@@ -41,7 +41,7 @@ The tools (`src/tools/catalog.ts`) come in three families. Every tool is a **pur
 | `loom_find_symbol` | `{ source, symbol, kind? }` | Locate a symbol by dotted name. Returns its canonical address, kind, name-token range, parent. Ambiguous/unknown → `{ error, candidates }` (never a silent pick). |
 | `loom_references` | `{ source, symbol }` | Every usage site (incl. the declaration and member accesses the cross-reference index can't see). Returns located ranges. |
 | `loom_hover` | `{ source, symbol }` | The hover bubble (markdown) — signature / type summary, exactly as the editor shows. |
-| `loom_rename` | `{ source, symbol, newName }` | The text edits to rename everywhere (declaration + every use site), **without applying them**. |
+| `loom_rename` | `{ source, symbol, newName }` | The text edits to rename everywhere (declaration + every use site), **without applying them**. A rename that would leave the model invalid — a site it cannot rewrite, or a taken name — is `{ error: "refused", message }` naming each site; `loom_apply_patch` refuses a `rename` the same way. |
 | `loom_quickfix` | `{ source, code, at? }` | The fix-hint edits for a diagnostic code (from `loom_validate`), **without applying them**. `at` disambiguates when several diagnostics share the code. |
 | `loom_unfold_macro` | `{ source, macro, on }` | Expand a `has <macro>(...)` item on a host into its source — the refactor edits, **without applying them**. |
 

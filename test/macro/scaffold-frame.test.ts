@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { unfoldMacro } from "../../src/api/refactor.js";
 import type { Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
 
 interface Opts {
@@ -25,7 +26,8 @@ interface Opts {
 
 const HEADER = "has scaffold(subdomains: [Sales], api: [SalesApi])";
 
-const system = (o: Opts = {}): string => `
+const system = (o: Opts = {}): string =>
+  bindUiApis(`
 system PetShop {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   roles { admin grants [membersManage] }
@@ -36,13 +38,13 @@ system PetShop {
       ${o.tenancy ? "aggregate Org has crud { name: string }\n      aggregate Member is tenantOwned { }" : ""}
       policy { ${o.tenancy ? "write Org requires currentUser.permissions.contains(permissions.found)" : ""} }
       aggregate Order has crud { code: string }
-      workflow placeOrder { create(code: string) { send CreateOrderCommand { code: code } } }
+      workflow placeOrder { create(code: string) { send CreateOrder { code: code } } }
     }
     ${
       o.billing
         ? `context Billing has handlers {
       aggregate Invoice has crud { code: string }
-      workflow billOrder { create(code: string) { send CreateInvoiceCommand { code: code } } }
+      workflow billOrder { create(code: string) { send CreateInvoice { code: code } } }
     }`
         : ""
     }
@@ -68,7 +70,7 @@ language Domain {
       : ""
   }
 }
-`;
+`);
 
 const MEMBERSHIP =
   "tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }";

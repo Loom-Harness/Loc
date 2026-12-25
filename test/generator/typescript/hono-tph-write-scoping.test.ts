@@ -53,7 +53,7 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
 }
 
 const TPH = `
-  context Fleet {
+  context Fleet has handlers {
     abstract aggregate Vehicle is optimisticallyConcurrent {
       name: string
     }
@@ -68,7 +68,7 @@ const TPH = `
 
 // A plain (non-TPH) aggregate — the byte-identical control.
 const PLAIN = `
-  context Fleet {
+  context Fleet has handlers {
     aggregate Bike is optimisticallyConcurrent, has crud {
       name: string
     }

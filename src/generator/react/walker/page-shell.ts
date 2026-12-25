@@ -1363,13 +1363,12 @@ export function renderUserComponentFile(
     );
   };
   const propLines = params.map((p) => {
-    // `slot?` / `action?` → optional prop (`name?: ReactNode`) so the
-    // caller can omit it.  Required (`name: slot`) stays mandatory.
-    const optional =
-      p.type.kind === "optional" &&
-      (p.type.inner.kind === "slot" || p.type.inner.kind === "action");
-    const sep = optional ? "?:" : ":";
-    return `  ${p.name}${sep} ${propType(p)};`;
+    // An optional parameter is an optional prop: the caller may leave it out,
+    // or pass a value that is absent, which is `null`.
+    if (p.type.kind !== "optional") return `  ${p.name}: ${propType(p)};`;
+    return absentAsNull(p)
+      ? `  ${p.name}?: ${propType({ ...p, type: p.type.inner })} | null;`
+      : `  ${p.name}?: ${propType(p)};`;
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
@@ -1387,7 +1386,8 @@ export function renderUserComponentFile(
     .join("");
   const propsType =
     propLines.length > 0 ? `\nexport interface ${name}Props {\n${propLines.join("\n")}\n}\n` : "";
-  const destructureNames = params.map((p) => p.name);
+  // The body tests an absent value as `=== null`, so an omitted prop reads so.
+  const destructureNames = params.map((p) => (absentAsNull(p) ? `${p.name} = null` : p.name));
   if (usesChildren) destructureNames.push("children");
   const propDestructure =
     destructureNames.length > 0 ? `{ ${destructureNames.join(", ")} }: ${name}Props` : "";
@@ -1430,6 +1430,14 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
 `;
   return `// Auto-generated.  Do not edit by hand.
 ${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+}
+
+/** An optional parameter that holds a value, as opposed to markup or a callback,
+ *  whose absence nothing in the body compares. */
+function absentAsNull(p: ParamIR): boolean {
+  return (
+    p.type.kind === "optional" && p.type.inner.kind !== "slot" && p.type.inner.kind !== "action"
+  );
 }
 
 /** True when a param type is `slot` or `slot?` — both render as
@@ -1495,11 +1503,8 @@ export function renderExternComponentProps(
     return componentPropTsType(p.type, aggregatesByName, dtoImports, valueObjects);
   };
   const propLines = params.map((p) => {
-    // `slot?` / `action?` → optional prop so the caller can omit it.
-    const optional =
-      p.type.kind === "optional" &&
-      (p.type.inner.kind === "slot" || p.type.inner.kind === "action");
-    return `  ${p.name}${optional ? "?:" : ":"} ${propType(p)};`;
+    // An optional parameter is an optional prop: the caller may leave it out.
+    return `  ${p.name}${p.type.kind === "optional" ? "?:" : ":"} ${propType(p)};`;
   });
   const needsReactNode = params.some((p) => isSlotShape(p.type));
   const reactTypesImport = needsReactNode ? `import type { ReactNode } from "react";\n` : "";

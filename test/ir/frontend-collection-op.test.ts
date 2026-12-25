@@ -39,12 +39,14 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const CODE = "loom.frontend-collection-op-unsupported";
 
-const wrap = (ui: string, framework = "react", webPlatform = "web") => `
+const wrap = (ui: string, framework = "react", webPlatform = "web") =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -54,14 +56,13 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: ${framework}
-    api C: A
     ${ui}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: ${webPlatform}${designClauseFor(framework)}  targets: api  ui: Web { C: api }  port: 3001 }
-}`;
+  deployable web { platform: ${webPlatform}${designClauseFor(framework)}  targets: api  ui: Web  port: 3001 }
+}`);
 
 async function codes(ui: string, framework = "react", webPlatform = "web"): Promise<string[]> {
   const { model, errors } = await parseString(wrap(ui, framework, webPlatform));
@@ -80,7 +81,7 @@ async function diags(ui: string) {
 const queryViewPage = (statValue: string) => `
   page X {
     route: "/x"
-    body: QueryView { of: C.Customer.all, data: rows => Stat("n", ${statValue}) }
+    body: QueryView { of: A.Customer.all, data: rows => Stat("n", ${statValue}) }
   }`;
 
 describe("loom.frontend-collection-op-unsupported — the gate", () => {
@@ -181,7 +182,7 @@ describe("loom.frontend-collection-op-unsupported — the gate", () => {
       await codes(`
       page X {
         route: "/x"
-        body: QueryView { of: C.Customer.all, paged: true, data: rows => Stat("n", rows.count) }
+        body: QueryView { of: A.Customer.all, paged: true, data: rows => Stat("n", rows.count) }
       }`),
     ).toContain(CODE);
   });
@@ -217,9 +218,9 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    page X { route: "/x"  body: QueryView { of: C.Customer.all, data: rows => Stat("n", rows.sum(o => o.tier)) } }
+    page X { route: "/x"  body: QueryView { of: A.Customer.all, data: rows => Stat("n", rows.sum(o => o.tier)) } }
   }
-  deployable phoenixApp { platform: elixir design: coreComponents  contexts: [C]  serves: A  ui: Web  port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents  contexts: [C]  serves: A  ui: Web { A: phoenixApp }  port: 4000 }
 }`;
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
@@ -233,7 +234,7 @@ system Demo {
       await diags(`
       page X {
         route: "/x"
-        body: QueryView { of: C.Customer.all, data: rows =>
+        body: QueryView { of: A.Customer.all, data: rows =>
           Stack(Stat("a", rows.first), Stat("b", rows.first), Stat("c", rows.sum(o => o.tier))) }
       }`)
     ).filter((d) => d.code === CODE);
@@ -300,7 +301,7 @@ system Demo {
 });
 
 describe("loom.frontend-collection-op-unsupported — what it must NOT flag", () => {
-  it("leaves a repository read alone (`C.Customer.all` carries the flag off the NAME)", async () => {
+  it("leaves a repository read alone (`A.Customer.all` carries the flag off the NAME)", async () => {
     // `all` is BOTH a catalogue op and the auto-`findAll` read.  Lowering marks
     // the read `isCollectionOp: true` with a primitive receiver; requiring a
     // collection receiver is what keeps every scaffolded list page clean.
@@ -308,7 +309,7 @@ describe("loom.frontend-collection-op-unsupported — what it must NOT flag", ()
       await codes(`
       page X {
         route: "/x"
-        body: QueryView { of: C.Customer.all, data: rows => Table(Column("Name", o => o.name), rows: rows) }
+        body: QueryView { of: A.Customer.all, data: rows => Table(Column("Name", o => o.name), rows: rows) }
       }`),
     ).not.toContain(CODE);
   });
@@ -339,13 +340,12 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    api C: A
     page X { route: "/x"  requires currentUser.permissions.contains(permissions.read)  body: Text("x") }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
+  deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
 }`;
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
@@ -423,7 +423,7 @@ describe("loom.frontend-collection-op-unsupported — no per-framework carve-out
     // came from the hosting deployable — the shape the old carve-out had to
     // consult both channels for.  Kept as a regression: a reintroduced
     // carve-out that reads only `ui.framework` would still pass the test above.
-    const src = `
+    const src = bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -432,14 +432,13 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     ${mapBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: feliz design: corporate  targets: api  ui: Web { C: api }  port: 3001 }
-}`;
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web  port: 3001 }
+}`);
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
     expect(
@@ -503,9 +502,13 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
   });
 
   it("keeps refusing the REPRESENTATION-divergent ops in a store action", async () => {
-    for (const op of ["tags.first", "tags.distinct.count", "tags.sum(t => 1)"]) {
+    for (const [type, op] of [
+      ['string = ""', "tags.first"],
+      ["int = 0", "tags.distinct.count"],
+      ["int = 0", "tags.sum(t => 1)"],
+    ]) {
       expect(
-        await codes(storeUi(`state { n: int = 0 }  action tidy() { n := ${op} }`)),
+        await codes(storeUi(`state { n: ${type} }  action tidy() { n := ${op} }`)),
         `expected ${op} to be gated in a store action`,
       ).toContain(CODE);
     }
@@ -583,7 +586,8 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
 });
 
 describe("loom.frontend-collection-op-unsupported — a projection row field named like an op", () => {
-  const projectionSystem = (projection: string, ui: string) => `
+  const projectionSystem = (projection: string, ui: string) =>
+    bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -593,14 +597,13 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     ${ui}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Web { C: api }  port: 3001 }
-}`;
+  deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
+}`);
 
   async function projectionCodes(projection: string, ui: string): Promise<string[]> {
     const { model, errors } = await parseString(projectionSystem(projection, ui));
@@ -617,7 +620,7 @@ system Demo {
     expect(
       await projectionCodes(
         wholeTable,
-        `page P { route: "/"  body: QueryView { of: C.Totals, data: t => Stat("Total", Money(t.sum)) } }`,
+        `page P { route: "/"  body: QueryView { of: A.Totals, data: t => Stat("Total", Money(t.sum)) } }`,
       ),
     ).not.toContain(CODE);
   });
@@ -626,7 +629,7 @@ system Demo {
     expect(
       await projectionCodes(
         grouped,
-        `page P { route: "/"  body: QueryView { of: C.ByStatus, data: rows => Stat("Total", rows.first) } }`,
+        `page P { route: "/"  body: QueryView { of: A.ByStatus, data: rows => Stat("Total", rows.first) } }`,
       ),
     ).toContain(CODE);
   });
@@ -641,7 +644,7 @@ describe("loom.paged-envelope-unknown-member", () => {
   const pagedPage = (stat: string) => `
       page X {
         route: "/x"
-        body: QueryView { of: C.Customer.all, paged: true, data: rows => Stat("n", ${stat}) }
+        body: QueryView { of: A.Customer.all, paged: true, data: rows => Stat("n", ${stat}) }
       }`;
 
   it("refuses a method the envelope does not have", async () => {

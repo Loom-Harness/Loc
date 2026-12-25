@@ -27,7 +27,6 @@ system Docs {
   resource docState { for: Documents, kind: state, use: db }
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
-    api Docs: DocsApi
     page NewAttachment {
       route: "/new"
       body: Stack { Heading { "New", level: 1 }, CreateForm { of: Attachment } }
@@ -39,7 +38,7 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Docs: api } port: 3005 design: ${design} }
+  deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
 `;
 

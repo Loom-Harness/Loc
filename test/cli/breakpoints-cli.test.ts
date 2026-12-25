@@ -15,7 +15,7 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 const DDL = `
   system Shop {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent {
           customerName: string
           label: string

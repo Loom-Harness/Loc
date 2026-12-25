@@ -1,0 +1,29 @@
+{
+  "title": "a value-object list on the base of a shared-table hierarchy: each concrete keeps it in its own child table",
+  "doc": "inheritance",
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8448",
+        "expect": "error",
+        "match": "warnaserror",
+        "reason": "frozen target: the two concretes' `TagResponse` types are ambiguous (CS0104)"
+      },
+      "dapper": {
+        "issue": "#8448",
+        "expect": "error",
+        "match": "warnaserror",
+        "reason": "frozen target: the two concretes' `TagResponse` types are ambiguous (CS0104)"
+      },
+      "java": {
+        "issue": "#8448",
+        "expect": "fail",
+        "tests": {
+          "each concrete keeps the base's value list in its own child table": "POST \\S+/api/customers → 500"
+        },
+        "reason": "frozen target: creating a concrete whose base holds a value-object list answers 500"
+      }
+    }
+  }
+}

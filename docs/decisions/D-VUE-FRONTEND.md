@@ -19,7 +19,7 @@ three locked choices:
    route table in `src/router.ts`, `<script setup lang="ts">` SFC
    pages, the same two-stage vite-build/vite-preview docker runtime
    as React.  No Nuxt.
-3. **vee-validate forms** (`src/lib/form.ts` — `useLoomForm`): the Vue
+3. **vee-validate forms** (`src/lib/form.ts` — `useAppForm`): the Vue
    analog of the React packs' react-hook-form.  `useForm` drives
    validation + submit over the SAME shared zod request schema, adapted
    by a locally-emitted `toTypedSchema` (`@vee-validate/zod` is NOT a
@@ -28,7 +28,7 @@ three locked choices:
    peer).  `values` stays a local `reactive()` draft (so pack markup's
    `v-model` + array push/splice keep working) and is pushed into
    vee-validate on submit; per-field error map + ProblemDetails-style
-   server-error application preserved.  The `useLoomForm` seam keeps
+   server-error application preserved.  The `useAppForm` seam keeps
    the same surface, so pack markup + testids are unchanged across
    packs.
 

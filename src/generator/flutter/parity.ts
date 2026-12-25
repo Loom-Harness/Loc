@@ -67,7 +67,7 @@ function sourceHint(path: string): string {
   }
   if (path.endsWith("lib/components.dart")) return "components";
   if (path.endsWith("lib/forms.dart")) return "forms";
-  if (path.endsWith("lib/reads.dart")) return "reads";
+  if (path.endsWith("lib/providers.dart")) return "reads";
   if (path.endsWith("lib/main.dart")) return "app shell";
   return path.replace(/^.*\/lib\//, "lib/");
 }

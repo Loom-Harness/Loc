@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -31,7 +32,8 @@ const platformOf = (target: string): string => (selfHosted(target) ? target : "w
 const frameworkClause = (target: string): string =>
   selfHosted(target) ? "" : `framework: ${target}`;
 
-const displaySystem = (target: string): string => `
+const displaySystem = (target: string): string =>
+  bindUiApis(`
   system Library {
     subdomain Core {
       context Projects has handlers {
@@ -55,12 +57,13 @@ const displaySystem = (target: string): string => `
   }
 
 language Domain { term Project { plural: Projects } term Task { plural: Tasks } }
-`;
+`);
 
 /** No `display` on `Customer` — so no `X id` FIELD may point at it from a
  *  ui-mounting deployable (`loom.ui-id-ref-no-display`); the only way to link
  *  to one is a hand-written `IdLink`, which is the fallback case. */
-const noDisplaySystem = (target: string): string => `
+const noDisplaySystem = (target: string): string =>
+  bindUiApis(`
   system S {
     subdomain M {
       context C has handlers {
@@ -82,7 +85,7 @@ const noDisplaySystem = (target: string): string => `
   }
 
 language Domain { term Customer { plural: Customers } }
-`;
+`);
 
 interface Case {
   target: string;
@@ -117,7 +120,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/components/RefLabel.vue",
     listWrap:
       /<RefLabel path="\/projects\/" :id="row\.project">\{\{ shortId\(row\.project\) \}\}<\/RefLabel>/,
-    detailWrap: /<RefLabel path="\/projects\/" :id="taskById\.data\.project">/,
+    detailWrap: /<RefLabel path="\/projects\/" :id="task\.data\.project">/,
     importLine: /import RefLabel from "\.\.\/\.\.\/components\/RefLabel\.vue";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
     token: "RefLabel",
@@ -127,7 +130,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/components/RefLabel.svelte",
     listWrap:
       /<RefLabel path="\/projects\/" id=\{ row\.project \}><code[^>]*>\{formatId\(row\.project\)\}<\/code><\/RefLabel>/,
-    detailWrap: /<RefLabel path="\/projects\/" id=\{ taskById\.data\.project \}>/,
+    detailWrap: /<RefLabel path="\/projects\/" id=\{ task\.data\.project \}>/,
     importLine: /import RefLabel from "\$lib\/components\/RefLabel\.svelte";/,
     selfWrap: /<RefLabel path="\/tasks\/"/,
     token: "RefLabel",
@@ -137,7 +140,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/lib/ref-label.ts",
     listWrap:
       /<app-ref-label path="\/projects\/" \[refId\]='row\.project'>\{\{ shortId\(row\.project\) \}\}<\/app-ref-label>/,
-    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='taskById\.data\(\)!\.project'>/,
+    detailWrap: /<app-ref-label path="\/projects\/" \[refId\]='task\.data\(\)!\.project'>/,
     importLine:
       /import \{ RefLabel \} from "\.\.\/\.\.\/lib\/ref-label";[\s\S]*imports: \[[^\]]*\bRefLabel\b/,
     selfWrap: /<app-ref-label path="\/tasks\/"/,
@@ -148,7 +151,7 @@ const CASES: readonly Case[] = [
     runtime: "web/src/App.fs",
     listWrap:
       /prop\.children \[ RefLabel\.view "\/projects\/" \(row\.project\) \(Html\.text \(string \(row\.project\)\)\) \]/,
-    detailWrap: /RefLabel\.view "\/projects\/" \(taskById\.project\)/,
+    detailWrap: /RefLabel\.view "\/projects\/" \(task\.project\)/,
     importLine: /module RefLabel =/,
     selfWrap: /RefLabel\.view "\/tasks\/"/,
     token: "RefLabel",
@@ -158,7 +161,7 @@ const CASES: readonly Case[] = [
     runtime: "web/lib/ref_label.dart",
     listWrap:
       /child: RefLabel\(path: '\/projects\/\$\{row\.project\}', fallback: Text\(row\.project\.toString\(\)\)\)/,
-    detailWrap: /RefLabel\(path: '\/projects\/\$\{taskById\.project\}'/,
+    detailWrap: /RefLabel\(path: '\/projects\/\$\{task\.project\}'/,
     importLine: /import '\.\.\/ref_label\.dart';/,
     selfWrap: /RefLabel\(path: '\/tasks\//,
     token: "RefLabel",

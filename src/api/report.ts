@@ -150,6 +150,9 @@ function irDiagnosticRange(d: LoomDiagnostic, doc: LangiumDocument): JsonDiagnos
  */
 export function sortDiagnostics(diags: JsonDiagnostic[]): JsonDiagnostic[] {
   return [...diags].sort((a, b) => {
+    const fa = a.file ?? "";
+    const fb = b.file ?? "";
+    if (fa !== fb) return fa < fb ? -1 : 1;
     if (a.range && !b.range) return -1;
     if (!a.range && b.range) return 1;
     if (a.range && b.range) {
@@ -181,26 +184,65 @@ function summarise(diagnostics: JsonDiagnostic[]): JsonReportSummary {
   return { errors, warnings, infos, suggestions };
 }
 
+/** One document of a project and what phases ①–④ reported on it. */
+export interface DocumentDiagnostics {
+  doc: LangiumDocument;
+  diagnostics: Diagnostic[];
+}
+
+/** Every diagnostic of a project in wire shape.  With more than one document
+ *  each located diagnostic names its `file`: a range alone does not say which
+ *  one it is in.  An IR diagnostic is ranged in the document its origin points
+ *  into. */
+export function projectDiagnosticsToJson(
+  documents: readonly DocumentDiagnostics[],
+  irDiagnostics: readonly LoomDiagnostic[],
+): JsonDiagnostic[] {
+  const many = documents.length > 1;
+  const named = (d: JsonDiagnostic, doc: LangiumDocument): JsonDiagnostic =>
+    many ? { ...d, file: doc.uri.fsPath } : d;
+  return [
+    ...documents.flatMap(({ doc, diagnostics }) =>
+      diagnostics.map((d) => named(langiumDiagnosticToJson(d, doc), doc)),
+    ),
+    ...irDiagnostics.map((d) => {
+      const path = irDiagnosticSourceRef(d)?.path;
+      const at = many ? documents.find(({ doc }) => doc.uri.path === path) : documents[0];
+      const json = irDiagnosticToJson(d, at?.doc);
+      return at ? named(json, at.doc) : json;
+    }),
+  ];
+}
+
 export function buildValidateReport(args: {
   modelPath: string;
-  langiumDiagnostics: Diagnostic[];
+  /** The entry document, its diagnostics and its model. */
   doc: LangiumDocument;
-  irDiagnostics: LoomDiagnostic[];
+  langiumDiagnostics: Diagnostic[];
   model: Model | undefined;
+  /** The documents it imports, when the project has more than one. */
+  imported?: readonly (DocumentDiagnostics & { model?: Model })[];
+  irDiagnostics: LoomDiagnostic[];
 }): ValidateReport {
-  const diagnostics = sortDiagnostics([
-    ...args.langiumDiagnostics.map((d) => langiumDiagnosticToJson(d, args.doc)),
-    ...args.irDiagnostics.map((d) => irDiagnosticToJson(d, args.doc)),
-  ]);
+  const imported = args.imported ?? [];
+  const diagnostics = sortDiagnostics(
+    projectDiagnosticsToJson(
+      [...imported, { doc: args.doc, diagnostics: args.langiumDiagnostics }],
+      args.irDiagnostics,
+    ),
+  );
   const summary = summarise(diagnostics);
 
   // Outline is always a valid object, even on a broken AST (contract §6).
-  let outline: ValidateReport["outline"] = { systems: [], contexts: [] };
-  if (args.model) {
+  const outline: ValidateReport["outline"] = { systems: [], contexts: [] };
+  for (const model of [args.model, ...imported.map((d) => d.model)]) {
+    if (!model) continue;
     try {
-      outline = buildOutline(args.model);
+      const own = buildOutline(model);
+      outline.systems.push(...own.systems);
+      outline.contexts.push(...own.contexts);
     } catch {
-      outline = { systems: [], contexts: [] };
+      // that document contributes nothing
     }
   }
 

@@ -159,11 +159,11 @@ describe("node datetime wire form — raw persistence rows", () => {
         expect(wire).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
         expect(wire).toContain(`seenAt: r.seenAt == null ? null : (r.seenAt as Date)${TRIM}`);
         expect(proj).toContain("return orderBoardRowWire(row);");
-        // The list route maps the rows through it, the by-key read answers
+        // The page reader maps its rows through it, the by-key read answers
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(routes).toContain("wireList(result.map((e) => orderBoardWire(e)))");
+        expect(proj).toContain("Math.ceil(total / pageSize) }, orderBoardWire)");
         expect(dispatch).toContain("return orderBoardWire(result);");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
@@ -244,7 +244,7 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     // Both reads go through the row's serializer.
-    expect(files.get("d/a/routes.ts")!).toContain("wireList(result.map((e) => labelsWire(e)))");
+    expect(proj).toContain("Math.ceil(total / pageSize) }, labelsWire)");
     expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result);");
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;
@@ -295,8 +295,8 @@ system O {
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
   const dispatch = files.get("d/c/dispatch.ts")!;
   const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
-  const fnAt = dispatch.indexOf(`export async function dispatch${Op}OrderCommand(`);
-  expect(fnAt, `dispatch${Op}OrderCommand`).toBeGreaterThan(-1);
+  const fnAt = dispatch.indexOf(`export async function dispatch${Op}Order(`);
+  expect(fnAt, `dispatch${Op}Order`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));
   const answer = [...fn.matchAll(/^\s+return (.*);$/gm)]
     .map((m) => m[1]!)

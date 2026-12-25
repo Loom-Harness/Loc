@@ -100,7 +100,7 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
       dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     expect(repo).toContain("private readonly NpgsqlDataSource _db;");
-    expect(repo).toContain("Order._Create(new Order.__State"); // hydration seam
+    expect(repo).toContain("Order.Restore(new Order.State"); // hydration seam
     expect(repo).toContain("ON CONFLICT (id) DO UPDATE SET"); // upsert
     expect(repo).toContain("WHERE (customer = @customer)"); // find → SQL
     expect(repo).not.toContain("AppDbContext"); // no EF
@@ -108,7 +108,7 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
     // version 1 on INSERT, bumps version = version + 1 on conflict, and CASes
     // the conflict branch on the expected version (client `If-Match`, else the
     // loaded aggregate's own version, read ambiently exactly as the EF path).
-    expect(repo).toContain("var __expected = expectedVersion ?? aggregate.RowVersion;");
+    expect(repo).toContain("var requiredVersion = expectedVersion ?? order.RowVersion;");
     expect(repo).toContain(
       "VALUES (@id, @customer, @status, @total_amount, @total_currency, @note, 1) ON CONFLICT (id) DO UPDATE SET customer = excluded.customer, status = excluded.status, total_amount = excluded.total_amount, total_currency = excluded.total_currency, note = excluded.note, row_version = orders.row_version + 1 WHERE orders.row_version = @ExpectedVersion",
     );
@@ -117,10 +117,10 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
     // stored version is carried back onto the aggregate, as EF's tracker does.
     expect(repo).toContain("WHERE orders.row_version = @ExpectedVersion RETURNING row_version");
     expect(repo).toContain(
-      'if (__written is null) throw new ConcurrencyConflictException("Order", aggregate.Id.Value);',
+      'if (writtenVersion is null) throw new ConcurrencyConflictException("Order", order.Id.Value);',
     );
     expect(repo).toContain(
-      'typeof(Order).GetProperty("RowVersion")!.DeclaringType!.GetProperty("RowVersion")!.SetValue(aggregate, __written.Value);',
+      'typeof(Order).GetProperty("RowVersion")!.DeclaringType!.GetProperty("RowVersion")!.SetValue(order, writtenVersion.Value);',
     );
     // The persistence-neutral exception is emitted into Domain.Common (Dapper
     // only — EF keys its 409 arm on DbUpdateConcurrencyException).
@@ -184,7 +184,7 @@ language Domain { term Account { plural: Accounts } }
     const repo = inlineDapperScope(
       dotnetFile(files, "api/Infrastructure/Repositories/AccountRepository.cs")!,
     );
-    expect(repo).toContain("Account._FromEvents(id, __rows.Select(RowToEvent).ToList());");
+    expect(repo).toContain("Account.FromEvents(id, rows.Select(RowToEvent).ToList());");
     // The aggregate's stream lives in the single per-context event log
     // `<ctx>_events` (context `O`), discriminated by `stream_type`
     // (event-log-architecture.md).
@@ -232,7 +232,7 @@ language Domain { term Account { plural: Accounts } term LedgerLine { plural: Le
       dotnetFile(files, "api/Infrastructure/Repositories/AccountRepository.cs")!,
     );
     // Still the raw-Npgsql event store — folds the stream, no child-table load.
-    expect(repo).toContain("Account._FromEvents(id, __rows.Select(RowToEvent).ToList());");
+    expect(repo).toContain("Account.FromEvents(id, rows.Select(RowToEvent).ToList());");
     expect(repo).not.toContain("HydrateAsync");
     // No child table for the contained part; only the event log.
     const schema = dapperDdl(files);
@@ -280,8 +280,8 @@ language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
     expect(repo).toContain(
       "SELECT order_id, tag_id FROM order_tags WHERE order_id = ANY(@ids) ORDER BY order_id, tag_id",
     );
-    expect(repo).toContain("await LoadRefsAsync(conn, __one, cancellationToken);"); // GetById
-    expect(repo).toContain("await LoadRefsAsync(conn, __roots, cancellationToken);"); // findAll
+    expect(repo).toContain("await LoadRefsAsync(conn, single, cancellationToken);"); // GetById
+    expect(repo).toContain("await LoadRefsAsync(conn, roots, cancellationToken);"); // findAll
     // Save replaces the full list (set semantics — no ordinal column).
     expect(repo).toContain('DELETE FROM order_tags WHERE order_id = @id"');
     expect(repo).toContain("INSERT INTO order_tags (order_id, tag_id) VALUES (@o, @t)");
@@ -324,7 +324,7 @@ language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
     );
     // The id param binds its wrapped `.Value` (Dapper has no strongly-typed id
     // handler), exactly like every other id-typed find param.
-    expect(repo).toContain('p.Add("tag", tag.Value);');
+    expect(repo).toContain('parameters.Add("tag", tag.Value);');
     // No runtime stub — the predicate is fully lowered.
     expect(repo).not.toContain("Dapper v1 does not support this find's predicate");
   });
@@ -551,7 +551,7 @@ language Domain { term Cart { plural: Carts } term Box { plural: Boxes } term It
     const repo = inlineDapperScope(
       dotnetFile(files, "api/Infrastructure/Repositories/CartRepository.cs")!,
     );
-    expect(repo).toContain("aggregate.Boxes.Select(__x => __x.ToSnapshot()).ToList()");
+    expect(repo).toContain("cart.Boxes.Select(item => item.ToSnapshot()).ToList()");
     const snaps = dotnetFile(files, "api/Domain/Carts/CartSnapshots.cs")!;
     // Nested Item's snapshot ParentId brands to its DIRECT parent Box, not Cart.
     expect(snaps).toMatch(
@@ -567,7 +567,7 @@ language Domain { term Cart { plural: Carts } term Box { plural: Boxes } term It
 
 // Nested entity parts (`contains lineItems: LineItem[]`) on Dapper: one FLAT
 // child table per containment (`id` PK + `<agg>_id` FK + the part's own
-// columns), bulk-loaded + hydrated through the root's `_Create(State)` seam,
+// columns), bulk-loaded + hydrated through the root's `Restore(State)` seam,
 // full-list-replaced on save, cascade-deleted.
 describe("dapper nested entity parts (contains)", () => {
   const PARTS = `
@@ -606,24 +606,24 @@ language Domain { term Order { plural: Orders } term LineItem { plural: LineItem
       dotnetFile(files, "api/Infrastructure/Repositories/OrderRepository.cs")!,
     );
     // The root has no flat `Map` (reads reconstruct via HydrateAsync); children
-    // hydrate through the part's own `_Create(State)` seam.
-    expect(repo).not.toContain("private static Order Create(__Row r)");
+    // hydrate through the part's own `Restore(State)` seam.
+    expect(repo).not.toContain("private static Order Create(Row r)");
     expect(repo).toContain(
-      "private static async Task<List<Order>> HydrateAsync(NpgsqlConnection conn, List<__Row> rows, CancellationToken cancellationToken)",
+      "private static async Task<List<Order>> HydrateAsync(NpgsqlConnection conn, List<Row> rows, CancellationToken cancellationToken)",
     );
-    expect(repo).toContain("LineItem._Create(new LineItem.__State");
+    expect(repo).toContain("LineItem.Restore(new LineItem.State");
     expect(repo).toContain(
-      "LineItems = __lineItemsByOwner.TryGetValue(r.id, out var __lineItems) ? __lineItems : new List<LineItem>(),",
+      "LineItems = lineItemsByOwner.TryGetValue(r.id, out var lineItems) ? lineItems : new List<LineItem>(),",
     );
     // Single optional containment hydrates 0-or-1 and slots null when absent.
     expect(repo).toContain(
-      "Shipping = __shippingByOwner.TryGetValue(r.id, out var __shipping) ? __shipping : null,",
+      "Shipping = shippingByOwner.TryGetValue(r.id, out var shipping) ? shipping : null,",
     );
     // Save is full-list-replace per containment; each block uses a unique loop
     // var so two save blocks don't collide in the one SaveAsync.
     expect(repo).toContain("DELETE FROM line_items WHERE order_id = @id");
-    expect(repo).toContain("foreach (var __lineItemsChild in aggregate.LineItems)");
-    expect(repo).toContain("if (aggregate.Shipping is { } __shippingChild)");
+    expect(repo).toContain("foreach (var lineItemsChild in order.LineItems)");
+    expect(repo).toContain("if (order.Shipping is { } shippingChild)");
     // Delete cascades children first.
     expect(repo).toContain("DELETE FROM line_items WHERE order_id = @id");
     expect(repo).toContain("DELETE FROM ship_infos WHERE order_id = @id");
@@ -672,22 +672,22 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     );
     // The parent part's Map threads the grandchild dictionaries; its ParentId is
     // typed to the ROOT (Box.State.ParentId : OrderId), the grandchild's to Box.
-    expect(repo).toContain("private static Box MapBox(__BoxRow r, Dictionary<");
+    expect(repo).toContain("private static Box MapBox(BoxRow r, Dictionary<");
     expect(repo).toContain("ParentId = new OrderId(r.order_id),");
     expect(repo).toContain("ParentId = new BoxId(r.box_id),");
     // Hydration recurses: load box rows, expose their ids, load items/tags by
     // box id, group children first, then map boxes with the child dicts.
-    expect(repo).toContain("var __boxIds = __boxRows.Select(x => x.id).ToArray();");
+    expect(repo).toContain("var boxIds = boxRows.Select(x => x.id).ToArray();");
     expect(repo).toContain("FROM items WHERE box_id = ANY(@ids)");
-    expect(repo).toContain("MapBox(g.First(), __itemsByOwner, __tagByOwner)");
+    expect(repo).toContain("MapBox(g.First(), itemsByOwner, tagByOwner)");
     // Save recurses the object graph — grandchild INSERT FKs the parent part's id.
-    expect(repo).toContain("if (aggregate.Box is { } __boxChild)");
-    expect(repo).toContain("foreach (var __itemsChild in __boxChild.Items)");
-    expect(repo).toContain("box_id = __boxChild.Id.Value");
+    expect(repo).toContain("if (order.Box is { } boxChild)");
+    expect(repo).toContain("foreach (var itemsChild in boxChild.Items)");
+    expect(repo).toContain("box_id = boxChild.Id.Value");
   });
 
   // Wave 4: nested parts + a reference collection on the same aggregate now
-  // COMPOSE — a read hydrates the child tables through `_Create(State)` first,
+  // COMPOSE — a read hydrates the child tables through `Restore(State)` first,
   // then LoadRefsAsync post-sets the ref-collection list on the reconstructed
   // roots (the two hydrate passes run in sequence).
   it("composes nested parts with a reference collection (hydrate then load-refs)", async () => {
@@ -726,14 +726,14 @@ language Domain { term Tag { plural: Tags } term Order { plural: Orders } term L
     expect(repo).toContain("private static async Task LoadRefsAsync(");
     // GetById: hydrate the single root, then load its ref collection.
     expect(repo).toContain(
-      "var __one = await HydrateAsync(conn, new List<__Row> { r }, cancellationToken);",
+      "var single = await HydrateAsync(conn, new List<Row> { r }, cancellationToken);",
     );
     expect(repo).toMatch(
-      /var __one = await HydrateAsync[\s\S]*?await LoadRefsAsync\(conn, __one, cancellationToken\);/,
+      /var single = await HydrateAsync[\s\S]*?await LoadRefsAsync\(conn, single, cancellationToken\);/,
     );
     // FindManyByIds / findAll / the named list find all hydrate → load-refs.
     expect(repo).toMatch(
-      /var __roots = await HydrateAsync\(conn, rows\.ToList\(\), cancellationToken\);\s*await LoadRefsAsync\(conn, __roots, cancellationToken\);/,
+      /var roots = await HydrateAsync\(conn, rows\.ToList\(\), cancellationToken\);\s*await LoadRefsAsync\(conn, roots, cancellationToken\);/,
     );
     expect(repo).toMatch(
       /var items = await HydrateAsync\(conn, rows\.ToList\(\), cancellationToken\);\s*await LoadRefsAsync\(conn, items, cancellationToken\);/,
@@ -867,20 +867,20 @@ language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines 
       dotnetFile(files, "api/Infrastructure/Repositories/CartRepository.cs")!,
     );
     expect(repo).toContain(
-      "Cart.FromSnapshot(System.Text.Json.JsonSerializer.Deserialize<CartSnapshot>(__d.data, __json)! with { RowVersion = __d.row_version })",
+      "Cart.FromSnapshot(System.Text.Json.JsonSerializer.Deserialize<CartSnapshot>(document.data, JsonOptions)! with { RowVersion = document.row_version })",
     );
     expect(repo).toContain(
-      "System.Text.Json.JsonSerializer.Serialize(aggregate.ToSnapshot(), __json)",
+      "System.Text.Json.JsonSerializer.Serialize(cart.ToSnapshot(), JsonOptions)",
     );
     expect(repo).toContain(
       "ON CONFLICT (id) DO UPDATE SET data = excluded.data, row_version = carts.row_version + 1 WHERE carts.row_version = @ExpectedVersion",
     );
     // Reads run in-memory over the rehydrated documents (no SQL WHERE).
-    expect(repo).toContain("var __all = __rows.Select(__d => Cart.FromSnapshot(");
+    expect(repo).toContain("var all = rows.Select(document => Cart.FromSnapshot(");
     // The criterion read the handler makes (`Carts.all(CartsByCustomer(…))`
-    // → `RunFindAllByCartsByCustomerAsync`) is a method the repository has.
-    expect(repo).toContain("RunFindAllByCartsByCustomerAsync(");
-    expect(repo).toContain("IEnumerable<Cart> __q = __all.Where(x => (x.Customer == customer));");
+    // → `FindByCustomerAsync`) is a method the repository has.
+    expect(repo).toContain("FindByCustomerAsync(");
+    expect(repo).toContain("IEnumerable<Cart> query = all.Where(x => (x.Customer == customer));");
     // Snapshot DTOs are emitted; the EF <Agg>Document POCO / configuration are NOT.
     expect(dotnetHas(files, "api/Domain/Carts/CartSnapshots.cs")).toBe(true);
     expect(dotnetHas(files, "api/Domain/Carts/CartDocument.cs")).toBe(false);
@@ -943,18 +943,20 @@ language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines 
       dotnetFile(files, "api/Infrastructure/Repositories/CartRepository.cs")!,
     );
     // The JSONB options field + the snapshot (de)serialisation.
-    expect(repo).toContain("private static readonly System.Text.Json.JsonSerializerOptions __json");
     expect(repo).toContain(
-      "Lines = System.Text.Json.JsonSerializer.Deserialize<List<CartLineSnapshot>>(r.lines, __json)!.Select(CartLine.FromSnapshot).ToList()",
+      "private static readonly System.Text.Json.JsonSerializerOptions JsonOptions",
     );
     expect(repo).toContain(
-      "Coupon = r.coupon is null ? null : Coupon.FromSnapshot(System.Text.Json.JsonSerializer.Deserialize<CouponSnapshot>(r.coupon, __json)!)",
+      "Lines = System.Text.Json.JsonSerializer.Deserialize<List<CartLineSnapshot>>(r.lines, JsonOptions)!.Select(CartLine.FromSnapshot).ToList()",
     );
     expect(repo).toContain(
-      "lines = System.Text.Json.JsonSerializer.Serialize(aggregate.Lines.Select(__x => __x.ToSnapshot()).ToList(), __json)",
+      "Coupon = r.coupon is null ? null : Coupon.FromSnapshot(System.Text.Json.JsonSerializer.Deserialize<CouponSnapshot>(r.coupon, JsonOptions)!)",
+    );
+    expect(repo).toContain(
+      "lines = System.Text.Json.JsonSerializer.Serialize(cart.Lines.Select(item => item.ToSnapshot()).ToList(), JsonOptions)",
     );
     // Reads still go through the flat Map (no HydrateAsync child-table load).
-    expect(repo).toContain("private static Cart Create(__Row r)");
+    expect(repo).toContain("private static Cart Create(Row r)");
     expect(repo).not.toContain("HydrateAsync");
     // Snapshot DTOs emitted; no EF document/owned config on the Dapper path.
     expect(dotnetHas(files, "api/Domain/Carts/CartSnapshots.cs")).toBe(true);
@@ -1016,8 +1018,10 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const base = inlineDapperScope(
       dotnetFile(files, "api/Infrastructure/Repositories/PartyRepository.cs")!,
     );
-    expect(base).toContain("result.AddRange((await _customerRepo.All(cancellationToken)).Select(");
-    expect(base).toContain("result.AddRange((await _vendorRepo.All(cancellationToken)).Select(");
+    expect(base).toContain(
+      "result.AddRange((await _customers.AllAsync(cancellationToken)).Select(",
+    );
+    expect(base).toContain("result.AddRange((await _vendors.AllAsync(cancellationToken)).Select(");
     expect(base).toContain("return result.OrderBy(r => r.Key).Select(r => r.Row).ToList();");
   });
 
@@ -1203,12 +1207,12 @@ describe("dapper capability filters", () => {
     // Stamps bind as column params (the entity's fields are `{ get; private
     // set; }`, so the Dapper repo can't mutate them — it computes a local and
     // binds it, reaching both the INSERT and the ON CONFLICT SET).
-    expect(repo).not.toContain("aggregate.UpdatedAt =");
-    expect(repo).toContain("var __create_created_at = DateTime.UtcNow;");
-    expect(repo).toContain("created_at = __create_created_at");
-    expect(repo).toContain("var __stamp_updated_at = DateTime.UtcNow;");
-    expect(repo).toContain("updated_at = __create_updated_at");
-    expect(repo).toContain("upd_updated_at = __stamp_updated_at");
+    expect(repo).not.toContain("order.UpdatedAt =");
+    expect(repo).toContain("var createCreatedAt = DateTime.UtcNow;");
+    expect(repo).toContain("created_at = createCreatedAt");
+    expect(repo).toContain("var stampUpdatedAt = DateTime.UtcNow;");
+    expect(repo).toContain("updated_at = createUpdatedAt");
+    expect(repo).toContain("upd_updated_at = stampUpdatedAt");
     // The upsert SET excludes the create-only column (an existing row keeps its
     // value) while the onUpdate column reads its own update-stamp parameter,
     // not the INSERT value.
@@ -1233,7 +1237,7 @@ describe("dapper capability filters", () => {
 // `RequestContext.Current!.CurrentUser!` accessor — the raw-SQL mirror of the EF
 // AuditableInterceptor + per-request HasQueryFilter.  A bare `currentUser` stamp
 // → the principal id; `currentUser.<claim>` → the claim; a principal `filter`
-// lowers `currentUser.<claim>` to a `@__cu_<claim>` Dapper param bound on every
+// lowers `currentUser.<claim>` to a `@currentUser<Claim>` Dapper param bound on every
 // SELECT.
 describe("dapper principal stamps + filters (auth)", () => {
   const AUTH_SRC = `
@@ -1276,23 +1280,23 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
       dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
-    // Principal filter → a `@__cu_operatingTenant` param bound from the request
+    // Principal filter → a `@currentUserOperatingTenant` param bound from the request
     // principal, spliced into every SELECT (GetById shown).
-    expect(repo).toContain("WHERE id = @id AND (tenant_id = @__cu_operatingTenant)");
+    expect(repo).toContain("WHERE id = @id AND (tenant_id = @currentUserOperatingTenant)");
     expect(repo).toContain(
-      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+      "currentUserOperatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
     );
     // The criterion read carries it too.
-    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @__cu_operatingTenant)");
+    expect(repo).toContain("WHERE (number = @n) AND (tenant_id = @currentUserOperatingTenant)");
     // Member-access principal stamp (tenantId := currentTenant) → the
     // claim; bare `currentUser` stamp (createdBy/updatedBy := currentUser) → the
     // principal id — both as bound upsert params (no private-setter mutation).
     expect(repo).toContain(
-      "var __create_tenant_id = RequestContext.Current!.CurrentUser!.OperatingTenant;",
+      "var createTenantId = RequestContext.Current!.CurrentUser!.OperatingTenant;",
     );
-    expect(repo).toContain("var __create_created_by = RequestContext.Current!.CurrentUser!.Id;");
-    expect(repo).toContain("var __stamp_updated_by = RequestContext.Current!.CurrentUser!.Id;");
-    expect(repo).not.toContain("aggregate.UpdatedBy =");
+    expect(repo).toContain("var createCreatedBy = RequestContext.Current!.CurrentUser!.Id;");
+    expect(repo).toContain("var stampUpdatedBy = RequestContext.Current!.CurrentUser!.Id;");
+    expect(repo).not.toContain("invoice.UpdatedBy =");
     // No EF SaveChangesInterceptor is emitted on the Dapper deployable (it would
     // reference Microsoft.EntityFrameworkCore, absent here).
     expect(dotnetHas(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")).toBe(false);
@@ -1305,12 +1309,16 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
       dotnetFile(files, "api/Infrastructure/Repositories/InvoiceRepository.cs")!,
       { runtime: true },
     );
-    // The criterion's retrieval binds its own `@__cu_id` ref and the inherited
-    // capability filter's `@__cu_operatingTenant` from the request principal.
-    expect(repo).toContain("WHERE (created_by = @__cu_id) AND (tenant_id = @__cu_operatingTenant)");
-    expect(repo).toContain('p.Add("__cu_id", RequestContext.Current!.CurrentUser!.Id);');
+    // The criterion's retrieval binds its own `@currentUserId` ref and the inherited
+    // capability filter's `@currentUserOperatingTenant` from the request principal.
     expect(repo).toContain(
-      'p.Add("__cu_operatingTenant", RequestContext.Current!.CurrentUser!.OperatingTenant);',
+      "WHERE (created_by = @currentUserId) AND (tenant_id = @currentUserOperatingTenant)",
+    );
+    expect(repo).toContain(
+      'parameters.Add("currentUserId", RequestContext.Current!.CurrentUser!.Id);',
+    );
+    expect(repo).toContain(
+      'parameters.Add("currentUserOperatingTenant", RequestContext.Current!.CurrentUser!.OperatingTenant);',
     );
   });
 });
@@ -1359,7 +1367,7 @@ language Domain { term Order { plural: Orders } }
     );
     expect(repo).toContain("total_provenance = excluded.total_provenance");
     // SaveAsync flushes the drained lineage into provenance_records.
-    expect(repo).toContain("foreach (var __lin in aggregate.DrainProv())");
+    expect(repo).toContain("foreach (var lineage in order.DrainProv())");
     expect(repo).toContain("INSERT INTO provenance_records (trace_id, snapshot_id, target_type");
     // The shared lineage SDK is emitted; the EF history POCO/config are not.
     expect(dotnetHas(files, "api/Domain/Common/ProvLineage.cs")).toBe(true);
@@ -1418,15 +1426,15 @@ language Domain { term Customer { plural: Customers } }
     // (raw SQL, no EF query filters), so it is present-but-unused here — a
     // Dapper-specific bypass gate is a later slice's concern.
     expect(repo).toContain(
-      "public async Task<IReadOnlyList<Customer>> RunByNameSortedAsync(string n, (int? offset, int? limit)? page = null, FilterBypass bypass = default, CancellationToken cancellationToken = default)",
+      "public async Task<IReadOnlyList<Customer>> FindByNameSortedAsync(string n, (int? offset, int? limit)? page = null, FilterBypass bypass = default, CancellationToken cancellationToken = default)",
     );
     // criterion `where: NameIs(n)` → inline SQL with this-prop → column.
     expect(repo).toContain(
       'var sql = "SELECT id, name, active, row_version FROM customers WHERE (name = @n) ORDER BY name COLLATE \\"C\\" ASC, id ASC";',
     );
-    expect(repo).toContain("var p = new DynamicParameters();");
-    expect(repo).toContain('p.Add("n", n);');
-    expect(repo).toMatch(/sql \+= " LIMIT @__lim"/);
+    expect(repo).toContain("var parameters = new DynamicParameters();");
+    expect(repo).toContain('parameters.Add("n", n);');
+    expect(repo).toMatch(/sql \+= " LIMIT @take"/);
   });
 
   it("emits no Ardalis Specification / dependency on the Dapper axis", async () => {
@@ -1484,16 +1492,16 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
       expect(
         line,
         `a read over accounts with no tenant floor: ${line.trim().slice(0, 120)}`,
-      ).toContain("tenant_id = @__cu_operatingTenant");
+      ).toContain("tenant_id = @currentUserOperatingTenant");
     }
     expect(repo).toContain(
-      "__cu_operatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
+      "currentUserOperatingTenant = RequestContext.Current!.CurrentUser!.OperatingTenant",
     );
     // Visibility is flat: no path column is read (D-TENANCY-FLAT).
     expect(repo).not.toContain("data_key");
     // No statement may name a parameter its own anonymous object does not bind.
     for (const line of selects) {
-      for (const param of [...line.matchAll(/@(__cu_[A-Za-z0-9_]+)/g)].map((m) => m[1])) {
+      for (const param of [...line.matchAll(/@(currentUser[A-Za-z0-9_]+)/g)].map((m) => m[1])) {
         expect(line, `${param} is referenced but never bound`).toMatch(
           new RegExp(`\\b${param} = `),
         );
@@ -1503,8 +1511,8 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
 
   // The registry SELF-SCOPE comparison (`this.id == currentUser.tenantId`) is
   // the one place a raw-SQL adapter compares two DIFFERENT Postgres types.
-  // Rendering the claim as the plain text `@__cu_operatingTenant` produced `id =
-  // @__cu_operatingTenant` → `42883: operator does not exist: uuid = text`, a 500 on
+  // Rendering the claim as the plain text `@currentUserOperatingTenant` produced `id =
+  // @currentUserOperatingTenant` → `42883: operator does not exist: uuid = text`, a 500 on
   // EVERY read of the registry — reproduced on a booted generated app, and
   // invisible to `dotnet build /warnaserror` because the predicate is a string.
   it("binds the registry self-scope claim as a PARSED uuid, not the text claim", async () => {
@@ -1515,21 +1523,21 @@ language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
     );
     expect(repo, "no Dapper OrgRepository emitted").toBeDefined();
     // The comparison names the uuid param…
-    expect(repo).toContain("id = @__cu_tenantId__uuid");
+    expect(repo).toContain("id = @currentUserTenantIdGuid");
     // …bound through the fail-closed parse (a malformed claim reads empty, the
     // same answer a foreign-but-well-formed one gives — never a FormatException).
     expect(repo).toContain(
-      "__cu_tenantId__uuid = __ClaimGuid(RequestContext.Current!.CurrentUser!.TenantId)",
+      "currentUserTenantIdGuid = ParseGuid(RequestContext.Current!.CurrentUser!.TenantId)",
     );
     expect(repo).toContain(
-      "private static Guid? __ClaimGuid(string? __s) => Guid.TryParse(__s, out var __g) ? __g : (Guid?)null;",
+      "private static Guid? ParseGuid(string? text) => Guid.TryParse(text, out var parsed) ? parsed : (Guid?)null;",
     );
     // The uuid-typed comparison must not ALSO drag in the text claim parameter:
     // a bound parameter the SQL never names is the F2-ADP-9 shape.
-    expect(repo).not.toContain("id = @__cu_operatingTenant)");
+    expect(repo).not.toContain("id = @currentUserOperatingTenant)");
     for (const line of repo.split("\n").filter((l) => /SELECT[^"]*FROM orgs/.test(l))) {
       expect(line, `text claim bound but not referenced: ${line.trim().slice(0, 120)}`).not.toMatch(
-        /__cu_operatingTenant = /,
+        /currentUserOperatingTenant = /,
       );
     }
   });

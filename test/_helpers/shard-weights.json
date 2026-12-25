@@ -1904,7 +1904,6 @@
  "test/language/validators/stmt-placement.test.ts": 0.3,
  "test/language/validators/tenancy-multifile.test.ts": 0.6,
  "test/language/validators/test-body-call-args.test.ts": 1.9,
- "test/macro/auto-paged-table.test.ts": 1.2,
  "test/macro/capability-printer-roundtrip.test.ts": 0.1,
  "test/macro/change-audited-prelude.test.ts": 0.1,
  "test/macro/context-member-factories.test.ts": 0.6,

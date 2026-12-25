@@ -8,7 +8,6 @@ import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.j
 import { composedFor } from "../composed-roots.js";
 import type {
   ActionDecl,
-  Api,
   Area,
   Component,
   I18nBlock,
@@ -19,7 +18,6 @@ import type {
   System,
   ThemeBlock,
   Ui,
-  UiApiParam,
   UiMember,
   UiNotification,
   UiReadModelUpdate,
@@ -27,6 +25,7 @@ import type {
 import {
   isActionDecl,
   isAggregate,
+  isBuilderEntry,
   isChannel,
   isComponent,
   isMemberSuffix,
@@ -36,15 +35,13 @@ import {
   isProjectionOn,
   isProperty,
   isWorkflow,
+  type PostfixChain,
 } from "../generated/ast.js";
+import { apisInScope } from "../ui-apis.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
-import {
-  findAggregateInModule,
-  isValidApiOperation,
-  listValidApiOperations,
-  pagePropDisplayName,
-} from "./_shared.js";
+import { findAggregateInModule, pagePropDisplayName } from "./_shared.js";
 import { modelContents } from "./model-contents.js";
+import { reportUnknownApiOperation, servesApiOperation } from "./ui-aggregate-calls.js";
 
 /** `component` declarations — enforce the `extern` ↔ `body`
  *  exclusivity that the grammar admits but cannot constrain:
@@ -311,40 +308,6 @@ export function checkUi(ui: Ui, sys: System, accept: ValidationAcceptor): void {
   };
   checkPageScope(ui.members, `ui '${ui.name}'`);
 
-  // UI api parameter checks.
-  //   - Param names unique within the ui (`api Sales: …` declared twice).
-  //   - apiRef cross-ref must resolve (handled by Langium linker; the
-  //     refRoot returns undefined when the target isn't found, so the
-  //     check below catches it explicitly with a clearer message).
-  const apiParamSeen = new Map<string, UiApiParam>();
-  for (const m of ui.members) {
-    if (m.$type !== "UiApiParam") continue;
-    const prior = apiParamSeen.get(m.name);
-    if (prior) {
-      accept(
-        "error",
-        diagMessage("loom.ui-api-param-duplicate", { name: ui.name, param: m.name }),
-        {
-          node: m,
-          property: "name",
-          code: "loom.ui-api-param-duplicate",
-        },
-      );
-    } else {
-      apiParamSeen.set(m.name, m);
-    }
-    if (!m.apiRef?.ref) {
-      accept(
-        "error",
-        diagMessage("loom.ui-api-unknown", {
-          name: ui.name,
-          apiName: m.apiRef?.$refText ?? "<missing>",
-        }),
-        { node: m, property: "apiRef", code: "loom.ui-api-unknown" },
-      );
-    }
-  }
-
   // Extern frontend functions (extern-function-hook-escape-hatch.md §3):
   //   - a name may not shadow a walker-stdlib primitive (the body
   //     dispatcher would route the call to the primitive, silently
@@ -604,28 +567,28 @@ export function checkPage(p: Page, ui: Ui, accept: ValidationAcceptor): void {
   checkDuplicateActions(p.props.filter(isActionDecl), `page '${p.name}'`, accept);
 }
 
-/** Validate `<paramName>.<aggregate>.<op>` body
+/** Whether this chain is the `of:` slot of a primitive (`QueryView { of: … }`). */
+function isReadSlot(chain: PostfixChain): boolean {
+  const slot = chain.$container;
+  return isBuilderEntry(slot) && slot.name === "of";
+}
+
+/** Validate `<Api>.<aggregate>.<op>` body
  *  ref chains in a page.  Each chain must:
- *    - root at a declared UiApiParam in the page's UI
+ *    - root at an api of the ui's system
  *    - reference a real aggregate in the api's source module
  *    - reference a real operation on that aggregate (CRUD or
  *      repository find)
  *  Diagnostics emit at the source-level node so the editor
  *  underlines the exact wrong segment. */
 export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): void {
-  // Build the param-name → resolved Api map for this UI.
-  const apiByParam = new Map<string, Api>();
-  for (const m of ui.members) {
-    if (m.$type !== "UiApiParam") continue;
-    const apiNode = m.apiRef?.ref;
-    if (apiNode) apiByParam.set(m.name, apiNode);
-  }
-  if (apiByParam.size === 0) return; // no api params → nothing to validate
+  const apis = new Map(apisInScope(ui).map((a) => [a.name, a]));
+  if (apis.size === 0) return;
 
   // Walk every Expression in the page (body, title, requires,
   // state inits — anything that can mention a body-ref chain).
-  // Post-flatten: a 3-segment chain `<paramName>.<aggregate>.<op>` is
-  // a single PostfixChain with head=NameRef(paramName) and two
+  // Post-flatten: a 3-segment chain `<Api>.<aggregate>.<op>` is
+  // a single PostfixChain with head=NameRef(<Api>) and two
   // MemberSuffix suffixes.
   for (const node of AstUtils.streamAllContents(p)) {
     if (!isPostfixChain(node)) continue;
@@ -633,13 +596,15 @@ export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): v
     const head = node.head;
     if (head.$type !== "NameRef") continue;
     const rootName = (head as NameRef).name as string;
-    if (!apiByParam.has(rootName)) continue;
+    if (!apis.has(rootName)) continue;
     const aggSuffix = node.suffixes[0];
     const opSuffix = node.suffixes[1];
     if (!aggSuffix || !isMemberSuffix(aggSuffix)) continue;
+    // `SalesApi.listOrders(…)…` calls an operation of the api itself.
+    if (aggSuffix.call) continue;
     if (!opSuffix || !isMemberSuffix(opSuffix)) continue;
 
-    const apiNode = apiByParam.get(rootName)!;
+    const apiNode = apis.get(rootName)!;
     const moduleName = apiCoveredSubdomainName(apiNode) ?? "";
     const aggregateName = aggSuffix.member as string;
     const op = opSuffix.member as string;
@@ -659,17 +624,10 @@ export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): v
       continue;
     }
 
-    if (!isValidApiOperation(aggregate, op)) {
-      const allowed = listValidApiOperations(aggregate);
-      accept(
-        "error",
-        diagMessage("loom.ui-api-operation-unknown", {
-          op,
-          aggName: aggregateName,
-          allowed: allowed.join(", "),
-        }),
-        { node: opSuffix, property: "member", code: "loom.ui-api-operation-unknown" },
-      );
+    if (!servesApiOperation(aggregate, op)) {
+      // The `of:` slot of a read primitive takes a read and nothing else, so
+      // the list offered there names reads only.
+      reportUnknownApiOperation(aggregate, op, opSuffix, accept, isReadSlot(node));
     }
   }
 }

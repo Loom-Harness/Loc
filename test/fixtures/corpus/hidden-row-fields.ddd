@@ -76,21 +76,13 @@ system HiddenRowFields {
         apply(e: Fitted) { cost := e.cost  lock := e.lock  floor := e.cost * 2  pin := e.pin }
       }
 
-      queryHandler AllCodes(): Codes[] {
+      queryHandler AllCodes(): Codes paged {
         let rows = Codes.all()
         return rows
       }
-      queryHandler AnyCode(): Codes? {
-        let rows = Codes.all()
-        return rows.firstOrNull
-      }
-      queryHandler SomeCodes(all: bool): Codes[] {
-        let rows = Codes.all()
-        return all ? rows : rows.take(1)
-      }
-      queryHandler MaybeCodes(): Codes[]? {
-        let rows = Codes.all()
-        return rows.count > 0 ? rows : null
+      queryHandler CodeOf(door: Door id): Codes {
+        let row = Codes.get(door)
+        return row
       }
       queryHandler WeightOf(door: Door id): int {
         let row = Codes.get(door)
@@ -100,9 +92,7 @@ system HiddenRowFields {
   }
   api DoorsApi has routes(of: Ops) {
     route GET "/all-codes" -> Doors.AllCodes
-    route GET "/any-code" -> Doors.AnyCode
-    route GET "/some-codes" -> Doors.SomeCodes
-    route GET "/maybe-codes" -> Doors.MaybeCodes
+    route GET "/code-of/{door}" -> Doors.CodeOf
     route GET "/weight-of/{door}" -> Doors.WeightOf
   }
   storage pg { type: postgres }
@@ -114,11 +104,6 @@ system HiddenRowFields {
     serves: DoorsApi
     port: 4000
     auth: required
-  }
-
-  test e2e "an absent row answers null" against d {
-    expect(api.doors.anyCode()).toBeNull()
-    expect(api.doors.maybeCodes()).toBeNull()
   }
 
   test e2e "the server uses a hidden field and no read answers it" against d {
@@ -134,11 +119,8 @@ system HiddenRowFields {
     // Computed from the `internal` column, which stays out itself.
     expect(api.codes.byKey(door).double).toBe(14)
     expect(api.codes.list().first().name).toBe("north")
-    expect(api.doors.allCodes().first().double).toBe(14)
-    expect(api.doors.anyCode().double).toBe(14)
-    expect(api.doors.someCodes(true).first().double).toBe(14)
-    expect(api.doors.someCodes(false).first().double).toBe(14)
-    expect(api.doors.maybeCodes().first().double).toBe(14)
+    expect(api.doors.allCodes().items.first().double).toBe(14)
+    expect(api.doors.codeOf(door).double).toBe(14)
     expect(api.doors.weightOf(door)).toBe(21)
 
     // The workflow compared the stored secret and added the internal weight.

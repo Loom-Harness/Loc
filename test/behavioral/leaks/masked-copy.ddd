@@ -18,7 +18,7 @@ system LeakMaskedCopy {
 
       queryHandler Whole(emp: Emp id): Emp { let e = Emp.get(emp) return e }
       workflow CopyPay {
-        create(emp: Emp id) { let e = Emp.get(emp) send CreateNoteCommand { amount: e.pay } }
+        create(emp: Emp id) { let e = Emp.get(emp) send CreateNote { amount: e.pay } }
       }
     }
   }

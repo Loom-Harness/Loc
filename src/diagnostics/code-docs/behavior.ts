@@ -46,11 +46,13 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.when-references-op-param":
     "06-behavior-and-statements.md#when-also-auto-exposes-get-idcan_op",
   "loom.for-placement": "06-behavior-and-statements.md#for--if-let--workflow-bodies-only",
+  "loom.if-not-bool": "06-behavior-and-statements.md#if--the-boolean-branch",
   "loom.if-let-placement": "06-behavior-and-statements.md#for--if-let--workflow-bodies-only",
   "loom.unmapped-error-status":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
+  "loom.statement-receiver": "06-behavior-and-statements.md#call-statements",
   "loom.ignoring-create-missing-field":
     "../capabilities.md#ignoring-on-a-create--keep-imported-values",
   "loom.ignoring-create-tenant": "../capabilities.md#ignoring-on-a-create--keep-imported-values",

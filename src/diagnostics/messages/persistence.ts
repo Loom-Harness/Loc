@@ -107,7 +107,7 @@ export const messages = {
     "'criterion' and pass its name.",
   "loom.repo-sort-placement": (p: { receiver: unknown; verb: unknown }) =>
     `'sort:' on '${p.receiver ? `${p.receiver}.` : ""}${p.verb}(…)' is never read: it belongs to a ` +
-    "repository read over a criterion — 'Repo.all(<Criterion>, sort: [field desc])' — or to an " +
+    "repository read over a criterion — '<Aggregate>.all(<Criterion>, sort: [field desc])' — or to an " +
     "in-memory multi-key sort — 'xs.sortBy(sort: [field, other desc])'.",
   "loom.repo-sort-placement#retrieval": (p: { receiver: unknown; ref: unknown }) =>
     `'${p.receiver}.all(${p.ref}, sort: …)': '${p.ref}' is a retrieval, which declares its own ` +
@@ -130,7 +130,7 @@ export const messages = {
       : `'${p.agg}' declares no 'unique (…)' key. `) +
     `'${p.verb}' reads ONE row by a natural key, so its named arguments must equal a ` +
     `'unique (…)' tuple — otherwise two rows can share the key and the read returns whichever ` +
-    `the database yields first. Declare 'unique (${p.cols})' on '${p.agg}', or read a list with ` +
+    `the database yields first. If these are fields that identify one row, declare 'unique (${p.cols})' on '${p.agg}'; otherwise read a list with ` +
     `'${p.repo}.all(<Criterion>)'.`,
   "loom.repo-key-incomplete": (p: {
     repo: unknown;
@@ -143,7 +143,7 @@ export const messages = {
     `${p.missing}. Every column of the tuple is required: a partial key can match many rows.`,
   "loom.repo-key-incomplete#positional": (p: { repo: unknown; verb: unknown; agg: unknown }) =>
     `'${p.repo}.${p.verb}' takes NAMED arguments, one per column of a declared unique key of ` +
-    `'${p.agg}' ('${p.repo}.${p.verb}(sku: s)'); a positional argument names no column.`,
+    `'${p.agg}' ('${p.repo}.${p.verb}(<column>: value)'); a positional argument names no column.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/criterion.ts
@@ -153,9 +153,9 @@ export const messages = {
   "loom.criterion-unsupported-target": (p: { name: unknown }) =>
     `criterion '${p.name}' has an unsupported candidate type. v1 supports 'of <Aggregate>' (a predicate over that aggregate) or 'of bool' (a pure ambient predicate); predicates over primitives / value objects / enums are reserved for the forthcoming 'from <Criterion>(args)' parameter-binding surface.`,
   "loom.criterion-impure#member-call": (p: { name: unknown; member: unknown }) =>
-    `criterion '${p.name}' is impure: it calls the operation '${p.member}'. Criteria are pure predicates — call a 'function' (pure) instead of an 'operation' (mutating).`,
+    `criterion '${p.name}' is impure: it calls the operation '${p.member}'. Criteria are pure predicates — write the condition itself over the row's fields ('n > 3').`,
   "loom.criterion-impure#free-call": (p: { name: unknown; headName: unknown }) =>
-    `criterion '${p.name}' is impure: it calls the operation '${p.headName}'. Criteria are pure predicates — call a 'function' (pure) instead of an 'operation' (mutating).`,
+    `criterion '${p.name}' is impure: it calls the operation '${p.headName}'. Criteria are pure predicates — write the condition itself over the row's fields ('n > 3').`,
   "loom.criterion-cycle": (p: { name: unknown }) =>
     `criterion '${p.name}' is part of a reference cycle. A criterion may not (transitively) reference itself.`,
   "loom.criterion-retrieval-name-clash": (p: { name: unknown; context: unknown }) =>
@@ -214,7 +214,7 @@ export const messages = {
   // src/ir/validate/checks/repo-access-checks.ts
   // ----------------------------------------------------------------------
   "loom.repository-access-outside-workflow": (p: { where: unknown; repoName: unknown }) =>
-    `${p.where} names repository '${p.repoName}', but a domain member body has no repository in scope — only a workflow (or a command/query handler, or a 'domainService' reading its own context) can load another aggregate. Every backend renders the unresolved name verbatim into a class that never binds it, so the generated project does not compile (node TS2304, .NET CS0103, Java "cannot find symbol", Python NameError, Phoenix an unbound variable). Move the read into a workflow — 'let x = ${p.repoName}.get(…)' — and pass the value this member needs in as a parameter.`,
+    `${p.where} names repository '${p.repoName}', but a domain member body has no repository in scope — only a workflow (or a command/query handler, or a 'domainService' reading its own context) can load another aggregate. Every backend renders the unresolved name verbatim into a class that never binds it, so the generated project does not compile (node TS2304, .NET CS0103, Java "cannot find symbol", Python NameError, Phoenix an unbound variable). Move the read into a workflow — 'let x = ${p.repoName}.get(…)' — and pass the value on in the command it sends, whose 'commandHandler' calls this member with it.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/index-suggestion-checks.ts
@@ -247,15 +247,11 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.exists-outside-query": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is admitted only where it can read the ` +
-    "database: compiled into a query (a 'criterion' read through 'Repo.all' / 'Repo.find', a " +
-    "'retrieval' 'where', a row 'filter') or as an application-layer gate (a 'requires' statement " +
-    "of a create, public operation or destroy, or an operation 'when'). A 'precondition', a " +
-    "private operation, a derived or a page is evaluated where no repository is in scope; move " +
-    "the test into one of those positions.",
+    "database: compiled into a query (a 'criterion' read through '<Aggregate>.all' / '<Aggregate>.find', a 'retrieval' 'where', a row 'filter') or as an application-layer gate (the header 'requires' of a create, public operation or destroy, or an operation 'when'). A 'precondition', a private operation, a derived or a page is evaluated where no repository is in scope; move the test into one of those positions.",
   "loom.exists-outside-query#projection": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is not supported in a projection 'where' — ` +
     "a projection query has its own renderers, which have no EXISTS arm. Filter the source rows " +
-    "with a criterion on a 'Repo.all' read, or join the aggregate ('join … as … on …').",
+    "with a criterion on a '<Aggregate>.all' read, or join the aggregate ('join … as … on …').",
   "loom.exists-cross-context": (p: { aggregate: unknown; context: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' quantifies over an aggregate that is not declared in ` +
     `context '${p.context}'. An EXISTS subquery reads the same database as the enclosing row, so ` +
@@ -275,9 +271,8 @@ export const messages = {
   }) =>
     `${p.source}: 'exists ${p.aggregate}' reaches a reference-collection membership ` +
     `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
-    `(platform: ${p.platform}) cannot spell inside a subquery. Move the membership outside the ` +
-    "'exists', model the collection as its own aggregate and quantify over that, or host the " +
-    "context on 'platform: node'.",
+    `(platform: ${p.platform}) cannot spell inside a subquery. Model the collection as its own aggregate ` +
+    "and quantify over that.",
   "loom.exists-unsupported#storage": (p: { aggregate: unknown; source: unknown; why: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' — ${p.why}. An EXISTS subquery reads a relational ` +
     "state table, so both the quantified aggregate and the row it filters must be stored as " +
@@ -309,6 +304,10 @@ export const messages = {
   "loom.retrieval-where-not-queryable": (p: { name: unknown; offending: unknown }) =>
     `retrieval '${p.name}': where-clause is not queryable (${p.offending}). ` +
     `Allowed: comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
+  "loom.retrieval-where-not-queryable#criterion": (p: { name: unknown; offending: unknown }) =>
+    `criterion '${p.name}': a repository read runs its condition in the database, and the ` +
+    `condition is not queryable (${p.offending}). Allowed: comparisons, &&/||/!, parens, ` +
+    `'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
   "loom.retrieval-where-unknown-field": (p: {
     name: unknown;
     unknown: unknown;
@@ -446,6 +445,13 @@ export const messages = {
     instead: unknown;
   }) =>
     `'${p.receiver}.${p.member}(…)' names nothing: aggregate '${p.agg}' has no '${p.member}' to call by name.${p.instead}  On '${p.agg}' you can ${p.offers}.`,
+  "loom.repo-unknown-call#unit-test": (p: {
+    receiver: unknown;
+    member: unknown;
+    agg: unknown;
+    ctx: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' needs a repository, and a unit test has none. Build the value with '${p.agg}.create(…)', or move the test into a context test: a \`test\` declared in context '${p.ctx}'.`,
   "loom.repo-unknown-call#foreign": (p: {
     receiver: unknown;
     member: unknown;
@@ -456,8 +462,8 @@ export const messages = {
   "loom.history-read-unpaged": (p: { handler: unknown }) =>
     `queryHandler '${p.handler}' answers a whole audit trail (\`AuditEntry[]\`), which grows with every command on the row. Declare it \`: AuditEntry paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
   "loom.history-read-placement": (p: { where: unknown }) =>
-    `${p.where} reads a history with '<Repo>.history(id)', but a history read binds only with \`let\` in a queryHandler body. ` +
-    `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,
+    `${p.where} reads a history with '<Aggregate>.history(id)', but a history read binds only with \`let\` in a queryHandler body. ` +
+    `Move it into a queryHandler: \`let h = Order.history(id)\` then \`return h\`.`,
   "loom.history-not-audited": (p: { handler: unknown; repoName: unknown; aggName: unknown }) =>
     `queryHandler '${p.handler}' reads '${p.repoName}.history(…)', but '${p.aggName}' keeps no history: ` +
     `the aggregate must be \`is changeAudited\`, with a response record with at least one field that is not managed or secret.`,

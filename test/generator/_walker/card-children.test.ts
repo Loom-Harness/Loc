@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -39,7 +40,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const sys = (framework: string, componentBody: string) => `
+const sys = (framework: string, componentBody: string) =>
+  bindUiApis(`
 system CardSlot {
   subdomain S {
     context Ops has handlers {
@@ -61,7 +63,7 @@ system CardSlot {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 /** The emitted source of the `Panel` component, whatever file the framework
  *  puts it in (`Panel.tsx` / `Panel.vue` / `Panel.svelte` / `Panel.ts`, the

@@ -17,7 +17,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const sys = (framework: string, state: string, handler: string): string => `
   valueObject Address { city: string  zip: string }
   system S {
-    subdomain M { context C { aggregate Thing has crud { name: string } } }
+    subdomain M { context C has handlers { aggregate Thing has crud { name: string } } }
     ui WebApp {
       framework: ${framework}
       page Form {
@@ -68,7 +68,7 @@ describe("collection state mutation — append / remove (DEBT-10)", () => {
       'tags.value = [...tags.value, "x"];',
     );
     expect(await page("vue", `tags: string[]`, `tags -= "x"`)).toContain(
-      'tags.value = tags.value.filter((__v) => __v !== "x");',
+      'tags.value = tags.value.filter((value) => value !== "x");',
     );
   });
 
@@ -77,7 +77,7 @@ describe("collection state mutation — append / remove (DEBT-10)", () => {
       'tags = [...tags, "x"];',
     );
     expect(await page("svelte", `tags: string[]`, `tags -= "x"`)).toContain(
-      'tags = tags.filter((__v) => __v !== "x");',
+      'tags = tags.filter((value) => value !== "x");',
     );
   });
 

@@ -2,7 +2,7 @@
 
 A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Six capabilities ship built in — `timestamped`, `attributed`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
-> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.capability-event-sourced`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-authored`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 A `capability` is a *pure* mixin: its body is only `Property` / `FilterDecl` / `StampDecl` — never operations or structure (those stay macros, §[Relationship to macros](#relationship-to-macros)). Applying it is a pre-link, AST→AST splice in the macro expander, so everything downstream (scope, lower, enrich, validate, codegen) sees the spliced members as if hand-written. All examples are generated from one scratch `system` (`user { id  tenantId }`, `auth: required`, a `Sales.Order` and an `Inventory.Item`) once per backend pin; output is excerpted.
 
@@ -47,7 +47,7 @@ Drizzle has no global query filter, so the repository builder AND-s the predicat
 // <context>/order.repository.ts
 import { requireCurrentUser } from "../../auth/middleware";
 
-const rootRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
 const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
 ```
 == dotnet
@@ -166,7 +166,7 @@ def _stamp_on_create(self) -> None:
     self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
-# app/<api>/<segment>.py:  created._stamp_on_create()  …  found._stamp_on_update()
+# app/<api>/<segment>.py:  ticket._stamp_on_create()  …  ticket._stamp_on_update()
 ```
 == elixir
 `Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
@@ -202,8 +202,8 @@ export function stampInsertTicket<T extends Record<string, unknown>>(row: T, agg
 ```elixir
 # elixir — lib/api/ticketing/ticket_repository.ex: the changeset with its changes applied
 |> then(fn cs ->
-  record = Ecto.Changeset.apply_changes(cs)
-  Ecto.Changeset.put_change(cs, :due_at, Loom.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(record)) * 3600000), :millisecond)))
+  ticket = Ecto.Changeset.apply_changes(cs)
+  Ecto.Changeset.put_change(cs, :due_at, Api.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(ticket)) * 3600000), :millisecond)))
 end)
 ```
 
@@ -216,7 +216,8 @@ Three model-level refusals (each reads only the model — the old per-backend `l
 - `loom.stamp-reads-aggregate-unsupported` — the backend gap: a stamp value that reads the aggregate (see above) on a **document-shaped** aggregate hosted by an **elixir** deployable. That write seam merges stamps into the request attributes before any record exists; compute the value in the create/operation body, or store the aggregate relationally.
 
 - `loom.stamp-principal-without-auth` — a `currentUser` stamp on a deployable **without** `auth: required` / a system `user {}` (no principal to stamp from; use `now()`-only stamps or add auth).
-- `loom.stamp-on-event-sourced-invalid` — a lifecycle stamp on a `persistedAs: eventLog` aggregate (there is no row to stamp; the truth is the stream). The `tenantOwned` capability's own `tenantId` stamp is not one: it stamps the stream's tenant metadata ([`tenancy.md` § Event-sourced aggregates](../tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)).
+- `loom.capability-event-sourced` — a capability whose member needs a stored row (`timestamped`, `softDeletable`, `optimisticallyConcurrent`, or your own capability with a stamp) on a `persistedAs: eventLog` aggregate, written on the aggregate or on its context; the message names the capability, the member and the aggregate.
+- `loom.stamp-on-event-sourced-invalid` — a lifecycle stamp written on a `persistedAs: eventLog` aggregate (there is no row to stamp; the truth is the stream). The `tenantOwned` capability's own `tenantId` stamp is not one: it stamps the stream's tenant metadata ([`tenancy.md` § Event-sourced aggregates](../tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)).
 - `loom.stamp-read-before-flush` — on a stamping aggregate, a `create` body that *reads* any of the four audit columns (`createdAt` / `createdBy` / `updatedAt` / `updatedBy`), or an `operation` body that reads `updatedAt` / `updatedBy`: the value lands only when the unit of work flushes, so the body would observe the prior value (an operation may read `createdAt` / `createdBy` — the create flush already set them).
 
 ## `precondition onUpdate|onDelete` — a save-time guard
@@ -568,7 +569,7 @@ The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is
 == node
 ```ts
 // <context>/item.repository.ts — !isDeleted AND-ed into every read
-const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
+const itemRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
 ```csharp
@@ -632,7 +633,7 @@ case Item e:
 # app/<context>/domain.py
 def _stamp_on_create(self, current_user: User) -> None: …
 def _stamp_on_update(self, current_user: User) -> None: …
-# app/<api>/<segment>.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
+# app/<api>/<segment>.py:  ticket._stamp_on_create(current_user)  /  ticket._stamp_on_update(current_user)
 ```
 == elixir
 ```elixir

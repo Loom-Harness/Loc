@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
-// A page read spelled through the ui's api handle (`Sub.Order.findAllByInStatus`)
+// A page read spelled through the ui's api handle (`SalesApi.Order.findAllByInStatus`)
 // must be recognised exactly like the bare `Order.findAllByInStatus`: the
 // criterion's paged read is derived, not declared, so the phase-④ api-body check
 // has to know the spelling (`findAllBy<Criterion>`).
 
-const SRC = (read: string) => `
+const SRC = (read: string) =>
+  bindUiApis(`
   system S {
     subdomain Sub { context Sales has handlers, pagedHandler(of: InStatus) {
       aggregate Order is optimisticallyConcurrent { status: string  customerId: string }
@@ -14,7 +16,6 @@ const SRC = (read: string) => `
     } }
     api SalesApi has routes(of: Sub), pagedRoute(of: InStatus)
     ui WebApp {
-      api Sub: SalesApi
       page ByStatus {
         route: "/by-status"
         state { wanted: string = "open" }
@@ -24,14 +25,14 @@ const SRC = (read: string) => `
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sub: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 describe("api-handle-qualified paged criterion read", () => {
   it("is accepted like the bare spelling and emits the same page", async () => {
     const bare = await generateSystemFiles(SRC("Order.findAllByInStatus"));
-    const qualified = await generateSystemFiles(SRC("Sub.Order.findAllByInStatus"));
+    const qualified = await generateSystemFiles(SRC("SalesApi.Order.findAllByInStatus"));
     const page = (m: Map<string, string>) =>
       [...m].find(([p]) => p.startsWith("web/") && /pages\/by-status/.test(p))?.[1] ?? "";
     expect(page(qualified)).toContain("useFindAllByInStatusOrder(");

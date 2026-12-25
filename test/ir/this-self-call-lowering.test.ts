@@ -136,7 +136,7 @@ describe("`this.<member>(…)` self-calls lower to the bare-call IR", () => {
     );
     const src = files.get("d/lib/d/orders.ex")!;
     expect(src).toBeDefined();
-    expect(src).toContain("bump(record, by)");
+    expect(src).toContain("bump(ticket, by)");
     expect(src).not.toContain("record.bump(by)");
     expect(src).not.toContain("record.half()");
   });

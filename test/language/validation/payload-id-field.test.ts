@@ -7,7 +7,7 @@ import { validate } from "../../../src/api/index.js";
 const SRC = (kind: string) => `
 system S {
   subdomain Sales {
-    context Ordering {
+    context Ordering has handlers {
       aggregate Order has crud { code: string }
       ${kind} Target { id: Order id  note: string }
     }

@@ -17,8 +17,6 @@ system StoreLiveViewVanilla {
   api SalesApi has routes(of: Sales)
 
   ui WebApp {
-    api Sales: SalesApi
-
     store Cart {
       state {
         lines: string[]
@@ -69,7 +67,7 @@ system StoreLiveViewVanilla {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: WebApp { Sales: phoenixApp }
+    ui: WebApp
     port: 4000
   }
 }

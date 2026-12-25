@@ -38,7 +38,7 @@ system WF {
       }
       workflow placeOrder {
         create(name: string, qty: int) {
-          send CreateOrderCommand { name: name, qty: qty }
+          send CreateOrder { name: name, qty: qty }
         }
       }
     }
@@ -104,9 +104,9 @@ const BACKENDS: {
   },
   {
     platform: "python",
-    handler: "app/host/workflows_routes.py",
+    handler: "app/host/workflow_routes.py",
     serves: /return Response\(status_code=204\)/,
-    spec: "app/host/workflows_routes.py",
+    spec: "app/host/workflow_routes.py",
     declaredSuccess: (src) =>
       successOf(
         sliceAfter(src, /@router\.post\("\/place_order"/),

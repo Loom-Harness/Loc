@@ -13,8 +13,8 @@
 //   - `declaredCreateCommandFor` has one caller, the plan, so there is no
 //     second record reader;
 //   - there is no derived fallback for an aggregate with no create record,
-//     and every served creatable aggregate of a shipped model has one: the
-//     scaffold splices a create record for every concrete aggregate.
+//     and every served creatable aggregate of a shipped model has one:
+//     `has handlers` writes a create record for every concrete aggregate.
 
 import fs from "node:fs";
 import path from "node:path";

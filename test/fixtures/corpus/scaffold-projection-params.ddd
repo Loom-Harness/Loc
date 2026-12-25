@@ -84,13 +84,13 @@ system ScaffoldProjectionParamsSys {
 
     // ── GROUPED: only run r1's rows, one group per `qualifies` ─────────────
     let outcome = api.ranking.listRunOutcome({ r: r1.id })
-    expect(outcome.count()).toBe(2)
-    let passing = outcome.where(o => o.qualifies).first()
+    expect(outcome.total).toBe(2)
+    let passing = outcome.items.where(o => o.qualifies).first()
     expect(passing.providers).toBe(2)
     expect(decimal(passing.bestScore)).toBe(9.5)
     let other = api.ranking.listRunOutcome({ r: r2.id })
-    expect(other.count()).toBe(1)
-    expect(other.first().providers).toBe(1)
+    expect(other.total).toBe(1)
+    expect(other.items.first().providers).toBe(1)
 
     // ── SINGLETON: the int param bounds the count ──────────────────────────
     expect(api.ranking.getTopRanked({ maxRank: 2 }).providers).toBe(2)
@@ -99,9 +99,9 @@ system ScaffoldProjectionParamsSys {
 
     // ── REPOSITORY arm: decimal + bool + date together ─────────────────────
     let q = api.ranking.listQualifying({ minScore: 7.5, q: true, since: "2026-07-15" })
-    expect(q.count()).toBe(2)
+    expect(q.total).toBe(2)
     let none = api.ranking.listQualifying({ minScore: 1, q: false, since: "2026-09-01" })
-    expect(none.count()).toBe(0)
+    expect(none.total).toBe(0)
 
     // ── an enum and an optional parameter ──────────────────────────────────
     expect(api.ranking.getByTier({ tier: "gold" }).providers).toBe(4)
@@ -135,7 +135,7 @@ system ScaffoldProjectionParamsSys {
     api.matchResults.destroy(b)
     api.matchResults.destroy(c)
     api.matchResults.destroy(d2)
-    expect(api.ranking.listRunOutcome({ r: r1.id }).count()).toBe(0)
+    expect(api.ranking.listRunOutcome({ r: r1.id }).total).toBe(0)
     api.runs.destroy(r1)
     api.runs.destroy(r2)
   }

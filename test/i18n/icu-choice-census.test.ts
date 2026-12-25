@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { dartStringLit } from "../../src/generator/flutter/i18n.js";
 import { allPlatforms } from "../../src/platform/registry.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -44,11 +45,11 @@ function system(renderer: string): string {
   const selfHosted = renderer === "feliz" || renderer === "flutter";
   const hosts =
     renderer === "elixir"
-      ? `deployable api { platform: elixir design: coreComponents contexts: [Sales] dataSources: [salesState] serves: SalesApi ui: Web { Sales: api } port: 3000 }`
+      ? `deployable api { platform: elixir design: coreComponents contexts: [Sales] dataSources: [salesState] serves: SalesApi ui: Web { SalesApi: api } port: 3000 }`
       : `deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
-  deployable web { platform: ${selfHosted ? renderer : "web"}${designClauseFor(renderer)} targets: api ui: Web { Sales: api } port: 3100 }`;
+  deployable web { platform: ${selfHosted ? renderer : "web"}${designClauseFor(renderer)} targets: api ui: Web { SalesApi: api } port: 3100 }`;
   const framework = renderer === "elixir" || selfHosted ? "" : `framework: ${renderer}`;
-  return `
+  return bindUiApis(`
 system Shop {
   subdomain Sales {
     context Sales has handlers {
@@ -58,13 +59,12 @@ system Shop {
   api SalesApi has routes(of: Sales)
   ui Web {
     ${framework}
-    api Sales: SalesApi
     page Home(count: int, status: string) { route: "/:count/:status" body: Stack { ${BODY} } }
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   ${hosts}
-}`;
+}`);
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

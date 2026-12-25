@@ -6,7 +6,7 @@
 
 import type { AggregateIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { barrel, NODE_MODULES } from "../layout.js";
+import { barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { inRowTenant } from "../row-tenant.js";
 
 // ---------------------------------------------------------------------------
@@ -38,13 +38,14 @@ export function renderMikroConfig(
     "  // fork the EntityManager per call instead of relying on the global EM.",
     "  allowGlobalContext: true,",
     "  // The migrations create each context's tables in its own schema.",
-    `  driverOptions: { options: ${JSON.stringify(`-c search_path=${path}`)} },`,
+    `  driverOptions: { options: ${JSON.stringify(`-c search_path=${path}`)}, onPoolCreated: watchDatabase },`,
   ];
   return (
     lines(
       "// Auto-generated.  MikroORM configuration (persistence: mikroorm).",
       `import { defineConfig } from "@mikro-orm/postgresql";`,
       `import { entities } from "${barrel("entities")}";`,
+      `import { watchDatabase } from "${obsModule("database")}";`,
       "",
       "if (!process.env.DATABASE_URL) {",
       "  throw new Error(",
@@ -79,60 +80,51 @@ export function renderMikroConfig(
   );
 }
 
-/** Wrap a repository `save`'s WRITE statements in one real database
- *  transaction.
+/** The body of a repository `save`: its write statements in one real database
+ *  transaction, which also stores the durable events.
  *
- *  Every mikro save used to open only `this.em.fork({ keepTransactionContext:
- *  true })`, and there is no `RequestContext` middleware in the generated
- *  server (see `mikroConfig`'s `allowGlobalContext` comment), so on an ordinary
- *  route that flag has nothing to keep: the root upsert, the association writes
- *  and the containment writes each ran on their own implicit transaction.  A
- *  multi-statement save that failed part-way therefore left the root row
- *  written and its children not — while the drizzle sibling has always run the
- *  same statements inside `this.db.transaction(...)` (G2667-C4).
+ *  The generated server has no `RequestContext` middleware (see `mikroConfig`'s
+ *  `allowGlobalContext` comment), so on an ordinary route a bare
+ *  `fork({ keepTransactionContext: true })` joins nothing and each statement
+ *  would commit alone.  `em.transactional` defaults to
+ *  `TransactionPropagation.NESTED`, so inside a route's own transaction it
+ *  opens a savepoint, and the callback's EntityManager (`em`) is the handle
+ *  every write goes through.  The read behind the version guard is inside too:
+ *  a read-then-write guard outside the transaction is a race.
  *
- *  `em.transactional` defaults to `TransactionPropagation.NESTED` (MikroORM
- *  `TransactionManager.handle`), so this composes with the ambient
- *  `db.transactional(...)` the audited / provenanced routes open: an existing
- *  transaction context yields a SAVEPOINT rather than a competing transaction,
- *  and the callback's forked EM is the handle its writes must go through —
- *  which is why the callback parameter takes the name `em` and the fork is no
- *  longer bound to a local.  The read half (the `findOne` behind the CAS
- *  version guard) is inside the same transaction on purpose: a read-then-write
- *  guard outside one is a race by construction. */
-/** The two lines that DRAIN the aggregate's pending events ahead of the save
- *  transaction, so the durable ones can be recorded on that transaction's own
- *  handle and only the rest are dispatched after it commits.  The drizzle
- *  sibling (repository-save-builder.ts) has always emitted this pair; the mikro
- *  save dispatched straight off `aggregate.pullEvents()` after the tx closed, so
- *  the outbox insert (which the mikro dispatcher's `dispatch` arm performs on a
- *  `keepTransactionContext` fork) committed SEPARATELY on any route that opens
- *  no ambient transaction — i.e. every ordinary mutation route.  A crash in
- *  that window lost a durable event with the aggregate already written. */
-
-export const MIKRO_OUTBOX_DRAIN_LINES: readonly string[] = [
-  `    const pendingEvents = aggregate.pullEvents();`,
-  `    let dispatchAfterCommit = pendingEvents;`,
-];
-
-/** The capture call itself, emitted as the LAST statement inside the save
- *  transaction: `tx` is the forked EntityManager `em.transactional` hands the
- *  callback, so the outbox rows commit (or roll back) with the aggregate rows.
- *  Optional-chained — a project with no durable channel wires a dispatcher
- *  without the hook, and then every event stays on the after-commit path,
- *  byte-identical in behaviour to before. */
-
-export function mikroOutboxRecordLine(
+ *  The pending events are drained first and the durable ones recorded by the
+ *  transaction's last statement, so an outbox row commits or rolls back with
+ *  the aggregate's rows; the rest are dispatched after the commit
+ *  (`mikroSaveDispatchLines`).  A dispatcher with no durable channel has no
+ *  `recordDurable`, and then every event is.
+ *
+ *  Every storage shape saves through here: a save that dispatched
+ *  `pullEvents()` itself would lose a durable event to a crash after its
+ *  commit. */
+export function mikroSaveTxLines(
   agg: Pick<AggregateIR, "capabilities" | "persistedAs">,
-): string {
-  return `    dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, em)")}) ?? pendingEvents;`;
+  writeLines: readonly (string | null)[],
+): (string | null)[] {
+  const record = `    dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, em)")}) ?? pendingEvents;`;
+  return [
+    `    const pendingEvents = aggregate.pullEvents();`,
+    `    let dispatchAfterCommit = pendingEvents;`,
+    `    await this.em.fork({ keepTransactionContext: true }).transactional(async (em) => {`,
+    ...[...writeLines, record].map((l) => (l === null || l === "" ? l : `  ${l}`)),
+    `    });`,
+  ];
 }
 
-export function mikroSaveTxLines(writeLines: readonly (string | null)[]): (string | null)[] {
+/** The loop that dispatches what a committed save (`mikroSaveTxLines`) still
+ *  owes. */
+export function mikroSaveDispatchLines(
+  agg: Pick<AggregateIR, "name" | "capabilities" | "persistedAs">,
+): string[] {
   return [
-    `    await this.em.fork({ keepTransactionContext: true }).transactional(async (em) => {`,
-    ...writeLines.map((l) => (l === null || l === "" ? l : `  ${l}`)),
-    `    });`,
+    `    for (const event of dispatchAfterCommit) {`,
+    `      requestLog().info({ event: "event_dispatched", event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string });`,
+    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
+    `    }`,
   ];
 }
 

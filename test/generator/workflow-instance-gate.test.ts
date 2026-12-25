@@ -81,7 +81,7 @@ const BACKENDS = [
   },
   {
     name: "python",
-    file: "http/workflows_routes.py",
+    file: "http/workflow_routes.py",
     guard: 'raise ForbiddenError("Forbidden: workflow Fulfilment instances")',
     list: { at: "async def fulfilment_instances(", read: "read_fulfilment_instances(session)" },
     byKey: { at: "async def fulfilment_instance(", read: "read_fulfilment_instance(session, id)" },
@@ -107,7 +107,9 @@ describe("workflow instance-read gate", () => {
     const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
     const list = routes.slice(routes.indexOf('operationId: "listFulfilmentInstances"'));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
-    expect(list.indexOf("readFulfilmentInstances(db)")).toBeGreaterThan(list.indexOf(NODE_GUARD));
+    expect(list.indexOf("readFulfilmentInstancePage(db, ")).toBeGreaterThan(
+      list.indexOf(NODE_GUARD),
+    );
     const byKey = dispatch.slice(dispatch.indexOf("export async function dispatchGet"));
     expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
     expect(byKey.indexOf("readFulfilmentInstance(db, ")).toBeGreaterThan(byKey.indexOf(NODE_GUARD));
@@ -170,7 +172,7 @@ describe("workflow instance-read gate", () => {
     expect(
       await fileEndingWith("dotnet", READ_GATE, "OrdersWorkflowInstancesController.cs"),
     ).toContain('[ProducesResponseType(typeof(ProblemResponse), 403, "application/problem+json")]');
-    expect(await fileEndingWith("python", READ_GATE, "http/workflows_routes.py")).toContain(
+    expect(await fileEndingWith("python", READ_GATE, "http/workflow_routes.py")).toContain(
       '403: {"model": ProblemDetails, "description": "Forbidden", "content": PROBLEM_JSON}',
     );
   });

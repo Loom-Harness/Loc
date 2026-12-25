@@ -5,6 +5,7 @@
 // -------------------------------------------------------------------------
 
 import { AstUtils } from "langium";
+import { projectNodes } from "../../language/composed-roots.js";
 import type {
   ActionDecl,
   Component,
@@ -21,9 +22,9 @@ import {
   isBoundedContext,
   isProjection,
   isProperty,
-  isSystem,
   isWorkflow,
 } from "../../language/generated/ast.js";
+import { apisOfUi } from "../../language/ui-apis.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -193,7 +194,7 @@ export function lowerUi(
   const pages: PageIR[] = [];
   const components: ComponentIR[] = [];
   const stores: StoreIR[] = [];
-  const apiParams: UiApiParamIR[] = [];
+  const apiParams = apisOfUi(ui).map((a): UiApiParamIR => ({ name: a.name, apiName: a.name }));
   const notifications: UiNotificationIR[] = [];
   const readModelListeners: UiReadModelListenerIR[] = [];
   const functions: UiFunctionIR[] = [];
@@ -212,12 +213,24 @@ export function lowerUi(
       return;
     }
     const none = v.$type === "NameRef" && v.name === "none";
-    const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+    const env: Env = {
+      locals: new Map(),
+      user,
+      stores: storeIndex,
+      modulePermissions,
+      ui: true,
+    };
     frames.push(none ? { area } : { area, markup: lowerExpr(v, env) });
   };
   const subframes: SubframeIR[] = [];
   const lowerSubframe = (clause: SubframeClause, area: string[]): void => {
-    const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+    const env: Env = {
+      locals: new Map(),
+      user,
+      stores: storeIndex,
+      modulePermissions,
+      ui: true,
+    };
     subframes.push({ area, markup: lowerExpr(clause.value, env) });
   };
   const collectArea = (
@@ -242,15 +255,17 @@ export function lowerUi(
     if (m.$type === "Page") pages.push(lowerPage(m, user, storeIndex, modulePermissions));
     else if (m.$type === "Area") collectArea(m, []);
     else if (m.$type === "FrameClause") lowerFrame(m, []);
-    else if (m.$type === "Component") components.push(lowerComponent(m, user, storeIndex));
+    else if (m.$type === "Component")
+      components.push(lowerComponent(m, user, storeIndex, modulePermissions));
     else if (m.$type === "Store") {
-      const env: Env = { locals: new Map(), user, stores: storeIndex, ui: true };
+      const env: Env = {
+        locals: new Map(),
+        user,
+        stores: storeIndex,
+        modulePermissions,
+        ui: true,
+      };
       stores.push(lowerStore(m, env));
-    } else if (m.$type === "UiApiParam") {
-      apiParams.push({
-        name: m.name,
-        apiName: m.apiRef?.$refText ?? "",
-      });
     } else if (m.$type === "UiNotification") {
       // The bind types as the carried event (entity-kind, like a
       // workflow's `create(e: Event)` param); each body statement is a
@@ -332,9 +347,8 @@ function lowerReadModelListener(m: UiReadModelUpdate): UiReadModelListenerIR {
     "param",
     keyed ? lowerType(keyed.type) : { kind: "primitive", name: "string" },
   );
-  const system = AstUtils.getContainerOfType(m, isSystem);
   const named = new Map<string, "projection" | "workflow">();
-  for (const n of system ? AstUtils.streamAllContents(system) : []) {
+  for (const n of projectNodes(m)) {
     if (isProjection(n)) named.set(n.name, "projection");
     else if (isWorkflow(n)) named.set(n.name, "workflow");
   }
@@ -449,9 +463,7 @@ function lowerPage(
     } else if (prop.$type === "StateBlock") {
       for (const f of prop.fields) state.push(lowerStateField(f, env));
     } else if (prop.$type === "PageMenuMeta") {
-      // Only the scaffold macros synthesise it; the written spelling is refused
-      // (`loom.removed-menu`) and ignored here.
-      if (prop.legacySpelling) continue;
+      // Only the scaffold macros synthesise it; no source spells it.
       menuMeta = {
         entries: prop.entries.map((e) => ({
           name: e.name,
@@ -492,7 +504,12 @@ function lowerPage(
   };
 }
 
-export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores"]): ComponentIR {
+export function lowerComponent(
+  c: Component,
+  user?: UserIR,
+  stores?: Env["stores"],
+  modulePermissions?: PermissionDeclIR[],
+): ComponentIR {
   const params = c.params.map((param) => ({
     name: param.name,
     type: lowerType(param.type),
@@ -520,7 +537,7 @@ export function lowerComponent(c: Component, user?: UserIR, stores?: Env["stores
   // `currentUser` read in a component body is the same session read and
   // must lower to a resolved `current-user` ref — otherwise it stays
   // unresolved and escapes `loom.current-user-needs-auth-ui`.
-  let env: Env = { locals: new Map(), user, stores, ui: true };
+  let env: Env = { locals: new Map(), user, stores, modulePermissions, ui: true };
   for (const param of c.params) {
     env = withLocal(env, param.name, "param", lowerType(param.type));
   }

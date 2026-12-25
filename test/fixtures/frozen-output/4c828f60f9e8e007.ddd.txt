@@ -1,7 +1,7 @@
 
 system S {
   subdomain Core {
-    context Core {
+    context Core has handlers {
       valueObject Tag { name: string weight: int }
       aggregate Order is optimisticallyConcurrent, has crud {
         name: string

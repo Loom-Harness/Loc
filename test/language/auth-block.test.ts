@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 
 // ---------------------------------------------------------------------------
@@ -37,7 +38,7 @@ const USER = `user {
   }`;
 
 function system(body: string): string {
-  return `system Acme {\n  ${USER}\n  ${body}\n}`;
+  return bindUiApis(`system Acme {\n  ${USER}\n  ${body}\n}`);
 }
 
 describe("auth block — parsing & lowering", () => {
@@ -196,7 +197,7 @@ describe("auth block — validation", () => {
         api SApi has routes(of: S)
         deployable api { platform: node contexts: [C] serves: SApi port: 8080 }
         ui W has scaffold(subdomains: [S], api: [SApi]) { }
-        deployable web { platform: web design: mantine targets: api ui: W auth: ui }
+        deployable web { platform: web design: mantine targets: api ui: W { SApi: api } auth: ui }
       }`,
     );
     expect(errors.some((e) => e.includes("auth: ui") && e.includes("not 'auth: required'"))).toBe(
@@ -206,12 +207,12 @@ describe("auth block — validation", () => {
 
   it("rejects auth: ui on a backend deployable", async () => {
     const { errors } = await parseModel(
-      `system Acme {
+      bindUiApis(`system Acme {
         ${USER}
         subdomain S { context C has handlers { aggregate Item has crud { name: string } } }
         api SApi has routes(of: S)
         deployable api { platform: node contexts: [C] serves: SApi port: 8080 auth: ui }
-      }`,
+      }`),
     );
     expect(errors.some((e) => e.includes("only valid on a frontend"))).toBe(true);
   });

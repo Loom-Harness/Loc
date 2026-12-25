@@ -17,6 +17,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -30,7 +31,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const sys = (framework: string, body: string) => `
+const sys = (framework: string, body: string) =>
+  bindUiApis(`
 system TabChildren {
   subdomain S {
     context Ops has handlers {
@@ -49,7 +51,7 @@ system TabChildren {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 /** The emitted page source, whatever file the framework puts it in. */
 async function pageSource(framework: string, body: string): Promise<string> {

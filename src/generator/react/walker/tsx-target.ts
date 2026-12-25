@@ -23,7 +23,6 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
-import { plural } from "../../../util/naming.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
@@ -33,9 +32,9 @@ import {
   defaultInitForJs,
   escapeJsFamilyText,
   hookFnName,
-  hookVarName,
   jsRichTranslateCall,
   lowerFirstName,
+  queryLocal,
   referencesIdent,
   renderJsMatch,
   renderJsNavigate,
@@ -60,33 +59,6 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
-
-/** What a criterion read returns, as a noun: `findAllByOrdersByTotal` →
- *  `ordersByTotal`, `findAllByEmail` → `customersByEmail`. */
-function matchedLocal(aggregate: string, criterion: string): string {
-  const collection = plural(upperFirstName(aggregate));
-  if (criterion.includes(collection)) return lowerFirstName(criterion);
-  const link = /^(?:By|For|From|In|Of|With|Without)[A-Z]/.test(criterion) ? "" : "By";
-  return `${lowerFirstName(collection)}${link}${criterion}`;
-}
-
-/** The local a page hoists a query or mutation hook into: `orders`, `order`,
- *  `createOrder`, `ordersByTotal`, `orderHistory`.  Reserved spelling, settled
- *  by `spellLocals`: a page's own state may already be called `order`. */
-function queryLocal(aggregate: string, op: string): string {
-  const word = (): string => {
-    if (op === "all") return lowerFirstName(plural(upperFirstName(aggregate)));
-    if (op === "byId") return lowerFirstName(aggregate);
-    if (op === "history" || /^by[A-Z]/.test(op)) return hookVarName(aggregate, op);
-    const criterion = /^findAllBy([A-Z]\w*)$/.exec(op)?.[1];
-    if (criterion) return matchedLocal(aggregate, criterion);
-    // `placeOrder` on Order already names it.
-    return (
-      lowerFirstName(op) + (op.endsWith(upperFirstName(aggregate)) ? "" : upperFirstName(aggregate))
-    );
-  };
-  return `__${word()}__0`;
-}
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
  *  context is captured; every method takes the data it needs.  Consumed
@@ -553,6 +525,10 @@ export const tsxTarget: LiveWalkerTarget = {
   /** JSX child-position interpolation — the brace wrap. */
   renderInterpolation(jsExpr: string): string {
     return `{${jsExpr}}`;
+  },
+
+  renderJsonText(jsExpr: string): string {
+    return `JSON.stringify(${jsExpr} ?? undefined)`;
   },
 
   /** A rich-text sentence: the runtime's escaped HTML as inner HTML. */

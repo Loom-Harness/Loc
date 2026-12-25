@@ -472,7 +472,6 @@ function validateQueryComprehension(
         aggregating: aggregating.map((s) => s.field).join(", "),
         perRow: perRow.join(", "),
         perRow2: perRow.join("/"),
-        perRow3: perRow.map((f) => `<source>.${f}`).join(", "),
       }),
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,

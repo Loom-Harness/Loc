@@ -112,6 +112,7 @@ import {
   renderHatchWrapper,
   spellModelTypes,
 } from "./hatch-wrapper.js";
+import { pagedListCall, pagedListSchema } from "./paged-list-route.js";
 import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
 import { voSchemaFields } from "./wire-schema-decls.js";
@@ -221,6 +222,7 @@ import {
   pagedRunSortColumns,
   pagedRunSortDefault,
   requirePagedRunStmt,
+  returnedListRead,
 } from "../../../ir/util/paged-run.js";
 import {
   collectReachableTypes,
@@ -633,7 +635,8 @@ function emitPagedRunHandler(
   // (synthCriterion) statement — the shape enrich synthesized the paged FIND
   // for.  Locate it to recover the repo/aggregate + the paged find method name
   // (`retrievalName` = `findAllBy<Criterion>`) + the criterion args.
-  const run = stream ? undefined : requirePagedRunStmt(h, ctx.name);
+  const list = returnedListRead(h);
+  const run = stream || list ? undefined : requirePagedRunStmt(h, ctx.name);
   // Each param's wire slots, from the shared binding: path tokens stay path
   // params; every other slot (a flat param, or a field of a `query` record
   // param) rides the query string beside the pagination controls.
@@ -684,7 +687,7 @@ function emitPagedRunHandler(
       : undefined;
   const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list, h.returnType, ctx)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -752,6 +755,18 @@ function emitPagedRunHandler(
       `  },`,
       `);`,
     );
+    return out;
+  }
+  if (list) {
+    const call = pagedListCall(list, h.returnType, ctx, wireVar, (e) =>
+      renderExprWithParams(e, paramExprs, "this"),
+    );
+    // The instance reader answers its rows in their schema's type.
+    const exit =
+      list.kind === "instance-let"
+        ? ["    return __c.json(result, 200);"]
+        : answerLines("result", 200);
+    out.push(`    const result = await ${call};`, ...exit, `  },`, `);`);
     return out;
   }
   if (stream) {

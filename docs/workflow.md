@@ -271,8 +271,8 @@ if (t !== null) {
 # elixir (Phoenix) — the branch evaluates to the tagged miss; the hit runs
 # `escalate` on the struct and saves it once at the branch's end
 if t != nil do
-  with {:ok, t} <- Context.__apply_escalate_ticket(t, %{}),
-       {:ok, _} <- Context.__save_ticket(t) do
+  with {:ok, t} <- Support.apply_escalate_ticket(t, %{}),
+       {:ok, _} <- Support.save_ticket(t) do
     {:ok, t}
   else
     err -> err
@@ -360,11 +360,11 @@ await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, da
 and the Python/FastAPI backend:
 
 ```py
-# generated api/app/host/workflows_routes.py
+# generated api/app/host/workflow_routes.py
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:
-await dispatch_schedule_shipment_order_command(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfill_order_sla_days(priority)))
+await handle_schedule_shipment_order_command(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfill_order_sla_days(priority)))
 ```
 
 Both body forms an aggregate `function` supports are allowed, identically — the
@@ -425,7 +425,7 @@ Generated (node, `host/workflows.ts`):
 
 ```ts
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }, … },
-async (httpCtx) => {
+async (c) => {
   …
   let workflowResult!: number;
   await db.transaction(async (tx) => {
@@ -435,7 +435,7 @@ async (httpCtx) => {
     const source = await accounts.getById(fromAccount);
     workflowResult = source.balance;
   });
-  return httpCtx.json(workflowResult, 200);
+  return c.json(workflowResult, 200);
 }
 ```
 
@@ -483,7 +483,7 @@ workflow Hold {
 ```ts
 // node — the 200 is the saga row in the instance shape
 workflowResult = state;
-return httpCtx.json(workflowResult as z.infer<typeof HoldInstanceResponse>, 200);
+return c.json(workflowResult as z.infer<typeof HoldInstanceResponse>, 200);
 ```
 
 ### Expected failures — `create(…): T or E`
@@ -513,10 +513,10 @@ workflow Pay transactional {
 if (workflowResult.type === "PaymentDeclined") throw rollback;
 …
 if (workflowResult.type === "PaymentDeclined") {
-  return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
+  return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, … }, 409, { "content-type": "application/problem+json" });
 }
 for (const ev of workflowEvents) await events.dispatch(ev);
-return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return c.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
 ```
 
 `commandHandler` / `queryHandler` take the same `T or E` result.  Per-backend
@@ -915,7 +915,7 @@ How each backend gets there:
 | node | after the repository's transaction commits | `createInProcessDispatcher(db, { isolateReactorFailures: true })` on the request path; each handler is caught on its own and runs in its own transaction |
 | .NET | after `SaveChangesAsync` | `InProcessDomainEventDispatcher` catches by default and detaches the EF changes the failed reaction staged; each handler runs through `IUnitOfWork.RunInTransactionAsync` (the scope's open transaction, else its own) |
 | elixir | after the op's `Repo.update` | the request path calls `<Ctx>.Dispatcher.AfterCommit` (rescue + catch); each handler runs in `Repo.transaction`, so its saga row rolls back with it |
-| java | `@TransactionalEventListener(AFTER_COMMIT)` | `<Ctx>Dispatcher.ReactorListener` runs each handler in its own `REQUIRES_NEW` transaction |
+| java | `@TransactionalEventListener(AFTER_COMMIT)` | `<Ctx>EventListener.AfterCommitListener` runs each handler in its own `REQUIRES_NEW` transaction |
 | python | after the request transaction commits (`PostCommitDispatcher` queues it on the request's post-commit list) | the deferred work runs in a fresh transaction on the same session; each reaction runs in a SAVEPOINT (`session.begin_nested()`) |
 
 **No inline retry.** A reaction's side effects, such as an email already sent,
@@ -961,7 +961,7 @@ host/app.ts                   — mounts the workflows router under /workflows
 
 A plain workflow's handler reads on the request's `db` handle and opens
 `db.transaction(async (tx) => {...})` at the first command it sends; each send
-is a call of the target context's `dispatch<Record>(tx, __deferred, {...})`, and
+is a call of the target context's `dispatch<Record>(tx, deferredEvents, {...})`, and
 the state row and the durable outbox rows are written on the same `tx`.  The
 buffered events are flushed after the commit.  A `transactional` workflow holds
 one `db.transaction` around the whole body.

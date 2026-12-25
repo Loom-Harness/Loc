@@ -118,6 +118,39 @@ function matchTemplateFormat(
   return [text.slice(offset, i)];
 }
 
+const TRACE_ID = /[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-[0-9]+/y;
+
+/** A `TraceId` position, by the tokens before it: right after the first word,
+ *  or — with a second — after `<second> <id> <first>`.  These are the grammar's
+ *  `TraceId` slots (`requirement` … `parent`, `solution` … `for`, `testCase`,
+ *  `verifies`). */
+const TRACE_ID_SLOTS: Readonly<Record<string, string | undefined>> = {
+  requirement: undefined,
+  solution: undefined,
+  testCase: undefined,
+  verifies: undefined,
+  parent: "requirement",
+  for: "solution",
+};
+
+/** Match `TRACE_ID` only where a `TraceId` stands: anywhere else `qty-1` is a
+ *  subtraction. */
+function matchTraceId(
+  text: string,
+  offset: number,
+  matchedTokens: { image: string }[],
+): [string] | null {
+  const before = matchedTokens.at(-1)?.image ?? "";
+  if (!Object.hasOwn(TRACE_ID_SLOTS, before)) return null;
+  const opener = TRACE_ID_SLOTS[before];
+  if (opener !== undefined && matchedTokens.at(-3)?.image !== opener) return null;
+  TRACE_ID.lastIndex = offset;
+  const match = TRACE_ID.exec(text);
+  return match && [match[0]];
+}
+
+const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"];
+
 /** Emits a multi-mode lexer definition so the `}`-leading MIDDLE / END
  *  terminals live ONLY in `interpolation` mode (never shadowing the block
  *  `}` keyword), and holes carry no literal brace blocks.  Also applies the
@@ -135,6 +168,13 @@ export class DddTokenBuilder extends DefaultTokenBuilder {
     applySoftKeywordColonGuard(tokens);
 
     const byName = new Map(tokens.map((t) => [t.name, t]));
+
+    const traceId = byName.get("TRACE_ID");
+    if (traceId) {
+      traceId.PATTERN = matchTraceId;
+      traceId.START_CHARS_HINT = LETTERS;
+      traceId.LINE_BREAKS = false;
+    }
 
     const start = byName.get("TEMPLATE_START");
     const middle = byName.get("TEMPLATE_MIDDLE");

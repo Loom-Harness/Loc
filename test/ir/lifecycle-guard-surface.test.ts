@@ -68,7 +68,7 @@ system P {
   roles { admin }
   user { id: string  role: string }
   subdomain D {
-    context Orders {
+    context Orders has handlers {
 ${agg}
     }
   }

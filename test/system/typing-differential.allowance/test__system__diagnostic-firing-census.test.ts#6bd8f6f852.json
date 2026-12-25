@@ -1,5 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#6bd8f6f852 :: ir-differs": {"n": 2, "why": "re-keyed after merging the roles catalogue with the is/has header"},
-  "test/system/diagnostic-firing-census.test.ts#6bd8f6f852 :: nobody-knows": {"n": 1, "why": "`snapshot(name)`, the refused operand of `loom.snapshot-operand`: neither the pass nor lowering types a non-row snapshot"},
-  "test/system/diagnostic-firing-census.test.ts#6bd8f6f852 :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

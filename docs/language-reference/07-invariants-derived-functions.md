@@ -48,7 +48,7 @@ private void AssertInvariants()
 == java
 ```java
 // orders/domain/Order.java — decimal is BigDecimal, so >= is compareTo
-public void _assertInvariants() {
+public void assertInvariants() {
     if (!(this.qty <= 1000)) throw new DomainException("At most 1000 items per order");
     if (!(this.taxRate.compareTo(new BigDecimal("0")) >= 0)) throw new DomainException("Invalid value");
 }
@@ -651,9 +651,9 @@ def total(self) -> Decimal:
 ```elixir
 # lib/ex_api_web/<api>/order_controller.ex — no schema function; a derived is
 # computed inline in the serializer map
-"tax" => __money_round(Decimal.mult(record.subtotal, record.tax_rate)),
+"tax" => round_money(Decimal.mult(record.subtotal, record.tax_rate)),
 ```
-A derived that reads another derived is projected as well: the serializer inlines the full expression (`"total" => __money_round(Decimal.add(record.subtotal, Decimal.mult(record.subtotal, record.tax_rate)))`), so `total` is on the Phoenix wire like the other four backends.
+A derived that reads another derived is projected as well: the serializer inlines the full expression (`"total" => round_money(Decimal.add(record.subtotal, Decimal.mult(record.subtotal, record.tax_rate)))`), so `total` is on the Phoenix wire like the other four backends.
 ::: end
 
 ### Reserved `display` and `inspect`
@@ -807,17 +807,17 @@ def with_tax(self, rate: float) -> float:
 # lib/ex_api/demo.ex (the context facade) — public functions taking the struct first
 @doc "Pure domain function `isMutable` on `Order`."
 @spec is_mutable(ExApi.Demo.Order.t()) :: boolean()
-def is_mutable(%ExApi.Demo.Order{} = record) do
-  record.status == :Draft
+def is_mutable(%ExApi.Demo.Order{} = order) do
+  order.status == :Draft
 end
 
 @spec fee(ExApi.Demo.Order.t(), integer()) :: Decimal.t()
-def fee(%ExApi.Demo.Order{} = record, q) do
+def fee(%ExApi.Demo.Order{} = order, q) do
   base = Decimal.mult(Decimal.new(q), Decimal.new("2.5"))
-  Decimal.add(base, record.tax_rate)
+  Decimal.add(base, order.tax_rate)
 end
 ```
-The block form binds its parameter under its own name on Phoenix (`def fee(%ExApi.Demo.Order{} = record, q) do`), so a block-form function with a parameter compiles like the expression form.
+The block form binds its parameter under its own name on Phoenix (`def fee(%ExApi.Demo.Order{} = order, q) do`), so a block-form function with a parameter compiles like the expression form.
 ::: end
 
 A pure block that breaks the contract:
@@ -856,7 +856,7 @@ The statement form belongs to the bodies that run effects — an operation, a wo
 
 ### Top-level functions and the prelude
 
-A `function` declared at file root or inside `system { }` is visible workspace-wide and **inlines** its expression body at every call site during lowering — so it must be expression-form (`loom.function-toplevel-block`) and must not recurse, directly or through a mutual cycle (`loom.function-recursive`; recursion is fine for member functions, which emit as real methods). The call site trusts the declared return type, so a body of another type is `Function 'f' returns '…' but is declared to return '…'`.
+A `function` declared at file root or inside `system { }` is visible workspace-wide and **inlines** its expression body at every call site during lowering — so it must be expression-form (`loom.function-toplevel-block`) and must not recurse, directly or through a mutual cycle (`loom.function-recursive`; recursion is fine for member functions, which emit as real methods). A name is declared once in the whole project (`loom.duplicate-toplevel-function`). The call site trusts the declared return type, so a body of another type is `Function 'f' returns '…' but is declared to return '…'`.
 
 ```ddd
 system Ch07 {
@@ -894,8 +894,8 @@ def big(self) -> bool:
 ```
 == elixir
 ```elixir
-def big(%ExApi.Demo.Order{} = record) do
-  (record.qty > 100)
+def big(%ExApi.Demo.Order{} = order) do
+  (order.qty > 100)
 end
 ```
 ::: end

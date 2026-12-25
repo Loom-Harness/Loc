@@ -35,7 +35,7 @@ signed-off broker design:
 ```ddd
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string

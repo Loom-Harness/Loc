@@ -59,7 +59,7 @@ landed). RS-34 gains its .NET value-typed arm and its
 Response schema widens that joined member to nullable. Elixir moves declared
 datetime columns to `:utc_datetime_usec` with the matching `timestamptz`
 migration column **and deletes the truncation machinery that exists only because
-of the old type** (`__truncate_dt/1` in `vanilla/context-emit.ts`,
+of the old type** (`truncate_datetime/1` in `vanilla/context-emit.ts`,
 `stampFieldIsDatetime` in `stamp-emit.ts`, the operation-returns `force_change`
 wrap) — leaving it in place would truncate on the wider column and half-fix the
 row. Sub-millisecond input is **truncated at ingress, not rounded**, so the

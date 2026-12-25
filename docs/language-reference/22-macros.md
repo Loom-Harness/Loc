@@ -69,8 +69,6 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 
 `scaffoldView` is **gone** — it was removed with the `view` declaration (replaced by `projection`; see [Projections](10-repositories-and-queries.md#projection--the-read-model)).
 
-> **`auto-paged-table` is not a `has` macro.** [`stdlib/auto-paged-table.ts`](../../src/macros/stdlib/auto-paged-table.ts) is an **always-on** AST pass the expander runs after header expansion (`autoPagePagedTables(model)`, [`expander.ts`](../../src/macros/expander.ts)). It rewrites a hand-written `Table` over a paged read into the shape the scaffold emits — page `state`, `paged: true`, `serverPaged`, `totalPages` — because page state is a structural declaration the body walker cannot add. A `Table` that already carries `page:`/`serverPaged:`, a `QueryView` that already declares `paged:`, or a read that already passes arguments is left byte-identical.
-
 ## Macros vs. capabilities
 
 They share the declaration header and are easy to conflate, but they are different mechanisms:
@@ -196,7 +194,7 @@ The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read
 == node
 ```ts
 // <context>/order.repository.ts — every read carries the capability filter
-const rootRows = await this.db.select().from(schema.orders)
+const orderRows = await this.db.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```
@@ -359,7 +357,7 @@ context Sales has handlers {
 ```
 == expanded
 ```ddd
-commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled {
+commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled {
   let order = Order.get(cmd.id)
   let r = order.close()
   match r {
@@ -420,7 +418,7 @@ route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
 // http/deskApi-routes.ts — GET /tickets/{id}/can_close
 const tickets = new TicketRepository(db, events);
 const ticket = await tickets.getById(id);
-return httpCtx.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
+return c.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
 ```
 ::: end
 
@@ -473,7 +471,7 @@ route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQue
 // controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
-const queryParams = httpCtx.req.valid("query");
+const queryParams = c.req.valid("query");
 const query = { needle: queryParams.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);
@@ -538,6 +536,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-non-ast-result` | `expand` returned something that isn't an AST member or capability node |
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
+| `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `ShipOrderCommand`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 

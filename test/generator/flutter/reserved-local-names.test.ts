@@ -35,7 +35,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
-    api Shop: ShopApi
     store Cart {
       state { switch: string[]  case: int = 0 }
       action add(new: string) { switch += new  case += 1 }
@@ -68,7 +67,7 @@ system Shop {
     page Other(default: string) { route: "/o/:default" body: Text { default } }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }`;
 
 describe("flutter — Dart-reserved names in state / params / locals / binders", () => {

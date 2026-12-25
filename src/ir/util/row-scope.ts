@@ -117,7 +117,8 @@ export interface RowScope {
   access: RowAccess;
   /** Base, in `contextFilters` order (root-most ancestor first). */
   base: readonly ExprIR[];
-  /** The tenant boundary, or undefined for an aggregate outside tenancy. */
+  /** The tenant boundary.  An aggregate outside tenancy has none: its floor is
+   *  every row (`true`) where a level rule names it, and undefined otherwise. */
   floor?: ExprIR;
   /** Where the floor came from: `tenantOwned`, or the registry self-scope. */
   floorOrigin?: string;
@@ -164,13 +165,25 @@ export function rowScope(
   idType: TypeIR,
 ): RowScope {
   const slot = tenancySlot(agg);
-  const readFloor = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const shapes = policyShapes(agg);
+  const untenanted =
+    slot === undefined &&
+    shapes &&
+    [...policy.policyReadLevels, ...policy.policyWriteLevels].some((l) => l.aggregate === agg.name);
+  const readFloor =
+    slot !== undefined
+      ? (agg.tenancyFloor ?? agg.contextFilters[slot])
+      : untenanted
+        ? TRUE
+        : undefined;
   const floor =
     readFloor !== undefined && access === "write"
       ? withoutRegistryMemberRead(readFloor)
       : readFloor;
-  const base = agg.contextFilters.filter((f, i) => i !== slot && !isDenyFilter(f));
-  const shaped = floor !== undefined && policyShapes(agg);
+  const base = agg.contextFilters.filter(
+    (f, i) => i !== slot && i !== agg.reachSlot && !isDenyFilter(f),
+  );
+  const shaped = floor !== undefined && shapes;
   const levels = shaped
     ? (access === "read" ? policy.policyReadLevels : policy.policyWriteLevels).filter(
         (l) => l.aggregate === agg.name,

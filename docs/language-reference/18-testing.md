@@ -335,7 +335,19 @@ The first segment after `api.` / `ui.` is the aggregate's **slug**: its plural w
 
 `all` returns the response body as it is. It is the paged envelope `{ items, page, pageSize, total, totalPages }` for a plain relational aggregate, a `sharedTable` subtype included, so a test reads `xs.items.length`. It is a bare array, with the paging args ignored, for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` subtype.
 
-A body speaks **wire**, not domain. A bare object literal (`{ a: 1, b: "x" }`) is the JSON request body. An argument that names a `let` binding gets `.id` appended: `api.orders.getById(ord)` reads `/api/orders/${ord.id}`.
+A body speaks **wire**, not domain. A bare object literal (`{ a: 1, b: "x" }`) is the JSON request body.
+
+A `let` bound to `api.<aggregate>.create(…)` or `.getById(…)` names its row wherever an `X id` is expected: as the id argument of a call, and in a request body, alone or in a list, where the field is declared `X id`.
+
+```ddd
+let ann = api.users.create({ name: "Ann" })
+api.articles.create({ title: "First", author: ann, favoritedBy: [ann] })
+```
+
+```ts
+const ann = await post(`${base}/api/users`, { name: "Ann" });
+await post(`${base}/api/articles`, { title: "First", author: ann.id, favoritedBy: [ann.id] });
+```
 
 #### Calling a routed handler
 
@@ -404,6 +416,8 @@ await postIfMatch(`${base}/api/notes/${n.id}/update`, { text: "second" }, read.v
 ```
 
 The stale write answers 409 with the `detail` `"Note <id> was modified by another request"` on every backend ([RS-40](../conformance-semantics.md)). Any other shape — another key, a fourth argument, or `ifMatch` on an operation other than a versioned `update` (the one route all five backends read the header on) — is `loom.e2e-call-options`, rather than being dropped. A workflow call takes the same option as its second argument — `api.renameBoth.run({ … }, { ifMatch: v })` — to send a header the workflow's saves must ignore: a body is not a request about one row, so each row it loaded is checked against the version its own handle loaded. The suite reads its base URL from `E2E_<DEPLOYABLE>_BASE` (defaulting to the compose port) and forwards a principal when the target is `auth: required` — `E2E_BEARER_TOKEN` (OIDC) or `E2E_DEV_CLAIMS` (base64-JSON into `x-dev-claims`), unless the block declares its own (below).
+
+The call's shape is checked against the request it renders. An operation, `create` or workflow `run` body must carry every parameter or field that is not optional (`loom.e2e-missing-required-field`; no argument is the empty body). An argument the request never carries is `loom.e2e-call-arity`. A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a status outside 400–599, or 404 for an id that is not a UUID, which is refused as malformed (422).
 
 **A block's own principal — `as { … }`.** A `test e2e` block takes the same clause as a context test, as a head clause and as a body line, so a model-level test can assert what a *second* principal is refused or shown:
 
@@ -799,15 +813,15 @@ expectDomainRejection(() => { o.confirm(); });
 ```
 == dotnet
 ```csharp
-var __thrown1 = Assert.ThrowsAny<Exception>(() => { o.Confirm(); });
-Assert.True(__thrown1 is DisallowedException or DomainException or ForbiddenException,
-    $"expected the domain to reject this call, but it threw: {__thrown1}");
+var exception = Assert.ThrowsAny<Exception>(() => { o.Confirm(); });
+Assert.True(exception is DisallowedException or DomainException or ForbiddenException,
+    $"expected the domain to reject this call, but it threw: {exception}");
 ```
 == java
 ```java
-RuntimeException __thrown1 = assertThrows(RuntimeException.class, () -> o.confirm());
-assertTrue(__thrown1 instanceof DisallowedException || __thrown1 instanceof DomainException || __thrown1 instanceof ForbiddenException,
-    "expected the domain to reject this call, but it threw: " + __thrown1);
+RuntimeException thrown = assertThrows(RuntimeException.class, () -> o.confirm());
+assertTrue(thrown instanceof DisallowedException || thrown instanceof DomainException || thrown instanceof ForbiddenException,
+    "expected the domain to reject this call, but it threw: " + thrown);
 ```
 == python
 ```python
@@ -907,13 +921,13 @@ assert rejected.value.kind == "precondition", str(rejected.value)
 ```
 == java
 ```java
-DomainException __thrown1 = assertThrows(DomainException.class, () -> wo.complete());
-assertEquals(DomainException.Kind.PRECONDITION, __thrown1.getKind(), __thrown1.getMessage());
+DomainException thrown = assertThrows(DomainException.class, () -> wo.complete());
+assertEquals(DomainException.Kind.PRECONDITION, thrown.getKind(), thrown.getMessage());
 ```
 == dotnet
 ```csharp
-var __thrown1 = Assert.Throws<DomainException>(() => { wo.Complete(); });
-Assert.Equal(DomainErrorKind.Precondition, __thrown1.Kind);
+var exception = Assert.Throws<DomainException>(() => { wo.Complete(); });
+Assert.Equal(DomainErrorKind.Precondition, exception.Kind);
 ```
 == elixir
 ```elixir

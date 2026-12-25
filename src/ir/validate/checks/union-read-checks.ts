@@ -177,7 +177,6 @@ export function validateUnionReads(loom: EnrichedLoomModel, diags: LoomDiagnosti
                 receiver: st.target,
                 op: st.op,
                 variants: variantsOf(t),
-                first: firstVariant(t),
               }),
               source,
             });

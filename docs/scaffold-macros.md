@@ -70,8 +70,8 @@ QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
-(`api D: DeskApi`), else the first api of the system.
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
+system.
 
 ### The scaffolded frame
 
@@ -116,15 +116,19 @@ left out when the backend reads the tenant from the path. A page whose name a pr
 already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
 Another target keeps its generated shell.
 
-### `pages(of: [Api])` — pages built from the apis a ui calls
+### `pages(of: [Api])` and `home` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
+starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
+ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
-ui Web has pages(of: [SalesApi]) { framework: react }
+ui Web has pages(of: [SalesApi]), home { framework: react }
 ```
 
 ```ddd
@@ -419,15 +423,15 @@ createRoute({
   request: { query: z.object({ code: z.string() }) },
   …
 }),
-async (httpCtx) => {
-  const queryParams = httpCtx.req.valid("query");
+async (c) => {
+  const queryParams = c.req.valid("query");
   const code = queryParams.code;
   const orders = new OrderRepository(db, events);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
-  return httpCtx.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
+  return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
 
@@ -523,7 +527,7 @@ queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry paged {
 }
 // a folded projection `Totals keyed by order`
 query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let result = Totals.all()  return result }
+queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
 queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
@@ -535,8 +539,9 @@ route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
 The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
 the row is unreachable). In a context that a frozen backend hosts or a frozen ui
 reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
-answer on the derived routes' wire: the rows as `TotalsResponse`, and 404 for an
-absent key. The key is typed as its declared id, so a malformed key answers
+answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
+(the whole list, `Totals[]`, where a frozen target serves the context), and 404
+for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
 A query-time projection is read the same way, at its derived path: an unkeyed
@@ -794,6 +799,22 @@ Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
+
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
 
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 

@@ -29,10 +29,10 @@ event Joined is tenantOwned { … }
   aggregates are inside it). A macro that needs a capability on its host emits
   `applyCapability(name)`; `unfold` prints it as an `is` item in the header.
 - `with` as a header word and `implements <Cap>` are removed
-  (`loom.removed-with-header`, `loom.removed-implements`). They still parse so
-  the error lands on the word the author wrote.
-- The header flag `audited` is neither a capability nor a macro; it stays a flag
-  of the header region beside `persistedAs:`.
+  (`loom.removed-with-header`, `loom.removed-implements`). Neither is in the
+  grammar: like every dropped spelling, the refusal is recognised in the source
+  text where the parser stops (`src/language/removed-spellings.ts`), so the error
+  still lands on the word the author wrote.
 
 **Consequences.**
 - `is` and `has` are soft keywords: field, parameter, enum-value and operation

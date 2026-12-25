@@ -30,7 +30,8 @@ system PhoenixEmbedReact {
     page Products {
       route: "/products"
       title: "Products"
-      body: Stack { PriceTag { label: "Prices in EUR" }, Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Products" } }, Toolbar { Heading { "Products", level: 2 }, Button { "New product", to: "/products/new", testid: "products-list-create" } }, QueryView { of: Product.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load products" }, empty: Empty { "No products yet." }, data: rows => Paper { Table { Column { "ID", o => IdLink { o.id, of: Product } }, Column { "Name", o => Text { o.name } }, Column { "Price", o => Text { o.price } }, rows: rows, striped: true, highlight: true, sticky: true, rowTestid: r => "products-row-" + r.id } } }, testid: "products-list" }
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: Stack { PriceTag { label: "Prices in EUR" }, Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Products" } }, Toolbar { Heading { "Products", level: 2 }, Button { "New product", to: "/products/new", testid: "products-list-create" } }, QueryView { of: Product.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load products" }, empty: Empty { "No products yet." }, data: rows => Paper { Table { Column { "ID", o => IdLink { o.id, of: Product }, sortable: true, field: "id" }, Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Price", o => Text { o.price }, sortable: true, field: "price" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, rowTestid: r => "products-row-" + r.id } } }, testid: "products-list" }
     }
   }
 

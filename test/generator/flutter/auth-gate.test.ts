@@ -41,7 +41,6 @@ system Helpdesk {
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
-    api Support: SupportApi
     page Home {
       route: "/"
       body: Stack { Heading { "Helpdesk", level: 1 }, Text { currentUser.id } }
@@ -54,13 +53,13 @@ system Helpdesk {
     page TicketDetail {
       route: "/tickets/:id"
       body: QueryView {
-        of: Support.Ticket.byId(id),
+        of: SupportApi.Ticket.byId(id),
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: t => Stack { Text { t.subject }, Action { t.close } }
       }
     }
   }
-  deployable web { platform: flutter targets: api ui: WebApp { Support: api } port: 3001 ${auth} }
+  deployable web { platform: flutter targets: api ui: WebApp { SupportApi: api } port: 3001 ${auth} }
 }`;
 
 describe("flutter without auth: ui — byte-identical to before the port", () => {

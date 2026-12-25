@@ -213,7 +213,7 @@ def total(self) -> Decimal:
 ```
 == elixir
 ```elixir
-"tax" => __money_round(Decimal.mult(record.subtotal, record.tax_rate)),
+"tax" => round_money(Decimal.mult(record.subtotal, record.tax_rate)),
 ```
 ::: end
 
@@ -430,7 +430,7 @@ These do **not** narrow:
 - a negated test (`!(path == null)`);
 - a `let` that copies the optional;
 - a use spelled differently from the test (`this.path != null ? path.trim() : ""`);
-- a ternary branch that calls anything other than a scalar intrinsic or collection operation (`o != null ? f(o) : ""`);
+- a ternary branch that calls an `operation`, or any member that is not a scalar intrinsic or a collection operation: it could change the tested field. A bare call of anything else changes nothing (a `function`, a value-object constructor, `minutes(n)`), so `limit != null ? t + minutes(limit) : null` narrows;
 - a `requires`.
 
 ### Comparing a nullable `money` or `decimal`
@@ -487,7 +487,7 @@ def label(self) -> str:
 ```
 == elixir
 ```elixir
-"label" => (case record.last_note do nil -> record.note; loom_c -> loom_c end)
+"label" => (case record.last_note do nil -> record.note; value -> value end)
 ```
 ::: end
 
@@ -626,7 +626,7 @@ def is_code(self) -> bool:
 == elixir
 ```elixir
 "shout" => String.upcase(record.note),
-"rounded" => __money_round(Decimal.round(record.subtotal, 2, :half_even)),
+"rounded" => round_money(Decimal.round(record.subtotal, 2, :half_even)),
 "isCode" => Regex.match?(~r/^[A-Z]{3}$/, record.note),
 ```
 ::: end
@@ -721,10 +721,10 @@ def has_tag(self) -> bool: return "vip" in self._notes
 == elixir
 ```elixir
 "lineCount" => Enum.count(record.lines),
-"grandTotal" => __money_round(Enum.reduce(Enum.map(record.lines, fn l -> l.amount end), Decimal.new(0), &Decimal.add/2)),
+"grandTotal" => round_money(Enum.reduce(Enum.map(record.lines, fn l -> l.amount end), Decimal.new(0), &Decimal.add/2)),
 "allPositive" => Enum.all?(record.lines, fn l -> Decimal.compare(l.amount, Decimal.new("0.00")) == :gt end),
 "bigLines" => Enum.filter(record.lines, fn l -> Decimal.compare(l.amount, Decimal.new("10.00")) == :gt end),
-"maxAmount" => __money_round(Enum.max(Enum.map(record.lines, fn l -> l.amount end), &(Decimal.compare(&1, &2) != :lt), fn -> nil end)),
+"maxAmount" => round_money(Enum.max(Enum.map(record.lines, fn l -> l.amount end), &(Decimal.compare(&1, &2) != :lt), fn -> nil end)),
 "noteList" => Enum.join(record.notes, ", "),
 "hasTag" => Enum.member?(record.notes, "vip"),
 ```
@@ -751,7 +751,7 @@ The `tags.contains(t)` filter, run as `Product.all(ProductsTaggedWith(t))` (see 
 ```ts
 // Drizzle: a subquery over the product_tags join table
 async taggedWith(t: Ids.TagId): Promise<Product[]> {
-  const rootRows = await this.db.select().from(schema.products).where(inArray(schema.products.id, this.db.select({ id: schema.productTags.productId }).from(schema.productTags).where(eq(schema.productTags.tagId, t))));
+  const productRows = await this.db.select().from(schema.products).where(inArray(schema.products.id, this.db.select({ id: schema.productTags.productId }).from(schema.productTags).where(eq(schema.productTags.tagId, t))));
   // …hydrate associations, return
 }
 ```
@@ -965,8 +965,8 @@ def as_money(self) -> Decimal:
 ```
 == elixir
 ```elixir
-"asDecimal" => __decimal_num(record.subtotal),   # Decimal.to_float at the wire
-"asMoney" => __money_round(record.tax_rate),
+"asDecimal" => decimal_to_number(record.subtotal),   # Decimal.to_float at the wire
+"asMoney" => round_money(record.tax_rate),
 ```
 ::: end
 
@@ -1028,7 +1028,7 @@ It is the operation's gate expression itself, with `this` rebound to `o` and the
 
 ```ts
 // node
-return httpCtx.json(((q.carrier !== o.code) && (!o.shipped)) as unknown, 200);
+return c.json(((q.carrier !== o.code) && (!o.shipped)) as unknown, 200);
 ```
 
 Because the arguments are passed, a gate that reads a parameter is decided too. The arguments are a leading prefix of the operation's parameters: a trailing parameter no gate reads may be left out, so `can o.ship("DHL")` is enough when only `c` is read. Leaving out a parameter a gate reads is `loom.can-args`, naming it. There are no gaps and no named arguments, so when a gate reads a later parameter the earlier ones are passed too, even if no gate reads them. The receiver must be a bound aggregate (`loom.can-receiver`) and the operation must be one it declares (`loom.can-operation`). `can` is a soft keyword: it starts a permission query only when a name, a `.` and an operation call follow.

@@ -52,7 +52,7 @@ const CODE = "loom.transactional-no-effect";
 describe("transactional-no-effect sees an effect nested in a for-each", () => {
   it.each([
     ["an emit", "emit Pinged { job: j.id }"],
-    ["a send", "send DestroyJobCommand { id: j.id }"],
+    ["a send", "send DestroyJob { id: j.id }"],
   ])("%s inside the loop is an effect", async (_label, body) => {
     const diags = await diagnose(body);
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
