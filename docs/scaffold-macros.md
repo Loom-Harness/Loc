@@ -488,11 +488,9 @@ answers what the operation answers, so the route reads like the derived one:
 | nothing | calls it (`o.cancel()`), `204` |
 | a value (`int`, `string`, `this`, …) | `let result = o.bump(…)  return result`, declared with the operation's own type: `200 <value>` |
 | one success variant and its `error`s (`T or E`) | `let result = o.settle()  match result { … }`, each variant answered from its own arm: `return v` for the success, `fail v` for an error |
-| a union with no `error` variant, or with several success variants | no handler: the derived operation route serves it |
+| any other union | `let result = o.…()  match result { … }`, each variant answered from its own arm |
 
-An operation whose `requires` / `when` gate holds an `exists` quantifier has no
-handler either: only its own route evaluates that gate. A name an authored
-declaration already holds (a `command ShipOrder` beside the scaffolded
+A name an authored declaration already holds (a `command ShipOrder` beside the scaffolded
 `ShipOrder` handler, an `OrderResponse` record) is refused with
 **`loom.scaffold-name-taken`**, which names both declarations: the scaffold emits
 nothing under that name and `routes` no route to it, so rename the authored

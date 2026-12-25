@@ -36,25 +36,24 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-The contract mounts under `/api/<aggregate-plural>`; CRUD routes are derived from the aggregate's wire shape:
+An api serves exactly the routes written in it: the lines `has routes(of: …)` prints (unfold shows them) and the `route` lines you write. Both mount under `/api`. A node backend mounts nothing else; a frozen backend also derives each served aggregate's routes from the model.
 
 ::: tabs backend
 == node
 ```ts
-// host/app.ts — the api's aggregates each mount a sub-router under /api
-app.route("/api/orders", orderRoutes(new OrderRepository(db, events)));
-app.route("/api/realtime", realtimeRoutes());   // present only when a channel is declared
+// host/app.ts — the api's routes mount under /api
+app.route("/api", ordersApiRoutes(db, events));
 
-// <api>/order.routes.ts — derived CRUD, one createRoute() per operation
-createRoute({ method: "post", path: "/",      operationId: "createOrder", /* … */ });
-createRoute({ method: "get",  path: "/{id}",  operationId: "getOrder",    /* … */ });
-createRoute({ method: "get",  path: "/",      operationId: "listOrders",  /* … */ });
+// <api>/routes.ts — one createRoute() per written route
+createRoute({ method: "post", path: "/orders",      operationId: "createOrder",  /* … */ });
+createRoute({ method: "get",  path: "/orders/{id}", operationId: "getOrderById", /* … */ });
+createRoute({ method: "get",  path: "/orders",      operationId: "listOrders",   /* … */ });
 ```
 ::: end
 
 ### `route` — the explicit transport binding
 
-Derived CRUD covers the aggregate surface; a `route` binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
+`routes(of:)` covers the aggregate surface; a `route` line binds **one explicit path** to a context-level `commandHandler` / `queryHandler` (chapter 3, [`commandHandler` / `queryHandler`](03-domain-modeling.md#commandhandler--queryhandler)). `HandlerRef` is `<Context>.<Handler>` — an unknown context or handler name is `loom.route-handler-unresolved`.
 
 ```ddd
 context Orders {
@@ -74,7 +73,7 @@ api OrdersApi has routes(of: Sales) {
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**; a deployable that hosts a context and serves no api over it mounts none of its aggregate, history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  A route you write at a path `routes(of:)` would print takes that line's place. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body.
 
 ::: tabs backend
 == node
