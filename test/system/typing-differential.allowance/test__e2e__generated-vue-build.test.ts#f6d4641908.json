@@ -1,3 +1,0 @@
-{
-  "test/e2e/generated-vue-build.test.ts#f6d4641908 :: ir-differs": {"n": 8, "why": "re-keyed: the model's text changed to the paged table form (`loom.table-paged-read`)"}
-}

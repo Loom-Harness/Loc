@@ -61,8 +61,8 @@ export interface UnpagedTable {
   readonly of: BuilderEntry;
   readonly read: PostfixChain;
   readonly data: Lambda;
-  /** The aggregate the read lists; undefined for a paged handler's own rows. */
-  readonly aggregate: Aggregate | undefined;
+  /** The aggregate the read lists. */
+  readonly aggregate: Aggregate;
 }
 
 /** One replacement in the document's text (an insertion when `start === end`). */
@@ -108,12 +108,18 @@ export function unpagedTable(table: BuilderCall): UnpagedTable | undefined {
   const of = entry(view, "of");
   const read = of && argumentlessRead(of.value);
   if (!of || !read) return undefined;
-  const type = typingFor(rows.value).synthAt(rows.value);
+  const typing = typingFor(rows.value);
+  const type = typing.synthAt(rows.value);
   if (type?.kind !== "array" || !type.pagedMeta) return undefined;
   const element = type.element;
   const aggregate =
     element.kind === "record" && element.shape.of === "aggregate" ? element.shape.ref : undefined;
-  if (aggregate && !implicitAllPaged(aggregate)) return undefined;
+  // Only the list read takes its page from the caller; a paged handler's own read
+  // has no paging arguments a page can pass.
+  const last = read.suffixes[read.suffixes.length - 1];
+  if (!aggregate || !implicitAllPaged(aggregate) || !isMemberSuffix(last)) return undefined;
+  if (last.member !== "all" && last.member !== typing.index.listCall(aggregate.name))
+    return undefined;
   return { table, rows, view, of, read, data, aggregate };
 }
 
@@ -181,13 +187,12 @@ function ownLineIndent(text: string, offset: number): string | undefined {
 }
 
 /** The edits that write `site` in its paged form, or undefined when there is no
- *  form to write: the rows are a handler's own (its paging arguments are too),
- *  or the table filters in the browser, which a server-paged table cannot. */
+ *  form to write: the table filters in the browser, which a server-paged table cannot. */
 export function pagedFormEdits(site: UnpagedTable): PagedFormEdit[] | undefined {
   const { table, rows, of, read, data, aggregate } = site;
   const host = stateHost(table);
   const root = host && AstUtils.findRootNode(host).$cstNode;
-  if (!aggregate || !host || !root || entry(table, "filter")) return undefined;
+  if (!host || !root || entry(table, "filter")) return undefined;
   const text = root.root.fullText;
   const state = stateNames(host, aggregate);
   const edits: PagedFormEdit[] = [];

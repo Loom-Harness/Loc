@@ -97,6 +97,17 @@ describe("loom.table-paged-read", () => {
     expect(await flagged(sys(page(body, "state { pageNum: int = 1 }")))).toEqual([]);
   });
 
+  it("leaves a paged handler's own read alone: a page cannot pass it a page", async () => {
+    const source = sys(
+      page(BARE.replace("listTasks()", "listTaskByTop()")),
+      "aggregate Task has crud { title: string  rank: int }  criterion Top of Task = this.rank > 1",
+    )
+      .replace("has handlers", "has handlers, pagedHandler(of: Top)")
+      .replace("has routes(of: D)", "has routes(of: D), pagedRoute(of: Top)");
+    const found = (await validate(source)).diagnostics.filter((d) => d.severity === "error");
+    expect(found.map((d) => d.message)).toEqual([]);
+  });
+
   it("leaves a table alone over a list that is not paged", async () => {
     const model = `event Added { task: Task id, title: string }
       aggregate Task persistedAs: eventLog {

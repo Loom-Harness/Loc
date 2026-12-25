@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#b5bd31efa0 :: ir-differs": {"n": 4, "why": "a page read through an aggregate-shaped handle, as the other table fixtures of this file"}
-}

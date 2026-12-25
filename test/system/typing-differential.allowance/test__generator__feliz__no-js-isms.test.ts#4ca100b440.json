@@ -1,3 +1,0 @@
-{
-  "test/generator/feliz/no-js-isms.test.ts#4ca100b440 :: ir-differs": {"n": 29, "why": "re-keyed: the model's text changed to the paged table form (`loom.table-paged-read`)"}
-}
