@@ -89,40 +89,40 @@ system ExternHandlerContracts {
   deployable d { platform: __PLATFORM__  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  port: 4000 }
 
   test e2e "every unwritten extern handler is mounted and answers 501" against d {
-    expect(api.sales.asPayload("s")).toThrow(501)
-    expect(api.sales.asResponse("s")).toThrow(501)
-    expect(api.sales.asAggregate("s")).toThrow(501)
-    expect(api.sales.asList("s")).toThrow(501)
-    expect(api.sales.asAggList("s")).toThrow(501)
-    expect(api.sales.asUnion("s")).toThrow(501)
-    expect(api.sales.asAggUnion("s")).toThrow(501)
-    expect(api.sales.asValueObject("s")).toThrow(501)
-    expect(api.sales.asEnum("s")).toThrow(501)
-    expect(api.sales.asId("s")).toThrow(501)
-    expect(api.sales.asProjection("s")).toThrow(501)
-    expect(api.sales.asPaged("s")).toThrow(501)
-    expect(api.sales.asPagedPayload("s")).toThrow(501)
-    expect(api.sales.asOptional("s")).toThrow(501)
-    expect(api.sales.asString("s")).toThrow(501)
-    expect(api.sales.asMoney("s")).toThrow(501)
-    expect(api.sales.asDatetime("s")).toThrow(501)
-    expect(api.sales.asInts("s")).toThrow(501)
-    expect(api.sales.asProjections("s")).toThrow(501)
-    expect(api.sales.nothing("s", "Low", { amount: "5.00", at: "2026-01-02T03:04:05Z" }, "00000000-0000-4000-8000-000000000001")).toThrow(501)
-    expect(api.sales.byRecord({ sku: "s", level: "High", price: { amount: "5.00", at: "2026-01-02T03:04:05Z" } })).toThrow(501)
-    expect(api.sales.asOrderResult("s", "5.00", "2026-01-02T03:04:05Z")).toThrow(501)
+    expect(SalesApi.asPayload(sku: "s")).toThrow(501)
+    expect(SalesApi.asResponse(sku: "s")).toThrow(501)
+    expect(SalesApi.asAggregate(sku: "s")).toThrow(501)
+    expect(SalesApi.asList(sku: "s")).toThrow(501)
+    expect(SalesApi.asAggList(sku: "s")).toThrow(501)
+    expect(SalesApi.asUnion(sku: "s")).toThrow(501)
+    expect(SalesApi.asAggUnion(sku: "s")).toThrow(501)
+    expect(SalesApi.asValueObject(sku: "s")).toThrow(501)
+    expect(SalesApi.asEnum(sku: "s")).toThrow(501)
+    expect(SalesApi.asId(sku: "s")).toThrow(501)
+    expect(SalesApi.asProjection(sku: "s")).toThrow(501)
+    expect(SalesApi.asPaged(sku: "s")).toThrow(501)
+    expect(SalesApi.asPagedPayload(sku: "s")).toThrow(501)
+    expect(SalesApi.asOptional(sku: "s")).toThrow(501)
+    expect(SalesApi.asString(sku: "s")).toThrow(501)
+    expect(SalesApi.asMoney(sku: "s")).toThrow(501)
+    expect(SalesApi.asDatetime(sku: "s")).toThrow(501)
+    expect(SalesApi.asInts(sku: "s")).toThrow(501)
+    expect(SalesApi.asProjections(sku: "s")).toThrow(501)
+    expect(SalesApi.nothing(sku: "s", level: Low, price: { amount: "5.00", at: "2026-01-02T03:04:05Z" }, order: "00000000-0000-4000-8000-000000000001")).toThrow(501)
+    expect(SalesApi.byRecord(sku: "s", level: High, price: { amount: "5.00", at: "2026-01-02T03:04:05Z" })).toThrow(501)
+    expect(SalesApi.asOrderResult(sku: "s", price: "5.00", at: "2026-01-02T03:04:05Z")).toThrow(501)
   }
 
   test e2e "a body declaring narrower types than the model hands it still runs" against d {
-    expect(api.sales.recount("s", 2)).toBe("recounted:s")
+    expect(SalesApi.recount(sku: "s", step: 2)).toBe("recounted:s")
   }
 
   test e2e "the context's own routes stand beside the hand-written handlers" against d {
-    let o = api.orders.create({ ref: "R-1" })
-    expect(api.orders.getById(o).ref).toBe("R-1")
-    expect(api.orders.all().total).toBe(1)
-    expect(api.orders.ship(o)).toThrow(501)
-    expect(api.totals.list().count()).toBe(0)
+    let o = SalesApi.createOrder(ref: "R-1")
+    expect(SalesApi.getOrderById(id: o.id).ref).toBe("R-1")
+    expect(SalesApi.listOrders().total).toBe(1)
+    expect(SalesApi.shipOrder(id: o.id)).toThrow(501)
+    expect(SalesApi.listTotals().items.count()).toBe(0)
   }
 }
 

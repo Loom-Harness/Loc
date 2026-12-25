@@ -49,30 +49,30 @@ system WorkflowStateValues {
 
   test e2e "a workflow's state keeps the values its start wrote" against d {
     as { id: "ann", name: "Ann" }
-    let item = api.items.create({ title: "a" })
-    api.ship.run({ itemId: item.id, total: { amount: "12.50", currency: "EUR" }, place: { row: 2, shelf: "b" }, tip: null })
-    let ship = api.ship.instance(item)
-    expect(ship.total.currency).toBe("EUR")
+    let item = ShopApi.createItem(title: "a")
+    ShopApi.startShip(itemId: item.id, total: { amount: "12.50", currency: EUR }, place: { row: 2, shelf: "b" }, tip: null)
+    let ship = ShopApi.getShipInstance(id: item.id)
+    expect(ship.total.currency).toBe(EUR)
     expect(ship.place.row).toBe(2)
     expect(ship.place.shelf).toBe("b")
     expect(ship.tip).toBe(null)
     expect(ship.gift).toBe(null)
     expect(ship.weight).toBe(1.25)
-    api.items.move(item)
-    let moved = api.ship.instance(item)
+    ShopApi.moveItem(id: item.id)
+    let moved = ShopApi.getShipInstance(id: item.id)
     expect(moved.gift.row).toBe(2)
     expect(moved.weight).toBe(1.75)
     expect(moved.total.amount).toBe(ship.total.amount)
-    expect(api.ship.instances().count()).toBe(1)
+    expect(ShopApi.listShipInstances().items.count()).toBe(1)
   }
 
   test e2e "a workflow's create reads the signed-in caller" against d {
     as { id: "ann", name: "Ann" }
-    let item = api.items.create({ title: "a" })
-    expect(api.sign.run({ item: item.id })).toBe("Ann")
-    expect(api.items.getById(item).title).toBe("Ann")
-    api.items.rename(item, { to: "b" })
-    expect(api.items.all().items.length >= 1).toBe(true)
+    let item = ShopApi.createItem(title: "a")
+    expect(ShopApi.startSign(item: item.id)).toBe("Ann")
+    expect(ShopApi.getItemById(id: item.id).title).toBe("Ann")
+    ShopApi.renameItem(id: item.id, to: "b")
+    expect(ShopApi.listItems().items.length >= 1).toBe(true)
   }
 }
 

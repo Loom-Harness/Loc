@@ -28,7 +28,7 @@ export const messages = {
     "invalid submit issues no request at all. Assert the DOM state instead — " +
     "`expect(<row>.<field>).toHaveText(...)` / `.toHaveCount(...)` / `.toBeVisible()` on a " +
     "row the test has on screen — or move the negative case to a block written " +
-    `\`against <backend-deployable>\` with \`api.<aggregate>....\`, where \`toThrow(${p.status})\` ` +
+    `\`against <backend-deployable>\` that calls an api (\`SalesApi.createOrder(…)\`), where \`toThrow(${p.status})\` ` +
     "pins a real response status.",
   "loom.e2e-ui-throw-invalid#bare":
     "'toThrow()' cannot run in a 'test e2e' block that targets a frontend: the generated " +
@@ -37,7 +37,7 @@ export const messages = {
     "pass for the reason it was written. Assert the DOM state instead — " +
     "`expect(<row>.<field>).toHaveText(...)` / `.toHaveCount(...)` / `.toBeVisible()` on a " +
     "row the test has on screen — or move the negative case to a block written " +
-    "`against <backend-deployable>` with `api.<aggregate>....`, where `toThrow()` runs " +
+    "`against <backend-deployable>` that calls an api (`SalesApi.createOrder(…)`), where `toThrow()` runs " +
     "against a real response.",
   // `toThrow(<kind>)` in a `test e2e` body.  The matcher is TIER-SPLIT and the
   // refusal has to say why, or it reads as an arbitrary restriction: the two
@@ -88,16 +88,15 @@ export const messages = {
   "loom.e2e-principal-ui": (p: { test: unknown }) =>
     `'test e2e' '${p.test}' drives a ui (Playwright) and declares an 'as { … }' principal — ` +
     `the browser session signs in once per suite, so a per-block principal is not ` +
-    `supported there.  Write the block against the backend's 'api', or drop the clause.`,
-  "loom.e2e-unsupported-statement": (p: { name: unknown; badKind: unknown; magicId: unknown }) =>
+    `supported there.  Write the block against the backend, or drop the clause.`,
+  "loom.e2e-unsupported-statement": (p: { name: unknown; badKind: unknown }) =>
     `e2e test '${p.name}': '${p.badKind}' is not supported in an e2e test body. ` +
-    `Only expect, let, expression, and ${p.magicId}.<...> calls are allowed.`,
-  "loom.e2e-unaddressable-call": (p: { magicId: unknown; method: unknown }) =>
-    `\`${p.magicId}.${p.method}(…)\` is not a shape the e2e harness can address. Every call it emits is two-level — \`${p.magicId}.<aggregate>.<method>(…)\`, \`${p.magicId}.<projection>.{byKey,list}(…)\`, \`${p.magicId}.<workflow>.{run,instances,instance}(…)\` or, for an explicit \`route … -> <Context>.<Handler>\` binding, \`${p.magicId}.<context>.<handler>(…)\`.`,
+    `Only expect, let, and calls on an api (or on 'ui') are allowed.`,
+  "loom.e2e-unaddressable-call": (p: { method: unknown }) =>
+    `\`ui.${p.method}(…)\` is not a call the page objects have. Write \`ui.<aggregate>.<method>(…)\` or \`ui.workflows.<workflow>(…)\`.`,
   "loom.e2e-unresolved-ref": (p: { testName: unknown; name: unknown }) =>
-    `e2e test '${p.testName}': '${p.name}' is not a 'let' binding or a magic receiver ('api'/'ui'). ` +
-    `An e2e body drives the deployable over HTTP, so it resolves no domain names — ` +
-    `an enum value belongs there as its wire string (e.g. "${p.name}"). ` +
+    `e2e test '${p.testName}': '${p.name}' is not a 'let' binding, an api of the system, or 'ui'. ` +
+    `An e2e body drives the deployable from outside, so it resolves no domain names. ` +
     `Emitting it verbatim would ship an undefined identifier in the generated test.`,
   "loom.e2e-unresolved-call": (p: { testName: unknown; name: unknown }) =>
     `e2e test '${p.testName}': '${p.name}(…)' resolves to no function. ` +
@@ -105,337 +104,140 @@ export const messages = {
     `the conversions it may call (money(…), decimal(…), string(…)) are ` +
     `built in. Emitting it verbatim would ship an undefined identifier in the ` +
     `generated test.`,
-  "loom.e2e-unknown-workflow": (p: { magicId: unknown; method: unknown; known: unknown }) =>
-    `e2e: unknown workflow '${p.magicId}.workflows.${p.method}' on this deployable. ` +
+  "loom.e2e-unknown-workflow": (p: { method: unknown; known: unknown }) =>
+    `e2e: unknown workflow 'ui.workflows.${p.method}' on this deployable. ` +
     `Available workflows: ${p.known}.`,
-  "loom.e2e-unknown-method#projection": (p: {
-    magicId: unknown;
-    aggregateSlug: unknown;
-    method: unknown;
-  }) =>
-    `e2e: unknown projection read '${p.magicId}.${p.aggregateSlug}.${p.method}'. ` +
-    `A folded projection exposes: byKey, list.`,
-  "loom.e2e-unknown-method#aggregate-verb": (p: {
-    magicId: unknown;
-    aggregateSlug: unknown;
-    method: unknown;
-    knownVerbs: unknown;
-  }) =>
-    `e2e: unknown method '${p.magicId}.${p.aggregateSlug}.${p.method}'. ` +
-    `Available: ${p.knownVerbs}.`,
-  "loom.e2e-unknown-method#workflow": (p: {
-    magicId: unknown;
-    aggregateSlug: unknown;
-    method: unknown;
-    knownVerbs: unknown;
-  }) =>
-    `e2e: unknown workflow verb '${p.magicId}.${p.aggregateSlug}.${p.method}'. ` +
-    `A workflow exposes: ${p.knownVerbs} — 'run(…)' posts the command, ` +
-    `'instances()' lists the running instances, and 'instance(key)' reads one by ` +
-    `its correlation key.`,
-  "loom.e2e-unknown-aggregate": (p: {
-    magicId: unknown;
-    aggregateSlug: unknown;
-    known: unknown;
-    knownWorkflows: unknown;
-    routed?: unknown;
-  }) =>
-    `e2e: unknown aggregate '${p.magicId}.${p.aggregateSlug}' on this deployable. ` +
-    `Available aggregates: ${p.known}. ` +
-    `Workflows (called as '${p.magicId}.<workflow>.run(…)' / '.instances()' / ` +
-    `'.instance(key)'): ${p.knownWorkflows}.${p.routed ?? ""}`,
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/e2e-route-checks.ts
-  // ----------------------------------------------------------------------
-  "loom.e2e-unrouted-verb#create": (p: { magicId: unknown; slug: unknown; aggregate: unknown }) =>
-    `e2e: '${p.magicId}.${p.slug}.create(…)' has no route — '${p.aggregate}' declares no create ` +
-    `action, so no backend mounts 'POST /api/${p.slug}' and the generated suite would call a ` +
-    `route this same compilation did not emit (405). Add 'has crud' to '${p.aggregate}', ` +
-    `or give it an explicit 'create(...) { … }'.`,
-  "loom.e2e-call-options#shape": (p: { slug: unknown; verb: unknown }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(id, body, options)' — the optional options argument (the third; the second of a 'destroy') must be ` +
-    `exactly '{ ifMatch: <version> }', which sends the 'If-Match' precondition header. No other ` +
-    `key and no further argument is read, so anything else would be silently dropped.`,
-  "loom.e2e-call-options#workflow-shape": (p: { slug: unknown }) =>
-    `e2e: 'api.${p.slug}.run(body, options)' — the optional second argument must be exactly ` +
-    `'{ ifMatch: <version> }', which sends the 'If-Match' header. No other key and no third ` +
-    `argument is read, so anything else would be silently dropped.`,
-  "loom.e2e-call-options#if-match-scope": (p: {
-    slug: unknown;
-    verb: unknown;
-    aggregate: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…, { ifMatch: … })' — only a write of an 'optimisticallyConcurrent' ` +
-    `aggregate reads 'If-Match', and '${p.aggregate}.${p.verb}' is not one (an event-sourced ` +
-    `aggregate is checked against its stream version, never the header). Drop the options argument.`,
-  "loom.e2e-unrouted-verb#destroy": (p: { slug: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.destroy(…)' has no route — '${p.aggregate}' declares no canonical ` +
-    `'destroy { }', so no backend mounts 'DELETE /api/${p.slug}/{id}'. Add 'has crud' to ` +
-    `'${p.aggregate}', or give it an unnamed 'destroy { … }' (a NAMED destroy is a domain ` +
-    `command and gets no DELETE route).`,
-  "loom.e2e-unrouted-verb#history": (p: { slug: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' keeps no change trail, so no ` +
-    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is changeAudited' to the header of '${p.aggregate}'.`,
-  "loom.e2e-frozen-history-list": (p: { slug: unknown; deployable: unknown; platform: unknown }) =>
-    `e2e: this test reads 'api.${p.slug}.history(…)' as a page, and it will fail against deployable '${p.deployable}': its platform ${p.platform} is frozen and still answers a row's history as a list. Run it against a node deployable.`,
-  "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is compiler-synthesized (an internal retrieval materialised behind a criterion read), and no route serves it. Write a 'queryHandler' that does the read, route it on the api ('route GET "/${p.slug}/…" -> <Context>.<Handler>'), and call 'api.<context>.<handler>(…)'.`,
-  "loom.e2e-unrouted-verb#verb": (p: {
-    slug: unknown;
-    verb: unknown;
-    aggregate: unknown;
-    routed: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' resolves to no route this model emits for ` +
-    `'${p.aggregate}'. Routed verbs: ${p.routed}.`,
-  "loom.e2e-unrouted-verb#workflow-run": (p: { slug: unknown; workflow: unknown }) =>
-    `e2e: 'api.${p.slug}.run(…)' has no route — workflow '${p.workflow}' is started by an ` +
-    `EVENT, not by a command, so no backend mounts 'POST /api/workflows/${p.slug}'. It is a ` +
-    `reactor the in-process dispatcher starts: drive the operation that emits its trigger ` +
-    `event instead, then read the saga back with 'api.${p.slug}.instances()' / ` +
-    `'.instance(key)'.`,
-  "loom.e2e-unrouted-verb#workflow-unserved": (p: {
-    slug: unknown;
-    verb: unknown;
-    workflow: unknown;
-    deployable: unknown;
-    route: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' calls '${p.route}', which '${p.deployable}' does not ` +
-    `serve — no api it serves covers workflow '${p.workflow}' with 'has routes(of: …)' or writes ` +
-    `that route. Serve one that does, or call the route the api writes as ` +
-    `'api.<context>.<handler>(…)'.`,
-  "loom.e2e-unrouted-verb#workflow-instance": (p: {
-    slug: unknown;
-    verb: unknown;
-    workflow: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — workflow '${p.workflow}' declares no ` +
-    `correlation field, so it persists no instance row and no backend mounts ` +
-    `'GET /api/workflows/${p.slug}/instances'. Declare one id-shaped state field ` +
-    `(e.g. 'orderId: Order id') to give it an instance to read.`,
-  "loom.e2e-routed-handler-arity": (p: {
-    slug: unknown;
-    verb: unknown;
-    expected: unknown;
-    got: unknown;
-    params: unknown;
-    method: unknown;
-    path: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' takes ${p.expected} argument(s) (${p.params}), got ` +
-    `${p.got}. A routed handler's arguments are POSITIONAL, in declared param order — ` +
-    `'route ${p.method} "${p.path}"' binds a param by NAME to the matching {token} and sends ` +
-    `the rest as the query string (GET / DELETE) or the request body.`,
-  "loom.e2e-routed-handler-arity#record": (p: {
-    slug: unknown;
-    verb: unknown;
-    param: unknown;
-    record: unknown;
-    fields: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' takes the record '${p.record}' as '${p.param}', so ` +
-    `pass it as an object literal of its fields (${p.fields}): a bare value has no field ` +
-    `names to bind to the path, the query string or the body.`,
+  "loom.e2e-unknown-aggregate": (p: { slug: unknown; known: unknown }) =>
+    `e2e: unknown aggregate 'ui.${p.slug}' on this deployable. Available aggregates: ${p.known}.`,
+  "loom.e2e-unrouted-verb#create": (p: { slug: unknown; aggregate: unknown }) =>
+    `ui e2e: 'ui.${p.slug}.create(…)' drives no page — '${p.aggregate}' declares no create action, ` +
+    `so it has no New page. Add 'has crud' to '${p.aggregate}', or give it an explicit ` +
+    `'create(...) { … }'.`,
   "loom.e2e-unrouted-verb#ui-verb": (p: { slug: unknown; verb: unknown; known: unknown }) =>
     `ui e2e: 'ui.${p.slug}.${p.verb}(…)' drives no page object — the Playwright harness ` +
     `addresses the New-page create flow, the Detail-page read, and a public operation's ` +
     `detail-page action. Addressable: ${p.known}.`,
-  // The PAYLOAD half of the same file.  An e2e body speaks WIRE: it sends JSON
-  // and reads JSON back, so every one of these judges the request/response
-  // shape the renderer will emit, never the domain spelling.
-  "loom.e2e-unknown-body-key#create": (p: {
-    slug: unknown;
-    key: unknown;
-    aggregate: unknown;
+  "loom.e2e-call-arity#row": (p: { slug: unknown; verb: unknown }) =>
+    `e2e: 'ui.${p.slug}.${p.verb}(…)' acts on one row and names none. Pass its id first: 'ui.${p.slug}.${p.verb}(id, …)'.`,
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/e2e-call-checks.ts
+  // ----------------------------------------------------------------------
+  "loom.e2e-old-call": (p: { call: unknown; operations: unknown; deployable: unknown }) =>
+    p.operations === ""
+      ? `e2e: '${p.call}(…)' is no call: a test calls an operation of an api by name ` +
+        `('SalesApi.createOrder(code: "A-1")'), and '${p.deployable}' serves no api. ` +
+        `Declare one and name it in the deployable's 'serves:'.`
+      : `e2e: '${p.call}(…)' is no call: a test calls an operation of an api by name, its ` +
+        `arguments named ('SalesApi.createOrder(code: "A-1")'). ` +
+        `'${p.deployable}' answers ${p.operations}.`,
+  "loom.e2e-api-unserved": (p: {
+    call: unknown;
+    api: unknown;
+    deployable: unknown;
+    served: unknown;
+  }) =>
+    `e2e: '${p.call}(…)' calls '${p.api}', which '${p.deployable}' does not serve (it serves ${p.served}). ` +
+    `Add it to the deployable's 'serves:', or run the test against a deployable that serves it.`,
+  "loom.e2e-api-unserved#ui": (p: { call: unknown; deployable: unknown }) =>
+    `e2e: '${p.call}(…)' calls an api in a test against '${p.deployable}', which renders a ui. ` +
+    `The block runs in a browser, through the pages ('ui.<aggregate>.<method>(…)'): write the api ` +
+    `calls in a test against the backend.`,
+  "loom.e2e-unknown-operation": (p: {
+    call: unknown;
+    api: unknown;
     known: unknown;
     suggestion?: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.create(…)' sends '${p.key}', which is not a create field of ` +
-    `'${p.aggregate}'.${didYouMean(p.suggestion)} The create body is the aggregate's create-input projection and the ` +
-    `backend rejects an unknown key (422), so the call fails for the typo rather than for ` +
-    `whatever the test claims to prove. Accepted keys: ${p.known}.`,
-  "loom.e2e-unknown-body-key#operation": (p: {
-    slug: unknown;
-    verb: unknown;
-    key: unknown;
-    known: unknown;
+    `e2e: '${p.call}(…)' names no operation of '${p.api}'.${didYouMean(p.suggestion)} An operation is a ` +
+    `route the api writes, named by the handler it reaches. '${p.api}' answers: ${p.known}.`,
+  "loom.e2e-call-argument#positional": (p: { call: unknown; params: unknown }) =>
+    `e2e: '${p.call}(…)' passes an argument with no name. Every argument names the value it ` +
+    `sends ('id: o.id'). The operation takes: ${p.params}.`,
+  "loom.e2e-call-argument#repeated": (p: { call: unknown; arg: unknown }) =>
+    `e2e: '${p.call}(…)' passes '${p.arg}' twice. Remove one.`,
+  "loom.e2e-call-argument#unknown": (p: {
+    call: unknown;
+    arg: unknown;
+    params: unknown;
     suggestion?: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(id, {…})' sends '${p.key}', which is not a parameter of ` +
-    `'${p.verb}'.${didYouMean(p.suggestion)} The operation body carries exactly the declared parameters and the backend ` +
-    `rejects an unknown key (422), so the call fails for the typo rather than for whatever the ` +
-    `test claims to prove. Accepted keys: ${p.known}.`,
-  "loom.e2e-unknown-body-key#record": (p: {
-    slug: unknown;
-    verb: unknown;
-    key: unknown;
-    record: unknown;
-    known: unknown;
-    suggestion?: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}({…})' sends '${p.key}', which is no field of '${p.record}'.` +
-    `${didYouMean(p.suggestion)} Its fields: ${p.known}.`,
-  "loom.e2e-missing-required-field#record": (p: {
-    slug: unknown;
-    verb: unknown;
-    record: unknown;
-    missing: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}({…})' omits ${p.missing}, which '${p.record}' requires: the request is refused (422) before the handler runs.`,
-  "loom.e2e-unknown-body-key#workflow-run": (p: {
-    slug: unknown;
-    key: unknown;
-    workflow: unknown;
-    known: unknown;
-    suggestion?: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.run({…})' sends '${p.key}', which is not a parameter of workflow ` +
-    `'${p.workflow}'.${didYouMean(p.suggestion)} Unlike an aggregate body this one is NOT rejected: the emitted ` +
-    `'${p.workflow}Request' is a plain object schema on every backend, so an unknown key is ` +
-    `DROPPED and the POST still answers 204 — the workflow never receives it, and an assertion ` +
-    `resting on it passes while proving nothing. Accepted keys: ${p.known}.`,
-  "loom.e2e-missing-required-field#workflow-run": (p: {
-    slug: unknown;
-    workflow: unknown;
-    missing: unknown;
-    known: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.run({…})' omits ${p.missing} — a required parameter of workflow ` +
-    `'${p.workflow}'. The command body carries exactly the starter's declared parameters, and ` +
-    `only an optional one ('p: T?') may be left out: a parameter with an '= default' is still ` +
-    `required on the wire, because the default is applied in the BODY, not by the request ` +
-    `schema. The backend answers 422 without it. Required keys: ${p.known}.`,
-  "loom.e2e-call-arity#row": (p: { root: unknown; slug: unknown; verb: unknown }) =>
-    `e2e: '${p.root}.${p.slug}.${p.verb}(…)' acts on one row and names none. Pass its id first: '${p.root}.${p.slug}.${p.verb}(id, …)'.`,
-  "loom.e2e-call-arity": (p: { slug: unknown; verb: unknown; takes: unknown; got: unknown }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' takes ${p.takes} argument(s) and got ${p.got}. The ` +
-    `request is built from the arguments by position, so a surplus one is never sent. Remove it, ` +
-    `or put what it carries in the call's object.`,
+    `e2e: '${p.call}(…)' passes '${p.arg}', which the operation does not take.${didYouMean(p.suggestion)} ` +
+    `The request would be refused or the value dropped, so the test would pass or fail for the ` +
+    `typo. It takes: ${p.params}.`,
+  "loom.e2e-call-argument#missing": (p: { call: unknown; missing: unknown }) =>
+    `e2e: '${p.call}(…)' leaves out ${p.missing}, which the operation requires. The request is ` +
+    `refused (422) before the operation runs, so a 'toThrow(422)' would pass without reaching ` +
+    `its rules.`,
+  "loom.e2e-call-argument#if-match": (p: { call: unknown }) =>
+    `e2e: '${p.call}(…)' passes 'ifMatch', but its route reads no 'If-Match' header. Only a write ` +
+    `of one row of an 'optimisticallyConcurrent' aggregate does (an event-sourced one checks its ` +
+    `stream version instead). Drop the argument.`,
   "loom.e2e-impossible-status#range": (p: { status: unknown }) =>
     `e2e: 'toThrow(${p.status})' can never hold — a rejected request answers an HTTP error ` +
     `status, from 400 to 599. Name the status the route answers, e.g. 'toThrow(422)'.`,
-  "loom.e2e-impossible-status#malformed-id": (p: { slug: unknown; verb: unknown; id: unknown }) =>
-    `e2e: 'api.${p.slug}.${p.verb}("${p.id}")' cannot answer 404 — '${p.id}' is not a UUID, so ` +
+  "loom.e2e-impossible-status#malformed-id": (p: { call: unknown; arg: unknown; id: unknown }) =>
+    `e2e: '${p.call}(${p.arg}: "${p.id}")' cannot answer 404 — '${p.id}' is not a UUID, so ` +
     `the request is refused as malformed (422) before any lookup. To test a missing record, pass ` +
     `a well-formed id that names none, e.g. "00000000-0000-0000-0000-000000000000".`,
-  "loom.e2e-missing-required-field#operation": (p: {
-    slug: unknown;
-    verb: unknown;
-    missing: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' omits ${p.missing} — a parameter of the operation that ` +
-    `is not optional ('p: T?') must be in the body, or the backend answers 422 before the ` +
-    `operation runs, and a 'toThrow(422)' passes without reaching its rules.`,
-  "loom.e2e-missing-required-field": (p: {
-    slug: unknown;
-    aggregate: unknown;
-    missing: unknown;
-    known: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.create(…)' omits ${p.missing} — required create input on ` +
-    `'${p.aggregate}'. A field is omittable only when it is optional ('f: T?'), carries an ` +
-    `'= default', or is a bare 'bool'; anything else the client must supply, and the backend ` +
-    `answers 422 without it. Required keys: ${p.known}.`,
-  "loom.e2e-unknown-response-field#workflow-instance": (p: {
-    read: unknown;
-    slug: unknown;
-    workflow: unknown;
-    known: unknown;
-    suggestion?: unknown;
-  }) =>
-    `e2e: '${p.read}' reads a field the response does not carry.${didYouMean(p.suggestion)} ` +
-    `The body of 'api.${p.slug}.instance(…)' is the persisted instance shape of workflow ` +
-    `'${p.workflow}': its correlation field, then its state fields. The read is 'undefined' at ` +
-    `run time, so an assertion over it passes or fails for the wrong reason. Readable: ${p.known}.`,
-  "loom.e2e-unknown-response-field#projection": (p: {
-    read: unknown;
-    slug: unknown;
-    projection: unknown;
-    known: unknown;
-    suggestion?: unknown;
-  }) =>
-    `e2e: '${p.read}' reads a field the response does not carry.${didYouMean(p.suggestion)} ` +
-    `The body of 'api.${p.slug}.byKey(…)' is one row of projection '${p.projection}': its key, ` +
-    `then its state fields. The read is 'undefined' at run time, so an assertion over it passes ` +
-    `or fails for the wrong reason. Readable: ${p.known}.`,
-  "loom.e2e-unknown-query-key": (p: {
-    slug: unknown;
-    key: unknown;
-    aggregate: unknown;
-    known: unknown;
-    suggestion?: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.all({ ${p.key}: … })' sends the query key '${p.key}', which the ` +
-    `'${p.aggregate}' list route does not read.${didYouMean(p.suggestion)} The route ignores ` +
-    `it and answers the default page, so an assertion about the page the test asked for passes ` +
-    `or fails for the wrong reason. Accepted keys: ${p.known}.`,
-  "loom.e2e-projection-read-arity": (p: {
-    slug: unknown;
-    verb: unknown;
-    projection: unknown;
-    got: unknown;
-    expected: unknown;
-  }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' passes ${p.got} argument(s), but projection ` +
-    `'${p.projection}''s '${p.verb}' read takes ${p.expected}: 'byKey(key)' reads one row by its ` +
-    `key and 'list(…)' passes the projection's declared parameters, in declared order, as the ` +
-    `query string. Pass exactly ` +
-    `${p.expected}.`,
   "loom.e2e-body-type-mismatch": (p: {
-    slug: unknown;
-    verb: unknown;
+    call: unknown;
     key: unknown;
     declared: unknown;
     got: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
-    `An e2e body carries WIRE values, so the literal has to be the JSON form of the declared ` +
-    `type — the backend's request schema rejects anything else (422).`,
+    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
+    `A test sends JSON, so the literal has to be the JSON form of the declared type — the ` +
+    `backend refuses anything else (422).`,
+  "loom.e2e-body-type-mismatch#record": (p: {
+    call: unknown;
+    key: unknown;
+    declared: unknown;
+    name: unknown;
+  }) =>
+    `e2e: '${p.call}(…)' sends the whole answer '${p.name}' for '${p.key}', declared '${p.declared}'. ` +
+    `Send its id: '${p.name}.id'.`,
   "loom.e2e-body-type-mismatch#money": (p: {
-    slug: unknown;
-    verb: unknown;
+    call: unknown;
     key: unknown;
     got: unknown;
     digits: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' sends ${p.got} for '${p.key}', declared 'money'. ` +
+    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared 'money'. ` +
     `A money crosses the wire as its fixed-scale STRING and no backend accepts a JSON number ` +
     `for it — write "${p.digits}" or money("${p.digits}").`,
+  "loom.e2e-body-type-mismatch#enum-text": (p: {
+    call: unknown;
+    key: unknown;
+    declared: unknown;
+    value: unknown;
+  }) =>
+    `e2e: '${p.call}(…)' sends a string for '${p.key}', declared '${p.declared}'. ` +
+    `Write the enum value by name: '${p.value}'.`,
   "loom.e2e-body-type-mismatch#enum": (p: {
-    slug: unknown;
-    verb: unknown;
+    call: unknown;
     key: unknown;
     declared: unknown;
     got: unknown;
     members: unknown;
   }) =>
-    `e2e: 'api.${p.slug}.${p.verb}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
-    `An enum crosses the wire as the member name spelled EXACTLY, as a string. ` +
-    `Members of '${p.declared}': ${p.members}.`,
+    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
+    `Values of '${p.declared}': ${p.members}.`,
   "loom.e2e-unknown-response-field": (p: {
     read: unknown;
-    slug: unknown;
-    verb: unknown;
-    aggregate: unknown;
+    operation: unknown;
     known: unknown;
     suggestion?: unknown;
   }) =>
-    `e2e: '${p.read}' reads a field the response does not carry.${didYouMean(p.suggestion)} ` +
-    `The body of 'api.${p.slug}.${p.verb}(…)' is the api-read wire shape of '${p.aggregate}'. ` +
+    `e2e: '${p.read}' reads a field the answer of '${p.operation}' does not carry.${didYouMean(p.suggestion)} ` +
     `The read is 'undefined' at run time, so an assertion over it passes or fails for the wrong ` +
     `reason. Readable: ${p.known}.`,
-  "loom.e2e-unknown-response-field#create": (p: {
+  "loom.e2e-unknown-response-field#id": (p: {
     read: unknown;
     handle: unknown;
-    field: unknown;
-    slug: unknown;
-    aggregate: unknown;
+    operation: unknown;
   }) =>
-    `e2e: '${p.read}' reads a field the response does not carry — the body of ` +
-    `'api.${p.slug}.create(…)' is the id envelope '{ id }' on every backend, not the ` +
-    `'${p.aggregate}' row. The read is 'undefined' at run time, so an assertion over it passes ` +
-    `or fails for the wrong reason. Read the row back instead — ` +
-    `'api.${p.slug}.getById(${p.handle})', then '.${p.field}' on that — or read only ` +
+    `e2e: '${p.read}' reads a field the answer does not carry — '${p.operation}' answers the id ` +
+    `alone ('{ id }'), not the row. The read is 'undefined' at run time, so an assertion over it ` +
+    `passes or fails for the wrong reason. Read the row back by its id, or read only ` +
     `'${p.handle}.id'.`,
 } satisfies Record<string, MessageEntry>;

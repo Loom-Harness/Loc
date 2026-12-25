@@ -171,12 +171,12 @@ system Acme {
   }
 
   test e2e "create and confirm an order" against api {
-    let prod = api.products.create({ sku: "W-1", price: { amount: money("5.0"), currency: "USD" } })
-    let ord  = api.orders.create({ customerId: "c-1", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: "USD" } })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
+    let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
+    let ord  = SalesApi.createOrder(customerId: "c-1", status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
   }
 }
@@ -369,7 +369,7 @@ The headline references:
 
 | Doc | Contents |
 | --- | --- |
-| [`language.md`](docs/language.md) | Formal language reference &mdash; declarations, types, expressions, statements, validation rules, e2e test syntax. |
+| [`language-reference/`](docs/language-reference/README.md) | The language reference &mdash; every construct, with the code it generates. |
 | [`page-metamodel.md`](docs/page-metamodel.md) | The `ui` / `page` / `component` / `scaffold` surface and the closed walker-stdlib primitive set. |
 | [`architecture.md`](docs/architecture.md) | System-level composition &mdash; `module`, `deployable`, `api`, `storage`, `ui` and how they wire together. |
 | [`generators.md`](docs/generators.md) | Per-platform feature matrix &mdash; what each backend emits, file-by-file. |

@@ -7,7 +7,12 @@
 // asked in another form, is a cost with no use, and Postgres reports neither.
 
 import { snake } from "../../util/naming.js";
-import { aggregateTableName, partTableName } from "../enrich/storage-names.js";
+import {
+  aggregateTableName,
+  partTableName,
+  projectionTableName,
+  workflowStateTable,
+} from "../enrich/storage-names.js";
 import type {
   DeployableIR,
   EnrichedAggregateIR,
@@ -17,6 +22,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { isMaterializedProjection } from "../types/projection.js";
 import { directParentName } from "../util/containment-parent.js";
 import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
@@ -26,7 +32,8 @@ import {
   resolveDataSourceConfig,
 } from "../util/resolve-datasource.js";
 import { isValueCollectionType, valueCollectionsFor } from "../util/value-collections.js";
-import { eventLogTable, foldedEventNames } from "./event-log.js";
+import { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
+import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
 
 /** One member on the way to a `File`; `many` when it holds a list. */
@@ -36,11 +43,13 @@ export interface FileStep {
 }
 export type FilePath = readonly FileStep[];
 
+type ValueObjectsOf = Pick<EnrichedBoundedContextIR, "valueObjects" | "siblingValueObjects">;
+
 /** The ways to a `File` inside a value of type `t`: whether the value itself is
  *  a list, and the members below it (none when the value is the file). */
 function filesInType(
   t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
+  ctx: ValueObjectsOf,
   open: readonly string[] = [],
 ): { many: boolean; below: FilePath }[] {
   if (t.kind === "optional") return filesInType(t.inner, ctx, open);
@@ -60,7 +69,7 @@ function filesInType(
 
 function filesInFields(
   fields: readonly Pick<FieldIR, "name" | "type">[],
-  ctx: EnrichedBoundedContextIR,
+  ctx: ValueObjectsOf,
   open: readonly string[] = [],
 ): FilePath[] {
   return fields.flatMap((f) =>
@@ -91,6 +100,27 @@ function filesInParts(
 export function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FilePath[] {
   return [...filesInFields(agg.fields, ctx), ...filesInParts(agg, agg, ctx)];
 }
+
+/** Every `File` in an event the save of `agg` can send on, by event name.  An
+ *  `extern` operation is written by hand and may raise any event of its context. */
+export function raisedFilePaths(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): Record<string, FilePath[]> {
+  const raised = raisedBy(agg);
+  const any = agg.operations.some((o) => o.extern);
+  return Object.fromEntries(
+    ctx.events
+      .filter((e) => any || raised.has(e.name))
+      .map((e) => [e.name, filesInFields(e.fields, ctx)] as const)
+      .filter(([, paths]) => paths.length > 0),
+  );
+}
+
+/** Whether an event of `ctx` carries a `File`. */
+export const eventsCarryFiles = (
+  ctx: Pick<EnrichedBoundedContextIR, "events" | "valueObjects" | "siblingValueObjects">,
+): boolean => ctx.events.some((e) => filesInFields(e.fields, ctx).length > 0);
 
 /** One `File` in a stored column. */
 export interface StoredFile {
@@ -274,6 +304,65 @@ export function servesFiles(
   const wired = new Set(d.dataSourceNames);
   const store = sys.dataSources.find((r) => wired.has(r.name) && r.kind === "objectStore");
   return !!store && sys.storages.some((s) => s.name === store.storageName);
+}
+
+/** Whether a value of type `t` can carry a `File`.  A type this does not know is
+ *  taken to: the answer decides what a cleanup must look at, so it may only err
+ *  towards looking. */
+function mayHoldFile(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
+  switch (t.kind) {
+    case "optional":
+      return mayHoldFile(t.inner, ctx);
+    case "array":
+      return mayHoldFile(t.element, ctx);
+    case "primitive":
+      return t.name === "File";
+    case "id":
+    case "enum":
+      return false;
+    case "valueobject":
+      return filesInType(t, ctx).length > 0;
+    default:
+      return true;
+  }
+}
+
+/** A table outside the aggregates' own whose rows can hold a file: a workflow's
+ *  state, a folded projection, or the event stream of an event-sourced workflow.
+ *  A file is looked for in a whole row, because these tables are only asked by
+ *  the cleanup of unheld uploads, which runs seldom and must not miss a shape.
+ *  They have no file index for the same reason. */
+export interface DerivedFileTable {
+  readonly name: string;
+  readonly schema: string | undefined;
+  /** On an event log: the workflow whose stream it is. */
+  readonly stream?: string;
+}
+
+/** The tables of `ctx` other than its aggregates' that can hold a file. */
+export function derivedFileTables(
+  ctx: EnrichedBoundedContextIR,
+  sys: SystemIR,
+): DerivedFileTable[] {
+  const schema = resolveContextSchema(ctx, sys);
+  const holds = (fields: readonly Pick<FieldIR, "type">[]): boolean =>
+    fields.some((f) => mayHoldFile(f.type, ctx));
+  return [
+    ...ctx.workflows.flatMap((w): DerivedFileTable[] => {
+      if (w.eventSourced) {
+        const folded = new Set(foldedEventNames(w));
+        return ctx.events.some((e) => folded.has(e.name) && holds(e.fields))
+          ? [{ name: eventLogTable(ctx.name), schema, stream: workflowStreamType(w) }]
+          : [];
+      }
+      return w.correlationField !== undefined && holds(w.stateFields ?? [])
+        ? [{ name: workflowStateTable(w), schema }]
+        : [];
+    }),
+    ...ctx.projections
+      .filter((p) => isMaterializedProjection(p) && holds(p.stateFields ?? []))
+      .map((p) => ({ name: projectionTableName(p), schema })),
+  ];
 }
 
 /** An index the lookup of a file's holders reads. */

@@ -43,27 +43,27 @@ system NumericFilters {
   }
 
   test e2e "a decimal or money argument compares as a number" against d {
-    let h = api.items.create({ label: "half", price: "0.50", ratio: 0.5 })
-    api.items.create({ label: "nine", price: "9.00", ratio: 9 })
-    api.items.create({ label: "ten", price: "10.00", ratio: 10 })
-    api.items.create({ label: "hundred", price: "100.00", ratio: 100 })
+    let h = ShopApi.createItem(label: "half", price: "0.50", ratio: 0.5)
+    ShopApi.createItem(label: "nine", price: "9.00", ratio: 9)
+    ShopApi.createItem(label: "ten", price: "10.00", ratio: 10)
+    ShopApi.createItem(label: "hundred", price: "100.00", ratio: 100)
 
-    expect(api.shop.byRatio(9).total).toBe(1)
+    expect(ShopApi.byRatio(x: 9).total).toBe(1)
     // As numbers 10 and 100 are over 9; as text neither is.
-    expect(api.shop.overRatio(9).total).toBe(2)
+    expect(ShopApi.overRatio(x: 9).total).toBe(2)
 
-    expect(api.shop.byPrice("9.00").total).toBe(1)
-    expect(api.shop.overPrice("9.00").total).toBe(2)
+    expect(ShopApi.byPrice(x: "9.00").total).toBe(1)
+    expect(ShopApi.overPrice(x: "9.00").total).toBe(2)
 
     // Left out, the optional argument matches the rows whose ratio is null.
-    expect(api.shop.maybeRatio(null).total).toBe(0)
-    expect(api.shop.maybeRatio(0.5).total).toBe(1)
+    expect(ShopApi.maybeRatio(x: null).total).toBe(0)
+    expect(ShopApi.maybeRatio(x: 0.5).total).toBe(1)
 
-    api.items.update(h, { label: "halved", price: "0.50", ratio: 0.5 })
-    expect(api.items.getById(h).label).toBe("halved")
-    expect(api.items.all().total).toBe(4)
-    api.items.destroy(h)
-    expect(api.shop.byRatio(0.5).total).toBe(0)
+    ShopApi.updateItem(id: h.id, label: "halved", price: "0.50", ratio: 0.5)
+    expect(ShopApi.getItemById(id: h.id).label).toBe("halved")
+    expect(ShopApi.listItems().total).toBe(4)
+    ShopApi.destroyItem(id: h.id)
+    expect(ShopApi.byRatio(x: 0.5).total).toBe(0)
   }
 }
 

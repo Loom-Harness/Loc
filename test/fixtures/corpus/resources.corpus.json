@@ -2,11 +2,6 @@
   "title": "external resources — objectStore / queue / http api / mailer (smtp) clients",
   "doc": "resources",
   "backends": "ALL",
-  "apiCaller": {
-    "unattributed": [
-      "api.archive.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {

@@ -1,5 +1,7 @@
 # D-CREATE-CALL-STYLE — an aggregate's `create` is called like a method; the record form is retired
 
+**Reference:** [ch 06 § `create` / `destroy` — lifecycle actions](../language-reference/06-behavior-and-statements.md#create--destroy--lifecycle-actions)
+
 **Status:** PINNED (owner ruling on #3301, 2026-10-26; #4309).
 
 **Question.** An aggregate factory call had three spellings: positional
@@ -40,8 +42,8 @@ form put the create-command wire record into the domain language.
 **Consequences.** Brace literals are untouched: a value object or entity part
 is still built with `Money { amount: 1, currency: "USD" }`, and a `seed` row
 stays a record literal, `Order { … }` (owner ruling, 2026-10-26): it is data,
-not a factory call, so the cutover does not touch it. An HTTP client call in a `test e2e` body,
-`api.orders.create({ … })`, takes a request body; its receiver is a member
+not a factory call, so the cutover does not touch it. A ui call in a `test e2e` body,
+`ui.orders.create({ … })`, fills a form; its receiver is a member
 chain, not an aggregate name, so the rule never reaches it. The generated
 backends keep their `static create(input)` factories — this is the language
 surface only.

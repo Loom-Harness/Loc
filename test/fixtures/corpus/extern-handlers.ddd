@@ -36,12 +36,12 @@ system ExternHandlerSys {
   // answers 501 `problem.not-implemented` — the same answer an unimplemented
   // extern operation gives — rather than a silent no-op or a 500 fault.
   test e2e "a routed extern handler is mounted and fails loudly until implemented" against d {
-    expect(api.sales.getQuote("SKU-1")).toThrow(501)
-    expect(api.sales.placeOrder("c-1")).toThrow(501)
+    expect(SalesApi.getQuote(sku: "SKU-1")).toThrow(501)
+    expect(SalesApi.placeOrder(customerId: "c-1")).toThrow(501)
     // The failed command wrote nothing.  `Order` declares no create, so its
     // derived reads answer an empty table.
-    expect(api.orders.all().items.length).toBe(0)
-    expect(api.orders.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
+    expect(SalesApi.listOrders().items.length).toBe(0)
+    expect(SalesApi.getOrderById(id: "00000000-0000-4000-8000-000000000001")).toThrow(404)
   }
 }
 

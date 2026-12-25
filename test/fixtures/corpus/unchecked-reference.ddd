@@ -32,32 +32,32 @@ system UncheckedReference {
   }
 
   test e2e "an unchecked reference is stored as given and never blocks a delete" against d {
-    let lamp = api.products.create({ name: "Lamp" })
+    let lamp = ShopApi.createProduct(name: "Lamp")
     let missing = "00000000-0000-4000-8000-000000000001"
 
     // An id naming no product saves, and reads back as written.
-    let order = api.orders.create({ item: "ghost", product: missing, backup: missing, pinned: lamp.id })
-    expect(api.orders.getById(order).product).toBe(missing)
-    expect(api.orders.getById(order).backup).toBe(missing)
-    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+    let order = ShopApi.createOrder(item: "ghost", product: missing, backup: missing, pinned: lamp.id)
+    expect(ShopApi.getOrderById(id: order.id).product).toBe(missing)
+    expect(ShopApi.getOrderById(id: order.id).backup).toBe(missing)
+    expect(ShopApi.listOrders(sortKey: "item", sortDir: "asc").total).toBe(1)
 
     // The checked sibling still refuses a missing target, and the row it names
     // cannot be deleted.
-    expect(api.orders.create({ item: "bad", product: lamp.id, pinned: missing })).toThrow(422)
-    expect(api.products.destroy(lamp)).toThrow(409)
+    expect(ShopApi.createOrder(item: "bad", product: lamp.id, pinned: missing)).toThrow(422)
+    expect(ShopApi.destroyProduct(id: lamp.id)).toThrow(409)
 
     // An unchecked reference to a real product does not hold it either.
-    api.orders.update(order, { pinned: null })
-    let desk = api.products.create({ name: "Desk" })
-    api.orders.update(order, { product: desk.id })
-    api.products.destroy(desk)
-    expect(api.orders.getById(order).product).toBe(desk.id)
-    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(1)
-    api.products.update(lamp, { name: "Lantern" })
-    expect(api.products.getById(lamp).name).toBe("Lantern")
-    api.products.destroy(lamp)
-    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
-    api.orders.destroy(order)
+    ShopApi.updateOrder(id: order.id, pinned: null)
+    let desk = ShopApi.createProduct(name: "Desk")
+    ShopApi.updateOrder(id: order.id, product: desk.id)
+    ShopApi.destroyProduct(id: desk.id)
+    expect(ShopApi.getOrderById(id: order.id).product).toBe(desk.id)
+    expect(ShopApi.listProducts(sortKey: "name", sortDir: "asc").total).toBe(1)
+    ShopApi.updateProduct(id: lamp.id, name: "Lantern")
+    expect(ShopApi.getProductById(id: lamp.id).name).toBe("Lantern")
+    ShopApi.destroyProduct(id: lamp.id)
+    expect(ShopApi.listProducts(sortKey: "name", sortDir: "asc").total).toBe(0)
+    ShopApi.destroyOrder(id: order.id)
   }
 }
 

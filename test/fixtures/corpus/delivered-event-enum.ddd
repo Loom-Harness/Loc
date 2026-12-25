@@ -43,19 +43,19 @@ system DeliveredEventEnumSys {
   }
 
   test e2e "a durable event brings its enum value and enum list to the fold" against d {
-    let o = api.orders.create({ customerId: "c-9", status: "Draft" })
-    api.orders.place(o)
-    expect(api.placements.byKey(o.id).customer).toBe("c-9")
-    expect(api.placements.byKey(o.id).placed).toBe(1)
-    expect(api.placements.byKey(o.id).speed).toBe("Express")
-    expect(api.placements.byKey(o.id).offers).toBe(2)
-    expect(api.placements.list().count()).toBe(1)
-    expect(api.orders.getById(o).status).toBe("Placed")
-    expect(api.orders.all().items.length).toBe(1)
-    api.orders.update(o, { customerId: "c-10", status: "Placed" })
-    expect(api.placements.byKey(o.id).placed).toBe(1)
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
+    let o = ShopApi.createOrder(customerId: "c-9", status: "Draft")
+    ShopApi.placeOrder(id: o.id)
+    expect(ShopApi.getPlacements(key: o.id).customer).toBe("c-9")
+    expect(ShopApi.getPlacements(key: o.id).placed).toBe(1)
+    expect(ShopApi.getPlacements(key: o.id).speed).toBe(Express)
+    expect(ShopApi.getPlacements(key: o.id).offers).toBe(2)
+    expect(ShopApi.listPlacements().items.count()).toBe(1)
+    expect(ShopApi.getOrderById(id: o.id).status).toBe("Placed")
+    expect(ShopApi.listOrders().items.length).toBe(1)
+    ShopApi.updateOrder(id: o.id, customerId: "c-10", status: "Placed")
+    expect(ShopApi.getPlacements(key: o.id).placed).toBe(1)
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
   }
 }
 

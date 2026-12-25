@@ -62,25 +62,25 @@ system Clocks {
   }
 
   test e2e "an invoice goes overdue when time passes" against api {
-    let inv = api.invoices.create({ number: "I-1", dueAt: now() + days(30) })
-    expect(api.invoices.markOverdue(inv)).toThrow(422)
+    let inv = BillingApi.createInvoice(number: "I-1", dueAt: now() + days(30))
+    expect(BillingApi.markOverdueInvoice(id: inv.id)).toThrow(422)
     advance 31d
-    api.invoices.markOverdue(inv)
-    let after = api.invoices.getById(inv)
+    BillingApi.markOverdueInvoice(id: inv.id)
+    let after = BillingApi.getInvoiceById(id: inv.id)
     expect(after.status).toBe("overdue")
   }
 
   test e2e "each block starts back on the wall clock" against api {
-    let inv = api.invoices.create({ number: "I-2", dueAt: now() + days(30) })
-    expect(api.invoices.markOverdue(inv)).toThrow(422)
+    let inv = BillingApi.createInvoice(number: "I-2", dueAt: now() + days(30))
+    expect(BillingApi.markOverdueInvoice(id: inv.id)).toThrow(422)
   }
 
   test e2e "an advance fires each due timer once" against api {
-    let nights = api.nightSweeps.all()
-    let polls = api.pollSweeps.all()
+    let nights = BillingApi.listNightSweeps()
+    let polls = BillingApi.listPollSweeps()
     advance 25h
-    let nightsAfter = api.nightSweeps.all()
-    let pollsAfter = api.pollSweeps.all()
+    let nightsAfter = BillingApi.listNightSweeps()
+    let pollsAfter = BillingApi.listPollSweeps()
     expect(nightsAfter.total).toBe(nights.total + 1)
     expect(pollsAfter.total).toBe(polls.total + 1)
   }

@@ -11,11 +11,6 @@
     "vanilla"
   ],
   "note": "A mask on a projection column renders on node only; every frozen backend refuses it (`loom.target-frozen-unsupported`).",
-  "apiCaller": {
-    "unattributed": [
-      "api.chosen.list (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads each surface as both roles.",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
