@@ -52,7 +52,7 @@ const probePort = () =>
     });
   });
 
-async function query(url, text) {
+export async function query(url, text) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -73,8 +73,9 @@ async function freshDatabase(url, name) {
 
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
- *  with a client for it, signed in with `claims`. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims }, body) {
+ *  with a client for it, signed in with `claims`.  `write` puts the hand-written files
+ *  beside the generated ones. */
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -86,17 +87,20 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
       source.replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
     );
     const out = join(genDir, "out");
+    if (write) execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out], { stdio: "pipe" });
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
     const deployable = join(out, dir);
+    write?.(deployable);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
-    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1" };
+    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1", SCRAPE_TOKEN: "scrape" };
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
     env.PORT = String(port);
     server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env });
     let log = "";
+    const ended = new Promise((done) => server.once("exit", done));
     server.stdout.on("data", (d) => { log += d; });
     server.stderr.on("data", (d) => { log += d; });
     await waitForPort(port, 90_000);
@@ -116,7 +120,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
       return { status: res.status, body: await res.text() };
     };
     const post = (path, body, key) => send("POST", path, body, key);
-    await body({ url, env, post, send, check, log: () => log.slice(-1500) });
+    await body({ url, env, post, send, check, ended, log: (last = 1500) => log.slice(-last) });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {

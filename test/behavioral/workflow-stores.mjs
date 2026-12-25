@@ -114,7 +114,7 @@ const BILL = "b0000000-0000-4000-8000-000000000001";
 const RULE = "c0000000-0000-4000-8000-000000000001";
 const MIKRO = ${usingMikro};
 
-const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {}, late: () => {} };
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
 // Each opener takes a handle and its caller here; every member then runs on a work of its own.
 const W = Object.fromEntries(Object.entries(Stores).filter(([, open]) => typeof open === "function").map(([name, open]) =>
   [name, (h, caller) => new Proxy({}, { get: (_, member) => (...args) => withWork(h, caller, quiet, (work) => open(work)[member](...args)) })]));
@@ -389,7 +389,7 @@ import { systemScope } from ${J(join(dir, "platform/store.ts"))};
 import { openInbox } from ${J(join(dir, "platform/inbox.store.ts"))};
 import { withWork } from ${J(join(dir, "platform/work.ts"))};
 import * as Sends from ${J(join(dir, "platform/send-once.ts"))};
-const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {}, late: () => {} };
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
 const sendOnce = (db, key, send) => withWork(db, null, quiet, (work) => Sends.sendOnce(work, key, send));
 export async function run() {
   const checks = [];

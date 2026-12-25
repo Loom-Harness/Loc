@@ -388,7 +388,8 @@ export const landingModel = (landing: string, name: string): string =>
   system({ ...LANDINGS[landing]!(name), user: true });
 
 /** The type names of the modules that mention the neutral type: what each
- *  imports or declares, less the names `source` declares. */
+ *  imports or declares, and the JavaScript class `Error` where it uses that,
+ *  less the names `source` declares. */
 export function landedNames(source: string, files: ReadonlyMap<string, string>): string[] {
   const own = new Set(
     [
@@ -401,7 +402,8 @@ export function landedNames(source: string, files: ReadonlyMap<string, string>):
   for (const [f, text] of files) {
     if (!f.endsWith(".ts") || !new RegExp(`\\b${NEUTRAL_TYPE}\\b`).test(text)) continue;
     const declared = [...text.matchAll(DECLARATIONS)].map((m) => m[1]!);
-    for (const n of [...bindingsOf(text), ...declared])
+    const globals = blankTsLiterals(text).match(/\bError\b/g) ?? [];
+    for (const n of [...bindingsOf(text), ...declared, ...globals])
       if (/^[A-Z]\w*$/.test(n) && !n.includes(NEUTRAL_TYPE) && !own.has(n)) out.add(n);
   }
   return [...out].sort();

@@ -1,5 +1,7 @@
 # D-SEED-XREF — seed cross-references are explicit ids (no `@handle`)
 
+**Reference:** [ch 23 § `seed … raw` — table-level inserts](../language-reference/23-domain-services-and-seeds.md#seed--raw--table-level-inserts)
+
 **Status:** PINNED.
 
 **Problem.** Declarative seed data sometimes needs to relate rows (an

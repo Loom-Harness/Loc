@@ -32,6 +32,7 @@ const TAKES_A_MODEL: Record<string, string[]> = {
   "migrate status": ["main.ddd"],
   "migrate rebase": ["main.ddd"],
   diff: ["main.ddd", "--baseline", "main.ddd"],
+  test: ["main.ddd"],
   verify: ["main.ddd", "--results", "results.json"],
   conform: ["main.ddd", "--config", "harness.json", "--json", "gate.json"],
   snapshot: ["main.ddd"],

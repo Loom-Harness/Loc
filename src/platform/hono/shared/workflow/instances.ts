@@ -136,7 +136,7 @@ export function emitInstanceRoutes(
   const all: string[] = [];
   let out: string[] = [];
   // List.
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${slug}/instances",`);
@@ -158,7 +158,7 @@ export function emitInstanceRoutes(
   if (routes.list) all.push(...out);
   out = [];
   // By correlation id.
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${slug}/instances/{id}",`);

@@ -79,6 +79,7 @@ import { runFileAccessChecks } from "./file-access.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -431,6 +432,10 @@ function assertRunnerBounded(caseName, ms) {
   process.exit(1);
 }
 
+/** What the current case's normal run answered; the fast run is compared with it. */
+let normal = null;
+let fastFailed = 0;
+
 /** Load the typed feature corpus (`test/fixtures/corpus/manifest.ts`) via a
  *  one-shot esbuild bundle — the SAME single source of truth the generation and
  *  compile tiers iterate, so the behavioural tier needs no hand-maintained
@@ -540,6 +545,7 @@ async function runCase(c) {
     // A gated broker counts the backend's boot from here (the worker boots it).
     fakes.backendStarting();
     const out = await runInWorker(bundle, fakes.env);
+    normal = { results: out.results, waits: !!outboxDrain?.settle };
     return { ...out, effects: await fakes.effects() };
   } finally {
     await fakes?.stop();
@@ -587,6 +593,11 @@ const exampleCases = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
 // a case fails the leg on every shard rather than passing with a hole.
 const SHARD = parseShard(process.env.LOOM_BH_SHARD);
 const allCases = [...features, ...shared, ...exampleCases];
+const unknownFast = [...FAST_CASES].filter((n) => !allCases.some((c) => c.name === n));
+if (unknownFast.length) {
+  process.stdout.write(`\n✗ fast-run.mjs names no such case: ${unknownFast.join(", ")}\n`);
+  process.exit(1);
+}
 const slices = partition(allCases, SHARD.count);
 const splitProblems = coverageProblems(allCases, slices);
 if (splitProblems.length) {
@@ -661,8 +672,18 @@ for (const c of corpus) {
   // static coverage gates require goldens only of e2e-declaring cases.  One
   // rule, all seven legs.
   const t0 = Date.now();
+  normal = null;
   await loop.run(c, runCase, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
   assertRunnerBounded(c.name, Date.now() - t0);
+  // The same model through `ddd test`'s in-process run gets the same verdicts.
+  if (normal && comparesFast(c.name)) {
+    const fast = await compareFastRun(c, normal);
+    for (const p of fast.problems) process.stdout.write(`  ✗ [fast] ${p}\n`);
+    for (const w of fast.waited) process.stdout.write(`  ○ [fast] needs a \`settle\`, which this leg's own wait hides: ${w}\n`);
+    for (const r of fast.skips) process.stdout.write(`  ○ [fast] ${r.name}: ${r.reason}\n`);
+    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
+    else fastFailed = 1;
+  }
 }
 
 await oidc?.stop();
@@ -671,6 +692,17 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
+// `ddd test` agrees with the normal run on tests that FAIL (fast-run.mjs).
+if (runsCheck("fast-run")) {
+  process.stdout.write("\n▶ fast-run\n");
+  const checks = await runFastRunChecks(runCase);
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.some((c) => !c.ok)) fastFailed = 1;
+}
+await closeFastHost();
 // A single-row save and its outbox record commit together (save-outbox-atomic.mjs).
 if (runsCheck("save-outbox-atomic")) {
   process.stdout.write("\n▶ save-outbox-atomic\n");
@@ -1091,7 +1123,7 @@ if (only.length === 0 || only.includes("tenant-gate")) {
 const wireBad = await wire.finish();
 
 process.exit(
-  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
+  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed || fastFailed,
 );
 
 /** A schema module's source with the modules it re-exports (`export * from`)

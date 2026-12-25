@@ -1,5 +1,7 @@
 # D-MESSAGELESS-DEFAULT — every message-less wire rule answers node's sentence, on every backend
 
+**Reference:** [ch 07 § Field limits](../language-reference/07-invariants-derived-functions.md#field-limits)
+
 **Status:** proposed (default applies 48 h after merge unless overridden).
 Taken as the owner default recorded for wave C3F ("node's sentence is
 canonical", [`wave-c3f.md`](https://github.com/Loom-Harness/Loc/blob/609a44bc8a2f7f7e6215ac99e2cc9858302c0f4d/docs/new-plan/waves/wave-c3f.md)) and built by its packet F4.

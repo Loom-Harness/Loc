@@ -1,5 +1,7 @@
 # D-FINDDECL-REMOVED — a repository declares no reads of its own; `find` declarations are gone
 
+**Reference:** [ch 10 § Reads go through the aggregate](../language-reference/10-repositories-and-queries.md#reads-go-through-the-aggregate)
+
 **Status:** APPLIED (#3951 item 5, hard cutover per the #3608 ruling; slice 3
 of #3949).
 

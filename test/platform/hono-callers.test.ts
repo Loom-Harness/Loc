@@ -139,6 +139,10 @@ it("the bridge compiles in an app without a sign-in", () => {
     "platform/obs/als.ts",
     "export declare const requestLog: () => { info(line: object): void };\n",
   );
+  app.set(
+    "platform/wire.ts",
+    "export interface AnswerContext { readonly req: { readonly path: string } }\n",
+  );
   // What a module on the bridge writes, and a repository: the events it raises for nobody.
   app.set(
     "sales/dispatch.ts",

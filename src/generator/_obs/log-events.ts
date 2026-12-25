@@ -216,6 +216,9 @@ export const LogEvents = {
   configMissing: { event: "config_missing", level: "error", fields: ["setting", "vars"] },
   outboxRelayStarted: { event: "outbox_relay_started", level: "info", fields: [] },
   outboxRelayError: { event: "outbox_relay_error", level: "warn", fields: ["error"] },
+  // The hourly deletion of uploads no row holds (docs/resources.md).
+  uploadsCleaned: { event: "uploads_cleaned", level: "info", fields: ["files"] },
+  uploadCleanupFailed: { event: "upload_cleanup_failed", level: "warn", fields: ["error"] },
 
   // Timer sources (scheduling.md §8, M-T4.1).  The infrastructure scheduler
   // that fires tick events on a wall-clock cadence.  Cross-backend parity —

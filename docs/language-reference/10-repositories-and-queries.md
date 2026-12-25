@@ -57,7 +57,7 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 - **`get` takes an id only.** `get(<Criterion>)` is refused (`loom.repo-get-criterion`), and the message points at `find`.
 - **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. In a workflow body an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`).
 - **`remove` is the one write.** It deletes the aggregate and yields no value.
-- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (no `audited` command, or a response record with no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
+- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (it is not `is changeAudited`, or its response record has no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
 
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
@@ -306,7 +306,7 @@ end
 
 ## The queryable subset
 
-A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — an `EXISTS` subquery), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
+A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
 
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
@@ -324,6 +324,28 @@ parameter refs, literals.
 Sibling codes: `loom.criterion-not-selectable`, the `loom.retrieval-where-*` twins and `loom.projection-where-not-queryable` for the other positions. There is no per-backend escape hatch: rejecting at the IR layer means no backend silently emits broken SQL, and every relational adapter lowers the same subset.
 
 The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `&&` / `||` / `!`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
+
+A column the queries filter on with no covering index is listed under `Suggestions:` (`loom.index-suggestion`); it never affects the exit code.
+
+### Comparing against a nullable value
+
+A comparison against a nullable value (a `currentUser` claim declared `T?`, or a criterion parameter typed `T?`) is null-aware on every backend. With `v` null, `this.col == v` matches the rows whose `col` is `NULL`, `!=` matches the rows where it is not, and an ordering (`<`, `>`, …) matches no row. An absent principal stays fail-closed.
+
+```ddd
+// matches the unassigned orders for a principal with no technicianId
+criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
+```
+
+::: tabs backend
+== node
+```ts
+const mineCriterion = () => (requireCurrentUser().technicianId == null ? isNull(schema.orders.technicianId) : eq(schema.orders.technicianId, requireCurrentUser().technicianId!));
+```
+== elixir
+```elixir
+where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(record.technician_id)) or record.technician_id == type(^(current_user && current_user.technician_id), record.technician_id))
+```
+::: end
 
 ## `exists` — quantifying over another aggregate
 
@@ -403,6 +425,8 @@ The rules:
 ## Return shapes
 
 A single-row read is `T` (`getById`, `getBy` — a miss answers the standard ProblemDetails 404) or `T?` (`findById`, `findBy`, `find(C)`). A list read is `T[]` (`findAll`, `run`) or the `paged` envelope `{ items, page, pageSize, total, totalPages }` — the implicit `all` of a plain relational aggregate, `run` with `page:`, and a paged `queryHandler`.
+
+The implicit `all` is served at `GET /<slug>`, so every aggregate has a list route and every frontend a list page. It answers a bare array instead of the envelope for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` (TPC) subtype, whose rows do not page in SQL. A `sharedTable` subtype pages. A `policy { read T requires … }` line [gates it](#gating-a-read--policy--read-x-requires--) like every other read of `T`.
 
 A paged read auto-gains `page`/`pageSize`/`sort`/`dir` parameters and a `total`/`totalPages` count query (the same shape the auto-`findAll` and a paged `queryHandler` use).  Those four names are therefore **reserved** on a paged read: a declared parameter spelled `page`, `pageSize`, `sort` or `dir` — compared in snake form, so `page_size` and `Dir` too — on a paged `queryHandler`, or a criterion a paged `queryHandler` runs is refused (`loom.paged-param-reserved`), since it would be a second value for the same query key and a duplicate parameter in every generated signature. Rename it (`pageNo`, `sortKey`, …):
 
@@ -859,22 +883,26 @@ const repo = new OrderRepository(work);
 const rows = await repo.orderWithCustomer();                       // synthesised source find (+ capability filters)
 const customerRepo = new CustomerRepository(work);
 const customerById = new Map((await customerRepo.findManyByIds(rows.map((r) => r.customerId))).map((a) => [a.id as string, a]));
-const projected = rows.map((r) => ({ orderId: r.id as string, ref: r.ref, customerName: customerById.get(r.customerId as string)!.name }));
+const projected = rows.map((r) => {
+  const customer = customerById.get(r.customerId as string);
+  return { orderId: r.id as string, ref: r.ref, customerName: customer === undefined ? null : customer.name };
+});
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Projections/OrderWithCustomerQpHandler.cs
 var domain = await _repo.OrderWithCustomer(cancellationToken);
-var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(__a => __a.Id);
-return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById[d.CustomerId].Name)).ToList();
+var customerById = (await _customerRepo.FindManyByIdsAsync(domain.Select(d => d.CustomerId).ToList(), cancellationToken)).ToDictionary(item => item.Id);
+return domain.Select(d => new OrderWithCustomerRow(d.Id.Value, d.Ref, customerById.TryGetValue(d.CustomerId, out var joined) ? (string?)(joined.Name) : null)).ToList();
 ```
 == java
 ```java
 // application/views/CatalogQueryProjections.java
 public List<OrderWithCustomerRow> orderWithCustomer() {
-    var customerById = customerRepository.findAll().stream().collect(Collectors.toMap(a -> a.id().value(), a -> a));
+    var customerById = customerRepository.findAll().stream()
+        .collect(Collectors.toMap(loaded -> loaded.id().value(), loaded -> loaded));
     return orderRepository.orderWithCustomer().stream()
-        .map(a -> new OrderWithCustomerRow(a.id().value(), a.ref(), customerById.get(a.customerId().value()).name()))
+        .map(a -> new OrderWithCustomerRow(a.id().value(), a.ref(), customerById.get(a.customerId().value()) == null ? null : customerById.get(a.customerId().value()).name()))
         .toList();
 }
 ```
@@ -883,16 +911,18 @@ public List<OrderWithCustomerRow> orderWithCustomer() {
 # app/host/query_projection_routes.py
 rows = await repo.order_with_customer()
 customer_by_id = {str(customer.id): customer for customer in await customer_repo.find_many_by_ids([order.customer_id for order in rows])}
-return [{"orderId": order.id, "ref": order.ref, "customerName": customer_by_id[str(order.customer_id)].name} for order in rows]
+return [{"orderId": order.id, "ref": order.ref, "customerName": (joined.name if (joined := customer_by_id.get(str(order.customer_id))) is not None else None)} for order in rows]
 ```
 == elixir
 ```elixir
 # lib/d/catalog/query_projections/order_with_customer.ex
 rows = from(record in D.Catalog.Order, where: not record.is_deleted) |> Repo.all()
 customer_by_id = from(row in D.Catalog.Customer, where: row.id in ^Enum.map(rows, fn record -> record.customer_id end)) |> Repo.all() |> Map.new(&{&1.id, &1})
-Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: Map.get(customer_by_id, record.customer_id).name} end)
+Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: joined(Map.get(customer_by_id, record.customer_id), :name)} end)
 ```
 ::: end
+
+A join target that is absent (filtered out, or gone) answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
 
 A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A field read through a `join` is published nullable either way.
 

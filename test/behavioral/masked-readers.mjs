@@ -68,7 +68,7 @@ import { customersReadPort } from ${J(join(dir, "customers/read-port.store.ts"))
 import { principalScope } from ${J(join(dir, "platform/store.ts"))};
 import { withWork } from ${J(join(dir, "platform/work.ts"))};
 import { onDatabase, registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
-const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {}, late: () => {} };`,
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };`,
   },
 ];
 

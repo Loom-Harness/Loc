@@ -12,16 +12,17 @@ cross-links. Jump to the construct you need from the table below, or
 read [the introduction](00-introduction.md) first for notation and the
 shape of the compiler pipeline that turns these features into code.
 
-> New here for the prose tour instead of the reference? Start with
-> [`../language.md`](../language.md) and [`../page-metamodel.md`](../page-metamodel.md).
+This is the one reference for the language; [`../language.md`](../language.md)
+is its short entry page. The UI's design background is in
+[`../page-metamodel.md`](../page-metamodel.md).
 
 ## Chapters
 
 | # | Chapter | Covers |
 |---|---------|--------|
-| 0 | [Introduction & notation](00-introduction.md) | How to read this reference, the example convention, the ten-phase pipeline. |
+| 0 | [Introduction & notation](00-introduction.md) | How to read this reference, the example convention, a complete example, the diagnostic code families, the ten-phase pipeline. |
 | 1 | [Lexical structure](01-lexical-structure.md) | Comments, identifiers, literals, terminals, soft keywords, `import` / multi-file source. |
-| 2 | [Systems & deployment topology](02-systems-and-topology.md) | `system`, `subdomain`, `context`, `deployable`, platforms, design packs, realization axes, `theme`. |
+| 2 | [Systems & deployment topology](02-systems-and-topology.md) | `system`, `subdomain`, `context` (with their member tables), `deployable`, platforms, design packs, realization axes, `theme`, `i18n`, `tenancy`, `migration`. |
 | 3 | [Domain modeling](03-domain-modeling.md) | `aggregate`, `valueObject`, `entity` parts, `event`, `enum`, fields, access modifiers, containment. |
 | 4 | [The type system](04-type-system.md) | Primitives, `money`, `X id` refs, collections, options, the `paged` carrier. |
 | 5 | [Expressions](05-expressions.md) | Literals, operators & precedence, member access, calls, collection ops, `match`, lambdas, conversions, `this`/`currentUser`. |
@@ -52,7 +53,7 @@ per-feature doc that carries the fuller design:
 
 | Surface | Reference |
 |---|---|
-| `migration "…" { sql / rename / backfill / enum value rename }` blocks, destructive / rebaseline gating | [`../migrations.md`](../migrations.md). `unique (…)` is in [chapter 3](03-domain-modeling.md), resource `index:` specs in [chapter 14](14-apis-storage-resources-channels.md) |
+| `migration` blocks: destructive / rebaseline gating and the chain | [chapter 2](02-systems-and-topology.md#migration--recording-data-changes) for the steps; [`../migrations.md`](../migrations.md). `unique (…)` is in [chapter 3](03-domain-modeling.md), resource `index:` specs in [chapter 14](14-apis-storage-resources-channels.md) |
 | `commandHandler` / `queryHandler`, `api { route GET "/…" -> Handler }`, `httpStatus` mappings | [chapter 14](14-apis-storage-resources-channels.md) for `route` and the handler gates; [chapter 3](03-domain-modeling.md) for the declarations; [`../architecture.md`](../architecture.md) |
 | `timerSource` (`cron:` / `every: 15s`) | [chapter 13](13-workflows.md) — there is no per-feature scheduling doc, so that chapter is the reference |
 | `match` as a statement, `match await`, effect markers, page `action` handlers, stores (`persist` / `local`) | [chapter 15](15-ui-pages-structure.md) and [chapter 6](06-behavior-and-statements.md); [`../actions.md`](../actions.md) and [`../page-metamodel.md`](../page-metamodel.md) |
@@ -69,7 +70,7 @@ by actually running the generator — never hand-waved.
 
 ## Last refreshed
 
-**2026-09-03** — every chapter, plus [`../language.md`](../language.md) and
+**2026-09-03** — every chapter, plus
 [`../page-metamodel.md`](../page-metamodel.md), re-verified claim by claim
 against the code on `main` (`651388d`). Roughly 940 claims were checked; about
 a third were stale or wrong and were corrected. Each `loom.*` code a chapter
