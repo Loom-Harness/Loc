@@ -5,7 +5,6 @@
 system ResourceCallFails {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { name: string }
       commandHandler Peek(key: string): int {
         orderFiles.get(key)
         return 1
@@ -15,14 +14,12 @@ system ResourceCallFails {
   api OrdersApi has routes(of: Sales) {
     route POST "/peek/{key}" -> Orders.Peek
   }
-  storage pg { type: postgres }
   storage disk { type: localDisk }
-  resource ordersState { for: Orders, kind: state, use: pg }
   resource orderFiles { for: Orders, kind: objectStore, use: disk }
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState, orderFiles]
+    dataSources: [orderFiles]
     serves: OrdersApi
     port: 4000
   }
@@ -30,8 +27,4 @@ system ResourceCallFails {
     expect(api.orders.peek("nothing-here")).toBe(1)
     expect(api.orders.peek("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).toThrow(502)
   }
-}
-
-language Domain {
-  term Order { plural: Orders }
 }
