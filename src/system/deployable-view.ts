@@ -17,6 +17,7 @@
 // frozen backend (`loom.target-frozen-unsupported`).
 
 import { contextForDeployable, onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
+import { claimAwareView } from "../ir/plan/absent-claims.js";
 import { withoutBaseReadHandlers, withoutBaseReadRoutes } from "../ir/plan/base-reads.js";
 import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
@@ -29,12 +30,23 @@ import type {
   BoundedContextIR,
   DeployableIR,
   EnrichedDeclaredSystemIR,
+  EnrichedSystemIR,
 } from "../ir/types/loom-ir.js";
 import { refuseTenancyRead } from "../ir/util/tenancy-view.js";
+import { mountedUis } from "../ir/validate/checks/ui-framework-checks.js";
+import { frozenUiTarget } from "../platform/frozen-ui.js";
 import { factsFor } from "../platform/metadata.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
   factsFor(d.platform)?.frozen === true;
+
+/** A tenancy's view of the system as `d` renders it: a live target reads the
+ *  authorization predicates with the absent-claim rule written into them. */
+export function viewForEmission(sys: EnrichedSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const frozen =
+    isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
+  return frozen ? sys : claimAwareView(sys);
+}
 
 /** `ctx` as deployable `d` emits it, `apis` being the system's apis. */
 export function contextForEmission<C extends BoundedContextIR>(

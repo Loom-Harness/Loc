@@ -26,6 +26,7 @@ import {
   nullishZod,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import {
   mikroBypassedFilters,
   mikroFilterSymbols,
@@ -441,6 +442,7 @@ export function buildQueryProjectionsFile(
   }
 
   lines.push(`  app.onError((err, c) => {`);
+  lines.push(...databaseUnavailableArmLines());
   lines.push(`    const traceId = c.get("requestId") ?? "";`);
   // M-T5.20 — the projection router is hono's FOURTH `app.onError`, and it was
   // the one the first conversion pass missed: the aggregate, workflow and

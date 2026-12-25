@@ -44,6 +44,7 @@ import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
 import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsBackingSlot } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
 import type { TsRenderContext } from "../render-expr.js";
 import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
@@ -215,7 +216,7 @@ export function stampInsertCall(agg: EnrichedAggregateIR, row: string, by?: stri
 /** The instance slot naming the columns a `create … ignoring` supplied —
  *  clear of every `_<field>` backing slot. */
 export function suppliedStampsSlot(fields: readonly { name: string }[]): string {
-  const taken = new Set(fields.map((f) => `_${f.name}`));
+  const taken = new Set(fields.map((f) => tsBackingSlot(f.name)));
   let slot = "_supplied";
   while (taken.has(slot)) slot += "_";
   return slot;
@@ -247,13 +248,13 @@ export function stampReflectLines(
     const sets = entries.map(({ field }) => {
       const f = agg.fields.find((x) => x.name === field);
       const type = f ? renderModuleType(f.type) : "unknown";
-      const stamped = `this._${field} = row.${field} as ${type};`;
+      const stamped = `this.${tsBackingSlot(field)} = row.${field} as ${type};`;
       if (branch !== "insert" || !importable.includes(field)) {
         return `    if ("${field}" in row) ${stamped}`;
       }
       return [
         `    if ("${field}" in row) {`,
-        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this._${field};`,
+        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this.${tsBackingSlot(field)};`,
         `      else ${stamped}`,
         "    }",
       ].join("\n");
@@ -313,8 +314,8 @@ export function stampDocumentUpdateData(
     : row;
 }
 
-/** True when a document aggregate's update path stamps (`onUpdate` assignments). */
-export function documentUpdateStamps(agg: EnrichedAggregateIR): boolean {
+/** True when `agg`'s update path stamps (`onUpdate` assignments). */
+export function stampsOnUpdate(agg: EnrichedAggregateIR): boolean {
   return updateStampEntries(agg).length > 0;
 }
 

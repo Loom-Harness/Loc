@@ -54,7 +54,7 @@ system ApiScopeByRoutes {
 
   test e2e "an api without from maps its declared error status" against d {
     let i = api.items.create({ code: "A-1", stock: 2 })
-    let left = api.sales.reserve({ id: i.id, n: 1 })
+    let left = api.sales.reserve({ id: i, n: 1 })
     expect(left.value).toBe(1)
     expect(api.sales.reserve({ id: i.id, n: 5 })).toThrow(409)
     expect(api.items.take(i, { n: 5 })).toThrow(409)

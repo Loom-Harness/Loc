@@ -7,11 +7,12 @@
 // so it must share the same sink and live alongside the form emitters.
 
 import { formResultPlanOf } from "../../../ir/plan/form-result.js";
+import { wordChoices } from "../../../ir/plan/wire-invariants.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { typeParsesFormText } from "../../_frontend/api-module.js";
+import { formStateDiffers } from "../../_frontend/api-module.js";
 import {
   clientPrefillSource,
   clockInputJs,
@@ -65,7 +66,6 @@ import {
   renderPrimitive,
 } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   lambdaArg,
   namedArgValue,
@@ -77,6 +77,7 @@ import {
   emitExpr,
   emitStmt,
   extendLambdaParams,
+  handlerLocal,
   propagateChildFlags,
   testidAttr,
   walk,
@@ -103,7 +104,7 @@ function formStateTypeFor(
   fields: readonly { type: TypeIR }[],
   home: WalkerHome,
 ): string | undefined {
-  return fields.some((f) => typeParsesFormText(f.type, home)) ? `${action}FormState` : undefined;
+  return fields.some((f) => formStateDiffers(f.type, home)) ? `${action}FormState` : undefined;
 }
 
 export function emitCreateForm(
@@ -445,6 +446,9 @@ function emitFormOfOperationByName(
     testidNamespace,
     undefined,
     (name) => paramLabelOwner(agg, name),
+    undefined,
+    false,
+    wordChoices(op.invariants),
   );
   // Only the reference pack's op module reads the `onResult:` arms; any other pack would drop
   // them without a trace.
@@ -515,7 +519,7 @@ function emitFormOfOperationByName(
 function renderFormResult(
   ctx: WalkContext,
   onResult: ExprIR | undefined,
-): { onResultSuccessJs?: string; onResultCatchJs?: string } {
+): { onResultSuccessJs?: string; onResultCatchJs?: string; onResultReadsResponse?: boolean } {
   const plan = onResult ? formResultPlanOf(onResult) : undefined;
   if (!plan) return {};
   const run = (arm: (typeof plan.arms)[number]): string => {
@@ -527,6 +531,7 @@ function renderFormResult(
         ? ctx
         : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
     const message = emitExpr(effect.message, armCtx);
+    if (armCtx !== ctx) propagateChildFlags(ctx, armCtx);
     return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);
@@ -540,6 +545,8 @@ function renderFormResult(
   return {
     ...(success
       ? {
+          // The `Ok` arm reads no response: there is none.
+          ...(success.ok ? {} : { onResultReadsResponse: true }),
           onResultSuccessJs: `${success.binding ? `const ${success.binding} = result; ` : ""}${run(success)}\n                setOpen(false);`,
         }
       : {}),
@@ -605,6 +612,8 @@ function prepareFormFields(
   /** The fields are an aggregate's create request (`FieldInput.createInput`):
    *  a default the server would fill is computed when the form opens. */
   createInput = false,
+  /** The inputs that take one word of a fixed list (`wordChoices`). */
+  choices: ReadonlyMap<string, readonly string[]> = new Map(),
 ): PreparedForm {
   const aggregatesByNameMut = new Map(ctx.aggregatesByName);
   const payloadFields = ctx.model.formSpecEnv(home).payloadFields;
@@ -630,8 +639,8 @@ function prepareFormFields(
       payloadFields,
       blanksEnums(ctx),
     );
-  const fieldVMs = fields.map((f) =>
-    prepareFormFieldVM(
+  const fieldVMs = fields.map((f) => {
+    const vm = prepareFormFieldVM(
       f.name,
       f.type,
       home,
@@ -640,8 +649,14 @@ function prepareFormFields(
       ctx.model,
       labelOwnerOf(f.name),
       blanksEnums(ctx),
-    ),
-  );
+    );
+    const words = choices.get(f.name);
+    // A choice of words renders as the pack's select on the reference frontend
+    // and pack; a frozen one keeps the text input.
+    return words && blanksEnums(ctx)
+      ? { ...vm, template: "field-input-enum-select", enumValuesJson: JSON.stringify(words) }
+      : vm;
+  });
   // RHF + zodResolver are universal across all React packs; the
   // per-idTarget hook paths are dynamic per-aggregate.  Per-field input
   // components come from each `field-input-*` template's import
@@ -757,9 +772,8 @@ function emitFormOnSubmit(
   // (`loom.action-payload-mismatch`) gates that arity at the IR level.
   const onSubmitAction = actionRefArg(call, "onSubmit");
   if (onSubmitAction) {
-    ctx.usedActions?.add(onSubmitAction.actionName);
     const arg = onSubmitAction.paramType ? "values" : "";
-    return `{ ${actionHandlerName(onSubmitAction.actionName, ctx.target)}(${arg}); }`;
+    return `{ ${handlerLocal(onSubmitAction, ctx)}(${arg}); }`;
   }
   const onSubmit = lambdaArg(call, "onSubmit");
   if (!onSubmit) return null;
@@ -903,6 +917,7 @@ function emitFormOfAggregate(
     () => agg.name,
     undefined,
     true,
+    wordChoices(ctx.model.createInvariants(home, agg)),
   );
   addImport(
     ctx,
@@ -1156,6 +1171,8 @@ function emitFormOfOperation(
     seedRecordVar,
     (name) => paramLabelOwner(agg, name),
     formSeedTs(spec, home, { recordVar: seedRecordVar }, ctx.model.formSpecEnv(home).payloadFields),
+    false,
+    wordChoices(op.invariants),
   );
   const opLabel = opModelText(ctx, home, agg.name, op.name);
   addImport(

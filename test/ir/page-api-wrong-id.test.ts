@@ -41,6 +41,14 @@ describe("an id passed to a page's api call", () => {
     expect(await codes("Z id")).toEqual([]);
   });
 
+  it("refuses a value of another kind", async () => {
+    expect(await codes("int")).toEqual(["loom.api-call-argument"]);
+  });
+
+  it("admits the id as the text a route carries", async () => {
+    expect(await codes("string")).toEqual([]);
+  });
+
   it("refuses another aggregate's", async () => {
     expect(await codes("A id")).toEqual(["loom.api-call-argument"]);
   });

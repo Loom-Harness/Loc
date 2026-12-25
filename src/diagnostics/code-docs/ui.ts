@@ -5,6 +5,10 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.ui-slot-type": "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
+  "loom.component-missing-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
+  "loom.ui-target-unknown":
+    "16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform",
   "loom.ui-tenant-switch-source": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-tenant-switch-conflict": "15-ui-pages-structure.md#the-tenant-switcher",
   "loom.ui-tenant-switch-path-tenant": "15-ui-pages-structure.md#the-tenant-switcher",
@@ -22,6 +26,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.ui-find-call-arity": "15-ui-pages-structure.md#queryview--page-parameters",
   "loom.ui-body-feature-unsupported": "15-ui-pages-structure.md#state--derived--action",
   "loom.ui-page-route-collision": "15-ui-pages-structure.md#page--route-title-body",
+  "loom.ui-several-frameworks": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-framework-unhostable": "15-ui-pages-structure.md#ui-block--deployable-binding",
 
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------

@@ -114,7 +114,7 @@
     "test:schema-load": "LOOM_SCHEMA_LOAD=1 vitest run test/e2e/schema-load.test.ts",
     "test:pairwise-corpus": "LOOM_PAIRWISE=1 vitest run test/e2e/pairwise-corpus.test.ts",
     "test:pairwise-corpus-tsc": "LOOM_PAIRWISE=1 LOOM_TS_BUILD=1 vitest run test/e2e/pairwise-corpus-tsc.test.ts && npm run test:compile-sweep",
-    "test:compile-sweep": "LOOM_COMPILE_SWEEP=1 NODE_OPTIONS=--max-old-space-size=2048 vitest run --maxWorkers=4 test/e2e/compile-sweep-",
+    "test:compile-sweep": "LOOM_COMPILE_SWEEP=1 NODE_OPTIONS='--max-old-space-size=2048 --max-semi-space-size=64' vitest run --maxWorkers=4 test/e2e/compile-sweep-",
     "test:pairwise-corpus-python": "LOOM_PAIRWISE=1 LOOM_PYTHON_BUILD=1 vitest run test/e2e/pairwise-corpus-python.test.ts",
     "test:pairwise-corpus-schema-load": "LOOM_PAIRWISE=1 LOOM_SCHEMA_LOAD=1 vitest run test/e2e/pairwise-corpus-schema-load.test.ts",
     "test:pairwise-corpus-java": "LOOM_PAIRWISE=1 LOOM_JAVA_BUILD=1 vitest run test/e2e/pairwise-corpus-java.test.ts",

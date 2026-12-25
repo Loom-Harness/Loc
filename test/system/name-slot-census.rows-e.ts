@@ -111,9 +111,6 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "the term being defined; a dictionary may name a word no declaration uses, so nothing to resolve",
   },
-  "Layout.name": {
-    declares: "names the Layout it declares; a declaration introduces a name, nothing to resolve",
-  },
   "LetStmt.name": {
     declares: "names the LetStmt it declares; a declaration introduces a name, nothing to resolve",
   },
@@ -169,10 +166,6 @@ export const ROWS_E: Record<string, SlotRow> = {
   "QueryHandler.name": {
     declares:
       "names the QueryHandler it declares; a declaration introduces a name, nothing to resolve",
-  },
-  "Repository.name": {
-    declares:
-      "names the Repository it declares; a declaration introduces a name, nothing to resolve",
   },
   "Requirement.name": {
     declares:
@@ -238,16 +231,6 @@ export const ROWS_E: Record<string, SlotRow> = {
   "UiApiParam.name": {
     declares:
       "names the UiApiParam it declares; a declaration introduces a name, nothing to resolve",
-  },
-  "UiChannelParam.channel": {
-    free: "a removed form, refused whole by loom.removed-ui-channel; the name is never read",
-  },
-  "UiChannelParam.context": {
-    free: "a removed form, refused whole by loom.removed-ui-channel; the context is only quoted in the message",
-  },
-  "UiChannelParam.name": {
-    declares:
-      "names the UiChannelParam it declares; a declaration introduces a name, nothing to resolve",
   },
   "UiFunction.name": {
     declares:

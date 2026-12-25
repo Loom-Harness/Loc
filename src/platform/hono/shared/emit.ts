@@ -201,6 +201,7 @@ import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
@@ -315,7 +316,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
-import { API_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -341,6 +342,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { renderFileAddress } from "./file-address.js";
 import { buildFilesStore } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
@@ -2680,14 +2682,29 @@ export function generateTypeScriptForContexts(
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
       orglessEntryRoutes(surface, system.sys),
-      linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+      [
+        ...linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+        // A stored file is opened as a link too, at the address `fileAddress` gives.
+        ...(servesFiles(system.deployable, contexts, system.sys) ? [`${FILES_PATH}/{key}`] : []),
+      ],
       membershipFeedRoutes(surface, system.sys),
       usesWork,
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
+  emitObservabilityFiles(
+    out,
+    system.deployable.name,
+    system.deployable.persistence === "mikroorm",
+    channelBindings.length > 0 ||
+      callsOtherSystems(contexts, {
+        resourceKinds: system.sys.dataSources
+          .filter((r) => system.deployable.dataSourceNames.includes(r.name))
+          .map((r) => r.kind),
+        apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
+      }),
+  );
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -3002,6 +3019,12 @@ export function generateTypeScriptForContexts(
   // The shared schema module follows its importers the same way: money can reach
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
+  if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
+    const source = tenantSourceOf(system.sys, system.deployable);
+    const switches =
+      authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
+  }
   const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
   const projectImportsDecimalJs =
     projectUsesMoney ||
@@ -4210,7 +4233,8 @@ import pg from "pg";
 import { serve } from "@hono/node-server";
 import * as schema from "${NODE_MODULES.hostSchema}";
 import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { baseLogger } from "${obsModule("log")}";
+${migImport}import { watchDatabase } from "${obsModule("database")}";
+import { baseLogger } from "${obsModule("log")}";
 import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`

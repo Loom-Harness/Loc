@@ -24,9 +24,15 @@ import { instanceFieldKind } from "../../ir/plan/instance-view.js";
 import type { ExprIR, TypeIR, UiIR } from "../../ir/types/loom-ir.js";
 import { enumPool, findValueObjectInScope, type ScopeEnum } from "../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
-import { modelTextDefaultOfKey, modelTextEntry, modelTextKey } from "../../util/model-text-key.js";
+import {
+  modelTextDefaultOfKey,
+  modelTextEntry,
+  modelTextKey,
+  pickerLabelFacet,
+} from "../../util/model-text-key.js";
 import { humanize } from "../../util/naming.js";
 import type { FormFieldVM } from "../_frontend/view-models.js";
+import { showsPicker } from "./form-fields-vm.js";
 import { localizedModelText } from "./i18n-emit.js";
 import type { MessageEntry } from "./i18n-extract.js";
 import type { WalkContext } from "./walker-core.js";
@@ -285,6 +291,11 @@ export function enumBadgeValueExpr(
 // Catalog half
 // ---------------------------------------------------------------------------
 
+/** Which of the frontends rendering a ui label a picker without the "Id"
+ *  (`prepareFormFieldVM`'s `live`): with `some`, the others still read the
+ *  field's own text. */
+export type PickerLabels = "all" | "some";
+
 /** Catalog entries for a form input `name: type` declared on `owner`: its
  *  label, plus — through its type — the labels a nested value object's inputs
  *  and an enum select's options render.  Mirrors `prepareFormFieldVM`. */
@@ -294,16 +305,23 @@ function fieldEntries(
   home: WalkerHome,
   model: WalkerModel,
   out: MessageEntry[],
+  pickers: PickerLabels | undefined,
   seen: Set<string> = new Set(),
 ): void {
   if (owner !== undefined) {
-    const e = modelTextEntry({
-      ctx: model.modelTextOwner(owner, home),
-      type: owner,
-      facet: "field",
-      member: field.name,
-    });
-    out.push({ key: e.key, message: e.defaultText });
+    const facet =
+      pickers && showsPicker(field, home, model) ? pickerLabelFacet(field.name) : "field";
+    for (const f of facet === "picker" && pickers === "some"
+      ? [facet, "field" as const]
+      : [facet]) {
+      const e = modelTextEntry({
+        ctx: model.modelTextOwner(owner, home),
+        type: owner,
+        facet: f,
+        member: field.name,
+      });
+      out.push({ key: e.key, message: e.defaultText });
+    }
   }
   let t = field.type;
   while (t.kind === "optional") t = t.inner;
@@ -318,7 +336,7 @@ function fieldEntries(
     const vo = findValueObjectInScope(home, t.name);
     if (vo && !seen.has(vo.name)) {
       const next = new Set(seen).add(vo.name);
-      for (const vf of vo.fields) fieldEntries(vo.name, vf, home, model, out, next);
+      for (const vf of vo.fields) fieldEntries(vo.name, vf, home, model, out, pickers, next);
     }
   }
 }
@@ -362,7 +380,7 @@ function namedRef(call: ExprIR & { kind: "call" }, name: string): string | undef
 export function implicitModelTextEntries(
   ui: UiIR,
   model: WalkerModel,
-  opts: { optionalCreateInputs?: boolean } = {},
+  opts: { optionalCreateInputs?: boolean; pickerLabels?: PickerLabels } = {},
 ): MessageEntry[] {
   const out: MessageEntry[] = [];
   const { aggregates, workflows } = model;
@@ -376,7 +394,7 @@ export function implicitModelTextEntries(
         for (const f of model
           .createRequestFields(hit.home, hit.agg)
           .filter((x) => opts.optionalCreateInputs || !x.optional)) {
-          fieldEntries(hit.agg.name, f, hit.home, model, out);
+          fieldEntries(hit.agg.name, f, hit.home, model, out, opts.pickerLabels);
         }
         out.push(opEntry(hit.agg, "create", hit.home, model));
       } else if (e.name === "OperationForm") {
@@ -399,14 +417,15 @@ export function implicitModelTextEntries(
           if (!op) continue;
           out.push(opEntry(agg, opName, home, model));
           for (const p of op.params)
-            fieldEntries(paramLabelOwner(agg, p.name), p, home, model, out);
+            fieldEntries(paramLabelOwner(agg, p.name), p, home, model, out, opts.pickerLabels);
         }
       } else if (e.name === "WorkflowForm") {
         const hit = workflows.get(namedRef(e, "runs") ?? "");
         if (!hit) return;
         const run = workflowRunEntry(hit.wf.name, hit.home, model);
         out.push({ key: run.key, message: run.defaultText });
-        for (const p of hit.wf.params) fieldEntries(hit.wf.name, p, hit.home, model, out);
+        for (const p of hit.wf.params)
+          fieldEntries(hit.wf.name, p, hit.home, model, out, opts.pickerLabels);
       } else if (e.name === "Action") {
         const ref = (e.args.find((_, i) => !(e.argNames ?? [])[i]) ?? e.args[0]) as
           | ExprIR
@@ -429,7 +448,7 @@ export function implicitModelTextEntries(
           if (!read || !kind) continue;
           // A `Money` shows as one value, so its own fields carry no label.
           const shown = kind.kind === "money" ? { name: f.name, type: STRING } : f;
-          fieldEntries(read.workflow, shown, read.home, model, out);
+          fieldEntries(read.workflow, shown, read.home, model, out, undefined);
         }
       } else if (e.name === "EnumBadge") {
         rendersBadge = true;

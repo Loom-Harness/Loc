@@ -191,13 +191,6 @@ export const ROWS_A: Record<string, SlotRow> = {
       "ghost",
     ),
   },
-  "ImplementsDecl.cap": {
-    resolves: "loom.unknown-capability",
-    fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate Thing is Ghost, optimisticallyConcurrent has crud { name: string } } } }`,
-      "Ghost",
-    ),
-  },
   "ImportStmt.path": {
     resolves: "loom.import-not-found",
     fixture: projectFx(`import "./nope.ddd"\n${sys("")}`, "import"),
@@ -209,9 +202,6 @@ export const ROWS_A: Record<string, SlotRow> = {
   "IndexSpec.entity": {
     resolves: "loom.resource-index-unknown-entity",
     fixture: fx(deployed().replace("use: pg", "use: pg index: [Ghost.name]"), "Ghost"),
-  },
-  "LayoutProp.value": {
-    free: "a removed spelling: `layout:` is refused whole by loom.removed-layout, its name is never resolved",
   },
   "LiteralAuthValue.value": {
     free: "a literal issuer URL or client id; compared with the IdP at runtime, not a declared name",

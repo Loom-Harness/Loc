@@ -3,8 +3,7 @@ import { buildFrontendContract } from "../../src/ir/contract/frontend-contract.j
 import { buildLoomModel } from "../_helpers/index.js";
 import { theSystem } from "../_helpers/system-view.js";
 
-// The frontend contract lists the operations the apis serve (the list read under
-// the id the contract carries, `all<Agg>`): an api that writes
+// The frontend contract lists the operations the apis serve: an api that writes
 // its routes leaves the rest of a context's declared surface out.
 
 const sys = (api: string) => `
@@ -31,7 +30,7 @@ describe("frontend contract operations", () => {
   });
 
   it("keeps the list read a written route names at its own path", async () => {
-    expect(await ids(`{ route GET "/flow" -> Flows.ListFlow }`)).toEqual(["allFlow"]);
+    expect(await ids(`{ route GET "/flow" -> Flows.ListFlow }`)).toEqual(["listFlow"]);
   });
 
   it("keeps every operation under `has routes(of: …)`", async () => {

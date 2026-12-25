@@ -1122,6 +1122,50 @@ write = the same, over the write rules
   rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
   See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
+#### Rules without a tenant
+
+The level rules do not need a tenancy. On an aggregate with no tenant the floor
+is every row, so `local` is every row, `own` the rows the caller created, and a
+caller no `when` admits reads nothing. "Each user sees their own orders" is one
+rule:
+
+```ddd
+context Sales has handlers {                       // no `tenancy` in the system
+  aggregate Order is attributed has crud { note: string  open: bool }
+  policy {
+    allow own on Order when currentUser.role == buyer
+    allow local on Order when currentUser.role == admin
+    allow local on Order as o when currentUser.role == clerk where o.open
+    allow write own on Order when currentUser.role == buyer
+  }
+}
+```
+
+```ts
+// sales/read-scopes.ts, node
+export function orderScope(_use: ScopeUse = {}): SQL | undefined {
+  return and(
+    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(and((requireCurrentUser().role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, requireCurrentUser().id)), (requireCurrentUser().role === "admin" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
+  );
+}
+```
+
+- **Every read and write follows it**: the list and its total, by id (404), a
+  criterion read, a projection's count, the change history, an update and a
+  delete. No `ignoring` drops it.
+- **The system principal** (a listener, a timer) reads every row, so it can load
+  what another user wrote.
+- **A reference** to such a row resolves among the rows its writer may read, so a
+  refusal (422) does not tell a hidden row from a missing one.
+- **Live events** of the aggregate reach a browser as a name and an id, and the
+  page reads the row again as its caller.
+- **Not without a tenant**: a share (`allow on X as x where …`), whose proof needs
+  the row's tenant. Write a level with a `where` instead.
+- In a system **with** a tenancy such an aggregate is shared data: a rule on it
+  reads the token's `permissions` or the caller's id, not `currentUser.role`,
+  which is a role inside one tenant (`loom.tenancy-tenantless-gate`).
+- Node only: a frozen backend refuses the rule (`loom.target-frozen-unsupported`).
+
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:
 
@@ -1961,6 +2005,44 @@ When an aggregate operation references `currentUser`, the route
 handler reads `c.get("currentUser") as User` at the top and passes
 it as the trailing argument to the aggregate method.
 
+### A caller without an optional claim
+
+A caller may lack an optional claim, and a role outside the `roles { }`
+catalogue counts as absent too. What an authorization predicate asks of a claim
+that is not there is **unknown**, and a grant admits only on **true**: the test
+refuses the caller however it is written. Only `== null` and `!= null` ask
+whether the claim is there. This holds in every gate (`requires` on an
+operation, a create, a destroy, a handler, a workflow start or a page), in
+`policy { read X requires … }`, in a rule's `when` and `where`, in
+`mask unless`, and through a policy function, a criterion or a local that is
+given the claim.
+
+```ddd
+user { id: string  tenantId: string  desk: string? }
+// …
+operation close() requires currentUser.desk != "north" { }
+policy { allow local on Visit as v where v.desk != currentUser.desk }
+```
+
+```ts
+// node — the gate, and the filter of the read
+if (!((currentUser.desk !== null) && (currentUser.desk !== "north"))) throw new ForbiddenError(…);
+and((currentUser.desk != null ? sql`true` : sql`false`), ne(schema.visits.desk, currentUser.desk))
+```
+
+| Written | A caller without `desk` |
+|---|---|
+| `currentUser.desk != "north"`, `!(currentUser.desk == "north")`, `currentUser.desk < "z"` | refused |
+| `currentUser.desk != "north" \|\| currentUser.id == "una"` | the second test decides |
+| `currentUser.desk == null` | admitted |
+
+To admit a caller without the claim, say so:
+`currentUser.desk == null || currentUser.desk != "north"`.
+The rule is written into the predicates once, before any renderer reads them
+(`claimAwareView`, `src/ir/plan/absent-claims.ts`). The frozen backends compare
+with null instead.
+<!-- gate: `test/fixtures/corpus/absent-claim-rules.ddd`, `test/fixtures/corpus/absent-claim-stream.ddd`, `test/ir/absent-claims.test.ts` -->
+
 ### Absent claims (generated OIDC verifier)
 
 A claim the verified token does not carry becomes the field's **null**, never
@@ -2572,7 +2654,7 @@ loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on depl
 calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
-A service credential for reactor callers is tracked in #4804.
+A service credential for reactor callers is not supported yet.
 ```
 
 ## Auth routes

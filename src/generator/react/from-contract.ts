@@ -108,6 +108,7 @@ import {
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { StateTypes } from "./state-type.js";
 import { renderZustandStoreModule } from "./store-builder.js";
 import { defaultNavSections } from "./templating/preparers/app-shell.js";
 import { renderAppShell, renderMain, renderShellFile, renderTheme } from "./templating/render.js";
@@ -294,9 +295,11 @@ export function generateReactFromContract(
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
+    pickerLabels: livePack ? ("all" as const) : undefined,
     sessionView: authUi,
     signInNotice: authUi,
     crashPanel: pack.manifest.crashPanel === true,
+    liveProblems: true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -356,7 +359,13 @@ export function generateReactFromContract(
   for (const store of ui.stores) {
     out.set(
       `src/stores/${kebabFile(snake(store.name))}.ts`,
-      renderZustandStoreModule(store, systemNamespace(host.system)),
+      renderZustandStoreModule(
+        store,
+        systemNamespace(host.system),
+        livePack
+          ? new StateTypes(new Set(pageCtx.aggregateNames), emitCtx.valueObjects)
+          : undefined,
+      ),
     );
   }
 

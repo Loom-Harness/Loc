@@ -52,6 +52,13 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
+import {
+  admitsBothAbsences,
+  isJson,
+  readsCell,
+  readsEmptyCell,
+  startsEmpty,
+} from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
 
 /** What a criterion read returns, as a noun: `findAllByOrdersByTotal` →
@@ -480,7 +487,32 @@ export const tsxTarget: LiveWalkerTarget = {
    *  `TypeError` on every record without one — invisible here until #2749 made
    *  the generated `build` script type-check the pages it bundles.
    *  Non-optional receivers fall through to the walker's verbatim emit. */
-  renderMemberRead: optionalChainedMemberRead,
+  /** A cell with no value to start from reads as nothing until it is set, so a
+   *  read off it is null-safe like one off an optional.  The `!` keeps the
+   *  field's declared type, which the model reads it as. */
+  renderMemberRead(spec) {
+    const chained = optionalChainedMemberRead(spec);
+    if (!readsEmptyCell(spec.receiverExpr, spec.ctx)) return chained;
+    const hop = spec.receiverExpr?.kind === "ref" ? "?." : ".";
+    const read = chained ?? `${spec.receiver}${hop}${spec.member}`;
+    return spec.memberType?.kind === "optional" ? read : `${read}!`;
+  },
+
+  /** An empty cell is `undefined`, a cleared one `null`, and a component's
+   *  optional prop either: `!= null` is false for both. */
+  exprNullTest(left, right, e, ctx) {
+    return admitsBothAbsences(e.left, ctx) || admitsBothAbsences(e.right, ctx)
+      ? `(${left} ${e.op} ${right})`
+      : null;
+  },
+
+  /** The callee declares the value; the model hands it a cell that may be
+   *  empty still, or cleared (`null`) where the callee admits only `undefined`. */
+  renderArgument(value, e, ctx) {
+    if (e.kind !== "ref" || !e.type || !readsCell(e, ctx)) return value;
+    if (e.type.kind === "optional" && !isJson(e.type.inner)) return `${value} ?? undefined`;
+    return startsEmpty(e.type) ? `${value}!` : value;
+  },
 
   // --- Type-default seam --------------------------------------------------
 
@@ -521,6 +553,10 @@ export const tsxTarget: LiveWalkerTarget = {
   /** JSX child-position interpolation — the brace wrap. */
   renderInterpolation(jsExpr: string): string {
     return `{${jsExpr}}`;
+  },
+
+  renderJsonText(jsExpr: string): string {
+    return `JSON.stringify(${jsExpr} ?? undefined)`;
   },
 
   /** A rich-text sentence: the runtime's escaped HTML as inner HTML. */

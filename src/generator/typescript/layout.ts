@@ -73,6 +73,7 @@ export const NODE_FILES = {
   hostRepositoryPorts: "host/repository-ports.ts",
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
+  fileAddress: "platform/file-address.ts",
   wire: "platform/wire.ts",
   writeOnly: "platform/write-only.ts",
   probeWires: "platform/probes.wire.ts",

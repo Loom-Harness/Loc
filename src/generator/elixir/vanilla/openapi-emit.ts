@@ -38,12 +38,12 @@ import {
 import {
   type ApiOperationIR,
   apiStatusContext,
-  deriveAggregateOperations,
   derivedRouteTag,
   relativeOpPath,
 } from "../../../ir/util/api-surface.js";
 import { AUDIT_ENTRY_TYPE, auditEntryWireShape } from "../../../ir/util/audit-history.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
+import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { entryResult } from "../../../ir/util/entry-result.js";
 import { foreignValueTypeSeeds, foreignValueTypes } from "../../../ir/util/foreign-event-types.js";
 import { normalizeHandlerReturn, requestRecordFor } from "../../../ir/util/handler-contracts.js";

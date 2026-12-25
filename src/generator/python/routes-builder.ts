@@ -46,7 +46,6 @@ import {
 import {
   type ApiOperationIR,
   apiStatusContext,
-  deriveAggregateOperations,
   derivedRouteTag,
   isAllFind,
   relativeOpPath,
@@ -59,6 +58,7 @@ import {
 } from "../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { deriveAggregateOperations } from "../../ir/util/derived-operations.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../ir/util/merge-patch.js";
 import {
   lifecycleGatesReadRow,

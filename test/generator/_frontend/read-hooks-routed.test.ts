@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { renderStarter } from "../../../src/cli/new-templates.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../../src/ir/util/derived-operations.js";
 import { API_BASE_PATH } from "../../../src/util/api-base.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";

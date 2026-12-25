@@ -5,20 +5,22 @@
 //   frame: Frame {
 //     banner: { start: Anchor { "Shop", to: Home() },
 //               end: Group { OrgSwitch { … }, LocaleSwitcher {}, SessionMenu {} } },
-//     nav: Nav { NavSection { "Aggregates", NavLink { Orders.List(), label: plural(Order) } } }
+//     nav: Nav { NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order) } } }
 //   }
 //
 // It is written where `frame:` renders: a ui every host of which is React on the
 // shadcn pack.  A frozen ui keeps its generated shell.  An author's own `frame:`
 // stands, and nothing is written.
 //
-// The menu lists the pages the generated shell lists: each aggregate's list, the
-// workflows, then every page the author wrote that a link can open.  Its links
+// The menu lists the pages the generated shell lists, a section per context (its
+// aggregates' lists and workflows), then every page the author wrote that a link
+// can open.  Its links
 // carry the generated shell's test ids, so an end-to-end suite finds the same
 // menu.  A link's gate is its page's own `requires` (`src/ir/plan/nav-link-gate.ts`),
 // so none is spelled here.
 
 import { AstUtils } from "langium";
+import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
@@ -63,7 +65,8 @@ import {
   originOf,
   stringLit,
 } from "../../api/index.js";
-import { uiHosts, uiReadsThroughApis } from "./_pages.js";
+import { homePages } from "./_home.js";
+import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
 
@@ -84,7 +87,10 @@ export function defaultFrame(
   if (!uiReadsThroughApis(ui)) return [];
   if (ui.members.some((m) => isFrameClause(m) && !originOf(m))) return [];
   dropMenuMeta(added);
-  const pages = sitePages([ui.members, added]);
+  const own = [...ui.members, ...added];
+  // `has home` runs after the pages it links, so its pages are not there yet.
+  const home = headerCalls(ui.header).some((c) => c.name === "home");
+  const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
   const sections = navSections(ui, pages);
   const end = [
@@ -144,7 +150,7 @@ function sessionMenu(): UiMember {
 
 /** The system's name, linking to the landing page when the ui has one. */
 function brand(ui: Ui, pages: readonly SitePage[]): Expression {
-  const system = AstUtils.getContainerOfType(ui, isSystem);
+  const system = projectNodes(ui).find(isSystem);
   const name = stringLit(humanize(system?.name ?? ui.name));
   const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p));
   return landing
@@ -265,30 +271,43 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
   // An aggregate's other pages, the author's included, are reached from its list.
   for (const a of listed)
     for (const role of ["New", "Detail"]) left.delete(`${plural(a.name)}.${role}`);
-  const aggregates = listed.flatMap((a) =>
-    take(
-      `${plural(a.name)}.List`,
-      modelTextExpr("plural", [a.name]),
-      `nav-${routeSegmentFor(a.name)}`,
-    ),
+  // One section per context: its aggregates' lists, then its workflows.  The
+  // index of every workflow sits with them when they are all one context's.
+  const sections = new Map<string, Expression[]>();
+  const put = (label: string, links: readonly Expression[]): void => {
+    if (links.length > 0) sections.set(label, [...(sections.get(label) ?? []), ...links]);
+  };
+  for (const a of listed)
+    put(
+      contextHeading(a),
+      take(
+        `${plural(a.name)}.List`,
+        modelTextExpr("plural", [a.name]),
+        `nav-${routeSegmentFor(a.name)}`,
+      ),
+    );
+  const flows = declared.filter(
+    (n): n is Workflow => isWorkflow(n) && isBoundedContext(n.$container),
   );
-  const workflows = [
-    ...take("WorkflowsIndex", stringLit("All workflows"), "nav-workflows"),
-    ...declared
-      .filter((n): n is Workflow => isWorkflow(n) && isBoundedContext(n.$container))
-      .flatMap((w) => {
-        const base = w.name.charAt(0).toUpperCase() + w.name.slice(1);
-        const slug = `nav-workflow-${snake(w.name)}`;
-        return [
-          ...take(`${base}Workflow`, modelTextExpr("label", [w.name]), slug),
-          ...take(
-            `${base}InstancesList`,
-            stringLit(`${humanize(w.name)} instances`),
-            `${slug}-instances`,
-          ),
-        ];
-      }),
-  ];
+  // The declaration a context's heading is written from.
+  const headed = new Map([...listed, ...flows].map((n) => [contextHeading(n), n]));
+  const headings = new Set(flows.map(contextHeading));
+  put(
+    headings.size === 1 ? [...headings][0]! : "Workflows",
+    take("WorkflowsIndex", stringLit("All workflows"), "nav-workflows"),
+  );
+  for (const w of flows) {
+    const base = w.name.charAt(0).toUpperCase() + w.name.slice(1);
+    const slug = `nav-workflow-${snake(w.name)}`;
+    put(contextHeading(w), [
+      ...take(`${base}Workflow`, modelTextExpr("label", [w.name]), slug),
+      ...take(
+        `${base}InstancesList`,
+        stringLit(`${humanize(w.name)} instances`),
+        `${slug}-instances`,
+      ),
+    ]);
+  }
   const own = [...left.values()]
     .filter((p) => !originOf(p.page))
     .flatMap((p) =>
@@ -300,14 +319,12 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
         `nav-${snake(p.path.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(""))}`,
       ),
     );
-  return [
-    ["Aggregates", aggregates] as const,
-    ["Workflows", workflows] as const,
-    ["Pages", own] as const,
-  ].flatMap(([label, links]) =>
-    links.length > 0
-      ? [builderCall("NavSection", [{ value: stringLit(label) }, ...links.map(child)])]
-      : [],
+  put("Pages", own);
+  return [...sections].map(([label, links]) =>
+    builderCall("NavSection", [
+      { value: headed.has(label) ? menuSection(headed.get(label)!) : stringLit(label) },
+      ...links.map(child),
+    ]),
   );
 }
 

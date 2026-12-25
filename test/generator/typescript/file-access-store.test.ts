@@ -134,6 +134,7 @@ async function load(): Promise<Store> {
     "../platform/ambient-work": { ambientWork: () => ({}) },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/obs/als": { requestContext },
+    "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },
     "../platform/auth/middleware": { requireCurrentUser: () => current },
     "./ids": { DocId: (id: string) => id },

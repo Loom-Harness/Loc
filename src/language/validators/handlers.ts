@@ -45,6 +45,7 @@ import {
   type Model,
   type QueryHandler,
 } from "../generated/ast.js";
+import { localDeclarations } from "../local-decl.js";
 import { modelContents } from "./model-contents.js";
 
 /** True when a handler carries a braced `{ … }` body (vs. the bodyless `;`).  A
@@ -140,6 +141,10 @@ function refuseWorkflowNames(
     // (`Fulfillment.create(…)`) spells its receiver as an `LValue` head.
     const name = isNameRef(n) ? n.name : isLValue(n) && !n.thisRef ? n.head : undefined;
     if (name === undefined || !workflows.has(name) || names.has(name)) continue;
+    // Another context's workflow is not what this name means where the
+    // caller's own context declares it as something else (`local-decl.ts`).
+    const local = localDeclarations(n, name);
+    if (local.length > 0 && !local.some(isWorkflow)) continue;
     // `W.instances()` / `W.instance(k)` reads the workflow's instance rows; it
     // starts nothing (`loom.instance-read-placement` decides where it stands).
     if (isInstanceRead(n)) continue;

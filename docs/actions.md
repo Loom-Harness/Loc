@@ -114,6 +114,29 @@ page OrderDetail {
   the aggregate itself (`Order`); the rest are **error** variants.
 - Arm bodies run statements (state writes, `navigate`), binding the narrowed
   variant (`o`, `r`).
+- An operation that **returns nothing** is matched by its outcome: `Ok => { … }`
+  runs on success, `else` on a refusal. `Ok` binds no value, and an arm naming a
+  type is refused. A value operation keeps its arms by type.
+
+```ddd
+action cancel(o: Order) {
+  match await SalesApi.cancelOrder(id: o.id) {
+    Ok => { toast("Cancelled") }
+    else => { message := "Refused" }
+  }
+}
+```
+
+```tsx
+let refused = false;
+try {
+  await cancelOrder.mutateAsync({ id: o.id, input: {} });
+} catch (e) {
+  if (!(e instanceof ApiError)) throw e;
+  refused = true;
+}
+if (refused) { setMessage("Refused"); } else { sonnerToast.success("Cancelled"); }
+```
 - An `else` arm is the catch-all; it may replace the error arms entirely if you
   don't need to distinguish them.
 

@@ -41,7 +41,7 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { tsRepoHandle } from "../_symbols/plan.js";
+import { tsBackingSlot, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
@@ -362,7 +362,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // getter, which is just the bare name on the runtime instance.
       return fromOutside
         ? (ctx.propExpr?.(e.name) ?? `${ctx.thisName}.${escapeTargetFieldMember("ts", e.name)}`)
-        : `this._${e.name}`;
+        : `this.${tsBackingSlot(e.name)}`;
     case "this-vo-prop":
       return `${fromOutside ? ctx.thisName : "this"}.${escapeTargetFieldMember("ts", e.name)}`;
     case "this-derived":

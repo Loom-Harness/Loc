@@ -235,8 +235,8 @@ const SHIPPED: Record<string, string[] | null> = {
     "toasts",
     "workflows",
   ],
-  VariantArm: ["binding", "isError", "value", "varType"],
-  VariantStmtArm: ["binding", "body", "isError", "varType"],
+  VariantArm: ["binding", "isError", "ok", "value", "varType"],
+  VariantStmtArm: ["binding", "body", "isError", "ok", "varType"],
 };
 
 describe("Frontend Contract allowlist", () => {

@@ -556,3 +556,105 @@ describe("e2e reads — projection read arity", () => {
     ]);
   });
 });
+
+const MADE = `let w = api.widgets.create({ ${FULL} })`;
+
+describe("e2e payload — a missing required operation parameter", () => {
+  it("refuses an empty body and no body, which would 422 before the rule under test", async () => {
+    expect(
+      await codesFor(`${MADE}  expect(api.widgets.applyDiscount(w, { })).toThrow(422)`),
+    ).toEqual(["loom.e2e-missing-required-field"]);
+    expect(await codesFor(`${MADE}  api.widgets.applyDiscount(w)`)).toEqual([
+      "loom.e2e-missing-required-field",
+    ]);
+    const [msg] = await messagesFor(`${MADE}  api.widgets.applyDiscount(w)`);
+    expect(msg).toContain("'api.widgets.applyDiscount(…)' omits 'amount'");
+  });
+
+  it("refuses a create with no body at all", async () => {
+    expect(await codesFor("let w = api.widgets.create()")).toEqual([
+      "loom.e2e-missing-required-field",
+    ]);
+  });
+
+  it("NON-VACUITY: an optional parameter and a merge-patch update may be omitted", async () => {
+    const extra = "operation annotate(text: string?) { note := text }";
+    expect(await codesFor(`${MADE}  api.widgets.annotate(w)`, { extra })).toEqual([]);
+    expect(await codesFor(`${MADE}  api.widgets.update(w, { qty: 2 })`)).toEqual([]);
+  });
+});
+
+describe("e2e calls — an argument the request never carries", () => {
+  it("refuses a surplus argument of a create and of a read", async () => {
+    expect(await codesFor(`let w = api.widgets.create({ ${FULL} }, 7)`)).toEqual([
+      "loom.e2e-call-arity",
+    ]);
+    expect(await codesFor(`${MADE}  let r = api.widgets.getById(w, 3)`)).toEqual([
+      "loom.e2e-call-arity",
+    ]);
+    expect(await codesFor("let l = api.widgets.all({ page: 1 }, 2)")).toEqual([
+      "loom.e2e-call-arity",
+    ]);
+  });
+
+  it("refuses a read with no id", async () => {
+    expect(await codesFor("let r = api.widgets.getById()")).toEqual(["loom.e2e-call-arity"]);
+  });
+
+  it("refuses a page object of no row", async () => {
+    const ui = async (call: string) => {
+      const { model, errors } = await parseString(`
+        system S {
+          subdomain D { context C has handlers {
+            aggregate Bin has crud { n: int  operation bump() { n := n + 1 } }
+          } }
+          api A has routes(of: D)
+          ui W has scaffold(subdomains: [D], api: [A]) { }
+          storage pg { type: postgres }
+          resource st { for: C, kind: state, use: pg }
+          deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+          deployable w { platform: web, design: shadcn, targets: d, ui: W, port: 4001 }
+          test e2e "t" against w { let b = ui.bins.create({ n: 1 })  ${call} }
+        }
+        language Domain { term Bin { plural: Bins } }`);
+      expect(errors).toEqual([]);
+      return validateLoomModel(toLoomModel(model))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code);
+    };
+    expect(await ui("let r = ui.bins.getById(b)  ui.bins.bump(b)")).toEqual([]);
+    expect(await ui("let r = ui.bins.getById()")).toEqual(["loom.e2e-call-arity"]);
+    expect(await ui("ui.bins.bump()")).toEqual(["loom.e2e-call-arity"]);
+  });
+
+  it("NON-VACUITY: the declared shapes are clean", async () => {
+    expect(
+      await codesFor(`${MADE}  let r = api.widgets.getById(w)  let l = api.widgets.all()`),
+    ).toEqual([]);
+  });
+});
+
+describe("e2e calls — a status the rejection can never carry", () => {
+  it("refuses a status outside the HTTP error range", async () => {
+    for (const status of [200, 999]) {
+      expect(await codesFor(`${MADE}  expect(api.widgets.getById(w)).toThrow(${status})`)).toEqual([
+        "loom.e2e-impossible-status",
+      ]);
+    }
+  });
+
+  it("refuses 404 for an id that is not a UUID, which answers 422", async () => {
+    expect(await codesFor(`expect(api.widgets.getById("abc")).toThrow(404)`)).toEqual([
+      "loom.e2e-impossible-status",
+    ]);
+    expect(await codesFor(`expect(api.widgets.touch("abc")).toThrow(404)`)).toEqual([
+      "loom.e2e-impossible-status",
+    ]);
+  });
+
+  it("NON-VACUITY: a well-formed missing id, and the 422 of a malformed one", async () => {
+    const none = "00000000-0000-0000-0000-000000000000";
+    expect(await codesFor(`expect(api.widgets.getById("${none}")).toThrow(404)`)).toEqual([]);
+    expect(await codesFor(`expect(api.widgets.getById("abc")).toThrow(422)`)).toEqual([]);
+  });
+});

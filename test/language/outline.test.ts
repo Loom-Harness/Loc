@@ -5,7 +5,7 @@ import { parseString } from "../_helpers/parse.js";
 // ---------------------------------------------------------------------------
 // buildOutline — the agent's address book.  Pins that the address space covers
 // all the major named declarations (not just aggregates): value objects + their
-// members, enums, events, repositories, and system-level deployables — so an
+// members, enums, events, and system-level deployables — so an
 // agent (and a fix-hint ModelPatch) can target them.
 // ---------------------------------------------------------------------------
 
@@ -15,7 +15,6 @@ const MODEL = `system Shop {
     aggregate Order is optimisticallyConcurrent { total: int }
     enum Status { Open }
     event Placed { at: int }
-    repository Orders for Order {}
   }
   deployable api { platform: dotnet contexts: [Sales]   serves: none
 }
@@ -43,7 +42,7 @@ const UI_MODEL = `system Shop {
 }`;
 
 describe("buildOutline — comprehensive addressing", () => {
-  it("addresses value objects + their members, enums, events, repositories, deployables", async () => {
+  it("addresses value objects + their members, enums, events, deployables", async () => {
     const { model } = await parseString(MODEL);
     const outline = buildOutline(model);
 
@@ -61,7 +60,6 @@ describe("buildOutline — comprehensive addressing", () => {
 
     expect(ctx?.enums).toContain("enum Sales.Status");
     expect(ctx?.events).toContain("event Sales.Placed");
-    expect(ctx?.repositories).toContain("repository Sales.Orders");
   });
   it("addresses uis, and qualifies a page by every area enclosing it", async () => {
     const { model, errors } = await parseString(UI_MODEL);

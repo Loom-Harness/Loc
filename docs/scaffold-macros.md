@@ -76,8 +76,9 @@ QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, o
 ### The scaffolded frame
 
 On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
-it with the pages. The menu lists each aggregate's list, the workflows, then every page you wrote that
-has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
+workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
+that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
 the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
 `SessionMenu` component that signs out.
 
@@ -95,7 +96,7 @@ component SessionMenu() {
 frame: Frame {
   banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
   nav: Nav {
-    NavSection { "Aggregates", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
+    NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
     NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
     testid: "nav-sidebar"
   }
@@ -105,7 +106,7 @@ frame: Frame {
 ```tsx
 // src/App.tsx
 <Frame hasBanner={ true } bannerEnd={<><LocaleSwitcher /><SessionMenu /></>} nav={<><nav data-testid="nav-sidebar" …>
-  <NavSection label={<>Aggregates</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
+  <NavSection label={<>Ordering</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
   …
 ```
 
@@ -115,15 +116,19 @@ left out when the backend reads the tenant from the path. A page whose name a pr
 already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
 Another target keeps its generated shell.
 
-### `pages(of: [Api])` — pages built from the apis a ui calls
+### `pages(of: [Api])` and `home` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
+starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
+ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
-ui Web has pages(of: [SalesApi]) { framework: react }
+ui Web has pages(of: [SalesApi]), home { framework: react }
 ```
 
 ```ddd
@@ -793,6 +798,22 @@ Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
+
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
 
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 

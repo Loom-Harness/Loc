@@ -9,6 +9,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { frameworksSupporting, frameworksWithScope } from "../../../util/target-capabilities.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type { AggregateIR, ComponentIR, ExprIR, FindIR, UiIR } from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { felizComponentStateInit } from "../../util/feliz-component-state-init.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -120,6 +121,15 @@ function readsRouteId(e: ExprIR | undefined): boolean {
   return found;
 }
 
+/** The component's markup body; an `extern` component has none. */
+function bodyOf(c: ComponentIR): ExprIR | undefined {
+  let body: ExprIR | undefined;
+  allHostBodies(c, (b) => {
+    if (b.kind === "component-body" && b.form === "expr") body = b.expr;
+  });
+  return body;
+}
+
 /** Params the Feliz / Angular props layer has no spelling for. */
 
 function paramDeferrals(c: ComponentIR, framework: string): ComponentDeferral[] {
@@ -181,7 +191,7 @@ function felizDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   // carries the route id (`felizTarget.renderAction` / `renderDestroyForm` both
   // set `ctx.usesRouteId = true` before returning their F#).
   const routeIdCauses: string[] = [];
-  walkExprDeep(c.body, (e) => {
+  walkExprDeep(bodyOf(c), (e) => {
     if (e.kind === "id") routeIdCauses.push("reads the route `id`");
     if (e.kind !== "call") return;
     if (e.name === "DestroyForm") {
@@ -222,7 +232,7 @@ function felizDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   }
   // `renderOne` → `(result.usedStores?.size ?? 0) > 0`.
   const stores = new Set<string>();
-  walkExprDeep(c.body, (e) => {
+  walkExprDeep(bodyOf(c), (e) => {
     if (e.kind === "ref" && e.refKind === "store-field" && e.storeName) stores.add(e.storeName);
     if (e.kind === "call" && e.callKind === "store-action") stores.add(e.storeAction.store);
     if (e.kind === "action-ref" && e.storeName) stores.add(e.storeName);
@@ -238,7 +248,7 @@ function felizDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   // fetch is fired by `pageCmd` on ROUTE entry, keyed to the hosting page's
   // `Page` case — which a component has none of).
   const byIdAggs = new Set<string>();
-  walkExprDeep(c.body, (e) => {
+  walkExprDeep(bodyOf(c), (e) => {
     const read = detectAggregateRead(e, ctx);
     if (read?.operation === "byId") byIdAggs.add(read.aggregate);
   });
@@ -263,7 +273,7 @@ function angularDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   // `() => (…)` the query re-reads, so the input is read lazily.
   const inputNames = new Set(c.params.map((p) => p.name));
   const seen = new Set<string>();
-  walkExprDeep(c.body, (e) => {
+  walkExprDeep(bodyOf(c), (e) => {
     const read = detectAggregateRead(e, ctx);
     if (!read || read.args.length === 0) return;
     if (isReactiveQueryRead(read.aggregate, read.operation, ctx)) return;
@@ -354,7 +364,7 @@ function flutterDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   // `emittableComponentParams` → `r.usesStores`.  A store is a Riverpod
   // provider, so reaching it needs the `WidgetRef` only the page path carries.
   const stores = new Set<string>();
-  walkExprDeep(c.body, (e) => {
+  walkExprDeep(bodyOf(c), (e) => {
     if (e.kind === "ref" && e.refKind === "store-field" && e.storeName) stores.add(e.storeName);
     if (e.kind === "call" && e.callKind === "store-action") stores.add(e.storeAction.store);
     if (e.kind === "action-ref" && e.storeName) stores.add(e.storeName);
@@ -375,7 +385,7 @@ function flutterDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   // receiver through `paramTypes`, which a component walk passes empty, so it
   // renders its own comment and never touches `usesRouteId`.
   const routeIdCauses: string[] = [];
-  walkExprDeep(c.body, (e) => {
+  walkExprDeep(bodyOf(c), (e) => {
     if (e.kind === "id") routeIdCauses.push("reads the route `id`");
     if (e.kind !== "call") return;
     if (e.name === "DestroyForm" && formOfArg(e, ctx)) {
@@ -406,7 +416,7 @@ function flutterDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   }
 
   // `emittableComponentParams` → `needsPageShell` (`usesCurrentUser`).
-  if (readsCurrentUser(c.body)) {
+  if (readsCurrentUser(bodyOf(c))) {
     out.push({
       reason:
         "its body reads a `currentUser` claim — the session is bound by the page shell " +
@@ -421,7 +431,7 @@ function flutterDeferrals(c: ComponentIR, ctx: DeferCtx): ComponentDeferral[] {
   // makes the combination the arm.
   if (c.state.length > 0) {
     const reads = new Set<string>();
-    walkExprDeep(c.body, (e) => {
+    walkExprDeep(bodyOf(c), (e) => {
       const read = detectAggregateRead(e, ctx);
       if (read) reads.add(`${read.aggregate}.${read.operation}`);
     });
@@ -514,7 +524,7 @@ export function checkUserComponentSupport(
       });
       continue;
     }
-    if (c.body === undefined) continue;
+    if (bodyOf(c) === undefined) continue;
     const deferrals = COMPONENT_DEFERRALS[framework]?.(c, { ...ctx, ui }) ?? [];
     for (const d of deferrals) {
       diags.push({

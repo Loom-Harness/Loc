@@ -190,10 +190,10 @@ already references hosted contexts.  Two binding forms parse:
   by several backends.  `hosts: [A, B]` is the inverse spelling (a host naming
   the uis it serves).
 
-One ui can be served by **many** frontend deployables at once — the same
-`ui SalesAdmin` mounts on react, vue, svelte, angular, feliz and flutter
-deployables, and on `platform: elixir` it renders as Phoenix LiveView
-(§16).  That is the point of the metamodel being framework-neutral.
+A ui renders in one framework.  Several deployables may mount it (one per
+region, say) as long as all of them render it in that framework; two frameworks
+are two uis over one model.  A component declared at file level is shared by
+both, since the primitives are framework-neutral.
 
 **Validator obligations**
 
@@ -206,6 +206,8 @@ deployables, and on `platform: elixir` it renders as Phoenix LiveView
 - The host must be able to *run* the ui's framework: a `framework: phoenixLiveView`
   ui only mounts on `platform: elixir`, and a JS-bundle framework only on a host
   that serves bundles (`loom.ui-framework-unhostable`).
+- The deployables that mount one `ui` render it in the same framework
+  (`loom.ui-several-frameworks`).
 - Every aggregate a page (or component) of the `ui` reads — bare (`Task.all`,
   `CreateForm { of: Task }`) or through an api handle (`Notes.Task.all`) — must
   belong to a context the frontend deployable's `targets:` backend serves
@@ -883,8 +885,10 @@ const problem = (e as { body?: any }).body;
 if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error(e.reason); return; }
 ```
 
-An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
-names no api operation is `loom.api-call-argument`. A form over an api write that answers `T or E` and
+An arm reads only its own binding: the form runs it, so page state, derived values and `currentUser` are
+refused. An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
+names no api operation is `loom.api-call-argument`. Over an operation that returns nothing the success
+arm is `Ok => toast(…)`, in `onResult:` as in `match await` ([`actions.md`](actions.md)). A form over an api write that answers `T or E` and
 carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
@@ -924,6 +928,23 @@ const ship = async (id: string) => { const result = await orderShipAt.mutateAsyn
 `use<Op><Agg>At()` takes no id where it is hoisted; the call names the record. It is emitted for each
 write a page calls with an explicit `id:`. An argument count that differs from the action's parameters,
 or arguments in another slot, is `loom.action-payload-mismatch`.
+
+A store's action follows the same rule, called or by name:
+
+```ddd
+Button { "Add", onClick: Cart.add(o.id) }
+Button { "Clear", onClick: Cart.clear }
+```
+
+```tsx
+<Button onClick={() => add(o.id)}>Add</Button>
+<Button onClick={clear}>Clear</Button>
+```
+
+The page binds a store member under its own name, or under the store's (`cartAdd`) where the page
+already uses that name: for a state cell or its setter, a parameter, a derived value, an action, a
+lambda's row, or a member of a second store. An action the store does not declare is
+`loom.unresolved-action-ref`.
 
 A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
 trigger gates on it explicitly:
@@ -1485,8 +1506,8 @@ shell, whose sidebar is derived:
 
 ```
 1. Run the scaffold macro → pages, each carrying section / label / order /
-   hidden menu metadata (defaults: aggregates → "Aggregates",
-   workflows → "Workflows")
+   hidden menu metadata (defaults: aggregates and workflows → their context's name,
+   the index of workflows from several contexts → "Workflows")
 2. Apply explicit `page X` overrides (by name)
 3. sidebar = the scaffold defaults, MERGED with this ui's own pages:
      - a hand-written page with a parameterless route appends to a "Pages"
@@ -1671,7 +1692,7 @@ unions and unrelated members elided.  The grammar file is the authority.
 // 1. `ui` is BOTH a SystemMember and a root-level ModelMember
 SystemMember:
     Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock
-  | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
+  | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
   | TimerSource | Capability | FunctionDecl;
 
 // 2. Deployable's ui binding — sugar or compose, plus `hosts:`
@@ -1690,12 +1711,11 @@ Framework returns string:
     'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoenixLiveView';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction
+    UiApiParam | UiNotification | UiReadModelUpdate | UiFunction
   | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
-UiChannelParam: 'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
-UiNotification: 'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+UiNotification: 'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
                     '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 UiFunction:     'function' name=ID '(' params? ')' ':' returnType=TypeRef
                     'extern' 'from' externPath=STRING;

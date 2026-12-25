@@ -2,7 +2,7 @@
 //
 // A backfill of a field declared on an inheritance BASE reaches every table
 // that stores the field.  A TPC (`ownTable`) base owns no table — each
-// concrete carries the base's fields as its own columns — so `Asset.owner = …`
+// concrete carries the base's fields as its own columns — so `Asset.owner := …`
 // fans out to every concrete's table; a TPH base's step targets its one shared
 // table.  The concrete spelling of an inherited field (`Phone.owner = …`) is
 // refused with a message naming the base, so exactly one spelling works for
@@ -86,7 +86,7 @@ describe("the concrete spelling of an inherited field names the base", () => {
       sys(tpc("label: string  owner: string", ""), `migration "m" { Phone.owner := "it" }`),
     );
     expect(found.map((d) => d.message)).toEqual([
-      "'owner' is inherited by 'Phone' from 'Asset' — backfill it where it is declared: `Asset.owner = …` fills it in every table that stores it.",
+      "'owner' is inherited by 'Phone' from 'Asset' — backfill it where it is declared: `Asset.owner := …` fills it in every table that stores it.",
     ]);
   });
 

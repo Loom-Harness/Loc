@@ -1,0 +1,5 @@
+{
+  "test/playground/system-builder/op-surface.test.ts#10c5ea3946 :: nobody-knows": {"n": 2, "why": "re-keyed: the fixture lost its removed `repository` declaration"},
+  "test/playground/system-builder/op-surface.test.ts#10c5ea3946 :: unknown{unresolved-member}": {"n": 2, "why": "re-keyed: the fixture lost its removed `repository` declaration"},
+  "test/playground/system-builder/op-surface.test.ts#10c5ea3946 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed: the fixture lost its removed `repository` declaration"}
+}

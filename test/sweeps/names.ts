@@ -124,6 +124,20 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
       body: `aggregate K${i} is optimisticallyConcurrent has crud { ${n}: string }`,
     }),
   },
+  partField: {
+    unit: "K",
+    shared: "",
+    one: (n, i) => ({
+      body: `aggregate K${i} is optimisticallyConcurrent has crud { name: string contains lines: Line${i}[] entity Line${i} { ${n}: string } }`,
+    }),
+  },
+  operationName: {
+    unit: "K",
+    shared: "",
+    one: (n, i) => ({
+      body: `aggregate K${i} is optimisticallyConcurrent { name: string operation ${n}(q8: string) { name := q8 } }`,
+    }),
+  },
   valueObjectType: {
     shared: "",
     one: (n, i) => ({
@@ -156,6 +170,10 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
     }),
   },
 };
+
+/** The slots that declare a member of an entity class. */
+export const isMemberSlot = (slot: string): boolean =>
+  slot === "field" || slot === "partField" || slot === "operationName";
 
 /** The slots that take a type's name; the rest take a value's. */
 export const isTypeSlot = (slot: string): boolean => slot.endsWith("Type");
@@ -395,6 +413,15 @@ const SLOT_NAMES = new Set(["q8", "q9", NEUTRAL_NAME]);
 const BINDINGS =
   /\b(?:const|let|function|class)\s+([A-Za-z_]\w*)|\((\w+)(?:,\s*(\w+))?\)\s*=>|\bcatch \((\w+)\)|^import (?:type )?\{([^}]*)\}|^import (\w+)|^import \* as (\w+)/gm;
 
+/** The members an entity class keeps for itself, under their own name or
+ *  behind an underscore: an author's field, operation or part field of the
+ *  same word lands beside them. */
+const CLASS_MEMBERS = /\bthis\._?([a-z]\w*)|^ {2}(?:public |private |protected )?_?([a-z]\w*)\(/gm;
+const membersOf = (text: string): string[] =>
+  text.includes("static _rehydrate(")
+    ? [...text.matchAll(CLASS_MEMBERS)].map((m) => m[1] ?? m[2]!)
+    : [];
+
 /** The methods and parameter properties of a class. */
 const MEMBERS =
   /^ {2,4}(?:(?:private|protected|public|static|readonly|async) )+(\w+)|^ {2}(\w+)\(.*\{$/gm;
@@ -437,9 +464,13 @@ const bindingsOf = (text: string): string[] =>
  *  built from the model's own names (`HRepository`) and is not an emitter's. */
 export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, string>>): {
   readonly values: string[];
+  /** `values` plus the entity classes' own members, for the slots that
+   *  declare a member. */
+  readonly members: string[];
   readonly types: string[];
 } {
   const values = new Set<string>();
+  const members = new Set<string>();
   const types = new Map<string, Set<string>>();
   for (const [slot, files] of projects) {
     for (const [f, text] of files) {
@@ -447,6 +478,7 @@ export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, s
       const bound = bindingsOf(text);
       const lands = /(routes|workflows|dispatch)\.ts$/.test(f) || text.includes(NEUTRAL_NAME);
       if (lands && !isTypeSlot(slot)) for (const n of bound) values.add(n);
+      for (const n of membersOf(text)) members.add(n);
       const own = [EXPORTS, DECLARATIONS].flatMap((re) => [...text.matchAll(re)]).map((m) => m[1]!);
       for (const n of [...bound, ...own])
         types.set(n, (types.get(n) ?? new Set()).add(NAME_SLOTS[slot]!.shared));
@@ -459,6 +491,7 @@ export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, s
   const upper = [...[...types].filter(([, hosts]) => hosts.size > 1).map(([n]) => n), ...kit];
   return {
     values: [...new Set(lower)].sort(),
+    members: [...new Set([...lower, ...[...members].filter(usable)])].sort(),
     types: [...new Set(upper.filter((n) => /^[A-Z]\w*$/.test(n) && n !== NEUTRAL_TYPE))].sort(),
   };
 }

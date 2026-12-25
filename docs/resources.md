@@ -207,11 +207,15 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   document lists it.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
-  scope, so `create(name: string, st: string) { st := st }` next to a
-  `resource st { … }` copies the parameter, not the handle. (An entity field of
-  the same name does not shadow it; rename one of the two if that bites.)
+  scope, and so does a field of the enclosing aggregate, entity, value object,
+  workflow or projection. `create(name: string, st: string) { st := st }` next
+  to a `resource st { … }` copies the parameter, not the handle, and in an
+  aggregate with a `state` field `when state == Waiting` reads the field even
+  when a `resource state { … }` serves the context. The field hides the handle
+  there; to reach the resource, rename it.
 
-- **workflows only** — resource-ops are legal in a `workflow` body (a
+- **workflows only** — resource-ops, and the typed calls of a resource bound to
+  an in-system `api` (`orders.getOrderById(id)`), are legal in a `workflow` body (a
   command `create`, an event-triggered `create(e) by …` starter, an `on(e)`
   reactor) and a command/query handler body's statements, and nowhere else
   (`loom.resource-op-outside-workflow`). The legal positions are one declared
@@ -432,6 +436,22 @@ A node deployable with a `File` field serves `POST /api/files` and
 `GET /api/files/{key}`. Both go through `host/files.store.ts`, the only module that
 touches those objects. The key is not a secret.
 
+A file's `url` opens it as a link, which a browser follows with the session
+cookie and no header. So on node the address names the request's tenant whenever
+the cookie doesn't imply it (`platform/file-address.ts`):
+
+| The deployable's `tenant:` | `url` |
+|---|---|
+| `user.<claim>`, in the caller's own tenant | `/api/files/<key>` |
+| `user.<claim>`, after a tenant switch | `/api/files/<key>?tenant=<tenant id>` |
+| `header "x-tenant"` | `/api/files/<key>?tenant=<tenant id>` |
+| `path "org"` | `/<tenant id>/api/files/<key>` |
+
+The tenant in the address only names it: the caller still has to be a member. A
+caller admitted by a registry rung instead gets 400, because that entry needs a
+reason (`x-access-reason`) and a link can't send one.
+<!-- gate: `test/behavioral/file-link.mjs` -->
+
 | Ask | Answered when |
 |---|---|
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
@@ -627,6 +647,11 @@ system Acme {
 }
 }
 ```
+
+A call whose answer the body does not read may be written as a statement
+(`orders.shipOrder(orderId)`). The statement form renders on `platform: node`; a
+frozen backend refuses it (`loom.target-frozen-unsupported`), and takes
+`let x = orders.shipOrder(orderId)`.
 
 No URL is written anywhere in that source. `docker compose` gets the wiring:
 

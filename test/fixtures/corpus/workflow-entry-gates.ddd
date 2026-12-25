@@ -11,7 +11,7 @@
 //
 // The `test e2e` principal is the role `agent` (`id` `u1`).
 system WorkflowEntryGates {
-  roles { agent manager }
+  roles { agent manager visitor }
   user { id: string  role: string }
   auth {
     enforcement: opt

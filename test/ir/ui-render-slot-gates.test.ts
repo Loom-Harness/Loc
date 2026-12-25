@@ -88,6 +88,12 @@ describe("D3 — a markup primitive inside a collection-op lambda", () => {
     expect(ds[0]!.message).toContain("For { each: <collection>, i => Card { … } }");
   });
 
+  it("rejects it in an action's body too", async () => {
+    const page = `Button { "Go", onClick: go } state { xs: string[] = [] } action go() { let cards = xs.map(x => Card { Text { x } }) }`;
+    const ds = await diags(page);
+    expect(ds.map((d) => d.code)).toEqual(["loom.markup-primitive-in-collection-lambda"]);
+  });
+
   it("reports the OUTERMOST primitive once, not one per nested primitive", async () => {
     const ds = await diags(QV(`rows.map(i => Card { Text { i.name }, Badge { i.sku } })`));
     expect(ds).toHaveLength(1);
@@ -226,6 +232,18 @@ describe("D4 — a `money` value in a slot that renders it as text", () => {
     );
     expect(ds.map((d) => d.code)).toEqual(["loom.money-in-text-slot"]);
     expect(ds[0]!.message).toContain("`Text { item.price }`");
+  });
+
+  it("rejects a component's money parameter, optional or not", async () => {
+    const ds = await diags(
+      `Stack { Price(5, 6) }`,
+      `
+    component Price(due: money, paid: money?) {
+      body: Stack { Text { due }, Heading { paid }, Stat { "Due", Money { due } } }
+    }`,
+    );
+    expect(ds.map((d) => d.code)).toEqual(["loom.money-in-text-slot", "loom.money-in-text-slot"]);
+    expect(ds[0]!.message).toContain("`Text { due }` renders a `money` value (`due`)");
   });
 
   it("says nothing when the row binding cannot be resolved", async () => {

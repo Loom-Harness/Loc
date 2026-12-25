@@ -41,6 +41,7 @@ system Sales {
   }
   api SalesApi has routes(of: M)
   ui SalesUi has scaffold(subdomains: [M], api: [SalesApi]) { }
+  ui SalesWeb has scaffold(subdomains: [M], api: [SalesApi]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
@@ -48,27 +49,13 @@ system Sales {
     ui: SalesUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: SalesUi, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: SalesWeb, port: 3000
   }
 }
 `;
 
-/** A hand-written page with `Table { filter: q }` over a plain-array read —
- *  the shape `auto-paged-table.ts` leaves alone (it upgrades a table over a
- *  PAGED read, not over an array), so the filter reaches the walker. */
-const FILTER_SRC = `
-system Shop {
-  subdomain M {
-    context C has handlers {
-      aggregate Product is optimisticallyConcurrent {
-        sku: string
-        name: string
-        derived display: string = sku
-      }
-    }
-  }
-  api ShopApi has routes(of: M)
-  ui ShopUi {
+/** The page below in a ui of its own: LiveView and React each need one. */
+const filterUi = (name: string): string => `  ui ${name} {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that
     // gate this fixture emitted undefined into the page while
@@ -88,14 +75,31 @@ system Shop {
       )
     }
   }
-  storage loomDb { type: postgres }
+`;
+
+/** A hand-written page with `Table { filter: q }` over a plain-array read —
+ *  the shape `auto-paged-table.ts` leaves alone (it upgrades a table over a
+ *  PAGED read, not over an array), so the filter reaches the walker. */
+const FILTER_SRC = `
+system Shop {
+  subdomain M {
+    context C has handlers {
+      aggregate Product is optimisticallyConcurrent {
+        sku: string
+        name: string
+        derived display: string = sku
+      }
+    }
+  }
+  api ShopApi has routes(of: M)
+${filterUi("ShopUi")}${filterUi("ShopWeb")}  storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
     ui: ShopUi { ShopApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb { ShopApi: phoenixApp }, port: 3000
   }
 }
 `;

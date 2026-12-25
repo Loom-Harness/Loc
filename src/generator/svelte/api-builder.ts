@@ -15,9 +15,9 @@ import {
   dualTypeAliases,
   emitOperationUnionResponse,
   emitResponseSchema,
+  formStateDiffers,
   historyHookName,
   pickerOptionsHook,
-  typeParsesFormText,
 } from "../_frontend/api-module.js";
 import { withFormTextImports } from "../_frontend/form-text-runtime.js";
 import {
@@ -121,7 +121,7 @@ export function buildSvelteApiModule(
   // '$lib/api/<agg>' has no exported member 'Create<Agg>FormState'" — a break
   // that stayed invisible for exactly the same reason as M-T1.23's duplicate
   // import: no Svelte build-matrix example had a money field in a form.
-  if (requiredFields.some((f) => typeParsesFormText(f.type, agg.scope))) {
+  if (requiredFields.some((f) => formStateDiffers(f.type, agg.scope))) {
     lines.push(...dualTypeAliases(`Create${agg.name}`));
   }
   lines.push("");
@@ -151,7 +151,7 @@ export function buildSvelteApiModule(
     lines.push(
       `export type ${opName}${agg.name}Request = z.infer<typeof ${opName}${agg.name}Request>;`,
     );
-    if (body.some((p) => typeParsesFormText(p.type, agg.scope))) {
+    if (body.some((p) => formStateDiffers(p.type, agg.scope))) {
       lines.push(...dualTypeAliases(`${opName}${agg.name}`));
     }
   }

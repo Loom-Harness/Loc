@@ -348,13 +348,11 @@ describe("default-deny — route-bound explicit handlers", () => {
     expect(errs.join("\n")).not.toContain("CancelOrder");
   });
 
-  // An `extern` handler carries its gate in a gates-only body; the diagnostic
-  // names that form, not the bodied handler's "add it to the body".
+  // An `extern` handler has no body: its gate goes in the header, before the word.
   it("tells an ungated `extern` handler where its gate goes", async () => {
     const errs = await denyErrors(handlerSys({ gate: "", extern: true }));
     const msg = errs.find((m) => m.includes("CancelOrder"))!;
-    expect(msg).toContain("gates-only body");
-    expect(msg).toContain("`{ requires <expr> }`");
+    expect(msg).toContain("`requires <expr> extern;`");
   });
 
   it("accepts an `extern` handler whose gates-only body declares a gate", async () => {
@@ -472,12 +470,11 @@ language Domain { term Account { plural: Accounts } }
     expect(diags.filter((x) => x.severity === "error")).toEqual([]);
     const warn = diags.find((x) => x.code === "loom.default-deny-es-create-ungateable");
     expect(warn).toBeDefined();
-    // The warning has to carry the security consequence AND a remedy that
-    // exists — the failure mode of the error it replaces was naming one that
-    // does not.
+    // The warning has to carry the security consequence and say plainly that the
+    // model has no gate here, instead of naming one that does not exist.
     expect(warn!.message).toContain("ANY authenticated caller");
     expect(warn!.message).toContain("persistedAs: eventLog");
-    expect(warn!.message).toContain("operation");
+    expect(warn!.message).toContain("The model has no gate for this route");
   });
 
   it("keeps the hard error on an ELIXIR host, where the author does have recourse", async () => {
@@ -552,11 +549,9 @@ language Domain { term Account { plural: Accounts } }
 });
 
 describe("the lifecycle arm of `loom.default-deny-ungated` names the POSITION", () => {
-  it("sends a hand-written create to the BODY, not the header", async () => {
-    // The whole cost of F-004 was one missing clause in this message.  "Add a
-    // `requires <expr>`" is true of an `operation`, whose header takes one; on a
-    // `create` it routes the reader straight into a parse error, and from there
-    // to "the posture is unsatisfiable".
+  it("spells the header form for a hand-written create", async () => {
+    // A gate in the body is refused (`loom.requires-in-body`), so the message
+    // has to say where the header takes it.
     const errs = await denyErrors(`
 system Helpdesk {
   roles { agent admin }
@@ -580,10 +575,7 @@ system Helpdesk {
 language Domain { term Ticket { plural: Tickets } }
 `);
     const msg = errs.find((m) => m.includes("Ticket.create"))!;
-    expect(msg).toContain("FIRST STATEMENT of the body");
-    expect(msg).toContain("create(...) { requires <expr>");
-    // and it must SAY the header form does not parse, so nobody tries it twice
-    expect(msg).toContain("is a parse error");
+    expect(msg).toContain("create(...) requires <expr> { ... }");
   });
 });
 

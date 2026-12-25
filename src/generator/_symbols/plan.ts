@@ -142,6 +142,35 @@ export const DOMAIN_NAMES: Readonly<Record<SymbolTarget, DomainNamer>> = {
   },
 };
 
+/** The private slot a TypeScript entity class keeps a declared field or
+ *  containment in: `_<name>`.  The class also keeps members of its own under
+ *  an underscore (`_events`, `_parentId`, `_streamVersion`, `_apply<Event>`,
+ *  …), and repositories call several of them, so the class's own spelling
+ *  stands and the author's slot moves (`events` → `_events_`).  Every site
+ *  that declares, reads or writes a slot spells it here. */
+export function tsBackingSlot(name: string): string {
+  return TS_CLASS_SLOTS.has(name) || /^apply[A-Z]/.test(name) ? `_${name}_` : `_${name}`;
+}
+
+/** The entity class's own `_<word>` members (`typescript/emit/aggregate.ts`),
+ *  without the underscore.  `_apply<Event>` / `_applyVersion` / `_apply*Stamps`
+ *  are the `apply…` prefix above.  `_assertInvariants`, `_createBody` and
+ *  `_supplied` step aside for the author's slot instead: nothing outside the
+ *  class names them. */
+const TS_CLASS_SLOTS: ReadonlySet<string> = new Set([
+  "adoptStreamTenant",
+  "apply",
+  "events",
+  "foldOrdinal",
+  "foldPartId",
+  "init",
+  "parentId",
+  "provTraces",
+  "raiseEvent",
+  "runtimeEffect",
+  "streamVersion",
+]);
+
 /** A python MODULE-LEVEL function for a `.ddd` name — the member spelling,
  *  further escaped when it would rebind a builtin for the whole module. */
 export const pythonModuleFnName: (name: string) => string = pythonModuleFn;
@@ -268,20 +297,20 @@ const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
   "_writeAppended",
   "all",
   "constructor",
-  "db",
   "delete",
-  "em",
-  "events",
   "findAll",
   "findById",
   "findManyByIds",
   "findPage",
   "getById",
   "hydrate",
+  "insert",
   "readEventStream",
+  "remove",
   "save",
   "toWire",
   "toWireMasked",
+  "work",
 ]);
 
 /** The repository method that runs query-time projection `projection`. */

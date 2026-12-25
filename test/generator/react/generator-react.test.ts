@@ -285,18 +285,18 @@ describe("react generator", () => {
       expect(app).toMatch(/\.app-skip-link:focus/);
     });
 
-    it("sidebar groups Aggregates / Workflows with Dividers + active highlighting", async () => {
+    it("sidebar groups pages under their context's name, with active highlighting", async () => {
       const files = await buildFiles("examples/acme.ddd");
       const app = files.get("web_app/src/App.tsx")!;
       // Section headers (the one cross-pack section-label style).
       // Headings and labels the scaffold's page `menu:` metadata authors read
       // through their catalog keys (acme is i18n-enabled).
-      expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "Aggregates"\)\}<\/div>/,
+      // The context `Orders` is named like its aggregate's plural, so the heading shares that key.
+      expect(app).toContain(
+        `<div className="app-nav-section">{t("Orders.Order.name.other", "Orders")}</div>`,
       );
-      expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.\w+\.menu\.section\.\w+", "Workflows"\)\}<\/div>/,
-      );
+      // The workflow entries stand under their context's heading.
+      expect(app).not.toMatch(/section\.\w+", "(Aggregates|Workflows)"/);
       // Per-aggregate NavLink with active prop wired through useLocation.
       expect(app).toMatch(
         /<NavLink component=\{RouterLink\} to="\/orders" label=\{t\("Orders\.Order\.name\.other", "Orders"\)\} active=\{isActive\("\/orders"\)\}/,
@@ -304,7 +304,7 @@ describe("react generator", () => {
       // Index-page NavLinks use exact-match so /workflows doesn't
       // shadow /workflows/<slug>.
       expect(app).toMatch(
-        /to="\/workflows" label="All workflows" active=\{isActive\("\/workflows", \{ exact: true \}\)\}/,
+        /to="\/workflows" label=\{t\("[\w.]+", "All workflows"\)\} active=\{isActive\("\/workflows", \{ exact: true \}\)\}/,
       );
       // useLocation + useDisclosure wired up.
       expect(app).toMatch(/import \{ useDisclosure \} from "@mantine\/hooks"/);
@@ -333,7 +333,7 @@ describe("react generator", () => {
       );
       const app = files.get("web/src/App.tsx")!;
       expect(app).toMatch(
-        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "Aggregates"\)\}</,
+        /<div className="app-nav-section">\{t\("WebApp\.page\.List\.menu\.section\.\w+", "C"\)\}</,
       );
       // No workflows section emitted.
       expect(app).not.toMatch(/label="Workflows"/);
@@ -644,7 +644,7 @@ describe("react generator", () => {
       // Sidebar entry — "All workflows" parent NavLink + one
       // NavLink per workflow (navbar redesign).
       expect(app).toMatch(
-        /<NavLink component=\{RouterLink\} to="\/workflows" label="All workflows"[\s\S]*?data-testid="nav-workflows"/,
+        /<NavLink component=\{RouterLink\} to="\/workflows" label=\{t\("[\w.]+", "All workflows"\)\}[\s\S]*?data-testid="nav-workflows"/,
       );
       expect(app).toMatch(
         /<NavLink component=\{RouterLink\} to="\/workflows\/place_order" label=\{t\("Orders\.placeOrder\.name\.one", "Place Order"\)\}[\s\S]*?data-testid="nav-workflow-place_order"/,

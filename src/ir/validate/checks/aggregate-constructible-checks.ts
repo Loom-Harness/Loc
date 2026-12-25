@@ -53,7 +53,8 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { DEMO_TENANT_DATASET } from "../../util/demo-tenant.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -71,31 +72,34 @@ export function constructibleAggregates(ctx: BoundedContextIR): Set<string> {
   // `walkWorkflowStmtsDeep` descends the `for-each` / `if-let` bodies, so a
   // construction inside a branch counts — a top-level-only scan would report a
   // FALSE positive on it (`ir-walk-census`, the #2720/#2705 defect class).
-  const scan = (statements: readonly WorkflowStmtIR[] | undefined): void => {
-    for (const top of statements ?? []) {
-      walkWorkflowStmtsDeep(top, (s) => {
-        if (s.kind === "factory-let") built.add(s.aggName);
-      });
-    }
-  };
+  eachContextBody(
+    ctx,
+    {
+      expr: "a factory create is bound by a statement, never an expression",
+      stmts: "only a workflow or handler body can bind a factory create",
+      test: "a row a test creates is not one the deployed app can create",
+    },
+    (b) => {
+      if (b.form !== "workflow") return;
+      for (const top of b.stmts) {
+        walkWorkflowStmtsDeep(top, (s) => {
+          if (s.kind === "factory-let") built.add(s.aggName);
+        });
+      }
+    },
+  );
 
+  // `savesAtExit` over-approximates (a saved MUTATION counts), which is the
+  // safe direction for an advisory.
   for (const wf of ctx.workflows) {
-    // `savesAtExit` over-approximates (a saved MUTATION counts), which is the
-    // safe direction for an advisory.
     for (const s of wf.savesAtExit) built.add(s.aggName);
-    scan(wf.statements);
-    for (const c of wf.creates ?? []) {
-      for (const s of c.savesAtExit) built.add(s.aggName);
-      scan(c.statements);
-    }
+    for (const c of wf.creates ?? []) for (const s of c.savesAtExit) built.add(s.aggName);
     for (const o of wf.subscriptions ?? []) {
       for (const s of o.savesAtExit ?? []) built.add(s.aggName);
-      scan(o.statements);
     }
   }
   for (const ch of ctx.commandHandlers ?? []) {
     for (const s of ch.savesAtExit ?? []) built.add(s.aggName);
-    scan(ch.statements);
   }
   for (const seed of ctx.seeds ?? []) {
     // The enrichment-synthesised demo-tenant row (#26) is dev-compose data,

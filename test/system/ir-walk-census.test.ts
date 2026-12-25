@@ -766,6 +766,10 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/generator/_walker/shared/store-reads.ts#expr": {
+    standing:
+      "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
+  },
   "src/ir/plan/structural-crossings.ts#answers": {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
@@ -774,7 +778,7 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
-  "src/generator/_frontend/api-module.ts#typeParsesFormText": TYPE_PREDICATE,
+  "src/generator/_frontend/api-module.ts#formStateDiffers": TYPE_PREDICATE,
   "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,
   "src/generator/_frontend/form-helpers.ts#probe": TYPE_PREDICATE,
   "src/generator/_frontend/form-spec.ts#formFieldKindOf": TYPE_POSITION,
@@ -836,6 +840,10 @@ const WAIVERS: Record<string, Waiver> = {
   "src/ir/util/row-scope.ts#truth": {
     standing:
       "closed three-valued rewrite over the boolean skeleton (paren / ! / && / ||); every other kind is an atom whose claim reads are found by walkExprDeep, so no child is skipped",
+  },
+  "src/ir/util/row-scope.ts#known": {
+    standing:
+      "closed three-valued rewrite over the forms a condition is put together with (paren / ! / && / || / ternary / match / exists); every other kind is an atom whose claim reads are found by walkExprDeep and guarded, so an unknown kind fails closed",
   },
   "src/ir/util/row-scope.ts#substituteSystem": {
     standing:

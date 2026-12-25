@@ -1,10 +1,10 @@
-import { execSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describeCompileLeg } from "../pairwise/compile-leg.js";
 import { installGeneratedProject } from "./support/npm-install.js";
+import { PARALLELISM, shResult } from "./support/parallel.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.29 — the COMPILE oracle, node leg (Hono, strict `tsc`).
@@ -51,18 +51,18 @@ describeCompileLeg({
   label: "node",
   enabled: process.env.LOOM_PAIRWISE === "1" && process.env.LOOM_TS_BUILD === "1",
   projectDir: (root) => path.join(root, "d"),
-  compile(proj) {
+  parallel: PARALLELISM,
+  async compile(proj) {
     const pkgPath = path.join(proj, "package.json");
     const deps = nodeModulesFor(fs.readFileSync(pkgPath, "utf8"));
     const link = path.join(proj, "node_modules");
     if (!fs.existsSync(link)) fs.symlinkSync(path.join(deps, "node_modules"), link, "dir");
-    try {
-      execSync("npx tsc --noEmit", { cwd: proj, stdio: "pipe", timeout: 300_000 });
-      return undefined;
-    } catch (e) {
-      const err = e as { stdout?: Buffer; stderr?: Buffer };
-      return `${err.stdout?.toString() ?? ""}${err.stderr?.toString() ?? ""}`;
-    }
+    const { status, timedOut, output } = await shResult("npx tsc --noEmit", {
+      cwd: proj,
+      timeout: 300_000,
+    });
+    if (status === 0) return undefined;
+    return timedOut ? `${output}\ntsc timed out` : output || `tsc exited ${status}`;
   },
   timeoutMs: 900_000,
 });

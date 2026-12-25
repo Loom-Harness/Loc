@@ -36,7 +36,7 @@ describe("named-action payload conformance (`loom.action-payload-mismatch`)", ()
     `);
     expect(errs).toHaveLength(1);
     expect(errs[0]).toContain("save");
-    expect(errs[0]).toContain("nullary");
+    expect(errs[0]).toContain("remove `into:`");
   });
 
   it("flags a `Form` (no `into:`) bound to a nullary action — the supplied value has nowhere to land", async () => {

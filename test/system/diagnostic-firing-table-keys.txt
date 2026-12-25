@@ -116,7 +116,6 @@ loom.duplicate-api
 loom.duplicate-derived
 loom.duplicate-entity-part
 loom.duplicate-let
-loom.duplicate-repository
 loom.duplicate-resource
 loom.duplicate-storage
 loom.duplicate-theme-block
@@ -390,6 +389,7 @@ loom.removed-retrieval-where-colon
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
+loom.removed-timer-clause
 loom.removed-ui-channel
 loom.removed-union-bar
 loom.removed-valueobject
@@ -520,6 +520,7 @@ loom.tenancy-source-no-tenancy
 loom.tenancy-source-unknown
 loom.tenancy-tenant-missing
 loom.tenancy-workflow-mixed-hosts
+loom.tenant-membership-erase-gate
 loom.tenant-membership-invite-ttl
 loom.tenant-membership-no-manage
 loom.tenant-membership-no-tenancy
