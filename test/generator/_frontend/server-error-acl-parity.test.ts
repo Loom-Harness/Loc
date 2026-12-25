@@ -237,13 +237,13 @@ export const loaded = { ApiError, run };`;
       expect(app).toContain('Message = get.Required.Field "message" Decode.string');
       // The rejection also clears the form's in-flight flag.
       expect(app, "a rejected create must land on the Model").toMatch(
-        /\| TicketCreated \(Error e\) -> \{ model with TicketCreateFormServer = e;[^}]*\}, Cmd\.none/,
+        /\| TicketCreated \(Error e\) -> \{ model with CreateTicketFormErrors = e;[^}]*\}, Cmd\.none/,
       );
       expect(app, `the "${field}" field must render its server message`).toContain(
-        `(View.serverError model.TicketCreateFormServer "${field}" "tickets-new-server-error-${field}")`,
+        `(View.serverError model.CreateTicketFormErrors "${field}" "tickets-new-server-error-${field}")`,
       );
       expect(app, "what no field takes is the form-level message").toContain(
-        '(View.serverFormError model.TicketCreateFormServer [ "title"; "estimate" ] "tickets-new-error")',
+        '(View.serverFormError model.CreateTicketFormErrors [ "title"; "estimate" ] "tickets-new-error")',
       );
     },
   },
@@ -257,20 +257,22 @@ export const loaded = { ApiError, run };`;
     statically: (files, field) => {
       const forms = file(files, "web/lib/forms.dart");
       expect(forms, "the submit must decode a rejection, not print its status").toContain(
-        "final server = ServerErrors.fromResponse(res.statusCode, res.body);",
+        "final server = ServerErrors.fromResponse(response.statusCode, response.body);",
       );
-      expect(forms).not.toContain("'Request failed (${res.statusCode})'");
+      expect(forms).not.toContain("'Request failed (${response.statusCode})'");
       expect(forms, "the decoder must read the errors[] ARRAY").toContain(
         "final entries = decoded['errors'];\n      if (status == 422 && entries is List) {",
       );
       expect(forms).toContain("final message = entry['message'];");
       expect(forms).toContain("final pointer = entry['pointer'];");
-      expect(forms, "the form must keep the decoded rejection").toContain("_server = server;");
+      expect(forms, "the form must keep the decoded rejection").toContain(
+        "_serverErrors = server;",
+      );
       expect(forms, "what no field takes is the form-level message").toContain(
-        "_error = server.formLevel(_serverFields);",
+        "_formError = server.formLevel(_fieldNames);",
       );
       expect(forms, `the "${field}" field must render its server message`).toContain(
-        `child: Text(_server!.fields['${field}']!.text,`,
+        `child: Text(_serverErrors!.fields['${field}']!.text,`,
       );
     },
   },

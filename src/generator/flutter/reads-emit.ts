@@ -25,7 +25,7 @@ import type { ExprIR, UiIR } from "../../ir/types/loom-ir.js";
 import { AUDIT_ENTRY_TYPE } from "../../ir/util/audit-wire.js";
 import { walkExprChildren } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
-import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { snake, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { tryDetectApiHook } from "../_walker/api-hook-detector.js";
 import { isEntityHistoryRead } from "../_walker/history-read.js";
@@ -34,10 +34,11 @@ import { isPagedQuery } from "../_walker/paged-query.js";
 import type { WalkerModel } from "../_walker/walker-model.js";
 import { flutterHttpImport } from "./api-client.js";
 import { workflowInstanceClass } from "./dart-model-emit.js";
+import { readLocal } from "./spell-names.js";
 /** One distinct read a ui issues, projected to everything the provider emitter
  *  needs.  Deduped by `varName` across every page of the ui. */
 export interface FlutterRead {
-  /** Provider-local var the page hoists + the body reads (`productAll`). */
+  /** Provider-local var the page hoists + the body reads (`products`). */
   varName: string;
   /** Aggregate PascalCase model class (`Product`) — the `fromJson` target. */
   aggregate: string;
@@ -48,7 +49,7 @@ export interface FlutterRead {
   routePath: string;
   /** True when the backend's find returns the `Paged<T>` envelope (the
    *  paged-by-default auto-`findAll`, M-T2.6).  Such a read becomes a `.family`
-   *  keyed by the query record, returns a `LoomPage<T>` (items + totalPages),
+   *  keyed by the query record, returns a `AppPage<T>` (items + totalPages),
    *  and is what makes a SERVER-DRIVEN `Table` possible: a sort or page tap
    *  writes page state, the family key changes, and Riverpod refetches. */
   paged: boolean;
@@ -101,10 +102,10 @@ export interface FlutterReadScope {
 }
 
 /** The provider-local var a detected api read resolves to (`Product` + `all` →
- *  `productAll`) — identical to the view seam's `apiVarName`, so the hoisted
+ *  `products`) — identical to the view seam's `apiVarName`, so the hoisted
  *  `ref.watch(<var>Provider)` and this emitter's `<var>Provider` line up. */
 function readVarName(aggregate: string, operation: string): string {
-  return `${lowerFirst(aggregate)}${upperFirst(operation)}`;
+  return readLocal(aggregate, operation);
 }
 
 /** Direct child expressions of `e`, from the shared `never`-checked walker —
@@ -121,7 +122,7 @@ function exprChildren(e: ExprIR): ExprIR[] {
  *
  *  Which primitives those are is the REGISTRY's answer (`readsOf`), not a list
  *  kept here — see `_walker/of-reads.ts`.  Miss one and a page whose only read
- *  is that primitive imports `reads.dart` while watching a provider the emitter
+ *  is that primitive imports `providers.dart` while watching a provider the emitter
  *  never wrote: two `flutter analyze` errors (`uri_does_not_exist`,
  *  `undefined_identifier`), not a silent degradation. */
 function queryViewOfArgs(body: ExprIR): ExprIR[] {
@@ -150,7 +151,7 @@ function queryViewOfArgs(body: ExprIR): ExprIR[] {
  *  QueryView { of: Api.Order.all, … } }` hosts its read exactly as a page does
  *  (`component-emit.ts` emits it as a `ConsumerWidget` whose `build` hoists the
  *  same `ref.watch(<var>Provider)`), so the provider it watches has to be in
- *  `reads.dart`.  A read-bearing component whose provider is missing is
+ *  `providers.dart`.  A read-bearing component whose provider is missing is
  *  dropped whole — declaration AND every call site — leaving the page on the
  *  "unknown layout component" comment. */
 export function collectFlutterReads(ui: UiIR | undefined, scope: FlutterReadScope): FlutterRead[] {
@@ -279,8 +280,8 @@ export function renderAppConfig(): string {
     "/// Build the request [Uri] for an API [path] (leading-slash, e.g. `/products`).",
     "Uri apiUri(String path) {",
     "  const base = AppConfig.apiBaseUrl;",
-    "  final rel = path.startsWith('/') ? path.substring(1) : path;",
-    "  final joined = base.endsWith('/') ? '$base$rel' : '$base/$rel';",
+    "  final relativePath = path.startsWith('/') ? path.substring(1) : path;",
+    "  final joined = base.endsWith('/') ? '$base$relativePath' : '$base/$relativePath';",
     "  if (joined.startsWith('http://') || joined.startsWith('https://')) {",
     "    return Uri.parse(joined);",
     "  }",
@@ -306,11 +307,11 @@ function renderReadProvider(read: FlutterRead): string {
     return lines(
       `final ${varName}Provider =`,
       `    FutureProvider.family<List<${aggregate}>, String>((ref, id) async {`,
-      `  final res = await http.get(apiUri('${routePath}/$id/history'));`,
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath}/$id/history failed (\${res.statusCode})');`,
+      `  final __response__0 = await http.get(apiUri('${routePath}/$id/history'));`,
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath}/$id/history failed (\${__response__0.statusCode})');`,
       "  }",
-      "  final rows = jsonDecode(res.body) as List<dynamic>;",
+      "  final rows = jsonDecode(__response__0.body) as List<dynamic>;",
       "  return rows",
       `      .map((e) => ${aggregate}.fromJson(e as Map<String, dynamic>))`,
       "      .toList();",
@@ -341,15 +342,17 @@ function renderReadProvider(read: FlutterRead): string {
     const returnType = read.single ? `${aggregate}?` : `List<${aggregate}>`;
     return lines(
       `final ${varName}Provider = FutureProvider<${returnType}>((ref) async {`,
-      `  final res = await http.get(apiUri('${routePath}'));`,
-      read.single ? "  if (res.statusCode == 404) return null;" : null,
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath} failed (\${res.statusCode})');`,
+      `  final __response__0 = await http.get(apiUri('${routePath}'));`,
+      read.single ? "  if (__response__0.statusCode == 404) return null;" : null,
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath} failed (\${__response__0.statusCode})');`,
       "  }",
       ...(read.single
-        ? [`  return ${aggregate}.fromJson(jsonDecode(res.body) as Map<String, dynamic>);`]
+        ? [
+            `  return ${aggregate}.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>);`,
+          ]
         : [
-            "  final rows = jsonDecode(res.body) as List<dynamic>;",
+            "  final rows = jsonDecode(__response__0.body) as List<dynamic>;",
             "  return rows",
             `      .map((e) => ${aggregate}.fromJson(e as Map<String, dynamic>))`,
             "      .toList();",
@@ -360,12 +363,12 @@ function renderReadProvider(read: FlutterRead): string {
   if (read.single) {
     return lines(
       `final ${varName}Provider = FutureProvider.family<${aggregate}?, String>((ref, id) async {`,
-      `  final res = await http.get(apiUri('${routePath}/$id'));`,
-      "  if (res.statusCode == 404) return null;",
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath}/$id failed (\${res.statusCode})');`,
+      `  final __response__0 = await http.get(apiUri('${routePath}/$id'));`,
+      "  if (__response__0.statusCode == 404) return null;",
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath}/$id failed (\${__response__0.statusCode})');`,
       "  }",
-      `  return ${aggregate}.fromJson(jsonDecode(res.body) as Map<String, dynamic>);`,
+      `  return ${aggregate}.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>);`,
       "});",
     );
   }
@@ -381,32 +384,32 @@ function renderReadProvider(read: FlutterRead): string {
     // forever.
     return lines(
       `final ${varName}Provider =`,
-      `    FutureProvider.family<LoomPage<${aggregate}>, LoomQuery>((ref, q) async {`,
-      `  final res = await http.get(apiUri('${routePath}').replace(queryParameters: {`,
-      "    'page': '${q.page}',",
-      "    'pageSize': '${q.pageSize}',",
-      "    if (q.sort.isNotEmpty) 'sort': q.sort,",
-      "    if (q.dir.isNotEmpty) 'dir': q.dir,",
+      `    FutureProvider.family<__AppPage<${aggregate}>, __QueryView>((ref, query) async {`,
+      `  final __response__0 = await http.get(apiUri('${routePath}').replace(queryParameters: {`,
+      "    'page': '${query.page}',",
+      "    'pageSize': '${query.pageSize}',",
+      "    if (query.sort.isNotEmpty) 'sort': query.sort,",
+      "    if (query.dir.isNotEmpty) 'dir': query.dir,",
       "  }));",
-      "  if (res.statusCode != 200) {",
-      `    throw Exception('GET ${routePath} failed (\${res.statusCode})');`,
+      "  if (__response__0.statusCode != 200) {",
+      `    throw Exception('GET ${routePath} failed (\${__response__0.statusCode})');`,
       "  }",
-      `  return LoomPage.fromJson(res.body, ${aggregate}.fromJson);`,
+      `  return __AppPage.fromJson(__response__0.body, ${aggregate}.fromJson);`,
       "});",
     );
   }
   return lines(
     `final ${varName}Provider = FutureProvider<List<${aggregate}>>((ref) async {`,
-    `  final res = await http.get(apiUri('${routePath}'));`,
-    "  if (res.statusCode != 200) {",
-    `    throw Exception('GET ${routePath} failed (\${res.statusCode})');`,
+    `  final __response__0 = await http.get(apiUri('${routePath}'));`,
+    "  if (__response__0.statusCode != 200) {",
+    `    throw Exception('GET ${routePath} failed (\${__response__0.statusCode})');`,
     "  }",
     // A declared `find all(): T[]` serves the rows themselves; the
     // paged-by-default auto-`findAll` wraps them in `{items, …}`.
     ...(read.bareList
-      ? ["  final items = jsonDecode(res.body) as List<dynamic>;"]
+      ? ["  final items = jsonDecode(__response__0.body) as List<dynamic>;"]
       : [
-          "  final body = jsonDecode(res.body) as Map<String, dynamic>;",
+          "  final body = jsonDecode(__response__0.body) as Map<String, dynamic>;",
           "  final items = body['items'] as List<dynamic>;",
         ]),
     "  return items",
@@ -418,8 +421,8 @@ function renderReadProvider(read: FlutterRead): string {
 
 /** The paged-read vocabulary: the query key and the decoded envelope.
  *
- *  `LoomQuery` is a named RECORD, not a class — `.family` keys are compared by
- *  `==`, and records give structural equality for free.  `LoomPage` carries the
+ *  `QueryView` is a named RECORD, not a class — `.family` keys are compared by
+ *  `==`, and records give structural equality for free.  `AppPage` carries the
  *  page COUNT alongside the rows, which is what a server-driven pager needs to
  *  know whether "Next" is live; the unpaged provider shape (a bare `List<T>`)
  *  cannot express that, which is why `Table`'s pager was unreachable on Flutter
@@ -428,7 +431,7 @@ const PAGED_PREAMBLE = lines(
   "/// Query key for a server-paged read.  A record so Riverpod's `.family`",
   "/// caches by VALUE — a class without a hand-written `==` would miss the",
   "/// cache on every rebuild and refetch forever.",
-  "typedef LoomQuery = ({int page, int pageSize, String sort, String dir});",
+  "typedef __QueryView = ({int page, int pageSize, String sort, String dir});",
   "",
   "/// One page of a server-paged read: the rows plus the WHOLE page-metadata",
   "/// half of the `paged` wire envelope.  The pager only needs `totalPages`,",
@@ -437,8 +440,8 @@ const PAGED_PREAMBLE = lines(
   "/// here is a member the DSL cannot reach.",
   "/// `totalPages` is clamped to at least 1 so an empty collection still reads",
   '/// "Page 1 of 1" rather than "of 0".',
-  "class LoomPage<T> {",
-  "  const LoomPage({",
+  "class __AppPage<T> {",
+  "  const __AppPage({",
   "    required this.items,",
   "    required this.page,",
   "    required this.pageSize,",
@@ -452,20 +455,20 @@ const PAGED_PREAMBLE = lines(
   "  final int total;",
   "  final int totalPages;",
   "",
-  "  static LoomPage<T> fromJson<T>(",
+  "  static __AppPage<T> fromJson<T>(",
   "    String body,",
   "    T Function(Map<String, dynamic>) fromItem,",
   "  ) {",
-  "    final map = jsonDecode(body) as Map<String, dynamic>;",
-  "    final items = (map['items'] as List<dynamic>)",
+  "    final json = jsonDecode(body) as Map<String, dynamic>;",
+  "    final items = (json['items'] as List<dynamic>)",
   "        .map((e) => fromItem(e as Map<String, dynamic>))",
   "        .toList();",
-  "    final pages = (map['totalPages'] as num?)?.toInt() ?? 1;",
-  "    return LoomPage<T>(",
+  "    final pages = (json['totalPages'] as num?)?.toInt() ?? 1;",
+  "    return __AppPage<T>(",
   "      items: items,",
-  "      page: (map['page'] as num?)?.toInt() ?? 1,",
-  "      pageSize: (map['pageSize'] as num?)?.toInt() ?? items.length,",
-  "      total: (map['total'] as num?)?.toInt() ?? items.length,",
+  "      page: (json['page'] as num?)?.toInt() ?? 1,",
+  "      pageSize: (json['pageSize'] as num?)?.toInt() ?? items.length,",
+  "      total: (json['total'] as num?)?.toInt() ?? items.length,",
   "      totalPages: pages < 1 ? 1 : pages,",
   "    );",
   "  }",
@@ -473,10 +476,10 @@ const PAGED_PREAMBLE = lines(
 );
 
 /** The call every successful write emits; the page shells sniff it to import
- *  `reads.dart` on demand. */
-export const FLUTTER_INVALIDATE_MARKER = "invalidateReads(";
+ *  `providers.dart` on demand. */
+export const FLUTTER_INVALIDATE_MARKER = "invalidateQueries(";
 
-/** `lib/reads.dart` for a ui with no read providers whose pages still call the
+/** `lib/providers.dart` for a ui with no read providers whose pages still call the
  *  cache-drop entry points (nothing to drop). */
 export function renderReadsInvalidationOnly(): string {
   return `${lines(
@@ -495,7 +498,7 @@ export function renderReadsInvalidationOnly(): string {
  *  stays mounted, so without this a detail page shows pre-operation state and a
  *  list omits the row a create just added.
  *
- *  `invalidateReadsIn(container, 'Order')` drops that aggregate's list + by-id
+ *  `invalidateQueriesIn(container, 'Order')` drops that aggregate's list + by-id
  *  reads (a `.family` invalidates every key); a read that is not owned by one
  *  aggregate — a projection aggregates across them, an entity history belongs to
  *  its record, a workflow instance advances on any write — drops on every write, and no aggregate (a workflow, which may
@@ -515,7 +518,7 @@ function renderInvalidation(reads: readonly FlutterRead[]): string {
     "/// Drops the cached reads a write made stale — [aggregate]'s, or all of them",
     "/// when null.  Reads that span aggregates (projections, entity histories) drop",
     "/// on every write.",
-    "void invalidateReadsIn(ProviderContainer container, [String? aggregate]) {",
+    "void invalidateQueriesIn(ProviderContainer container, [String? aggregate]) {",
     ...[...owned].flatMap(([agg, group]) => [
       `  if (aggregate == null || aggregate == '${agg}') {`,
       ...group.map((r) => `    container.invalidate(${r.varName}Provider);`),
@@ -524,13 +527,13 @@ function renderInvalidation(reads: readonly FlutterRead[]): string {
     ...shared.map((r) => `  container.invalidate(${r.varName}Provider);`),
     "}",
     "",
-    "/// [invalidateReadsIn] for the app's own container, from a widget callback.",
-    "void invalidateReads(BuildContext context, [String? aggregate]) =>",
-    "    invalidateReadsIn(ProviderScope.containerOf(context, listen: false), aggregate);",
+    "/// [invalidateQueriesIn] for the app's own container, from a widget callback.",
+    "void invalidateQueries(BuildContext context, [String? aggregate]) =>",
+    "    invalidateQueriesIn(ProviderScope.containerOf(context, listen: false), aggregate);",
   );
 }
 
-/** Emit `lib/reads.dart` — every read provider a ui's pages issue, over
+/** Emit `lib/providers.dart` — every read provider a ui's pages issue, over
  *  `package:http` + the Track A `fromJson` models.  Returns "" when the ui has
  *  no reads (the caller then emits neither this file nor `lib/config.dart`). */
 export function renderReadProviders(

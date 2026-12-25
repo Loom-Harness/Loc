@@ -1553,9 +1553,9 @@ function fkLoaders(fields: readonly FlutterFormField[]): string[] {
       "    try {",
       "      final rows = <Map<String, dynamic>>[];",
       "      for (var page = 1; ; page++) {",
-      `        final res = await http.get(apiUri('/${l.collection}?page=$page&pageSize=${PAGED_MAX_PAGE_SIZE}'));`,
-      "        if (res.statusCode < 200 || res.statusCode >= 300) break;",
-      "        final decoded = jsonDecode(res.body);",
+      `        final __response__0 = await http.get(apiUri('/${l.collection}?page=$page&pageSize=${PAGED_MAX_PAGE_SIZE}'));`,
+      "        if (__response__0.statusCode < 200 || __response__0.statusCode >= 300) break;",
+      "        final decoded = jsonDecode(__response__0.body);",
       "        final raw = decoded is Map<String, dynamic> ? decoded['items'] : decoded;",
       "        if (raw is! List) break;",
       "        rows.addAll(raw.whereType<Map<String, dynamic>>());",
@@ -1610,21 +1610,21 @@ function filePickers(fields: readonly FlutterFormField[]): string[] {
       `  Future<void> ${pickerId(f.wireName)}() async {`,
       "    final picked = await FilePicker.platform.pickFiles(withData: true);",
       "    if (picked == null || picked.files.isEmpty) return;",
-      "    final pf = picked.files.single;",
-      "    if (pf.bytes == null) return;",
+      "    final __file__0 = picked.files.single;",
+      "    if (__file__0.bytes == null) return;",
       "    try {",
-      "      final req = http.MultipartRequest('POST', apiUri('/files'))",
-      "        ..files.add(http.MultipartFile.fromBytes('file', pf.bytes!, filename: pf.name));",
-      "      final resp = await http.Response.fromStream(await req.send());",
+      "      final __request__0 = http.MultipartRequest('POST', apiUri('/files'))",
+      "        ..files.add(http.MultipartFile.fromBytes('file', __file__0.bytes!, filename: __file__0.name));",
+      "      final __response__0 = await http.Response.fromStream(await __request__0.send());",
       "      if (!mounted) return;",
-      "      if (resp.statusCode >= 200 && resp.statusCode < 300) {",
-      `        setState(() => ${st} = FileRef.fromJson(jsonDecode(resp.body) as Map<String, dynamic>));`,
+      "      if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
+      `        setState(() => ${st} = FileRef.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>));`,
       "      } else {",
-      // Escaped template literal — the `${resp.statusCode}` stays Dart interp.
-      "        setState(() => _error = ServerErrors.fromResponse(resp.statusCode, resp.body).formLevel(const <String>[]));",
+      // Escaped template literal — the `${__response__0.statusCode}` stays Dart interp.
+      "        setState(() => _formError = ServerErrors.fromResponse(__response__0.statusCode, __response__0.body).formLevel(const <String>[]));",
       "      }",
       "    } catch (e) {",
-      "      if (mounted) setState(() => _error = ServerIssue.unreachable);",
+      "      if (mounted) setState(() => _formError = ServerIssue.unreachable);",
       "    }",
       "  }",
     );
@@ -2107,7 +2107,7 @@ function fileRequiredMessage(f: FlutterFormField): string {
 
 /** The required-file guards for a form's `file` inputs.  A `file` input is not a
  *  `FormField`, so the `Form`'s validator sweep never sees it — a required one is
- *  enforced here instead, with the same visible `_error` banner a failed request
+ *  enforced here instead, with the same visible `_formError` banner a failed request
  *  uses. */
 function requiredFileGuards(fields: readonly FlutterFormField[]): string[] {
   const out: string[] = [];
@@ -2116,7 +2116,7 @@ function requiredFileGuards(fields: readonly FlutterFormField[]): string[] {
     const cond = presenceCond(f.presence);
     out.push(
       `    if (${cond ? `${cond} && ` : ""}${stateId(f.wireName)} == null) {`,
-      `      setState(() => _error = ServerIssue.plain(${fileRequiredMessage(f)}));`,
+      `      setState(() => _formError = ServerIssue.plain(${fileRequiredMessage(f)}));`,
       "      return;",
       "    }",
     );
@@ -2135,8 +2135,8 @@ function serverKey(f: FlutterFormField): string {
 function serverFieldError(f: FlutterFormField): string {
   const key = `'${dartStr(serverKey(f))}'`;
   return (
-    `if (_server?.fields[${key}] != null) Padding(padding: const EdgeInsets.only(bottom: 8), ` +
-    `child: Text(_server!.fields[${key}]!.text, style: TextStyle(color: Theme.of(context).colorScheme.error))),`
+    `if (_serverErrors?.fields[${key}] != null) Padding(padding: const EdgeInsets.only(bottom: 8), ` +
+    `child: Text(_serverErrors!.fields[${key}]!.text, style: TextStyle(color: Theme.of(context).colorScheme.error))),`
   );
 }
 
@@ -2319,12 +2319,12 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
     ...requiredFileGuards(spec.fields),
     "    setState(() {",
     "      _submitting = true;",
-    "      _error = null;",
-    ...(hasSlots ? ["      _server = null;"] : []),
+    "      _formError = null;",
+    ...(hasSlots ? ["      _serverErrors = null;"] : []),
     "    });",
     ...bodyAssembly(spec.fields),
     "    try {",
-    `      final res = await http.post(apiUri('${spec.pathExpr}'),`,
+    `      final __response__0 = await http.post(apiUri('${spec.pathExpr}'),`,
     // #27 / F-023 — a `versioned` update carries the loaded record's version as
     // a QUOTED entity-tag (RFC 9110 §8.8.3, the spelling every backend parses),
     // so a concurrent edit is refused (409/412) instead of silently overwritten.
@@ -2332,12 +2332,12 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
       ? "          headers: {'Content-Type': 'application/json', if (widget.expectedVersion != null) 'If-Match': '\"${widget.expectedVersion}\"'},"
       : "          headers: const {'Content-Type': 'application/json'},",
     "          body: jsonEncode(body));",
-    "      if (res.statusCode >= 200 && res.statusCode < 300) {",
+    "      if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
     "        if (!mounted) return;",
     ...invalidateCall(spec, invalidates),
     // A run that created a record opens it in place of the form.
     spec.resultSegment
-      ? `        Navigator.of(context).pushReplacementNamed('/${spec.resultSegment}/\${jsonDecode(res.body) as String}');`
+      ? `        Navigator.of(context).pushReplacementNamed('/${spec.resultSegment}/\${jsonDecode(__response__0.body) as String}');`
       : "        Navigator.of(context).pop();",
     "        return;",
     "      }",
@@ -2345,17 +2345,17 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
     // rest is the banner's form-level message.
     ...(hasSlots
       ? [
-          "      final server = ServerErrors.fromResponse(res.statusCode, res.body);",
+          "      final server = ServerErrors.fromResponse(__response__0.statusCode, __response__0.body);",
           "      setState(() {",
-          "        _server = server;",
-          "        _error = server.formLevel(_serverFields);",
+          "        _serverErrors = server;",
+          "        _formError = server.formLevel(_fieldNames);",
           "      });",
         ]
       : [
-          "      setState(() => _error = ServerErrors.fromResponse(res.statusCode, res.body).formLevel(const <String>[]));",
+          "      setState(() => _formError = ServerErrors.fromResponse(__response__0.statusCode, __response__0.body).formLevel(const <String>[]));",
         ]),
     "    } catch (e) {",
-    "      setState(() => _error = ServerIssue.unreachable);",
+    "      setState(() => _formError = ServerIssue.unreachable);",
     "    } finally {",
     "      if (mounted) setState(() => _submitting = false);",
     "    }",
@@ -2365,13 +2365,13 @@ function submitMethod(spec: FlutterFormSpec, invalidates: boolean): string[] {
 
 /** The cache drop a successful write runs before it closes: the operated-on
  *  aggregate's reads, or every read for a workflow.  Absent when the ui issues
- *  no reads (`lib/reads.dart` does not exist). */
+ *  no reads (`lib/providers.dart` does not exist). */
 function invalidateCall(spec: FlutterFormSpec, invalidates: boolean): string[] {
   if (!invalidates) return [];
   return [
     spec.invalidatesAllReads
-      ? "        invalidateReads(context);"
-      : `        invalidateReads(context, '${dartStr(spec.aggregate)}');`,
+      ? "        invalidateQueries(context);"
+      : `        invalidateQueries(context, '${dartStr(spec.aggregate)}');`,
   ];
 }
 
@@ -2382,15 +2382,15 @@ function destroySubmitMethod(spec: FlutterFormSpec, invalidates: boolean): strin
     "  Future<void> _submit() async {",
     "    setState(() => _submitting = true);",
     "    try {",
-    `      final res = await http.delete(apiUri('${spec.pathExpr}'));`,
-    "      if (res.statusCode >= 200 && res.statusCode < 300) {",
+    `      final __response__0 = await http.delete(apiUri('${spec.pathExpr}'));`,
+    "      if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) {",
     "        if (!mounted) return;",
     ...invalidateCall(spec, invalidates),
     "        Navigator.of(context).pop();",
     "        return;",
     "      }",
     // The problem's own sentence ("Order is still referenced …").
-    "      if (mounted) showRefusalToast(context, refusalOf(res.statusCode, res.body));",
+    "      if (mounted) showRefusalToast(context, refusalOf(__response__0.statusCode, __response__0.body));",
     "    } catch (e) {",
     "      if (mounted) showRefusalToast(context, ServerIssue.unreachable);",
     "    } finally {",
@@ -2436,10 +2436,10 @@ export function renderFormWidget(spec: FlutterFormSpec, invalidates = false): st
   if (spec.takesRecord) idField.push("  final Map<String, dynamic>? record;");
 
   const errorBanner =
-    "        if (_error != null)\n" +
+    "        if (_formError != null)\n" +
     "          Padding(padding: const EdgeInsets.only(bottom: 8), child: Semantics(identifier: " +
     dartStringLit(`${spec.testid}${FORM_ERROR_TESTID_SUFFIX}`) +
-    ", liveRegion: true, child: Text(_error!.text, style: TextStyle(color: Theme.of(context).colorScheme.error)))),";
+    ", liveRegion: true, child: Text(_formError!.text, style: TextStyle(color: Theme.of(context).colorScheme.error)))),";
   const emittedGroups = new Set<string>();
   const inputChildren = spec.fields.flatMap((f) => {
     const out: string[] = [];
@@ -2488,12 +2488,12 @@ export function renderFormWidget(spec: FlutterFormSpec, invalidates = false): st
   if (spec.kind !== "destroy") stateMembers.push("  final _formKey = GlobalKey<FormState>();");
   stateMembers.push(...stateDecls(spec.fields));
   stateMembers.push("  bool _submitting = false;");
-  if (spec.kind !== "destroy") stateMembers.push("  ServerIssue? _error;");
+  if (spec.kind !== "destroy") stateMembers.push("  ServerIssue? _formError;");
   if (spec.kind !== "destroy" && spec.fields.length > 0) {
     // The last rejected submit, and the field keys this form renders a slot for.
-    stateMembers.push("  ServerErrors? _server;");
+    stateMembers.push("  ServerErrors? _serverErrors;");
     stateMembers.push(
-      `  static const _serverFields = <String>[${spec.fields.map((f) => `'${dartStr(serverKey(f))}'`).join(", ")}];`,
+      `  static const _fieldNames = <String>[${spec.fields.map((f) => `'${dartStr(serverKey(f))}'`).join(", ")}];`,
     );
   }
 
@@ -2560,7 +2560,7 @@ export function renderFormsFile(
   /** True when the ui ships `lib/i18n.dart`: the server's refusals localize by
    *  code through its `t`. */
   i18n = false,
-  /** True when the ui issues reads (`lib/reads.dart` exists): a successful write
+  /** True when the ui issues reads (`lib/providers.dart` exists): a successful write
    *  drops the cached reads it made stale. */
   invalidatesReads = false,
   /** True when a destroy form or a page's `Action` button shows a refusal in a
@@ -2590,7 +2590,7 @@ export function renderFormsFile(
     ...(i18n || blocks.some(callsTranslate) ? ["import 'i18n.dart';"] : []),
     ...(usesFile ? ["import 'models.dart';"] : []),
     // Only a form invalidates reads; the toast helpers alone never do.
-    ...(invalidatesReads && forms.length > 0 ? ["import 'reads.dart';"] : []),
+    ...(invalidatesReads && forms.length > 0 ? ["import 'providers.dart';"] : []),
     ...(blocks.some((b) => b.includes("FormText.")) ? ["import 'form_text.dart';"] : []),
     "",
     ...blocks.flatMap((b, i) => (i === 0 ? [b] : ["", b])),
@@ -2617,11 +2617,11 @@ export function renderGatesFile(
         const path = `/${routeSegmentFor(agg.name)}/$id/can_${op.segment}`;
         return [
           `final ${canProbeProviderName(agg.name, op.name)} = FutureProvider.autoDispose.family<bool, String>((ref, id) async {`,
-          `  final res = await http.get(apiUri('${path}'));`,
-          "  if (res.statusCode != 200) {",
-          `    throw Exception('GET ${path} failed (\${res.statusCode})');`,
+          `  final __response__0 = await http.get(apiUri('${path}'));`,
+          "  if (__response__0.statusCode != 200) {",
+          `    throw Exception('GET ${path} failed (\${__response__0.statusCode})');`,
           "  }",
-          "  return (jsonDecode(res.body) as Map<String, dynamic>)['allowed'] == true;",
+          "  return (jsonDecode(__response__0.body) as Map<String, dynamic>)['allowed'] == true;",
           "});",
         ].join("\n");
       }),

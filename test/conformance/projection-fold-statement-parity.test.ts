@@ -42,7 +42,7 @@ const FIXTURE = "projection-fold-statements";
 const FOLD_FILES: Record<string, (p: string) => boolean> = {
   node: (p) => p.endsWith("/host/projections.ts"),
   dotnet: (p) => /AccountBoardOnAccount(Opened|Closed)Handler\.cs$/.test(p),
-  java: (p) => p.endsWith("LedgerDispatcher.java"),
+  java: (p) => p.endsWith("LedgerEventListener.java"),
   python: (p) => p.endsWith("/app/host/dispatch.py"),
   vanilla: (p) => /on_account_(opened|closed)\.ex$/.test(p),
 };
@@ -74,7 +74,7 @@ const ARMS: Record<string, Record<string, RegExp>> = {
     "add (int)": /state\.Entries = \(state\.Entries \?\? 0\) \+ notification\.Amount/,
     "add (money)": /state\.Charged = \(state\.Charged \?\? 0\) \+ notification\.Fee/,
     "remove (int)": /state\.Entries = \(state\.Entries \?\? 0\) - notification\.Amount/,
-    "remove (collection)": /state\.Tags\.RemoveAll\(__x => Equals\(__x, notification\.Tag\)\)/,
+    "remove (collection)": /state\.Tags\.RemoveAll\(item => Equals\(item, notification\.Tag\)\)/,
   },
   java: {
     let: /var stamped = e\.at\(\);[\s\S]*state\.setAt\(stamped\);/,
@@ -84,7 +84,7 @@ const ARMS: Record<string, Record<string, RegExp>> = {
       /state\.setCharged\(\(state\.charged\(\) == null \? [\w.]*BigDecimal\.ZERO : state\.charged\(\)\)\.add\(e\.fee\(\)\)\)/,
     "remove (int)": /state\.setEntries\(state\.entries\(\) - e\.amount\(\)\)/,
     "remove (collection)":
-      /state\.tags\(\)\.removeIf\(__x -> java\.util\.Objects\.equals\(__x, e\.tag\(\)\)\)/,
+      /state\.tags\(\)\.removeIf\(item -> java\.util\.Objects\.equals\(item, e\.tag\(\)\)\)/,
   },
   python: {
     let: /\n {4}stamped = e\.at\n[\s\S]*state\.at = stamped/,
@@ -92,7 +92,7 @@ const ARMS: Record<string, Record<string, RegExp>> = {
     "add (money)": /state\.charged = \(state\.charged or 0\) \+ e\.fee/,
     "remove (int)": /state\.entries = \(state\.entries or 0\) - e\.amount/,
     "remove (collection)":
-      /state\.tags = \[__e for __e in \(state\.tags or \[\]\) if __e != \(e\.tag\)\]/,
+      /state\.tags = \[item for item in \(state\.tags or \[\]\) if item != \(e\.tag\)\]/,
   },
   vanilla: {
     // The `let` is a real local between the rebindings of `state`.
@@ -102,7 +102,7 @@ const ARMS: Record<string, Record<string, RegExp>> = {
     "add (money)": /charged: Decimal\.add\(state\.charged \|\| Decimal\.new\(0\), event\.fee\)/,
     "remove (int)": /entries: \(state\.entries \|\| 0\) - event\.amount/,
     "remove (collection)":
-      /tags: Enum\.reject\(state\.tags \|\| \[\], fn loom_el -> loom_el == event\.tag end\)/,
+      /tags: Enum\.reject\(state\.tags \|\| \[\], fn item -> item == event\.tag end\)/,
   },
 };
 

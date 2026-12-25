@@ -69,10 +69,10 @@ export function renderElixirUnionReturn(s: ReturnStmt, opts: ElixirUnionReturnOp
 export function decideArmBeforePersist(armReturn: string, tail: readonly string[]): string[] {
   const shift = (text: string): string => indentBlock(text, "  ");
   return [
-    "    loom_arm_result =",
+    "    __result =",
     shift(armReturn),
     "",
-    "    case loom_arm_result do",
+    "    case __result do",
     "      {:error, _, _} = failure ->",
     "        failure",
     "",

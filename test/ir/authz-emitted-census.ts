@@ -40,6 +40,7 @@
 // `generateSystems` output alone — text, and for node the calls the TypeScript
 // checker resolves in it.  No boot, no docker.
 
+import { queryModuleName } from "../../src/generator/elixir/find-facade-name.js";
 import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { routedGates } from "../../src/ir/plan/gate-ladder.js";
@@ -70,7 +71,7 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
-import { lowerFirst, plural, snake } from "../../src/util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import {
@@ -134,8 +135,11 @@ export interface BypassFact {
 
 export interface ReadFact {
   readonly name: string;
-  /** The node repository method that runs it (`findByOwner`). */
+  /** The repository method the shared plan names it (`findByOwner`; .NET adds
+   *  `Async`). */
   readonly nodeMethod?: string;
+  /** The Elixir query module that runs it (`OrdersByCode`). */
+  readonly elixirModule?: string;
   readonly bypass: BypassFact;
   /** The read's OWN principal predicate — a find / retrieval `where` or a
    *  projection `where` that reads `currentUser` (`find mine() where
@@ -226,6 +230,7 @@ function contextFacts(ctx: BoundedContextIR, contexts: readonly BoundedContextIR
         .map((r) => ({
           name: r.name,
           nodeMethod: queryMethodName(ctx, r.name),
+          elixirModule: queryModuleName(ctx, r),
           // A retrieval carries its read's `ignoring` stance (`Bypassing`).
           bypass: { bypassAll: r.bypassAll === true, bypassCaps: r.bypassCaps ?? [] },
           own: ownPredicate(r.where),
@@ -509,12 +514,12 @@ const JAVA_QUERY_METHOD =
   /^[ \t]*@Query\([\s\S]*?\)\s*\n(?:\s*@\w+(?:\([^)]*\))?\s*\n)*\s*[\w<>[\]?,. ]+?\s+(\w+)\s*\(/m;
 
 /** .NET helpers a read window can delegate its predicate to: the document
- *  read's `_CapabilityVisible` and a retrieval's Ardalis `…Spec` class. */
+ *  read's `CapabilityVisible` and a retrieval's Ardalis `…Spec` class. */
 const CS_HELPERS: readonly Helper[] = [
   {
-    ref: /\b(_CapabilityVisible|\w+Spec)\b/,
+    ref: /\b(CapabilityVisible|\w+Spec)\b/,
     def: (n) =>
-      n === "_CapabilityVisible"
+      n === "CapabilityVisible"
         ? new RegExp(`\\b${esc(n)}\\([^)]*\\)\\s*=>[^;]*;`)
         : new RegExp(`class\\s+${esc(n)}\\b[\\s\\S]*?\\n\\}`),
   },
@@ -531,11 +536,11 @@ const TS_CRITERION_HELPERS: readonly Helper[] = [
 ];
 
 /** The EF `Run…` criterion read lifts query filters only when its CALLER
- *  passes a bypass (`if (bypass.All) __q = __q.IgnoreQueryFilters(…);`, and the
- *  per-capability `__ignore` branch).  That guarded lift is a lift for a
+ *  passes a bypass (`if (bypass.All) query = query.IgnoreQueryFilters(…);`, and
+ *  the per-capability `ignore` branch).  That guarded lift is a lift for a
  *  bypass-all site and none for any other. */
 const EF_GUARDED_LIFT =
-  /if \(bypass\.All\) __q = __q\.IgnoreQueryFilters\([^)]*\);|if \(__ignore\.Length > 0\) __q = __q\.IgnoreQueryFilters\(__ignore\);/g;
+  /if \(bypass\.All\) query = query\.IgnoreQueryFilters\([^)]*\);|if \(ignore\.Length > 0\) query = query\.IgnoreQueryFilters\(ignore\);/g;
 
 export const LOCATORS: Record<VariantId, Locator> = {
   // ── Hono + Drizzle ────────────────────────────────────────────────────────
@@ -590,21 +595,22 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // one iff the model declares it for the entity AND the site does not lift it
   // (`IgnoreQueryFilters()` with no list lifts EVERY filter — F2-ADP-1 — and a
   // named list lifts the ones it names).  A document aggregate filters in-app
-  // through `_CapabilityVisible`, inlined into the window as a helper.
+  // through `CapabilityVisible`, inlined into the window as a helper.
   dotnet: {
     files: (p) => p.endsWith(".cs") && !/(^|\/)(Tests?|Migrations)\//.test(p),
     openers: [CS_METHOD()],
     // A TPH concrete is read from its root set — `_db.Vehicles.OfType<Car>()`
-    // (also off the `__db` fork) — so the `OfType` argument names the storage.
+    // (also off the `tracker` fork) — so the `OfType` argument names the storage.
     reads: [
-      /\b_?_db\.\w+\.OfType<(\w+)>\(\)/,
+      /\b(?:_db|tracker)\.\w+\.OfType<(\w+)>\(\)/,
       /\b_db\.(\w+)\b(?!\.(?:Add|Remove|Update|Attach|Entry)\(|\.OfType<)/,
     ],
     helpers: CS_HELPERS,
+    nodeMethods: true,
     classify: csClassify,
     carries: (f, site, agg, files) => {
       // In-app (document) rendering.
-      if (/_CapabilityVisible/.test(site.window)) {
+      if (/CapabilityVisible/.test(site.window)) {
         return f.kind === "deny"
           ? INAPP_FALSE.test(site.window)
           : carriesClaims(site.window, f, CS_PRINCIPAL);
@@ -642,8 +648,9 @@ export const LOCATORS: Record<VariantId, Locator> = {
     reads: [/"[^"\n]*?(?<!(?:AND|OR|NOT) \(?EXISTS \(SELECT 1 )\bFROM\s+(?:"?\w+"?\.)?"?(\w+)"?/i],
     prepare: (_files, text) => inlineDapperScope(text, { runtime: true }),
     helpers: CS_HELPERS,
-    // A criterion read assembles its conjuncts into `__caps` AHEAD of the
-    // `FROM` literal (`__caps.Add("1 = 0")`), so the window opens at the method.
+    nodeMethods: true,
+    // A criterion read assembles its conjuncts into a local AHEAD of the
+    // `FROM` literal (`parts.Add("1 = 0")`), so the window opens at the method.
     preamble: true,
     classify: csClassify,
     carries: (f, site) => {
@@ -651,14 +658,14 @@ export const LOCATORS: Record<VariantId, Locator> = {
         return /\b1\s*=\s*0\b/.test(site.window) || INAPP_FALSE.test(site.window);
       return (
         // The SQL must REFERENCE the principal parameter — binding
-        // `new { __cu_tenantId = … }` beside a WHERE that never names it is
+        // `new { currentUserTenantId = … }` beside a WHERE that never names it is
         // exactly the aggregation leak's Dapper shape (mutation-proved).
         carriesClaims(
           site.window,
           f,
-          (c) => new RegExp(`"[^"\\n]*@__cu_${esc(c)}(?:__\\w+)?\\b[^"\\n]*"`),
+          (c) => new RegExp(`"[^"\\n]*@currentUser${esc(upperFirst(c))}(?:Guid)?\\d*\\b[^"\\n]*"`),
         ) ||
-        (/_CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
+        (/CapabilityVisible/.test(site.window) && carriesClaims(site.window, f, CS_PRINCIPAL)) ||
         // A criterion read over a document blob filters in-app with the
         // restriction inlined (so a call-site bypass can drop it per
         // capability): the claim must sit inside the `.Where(x => …)` lambda
@@ -676,7 +683,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // Sites: JPQL `@Query` strings, `entityManager.createQuery` in the
   // projection reads, the document repository's raw jdbc reads.  A principal
   // (tenancy) conjunct is ENTITY-level: an auto-enabled Hibernate `@Filter`
-  // whose condition binds the claim as a `:__cu<Claim>` parameter, on the
+  // whose condition binds the claim as a `:currentUser<Claim>` parameter, on the
   // aggregate's entity or (TPH) its root — carried by every query of that
   // entity except one that `disableFilter`s it.  A document read renders it
   // in-app, and a native read inline.  The deny carve-out is ENTITY-level too
@@ -684,6 +691,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // it were ever rendered as a named `@Filter`, a site that disables that
   // filter lifts it.
   java: {
+    nodeMethods: true,
     files: (p) => p.endsWith(".java") && !/\/src\/test\//.test(p),
     openers: [JAVA_METHOD, JAVA_QUERY_METHOD],
     reads: [
@@ -749,10 +757,10 @@ export const LOCATORS: Record<VariantId, Locator> = {
         (c) =>
           new RegExp(
             // In the JPQL (SpEL or the named parameter), or an in-app
-            // comparison — NOT the `.setParameter("__cuTenantId", __cu.tenantId())`
+            // comparison — NOT the `.setParameter("__cuTenantId", currentUser.tenantId())`
             // binding, which survives a WHERE that dropped the conjunct (the
             // aggregation leak's JPA shape, mutation-proved).
-            `(?:@currentUserAccessor\\.user\\(\\)\\?\\.${esc(c)}(?:AsUuid)?\\(\\)|"[^"]*:__cu${esc(pascal(c))}\\b[^"]*"|Objects\\.equals\\([^;]*?\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)|\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)\\s*(?:\\+|\\)|\\.|==|!=|&&|\\|\\|))`,
+            `(?:@currentUserAccessor\\.user\\(\\)\\?\\.${esc(c)}(?:AsUuid)?\\(\\)|"[^"]*:__cu${esc(pascal(c))}\\b[^"]*"|Objects\\.equals\\([^;]*?\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)|(?<!setParameter\\([^\\n]*)\\bcurrentUser\\.${esc(c)}(?:AsUuid)?\\(\\)\\s*(?:\\+|\\)|\\.|==|!=|&&|\\|\\|))`,
           ),
       );
     },
@@ -779,6 +787,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
       /\bsession\.get\((\w+)/,
     ],
     classify: pyClassify,
+    nodeMethods: true,
     carries: (f, site, agg, files) => {
       const inline =
         f.kind === "deny"
@@ -808,6 +817,7 @@ export const LOCATORS: Record<VariantId, Locator> = {
   // each subtype's own restriction guarded by `kind`.  An in-app (document)
   // read and the write scope's load carry theirs inline.
   elixir: {
+    nodeMethods: true,
     files: (p) => p.endsWith(".ex") && !/(^|\/)(test|priv)\//.test(p),
     openers: [/^[ \t]*defp?\s+(\w+[?!]?)/m],
     reads: [
@@ -820,11 +830,11 @@ export const LOCATORS: Record<VariantId, Locator> = {
       /\bEcto\.Query\.(?:order_by|where|select|limit)\(\s*([A-Z][\w.]+)/,
       /^\s*([A-Z][\w.]+)\s*\n\s*\|>[^\n]*\n?(?:\s*\|>[^\n]*\n?)*?\s*\|>\s*(?:Repo|RepoRecords)\.all\(\)/m,
     ],
-    // `__denied?/1` is the document deny carve-out's in-app predicate
+    // `denied?/1` is the document deny carve-out's in-app predicate
     // (`Enum.member?([], row)` — membership in the empty set, always false).
     helpers: [
       {
-        ref: /\b(__denied\?)\(/,
+        ref: /\b(denied\?)\(/,
         def: (n) => new RegExp(`defp\\s+${esc(n)}\\([^)]*\\),\\s*do:[^\\n]*`),
       },
     ],
@@ -1025,7 +1035,7 @@ function javaClassify(label: string): ReadKind | undefined {
 function pyClassify(label: string): ReadKind | undefined {
   const l = norm(label);
   if (["save", "delete", "insert", "update", "hydrate", "towire"].includes(l)) return "write";
-  // `_can_read_org` is the `x-tenant-context` switch gate's admission read of the
+  // `_can_read_tenant` is the `x-tenant-context` switch gate's admission read of the
   // registry: it must carry the registry's full read scope, like a by-id read.
   if (
     [
@@ -1036,7 +1046,7 @@ function pyClassify(label: string): ReadKind | undefined {
       "list",
       "history",
       "getbyid",
-      "canreadorg",
+      "canreadtenant",
     ].includes(l)
   )
     return "root";
@@ -1078,7 +1088,7 @@ function efFilterName(
         body = guard[2] ?? "";
       }
       if (f.kind === "deny" && /^\s*false\s*$/.test(body)) return m[1];
-      if (f.kind !== "deny" && /_currentUser|__SelfScope|CurrentUser/.test(body)) return m[1];
+      if (f.kind !== "deny" && /_currentUser|SelfScope|CurrentUser/.test(body)) return m[1];
     }
   }
   return undefined;
@@ -1121,7 +1131,7 @@ function javaCallerWindow(site: ReadSite, files: ReadonlyMap<string, string>): s
 /** The names of the auto-enabled Hibernate `@Filter`s that carry principal
  *  conjunct `f` for `agg`: a filter on the aggregate's entity, or on an entity
  *  it `extends` (a TPH concrete's are hosted on the root), whose condition
- *  binds every claim of `f` as a `:__cu<Claim>` parameter. */
+ *  binds every claim of `f` as a `:currentUser<Claim>` parameter. */
 function javaPrincipalFilterNames(
   f: FilterFact,
   agg: AggFacts,
@@ -1141,7 +1151,9 @@ function javaPrincipalFilterNames(
       const cond = m[2] ?? "";
       if (
         f.claims.every((c) =>
-          new RegExp(`:__cu(?:Subtree|IsNull|Name|Csv)?${esc(pascal(c))}(?:AsUuid)?\\b`).test(cond),
+          new RegExp(
+            `:currentUser(?:Subtree|IsNull|Name|Csv)?${esc(pascal(c))}(?:AsUuid)?\\b`,
+          ).test(cond),
         )
       ) {
         out.push(m[1]!);
@@ -1336,7 +1348,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   const fileLabel = norm(site.fileLabel);
   const byName = (r: ReadFact): boolean => {
     const n = norm(r.name);
-    if (loc.nodeMethods && r.nodeMethod !== undefined && label === norm(r.nodeMethod)) return true;
+    if (loc.nodeMethods && r.nodeMethod !== undefined) {
+      const method = norm(r.nodeMethod);
+      if (label === method || label === `${method}async`) return true;
+    }
     if (r.name === "all" && ["findall", "findallpaged", "list", "listall"].includes(label))
       return true;
     return (
@@ -1356,7 +1371,15 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
     );
   };
   const find =
-    agg.finds.find(byName) ?? agg.finds.find((r) => fileLabel === norm(r.name) && label === "run");
+    agg.finds.find(byName) ??
+    agg.finds.find(
+      (r) =>
+        label === "run" &&
+        (fileLabel === norm(r.name) ||
+          (variant === "elixir" &&
+            r.elixirModule !== undefined &&
+            fileLabel === norm(r.elixirModule))),
+    );
   if (find) {
     return {
       ...site,
@@ -2003,6 +2026,10 @@ interface MaskLocator {
   readonly rawUse: (agg: string) => RegExp;
   /** The line of a raw use that makes it an audit SNAPSHOT (allowed). */
   readonly snapshot: RegExp;
+  /** The snapshot local is only ever an argument on a line of its own (the
+   *  audit row's constructor).  Its name is an ordinary word, so the name alone
+   *  does not prove that the value stays out of a response. */
+  readonly snapshotIsArgument?: true;
   /** A masked key spelled as an audit-history literal. */
   readonly historyKey: (field: string) => RegExp;
 }
@@ -2017,7 +2044,8 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     partRecord: (part) => new RegExp(`\\b${esc(part)}Response(?:::|\\.)fromMasked\\b`),
     partMapper: (part) => new RegExp(`\\bstatic\\s+${esc(part)}Response\\s+fromMasked\\(`),
     rawUse: (agg) => new RegExp(`\\b${esc(agg)}Response(?:\\.from|::from)\\b(?!Masked)`),
-    snapshot: /\bvar\s+__(?:before|after|auditBefore\d+)\s*=/,
+    snapshot: /\bvar\s+(?:before|after|auditBefore)\d*\s*=/,
+    snapshotIsArgument: true,
     historyKey: (f) => new RegExp(`snapshotValue\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   python: {
@@ -2027,12 +2055,11 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
     historyKey: (f) => new RegExp(`audit_snapshot_value\\([^,]+,\\s*"${esc(f)}"\\)`),
   },
   elixir: {
-    masked: () => /^[ \t]*defp\s+serialize\(record\)\s+do/m,
-    rawUse: () => /\bserialize_unmasked\(record\)/,
+    masked: (agg) => new RegExp(`^[ \\t]*defp\\s+serialize\\(${esc(snake(agg))}\\)\\s+do`, "m"),
+    rawUse: (agg) => new RegExp(`\\bserialize_unmasked\\(${esc(snake(agg))}\\)`),
     // The masked serializer's own first line is the one allowed raw use; the
     // audit writer's `before:`/`after:` snapshots are the others.
-    snapshot:
-      /\bwire\s*=\s*serialize_unmasked\(record\)|\b(?:before|after):\s*serialize_unmasked\(/,
+    snapshot: /\bwire\s*=\s*serialize_unmasked\(\w+\)|\b(?:before|after):\s*serialize_unmasked\(/,
     // A history entry is a change row naming its field (`%{"field" =>
     // "salary", …}`) or the key list the unmasked entries fold over
     // (`Enum.flat_map(["name", "grade"], …)`); a handler's request key list
@@ -2208,8 +2235,15 @@ export function maskSweep(
         // java: the audit row's constructor takes the `after` snapshot as the
         // argument following the captured `before` one.
         const before = text.slice(text.lastIndexOf("\n", lineStart - 2) + 1, lineStart);
-        if (/^\s*__auditBefore\d+,\s*$/.test(before)) continue;
-        if (!m.snapshot.test(line)) {
+        if (/^\s*auditBefore\d*,\s*$/.test(before)) continue;
+        const local = m.snapshotIsArgument && /\bvar\s+(\w+)\s*=/.exec(line)?.[1];
+        const rest = text.slice(lineEnd, scopeAt(scopes, at).end).split("\n");
+        const escapes =
+          !!local &&
+          rest.some(
+            (l) => new RegExp(`\\b${local}\\b`).test(l) && !new RegExp(`^\\s*${local},$`).test(l),
+          );
+        if (!m.snapshot.test(line) || escapes) {
           findings.push(
             `M2 ${variant} ${fact.aggregate}: raw serializer used outside an audit snapshot at ${short}:${lineOf(text, at)}: ${line.trim().slice(0, 120)}`,
           );

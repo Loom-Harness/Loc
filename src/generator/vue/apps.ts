@@ -17,8 +17,8 @@ ${gatewayAppTs()}
 const apps = ref<GatewayApp[]>([]);
 onMounted(async () => {
   try {
-    const r = await fetch(${JSON.stringify(GATEWAY_APPS_PATH)});
-    const list: unknown = r.ok ? await r.json() : [];
+    const response = await fetch(${JSON.stringify(GATEWAY_APPS_PATH)});
+    const list: unknown = response.ok ? await response.json() : [];
     if (Array.isArray(list)) apps.value = list as GatewayApp[];
   } catch {
     // Outside a gateway there is no list: render nothing.

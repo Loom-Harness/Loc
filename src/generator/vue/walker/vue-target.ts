@@ -25,9 +25,9 @@ import {
   defaultInitForJs,
   escapeJsFamilyText,
   hookFnName,
-  hookVarName,
   jsRichTranslateCall,
   lowerFirstName,
+  queryLocal,
   referencesIdent,
   renderJsMatch,
   renderJsVariantMatch,
@@ -94,7 +94,7 @@ export const vueTarget: WalkerTarget = {
 
   // The chart component takes a FLAT point list, so the `x:`/`y:` accessors are
   // applied here rather than passed along as key names — the same split
-  // Flutter's `LoomChartPoint` draws.  `Number(...)` is the coercion the shared
+  // Flutter's `AppChartPoint` draws.  `Number(...)` is the coercion the shared
   // JS default already applies for the same reason: a `money` field parses into
   // a `Decimal`, which nothing can plot.
   renderChartData({ queryExpr, dataKey, seriesField }) {
@@ -229,7 +229,7 @@ export const vueTarget: WalkerTarget = {
   /** `<RefLabel>` (`src/components/RefLabel.vue`) — the pack's
    *  `shortId` text becomes its default slot, i.e. the fallback.  The page
    *  shell imports the SFC off this tag (a default export the walker's
-   *  named-import map cannot carry — the `LoomChart` discipline). */
+   *  named-import map cannot carry — the `AppChart` discipline). */
   renderRefLabelWrap(spec) {
     return {
       open: `<RefLabel path=${JSON.stringify(spec.apiPath)} :id="${spec.idExpr}">`,
@@ -274,7 +274,7 @@ export const vueTarget: WalkerTarget = {
     const aggregate = detected.aggregateName;
     const op = detected.operation;
     return {
-      varName: hookVarName(aggregate, op),
+      varName: queryLocal(aggregate, op),
       hookName: hookFnName(aggregate, op),
       importFrom: `../api/${lowerFirstName(upperFirstName(aggregate))}`,
       argsRendered: detected.args.map(renderArg),
@@ -290,7 +290,7 @@ export const vueTarget: WalkerTarget = {
    *  uniformly in template + script positions — see
    *  `renderDataBindings`). */
   renderApiCall(call: ApiCallSite, _renderedArgs: string): string {
-    return call.varName ?? hookVarName(call.aggregateName, call.operation);
+    return call.varName ?? queryLocal(call.aggregateName, call.operation);
   },
 
   /** Hoist one `const <var> = <hook>(args);` line per unique hook
@@ -301,7 +301,7 @@ export const vueTarget: WalkerTarget = {
     const seen = new Set<string>();
     const lines: string[] = [];
     for (const u of uses) {
-      const varName = u.varName ?? hookVarName(u.aggregateName, u.operation);
+      const varName = u.varName ?? queryLocal(u.aggregateName, u.operation);
       if (seen.has(varName)) continue;
       seen.add(varName);
       const hookName = u.hookName ?? hookFnName(u.aggregateName, u.operation);

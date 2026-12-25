@@ -22,7 +22,7 @@ import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
-import { JS_CODE_POINT_COMPARE } from "../_expr/js-collection-ops.js";
+import { codePointCompare } from "../_expr/js-collection-ops.js";
 import { tsImportSlot, tsPrivate } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
@@ -579,9 +579,9 @@ export function inMemoryFieldCompare(agg: EnrichedAggregateIR, f: string): strin
   // caller negates the whole comparison for `desc`, which puts it first), text
   // and enums by code point.
   const present = numeric
-    ? "Number(ka) - Number(kb)"
-    : `((ka, kb) => ${JS_CODE_POINT_COMPARE})(String(ka), String(kb))`;
-  return `((ka, kb) => ka == null ? (kb == null ? 0 : 1) : kb == null ? -1 : ${present})(a.${f}, b.${f})`;
+    ? "Number(keyA) - Number(keyB)"
+    : `((textA, textB) => ${codePointCompare("textA", "textB")})(String(keyA), String(keyB))`;
+  return `((keyA, keyB) => keyA == null ? (keyB == null ? 0 : 1) : keyB == null ? -1 : ${present})(a.${f}, b.${f})`;
 }
 
 /** The locals an in-memory paged find declares (the caller's `matched` list

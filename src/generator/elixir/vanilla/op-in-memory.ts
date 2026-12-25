@@ -78,7 +78,7 @@ export function opStagesForSave(op: OperationIR): boolean {
 /** The binding that carries what a handle's apply steps staged for its save,
  *  beside the handle itself. */
 export function stagedName(handle: string): string {
-  return `${handle}_after_save`;
+  return `__${handle}_after_save`;
 }
 
 /** The context function that runs `op`'s guards and body without writing. */
@@ -91,7 +91,7 @@ export function saveFnName(aggName: string): string {
   return `__save_${snake(aggName)}`;
 }
 
-/** Persist `changeset`, then run `staged` (oldest first) with the written
+/** Persist `changeset`, then run `callbacks` (oldest first) with the written
  *  row, all in one transaction; `PostCommit` holds the effects that wait for
  *  the commit and drops them on a rollback. */
 export function stagedSaveTransaction(appModule: string, repoMod: string, indent: string): string {
@@ -100,7 +100,7 @@ export function stagedSaveTransaction(appModule: string, repoMod: string, indent
     `  ${appModule}.Repo.transaction(fn ->`,
     `    case ${repoMod}.persist_change(changeset) do`,
     `      {:ok, saved} ->`,
-    `        staged |> Enum.reverse() |> Enum.each(& &1.(saved))`,
+    `        callbacks |> Enum.reverse() |> Enum.each(& &1.(saved))`,
     `        saved`,
     ``,
     `      {:error, reason} ->`,

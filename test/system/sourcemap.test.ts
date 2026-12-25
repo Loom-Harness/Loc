@@ -775,7 +775,7 @@ describe("debug/sourcemap.json", () => {
   //
   // Unlike the op-body case, three of the four covered backends (node,
   // python, java) emit the workflow body into a POOLED file shared by every
-  // workflow — `host/workflows.ts`, `workflows_routes.py`,
+  // workflow — `host/workflows.ts`, `workflow_routes.py`,
   // `<Ctx>Workflows.java` — so those files carry NO whole-file region, only
   // the fragment-only statement regions.  .NET's `<Wf>Handler.cs` is
   // per-workflow (not pooled), so it keeps its Milestone-1 whole-file region
@@ -800,7 +800,7 @@ describe("debug/sourcemap.json", () => {
   }[] = [
     { platform: "node", file: "host/workflows.ts", wholeFile: false },
     { platform: "dotnet", file: "Application/Workflows/ConfirmOrderHandler.cs", wholeFile: true },
-    { platform: "python", file: "app/host/workflows_routes.py", wholeFile: false },
+    { platform: "python", file: "app/host/workflow_routes.py", wholeFile: false },
     {
       platform: "java",
       file: "/OrdersWorkflows.java",
@@ -952,7 +952,7 @@ describe("debug/sourcemap.json", () => {
     },
     {
       platform: "java",
-      file: "/OrdersDispatcher.java",
+      file: "/OrdersEventListener.java",
       construct: "Orders.notifyPlaced",
       wholeFile: false,
     },
@@ -1117,7 +1117,7 @@ describe("debug/sourcemap.json", () => {
       // context — no single honest whole-file origin (same milestone-1
       // reasoning as the other pooled dispatch files).
       platform: "java",
-      file: "/OrdersDispatcher.java",
+      file: "/OrdersEventListener.java",
       construct: "Orders.fulfillOrder",
       token: "emit PaymentTaken",
       wholeFile: false,

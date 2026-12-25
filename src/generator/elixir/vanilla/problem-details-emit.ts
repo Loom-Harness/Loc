@@ -544,7 +544,7 @@ ${responseFns}${danglingFn}${opInvariantFn}${sendValidationProblemFn}${bodyValue
   \`Plug.Exception.status/1\` says — measured on a booted app: a 400 carrying the
   bare reason phrase, with NO \`errors[]\` and no pointer.  So the app refused a request its own spec
   says answers 422, on a rung with nothing a client can bind to.  The
-  controller-edge \`__cast_path_id\` plug routes it here instead, so the answer is
+  controller-edge \`validate_path_id\` plug routes it here instead, so the answer is
   the same §3.2 \`errors[]\` envelope the body tier emits (\`pointer: "/id"\`) and
   the same 422 the other four backends already answer.
   """

@@ -13,7 +13,7 @@
 //
 // Per-backend renderers consume this catalog — Hono/pino in
 // `render-hono.ts`, .NET (`ILogger`) in `render-dotnet.ts`, Phoenix
-// (`Logger`) in `render-phoenix.ts`, Java (the emitted `CatalogLog`
+// (`Logger`) in `render-phoenix.ts`, Java (the emitted `StructuredLog`
 // facade) in `render-java.ts` — so the same event surfaces with
 // the same level + fields on every backend.  A log consumer (dashboard,
 // alert, `jq` query) sees one schema.  This is the `wireShape` pattern

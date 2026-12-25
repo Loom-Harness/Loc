@@ -47,7 +47,7 @@ Drizzle has no global query filter, so the repository builder AND-s the predicat
 // <context>/order.repository.ts
 import { requireCurrentUser } from "../../auth/middleware";
 
-const rootRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
 const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
 ```
 == dotnet
@@ -166,7 +166,7 @@ def _stamp_on_create(self) -> None:
     self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
-# app/<api>/<segment>.py:  created._stamp_on_create()  …  found._stamp_on_update()
+# app/<api>/<segment>.py:  ticket._stamp_on_create()  …  ticket._stamp_on_update()
 ```
 == elixir
 `Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
@@ -202,8 +202,8 @@ export function stampInsertTicket<T extends Record<string, unknown>>(row: T, agg
 ```elixir
 # elixir — lib/api/ticketing/ticket_repository.ex: the changeset with its changes applied
 |> then(fn cs ->
-  record = Ecto.Changeset.apply_changes(cs)
-  Ecto.Changeset.put_change(cs, :due_at, Loom.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(record)) * 3600000), :millisecond)))
+  ticket = Ecto.Changeset.apply_changes(cs)
+  Ecto.Changeset.put_change(cs, :due_at, Api.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(ticket)) * 3600000), :millisecond)))
 end)
 ```
 
@@ -603,7 +603,7 @@ The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is
 == node
 ```ts
 // <context>/item.repository.ts — !isDeleted AND-ed into every read
-const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
+const itemRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
 ```csharp
@@ -667,7 +667,7 @@ case Item e:
 # app/<context>/domain.py
 def _stamp_on_create(self, current_user: User) -> None: …
 def _stamp_on_update(self, current_user: User) -> None: …
-# app/<api>/<segment>.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
+# app/<api>/<segment>.py:  ticket._stamp_on_create(current_user)  /  ticket._stamp_on_update(current_user)
 ```
 == elixir
 ```elixir

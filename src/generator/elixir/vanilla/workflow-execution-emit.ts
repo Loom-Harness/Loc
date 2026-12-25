@@ -17,7 +17,7 @@
 //   requires     → `:ok <- (if <cond>, do: :ok, else: {:error, :forbidden})`
 //   expr-let     → `<name> <- (<expr>)` (always succeeds; binds `name`)
 //   repo-let     → `{:ok, <name>} <- Context.get_<agg>(id)` (getById)
-//                  OR `{:ok, <name>} <- Context.<find>_<agg>(args...)`
+//                  OR `{:ok, <name>} <- Context.find_<agg>_by_…(args...)`
 //                  (custom find via the per-find defdelegate emitted by
 //                  `context-emit.ts` → `repository-emit.ts:renderFindFn`)
 //   emit         → `Phoenix.PubSub.broadcast(App.PubSub, "events",
@@ -31,7 +31,7 @@
 //                   do-branch like `emit`.  The adapter helper modules are
 //                   emitted by the orchestrator's `emitPhoenixResourceFiles`
 //                   reuse.
-//   repo-run     → `{:ok, <name>} <- Context.run_<ret>_<agg>(args..., limit:, offset:)`
+//   repo-run     → `{:ok, <name>} <- Context.find_<collection>_…(args..., limit:, offset:)`
 //                   against the per-context retrieval defdelegate (the vanilla
 //                   retrieval `run/N` returns `{:ok, [_]}`).  Pagination opts
 //                   ride as a trailing keyword list.
@@ -138,8 +138,9 @@ import {
   type WorkflowPipelineTarget,
 } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
+import { contextAliasOf } from "../context-alias.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
-import { elixirFindFacadeFn } from "../find-facade-name.js";
+import { contextFindFn, contextQueryFn } from "../find-facade-name.js";
 import {
   apiFile,
   apiModule,
@@ -869,6 +870,7 @@ export function elixirWorkflowTarget(
       const { pattern, bindName } = tupleBind(st.name, scope);
       if (st.returnType.kind === "optional") {
         const { call, hit } = optionalReadLookup(
+          ctx,
           {
             op: st.op,
             method: st.method,
@@ -897,7 +899,7 @@ export function elixirWorkflowTarget(
       }
       const argList = st.args.map(expr).join(", ");
       const action =
-        st.op === "load" ? `get_${N.stem(st.aggName)}` : elixirFindFacadeFn(st.method, st.aggName);
+        st.op === "load" ? `get_${N.stem(st.aggName)}` : contextFindFn(ctx, st.method, st.aggName);
       // A `load` miss is the not-found-on-load 404 whose detail names the row;
       // a natural-key `getBy` miss is the find-absence 404.  The context facade
       // answers a bare `{:error, :not_found}`, so a workflow `run/1` body
@@ -1016,7 +1018,7 @@ export function elixirWorkflowTarget(
     domainServiceCall: (st) => [{ kind: "effect", text: `_ = ${expr(st.call)}` }],
 
     // `let xs = Repo.run(<Retrieval>(args), page?)` →
-    // `{:ok, xs} <- Context.run_<ret>_<agg>(args..., limit: N, offset: M)`;
+    // `{:ok, xs} <- Context.find_<collection>_…(args..., limit: N, offset: M)`;
     // pagination, the actor and an `ignoring` clause ride as trailing opts.
     repoRun: (st, scope) => {
       const args = st.retrievalArgs.map(expr);
@@ -1031,7 +1033,7 @@ export function elixirWorkflowTarget(
       const skip = skipFiltersOption(st);
       if (skip) optEntries.push(skip);
       if (optEntries.length > 0) args.push(optEntries.join(", "));
-      const call = `${contextModule}.run_${N.stem(st.retrievalName)}_${N.stem(st.aggName)}(${args.join(", ")})`;
+      const call = `${contextModule}.${contextQueryFn(ctx, st.retrievalName, st.aggName)}(${args.join(", ")})`;
       const { pattern, bindName } = tupleBind(st.name, scope);
       return [
         { kind: "clause", text: `{:ok, ${pattern}} <- ${call}`, ...(bindName ? { bindName } : {}) },
@@ -1130,6 +1132,7 @@ export function elixirWorkflowTarget(
               `           end`,
             ])(
               optionalReadLookup(
+                ctx,
                 {
                   op: st.op,
                   method: st.findMethod ?? "",
@@ -1497,7 +1500,7 @@ function referencedParams(wf: WorkflowIR): string[] {
 }
 
 /** Compose lowered body lines into the inner-function body that the
- *  workflow module's `run_inner` (transactional) or inline body
+ *  workflow module's `do_run` (transactional) or inline body
  *  (non-transactional) executes.  Three line kinds:
  *
  *  - `with-clause` → stacks into the `with ... do ... end` chain.
@@ -1544,7 +1547,7 @@ function assembleBody(
   // The `do`-branch body: emits first (only run on with-chain success),
   // then `workflow_completed` (the success tail), then the success result.
   // Indented to match the `with ... do ... end` shape — 6 spaces under
-  // `run_inner`.  The log fires only on success (the with-chain's do-branch),
+  // `do_run`.  The log fires only on success (the with-chain's do-branch),
   // never on an `{:error, _}` short-circuit.
   const at = (n: number, ls: string[]): string[] => ls.map((l) => `${" ".repeat(n)}${l}`);
   // An effect keeps its statement position; the event dispatches follow the
@@ -1654,7 +1657,7 @@ function elixirIsolationSql(level: IsolationLevel): string {
 interface WorkflowModuleResult {
   content: string;
   /** M13 — one entry per top-level `WorkflowStmtIR` with an origin, its text
-   *  ALREADY put through the same `contextModuleFq` → `Context` alias
+   *  ALREADY put through the same `contextModuleFq` → alias
    *  rewrite `content` itself went through, so it anchors verbatim via
    *  `SourceMapRecorder.fragment` regardless of the bucketing that moved it
    *  (with-clauses vs. `emit`s land in different structural positions —
@@ -1750,7 +1753,7 @@ function renderWorkflowModule(
   // those paths without touching the body (no re-indent, and the statement
   // regions the source-map anchors on stay byte-identical).
   //
-  // `def`, not `defp`, for the reason `commit_result/1` below is public:
+  // `def`, not `defp`, for the reason `unwrap_or_rollback/1` below is public:
   // Elixir 1.18 narrows a PRIVATE function's parameter to the inferred
   // argument type, so a workflow whose body cannot fail would have its
   // `{:error, _}` clause flagged "never matches" and fail the -Werror build.
@@ -1801,7 +1804,7 @@ function renderWorkflowModule(
       : { saves: wf.savesAtExit, sys, deferCreates: true, sends },
   );
   // Load-or-allocate + persist, mirroring `renderPersistedBody`'s create arm.
-  // `loom_state` keeps the row AS LOADED so the trailing changeset carries the
+  // `__loaded` keeps the row AS LOADED so the trailing changeset carries the
   // body's writes as real CHANGES — Elixir rebinds `state` in place
   // (`state = %{state | f: v}`), and `Ecto.Changeset.change(state, …)` against
   // the already-updated struct would diff to nothing and the update would be a
@@ -1822,12 +1825,12 @@ function renderWorkflowModule(
   const statePrelude = corrParam
     ? [
         `    key = params[${JSON.stringify(corrParam.name)}]`,
-        `    loom_state =`,
+        `    __loaded =`,
         `      case RepoRecords.get(${stateMod}, key) do`,
         `        nil -> %${stateMod}{${allocFields.join(", ")}}`,
         `        existing -> existing`,
         `      end`,
-        ...(bindsState ? ["", "    state = loom_state"] : []),
+        ...(bindsState ? ["", "    state = __loaded"] : []),
         "",
       ].join("\n") + "\n"
     : "";
@@ -1842,8 +1845,8 @@ function renderWorkflowModule(
   const persistLines = corrParam
     ? [
         writesState
-          ? `RepoRecords.insert_or_update!(Ecto.Changeset.change(loom_state, Map.take(state, [${mutableStateFields.join(", ")}])))`
-          : `RepoRecords.insert_or_update!(Ecto.Changeset.change(loom_state))`,
+          ? `RepoRecords.insert_or_update!(Ecto.Changeset.change(__loaded, Map.take(state, [${mutableStateFields.join(", ")}])))`
+          : `RepoRecords.insert_or_update!(Ecto.Changeset.change(__loaded))`,
       ]
     : [];
   // An expected-failure result (`T or E`) or the workflow answering itself
@@ -1854,7 +1857,7 @@ function renderWorkflowModule(
     render: (e: ExprIR) => renderExpr(e, renderCtx),
     contextModule: contextModuleFq,
     taggedSubjects: opResultNames(wf.statements ?? []),
-    selfValue: bindsState ? "state" : "loom_state",
+    selfValue: bindsState ? "state" : "__loaded",
   };
   const outcome = entry
     ? renderEntryOutcome(entry, outcomeOpts)
@@ -1878,12 +1881,12 @@ function renderWorkflowModule(
     durableCapture: () => [],
     // The result is the chain's value: `assembleBody` closes with it.
     result: () => [],
-    // `Repo.transaction` / `PostCommit.transaction` wrap `run_inner`.
+    // `Repo.transaction` / `PostCommit.transaction` wrap `do_run`.
     commit: () => [],
     // `PostCommit` holds the dispatches until the commit and drops them on a
     // rollback.
     aggregateEventsFlush: () => [],
-    // The `error` outcome tuple is the chain's value; `commit_result` rolls back.
+    // The `error` outcome tuple is the chain's value; `unwrap_or_rollback` rolls back.
     entryErrorAnswer: () => [],
     emitDispatch: () => emits,
   });
@@ -1897,34 +1900,35 @@ function renderWorkflowModule(
   // A workflow that names `currentUser` in a guard/body — or calls a
   // `currentUser`-gated op, or creates a principal-stamped aggregate — threads
   // `current_user \\ nil` into `run/1`
-  // (and `run_inner` on the transactional path) so the rendered bare token
+  // (and `do_run` on the transactional path) so the rendered bare token
   // `current_user` (and the trailing op-call actor) bind.  The
   // `WorkflowsController` passes `conn.assigns[:current_user]`.  A workflow
   // that references no actor renders byte-identically to before (no extra arg).
   const needsUser = ctx ? workflowThreadsActor(wf, ctx) : workflowUsesCurrentUser(wf);
   const userParam = needsUser ? ", current_user \\\\ nil" : "";
-  // Emit the `Context` alias iff the body actually references the context
+  // Alias the context module iff the body actually references the context
   // module — a `with`-clause alone is NOT proof (a workflow whose `with`
   // clauses only call `D.Resources.*` / `Domain.Services` references no
   // context module, so the alias would be unused and fail -Werror).  The
   // rewrite below keys on the same `contextModuleFq` substring, so this
   // predicate exactly matches "would the alias be used".
   const hasContextCall = body.includes(contextModuleFq);
-  const contextAlias = hasContextCall ? `\n  alias ${contextModuleFq}, as: Context` : "";
-  // Rewrite the body's fully-qualified context module to the `Context`
-  // alias to keep the rendered Elixir tidy and avoid long-line warnings.
-  const aliasedBody = hasContextCall ? body.replaceAll(contextModuleFq, "Context") : body;
+  const named = contextAliasOf(contextModuleFq, body);
+  const contextAlias = hasContextCall ? `\n  ${named.alias}` : "";
+  // Rewrite the body's fully-qualified context module to the alias
+  // to keep the rendered Elixir tidy and avoid long-line warnings.
+  const aliasedBody = hasContextCall ? named.apply(body) : body;
   // M13 — one `fragment()` anchor per statement, independent of position
   // (assembleBody's with-clause/emit bucketing REORDERS statements relative
   // to source order, so a single cursor-walked fragment can't be used — see
   // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/source-map-and-debugging.md).  Each line's own text is put
-  // through the SAME `Context`-alias rewrite `aliasedBody` got, so the
+  // through the SAME alias rewrite `aliasedBody` got, so the
   // anchor matches the final content verbatim.
   const statementRegions: { text: string; origin: OriginRef | undefined }[] = wantRegions
     ? lines
         .filter((l) => l.origin)
         .map((l) => ({
-          text: hasContextCall ? l.text.replaceAll(contextModuleFq, "Context") : l.text,
+          text: hasContextCall ? named.apply(l.text) : l.text,
           origin: l.origin,
         }))
     : [];
@@ -2146,13 +2150,13 @@ function renderWorkflowModule(
     // resolves we set it as the FIRST statement inside the transaction fn.
     // Omitted entirely otherwise (connection default applies) — byte-identical
     // to the no-isolation output.
-    // `run_inner` carries `current_user` only when the body references it; `run`
+    // `do_run` carries `current_user` only when the body references it; `run`
     // always passes it through the transaction fn so the binding stays in scope.
     const innerArgs = needsUser ? "params, current_user" : "params";
     const innerParam = needsUser ? "params, current_user" : "params";
     const txnBody = isolation
-      ? `\n      Repo.query!("SET TRANSACTION ISOLATION LEVEL ${elixirIsolationSql(isolation)}")\n      commit_result(run_inner(${innerArgs}))\n    `
-      : ` commit_result(run_inner(${innerArgs})) `;
+      ? `\n      Repo.query!("SET TRANSACTION ISOLATION LEVEL ${elixirIsolationSql(isolation)}")\n      unwrap_or_rollback(do_run(${innerArgs}))\n    `
+      : ` unwrap_or_rollback(do_run(${innerArgs})) `;
     const content = `# Auto-generated.
 defmodule ${moduleName} do
   @moduledoc """
@@ -2181,13 +2185,13 @@ ${defaultsHeader}  def run(params${clauseUserParam}) when is_map(params)${requir
 ${missingParamsClause}${failureReporter}
 
   # Public (not defp): Elixir 1.18 narrows a private fn's parameter to
-  # run_inner's inferred result, which flags whichever arm this workflow's
+  # do_run's inferred result, which flags whichever arm this workflow's
   # body can't produce (e.g. a body that can't fail makes the rollback arm
   # "never match").  A public fn keeps both arms at their full clause domain.
-  def commit_result({:ok, result}), do: result
-  def commit_result({:error, reason}), do: Repo.rollback(reason)
+  def unwrap_or_rollback({:ok, result}), do: result
+  def unwrap_or_rollback({:error, reason}), do: Repo.rollback(reason)
 
-  defp run_inner(${innerParam}) when is_map(params) do
+  defp do_run(${innerParam}) when is_map(params) do
 ${finalBody}
   end${helperDefs}${moneyGuardHelper}${voRulesHelper}
 end
