@@ -7,6 +7,7 @@
 
 import { PROBLEM_KEY_TS, submitFailureTs } from "../_frontend/error-codes.js";
 import { MONEY_SCHEMA_TS } from "../_frontend/money-schema.js";
+import { LIVE_STATUS_PROBLEM_CODE } from "../_frontend/submit-failure.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 
 // Shared `moneySchema` helper for React projects — emitted to
@@ -111,7 +112,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
   }
 }
 
-${submitFailureTs(i18n)}
+${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE)}
 /** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (\`FormFailure\`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({

@@ -24,7 +24,7 @@
 //      by `validators/payload.ts` (`loom.payload-name-conflict`).
 //   2. loom.duplicate-field          — property / derived / containment
 //      *field* names must be unique within an aggregate / value object /
-//      event (they all lower to one member of the wire shape).  Duplicate
+//      event / workflow / projection (they all lower to one member of the wire shape).  Duplicate
 //      entity-part *type* names and reserved `derived display`/`inspect`
 //      collisions are owned by `validators/structural.ts`; payload fields by
 //      `validators/payload.ts` (`loom.payload-duplicate-field`).
@@ -50,10 +50,13 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type {
   Aggregate,
   BoundedContext,
+  DomainService,
   EnumDecl,
   EventDecl,
   Model,
   Parameter,
+  PortDecl,
+  Property,
   ValueObject,
 } from "../generated/ast.js";
 import {
@@ -62,15 +65,19 @@ import {
   isCommandHandler,
   isContainment,
   isDerivedProp,
+  isDomainService,
   isEntityPart,
   isEnumDecl,
   isEventDecl,
   isFunctionDecl,
   isOperation,
+  isPortDecl,
+  isProjection,
   isProperty,
   isQueryHandler,
   isRepository,
   isValueObject,
+  isWorkflow,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
@@ -116,6 +123,30 @@ function checkContextTypeNames(ctx: BoundedContext, accept: ValidationAcceptor):
       `event / enum names must be unique within a context (the later one silently replaces the first).`,
     accept,
   );
+}
+
+/** The context members a call or a clause finds by name within their kind. */
+const NAMED_KINDS: Readonly<Record<string, string>> = {
+  Channel: "channel",
+  Criterion: "criterion",
+  DomainService: "domainService",
+  PortDecl: "port",
+  Projection: "projection",
+  Retrieval: "retrieval",
+};
+
+/** Two members of one kind and name: a reference finds the first, and the
+ *  second's body is never used. */
+function checkNamedMembers(ctx: BoundedContext, accept: ValidationAcceptor): void {
+  for (const [type, kind] of Object.entries(NAMED_KINDS)) {
+    const named = ctx.members.filter((m): m is typeof m & { name: string } => m.$type === type);
+    reportDuplicates(
+      named.map((m) => ({ name: m.name, node: m })),
+      "loom.duplicate-declaration",
+      (name) => diagMessage("loom.duplicate-declaration", { ctx: ctx.name, kind, name }),
+      accept,
+    );
+  }
 }
 
 /** Application-layer handler names within a context — `commandHandler` /
@@ -271,6 +302,34 @@ function checkEnumValueNames(en: EnumDecl, accept: ValidationAcceptor): void {
   );
 }
 
+/** The state fields of a workflow, or the columns of a projection. */
+function checkFieldNames(
+  fields: readonly Property[],
+  owner: string,
+  accept: ValidationAcceptor,
+): void {
+  reportDuplicates(
+    fields.map((f) => ({ name: f.name, node: f })),
+    "loom.duplicate-field",
+    (name) => `Duplicate field '${name}' in ${owner}.`,
+    accept,
+  );
+}
+
+/** A service's or port's operations are called by name, with no overloads. */
+function checkServiceOperationNames(
+  owner: DomainService | PortDecl,
+  accept: ValidationAcceptor,
+): void {
+  const what = isDomainService(owner) ? "domainService" : "port";
+  reportDuplicates(
+    owner.operations.map((o) => ({ name: o.name, node: o })),
+    "loom.duplicate-operation",
+    (name) => diagMessage("loom.duplicate-operation", { name, owner: `${what} '${owner.name}'` }),
+    accept,
+  );
+}
+
 type ParamOwner = Parameter["$container"];
 
 /** Every declaration that takes a parameter list, with the word its author
@@ -315,6 +374,7 @@ export function checkDuplicateNames(model: Model, accept: ValidationAcceptor): v
   for (const node of modelContents(model)) {
     if (isBoundedContext(node)) {
       checkContextTypeNames(node, accept);
+      checkNamedMembers(node, accept);
       checkHandlerNames(node, accept);
       checkRepositoryTargets(node, accept);
     } else if (isAggregate(node)) {
@@ -328,6 +388,11 @@ export function checkDuplicateNames(model: Model, accept: ValidationAcceptor): v
       checkMemberNamespace(`value object '${node.name}'`, node.members, accept);
     } else if (isEventDecl(node)) checkEventFieldNames(node, accept);
     else if (isEnumDecl(node)) checkEnumValueNames(node, accept);
+    else if (isProjection(node))
+      checkFieldNames(node.members.filter(isProperty), `projection '${node.name}'`, accept);
+    else if (isWorkflow(node))
+      checkFieldNames(node.members.filter(isProperty), `workflow '${node.name}'`, accept);
+    else if (isDomainService(node) || isPortDecl(node)) checkServiceOperationNames(node, accept);
 
     if (hasParams(node)) checkParamNames(node, accept);
   }

@@ -22,7 +22,7 @@ import {
   type FrontendField,
   type SchemaValueObject,
 } from "./aggregate-model.js";
-import { dualTypeAliases, typeParsesFormText, zodForResponse } from "./api-module.js";
+import { dualTypeAliases, formStateDiffers, zodForResponse } from "./api-module.js";
 import { clientAggregates, clientFinds } from "./contract.js";
 import { payloadTypeName, typeBlankBlocks, typeFormText } from "./form-spec.js";
 import { withFormTextImports } from "./form-text-runtime.js";
@@ -87,7 +87,7 @@ export function workflowFormStateAliases(
   wf: { name: string; context: string; params?: readonly { type: TypeIR }[] },
   scope: WorkflowsModuleScope,
 ): string[] {
-  if (!wf.params?.some((p) => typeParsesFormText(p.type, scope.typeScope(wf.context)))) return [];
+  if (!wf.params?.some((p) => formStateDiffers(p.type, scope.typeScope(wf.context)))) return [];
   return dualTypeAliases(scope.names.workflow(wf.name));
 }
 

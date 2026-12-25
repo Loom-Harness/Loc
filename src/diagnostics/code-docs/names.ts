@@ -5,6 +5,10 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.foreign-name-unqualified": "02-systems-and-topology.md#foreign-names",
+  "loom.foreign-name-clash": "02-systems-and-topology.md#foreign-names",
+  "loom.foreign-internal-declaration": "02-systems-and-topology.md#published-declarations",
+  "loom.foreign-service-call": "23-domain-services-and-seeds.md#calling-one",
   "loom.value-unknown": "01-lexical-structure.md#soft-keywords",
   "loom.unchecked-position": "03-domain-modeling.md#unchecked--a-reference-stored-as-given",
   "loom.unchecked-same-context": "03-domain-modeling.md#unchecked--a-reference-stored-as-given",

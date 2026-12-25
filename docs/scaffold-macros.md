@@ -795,6 +795,22 @@ canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
 
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
+
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 
 `softDeletable` is a pure mixin: it adds `isDeleted`/`deletedAt` and the

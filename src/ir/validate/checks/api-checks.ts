@@ -118,7 +118,10 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       }
     }
   });
+  // A loop over no row list, or a read of no aggregate, lowers with a
+  // placeholder name; its own check reports it.
   aggs.delete("");
+  aggs.delete("Unknown");
   return aggs;
 }
 

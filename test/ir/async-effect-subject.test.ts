@@ -162,19 +162,19 @@ system Subj {
   api A has routes(of: D)
   subdomain D { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order is optimisticallyConcurrent {
+    aggregate Order is optimisticallyConcurrent, has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    command CreateOrder { code: string }
-    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+    command OpenOrder { code: string }
+    commandHandler OpenOrder(cmd: OpenOrder): Order id {
       let o = Order.create(code: cmd.code)
       return o.id
     }
 
     workflow Settle {
       create(code: string) {
-        send CreateOrder { code: code }
+        send OpenOrder { code: code }
       }
     }
   } }

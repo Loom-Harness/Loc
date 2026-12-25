@@ -181,7 +181,7 @@ const PINNED: Record<string, Pin> = {
       "WeakMap keyed by the AST ROOT node the index was built from; a re-parse " +
       "produces a fresh root, so the entry dies with the document version it describes.",
   },
-  "src/language/validators/statements.ts:domainServicesByRoot": {
+  "src/language/validators/value-sites.ts:domainServicesByRoot": {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by the AST root node the index was built from; a re-parse produces a fresh root.",

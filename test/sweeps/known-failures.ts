@@ -136,23 +136,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── React on shadcn ─────────────────────────────────────────────────────
   {
     issue: "#7864",
-    what: "a page renders a `json` value as a node",
-    error: /TS2322 Type 'unknown' is not assignable to type 'ReactNode'/,
-    cells: [
-      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.json.*",
-      "react/{workflowParam,queryProjection,workflowState}.json.*",
-      "react/foldedProjection.json.{opt,list}",
-      "react/{partField,valueObjectField}.json.{plain,opt}",
-    ],
-  },
-  {
-    issue: "#7864",
-    what: "an optional enum's form holds an empty string its schema does not",
-    error: /src\/pages\/.* TS2(?:322 .*(?:Resolver|"")|345 .*'TFieldValues')/,
-    cells: ["react/*.enum.opt"],
-  },
-  {
-    issue: "#7864",
     what: "a form over a required `File` starts it at null",
     error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
     cells: ["react/{valueObjectField,workflowParam}.File.plain"],

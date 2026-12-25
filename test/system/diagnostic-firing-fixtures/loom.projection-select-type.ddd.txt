@@ -1,0 +1,4 @@
+system S { subdomain D { context C {
+  aggregate Item is optimisticallyConcurrent { name: string }
+  projection P { label: money  from Item as i  select label = i.name }
+} } }

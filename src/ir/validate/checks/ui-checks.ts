@@ -571,6 +571,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       }
     }
   }
+  // A component declared outside every `ui` reads its own parameters and state.
+  const noReads: MoneySlotCtx = { aggByName: new Map(), apiParamNames: new Set() };
+  for (const comp of loom.components)
+    checkMoneyInTextSlot(comp, `component '${comp.name}'`, noReads, diags);
 }
 
 /** …with ONE framework carved out.  The walker has no `exprLambda` seam: a

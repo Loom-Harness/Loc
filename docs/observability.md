@@ -63,7 +63,7 @@ migration.
 | Level | Meaning | Examples |
 |---|---|---|
 | `error` | System fault — needs operator action | `internal_error`, `extern_handler_threw`, `migration_failed` |
-| `warn` | Client/domain fault, recoverable | `domain_error`, `forbidden`, `not_found`, `client_error`, `db_disconnected` |
+| `warn` | Client/domain fault, recoverable | `domain_error`, `forbidden`, `not_found`, `client_error`, `db_disconnected`, `database_unavailable` |
 | `info` | Business narrative — what the app did | `request_start`, `request_end`, `server_listening`, `aggregate_created`, `workflow_started` |
 | `debug` | Mechanism — live-prod diagnosis | `aggregate_loaded`, `repository_save`, `find_executed`, `health_ok` |
 | `trace` | Fine detail — generate-time opt-in (`--trace`) | `tx_begin`, `wire_in`, `invariant_evaluated` |
@@ -135,7 +135,7 @@ there" from "the client called something that refused".
 `db_error`.
 
 **Database lifecycle** (info / warn / error):
-`db_connecting`, `db_connected`, `db_disconnected` (warn),
+`db_connecting`, `db_connected`, `db_disconnected` (warn), `database_unavailable` (warn),
 `db_pool_exhausted` (warn), `db_error` (error),
 `db_connect_retry` (warn — `attempt`, `max_attempts`, `delay_ms`, `error`).
 

@@ -137,3 +137,43 @@ describe("loom.entity-part-param-unsupported", () => {
     expect(await codesFor(clean)).not.toContain(CODE);
   });
 });
+
+describe("loom.entity-part-param-unsupported on an action a macro writes", () => {
+  const order = (members: string, fields = "ref: string") =>
+    wrap(`
+    aggregate Order has crud {
+      ${fields}
+      lines: Line[]
+      entity Line { sku: string  qty: int }
+      ${members}
+    }`);
+
+  async function errorsFor(source: string): Promise<string[]> {
+    const { model, errors } = await parseString(source);
+    expect(errors).toEqual([]);
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+  }
+
+  it("names the macro and the declaration that replaces its action", async () => {
+    const [message, ...rest] = await errorsFor(order(""));
+    expect(rest).toEqual([]);
+    expect(message).toContain("'has crud' on 'Order' writes 'Order.update'");
+    expect(message).toContain("declare 'operation update(…)' on 'Order' yourself");
+    expect(message).toContain("('ref')");
+    expect(message).not.toContain("valueObject");
+  });
+
+  it("the advised declarations validate, keeping the macro and the entity", async () => {
+    const source = order(`operation update(ref: string) { this.ref := ref }
+      operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }`);
+    expect(await errorsFor(source)).toEqual([]);
+  });
+
+  it("advises an empty `update` when the parts are the only fields", async () => {
+    const [message] = await errorsFor(order("", ""));
+    expect(message).toContain("none: 'operation update() { }'");
+    expect(await errorsFor(order("operation update() { }", ""))).toEqual([]);
+  });
+});

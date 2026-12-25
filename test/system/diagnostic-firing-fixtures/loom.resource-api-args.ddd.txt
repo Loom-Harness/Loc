@@ -1,0 +1,13 @@
+// The create on the other deployable's api is called without its request.
+system S {
+  subdomain Core { context Orders has handlers { aggregate Order is optimisticallyConcurrent has crud { code: string } } }
+  subdomain Ship { context Shipping {
+    workflow Fulfil { create(code: string) { let o = orders.createOrder() } }
+  } }
+  api OrdersApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource s1 { for: Orders, kind: state, use: pg }
+  resource orders { for: Shipping, kind: api, use: OrdersApi }
+  deployable a { platform: node contexts: [Orders] dataSources: [s1] serves: OrdersApi port: 3000 }
+  deployable b { platform: node contexts: [Shipping] dataSources: [orders] port: 3001 serves: none }
+}

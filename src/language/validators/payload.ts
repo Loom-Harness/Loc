@@ -5,7 +5,9 @@
 // names that share a namespace and would be ambiguous if duplicated.
 // P1 payloads are flat structural records; union / generic rules arrive
 // with P3 / P4, so the checks here are deliberately narrow: name
-// uniqueness and well-formed field lists.
+// uniqueness and well-formed field lists.  Names at the model root are shared
+// across files, so their uniqueness is an IR check
+// (`ir/validate/checks/root-type-name-checks.ts`).
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
@@ -17,6 +19,7 @@ export function checkPayloads(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isBoundedContext(node)) checkContextPayloads(node, accept);
     else if (isPayloadDecl(node)) {
+      checkPayloadFieldNames(node, accept);
       checkPayloadMasks(node, accept);
       checkPayloadIdField(node, accept);
     }
@@ -95,22 +98,24 @@ function checkContextPayloads(ctx: BoundedContext, accept: ValidationAcceptor): 
       );
     }
     seen.add(m.name);
+  }
+}
 
-    // Rule 2 — field names within a payload must be distinct.
-    const fieldNames = new Set<string>();
-    for (const f of m.fields) {
-      if (fieldNames.has(f.name)) {
-        accept(
-          "error",
-          diagMessage("loom.payload-duplicate-field", { name: f.name, mName: m.name }),
-          {
-            node: f,
-            property: "name",
-            code: "loom.payload-duplicate-field",
-          },
-        );
-      }
-      fieldNames.add(f.name);
+/** Field names within a payload record are distinct. */
+function checkPayloadFieldNames(p: PayloadDecl, accept: ValidationAcceptor): void {
+  const fieldNames = new Set<string>();
+  for (const f of p.fields) {
+    if (fieldNames.has(f.name)) {
+      accept(
+        "error",
+        diagMessage("loom.payload-duplicate-field", { name: f.name, mName: p.name }),
+        {
+          node: f,
+          property: "name",
+          code: "loom.payload-duplicate-field",
+        },
+      );
     }
+    fieldNames.add(f.name);
   }
 }

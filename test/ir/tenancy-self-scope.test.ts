@@ -251,7 +251,7 @@ describe("loom.tenancy-claim-type-mismatch", () => {
     expect(diags[0]!.severity).toBe("error");
     expect(diags[0]!.message).toContain("'int'");
     expect(diags[0]!.message).toContain("guid id");
-    expect(diags[0]!.message).toContain("tenantId: guid");
+    expect(diags[0]!.message).toContain("tenantId: string");
   });
 
   it("does not fire for the supported guid-id + string-claim binding", async () => {

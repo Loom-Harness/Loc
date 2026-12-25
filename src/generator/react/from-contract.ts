@@ -299,6 +299,7 @@ export function generateReactFromContract(
     sessionView: authUi,
     signInNotice: authUi,
     crashPanel: pack.manifest.crashPanel === true,
+    liveProblems: true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {

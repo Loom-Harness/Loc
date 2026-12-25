@@ -145,7 +145,13 @@ export async function sweep(
 
 /** Packages that declare ambient names.  `TypeChecker` refuses a program where
  *  only some projects import one, so those projects get a program of their own. */
-const AMBIENT_PACKAGES = ["@mikro-orm/", "@aws-sdk/client-s3", "@aws-sdk/client-ses", "vitest"];
+const AMBIENT_PACKAGES = [
+  "@mikro-orm/",
+  "@aws-sdk/client-s3",
+  "@aws-sdk/client-ses",
+  "vitest",
+  "intl-messageformat",
+];
 
 const worldOf = (p: Project): string => {
   const sources = [...p.files].flatMap(([f, text]) => (/(?<!\.config)\.ts$/.test(f) ? [text] : []));

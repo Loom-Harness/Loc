@@ -1,0 +1,6 @@
+// advice: Declare a 'valueObject'
+system S { subdomain D { context C has handlers {
+valueObject Payload { amount: int }
+ aggregate A has crud { p: Payload
+ derived x: int = p.amount }
+} } }

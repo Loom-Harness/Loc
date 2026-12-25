@@ -416,6 +416,95 @@ export function reservedDeclarationName(
   };
 }
 
+/**
+ * A declared read — `find byRef(r: string): Order?` — inside a block.  There is
+ * no such declaration.  Where a block takes fields, `find` reads as a field's
+ * name and chevrotain stops at `byRef`, expecting its `:`; elsewhere the member
+ * repetition exits at `find`, expecting the closing brace.  Only for
+ * `find <name>(`; `undefined` otherwise.
+ */
+export function declaredFind(
+  err: IRecognitionException,
+  text: string,
+): RefinedParseError | undefined {
+  const token = err.token;
+  if (!token || Number.isNaN(token.startOffset)) return undefined;
+  let offset: number;
+  if (token.image === "find") {
+    if (!err.message.startsWith("Expecting token of type '}'")) return undefined;
+    offset = token.startOffset;
+  } else {
+    if (!err.message.startsWith("Expecting token of type ':'")) return undefined;
+    const before = /\bfind\s+$/.exec(text.slice(0, token.startOffset));
+    if (!before) return undefined;
+    offset = before.index;
+  }
+  if (!/^find\s+[A-Za-z_]\w*\s*\(/.test(text.slice(offset))) return undefined;
+  return {
+    offset,
+    length: "find".length,
+    message: diagMessage("loom.parse-error#declared-find"),
+  };
+}
+
+/** Characters that continue an expression, or open an `if`'s body, after a
+ *  `Name { … }` that was meant as a value. */
+const AFTER_BUILT_VALUE = /^\s*(?:\{|==|!=|[<>+\-*/%?]|&&|\|\|)/;
+
+/**
+ * An `if` condition (or a `requires` gate) holding a form its ladder leaves out
+ * (`CondExpr`): a bare ternary, a `match`, a lambda, or a `Name { … }` value,
+ * whose `{` would open the `if`'s body.  Each is legal in parentheses.
+ */
+export function bareConditionForm(
+  err: IRecognitionException,
+  text: string,
+): RefinedParseError | undefined {
+  const token = err.token;
+  if (!token || Number.isNaN(token.startOffset)) return undefined;
+  const before = text.slice(0, token.startOffset);
+  const after = text.slice(token.startOffset);
+  const open = /(?:^|[^\w.])(if|requires)\b(?!\s+let\b)([^{};]*)$/;
+  let offset: number | undefined;
+  let word = "";
+  const found = (m: RegExpExecArray | null): boolean => {
+    if (!m || !balanced(m[2]!)) return false;
+    word = m[1]!;
+    offset = m.index + m[0].indexOf(word);
+    return true;
+  };
+  if (token.image === "if" && /^if\s+match\b[^{;]*\{/.test(after)) {
+    word = "if";
+    offset = token.startOffset;
+  } else if (token.image === "?" || token.image === "=>") {
+    const m = open.exec(before);
+    if (!m?.[2]?.trim() || !found(m)) return undefined;
+  } else if (token.image === "match") {
+    if (!found(open.exec(before))) return undefined;
+  } else if (token.image === ":") {
+    // `if p == Price { amount: 1 } { … }`: the error lands inside the braces.
+    const field = /\{\s*[A-Za-z_]\w*\s*$/.exec(before);
+    const close = after.indexOf("}");
+    if (!field || close < 0 || !AFTER_BUILT_VALUE.test(after.slice(close + 1))) return undefined;
+    if (!found(open.exec(before.slice(0, field.index)))) return undefined;
+  }
+  if (offset === undefined) return undefined;
+  return {
+    offset,
+    length: word.length,
+    message: diagMessage("loom.parse-error#bare-condition", { keyword: word }),
+  };
+}
+
+function balanced(s: string): boolean {
+  let depth = 0;
+  for (const ch of s) {
+    if (ch === "(" || ch === "[") depth++;
+    if (ch === ")" || ch === "]") depth--;
+  }
+  return depth === 0;
+}
+
 /** The source text behind a parse result, or `undefined` when the parse
  *  produced no CST to read it from. */
 export function sourceTextOf(parseResult: ParseResult<object>): string | undefined {
