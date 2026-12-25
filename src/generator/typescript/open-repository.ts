@@ -4,7 +4,7 @@
 import { spellMarkers } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { authModule, NODE_MODULES } from "./layout.js";
-import { T } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 /** Open `repository` (its class, as the file spells it) in code that is handed no `work`
  *  yet: over the bridge, for whoever the ambient frame names, on `handle` and raising
@@ -18,6 +18,22 @@ export function openRepository(repository: string, handle: string, dispatcher: s
  *  transaction. */
 export function openOnWork(repository: string, work = "work"): string {
   return `new ${repository}(${work})`;
+}
+
+/** A repository opened by the first-boot seed: `insert`, for the app itself, and nothing
+ *  else.  Every other member asks whose rows it is about, which the system cannot say. */
+export const openForSeed = (repository: string, work = "work"): string =>
+  `${repository}.forSeed(${work})`;
+
+/** The static member behind `openForSeed`.  The cast is the only one: a `StoreCaller` that
+ *  admitted the system would admit it to every read. */
+export function seedMember(repository: string): string {
+  return [
+    `  /** For \`host/seed.ts\`: the system inserts, and reads or changes nothing. */`,
+    `  static forSeed(work: ${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>): Pick<${repository}, "insert"> {`,
+    `    return new ${repository}(work as never);`,
+    `  }`,
+  ].join("\n");
 }
 
 /** The type of the `work` a repository is opened on. */

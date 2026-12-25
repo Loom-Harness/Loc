@@ -24,6 +24,9 @@ change a row:
   by itself.
 - `onAllowed` runs between the gates and the act: the `If-Match` check of an
   entry, so 403 comes before 409. It exists only where a gate runs.
+- A `requires` gate judges a caller: a user, or a reaction's system principal. The
+  first-boot seed is the app itself (`SystemScope`), so no gate runs for it. A
+  repository opens for it with `insert` alone (`forSeed`).
 - "Operation invoked" is logged and counted inside the function, after the
   gates: a refused act was not invoked.
 - A generated body casts no row, and imports neither an aggregate's class nor a
@@ -45,9 +48,11 @@ aggregate Order {
 export type ReadOnlyOrder = ReadOnlyRow<Order, "ship">;
 export type LoadedOrder = Loaded<ReadOnlyOrder>;
 
-export function shipOrder<Row$ extends LoadedOrder | ChangedOrder | NewOrder>(work: HandedWork<Actor<User>>, order: Row$, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row$, NewOrder, ChangedOrder>> {
+export function shipOrder<Row$ extends LoadedOrder | ChangedOrder | NewOrder>(work: HandedWork<Actor<User> | SystemScope>, order: Row$, carrier: string, onAllowed?: () => void | Promise<void>): Promise<Acted<Row$, NewOrder, ChangedOrder>> {
   return gatedAsync(order, "shipOrder", async () => {
-    if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" && code != \"hold\"");
+    if (work.caller.kind !== "system") {
+      if (!(…)) throw new ForbiddenError("Forbidden: currentUser.role == \"agent\" && code != \"hold\"");
+    }
     await onAllowed?.();
     … // the log line and the counter
     writable(order).ship(carrier);

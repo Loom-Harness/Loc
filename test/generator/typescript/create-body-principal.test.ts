@@ -8,6 +8,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // These are wiring assertions: nothing boots the unbound-identifier shape, which
 // only the corpus fixture `tenant-membership` observes at runtime.
 
+/** The user a create body is given: the seed's is the system principal of no tenant. */
+const ACTING = 'work.caller.kind === "system" ? systemPrincipalFor(null) : work.caller.user';
+
 const SRC = `
 system S {
   user { id: string  tenantId: string }
@@ -75,21 +78,21 @@ describe("create body that reads currentUser (node)", () => {
   it("passes the work's principal to the factory", async () => {
     const files = await generateSystemFiles(SRC);
     expect(file(files, "/c/dispatch.ts")).toMatch(/newOrg\(work, \{/);
-    expect(file(files, "/org.gates.ts")).toContain("Org.create(input, work.caller.user)");
+    expect(file(files, "/org.gates.ts")).toContain(`Org.create(input, ${ACTING})`);
   });
 
   it("runs a workflow's send inside `with` as the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
     const wf = file(files, "host/workflows.ts");
     expect(wf).toMatch(/runInOrg\([^\n]*async \(currentUser\) => \{/);
-    expect(file(files, "/stamp.gates.ts")).toContain("Stamp.create(input, work.caller.user)");
+    expect(file(files, "/stamp.gates.ts")).toContain(`Stamp.create(input, ${ACTING})`);
   });
 
   it("seeds the aggregate as the system principal", async () => {
     const files = await generateSystemFiles(SRC);
     const seed = file(files, "host/seed.ts");
-    expect(seed).toMatch(/Org\.create\(\{[^}]*\}, systemPrincipalFor\(null\)\)/);
-    expect(seed).toMatch(/import \{[^}]*systemPrincipalFor[^}]*\} from "[^"]*auth\/middleware";/);
+    expect(seed).toMatch(/orgRepo\.insert\(await newOrg\(work, \{[^}]*\}\)\)/);
+    expect(seed).toContain('systemScope("first-boot seed")');
   });
 
   it("leaves a create that does not read the principal unchanged", async () => {

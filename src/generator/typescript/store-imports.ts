@@ -33,5 +33,4 @@ export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: st
   { file: /^[^/]+\/read-port\.store\.ts$/, opens: "the rows another database's save asks for" },
   { file: /^host\/files\.store\.ts$/, opens: "the rows that hold a file" },
   { file: /^platform\/orgs\.store\.ts$/, opens: "the tenant registry" },
-  { file: /^host\/seed\.ts$/, opens: "the rows of the first boot" },
 ];

@@ -99,6 +99,12 @@ function withDiscriminator(
   };
 }
 
+/** The aggregates a seed creates through the domain, by name.  A `raw` row bypasses it. */
+export const seededThroughCreate = (
+  ctx: Pick<EnrichedBoundedContextIR, "seeds">,
+): ReadonlySet<string> =>
+  new Set(ctx.seeds.filter((s) => s.path !== "raw").flatMap((s) => s.rows.map((r) => r.aggregate)));
+
 /** Group every `SeedIR` row by dataset, preserving source order + path.
  *
  *  Datasets are keyed by their RAW name, and each backend derives the seeder

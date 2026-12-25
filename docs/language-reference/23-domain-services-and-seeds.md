@@ -191,19 +191,19 @@ seed default {
 seed demo { Widget { name: "Gamma", size: 3, tier: Pro } }
 ```
 
-Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly.
+Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly. On node the seed runs for the app itself, so a `requires` gate on the `create` is not judged ([`../auth.md`](../auth.md#the-system-principal--currentuserissystem)); a `precondition` and every invariant are.
 
 ::: tabs backend
 == node
 ```ts
 // host/seed.ts
-async function seedDefault(db: Db, requested: Set<string>): Promise<void> {
+async function seedDefault(db: Db, requested: Set<string>, work: Work<SystemScope>): Promise<void> {
   if (!datasetEnabled("default", requested)) return;
-  if (await alreadySeeded(db, "default")) return;
-  const widgetRepo = new WidgetRepository(db, NoopDomainEventDispatcher);
-  await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));
-  await widgetRepo.save(Widget.create({ name: "Beta", size: 2, tier: Tier.Pro }));
-  await markSeeded(db, "default");
+  if (await alreadySeeded(db, "Catalog/default")) return;
+  const widgetRepo = WidgetRepository.forSeed(work);
+  await widgetRepo.insert(await newWidget(work, { name: "Alpha", size: 1, tier: Tier.Free }));
+  await widgetRepo.insert(await newWidget(work, { name: "Beta", size: 2, tier: Tier.Pro }));
+  await markSeeded(db, "Catalog/default");
 }
 ```
 == dotnet

@@ -6,6 +6,8 @@
 //   async insert(row: NewOrder)                   what the create returned; the row
 //                                                 it answers is the stored one
 //   async remove(row: RemovedOrder)               what the destroy returned
+//   static forSeed(work)                          `insert` alone, for the first-boot
+//                                                 seed of an aggregate that has one
 //
 // A `StoredOrder` is the class instance and the read-only row at once, so a body
 // may call an operation on it or hand it to the gated function.
@@ -18,8 +20,10 @@ import {
 } from "../../ir/util/save-preconditions.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
+import { seededThroughCreate } from "../_persistence/seed-datasets.js";
 import { gateNames } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
+import { seedMember } from "./open-repository.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
 import { T } from "./ts-symbols.js";
@@ -56,6 +60,7 @@ export function markedWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
     `    await this.save(row as unknown as ${agg.name});`,
     `    return ${markLoaded(agg, ctx, "row as unknown")};`,
     `  }`,
+    ...(seededThroughCreate(ctx).has(agg.name) ? ["", seedMember(`${agg.name}Repository`)] : []),
   ];
   if (!canonicalDestroy(agg)) return insert.join("\n");
   const [param, version] = hasSavePreconditions(agg)

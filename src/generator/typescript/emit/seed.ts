@@ -2,7 +2,7 @@
 // Emits `db/seed.ts` from the context's `SeedIR` list.
 //
 // Per D-SEED-PATH the default path is **through the domain `create`**: each
-// row becomes `await <agg>Repo.save(<Agg>.create({ … }))`, so the aggregate's
+// row becomes `await <agg>Repo.insert(await new<Agg>(work, { … }))`, so the aggregate's
 // constructor invariants run (a bad seed throws at boot rather than writing a
 // corrupt row).  Field values are rendered by the shared `renderTsExpr`, so
 // value objects (`Money { … }` → `new Money(…)`), enum refs (`OrderStatus.Draft`),
@@ -26,12 +26,12 @@ import type {
   SeedRowIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { createBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
-import { jsGlobal } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import {
   asMoneySeedLiteral,
   type Dataset,
@@ -41,8 +41,15 @@ import {
   usedAggregates,
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
-import { aggregateModule, barrel, NODE_FILES, NODE_MODULES, repositoryModule } from "../layout.js";
-import { openRepository } from "../open-repository.js";
+import { gateNames } from "../gates-builder.js";
+import {
+  aggregateGatesModule,
+  barrel,
+  NODE_FILES,
+  NODE_MODULES,
+  repositoryModule,
+} from "../layout.js";
+import { openForSeed } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
 import { DB, refsTsSymbol, T, TT } from "../ts-symbols.js";
 
@@ -126,6 +133,8 @@ interface SeedBackend {
     aggs: string[],
     voEnumNames: string[],
     tables: SystemTables,
+    /** A dataset creates through the domain. */
+    creates: boolean,
   ) => string;
   /** `severalDatabases`: the deployable keeps state in several databases, and
    *  the CLI seeds each one over its own connection. */
@@ -160,10 +169,13 @@ function emitSeeds(
     ]),
   );
 
-  // An aggregate whose create body reads `currentUser` is seeded as the system
-  // principal with no origin: no claims, no tenant.
-  const principalAggs = new Set(
-    ctx.aggregates.filter((a) => createBodyUsesCurrentUser(a)).map((a) => a.name),
+  // The gated create of each: it judges no gate for the system, and gives a body that
+  // reads `currentUser` the system principal with no origin (no claims, no tenant).
+  const createFn = new Map(
+    ctx.aggregates.map((a) => [
+      a.name,
+      ref(tsNamed(aggregateGatesModule(a.name), gateNames(a, ctx).create)),
+    ]),
   );
 
   const fnBlocks: string[] = [];
@@ -180,16 +192,17 @@ function emitSeeds(
         typesByAgg,
         backend.rawInsert,
         schemaFor,
-        principalAggs,
+        createFn,
       ),
     );
     // On a deployable with several databases each dataset runs in its
     // context's database, with that database's marker.
     const database = databaseOf(ds.context);
+    const args = `db, requested${entries.some((e) => !e.raw) ? ", work" : ""}`;
     callLines.push(
       database === undefined
-        ? `  await seed${upperFirst(ds.ident)}(db, requested);`
-        : `  if (database === ${JSON.stringify(database)}) await seed${upperFirst(ds.ident)}(db, requested);`,
+        ? `  await seed${upperFirst(ds.ident)}(${args});`
+        : `  if (database === ${JSON.stringify(database)}) await seed${upperFirst(ds.ident)}(${args});`,
     );
   }
   if (callLines.length === 0) return;
@@ -199,14 +212,45 @@ function emitSeeds(
     ...valueObjectPool(ctx).map((v) => v.name),
     ...enumPool(ctx).map((e) => e.name),
   ];
+  const aggs = usedAggregates(datasets, seedable);
   out.set(
     NODE_FILES.seed,
-    backend.renderFile(body, callLines, usedAggregates(datasets, seedable), voEnumNames, tables),
+    backend.renderFile(body, callLines, aggs, voEnumNames, tables, aggs.length > 0),
   );
   out.set(
     NODE_FILES.seedCli,
     backend.renderCli(datasets.some((ds) => databaseOf(ds.context) !== undefined)),
   );
+}
+
+const SEED_WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
+
+/** Where the events of a seed go: nowhere.  Nothing that listens has started yet. */
+const UNHEARD = [
+  "/** What a seed raises goes nowhere: first-boot rows are not news. */",
+  `const unheard: ${refType(tsNamed(NODE_MODULES.work, "Delivery"))} = {`,
+  "  record: async () => [],",
+  "  deliver: async () => {},",
+  "  failed(_raised, error) {",
+  "    throw error;",
+  "  },",
+  "  unwritten(_caller, error) {",
+  "    throw error;",
+  "  },",
+  "};",
+  "",
+];
+
+/** The calls of `runSeeds`, in the one `work` their creates share. */
+function seedCalls(callLines: readonly string[], creates: boolean): string[] {
+  if (!creates) return [...callLines];
+  const several = callLines.some((l) => l.includes("database ==="));
+  const db = several ? `new ${jsGlobal("Map")}([[database, db]])` : "db";
+  return [
+    `  await ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${db}, ${T.systemScope}("first-boot seed"), unheard, async (work) => {`,
+    ...callLines.map((l) => `  ${l}`),
+    "  });",
+  ];
 }
 
 /** Render one `async function seed<Dataset>(db, requested)`. */
@@ -218,23 +262,22 @@ function renderDatasetFn(
   typesByAgg: Map<string, Map<string, TypeIR>>,
   rawInsert: (sql: string) => string,
   schemaFor: SchemaFor,
-  principalAggs: ReadonlySet<string>,
+  createFn: ReadonlyMap<string, string>,
 ): string {
   // One repository instance per distinct aggregate used on the domain path.
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
   const repoDecls = domainAggs.map(
-    (a) =>
-      `  const ${repoVar(a)} = ${openRepository(`${a}Repository`, "db", "NoopDomainEventDispatcher")};`,
+    (a) => `  const ${repoVar(a)} = ${openForSeed(`${a}Repository`)};`,
   );
   const saveLines = entries.map((e) =>
     e.raw
       ? // raw path (D-SEED-XREF): direct INSERT with explicit id + FK columns,
         // qualified with the aggregate's dataSource schema (see `SchemaFor`).
         rawInsert(renderSeedRowInsert(e.table, e.row.fields, schemaFor(e.row.aggregate)))
-      : `  await ${repoVar(e.row.aggregate)}.save(${e.row.aggregate}.create(${renderInput(e.row, typesByAgg.get(e.row.aggregate))}${principalAggs.has(e.row.aggregate) ? `, ${T.systemPrincipalFor}(null)` : ""}));`,
+      : `  await ${repoVar(e.row.aggregate)}.insert(await ${createFn.get(e.row.aggregate)}(work, ${renderInput(e.row, typesByAgg.get(e.row.aggregate))}));`,
   );
   return lines(
-    `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>): Promise<void> {`,
+    `async function seed${upperFirst(ident)}(db: ${DB}, requested: Set<string>${domainAggs.length > 0 ? `, work: ${SEED_WORK}` : ""}): Promise<void> {`,
     `  if (!datasetEnabled(${JSON.stringify(dataset)}, requested)) return;`,
     `  if (await alreadySeeded(db, ${JSON.stringify(marker)})) return;`,
     ...repoDecls,
@@ -280,6 +323,7 @@ function renderSeedFile(
   aggs: string[],
   voEnumNames: string[],
   tables: SystemTables,
+  creates: boolean,
 ): string {
   // Strip string/template contents so symbols mentioned only in SQL literals
   // (e.g. the dataset names) don't count as references for import narrowing.
@@ -298,8 +342,6 @@ function renderSeedFile(
     `import { sql } from "drizzle-orm";`,
     `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
     `import * as schema from "${barrel("schema")}";`,
-    `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
-    ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
     ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
     voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
@@ -311,6 +353,7 @@ function renderSeedFile(
       "",
       `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
       "",
+      ...(creates ? UNHEARD : []),
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",
       `  return dataset === "default" || requested.has(dataset);`,
@@ -348,7 +391,7 @@ function renderSeedFile(
       "      .map((s) => s.trim())",
       "      .filter(Boolean),",
       "  );",
-      ...callLines,
+      ...seedCalls(callLines, creates),
       "}",
       "",
       body,
@@ -423,7 +466,7 @@ function renderSeedCliFile(severalDatabases: boolean): string {
 
 // ---------------------------------------------------------------------------
 // MikroORM seed file + CLI (persistence: mikroorm).  Same dataset functions
-// (domain `create` → `<Agg>Repository.save`, the mikro repo taking the
+// (the gated create → `<Agg>Repository.insert`, on a `work` over the
 // EntityManager), but the `_seed` marker + raw INSERTs go through
 // `db.getConnection().execute(...)` rather than drizzle's `sql.raw`.
 // ---------------------------------------------------------------------------
@@ -435,6 +478,7 @@ function renderMikroSeedFile(
   aggs: string[],
   voEnumNames: string[],
   tables: SystemTables,
+  creates: boolean,
 ): string {
   const scan = body.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/`(?:\\.|[^`\\])*`/g, "``");
   const usesDecimal = refsTsSymbol(scan, "Decimal");
@@ -445,8 +489,6 @@ function renderMikroSeedFile(
   const header = lines(
     "// Auto-generated.  Do not edit by hand.",
     usesDecimal && `import Decimal from "decimal.js";`,
-    `import { NoopDomainEventDispatcher } from "${barrel("events")}";`,
-    ...aggs.map((a) => `import { ${a} } from "${aggregateModule(a)}";`),
     ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
     voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
   );
@@ -458,6 +500,7 @@ function renderMikroSeedFile(
       "",
       `type ${DB} = ${TT.EntityManager};`,
       "",
+      ...(creates ? UNHEARD : []),
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
       "function datasetEnabled(dataset: string, requested: Set<string>): boolean {",
       `  return dataset === "default" || requested.has(dataset);`,
@@ -493,7 +536,7 @@ function renderMikroSeedFile(
       "      .map((s) => s.trim())",
       "      .filter(Boolean),",
       "  );",
-      ...callLines,
+      ...seedCalls(callLines, creates),
       "}",
       "",
       body,

@@ -265,7 +265,7 @@ async function run(body: string, sealed = false): Promise<unknown> {
   const { main } = load(
     "desk/x.ts",
     `import { assertSettled } from "../platform/gate";
-import { anonymousScope, principalScope, reactionScope } from "../platform/store";
+import { anonymousScope, principalScope, reactionScope, systemScope } from "../platform/store";
 import { withWork } from "../platform/work";
 import * as ledgers from "./ledger.gates";
 import * as notes from "./note.gates";
@@ -281,6 +281,7 @@ const open = (caller: any): any => {
 const as = (role: string): any => open(principalScope({ id: role, role }, null));
 const system: any = open(reactionScope({ id: "", role: "", isSystem: true }, null, "test"));
 const nobodys: any = open(anonymousScope());
+const seed: any = open(systemScope("first-boot seed"));
 const order = (code = "A"): Promise<any> => orders.newOrder(as("agent"), { code });
 const told = async (f: () => unknown) => { try { await f(); return "ran"; } catch (e) { return (e as Error).message.split(":")[0]; } };
 export async function main() {
@@ -300,6 +301,23 @@ describe("the generated functions", () => {
   await told(() => orders.newOrder(system, { code: "A" })),
 ];`),
     ).toEqual(["ran", "Forbidden", "Forbidden"]);
+  });
+
+  // The app's own writes, a first-boot seed: every kind of act has its gate, and none runs.
+  it("judge nothing for the system itself, whose act a state rule still refuses", async () => {
+    const body = `const o = await orders.newOrder(seed, { code: "A" });
+const kept = await orders.newOrder(seed, { code: "keep" });
+return [
+  await told(() => seals.newSeal(seed, { category: "bad" })),
+  await told(() => orders.mayDiscountOrder(seed, 11)),
+  await told(() => orders.discountOrder(seed, o, 11)), o.percent,
+  await told(() => orders.destroyOrder(seed, kept)),
+  await told(() => notes.publishNote(seed, note)),
+];`;
+    expect(await run(body)).toEqual(["ran", "ran", "ran", 11, "ran", "ran"]);
+    expect((await run(body, true)) as unknown[]).toContain(
+      "operation 'publish' is not allowed in the current state of Note.",
+    );
   });
 
   it("judge a create by a caller who is nobody", async () => {

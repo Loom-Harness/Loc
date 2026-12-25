@@ -1,0 +1,14 @@
+{
+  "title": "whom a create gate judges: a user and a reaction, but not the first-boot seed",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a command another body sends has a gated create, which the frozen backends refuse with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

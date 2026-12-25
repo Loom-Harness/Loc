@@ -321,6 +321,10 @@ like any other claim test. A gate that should admit a reactor says so —
 reactor reaching a gate that reads `currentUser` and that no data lets the
 system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
+The first-boot [`seed`](language-reference/23-domain-services-and-seeds.md) is not a
+caller: on node a row it creates is judged by no `requires` gate, while its
+preconditions and invariants still run, and a `create` body that reads
+`currentUser` sees the system principal of no tenant.
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 

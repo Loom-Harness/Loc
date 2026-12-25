@@ -28,6 +28,9 @@ are **evaluated against it** — never skipped.
   (`systemAdmits`, `src/ir/util/row-scope.ts`). A reactor that reaches a gate
   the system principal can never satisfy gets a compile-time **warning**,
   `loom.reactor-gate-unsatisfiable`.
+- **Not a reactor: the first-boot seed.** It is the app writing its own rows, for
+  nobody, so on node its creates run no `requires` gate (a `SystemScope`, not a
+  caller). Preconditions, invariants and reference checks still run.
 - **Tenancy.** Filters and stamps use the event's tenant. In-process, that is
   the tenant of the request that raised the event (the system principal copies
   the dispatching principal's tenancy claim and `orgPath`).
@@ -90,4 +93,4 @@ auth (`channels.md` § Broker auth) is the boundary, not the attribute.
 `docs/tenancy.md`; `docs/workflow.md`; `docs/channels.md`;
 `src/ir/validate/checks/reactor-principal-checks.ts`.
 
-**Enforced by:** `test/fixtures/corpus/system-gate.ddd`
+**Enforced by:** `test/fixtures/corpus/system-gate.ddd`, `test/fixtures/corpus/seed-gated.ddd`
