@@ -36,26 +36,26 @@ system HandlerLoopNoTurn {
   }
 
   test e2e "a loop that takes no turn leaves the outer row and its version alone" against d {
-    let b = api.bins.create({ aisle: "one", name: "n" })
-    api.stock.tallyAisle(b.id, "two")
-    let still = api.bins.getById(b)
+    let b = StockApi.createBin(aisle: "one", name: "n")
+    StockApi.tallyAisle(b: b.id, aisle: "two")
+    let still = StockApi.getBinById(id: b.id)
     expect(still.name).toBe("n")
     expect(still.rowVersion).toBe(1)
 
     // Two turns change it twice and store it once.
-    let x = api.bins.create({ aisle: "two", name: "x" })
-    api.bins.create({ aisle: "two", name: "y" })
-    api.stock.tallyAisle(b.id, "two")
-    let tallied = api.bins.getById(b)
+    let x = StockApi.createBin(aisle: "two", name: "x")
+    StockApi.createBin(aisle: "two", name: "y")
+    StockApi.tallyAisle(b: b.id, aisle: "two")
+    let tallied = StockApi.getBinById(id: b.id)
     expect(tallied.name).toBe("nxy")
     expect(tallied.rowVersion).toBe(2)
 
     // The remaining routes.
-    api.bins.note(x, { more: "!" })
-    api.bins.update(x, { name: "z" })
-    expect(api.bins.all().total).toBe(3)
-    api.bins.destroy(x)
-    expect(api.bins.getById(x)).toThrow(404)
+    StockApi.noteBin(id: x.id, more: "!")
+    StockApi.updateBin(id: x.id, name: "z")
+    expect(StockApi.listBins().total).toBe(3)
+    StockApi.destroyBin(id: x.id)
+    expect(StockApi.getBinById(id: x.id)).toThrow(404)
   }
 }
 
