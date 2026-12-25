@@ -10,7 +10,7 @@
 import type { InvariantIR } from "../../ir/types/loom-ir.js";
 import type { SingleFieldPattern } from "../../ir/util/invariant-classify.js";
 import { type FieldLimitCheck, fieldCode, fieldLimitChecks } from "../../ir/util/wire-policy.js";
-import { WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
+import { LIVE_WIRE_ERROR_MESSAGES, WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 import { chromeKey, FORM_CHROME } from "../_walker/i18n-chrome.js";
 import {
@@ -114,8 +114,11 @@ export function issueCatalogParams(issue: { params?: Record<string, unknown> }):
  *  with no HTTP status (a fetch that threw, an `HttpErrorResponse` of status 0)
  *  is the unreachable sentence; a 422 whose body names field errors is
  *  `fields`; every other answer is the problem code's localized text.  Raw
- *  module text. */
-export function submitFailureTs(i18n: boolean): string {
+ *  module text.  `statusCodes` is the frontend's status table. */
+export function submitFailureTs(
+  i18n: boolean,
+  statusCodes: Readonly<Record<number, string>> = STATUS_PROBLEM_CODE,
+): string {
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";
   const unreachable = i18n
     ? `t(${JSON.stringify(chromeKey(UNREACHABLE_CHROME))}, ${JSON.stringify(unreachableEnglish)})`
@@ -123,8 +126,9 @@ export function submitFailureTs(i18n: boolean): string {
   // The English of each code the table can answer.  Under i18n each reads
   // through the catalog (the active locale's text, keyed by its code); without
   // one it is the plain English.
-  const englishOf = (code: string): string => WIRE_ERROR_MESSAGES[code] ?? "";
-  const answerable = [...new Set(Object.values(STATUS_PROBLEM_CODE))].filter(
+  const englishOf = (code: string): string =>
+    WIRE_ERROR_MESSAGES[code] ?? LIVE_WIRE_ERROR_MESSAGES[code] ?? "";
+  const answerable = [...new Set(Object.values(statusCodes))].filter(
     (code) => code !== FALLBACK_PROBLEM_CODE,
   );
   const problemEnglish = i18n
@@ -150,7 +154,7 @@ const PROBLEM_ENGLISH: Readonly<Record<string, string>> = ${JSON.stringify(
 const problemEnglish = (code: string): string =>
   PROBLEM_ENGLISH[code] ?? PROBLEM_ENGLISH[FALLBACK_PROBLEM_CODE];`;
   return `/** The problem code each status answers when the body names none. */
-const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(STATUS_PROBLEM_CODE)};
+const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(statusCodes)};
 /** The code of a status the table does not name. */
 const FALLBACK_PROBLEM_CODE = ${JSON.stringify(FALLBACK_PROBLEM_CODE)};
 ${problemEnglish}

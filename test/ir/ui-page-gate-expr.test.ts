@@ -39,6 +39,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -53,8 +54,8 @@ function sys(gate: string, frontend: string): string {
     frontend === "phoenixLiveView"
       ? `deployable app { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: Api ui: WebApp port: 3001 auth: required }`
       : `deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
-  deployable app { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: api ui: WebApp { C: api } port: 3001 auth: ui }`;
-  return `
+  deployable app { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: api ui: WebApp { Api: api } port: 3001 auth: ui }`;
+  return bindUiApis(`
 system P {
   roles { admin }
   user { id: guid  role: string }
@@ -64,7 +65,6 @@ system P {
   api Api has routes(of: D)
   ui WebApp {
     ${webFramework}
-    api C: Api
     page Home {
       route: "/"
       requires ${gate}
@@ -74,7 +74,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ${uiDeployable}
-}`;
+}`);
 }
 
 async function errorCodes(source: string): Promise<string[]> {

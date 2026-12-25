@@ -4,6 +4,7 @@
 // A system with no `i18n` block is byte-for-byte the English output.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -17,11 +18,11 @@ const DOMAIN = `
 
 const UI = `
     ui Web {
-      api Ops: DemoApi
       page Home { route: "/" body: Stack { Heading { "Willkommen" } } }
     }`;
 
-const system = (i18n: string, deployable: string, ui = UI): string => `
+const system = (i18n: string, deployable: string, ui = UI): string =>
+  bindUiApis(`
   system Demo {${i18n}${DOMAIN}
     ${ui}
     storage loomDb { type: postgres }
@@ -29,7 +30,7 @@ const system = (i18n: string, deployable: string, ui = UI): string => `
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
     ${deployable}
   }
-`;
+`);
 
 /** The ui on `frontend`: the static-bundle frameworks host on `platform: web`
  *  with the ui naming its `framework:`; Feliz and Flutter are their own platform. */
@@ -37,22 +38,23 @@ const spa = (frontend: string, i18n = ""): string => {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   return system(
     i18n,
-    `deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web { Ops: api }, port: 3001 }`,
+    `deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web { DemoApi: api }, port: 3001 }`,
     selfHosted ? UI : UI.replace("ui Web {", `ui Web {\n      framework: ${frontend}`),
   );
 };
 
-const phoenix = (i18n = ""): string => `
+const phoenix = (i18n = ""): string =>
+  bindUiApis(`
   system Demo {${i18n}${DOMAIN}
     ${UI}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
-      ui: Web { Ops: phoenixApp }, port: 4000
+      ui: Web, port: 4000
     }
   }
-`;
+`);
 
 const DE = '\n  i18n { source: "de" }';
 
@@ -63,7 +65,7 @@ describe("i18n { source } — the grammar and the validators", () => {
   it('parses `i18n { source: "de" }` and the empty block', async () => {
     for (const block of ['i18n { source: "pt-BR" }', "i18n { }", 'i18n { source: "de", }']) {
       const { diagnostics } = await parseString(
-        `system S { subdomain D { context C { aggregate A { n: string } } } ${block} }`,
+        bindUiApis(`system S { subdomain D { context C { aggregate A { n: string } } } ${block} }`),
       );
       expect(diagnostics.filter((d) => d.severity === 1)).toEqual([]);
     }

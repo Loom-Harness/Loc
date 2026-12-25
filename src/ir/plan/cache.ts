@@ -67,6 +67,7 @@ import type {
   DataSourceIR,
   DeclaredSystemIR,
   DeployableIR,
+  EntityPartIR,
   ExprIR,
   FieldIR,
   PayloadIR,
@@ -74,6 +75,9 @@ import type {
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { loweredDataSource } from "../types/lowered.js";
+import { declaredResponseFor } from "../util/declared-response.js";
+import { fieldMask } from "../util/mask-of.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep } from "../util/walk.js";
@@ -210,10 +214,10 @@ function shapeHash(text: string): string {
 function wireShapeOf(payloads: readonly PayloadIR[], agg: AggregateIR): string {
   const fields = (fs: readonly { name: string; type: unknown; optional: boolean }[]) =>
     fs.map((f) => [f.name, f.type, f.optional]);
-  return JSON.stringify([
-    fields(responseWireFor(payloads, agg)),
-    agg.parts.map((p) => [p.name, fields(responseWireFor(payloads, p))]),
-  ]);
+  // A model without the record is refused, and this still runs on it.
+  const rows = (e: AggregateIR | EntityPartIR) =>
+    declaredResponseFor(payloads, e) ? fields(responseWireFor(payloads, e)) : [];
+  return JSON.stringify([rows(agg), agg.parts.map((p) => [p.name, rows(p)])]);
 }
 
 /** The read's stance: which restrictions apply (the tenancy floor, a
@@ -225,7 +229,7 @@ function stanceOf(restrictions: readonly ReadRestriction[], masked: readonly str
 }
 
 function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stance: string): string {
-  const base = ds.keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
+  const base = loweredDataSource(ds).keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
   const sep = base.length === 0 || base.endsWith(":") ? "" : ":";
   const home = sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === ds.contextName);
   const shape = wireShapeOf(home?.payloads ?? [], agg);
@@ -234,8 +238,7 @@ function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stanc
 
 /** Every `mask unless` predicate the aggregate's wire answer applies. */
 function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): ExprIR[] {
-  const fromFields = (fs: readonly FieldIR[]) =>
-    fs.flatMap((f) => (f.maskUnless ? [f.maskUnless] : []));
+  const fromFields = (fs: readonly FieldIR[]) => fs.flatMap((f) => fieldMask(f) ?? []);
   return [
     ...fromFields(agg.fields),
     ...agg.parts.flatMap((p) => fromFields(p.fields)),
@@ -246,7 +249,7 @@ function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]
 /** `<owner>.<field>` of every masked field the wire answer carries. */
 function maskedFields(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): string[] {
   const of = (owner: string, fs: readonly FieldIR[]) =>
-    fs.filter((f) => f.maskUnless).map((f) => `${owner}.${f.name}`);
+    fs.filter(fieldMask).map((f) => `${owner}.${f.name}`);
   return [
     ...of(agg.name, agg.fields),
     ...agg.parts.flatMap((p) => of(p.name, p.fields)),
@@ -332,7 +335,7 @@ function decide(
     resource: ds.name,
     storage: ds.storageName,
     storageType,
-    ttlSeconds: ds.ttl ?? DEFAULT_CACHE_TTL_SECONDS,
+    ttlSeconds: loweredDataSource(ds).ttl ?? DEFAULT_CACHE_TTL_SECONDS,
     entryPrefix: entryPrefixFor(sys, ds, agg, stanceOf(restrictions, masked)),
     scope: principalInputs(inputs),
     evictOn: CACHE_EVICTING_WRITES,

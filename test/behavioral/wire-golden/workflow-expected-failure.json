@@ -100,11 +100,17 @@
       "method": "GET",
       "path": "/api/workflows/audit/instances",
       "status": 200,
-      "body": [
-        {
-          "attemptOf": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attemptOf": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -141,12 +147,18 @@
       "method": "GET",
       "path": "/api/workflows/hold/instances",
       "status": 200,
-      "body": [
-        {
-          "amount": 20,
-          "holdOf": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "amount": 20,
+            "holdOf": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,

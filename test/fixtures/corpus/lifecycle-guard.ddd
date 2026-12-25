@@ -109,7 +109,7 @@ system LifecycleGuard {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateCrateCommand { label: "auto" }
+          send CreateCrate { label: "auto" }
         }
       }
     }

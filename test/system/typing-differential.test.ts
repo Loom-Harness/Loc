@@ -26,9 +26,9 @@ import { fileURLToPath } from "node:url";
 //
 // The fleet is every tracked `.ddd` (corpus, e2e fixtures, examples,
 // web/src/examples, journey, docs models) plus every whole `.ddd`
-// document written inline in a test file. Multi-file projects are parsed one
-// file at a time (as #3125's census does), so cross-file names are unresolved
-// for both alike.
+// document written inline in a test file. A file is typed and lowered with the
+// project it belongs to (its importer's import closure), so a name a sibling
+// file declares resolves here as it does for the author.
 //
 // The IR answer comes from an observer on `lowerExpr` that sees each
 // expression with the exact lowering `Env` it was lowered in — the hook is
@@ -38,14 +38,18 @@ import { fileURLToPath } from "node:url";
 // writes every class count, the per-`$type` breakdown, the pass's `unknown`
 // causes and samples per (class, $type, ir, new) cell.
 
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
-import { type AstNode, AstUtils } from "langium";
+import * as path from "node:path";
+import { type AstNode, AstUtils, URI } from "langium";
+import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
-import { lowerModel } from "../../src/ir/lower/lower.js";
+import { validate, validateDocuments } from "../../src/api/index.js";
+import { lowerProject } from "../../src/ir/lower/lower.js";
 import { passTypeUnrecorded, setLowerExprObserver } from "../../src/ir/lower/lower-expr.js";
 import type { TypeIR } from "../../src/ir/types/loom-ir.js";
+import { createDddServices } from "../../src/language/ddd-module.js";
 import {
   type Expression,
   isExpression,
@@ -54,8 +58,15 @@ import {
   isPostfixChain,
   type Model,
 } from "../../src/language/generated/ast.js";
+import { loadProject } from "../../src/language/project-loader.js";
 import { tyKey, typingSession } from "../../src/language/typing/index.js";
-import { dddSourceOf, inlineDddDocuments, trackedDddFiles } from "../_helpers/ddd-corpus.js";
+import {
+  dddSourceOf,
+  inlineDddDocuments,
+  inlineDocumentsOf,
+  REPO_ROOT,
+  trackedDddFiles,
+} from "../_helpers/ddd-corpus.js";
 import { parseString } from "../_helpers/index.js";
 import { writeLineFiles } from "../_helpers/line-files.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -107,6 +118,9 @@ const NOT_A_HOLE = "not-a-value";
  * `LOOM_TYPING_DIFF_REBASELINE=1 npx vitest run <this file>` LOWERS entries
  * to the documents' counts and deletes the zeros, in both files.  It never
  * raises or adds one: growth is a reviewed edit with its reason.
+ *
+ * `LOOM_TYPING_DIFF_REKEY=<ref> npx vitest run <this file>` moves the entries of
+ * inline documents a scripted rewrite respelled since `<ref>` to their new hash.
  */
 const LEGACY_DIR = fileURLToPath(new URL("./typing-differential.legacy/", import.meta.url));
 const ALLOWANCE_DIR = fileURLToPath(new URL("./typing-differential.allowance/", import.meta.url));
@@ -132,6 +146,54 @@ function readEntries(dir: string): { entries: Record<string, unknown>; misplaced
   }
   return { entries, misplaced };
 }
+
+/** The share of their words two documents have in common. */
+function likeness(a: string, b: string): number {
+  const [x, y] = [a, b].map((t) => new Set(t.split(/\W+/)));
+  const both = [...x!].filter((w) => y!.has(w)).length;
+  return both / (x!.size + y!.size - both);
+}
+
+/** Rename the entries of the inline documents that changed since `ref`: each
+ *  one goes to the new document of its file most like it, and stays when none is. */
+function rekeyFrom(ref: string): void {
+  const renamed = new Map<string, string>();
+  const files = new Set(
+    [LEGACY_DIR, ALLOWANCE_DIR]
+      .flatMap((dir) => Object.keys(readEntries(dir).entries))
+      .flatMap((k) => /^(.+\.ts)#/.exec(k)?.[1] ?? []),
+  );
+  for (const file of files) {
+    let before: string;
+    try {
+      before = execFileSync("git", ["show", `${ref}:${file}`], { encoding: "utf8" });
+    } catch {
+      continue; // the file is newer than `ref`
+    }
+    const was = inlineDocumentsOf(file, before);
+    const now = inlineDocumentsOf(file, fs.readFileSync(file, "utf8"));
+    const free = new Set(now.map((d) => d.text));
+    const gone = was.filter((d) => !free.delete(d.text));
+    const pairs = gone
+      .flatMap((d) => [...free].map((to) => ({ d, to, score: likeness(d.text, to) })))
+      .filter((p) => p.score >= 0.6)
+      .sort((a, b) => b.score - a.score);
+    const placed = new Set<string>();
+    for (const { d, to } of pairs) {
+      if (placed.has(d.text) || !free.delete(to)) continue;
+      placed.add(d.text);
+      renamed.set(inlineDocKey(file, d.text), inlineDocKey(file, to));
+    }
+  }
+  for (const dir of [LEGACY_DIR, ALLOWANCE_DIR]) {
+    const entries = Object.entries(readEntries(dir).entries).map(([k, v]) => {
+      const [doc, cls] = k.split(" :: ");
+      return [`${renamed.get(doc!) ?? doc} :: ${cls}`, v];
+    });
+    writeEntries(dir, Object.fromEntries(entries));
+  }
+}
+if (process.env.LOOM_TYPING_DIFF_REKEY) rekeyFrom(process.env.LOOM_TYPING_DIFF_REKEY);
 
 const LEGACY_READ = readEntries(LEGACY_DIR);
 const LEGACY = LEGACY_READ.entries as Record<string, number>;
@@ -258,10 +320,10 @@ interface Tally {
   /** `"<doc> :: <class>"` → up to 6 nodes of that class, for the report: what
    *  an allowance entry's `why` has to name. */
   docSamples: Record<string, string[]>;
-  /** Each document whose lowering read a value the pass has no RULE for
+  /** Each unit whose lowering read a value the pass has no RULE for
    *  (`no-rule`, or a node it never reached) — a gap in the pass, as opposed
    *  to an author error it reports as unresolved. */
-  untypedDocs: { name: string; text: string }[];
+  untypedDocs: Unit[];
 }
 
 /** A key with declaration names erased, so samples aggregate by shape. */
@@ -322,6 +384,42 @@ function allowanceProblems(
   return out;
 }
 
+/** What is typed and lowered together: one document, or a multi-file project
+ *  loaded through its imports. */
+interface Unit {
+  name: string;
+  /** The text of a one-document unit. */
+  text?: string;
+  /** The entry file of a project. */
+  entry?: string;
+  /** The key each document's counts are filed under, by file. */
+  files: string[];
+}
+
+/** The tracked files that import others, each with its closure's files.  A file
+ *  two projects share is counted in the first; the other still loads it. */
+async function projects(tracked: readonly string[]): Promise<Unit[]> {
+  const imported = new Set<string>();
+  const found: Unit[] = [];
+  for (const file of tracked) {
+    if (!/^\s*import\s+"/m.test(dddSourceOf(file))) continue;
+    const files = (await loadProjectAt(file)).map((d) => d.file);
+    for (const f of files) if (f !== file) imported.add(f);
+    found.push({ name: file, entry: file, files });
+  }
+  return found.filter((u) => !imported.has(u.name));
+}
+
+async function loadProjectAt(entry: string) {
+  const { shared } = createDddServices(NodeFileSystem);
+  const { all } = await loadProject(URI.file(path.resolve(REPO_ROOT, entry)), shared);
+  return all.map((doc) => ({
+    file: path.relative(REPO_ROOT, doc.uri.fsPath),
+    doc,
+    model: doc.parseResult.value,
+  }));
+}
+
 async function differential(): Promise<Tally> {
   const tally: Tally = {
     docs: 0,
@@ -336,24 +434,38 @@ async function differential(): Promise<Tally> {
     docSamples: {},
     untypedDocs: [],
   };
-  const sources: { name: string; key: string; text: string }[] = [
-    ...trackedDddFiles().map((f) => ({ name: f, key: f, text: dddSourceOf(f) })),
+  const tracked = trackedDddFiles();
+  const multi = await projects(tracked);
+  const inProject = new Set(multi.flatMap((u) => u.files));
+  const units: Unit[] = [
+    ...multi,
+    ...tracked
+      .filter((f) => !inProject.has(f))
+      .map((f) => ({ name: f, text: dddSourceOf(f), files: [f] })),
     ...inlineDddDocuments().map((d) => ({
       name: `${d.file}:${d.line}`,
-      key: inlineDocKey(d.file, d.text),
       text: d.text,
+      files: [inlineDocKey(d.file, d.text)],
     })),
   ];
-  for (const src of sources) {
-    let model: Model;
+  /** The project files already counted. */
+  const counted = new Set<string>();
+  for (const unit of units) {
+    let models: { key: string; model: Model }[];
     try {
-      model = (await parseString(withPlurals(src.text), { validate: false })).model;
+      models =
+        unit.entry !== undefined
+          ? (await loadProjectAt(unit.entry)).map((d) => ({ key: d.file, model: d.model }))
+          : [
+              {
+                key: unit.files[0]!,
+                model: (await parseString(withPlurals(unit.text!), { validate: false })).model,
+              },
+            ];
     } catch {
       tally.unparsed++;
       continue;
     }
-    tally.docs++;
-    const session = typingSession([model]);
     const ir = new Map<Expression, string>();
     let inObserver = false;
     setLowerExprObserver((expr, env) => {
@@ -369,73 +481,88 @@ async function differential(): Promise<Tally> {
     });
     let passGap = false;
     try {
-      passGap = lowerModel(model).unresolvedTypes.some((u) => PASS_GAPS.has(u.cause));
+      passGap = lowerProject(models.map((m) => m.model)).unresolvedTypes.some((u) =>
+        PASS_GAPS.has(u.cause),
+      );
     } catch {
       // A model lowering cannot handle still has language + new answers.
     } finally {
       setLowerExprObserver(undefined);
     }
-    for (const node of AstUtils.streamAst(model)) {
-      if (!isExpression(node)) continue;
-      tally.expressions++;
-      const nt = session.synthAt(node);
-      const neu = nt ? tyKey(nt) : "(unreached)";
-      if (nt?.kind === "unknown") {
-        bump(tally.newUnknownByCause, nt.cause);
-        if (nt.cause !== NOT_A_HOLE) bump(tally.perDoc, `${src.key} :: unknown{${nt.cause}}`);
-        if (nt.cause === "unresolved-name" && isNameRef(node)) {
-          let c: AstNode | undefined = node.$container;
-          while (
-            c &&
-            (isExpression(c) ||
-              c.$type.endsWith("Arg") ||
-              c.$type.endsWith("Entry") ||
-              c.$type.endsWith("Suffix"))
-          )
-            c = c.$container;
-          bump(tally.unresolvedNames, `${c?.$type} ${node.name}`);
-        }
-        if (nt.cause === "unresolved-member" && isPostfixChain(node)) {
-          const path = node.suffixes.map((x) => (isMemberSuffix(x) ? x.member : "()"));
-          bump(tally.unresolvedNames, `.member ${path.join(".")}`);
-        }
+    for (const { key, model } of models) {
+      if (unit.entry !== undefined) {
+        if (counted.has(key)) continue;
+        counted.add(key);
       }
-      const irk = ir.get(node);
-      let klass: Klass;
-      if (!nt) {
-        klass = "unreached";
-        bump(
-          tally.unresolvedNames,
-          `UNREACHED ${node.$type} ${src.name} ${node.$container?.$type}`,
-        );
-      } else if (nt.kind === "unknown" && nt.cause === "not-a-value") klass = "declaration-name";
-      else if (irk === undefined) klass = "not-lowered";
-      else if (neu === irk) klass = "agree";
-      else if (nt.kind === "unknown" && irk === "p:string") klass = "nobody-knows";
-      else if (inTestBody(node)) klass = "test-statement";
-      else klass = "ir-differs";
-      bump(tally.byClass, klass);
-      if ((CEILING as readonly string[]).includes(klass)) {
-        const key = `${src.key} :: ${klass}`;
-        bump(tally.perDoc, key);
-        tally.docSamples[key] ??= [];
-        if (tally.docSamples[key].length < 6)
-          tally.docSamples[key].push(
-            `${node.$type} ir=${irk} pass=${neu}: ${(node.$cstNode?.text ?? "<synth>").slice(0, 80)}`,
-          );
-      }
-      bump(tally.byClassType, `${klass} ${node.$type}`);
-      if (klass !== "agree" && klass !== "not-lowered" && klass !== "declaration-name") {
-        const cell = `${klass} | ${node.$type} | ir=${shape(irk ?? "-")} new=${shape(neu)}`;
-        tally.samples[cell] ??= [];
-        const list = tally.samples[cell];
-        if (list.length < 4)
-          list.push(`${src.name}: ${(node.$cstNode?.text ?? "<synth>").slice(0, 100)}`);
+      tally.docs++;
+      const others = models.filter((m) => m.model !== model).map((m) => m.model);
+      const session = typingSession([model], others);
+      for (const node of AstUtils.streamAst(model)) {
+        if (!isExpression(node)) continue;
+        tally.expressions++;
+        const nt = session.synthAt(node);
+        const neu = nt ? tyKey(nt) : "(unreached)";
+        if (nt?.kind === "unknown") {
+          bump(tally.newUnknownByCause, nt.cause);
+          if (nt.cause !== NOT_A_HOLE) bump(tally.perDoc, `${key} :: unknown{${nt.cause}}`);
+          if (nt.cause === "unresolved-name" && isNameRef(node)) {
+            let c: AstNode | undefined = node.$container;
+            while (
+              c &&
+              (isExpression(c) ||
+                c.$type.endsWith("Arg") ||
+                c.$type.endsWith("Entry") ||
+                c.$type.endsWith("Suffix"))
+            )
+              c = c.$container;
+            bump(tally.unresolvedNames, `${c?.$type} ${node.name}`);
+          }
+          if (nt.cause === "unresolved-member" && isPostfixChain(node)) {
+            const path = node.suffixes.map((x) => (isMemberSuffix(x) ? x.member : "()"));
+            bump(tally.unresolvedNames, `.member ${path.join(".")}`);
+          }
+        }
+        const irk = ir.get(node);
+        let klass: Klass;
+        if (!nt) {
+          klass = "unreached";
+          bump(tally.unresolvedNames, `UNREACHED ${node.$type} ${key} ${node.$container?.$type}`);
+        } else if (nt.kind === "unknown" && nt.cause === "not-a-value") klass = "declaration-name";
+        else if (irk === undefined) klass = "not-lowered";
+        else if (neu === irk) klass = "agree";
+        else if (nt.kind === "unknown" && irk === "p:string") klass = "nobody-knows";
+        else if (inTestBody(node)) klass = "test-statement";
+        else klass = "ir-differs";
+        bump(tally.byClass, klass);
+        if ((CEILING as readonly string[]).includes(klass)) {
+          const row = `${key} :: ${klass}`;
+          bump(tally.perDoc, row);
+          tally.docSamples[row] ??= [];
+          if (tally.docSamples[row].length < 6)
+            tally.docSamples[row].push(
+              `${node.$type} ir=${irk} pass=${neu}: ${(node.$cstNode?.text ?? "<synth>").slice(0, 80)}`,
+            );
+        }
+        bump(tally.byClassType, `${klass} ${node.$type}`);
+        if (klass !== "agree" && klass !== "not-lowered" && klass !== "declaration-name") {
+          const cell = `${klass} | ${node.$type} | ir=${shape(irk ?? "-")} new=${shape(neu)}`;
+          tally.samples[cell] ??= [];
+          const list = tally.samples[cell];
+          if (list.length < 4)
+            list.push(`${key}: ${(node.$cstNode?.text ?? "<synth>").slice(0, 100)}`);
+        }
       }
     }
-    if (passGap) tally.untypedDocs.push(src);
+    if (passGap) tally.untypedDocs.push(unit);
   }
   return tally;
+}
+
+async function validateUnit(unit: Unit) {
+  if (unit.entry === undefined) return validate(unit.text!);
+  const docs = (await loadProjectAt(unit.entry)).map((d) => d.doc);
+  const entry = docs.find((d) => d.uri.fsPath === path.resolve(REPO_ROOT, unit.entry!))!;
+  return validateDocuments({ entry, all: docs });
 }
 
 describe("typing differential: the pass against lowering (and the unknown ratchet)", () => {
@@ -476,7 +603,7 @@ describe("typing differential: the pass against lowering (and the unknown ratche
   it("no valid model holds a value the pass has no rule for", async () => {
     const valid: string[] = [];
     for (const doc of tally.untypedDocs) {
-      const report = await validate(doc.text);
+      const report = await validateUnit(doc);
       const own = report.diagnostics.filter(
         (d) => d.severity === "error" && d.code !== "loom.unresolved-type",
       );

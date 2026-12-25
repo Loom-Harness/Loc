@@ -86,7 +86,7 @@ describe("loom.create-field-type (factory create-input value types, M-T6.18)", (
       `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       enum Status { Open, Done }
       aggregate Task is optimisticallyConcurrent, has crud {
         title: string
@@ -160,13 +160,23 @@ describe("loom.create-field-id-target — the wrong aggregate's id", () => {
   // The three wire coercions the gate above exists to permit.  If any of these
   // starts failing, the id arm has over-reached into the JSON boundary it was
   // explicitly carved out of.
-  it("still accepts a plain string for an id, a datetime and a guid", async () => {
+  it("accepts an id, a datetime and a guid written as text", async () => {
+    const id = '"00000000-0000-0000-0000-000000000001"';
     const { diagnostics } = await parseString(
-      twoAggregates(`let r = R.create(a: s, n: 1, at: s, ref: s)`),
+      twoAggregates(`let r = R.create(a: ${id}, n: 1, at: "2026-01-01T00:00:00Z", ref: ${id})`),
       { validate: true },
     );
     expect(lspCodes(diagnostics)).not.toContain(ID_TARGET);
     expect(lspCodes(diagnostics)).not.toContain(TYPE);
+  });
+
+  // The generated factory takes the typed value, and a string is not one.
+  it("refuses a string expression for an id and a datetime, not for a guid", async () => {
+    const { diagnostics } = await parseString(
+      twoAggregates("let r = R.create(a: s, n: 1, at: s, ref: s)"),
+      { validate: true },
+    );
+    expect(lspCodes(diagnostics).filter((c) => c === TYPE)).toHaveLength(2);
   });
 });
 

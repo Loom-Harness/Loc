@@ -204,14 +204,13 @@ system RealtimeShop {
         emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        send MarkTrackedShipmentCommand { id: s.shipment }
+        send MarkTrackedShipment { id: s.shipment }
       }
     }
   }
   }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage primary { type: postgres }
@@ -227,7 +226,7 @@ system RealtimeShop {
     platform: web
     design: mantine
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
   }
 }
@@ -273,7 +272,6 @@ describe("realtime SSE client — React", () => {
 
 const HANDLERS_UI = `
   ui WebApp {
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }`;
@@ -343,7 +341,7 @@ system Clin {
   user { id: string  role: string }
   subdomain Care {
   sensitivity { phi }
-  context Clinic {
+  context Clinic has handlers {
   aggregate Visit is optimisticallyConcurrent {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }

@@ -56,8 +56,8 @@ system Shop {
         create(orderId: Order id, code: string) {
           let q = Pricing.quote(code)
           match q {
-            Receipt rc => { send TouchOrderCommand { id: orderId } }
-            Rejected e => { send TouchOrderCommand { id: orderId } }
+            Receipt rc => { send TouchOrder { id: orderId } }
+            Rejected e => { send TouchOrder { id: orderId } }
           }
         }
       }
@@ -240,10 +240,10 @@ system Shop {
         create(orderId: Order id, code: string) {
           let q = Pricing.quote(code)
           match q {
-            Receipt rc => { send TouchOrderCommand { id: orderId } }
+            Receipt rc => { send TouchOrder { id: orderId } }
             Rejected e => {
               precondition e.reason.length > 0
-              send TouchOrderCommand { id: orderId }
+              send TouchOrder { id: orderId }
             }
           }
           emit Settled { orderId: orderId }

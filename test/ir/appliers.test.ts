@@ -50,7 +50,7 @@ function counter(opts: { persistedAs?: string; command?: string; appliers?: stri
   return `
 system Tally {
   subdomain Core {
-    context Core {
+    context Core has handlers {
       event Bumped { counter: Counter id, by: int }
       aggregate Counter${header} {
         total: int

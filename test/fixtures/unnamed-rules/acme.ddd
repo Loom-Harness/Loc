@@ -143,8 +143,8 @@ system Acme {
             workflow placeOrder {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantity > 0
-                  let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-                  send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
+                  let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+                  send AddLineOrder { id: order, productId: productId, qty: quantity }
               }
             }
         }
@@ -277,9 +277,6 @@ system Acme {
     // future explicit `page` declarations on the same UI can use
     // them directly (e.g. `body: Sales.Customer.all.data`).
     ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt], api: [CatalogApi]) {
-        api Catalog:      CatalogApi
-        api Sales:        SalesApi
-        api CustomerMgmt: CustomerMgmtApi
     }
 
     // React + React Query + Zod + Mantine frontend.  References the
@@ -290,7 +287,7 @@ system Acme {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp { Catalog: api, Sales: api, CustomerMgmt: api }
+        ui: WebApp { CatalogApi: api }
         port: 3001
     }
 

@@ -21,7 +21,7 @@ system WorkflowResultValues {
           let a = Account.get(account)
           let left = a.balance - amt
           if left < money("0") { fail Declined { missing: amt - a.balance } }
-          send ChargeAccountCommand { id: account, amt: amt }
+          send ChargeAccount { id: account, amt: amt }
           return Receipt { left: left, at: at, fee: Fee { amount: money("0.5"), since: at } }
         }
       }

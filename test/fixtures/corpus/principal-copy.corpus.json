@@ -1,5 +1,5 @@
 {
-  "title": "`principalCopy` — the audit actor is `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
+  "title": "`principalCopy` — the audit actor is `{ id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }` and nothing else; a save with no user behind it is stamped by `causedBy`",
   "doc": "auth",
   "backends": "ALL",
   "apiCaller": {

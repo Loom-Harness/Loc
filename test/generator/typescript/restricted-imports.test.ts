@@ -25,6 +25,10 @@ describe("the table", () => {
       line: 'import { sqlOf } from "../platform/store";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only the files store": {
+      line: 'import { release } from "../platform/wire";',
+      admits: ["host/files.store.ts"],
+    },
     "only a sign-in module (`platform/auth/`) redirects": {
       line: 'import { answerRedirect } from "../platform/wire";',
       admits: ["platform/auth/handshake.ts"],

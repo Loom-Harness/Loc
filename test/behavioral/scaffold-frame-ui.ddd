@@ -25,7 +25,7 @@ system ScaffoldFrameUi {
       }
       workflow fileNote {
         create(title: string) {
-          send CreateNoteCommand { title: title }
+          send CreateNote { title: title }
         }
       }
       seed default raw {
@@ -67,7 +67,7 @@ system ScaffoldFrameUi {
     platform: web
     design: shadcn
     targets: api
-    ui: Web
+    ui: Web { PeopleApi: api }
     port: 3001
     auth: ui
   }

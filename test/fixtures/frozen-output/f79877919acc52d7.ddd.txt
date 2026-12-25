@@ -17,7 +17,6 @@ system Docs {
   storage pg { type: postgres }
   resource libState { for: Library, kind: state, use: pg }
   ui WebApp {
-    api K: LibApi
     page Browse {
       route: "/browse"
       title: "Browse"
@@ -26,12 +25,12 @@ system Docs {
         Field("Visibility", bind: chosen),
         match {
           chosen != "" => QueryView {
-            of: K.Topic.all,
+            of: LibApi.Topic.all,
             empty: Text { "No topics" },
             data: rows => For { each: rows, s => Text { s.name } }
           }
           else => QueryView {
-            of: K.Doc.all,
+            of: LibApi.Doc.all,
             empty: Text { "No docs" },
             data: rows => For { each: rows, d => Text { d.title } }
           }
@@ -40,7 +39,7 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Library] dataSources: [libState] serves: LibApi port: 8080 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { K: api } port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { LibApi: api } port: 3000 }
 }
 
 language Domain {

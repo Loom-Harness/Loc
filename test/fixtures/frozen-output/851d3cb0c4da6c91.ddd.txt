@@ -32,7 +32,7 @@ system ValueCollectionOpParam {
 
       workflow grant {
         create(provider: Provider id, v: Attribute) {
-          send PutAttributeProviderCommand { id: provider, v: v }
+          send PutAttributeProvider { id: provider, v: v }
         }
       }
     }

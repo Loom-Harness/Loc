@@ -46,7 +46,6 @@ import {
 import {
   type ApiOperationIR,
   apiStatusContext,
-  deriveAggregateOperations,
   derivedRouteTag,
   isAllFind,
   relativeOpPath,
@@ -57,8 +56,11 @@ import {
   canonicalDestroy,
   emitsRestCreate,
 } from "../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../ir/util/command-audited.js";
 import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { deriveAggregateOperations } from "../../ir/util/derived-operations.js";
+import { wireMaskable } from "../../ir/util/mask-of.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../ir/util/merge-patch.js";
 import {
   lifecycleGatesReadRow,
@@ -491,7 +493,7 @@ function responseModel(
       // A `mask unless` field can be redacted to null on a response (fail-closed),
       // so the wire schema must admit null even when the field is declared
       // non-optional (authorization.md §5).
-      const optional = wf.optional || wf.type.kind === "optional" || wf.maskUnless !== undefined;
+      const optional = wf.optional || wf.type.kind === "optional" || wireMaskable(wf);
       const suffix =
         optional && !t.endsWith("| None") ? " | None = None" : optional ? " = None" : "";
       return withFieldConstraint(wf.name, `${t}${suffix}`, undefined);
@@ -774,7 +776,7 @@ function createRoute(
   apiOp: ApiOperationIR,
 ): string {
   const createAction = agg.persistedAs === "eventLog" ? agg.creates?.[0] : canonicalCreate(agg);
-  const auditCreate = !!createAction?.audited;
+  const auditCreate = commandAudited(createAction);
   const esCreate = agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined;
   if (esCreate) {
     const args = esCreate.params
@@ -1021,7 +1023,7 @@ function destroyRoute(
   // the repo (same session → commits with the delete), THEN hard-delete.
   // Asymmetry: `before` is the last snapshot, `after` is JSON null (JSON.NULL →
   // the `null` literal, satisfying the NOT NULL jsonb column).
-  const auditDestroy = !!canonicalDestroy(agg)?.audited;
+  const auditDestroy = commandAudited(canonicalDestroy(agg));
   const destroyAuditCall = auditDestroy
     ? [
         "    await repo.record_audit(",
@@ -1399,7 +1401,7 @@ function operationRoute(
       `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, ${JSON.stringify(op.name)})`,
       ...requiresGate(op, ctx),
       ...whenGate(agg, op),
-      op.audited ? "    __before = repo.to_wire(found)" : null,
+      commandAudited(op) ? "    __before = repo.to_wire(found)" : null,
       `    result = found.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
       // An error leaves no trace (D-FAILURE-MODEL): it answers before the
       // stamp, the save and the audit row, so the loaded aggregate is dropped.
@@ -1407,8 +1409,8 @@ function operationRoute(
       hasStamp(agg, "update") ? stampCall(agg, "update", "found") : null,
       ...vsave.ifMatch,
       vsave.save,
-      op.audited ? "    __after = repo.to_wire(found)" : null,
-      ...(op.audited ? auditRecordCall(agg, op) : []),
+      commandAudited(op) ? "    __after = repo.to_wire(found)" : null,
+      ...(commandAudited(op) ? auditRecordCall(agg, op) : []),
       ...unionMoneyReturn(op.returnType.variants, ctx),
       ...hostArmReturn(agg, op),
     );
@@ -1457,15 +1459,15 @@ function operationRoute(
       `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, ${JSON.stringify(op.name)})`,
       ...requiresGate(op, ctx),
       ...whenGate(agg, op),
-      op.audited ? "    __before = repo.to_wire(found)" : null,
+      commandAudited(op) ? "    __before = repo.to_wire(found)" : null,
       hostReturn
         ? `    found.${pythonIdent(op.name)}(${callArgs.join(", ")})`
         : `    result = found.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
       hasStamp(agg, "update") ? stampCall(agg, "update", "found") : null,
       ...vsave.ifMatch,
       vsave.save,
-      op.audited ? "    __after = repo.to_wire(found)" : null,
-      ...(op.audited ? auditRecordCall(agg, op) : []),
+      commandAudited(op) ? "    __after = repo.to_wire(found)" : null,
+      ...(commandAudited(op) ? auditRecordCall(agg, op) : []),
       hostReturn
         ? "    return repo.to_wire(await repo.get_by_id(found.id))"
         : `    return ${pyScalarReturnToWire("result", op.returnType)}`,
@@ -1482,13 +1484,13 @@ function operationRoute(
     `    ${H.record_domain_operation}(${JSON.stringify(agg.name)}, ${JSON.stringify(op.name)})`,
     ...requiresGate(op, ctx),
     ...whenGate(agg, op),
-    op.audited ? "    __before = repo.to_wire(found)" : null,
+    commandAudited(op) ? "    __before = repo.to_wire(found)" : null,
     `    found.${pythonIdent(op.name)}(${callArgs.join(", ")})`,
     hasStamp(agg, "update") ? stampCall(agg, "update", "found") : null,
     ...vsave.ifMatch,
     vsave.save,
-    op.audited ? "    __after = repo.to_wire(found)" : null,
-    ...(op.audited ? auditRecordCall(agg, op) : []),
+    commandAudited(op) ? "    __after = repo.to_wire(found)" : null,
+    ...(commandAudited(op) ? auditRecordCall(agg, op) : []),
     `    return ${H.Response}(status_code=204)`,
   );
 }

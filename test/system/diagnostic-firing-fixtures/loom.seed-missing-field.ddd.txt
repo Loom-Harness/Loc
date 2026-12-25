@@ -1,0 +1,6 @@
+// The row leaves out a required field, and one inside its value object.
+system S { subdomain D { context C {
+  valueObject Place { street: string  city: string }
+  aggregate Shop is optimisticallyConcurrent has crud { name: string  staff: int  at: Place }
+  seed { Shop { name: "a", at: { street: "1 Main St" } } }
+} } }

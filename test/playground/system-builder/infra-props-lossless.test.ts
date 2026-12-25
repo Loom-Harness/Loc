@@ -23,7 +23,7 @@ import { parseRaw as parse } from "../../_helpers/index.js";
 // one with a `port:` clause (to exercise rewrite/drop).
 const SRC = `system Shop {
 
-  context Sales {
+  context Sales has handlers {
     aggregate Order is optimisticallyConcurrent {
       total: decimal = 0
     }

@@ -21,7 +21,8 @@ import {
   pausesBeforeAct,
 } from "../../../generator/typescript/gates-builder.js";
 import { aggregateGatesModule } from "../../../generator/typescript/layout.js";
-import { openOnWork } from "../../../generator/typescript/open-repository.js";
+import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
+import { handedRepoRef } from "../../../generator/typescript/repository-port-builder.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import {
   type AnnouncementPlan,
@@ -223,7 +224,7 @@ export function bodyActs(env: ActEnv): BodyActs {
             workLine(indent),
             ...repos.map(
               (r) =>
-                `${indent}const ${env.handleOf(r.repoName)} = ${openOnWork(`${r.aggName}Repository`, work)};`,
+                `${indent}const ${env.handleOf(r.repoName)}: ${handedRepoRef(r.aggName)} = ${openOnWork(repositoryRef(r.aggName), work)};`,
             ),
           ],
     ownWork: (indent) => (used && !declared ? [workLine(indent)] : []),

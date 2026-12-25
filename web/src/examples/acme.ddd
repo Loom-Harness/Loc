@@ -115,7 +115,7 @@ system Acme {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp
+        ui: WebApp { CatalogApi: api }
         port: 3001
     }
 

@@ -16,7 +16,7 @@ const model = (projection: string, members: string) => `system S {
   roles { hr staff }
   user { id: string  role: string }
   subdomain M {
-    context C {
+    context C has handlers {
       aggregate Desk has crud { name: string  boss: Emp id }
       aggregate Emp has crud {
         name: string

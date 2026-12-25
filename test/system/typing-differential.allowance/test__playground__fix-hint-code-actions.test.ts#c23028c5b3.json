@@ -1,3 +1,0 @@
-{
-  "test/playground/fix-hint-code-actions.test.ts#c23028c5b3 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

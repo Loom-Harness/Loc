@@ -2,7 +2,7 @@
 // and the exit of a handler body.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { tsLocal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { opUnionResponses } from "../../../../generator/_payload/union-wire.js";
 import { DOMAIN_NAMES, SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
 import { aggregateWireRef } from "../../../../generator/typescript/aggregate-wire-names.js";
@@ -28,11 +28,13 @@ import { routeReplyPlan } from "../../../../ir/util/routed-handler.js";
 import { reasonPhrase, successPhrase } from "../../../../ir/util/wire-policy.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { answerEmptyLine, answeredId, answerLines, answerSchema } from "../handler-answer.js";
-import { type DispatchBlock, dispatchFunction, dispatchName, entryArg } from "./dispatch.js";
+import { type DispatchBlock, dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import {
   answersObject,
+  createdIdSchema,
   declaredAnswer,
+  entityResponseRef,
   replyResponseZod,
   replySpecLiteral,
   returnEntity,
@@ -87,7 +89,8 @@ export function planRouteAnswers(at: {
   const ret = h.extern ? undefined : returnEntity(h, ctx);
   // A SINGLE aggregate/entity return types its 200, which hono checks the
   // serialized answer against.
-  const typedResponseName = hasReturn && ret && !ret.isCollection ? ret.respName : undefined;
+  const typedResponseName =
+    hasReturn && ret && !ret.isCollection ? entityResponseRef(ctx)(ret.entity) : undefined;
   // The cached by-id read this route answers (`cachedHandlerRead`).
   const cached =
     // A cached answer would skip the count.
@@ -133,7 +136,9 @@ export function planRouteAnswers(at: {
 /** The route's exit for a serialized value. */
 export const exitLines = (answers: RouteAnswers, value: string, trace = false): string[] =>
   answers.reply
-    ? [`    return replyWith(__c, ${value}, ${answers.success.status}, ${answers.reply}) as never;`]
+    ? [
+        `    return ${T.replyWith}(__c, ${value}, ${answers.success.status}, ${answers.reply}) as never;`,
+      ]
     : answerLines(value, answers.success.status, trace);
 
 /** The `responses: { … }` a route declares. */
@@ -158,11 +163,11 @@ export function routeResponses(at: {
     out.push(`      ${success.status}: ${replyResponseZod(plan, success.status, ctx)},`);
   } else if (split) {
     out.push(
-      `      ${success.status}: { description: ${JSON.stringify(successPhrase(success.status))}, content: { "application/json": { schema: ${answeredAs(split.successName)} } } },`,
+      `      ${success.status}: { description: ${JSON.stringify(successPhrase(success.status))}, content: { "application/json": { schema: ${answeredAs(ref(tsLocal(split.successName)))} } } },`,
     );
   } else if (success.body === "id-object") {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: Create${success.idOf}Response } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${ref(tsLocal(createdIdSchema(success.idOf!).name))} } } },`,
     );
   } else if (success.body === "value") {
     out.push(
@@ -175,7 +180,7 @@ export function routeResponses(at: {
   }
   for (const st of split?.errorStatuses ?? []) {
     out.push(
-      `      ${st.status}: { description: ${JSON.stringify(reasonPhrase(st.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${st.arms.map((a) => a.problemName).join(", ")}]) } } },`,
+      `      ${st.status}: { description: ${JSON.stringify(reasonPhrase(st.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${st.arms.map((a) => ref(tsLocal(a.problemName))).join(", ")}]) } } },`,
     );
   }
   out.push(...routedProblemResponseLines(route, h, ctx));
@@ -251,16 +256,15 @@ export function answerBody(at: {
   const record = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
   if (onlyParam?.kind === "record" && record?.kind === "entity" && dispatchesRecord) {
     const entry = value === undefined ? body : [...body, `    return ${value};`];
-    const dispatch = dispatchFunction(ctx.name, record.name, onlyParam, entry, usingMikro);
-    const usesUser = entry.some((l) => /\bcurrentUser\b/.test(l));
-    const userArg = usesUser
+    const dispatch = dispatchFunction(h, ctx, record.name, onlyParam, entry, usingMikro);
+    const userArg = dispatch.usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";
-    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""})`;
+    const call = `${dispatchRef(ctx.name, record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""})`;
     if (value === undefined) {
       return { lines: [`    await ${call};`, answerEmptyLine(success.status)], dispatch };
     }
-    const etag = `versionETag(__cc.${ROW_VERSION_FIELD}!)`;
+    const etag = `${T.versionETag}(__cc.${ROW_VERSION_FIELD}!)`;
     return {
       lines: [
         ...hit(),
@@ -276,7 +280,7 @@ export function answerBody(at: {
   if (cached && cachedId) {
     const etag =
       routeCc?.sendsETag && cc
-        ? `versionETag(${DOMAIN_NAMES.ts.binding(cc.loadedVar)}.${cc.versionField})`
+        ? `${T.versionETag}(${DOMAIN_NAMES.ts.binding(cc.loadedVar)}.${cc.versionField})`
         : "null";
     return {
       lines: [

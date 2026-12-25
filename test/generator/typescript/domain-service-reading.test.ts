@@ -33,7 +33,7 @@ const READING_SRC = `
     workflow RegisterAccount transactional {
       create(holder: string, balance: Cost) {
         precondition Registration.isEmailAvailable(holder)
-        send CreateAccountCommand { holder: holder, balance: balance }
+        send CreateAccount { holder: holder, balance: balance }
       }
     }
   }
@@ -114,7 +114,9 @@ describe("typescript generator — pure domainService stays byte-identical", () 
     const services = (await generateBackendFiles(withPlurals(PURE_SRC), "node")).get(
       "sales/services.ts",
     )!;
-    expect(services).toContain("function pricingQuote(cart: Cart, customer: Customer): Decimal {");
+    expect(services).toContain(
+      "function pricingQuote(cart: ReadOnlyCart, customer: ReadOnlyCustomer): Decimal {",
+    );
     expect(services).not.toContain("Repository");
     expect(services).not.toContain("async");
     expect(services).not.toContain("await");

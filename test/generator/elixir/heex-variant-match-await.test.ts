@@ -12,6 +12,7 @@
 // no-op pin now that the server-side path is implemented.)
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const SOURCE = `
@@ -24,12 +25,11 @@ const SOURCE = `
     } }
     api CApi has routes(of: S)
     ui Web {
-      api C: CApi
       page Detail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await C.Order.confirm() {
+          match await CApi.Order.confirm() {
             Order o  => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -45,7 +45,7 @@ const SOURCE = `
       contexts: [C]
       dataSources: [cState]
       serves: CApi
-      ui: Web { C: phoenixApp }
+      ui: Web { CApi: phoenixApp }
       port: 4000
     }
   }
@@ -92,12 +92,11 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
         } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page Detail {
             route: "/orders/:id"
             state { message: string = "" }
             action submit() {
-              match await C.Order.confirm() {
+              match await CApi.Order.confirm() {
                 Order o    => { message := o.code }
                 Failed f   => { message := f.reason }
                 Declined d => { message := "declined" }
@@ -114,7 +113,7 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
           contexts: [C]
           dataSources: [cState]
           serves: CApi
-          ui: Web { C: phoenixApp }
+          ui: Web { CApi: phoenixApp }
           port: 4000
         }
       }
@@ -131,12 +130,12 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
 
 describe("HEEx `match await` — subject shapes", () => {
   async function pageAction(actionBody: string): Promise<string> {
-    // Unchecked: the two crash-proof legs' bare `C.Order.confirm()` subject
+    // Unchecked: the two crash-proof legs' bare `CApi.Order.confirm()` subject
     // trips `loom.missing-effect-marker` by design — their subject is that
     // codegen RAISES on the unrenderable match rather than tap-dropping it.
     // (The bare-aggregate leg's model is valid; unchecked emits it identically.)
     const files = await generateSystemFilesUnchecked(
-      `
+      bindUiApis(`
       error Failed { reason: string }
       system Demo {
         subdomain S { context C has handlers {
@@ -146,7 +145,6 @@ describe("HEEx `match await` — subject shapes", () => {
         } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page Detail {
             route: "/orders/:id"
             state { message: string = "" }
@@ -162,18 +160,18 @@ describe("HEEx `match await` — subject shapes", () => {
           contexts: [C]
           dataSources: [cState]
           serves: CApi
-          ui: Web { C: phoenixApp }
+          ui: Web
           port: 4000
         }
       }
-    `,
+    `),
       "the crash-proof legs deliberately omit the effect marker loom.missing-effect-marker requires; the codegen raise on the unrenderable match is their subject",
     );
     return files.get("phoenix_app/lib/phoenix_app_web/live/detail_live.ex")!;
   }
 
   it("resolves a BARE-aggregate subject, not just the api-qualified one", async () => {
-    // `Order.confirm()` and `C.Order.confirm()` name the same operation — the
+    // `Order.confirm()` and `CApi.Order.confirm()` name the same operation — the
     // api handle only selected the bounded context, which the emitter already
     // resolves from the aggregate name.
     const src = await pageAction(`
@@ -193,7 +191,7 @@ describe("HEEx `match await` — subject shapes", () => {
     // dropped, no error anywhere.
     await expect(
       pageAction(`
-        let outcome = C.Order.confirm()
+        let outcome = CApi.Order.confirm()
         match await outcome {
           Order o  => { message := o.code }
           Failed f => { message := f.reason }
@@ -205,7 +203,7 @@ describe("HEEx `match await` — subject shapes", () => {
   it("fails at codegen for a NON-awaited variant match over a let-bound union too", async () => {
     await expect(
       pageAction(`
-        let outcome = C.Order.confirm()
+        let outcome = CApi.Order.confirm()
         match outcome {
           Order o  => { message := o.code }
           Failed f => { message := f.reason }
@@ -229,12 +227,11 @@ describe("HEEx `match await` — subject shapes", () => {
         } }
         api CApi has routes(of: S)
         ui Web {
-          api C: CApi
           page Detail {
             route: "/orders/:id"
             state { message: string = "" }
             action submit() {
-              match await C.Order.go() {
+              match await CApi.Order.go() {
                 Ok o     => { message := o.code }
                 Failed f => { message := f.reason }
               }
@@ -250,7 +247,7 @@ describe("HEEx `match await` — subject shapes", () => {
           contexts: [C]
           dataSources: [cState]
           serves: CApi
-          ui: Web { C: phoenixApp }
+          ui: Web { CApi: phoenixApp }
           port: 4000
         }
       }

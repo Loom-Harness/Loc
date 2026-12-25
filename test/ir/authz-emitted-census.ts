@@ -58,6 +58,7 @@ import {
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { requestRecordFor } from "../../src/ir/util/handler-contracts.js";
 import { tableOwnerName } from "../../src/ir/util/inheritance.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates } from "../../src/ir/util/op-gates.js";
 import { principalTerm } from "../../src/ir/util/principal-term.js";
 import { projectionSourceContext } from "../../src/ir/util/projection-source.js";
@@ -281,12 +282,12 @@ function ownPredicate(e: ExprIR | undefined): FilterFact | undefined {
 
 /** The documented bypass semantics (`docs/tenancy.md`, F2-ADP-1): `ignoring *`
  *  drops every BYPASSABLE conjunct, `ignoring A, B` drops the ones those
- *  capabilities contributed, and the `deny` carve-out is NEVER bypassable —
- *  deny wins over an authored `ignoring *`. */
+ *  capabilities contributed.  A conjunct no capability contributed is NEVER
+ *  bypassable: a bare `filter`, the caller's reach on data with no tenant, and
+ *  the `deny` carve-out, which wins over an authored `ignoring *`. */
 export function isBypassed(f: FilterFact, b: BypassFact): boolean {
-  if (f.kind === "deny") return false;
-  if (b.bypassAll) return true;
-  return f.origin !== undefined && b.bypassCaps.includes(f.origin);
+  if (f.kind === "deny" || f.origin === undefined) return false;
+  return b.bypassAll || b.bypassCaps.includes(f.origin);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1344,6 +1345,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}projection` ||
       label === `${n}qp` ||
       label === `readquery${n}` ||
+      // The same read, one page of it.
+      label === `readquery${n}page` ||
+      label === `${n}page` ||
+      label === `${n}projectionpage` ||
       // A read port runs the `from` query of another database's projection.
       label === `${n}source` ||
       label === `run${n}` ||
@@ -1955,14 +1960,14 @@ export function maskFacts(model: LoomModel): MaskFact[] {
           const parts = agg.parts
             .map((p) => ({
               name: p.name,
-              wire: responseWireFor(ctx.payloads, p).filter((w) => w.maskUnless !== undefined),
+              wire: responseWireFor(ctx.payloads, p).filter((w) => wireMask(w) !== undefined),
             }))
             .filter((p) => p.wire.length > 0);
           if (masked.length === 0 && parts.length === 0) continue;
           const markers = new Set<string>();
           const preds = [
             ...masked.map(([, pred]) => pred),
-            ...parts.flatMap((p) => p.wire.map((w) => w.maskUnless!)),
+            ...parts.flatMap((p) => p.wire.map((w) => wireMask(w)!)),
           ];
           for (const pred of preds) {
             walkExprDeep(pred, (n) => {

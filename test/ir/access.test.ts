@@ -51,7 +51,7 @@ function aggregateFrom(model: Model, name: string): AggregateIR {
 const SYSTEM = (fields: string) => `
 system S {
   subdomain M {
-    context C {
+    context C has handlers {
       aggregate Post {
 ${fields}
       }

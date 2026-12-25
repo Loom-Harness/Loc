@@ -1,6 +1,8 @@
 // The request half of a route: its slots, the `createRoute` config that declares
 // them, and the lines that bind each to a local of the handler body.
 
+import { ref } from "../../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../../generator/_openapi/request-component-names.js";
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../../generator/_symbols/plan.js";
@@ -68,9 +70,9 @@ export interface RouteRequest {
   readonly rawBodySlot: Slot | undefined;
   readonly formBody: ReturnType<typeof routeFormBody>;
   readonly materialised: readonly Materialised[];
-  /** The derived router's request component the body names, and the routes
-   *  file that declares it. */
-  readonly component: { readonly name: string; readonly module: string } | undefined;
+  /** The derived router's request component the body names, as a reference to
+   *  the routes file that declares it. */
+  readonly component: string | undefined;
   readonly patchedTypes: ReturnType<typeof handlerPatchedTypes>;
   /** A parameterless command answering the derived create's media-type contract. */
   readonly bodylessCommand: boolean;
@@ -133,7 +135,7 @@ export function bindRouteRequest(at: {
         ? { kind: "create", aggregate: slot.aggregate.name }
         : { kind: "operation", aggregate: slot.aggregate.name, operation: slot.operation!.name },
     );
-    component = { name: namedBody, module: `${routesModule(slot.aggregate.name)}` };
+    component = ref(tsNamed(routesModule(slot.aggregate.name), namedBody));
   }
   const patchedTypes = handlerPatchedTypes(ctx, h);
   for (const p of h.params) {
@@ -267,7 +269,7 @@ export function routeRegistration(at: {
         : absentZod(s, bodyZod(s.type, ctx));
     const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${slotZod(s)}`).join(", ")} })`;
     reqParts.push(
-      `body: { content: { "application/json": { schema: ${request.component?.name ?? inline} } } }`,
+      `body: { content: { "application/json": { schema: ${request.component ?? inline} } } }`,
     );
   }
   if (bodylessCommand) {
@@ -327,11 +329,11 @@ export function requestLocals(at: {
   if (headerSlots.length > 0) out.push(`    const __headers = __c.req.valid("header");`);
   if (rawBodySlot)
     out.push(
-      `    const __rawBody = await readRawBody(__c, ${bytesType(rawBodySlot.type)?.max ?? 0});`,
+      `    const __rawBody = await ${T.readRawBody}(__c, ${bytesType(rawBodySlot.type)?.max ?? 0});`,
     );
   if (bodySlots.length > 0) {
     // A foreign Content-Type SKIPS hono's zod body validator (schemathesis F1).
-    out.push(`    requireJsonContentType(__c);`);
+    out.push(`    ${T.requireJsonContentType}(__c);`);
     out.push(`    const __body = __c.req.valid("json");`);
     if (emitTrace) {
       // Keys only: a dev trace stream must not carry request values.
@@ -340,7 +342,7 @@ export function requestLocals(at: {
       );
     }
   } else if (bodylessCommand) {
-    out.push(`    requireJsonContentType(__c);`);
+    out.push(`    ${T.requireJsonContentType}(__c);`);
   }
   // Bind each handler param to a local (path/body scalar → one wire-coerced
   // local; record → an object literal of wire-coerced fields), so every param
@@ -384,8 +386,8 @@ export function requestLocals(at: {
     const bytes = bytesType(type.kind === "optional" ? type.inner : type);
     if (slot.source === "part" && bytes)
       return type.kind === "optional"
-        ? `(${wireSrc(name)} == null ? null : await readPart(${wireSrc(name)}, ${bytes.max}))`
-        : `await readPart(${wireSrc(name)}, ${bytes.max})`;
+        ? `(${wireSrc(name)} == null ? null : await ${T.readPart}(${wireSrc(name)}, ${bytes.max}))`
+        : `await ${T.readPart}(${wireSrc(name)}, ${bytes.max})`;
     return wireToDomainExpr(wireSrc(name), type, ctx, true);
   };
   // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where

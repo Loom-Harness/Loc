@@ -231,7 +231,7 @@ function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
 
 /** The field types of the records an answer of type `t` is made of, and `t`
  *  itself where it is no record: the types whose schemas its schema names. */
-export function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
+function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
   switch (t.kind) {
     case "optional":
       return answeredFieldTypes(t.inner, ctx);

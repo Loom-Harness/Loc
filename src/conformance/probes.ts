@@ -819,7 +819,7 @@ class Generator {
     if (!found) return [];
     return responseMaskedFields(found.agg, found.ctx.payloads ?? []).map((f) => ({
       name: f.name,
-      ...(f.maskUnless ? { pred: f.maskUnless } : {}),
+      pred: f.seenWhen,
     }));
   }
 
@@ -892,12 +892,14 @@ class Generator {
 
   /** The `filter`s the aggregate itself declares; the tenant floor and the
    *  prelude's own (`softDeletable`) admit a fresh row.  A `deny` is stored as
-   *  a filter that asks nothing, and is `levels`' to answer. */
+   *  a filter that asks nothing, and is `levels`' to answer, as is the reach of
+   *  an aggregate with no tenant (`reachSlot`). */
   private ownFilters(aggregate: string): ExprIR[] {
     const agg = this.findAggregate(aggregate)?.agg;
     return (agg?.contextFilters ?? []).filter(
       (_, i) =>
         agg!.contextFilterOrigins[i] === undefined &&
+        i !== agg!.reachSlot &&
         rowFieldsRead(agg!.contextFilters[i]!).size + userFieldsRead(agg!.contextFilters[i]!).size >
           0,
     );
@@ -1743,13 +1745,12 @@ class Generator {
       // A change-audited row's history shows its values as recorded, under the
       // gate of `read AuditEntry`: it masks nothing.
       const payloads = found.ctx.payloads ?? [];
-      const masked = (
+      const masked =
         point.kind === "history" && maskedHistoryFields(payloads, found.agg).length === 0
           ? []
-          : responseMaskedFields(found.agg, payloads)
-      ).filter((f) => f.maskUnless);
+          : responseMaskedFields(found.agg, payloads);
       for (const field of masked) {
-        const pred = field.maskUnless!;
+        const pred = field.seenWhen;
         const rule: ProbeRule = {
           kind: "mask",
           statement: `mask: ${point.aggregate}.${field.name} mask unless ${printGateExpr(pred)}`,
@@ -2159,12 +2160,15 @@ class Generator {
     const steps: ProbeStep[] = [];
     const lost: ProbeStep[] = [];
     for (const step of p.steps) {
-      const row = seeded.find((x) => x.step !== step && this.countsOn(step, x, principals));
+      const counts = seeded.filter((x) => x.step !== step && this.countsOn(step, x, principals));
+      // The row a step addresses decides before one its body refers to.
+      const row = counts.find((x) => !this.refersTo(step, x)) ?? counts[0];
       if (!row || !("principal" in step.as)) {
         steps.push(step);
         continue;
       }
-      const as = this.reaching(step.as.principal, row, step.method !== "GET", principals);
+      const writesRow = step.method !== "GET" && !this.refersTo(step, row);
+      const as = this.reaching(step.as.principal, row, writesRow, principals);
       if (as) steps.push({ ...step, as: { ...step.as, principal: as } });
       else lost.push(step);
     }
@@ -2234,7 +2238,18 @@ class Generator {
       return isGranted(step) && step.path.includes(`{{${row.idVar}}}`);
     }
     return (
-      step.path.includes(`{{${row.idVar}}}`) || (step.method === "GET" && step.path === row.list)
+      step.path.includes(`{{${row.idVar}}}`) ||
+      (step.method === "GET" && step.path === row.list) ||
+      this.refersTo(step, row)
+    );
+  }
+
+  /** `step` stores a reference to the row, which its caller must be able to
+   *  read (`src/ir/plan/ref-scope.ts`). */
+  private refersTo(step: ProbeStep, row: SeededRow): boolean {
+    return (
+      !step.path.includes(`{{${row.idVar}}}`) &&
+      JSON.stringify(step.body ?? null).includes(`{{${row.idVar}}}`)
     );
   }
 

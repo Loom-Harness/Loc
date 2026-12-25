@@ -17,9 +17,10 @@ import { contextMembers } from "../../../language/builtin-libraries.js";
 //
 // `destroy` is deliberately NOT emitted here — see the note on `handlerTargets`.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
+import { projectSystemMembers } from "../../../language/composed-roots.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -381,17 +382,16 @@ export function canHandlerName(opName: string, aggName: string): string {
   return `can${upperFirst(opName)}${upperFirst(aggName)}`;
 }
 
-/** `Can<Op><Agg>Query` — the record a permission query takes (`ship` on
- *  `Order` → `CanShipOrderQuery`), carrying the aggregate's `id`. */
+/** The record a permission query takes (`ship` on `Order` → `CanShipOrder`),
+ *  carrying the aggregate's `id`. */
 export function canRecordName(opName: string, aggName: string): string {
   return queryRecordName(canHandlerName(opName, aggName));
 }
 
-/** `<Handler>Query` — the record a scaffolded read handler takes
- *  (`ListOrderByInRegion` → `ListOrderByInRegionQuery`,
- *  `GetOrderByCode` → `GetOrderByCodeQuery`). */
+/** The record a scaffolded read handler takes, named like the handler
+ *  (`ListOrdersByInRegion`, `GetOrderByCode`). */
 export function queryRecordName(handlerName: string): string {
-  return `${upperFirst(handlerName)}Query`;
+  return upperFirst(handlerName);
 }
 
 /** The parameter a scaffolded read handler names its query record by. */
@@ -520,11 +520,11 @@ export function targetHandlerName(t: HandlerTarget | RequestTarget): string {
 
 /** The request record a target's handler takes and its route sends — the
  * single source of truth for the record name, which `_contracts-shared`
- * declares, the handler's one parameter types, and `routes` sends:
- * `<Handler>Command` for a write, `<Handler>Query` for the get-by-id read
- * (`CancelOrderCommand`, `GetOrderByIdQuery`). */
+ * declares, the handler's one parameter types, and `routes` sends.  A record
+ * and its handler share a name (`command CancelOrder` +
+ * `commandHandler CancelOrder`). */
 export function targetRecordName(t: HandlerTarget | RequestTarget): string {
-  return `${targetHandlerName(t)}${t.kind === "getById" ? "Query" : "Command"}`;
+  return targetHandlerName(t);
 }
 
 /** Whether a target's record carries the aggregate's `id`: every kind that
@@ -810,12 +810,6 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
   readonly record: string;
   readonly createName: string | undefined;
 }[] {
-  const commands = new Set(
-    (ctx.members ?? [])
-      .filter(isPayloadDecl)
-      .filter((p) => p.kind === "command")
-      .map((p) => p.name),
-  );
   const out: { workflow: Workflow; record: string; createName: string | undefined }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
     const creates = workflow.members.filter(isWorkflowCreateDecl);
@@ -828,7 +822,7 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
     const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
     const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
     const declared =
-      named !== undefined && commands.has(named) && !sole?.array && !sole?.optional
+      named !== undefined && namesCommand(ctx, named) && !sole?.array && !sole?.optional
         ? named
         : undefined;
     out.push({
@@ -838,6 +832,17 @@ export function workflowStartTargets(ctx: BoundedContext): readonly {
     });
   }
   return out;
+}
+
+/** Whether `name`, written in `ctx`, names a `command` record: the context's
+ *  own declaration of that name, else one of the project's system or root
+ *  level, which every context sees.  Read by name, as a macro expands before
+ *  linking. */
+function namesCommand(ctx: BoundedContext, name: string): boolean {
+  const named = (m: AstNode): boolean => (m as { name?: unknown }).name === name;
+  const local = (ctx.members ?? []).find(named);
+  const decl = local ?? projectSystemMembers(ctx).find((m) => isPayloadDecl(m) && named(m));
+  return decl !== undefined && isPayloadDecl(decl) && decl.kind === "command";
 }
 
 /** `Start<W>` / `<Name><W>` — the implicit record a positional workflow

@@ -29,6 +29,10 @@ change a row:
   after the load, so 403 still comes before that statement's 422.
 - "Operation invoked" is logged and counted inside the function, after the
   gates: a refused act was not invoked.
+- A body holds its repository as `Handed<Aggregate>Repository`
+  (`<context>/repository-ports.ts`): the reads answer read-only rows, `insert`,
+  `save` and `remove` take only what the table above names, and there is no delete
+  by id. A domain service is handed the reads alone.
 - A generated body casts no row, and imports neither an aggregate's class nor a
   caller maker.
 

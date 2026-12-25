@@ -69,7 +69,7 @@ export async function run() {
     await call("/api/orders/" + id + "/archive");
     const listed = async () => {
       const r = await booted.app.fetch(new Request("http://x/api/projections/billed"));
-      return r.json();
+      return (await r.json()).items;
     };
     let rows = await listed();
     for (let i = 0; i < 300 && rows.length === 0; i++) {

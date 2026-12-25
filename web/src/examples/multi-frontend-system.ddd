@@ -78,7 +78,7 @@ system MultiFrontend {
     platform: web
     design: mantine
     targets: admin
-    ui: Backoffice
+    ui: Backoffice { CatalogApi: admin }
     port: 3001
     auth: ui
   }
@@ -87,7 +87,7 @@ system MultiFrontend {
     platform: web
     design: vuetify
     targets: admin
-    ui: Shop
+    ui: Shop { CatalogApi: admin }
     port: 3003
   }
 
@@ -95,7 +95,7 @@ system MultiFrontend {
     platform: web
     design: angularMaterial
     targets: admin
-    ui: Ops
+    ui: Ops { CatalogApi: admin }
     port: 3005
     auth: ui
   }
@@ -104,7 +104,7 @@ system MultiFrontend {
     platform: web
     design: shadcnSvelte
     targets: admin
-    ui: Kiosk
+    ui: Kiosk { CatalogApi: admin }
     port: 3004
   }
 

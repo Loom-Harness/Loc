@@ -1,14 +1,15 @@
 // Which read contract a response emitter renders for an aggregate root.
 //
 // A context hosted by a deployable declares the `response <Agg>Response` record
-// that describes an aggregate's read wire (`has handlers`, the splice for a
-// context a deployable hosts directly, or by hand).  Every backend's response-DTO /
+// that describes an aggregate's read wire (`has handlers`, or by
+// hand).  Every backend's response-DTO /
 // schema emitter renders that record, and `responseWireFor` turns it into the
 // rows a serializer walks.  This is the one place that finds the record, so the
 // five emitters cannot disagree.
 
 import { maskedReadPredicates } from "../enrich/mask-members.js";
 import type { AggregateIR, EntityPartIR, PayloadIR, TypeIR } from "../types/loom-ir.js";
+import { fieldMask } from "./mask-of.js";
 
 /** The declared `<Agg>Response` (or `<Part>Response`) record a response
  *  emitter reads for `agg`, or `undefined` when it must read the derived wire
@@ -96,8 +97,8 @@ function contractResponse(
   const fields: ContractResponseField[] = rec.fields.map((f) => ({
     name: f.name,
     type: f.type,
-    optional: f.optional || f.maskUnless !== undefined,
-    ...(f.maskUnless !== undefined ? { maskable: true as const } : {}),
+    optional: f.optional || fieldMask(f) !== undefined,
+    ...(fieldMask(f) !== undefined ? { maskable: true as const } : {}),
     ...(f.provenanced ? { provenanced: true as const } : {}),
     ...(derived.has(f.name) ? { derived: true as const } : {}),
   }));

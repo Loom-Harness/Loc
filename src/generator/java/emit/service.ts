@@ -32,6 +32,7 @@ import {
   canonicalDestroy,
   emitsRestCreate,
 } from "../../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -266,8 +267,8 @@ export function renderJavaService(
     agg.savingShape === "document" &&
     agg.persistedAs !== "eventLog" &&
     hookStampsFor(agg, "create").length > 0;
-  const auditCreate = !!createAction?.audited;
-  const auditDestroy = !!canonicalDestroy(agg)?.audited;
+  const auditCreate = commandAudited(createAction);
+  const auditDestroy = commandAudited(canonicalDestroy(agg));
   // create: before is JSON null (NullNode → the `null` token, satisfying the
   // NOT NULL jsonb column), after is the freshly-created wire snapshot, keyed by
   // the generated id; actor + correlation/scope/parent ids from RequestContext.
@@ -550,7 +551,9 @@ export function renderJavaService(
   // create/destroy — needs the AuditRecordRepository injected + the
   // OffsetDateTime / UUID / RequestContext imports.  Lifecycle audit also pulls
   // in Jackson's NullNode for the JSON-null side of the before/after asymmetry.
-  const anyOpAudited = agg.operations.some((op) => op.visibility === "public" && op.audited);
+  const anyOpAudited = agg.operations.some(
+    (op) => op.visibility === "public" && commandAudited(op),
+  );
   const anyLifecycleAudited = auditCreate || auditDestroy;
   const anyAudited = anyOpAudited || anyLifecycleAudited;
   // The audit row's `actor` (RS-45): the principal's DECLARED `user { … }`
@@ -705,7 +708,7 @@ export function renderJavaService(
       // persisted INSIDE this @Transactional method (same txn as the state
       // change) via the injected AuditRecordRepository.  The actor / correlation
       // / scope / parent ids are stamped from the ambient RequestContext.
-      const audited = !!op.audited;
+      const audited = commandAudited(op);
       // An error variant leaves no trace (D-FAILURE-MODEL): it returns before
       // the save, the audit row and the event drain, and marks the transaction
       // rollback-only — the loaded aggregate is a managed entity, so a plain

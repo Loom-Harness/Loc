@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseValid } from "../_helpers/index.js";
 
 async function validateSource(src: string) {
@@ -26,7 +27,8 @@ async function validateSource(src: string) {
 
 /** A react system whose page declares `state { <stateDecl> }` and binds
  *  `selection: <bind>` on a DataGrid. */
-const sys = (stateDecl: string, bind: string): string => `
+const sys = (stateDecl: string, bind: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -37,21 +39,20 @@ system S {
   storage pg { type: postgres }
   ui WebApp {
     framework: react
-    api Sales: SalesApi
     page X {
       route: "/x"
       state { ${stateDecl} }
       body: Stack(
         Text("n: {picked}"),
-        QueryView { of: Sales.Customer.all, data: rows => DataGrid(
+        QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
           Column("Name", o => o.name, sortable: true),
           rows: rows, selection: ${bind}) })
     }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp { Sales: api } }
+  deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp }
 }
-`;
+`);
 
 describe("DataGrid selection — state binding", () => {
   it("accepts a `string[]` state field", async () => {
@@ -65,7 +66,7 @@ describe("DataGrid selection — state binding", () => {
     expect(hit?.severity).toBe("error");
     // Names the offending ref and the fix.
     expect(hit?.message).toContain("'pickd'");
-    expect(hit?.message).toContain("state { selectedIds: String[] }");
+    expect(hit?.message).toContain("state { selectedIds: string[] }");
     expect(hit?.source).toBe("page 'X'");
   });
 

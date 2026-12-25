@@ -13,10 +13,12 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
-const system = (storeActions: string, platform = "elixir"): string => `
+const system = (storeActions: string, platform = "elixir"): string =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -25,7 +27,6 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    api C: A
     store Cart {
       state {
         lines: string[]
@@ -50,10 +51,10 @@ ${storeActions}
     contexts: [C]
     dataSources: [st]
     serves: A
-    ui: Web { C: app }
+    ui: Web
     port: 4000
   }
-}`;
+}`);
 
 const RENDERED = system(`
       action add(sku: string) {
@@ -76,7 +77,7 @@ describe("LiveView store actions refuse what a pure store module cannot hold", (
     ["requires", "requires n > 0\n        count := n"],
     [
       "match await",
-      'match await C.Order.create(customerId: "c") {\n          Order o => count := 1\n          else => count := 2\n        }',
+      'match await A.Order.create(customerId: "c") {\n          Order o => count := 1\n          else => count := 2\n        }',
     ],
   ] as const) {
     it(`refuses \`${label}\` with loom.ui-body-statement-kind`, async () => {
@@ -89,13 +90,13 @@ describe("LiveView store actions refuse what a pure store module cannot hold", (
 
   it("control: the same store actions on a react host are not refused for `match await`", async () => {
     const src = system(
-      `      action guarded(n: int) {\n        match await C.Order.create(customerId: "c") {\n          Order o => count := 1\n          else => count := 2\n        }\n      }`,
+      `      action guarded(n: int) {\n        match await A.Order.create(customerId: "c") {\n          Order o => count := 1\n          else => count := 2\n        }\n      }`,
       "node",
     )
-      .replace("    ui: Web { C: app }\n", "")
+      .replace("    ui: Web { A: app }\n", "")
       .replace(
         /\n}$/,
-        "\n  deployable web { platform: web design: mantine targets: app ui: Web { C: app } port: 3000 }\n}",
+        "\n  deployable web { platform: web design: mantine targets: app ui: Web { A: app } port: 3000 }\n}",
       );
     expect(src).toContain("platform: web");
     const codes = await irCodes(src);

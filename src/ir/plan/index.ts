@@ -22,7 +22,7 @@
 //
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
-export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AccessRecordPlan, accessRecord, switchLeavesHomeTenant } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
 export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
 export {
@@ -292,6 +292,7 @@ export {
   polymorphicReadGates,
   polymorphicReadMasked,
   polymorphicReadOperations,
+  routedContextOperations,
   routedPolymorphicRead,
 } from "./repo-polymorphic.js";
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";
@@ -336,6 +337,7 @@ export {
 } from "./snapshot.js";
 export {
   codePointSortFields,
+  orderingCollatesByCodePoint,
   type SortKey,
   type SortKeyClass,
   sortCollatesByCodePoint,

@@ -1,0 +1,12 @@
+// advice: Anchor { "Open", to: Page(…) }
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  ui WebApp {
+    framework: react
+    page ThingView(id: string) { title: "Thing" route: "/things/:id"  body: Text { "t" } }
+    page Home { route: "/"  body: Anchor { "go", to: ThingView("1") } }
+  }
+}

@@ -33,12 +33,18 @@
       "method": "GET",
       "path": "/api/projections/order_board",
       "status": 200,
-      "body": [
-        {
-          "note": "placed",
-          "order": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "note": "placed",
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,

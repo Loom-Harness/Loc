@@ -8,6 +8,7 @@ import { carriesFieldMask, maskedReadPredicates } from "../../src/ir/enrich/mask
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { snapshotFields } from "../../src/ir/util/audit-history.js";
+import { wireMask } from "../../src/ir/util/mask-of.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -46,7 +47,7 @@ describe("visibility taint — read sinks", () => {
   it("a derived reading a masked field carries its mask on the wire", async () => {
     const { ctx, agg } = await enriched(sys(`derived d: string = name + " " + ssn`));
     const d = responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!;
-    expect(d.maskUnless).toBeDefined();
+    expect(wireMask(d)).toBeDefined();
   });
 
   it("a derived of a derived inherits transitively; two masks conjoin", async () => {
@@ -75,7 +76,7 @@ describe("visibility taint — read sinks", () => {
   ])("a derived reading a masked field through a function carries its mask: %s", async (_w, fn, call) => {
     const { ctx, agg } = await enriched(sys(`${fn}  derived d: string = ${call}`));
     const d = responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!;
-    expect(d.maskUnless).toBeDefined();
+    expect(wireMask(d)).toBeDefined();
   });
 
   it("a function that reads nothing masked, or ignores a masked argument, masks nothing", async () => {
@@ -122,7 +123,7 @@ describe("visibility taint — read sinks", () => {
   it("a mask-free derived carries no mask", async () => {
     const { ctx, agg } = await enriched(sys(`derived d: string = name`));
     expect(
-      responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!.maskUnless,
+      wireMask(responseWireFor(ctx.payloads, agg).find((w) => w.name === "d")!),
     ).toBeUndefined();
   });
 
@@ -216,7 +217,7 @@ describe("visibility taint — read sinks", () => {
 
 describe("visibility taint — sort sinks", () => {
   const members = `criterion ByName(n: string) of P = this.name == n
-      retrieval BySsnOrder(n: string) of P { where: this.name == n, sort: [ssn] }
+      retrieval BySsnOrder(n: string) of P { where this.name == n, sort: [ssn] }
       response Hit { n: int }
       query Q { n: string }
       queryHandler Inline(q: Q): Hit { let xs = P.all(ByName(q.n), sort: [salary])  return Hit { n: xs.count } }
@@ -535,9 +536,9 @@ describe("visibility taint — contained part fields", () => {
     );
     const part = agg.parts.find((p) => p.name === "Comment")!;
     const wire = responseWireFor(ctx.payloads, part);
-    expect(wire.find((w) => w.name === "internal")!.maskUnless).toBeDefined();
-    expect(wire.find((w) => w.name === "label")!.maskUnless).toBeDefined();
-    expect(wire.find((w) => w.name === "body")!.maskUnless).toBeUndefined();
+    expect(wireMask(wire.find((w) => w.name === "internal")!)).toBeDefined();
+    expect(wireMask(wire.find((w) => w.name === "label")!)).toBeDefined();
+    expect(wireMask(wire.find((w) => w.name === "body")!)).toBeUndefined();
     // The root's redaction plan reaches the part through its containment.
     const plan = responseMaskPlan(ctx.payloads, agg, agg.parts)!;
     expect(plan.fields).toEqual([]);
@@ -586,7 +587,7 @@ describe("visibility taint — contained part fields", () => {
   it("the containment's member in a snapshot carries the part's mask", async () => {
     const { ctx, agg } = await partEnriched(partSys(""));
     const reviews = snapshotFields(ctx.payloads, agg).find((w) => w.name === "comments")!;
-    expect(reviews.maskUnless).toBeDefined();
+    expect(wireMask(reviews)).toBeDefined();
   });
 
   it("a part mask must read only currentUser", async () => {

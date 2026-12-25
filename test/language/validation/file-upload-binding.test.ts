@@ -2,6 +2,7 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { diagText } from "../../_helpers/diagnostics.js";
 
 // `FileUpload` UI primitive (M-T1.2 slice 4a) — a standalone bindable input
@@ -24,7 +25,8 @@ async function parse(source: string) {
 
 // A File-bearing context needs an `objectStore` data source bound to its host
 // deployable (`loom.file-field-needs-object-storage`), so the harness ships one.
-const sys = (opts: { state: string; body: string }) => `
+const sys = (opts: { state: string; body: string }) =>
+  bindUiApis(`
 system S {
   subdomain M {
     context C has handlers {
@@ -40,7 +42,6 @@ system S {
   resource st { for: C, kind: state, use: db }
   resource fl { for: C, kind: objectStore, use: blobs }
   ui WebApp {
-    api Api: A
     page P {
       route: "/p"
       state { ${opts.state} }
@@ -48,9 +49,9 @@ system S {
     }
   }
   deployable api { platform: node contexts: [C] dataSources: [st, fl] serves: A port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { Api: api } port: 3001 design: mantine }
+  deployable web { platform: web targets: api ui: WebApp port: 3001 design: mantine }
 }
-`;
+`);
 
 describe("FileUpload primitive — parsing", () => {
   it("`FileUpload { …, bind: <File state> }` parses cleanly", async () => {

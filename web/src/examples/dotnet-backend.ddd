@@ -76,9 +76,9 @@ system SalesBackend {
           precondition quantityMustBePositive: quantity > 0
           let customer = Customer.get(customerId)
           let product = Product.get(productId)
-          let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
-          send ConfirmOrderCommand { id: order }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          send AddLineOrder { id: order, productId: productId, qty: quantity }
+          send ConfirmOrder { id: order }
         }
       }
     }

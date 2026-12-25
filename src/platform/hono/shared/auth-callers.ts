@@ -75,7 +75,7 @@ export interface CallersPlan {
   /** A body runs as another principal, or the system declares one. */
   readonly principals: boolean;
   /** The caller's copy names their home tenant, so a frame that works in another
-   *  one keeps it (`copiesHomeOrg`). */
+   *  one keeps it (`copiesHomeTenant`). */
   readonly keepsHome: boolean;
   /** The system has tenants, so a system caller that enters one keeps its cause only
    *  when they worked there (`enteringCause`). */
@@ -139,7 +139,7 @@ export function renderCallers(plan: CallersPlan): string {
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
     `import type { Raised, Work } from "${NODE_MODULES.work}";`,
     `import { ${fromMiddleware.join(", ")} } from "${authModule("middleware")}";`,
-    `import { ${plan.entersTenants ? "enteringCause, " : ""}${plan.keepsHome ? "homeOrgOf, keepHomeOrg, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
+    `import { ${plan.entersTenants ? "enteringCause, " : ""}${plan.keepsHome ? "homeTenantOf, keepHomeTenant, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
     `import type { User${plan.tenantMembers.some((m) => m.cast.includes("UserClaims")) ? ", UserClaims" : ""} } from "${authModule("user-types")}";`,
     "",
     "/** A caller whose tenant-owned rows a store may read or write. */",
@@ -382,7 +382,9 @@ function renderInTenant(plan: CallersPlan): string[] {
     "  } else {",
     `    const user: User = { ...caller.user${members} };`,
     ...(plan.keepsHome
-      ? ["    keepHomeOrg(user, homeOrgOf(caller.user as unknown as Record<string, unknown>));"]
+      ? [
+          "    keepHomeTenant(user, homeTenantOf(caller.user as unknown as Record<string, unknown>));",
+        ]
       : []),
     '    next = caller.kind === "reaction"',
     "      ? reactionScope(user, target, entry.site, enteredFrom)",
@@ -447,7 +449,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     ...(plan.keepsHome
       ? [
           "    // The block works in the event's tenant; the person's own is on their copy.",
-          "    if (origin?.cause != null) keepHomeOrg(user, origin.cause.homeOrg);",
+          "    if (origin?.cause != null) keepHomeTenant(user, origin.cause.homeTenant);",
         ]
       : []),
     ...(plan.membership
@@ -492,7 +494,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
 function renderCauseAdmitted(plan: CallersPlan): string[] {
   const home = [
     ...(plan.idField ? [`    ["${plan.idField}"]: copy.id,`] : []),
-    ...plan.tenantMembers.map((m) => `    ["${m.name}"]: homeOrg,`),
+    ...plan.tenantMembers.map((m) => `    ["${m.name}"]: homeTenant,`),
     ...(plan.causeMembers.includes("role") ? ['    ["role"]: copy.role ?? null,'] : []),
     ...(plan.causeMembers.includes("permissions")
       ? ['    ["permissions"]: Array.isArray(copy.permissions) ? [...copy.permissions] : [],']
@@ -511,15 +513,15 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
     ...(plan.registry
       ? [
           "  const copy = origin.cause ?? null;",
-          '  const homeOrg = copy === null || copy.homeOrg == null ? "" : String(copy.homeOrg);',
-          "  if (copy !== null && homeOrg !== org) {",
+          '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
+          "  if (copy !== null && homeTenant !== org) {",
           "    const user = {",
           "    ...systemPrincipalFor(null),",
           "    isSystem: false,",
           "    causeCopy: null,",
           ...home,
           "    } as unknown as User;",
-          '    const home = principalScope(user, homeOrg === "" ? null : homeOrg);',
+          '    const home = principalScope(user, homeTenant === "" ? null : homeTenant);',
           "    if (await lookups().admits(work.as(home), org)) return copy;",
           "  }",
         ]

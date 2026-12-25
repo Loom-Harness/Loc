@@ -43,7 +43,7 @@ the two:
 ```ddd
 system Shop {
   user { id: string  email: string }                       // the principal …
-  subdomain S { context S {
+  subdomain S { context S has handlers {
     aggregate Widget is attributed has crud { code: string }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
@@ -357,6 +357,9 @@ stamp onCreate { createdAt := now()  updatedAt := now() }
 stamp onUpdate { updatedAt := now() }
 ```
 
+A context-level stamp lands on every aggregate of the context, so each of them
+declares the fields it writes (`loom.stamp-field-missing`).
+
 A non-optional `updatedAt`-style column is filled on insert only by the
 `onCreate` assignment; an `onUpdate`-only target (an edit counter, a
 `touchedAt: datetime?`) keeps its declared default or stays absent on a
@@ -462,8 +465,8 @@ Read surfaces (responses, views, detail/list pages) keep the field —
 
 Stamp refusals read only the model, so they are the same on every backend:
 `loom.stamp-principal-without-auth` (a `currentUser` stamp on a deployable
-without auth), `loom.stamp-on-event-sourced-invalid` (a lifecycle stamp on an
-event-sourced aggregate), `loom.stamp-read-before-flush` and, for one elixir
+without auth), `loom.stamp-on-event-sourced-invalid` (a lifecycle stamp written on an
+event-sourced aggregate; one a capability brings is `loom.capability-event-sourced`), `loom.stamp-read-before-flush` and, for one elixir
 shape, `loom.stamp-reads-aggregate-unsupported`.  See chapter 11
 ([Validator-gated stamp cases](language-reference/11-capabilities-filters-stamps.md#validator-gated-stamp-cases)).
 
@@ -675,13 +678,13 @@ A capability composes with how its aggregate persists and where the aggregate si
 inheritance hierarchy. Each such pair has a verdict per backend in the capability table,
 `src/util/target-capabilities.ts` (`FEATURE_AXES` × `COMPOSING_AXES`). A pair is either
 supported, which means a behavioural corpus fixture runs it on that backend, or refused
-at the aggregate with `loom.target-unsupported`:
+at the aggregate, with `loom.target-unsupported` where the table names no other code:
 
 | pair | verdict |
 |---|---|
-| `persistedAs: eventLog` with `optimisticallyConcurrent` | refused (`loom.target-unsupported`). The stream is the concurrency control. |
-| `persistedAs: eventLog` with `softDeletable` | refused on every backend (`#feature-composition-broken`). No event-sourced read filters `isDeleted`. |
-| `persistedAs: eventLog` with `timestamped` / `attributed` | refused by `loom.stamp-on-event-sourced-invalid`. |
+| `persistedAs: eventLog` with `optimisticallyConcurrent` | refused by `loom.capability-event-sourced`. The stream is the concurrency control. |
+| `persistedAs: eventLog` with `softDeletable` | refused by `loom.capability-event-sourced`. No event-sourced read filters `isDeleted`. |
+| `persistedAs: eventLog` with `timestamped` / `attributed` | refused by `loom.capability-event-sourced`. |
 | `persistedAs: eventLog` with `tenantOwned` | supported, except on node's `persistence: mikroorm`: the stream carries its tenant as stored-event metadata ([`tenancy.md`](tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)). |
 | `shape: document` with `softDeletable` | supported, except on elixir (`#feature-composition-broken`): the declared create there demands `isDeleted`. |
 | `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `timestamped` / `attributed`; `timestamped` / `attributed` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. |

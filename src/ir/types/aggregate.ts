@@ -105,6 +105,12 @@ export interface AggregateIR extends Sourced {
    *  `policy {}` levels give the aggregate a reach; elsewhere the stored filters
    *  already say all of it. */
   rowScopeSplit?: RowScopeSplit;
+  /** The index in `contextFilters` of the caller's reach on an aggregate with
+   *  no tenancy restriction whose `policy {}` levels narrow its reads.  Its
+   *  floor is every row, so the reach is a filter of its own, with no
+   *  provenance: no `ignoring` drops it.  Only a live backend renders one
+   *  (`policy:levelWithoutTenant@context`). */
+  reachSlot?: number;
   /** Lifecycle stamping rules contributed by `stamp onCreate { ... }`
    * / `stamp onUpdate { ... }` declarations (hand-written or
    * macro-emitted) on the aggregate, plus any propagated from the
@@ -117,11 +123,6 @@ export interface AggregateIR extends Sourced {
    * Composes additively — N stamping declarations yield N rule sets
    * concatenated per event. */
   contextStamps: ContextStampIR[];
-  /** Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
-   * <Error>]`), hand-written on the aggregate, spliced from a capability, or
-   * propagated from the enclosing context — inherited first, then own.  Read
-   * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
-  savePreconditions: SavePreconditionIR[];
   /** `observe` members: bodies run after the write of their join points, in
    *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
   observers?: ObserverIR[];

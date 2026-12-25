@@ -23,7 +23,7 @@ system WalletSys {
       workflow topUp transactional {
         create(amount: Money) {
           precondition amount.amount > 0
-          send CreateAccountCommand { balance: amount, threshold: 0 }
+          send CreateAccount { balance: amount, threshold: 0 }
         }
       }
     }

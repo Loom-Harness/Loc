@@ -17,6 +17,7 @@ import type {
   ExprIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { isDocumentShaped, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
 import { stampValueReadsAggregate } from "../../util/stamp-self-read.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -102,10 +103,11 @@ export function validateStampSupport(sys: SystemIR, diags: LoomDiagnostic[]): vo
         // The `tenantOwned` capability's own `tenantId` stamp is
         // not a lifecycle stamp on an event-sourced aggregate: it stamps the
         // stream's tenant METADATA when the stream is created (see
-        // `stream-tenancy.ts`).  Every other stamp would mutate folded state.
+        // `stream-tenancy.ts`).  Every other stamp would mutate folded state;
+        // one a capability brought is `loom.capability-event-sourced`'s.
         const lifecycleStamps = stamps
           .flatMap((r) => r.assignments)
-          .filter((a) => !isTenancyStampAssignment(enriched, a));
+          .filter((a) => !a.capability && !isTenancyStampAssignment(enriched, a));
         if (enriched.persistedAs === "eventLog" && lifecycleStamps.length > 0) {
           diags.push({
             severity: "error",
@@ -297,7 +299,7 @@ export function validateGuardPrincipalWithoutAuth(
       ];
       for (const agg of maskOwners) {
         for (const f of agg.fields) {
-          if (!readsPrincipal(f.maskUnless)) continue;
+          if (!readsPrincipal(fieldMask(f))) continue;
           diags.push({
             severity: "error",
             message: diagMessage("loom.field-mask-principal-without-auth", {

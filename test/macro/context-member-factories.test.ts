@@ -29,6 +29,7 @@ import {
   stringLit,
 } from "../../src/macros/api/index.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 
 function members(): AstNode[] {
   const s = nameRef("s");
@@ -110,7 +111,10 @@ describe("context-member factories print as re-parseable source", () => {
       expect(parseErrorsOf(source)).toEqual([]);
       const { model } = await parseString(source, { validate: false });
       const ctx = model.members.find(isBoundedContext)!;
-      return ctx.members.map((m) => printStructural(m)).join("\n");
+      return ctx.members
+        .filter((m) => !SYNTHETIC_NODES.has(m.$type))
+        .map((m) => printStructural(m))
+        .join("\n");
     };
     const once = await reprint(printed);
     for (const line of printed.split("\n")) expect(once).toContain(line);

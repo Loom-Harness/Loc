@@ -81,7 +81,7 @@ import {
  *
  *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let order = Orders.get(id)  return order }
  *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let result = Orders.byStatus(query.status)  return result }
- *   commandHandler CreateOrder(cmd: CreateOrderCommand): Order id {
+ *   commandHandler CreateOrder(cmd: CreateOrder): Order id {
  *     let order = Order.create(code: cmd.code, status: cmd.status)
  *     return order.id
  *   }
@@ -188,6 +188,10 @@ export default defineMacro({
         ],
       ),
     );
+    // Whether the context's lists are read a page at a time: a frozen backend or
+    // ui reads the whole lists it was frozen with.
+    const pagedLists = facts?.servedLive?.(ctx.name) ?? true;
+    const listOf = { [pagedLists ? "paged" : "array"]: true };
     // The history read: `GetOrderHistory(query) { let h = Orders.history(query.id) }`.
     const histories = historyReadTargets(ctx).filter(
       ({ agg }) =>
@@ -201,11 +205,7 @@ export default defineMacro({
       queryHandler(
         historyHandlerName(agg.name),
         [param(QUERY, namedType(queryRecordName(historyHandlerName(agg.name))))],
-        // A page of the trail; the whole of it for a frozen backend or ui, which
-        // reads the list it was frozen with.
-        (facts?.servedLive?.(ctx.name) ?? true)
-          ? primType("AuditEntry", { paged: true })
-          : primType("AuditEntry", { array: true }),
+        primType("AuditEntry", listOf),
         [
           letStmt(
             "h",
@@ -253,7 +253,7 @@ export default defineMacro({
       ]),
     );
     const projectionReads = projections.flatMap(({ projection: p }) => [
-      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, { array: true }), [
+      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, listOf), [
         letStmt("result", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
         returnStmt(nameRef("result")),
       ]),
@@ -302,7 +302,7 @@ export default defineMacro({
       return queryHandler(
         handler,
         params.length > 0 ? [param(QUERY, namedType(queryRecordName(handler)))] : [],
-        namedType(p.name, shape === "many" ? { array: true } : {}),
+        namedType(p.name, shape === "many" ? listOf : {}),
         [letStmt("result", read), returnStmt(nameRef("result"))],
       );
     });
@@ -329,7 +329,7 @@ export default defineMacro({
       queryHandler(
         instanceListHandlerName(w.name),
         [],
-        namedType(instanceRecordName(w.name), { array: true }),
+        namedType(instanceRecordName(w.name), listOf),
         [
           letStmt("result", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
           returnStmt(nameRef("result")),
@@ -456,7 +456,7 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
     case "create": {
       // A create handler takes the aggregate's create-INPUT fields (the same
       // shape the factory `<Agg>.create(...)` accepts and the create command
-      // record exposes) as a single `cmd: <Create<Agg>>Command` body record.
+      // record exposes) as a single `cmd: Create<Agg>` body record.
       // A concrete's factory takes its abstract base's fields too, so the
       // inherited ones are passed through with its own.
       const fields = createRequestMembers(t.agg, t.create).filter((f) => f.type != null);
@@ -522,7 +522,7 @@ const CMD = "cmd";
 const QUERY = "query";
 
 /** A target handler's one parameter: its request record
- * (`cmd: CancelOrderCommand`, `query: GetOrderByIdQuery`). */
+ * (`cmd: CancelOrder`, `query: GetOrderById`). */
 function recordParam(t: HandlerTarget) {
   return param(t.kind === "getById" ? QUERY : CMD, namedType(targetRecordName(t)));
 }

@@ -1,7 +1,9 @@
 // The `removed` family of the diagnostic-message catalog: one code per
 // spelling the language dropped (`loom.removed-<form>`), each naming the
-// spelling that replaces it.  The old form still PARSES so the error can point
-// at it; the validator in `src/language/validators/removed-forms.ts` raises it.
+// spelling that replaces it.  A dropped spelling is a syntax error whose text is
+// recognised where the parser stops (`src/language/removed-spellings.ts`); a
+// dropped name that still reads as one is refused on the AST
+// (`src/language/validators/removed-forms.ts`).
 // Every such code lives here so one review removes the whole set.
 
 import type { MessageEntry } from "./_shared.js";
@@ -10,6 +12,8 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-ui-api-param": (p: { name: unknown; api: unknown }) =>
+    `a ui declares no api: a page names the api itself. Delete \`api ${p.name}: ${p.api}\`, write \`${p.api}.…\` where the pages say \`${p.name}.…\`, and bind it on the deployable by its own name (\`ui: Web { ${p.api}: … }\`) or not at all.`,
   "loom.removed-ui-channel": (p: { name: unknown; ctx: unknown }) =>
     `a ui has no \`channel\` parameter: it listens to published events directly. Delete \`channel ${p.name}: …\` and write each handler as \`on ${p.ctx}.<Event>(e) { … }\`.`,
   "loom.removed-as-tenant": () =>
@@ -21,6 +25,8 @@ export const messages = {
     p.knob === "ttl"
       ? "`ttl` takes a duration with a unit (`ttl: 60s`, `5m`, `1h`, `1d`), not a bare number."
       : `\`${p.knob}\` is not a resource knob: it configured the dropped \`snapshot\` kind. Remove it.`,
+  "loom.removed-timer-clause": (p: { clause: unknown }) =>
+    `A \`timerSource\` has no \`${p.clause}:\` clause. Remove it: a timer is its cadence (\`cron:\`, read in UTC, or \`every:\`) and the event it raises.`,
   "loom.removed-tenancy-by": (p: { claim: unknown; registry: unknown }) =>
     `\`tenancy by user.${p.claim} of ${p.registry}\` is spelled \`tenancy using ${p.registry}\` in the subdomain that ` +
     `declares ${p.registry}, and the claim moves to each deployable: \`tenant: user.${p.claim}\`.`,
@@ -64,7 +70,7 @@ export const messages = {
   "loom.removed-layout": () =>
     "`layout` is removed: a ui's shell is its `frame:` (`frame: Frame { banner: …, nav: …, footer: … }`, or `frame: none` for no shell), and a page takes no `layout:`.",
   "loom.removed-menu": () =>
-    "`menu { … }` is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { \"Orders\", to: Orders() } } }`).",
+    "The `menu` block is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { Orders(), label: \"Orders\" } } }`).",
   "loom.removed-audited": () =>
     "`audited` is not part of the language: audit is a property of the data. Write `is changeAudited` on the aggregate or context (it records every row written, whichever operation or workflow wrote it) and drop `audited` from operations, creates and destroys.",
   "loom.removed-auditable": () =>

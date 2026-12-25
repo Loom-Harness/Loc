@@ -55,9 +55,10 @@ const POOL_TIMEOUT_MS = 5000;
 /** The connections one process holds, unless `DATABASE_POOL_MAX` says otherwise. */
 const POOL_MAX = 10;
 
-/** The `pg` pool over the connection string in `env`. */
+/** The `pg` pool over the connection string in `env`, watched
+ *  (`platform/obs/database.ts`). */
 export const drizzlePool = (env: string): string =>
-  `new pg.Pool({ connectionString: process.env.${env}, max: Number(process.env.${RUNTIME_ENV.dbPoolMax} ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) })`;
+  `watchDatabase(new pg.Pool({ connectionString: process.env.${env}, max: Number(process.env.${RUNTIME_ENV.dbPoolMax} ?? ${POOL_MAX}), connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) }))`;
 
 /** The server-entry connection block (DATABASE_URL guard → pg pool →
  *  pool-error logging → drizzle db).  Consumed by the server-entry renderer

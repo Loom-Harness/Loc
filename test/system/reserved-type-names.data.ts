@@ -18,6 +18,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
     // those units bind no model name.
     "Logger",
+    "ProblemParams",
     "RequestContext",
     // The outbox's store (`platform/outbox.store.ts`) binds no model name.
     "OutboxFailure",
@@ -31,6 +32,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    "CALLS_OTHER_SYSTEMS",
+    // The watch over the database pool (`platform/obs/database.ts`) binds no model
+    // name; the error handlers import only its function.
+    "DatabaseUnavailable",
     // The session cookie (`platform/auth/session-cookie.ts`) binds no model name.
     "CookieOptions",
     // The identity provider calls (`platform/auth/provider.ts`) bind no model

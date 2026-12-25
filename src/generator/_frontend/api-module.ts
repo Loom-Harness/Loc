@@ -208,7 +208,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // Dual FormState/Payload aliases (frontend-acl.md) — only when
     // the schema carries a real transform (a money field somewhere in the
     // create input), so `z.input` ≠ `z.output`.
-    if (requiredFields.some((f) => typeParsesFormText(f.type, agg.scope))) {
+    if (requiredFields.some((f) => formStateDiffers(f.type, agg.scope))) {
       lines.push(...dualTypeAliases(`Create${agg.name}`));
     }
   }
@@ -241,7 +241,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     lines.push(
       `export type ${opName}${agg.name}Request = z.infer<typeof ${opName}${agg.name}Request>;`,
     );
-    if (body.some((p) => typeParsesFormText(p.type, agg.scope))) {
+    if (body.some((p) => formStateDiffers(p.type, agg.scope))) {
       lines.push(...dualTypeAliases(`${opName}${agg.name}`));
     }
   }
@@ -804,19 +804,23 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: AUDIT_ENTRY_TYPE,
 };
 
-/** True when a request field's type reaches a parsed-text primitive (`int`,
- *  `long`, `decimal`, `money`) — directly, through array/optional wrappers, or
- *  inside a value object.  A form holds such a field's TEXT and its schema
- *  parses it (`src/ir/plan/form-text.ts`), so the schema TRANSFORMS and gates
- *  the dual FormState/Payload aliases (frontend-acl.md — emitted only where
- *  `z.input` and `z.output` genuinely diverge). */
-export function typeParsesFormText(t: TypeIR, ctx: AnyTypeScope): boolean {
+/** True when a form holds another type for a request field than the request
+ *  carries, directly, through array/optional wrappers, or inside a value object:
+ *
+ *   - a parsed-text primitive (`int`, `long`, `decimal`, `money`), which the form
+ *     holds as TEXT and the schema parses (`src/ir/plan/form-text.ts`);
+ *   - an optional enum, which the form holds as `""` while nothing is picked and
+ *     the schema reads as `null` (`zodForRequest`).
+ *
+ *  It gates the dual FormState/Payload aliases (frontend-acl.md — emitted only
+ *  where `z.input` and `z.output` genuinely diverge). */
+export function formStateDiffers(t: TypeIR, ctx: AnyTypeScope): boolean {
   if (t.kind === "primitive") return formTextKindOf(t.name) !== undefined;
-  if (t.kind === "array") return typeParsesFormText(t.element, ctx);
-  if (t.kind === "optional") return typeParsesFormText(t.inner, ctx);
+  if (t.kind === "array") return formStateDiffers(t.element, ctx);
+  if (t.kind === "optional") return t.inner.kind === "enum" || formStateDiffers(t.inner, ctx);
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
-    return (vo?.fields ?? []).some((f) => typeParsesFormText(f.type, ctx));
+    return (vo?.fields ?? []).some((f) => formStateDiffers(f.type, ctx));
   }
   return false;
 }

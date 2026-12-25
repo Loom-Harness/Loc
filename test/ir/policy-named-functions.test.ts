@@ -15,7 +15,7 @@ const system = (body: string) => `
     user { id: string  role: string  permissions: string[] }
     subdomain Sales {
       permissions { approve, manage }
-      context Orders {
+      context Orders has handlers {
         enum OrderStatus { Draft, Approved }
         policy CanApprove(cap: money): bool =
           currentUser.permissions.contains(permissions.approve) && cap <= 10000

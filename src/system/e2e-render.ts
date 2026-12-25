@@ -5,10 +5,12 @@ import { jsIntrinsicRenderers } from "../generator/_expr/js-intrinsics.js";
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
+import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
+import { pagedReturn } from "../ir/stdlib/generics.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -27,7 +29,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
-import { canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
+import { canonicalCreate, canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
 import { readE2eCallOptions } from "../ir/util/e2e-call-options.js";
 import {
   E2E_WORKFLOW_VERBS,
@@ -35,7 +37,7 @@ import {
   workflowRouteSlug,
   workflowSlugHints,
 } from "../ir/util/e2e-workflow-accessor.js";
-import { isRequestRecordType } from "../ir/util/handler-contracts.js";
+import { isRequestRecordType, requestRecordFor } from "../ir/util/handler-contracts.js";
 import {
   apisServedBy,
   type RoutedHandlerTarget,
@@ -158,6 +160,10 @@ interface RenderCtx {
    *  (`create(…): Account id`).  Such a local already IS the id, so
    *  `renderIdArg` passes it through instead of appending `.id`. */
   valueLocals: Set<string>;
+  /** `let`s bound to an aggregate's record (`api.<aggs>.create(…)` /
+   *  `.getById(…)`).  Such a local names its row where a request body declares
+   *  an `X id` field (`withRecordIds`). */
+  recordLocals: Set<string>;
   /** `let` names that are actually referenced later in the test body.
    *  A `let` whose binding is unused emits as a bare expression so the
    *  generated test doesn't carry a dead `const` (Biome's noUnusedVariables). */
@@ -296,6 +302,7 @@ export function renderE2EFile(
         apis: apisServedBy(d, sys.apis),
         locals: new Set(),
         valueLocals: new Set(),
+        recordLocals: new Set(),
         usedLetNames: collectUsedLetNames(t.statements),
         apiBasePath: apiBasePath(d.platform),
         principals,
@@ -661,6 +668,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "let") {
     ctx.locals.add(s.name);
     if (isWorkflowResultCall(s.expr, ctx)) ctx.valueLocals.add(s.name);
+    if (isAggregateRecordCall(s.expr, ctx)) ctx.recordLocals.add(s.name);
     // Drop the `const <name> =` binding when nothing in the test body
     // references it — `Sales.Order.create({...})` as a bare seed line
     // shouldn't leave a dead local in the emitted test.
@@ -1130,7 +1138,8 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
 
   const prefix = ctx.apiBasePath;
   if (call.method === "create") {
-    const body = args[0] ? renderE2EExpr(args[0], ctx) : "{}";
+    const input = [...(canonicalCreate(agg)?.params ?? []), ...agg.fields];
+    const body = args[0] ? renderBody(args[0], input, ctx) : "{}";
     return `await __post(\`\${base}${prefix}/${slug}\`, ${body})`;
   }
   if (call.method === "getById") {
@@ -1281,9 +1290,10 @@ function renderRoutedHandlerCall(
   const values = t.bindings.flatMap((b, i) => {
     const arg = call.args[i] as ExprIR;
     if (isRequestRecordType(b.param.type) && arg.kind === "object") {
+      const declared = requestRecordFor(b.param.type, t.context)?.fields ?? [];
       return arg.fields.map((f) => ({
         name: routedWireName(f.name, t.route) ?? f.name,
-        expr: renderE2EExpr(f.value, ctx),
+        expr: renderE2EExpr(withRecordIds(f.value, typeOfField(declared, f.name), ctx), ctx),
         source: routedParamSource(f.name, t.route, routedPagedRun(t.handler)),
       }));
     }
@@ -1364,7 +1374,7 @@ function renderOperationCall(
     throw new Error(`e2e: api.${slug}.${op.name}(id, body?) requires an id argument`);
   }
   const idExpr = renderIdArg(args[0], ctx);
-  const body = args.length >= 2 ? renderE2EExpr(args[1], ctx) : "{}";
+  const body = args.length >= 2 ? renderBody(args[1]!, op.params, ctx) : "{}";
   const opSnake = snake(op.name);
   const prefix = ctx.apiBasePath;
   const url = `\`\${base}${prefix}/${slug}/\${${idExpr}}/${opSnake}\``;
@@ -1383,7 +1393,7 @@ function renderOperationCall(
 
 function renderFindCall(find: FindIR, slug: string, args: ExprIR[], ctx: RenderCtx): string {
   const findSnake = snake(find.name);
-  const queryArg = args[0] ? renderE2EExpr(args[0], ctx) : "{}";
+  const queryArg = args[0] ? renderBody(args[0], find.params, ctx) : "{}";
   const prefix = ctx.apiBasePath;
   // The auto-`findAll` is NOT mounted at `/<aggs>/all` — the derivation skips
   // `all` in the declared-find loop and registers it at the bare collection
@@ -1413,6 +1423,75 @@ function renderIdArg(arg: ExprIR, ctx: RenderCtx): string {
     return `${rendered}.id`;
   }
   return rendered;
+}
+
+interface DeclaredField {
+  readonly name: string;
+  readonly type: TypeIR;
+}
+
+const typeOfField = (declared: readonly DeclaredField[], name: string): TypeIR | undefined =>
+  declared.find((d) => d.name === name)?.type;
+
+/** The object a call sends, whose members `declared` types. */
+function renderBody(arg: ExprIR, declared: readonly DeclaredField[], ctx: RenderCtx): string {
+  return renderE2EExpr(arg.kind === "object" ? withMemberIds(arg, declared, ctx) : arg, ctx);
+}
+
+/** `value`, sent where `type` is declared, with a record standing for its row's
+ *  id wherever the type is an `X id` — alone, in a list, or in a value
+ *  object's member — as the positional id of a call does (`renderIdArg`). */
+function withRecordIds(value: ExprIR, type: TypeIR | undefined, ctx: RenderCtx): ExprIR {
+  switch (type?.kind) {
+    case "optional":
+      return withRecordIds(value, type.inner, ctx);
+    case "id":
+      return value.kind === "ref" && ctx.recordLocals.has(value.name)
+        ? {
+            kind: "member",
+            receiver: value,
+            member: "id",
+            receiverType: { kind: "entity", name: type.targetName, declKind: "aggregate" },
+            memberType: type,
+          }
+        : value;
+    case "array":
+      return value.kind === "list"
+        ? { ...value, elements: value.elements.map((e) => withRecordIds(e, type.element, ctx)) }
+        : value;
+    case "valueobject":
+      return value.kind === "object"
+        ? withMemberIds(value, valueObjectFields(type.name, ctx), ctx)
+        : value;
+    default:
+      return value;
+  }
+}
+
+/** An object literal with `withRecordIds` applied to each member. */
+function withMemberIds(
+  value: Extract<ExprIR, { kind: "object" }>,
+  declared: readonly DeclaredField[],
+  ctx: RenderCtx,
+): ExprIR {
+  return {
+    ...value,
+    fields: value.fields.map((f) => ({
+      ...f,
+      value: withRecordIds(f.value, typeOfField(declared, f.name), ctx),
+    })),
+  };
+}
+
+const valueObjectFields = (name: string, ctx: RenderCtx): readonly DeclaredField[] =>
+  ctx.contexts.flatMap((c) => c.valueObjects).find((v) => v.name === name)?.fields ?? [];
+
+/** `api.<aggs>.create(…)` / `.getById(…)`: the call answers an aggregate's
+ *  record, which carries its `id`. */
+function isAggregateRecordCall(e: ExprIR, ctx: RenderCtx): boolean {
+  const call = matchApiCall(e);
+  if (call?.method !== "create" && call?.method !== "getById") return false;
+  return findAggregateBySlug(call.aggregateSlug, ctx.contexts) !== undefined;
 }
 
 /** `api.<wf>.run(…)` on a workflow whose create declares a result — the call
@@ -1463,7 +1542,7 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
     }
     // One argument, and it IS the body: the facade's `create` params by name,
     // exactly like `api.<aggs>.create({…})`.
-    const body = call.args[0] ? renderE2EExpr(call.args[0], ctx) : "{}";
+    const body = call.args[0] ? renderBody(call.args[0], wf.params, ctx) : "{}";
     const url = `\`\${base}${prefix}${workflowRunPath(wf)}\``;
     // The optional second argument sends an `If-Match` header the workflow's
     // saves must not act on (validated as `loom.e2e-call-options`).
@@ -1486,7 +1565,7 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
       );
     }
     if (call.method === "instances") {
-      return `await __get(\`\${base}${prefix}/workflows/${slug}/instances\`)`;
+      return listRead(`/workflows/${slug}/instances`, ctx);
     }
     if (call.args.length < 1) {
       throw new Error(`e2e: api.${call.aggregateSlug}.instance(key) requires a key argument`);
@@ -1503,6 +1582,25 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
   );
 }
 
+/** Whether `GET <path>` is a routed handler that answers its rows a page at a
+ *  time, in place of the derived list read at the same path. */
+function answersPage(path: string, ctx: RenderCtx): boolean {
+  return ctx.apis.some((api) =>
+    api.routes.some((route) => {
+      if (route.method !== "GET" || route.path !== path) return false;
+      const routed = resolveRoute(route, ctx.contexts)?.routed;
+      return routed?.kind === "query" && pagedReturn(routed.handler.returnType) !== null;
+    }),
+  );
+}
+
+/** `api.<wf>.instances()` / `api.<proj>.list()`: every row, as a list, also
+ *  where the route at `path` answers them a page at a time. */
+function listRead(path: string, ctx: RenderCtx): string {
+  const helper = answersPage(path, ctx) ? "__getRows" : "__get";
+  return `await ${helper}(\`\${base}${ctx.apiBasePath}${path}\`)`;
+}
+
 /** Render a folded-projection read (`api.<proj>.byKey(k)` / `.list()`).  The
  *  route is `GET /projections/<snake(name)>[/{key}]` on every backend (the
  *  read-model row surface projection.md emits), so one assertion runs against
@@ -1511,8 +1609,9 @@ function renderProjectionRead(proj: ProjectionIR, call: ApiCallShape, ctx: Rende
   const slug = snake(proj.name);
   const prefix = ctx.apiBasePath;
   if (call.method === "list") {
-    const url = `\`\${base}${prefix}/projections/${slug}\``;
-    if (proj.params.length === 0) return `await __get(${url})`;
+    const path = `/projections/${slug}`;
+    const url = `\`\${base}${prefix}${path}\``;
+    if (proj.params.length === 0) return listRead(path, ctx);
     // A parameterised projection reads its DECLARED parameters off the query
     // string, positionally in declared order — the same binding a routed
     // query handler's non-path args take (`__qs`).  An `X id` param takes a
@@ -1522,7 +1621,8 @@ function renderProjectionRead(proj: ProjectionIR, call: ApiCallShape, ctx: Rende
       const expr = p.type.kind === "id" ? renderIdArg(arg, ctx) : renderE2EExpr(arg, ctx);
       return `${p.name}: ${expr}`;
     });
-    return `await __route("GET", __qs(${url}, { ${fields.join(", ")} }))`;
+    const query = `__qs(${url}, { ${fields.join(", ")} })`;
+    return answersPage(path, ctx) ? `await __getRows(${query})` : `await __route("GET", ${query})`;
   }
   // byKey(key) — the correlation column the fold routed to.
   if (call.args.length < 1) {
@@ -2494,6 +2594,18 @@ const E2E_REQUEST_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
   }
   const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
   return __get(full);
+}`,
+  },
+  {
+    // The rows of every page of a list read.
+    name: "__getRows",
+    src: `async function __getRows(url: string): Promise<__WireBody> {
+  const first = await __get(url);
+  const rows = [...first.items];
+  for (let page = 2; page <= first.totalPages; page++) {
+    rows.push(...(await __get(\`\${url}\${url.includes("?") ? "&" : "?"}page=\${page}\`)).items);
+  }
+  return rows;
 }`,
   },
 ];

@@ -50,7 +50,7 @@ import {
   drizzleStreamScopeRef,
 } from "./repository-find-predicate.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
@@ -141,7 +141,7 @@ export function buildEventSourcedRepositoryFile(
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
 
   const classStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     ...workMember(database),

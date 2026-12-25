@@ -6,9 +6,11 @@
 // index at all (no empty page, no dangling `/workflows` link).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
-const SYS = (opts: { withCommand: boolean; framework: string; design: string }) => `
+const SYS = (opts: { withCommand: boolean; framework: string; design: string }) =>
+  bindUiApis(`
   system R { subdomain S { context A has handlers {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
@@ -31,7 +33,7 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
     deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
     deployable web { platform: web, targets: api, ui: W, port: 3001, design: ${opts.design} }
   }
-`;
+`);
 
 const FRONTENDS = [
   { framework: "react", design: "mantine" },
