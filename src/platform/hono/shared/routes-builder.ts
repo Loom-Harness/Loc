@@ -89,6 +89,7 @@ import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
@@ -683,7 +684,7 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      const masked = wireMaskable(wf) && !isNullishZod(z) ? nullishZod(z) : z;
       lines.push(`  ${wf.name}: ${masked},`);
     }
   }

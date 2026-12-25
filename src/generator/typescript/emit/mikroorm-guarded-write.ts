@@ -14,6 +14,7 @@ import {
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
 import { rowGone } from "../saved-version.js";
 import { T } from "../ts-symbols.js";
+import { deleteLines } from "./mikroorm-work.js";
 
 /** The insert-or-guarded-update of a root row, as save-body lines on `em`.
  *  `row` is the entity class the UPDATE runs through (the concrete's), and
@@ -83,22 +84,25 @@ export function mikroPreconditionDeleteMethod(
           ...expectedLocalLine(agg, "writer", "    "),
         ]
       : []),
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    // The guarded DELETE runs first: a failed precondition leaves the child rows
-    // (cleared only after the root matched) untouched.
-    `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,
-    `    if (deleted === 0) {`,
-    ...failureLines(
-      agg,
-      "delete",
-      "id as string",
-      "      ",
-      host,
-      (g) =>
-        `(await em.count(${opts.row}, { id: id as string, ${mikroPrecondition(g)} }, { filters: false })) > 0`,
+    ...deleteLines(
+      [
+        // The guarded DELETE runs first: a failed precondition leaves the child rows
+        // (cleared only after the root matched) untouched.
+        `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,
+        `    if (deleted === 0) {`,
+        ...failureLines(
+          agg,
+          "delete",
+          "id as string",
+          "      ",
+          host,
+          (g) =>
+            `(await em.count(${opts.row}, { id: id as string, ${mikroPrecondition(g)} }, { filters: false })) > 0`,
+        ),
+        `    }`,
+      ],
+      opts.cleanup,
     ),
-    `    }`,
-    ...opts.cleanup,
     `  }`,
   ];
 }
@@ -113,12 +117,15 @@ export function mikroRowVersionDeleteMethod(
   const where = `{ id: id as string, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
   return [
     `  async delete(id: ${opts.idType}, expectedVersion?: number): Promise<void> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,
-    `    if (expectedVersion !== undefined && deleted === 0) {`,
-    `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
-    `    }`,
-    ...opts.cleanup,
+    ...deleteLines(
+      [
+        `    const deleted = await em.nativeDelete(${opts.row}, ${where}, { filters: false });`,
+        `    if (expectedVersion !== undefined && deleted === 0) {`,
+        `      throw new ${T.ConcurrencyError}("${agg.name}", id as string);`,
+        `    }`,
+      ],
+      opts.cleanup,
+    ),
     `  }`,
   ];
 }

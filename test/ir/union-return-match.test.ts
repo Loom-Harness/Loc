@@ -80,3 +80,21 @@ describe("loom.union-return-match-nonexhaustive — handlers", () => {
     expect(diagCodes(d)).not.toContain("loom.union-return-match-nonexhaustive");
   });
 });
+
+// A `function` block body answers with `return` too.
+describe("loom.union-return-match-nonexhaustive — function bodies", () => {
+  it("fires in an aggregate's function", async () => {
+    const d = await validateString(`
+system S { subdomain D { context C {
+  error Rejected { reason: string }
+  error Missing { reason: string }
+  aggregate Order has crud {
+    code: string
+    function decide(kind: string): Rejected or Missing {
+      return match { kind == "x" => Rejected { reason: code } }
+    }
+  }
+} } }`);
+    expect(diagCodes(d)).toContain("loom.union-return-match-nonexhaustive");
+  });
+});

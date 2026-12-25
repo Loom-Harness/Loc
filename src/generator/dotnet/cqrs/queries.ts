@@ -264,7 +264,7 @@ export function emitHistoryQueryAndHandler(
   if (gateUsesUser) usings.add(`${ns}.Auth`);
   const readGate = ladderPredicates(findLadder(find))[0];
   if (readGate) collectCsExprUsings(readGate, usings, ns);
-  for (const f of masked) collectCsExprUsings(f.maskUnless!, usings, ns);
+  for (const f of masked) collectCsExprUsings(f.seenWhen, usings, ns);
   out.set(
     `${ROLE_ROOT.Application}/${aggFolder}/Queries/${historyQueryName(agg)}.cs`,
     renderQuery({

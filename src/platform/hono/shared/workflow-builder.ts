@@ -99,7 +99,7 @@ import {
   zodForWorkflowParam,
 } from "./workflow/request.js";
 import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./workflow/route.js";
-import { handlerName, storeLog, wfDbType } from "./workflow/shared.js";
+import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
 import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
 
 export { type CountedEntry, countedEntryLines, takeLine } from "./workflow/counted.js";
@@ -149,7 +149,7 @@ export type { SentRecord } from "./workflow-send-builder.js";
 //         events dispatch after the callback returns successfully (so
 //         rollbacks discard them)
 //
-// Repositories are constructed inline (`new XRepository(db, events)`)
+// Repositories are constructed inline (`openRepository`)
 // rather than passed in — keeps the route function self-contained
 // and matches how aggregate-routes wire their own repos.
 // ---------------------------------------------------------------------------
@@ -210,6 +210,9 @@ export function buildWorkflowsFile(
   /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
    *  each handler that saves an instance announces its key. */
   noticed: ReadonlySet<string> = new Set(),
+  /** A delivery may leave a write that survives its rollback
+   *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
+  settles = false,
   /** The member of the principal naming the tenant it works in; absent without
    *  a tenancy. */
   tenantMember?: string,
@@ -477,7 +480,7 @@ export function buildWorkflowsFile(
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   body.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -542,7 +545,7 @@ export function buildWorkflowsFile(
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId }); }`,
   );
   // The unhandled tail — the same catalog event, at the same level, as the
   // aggregate router's (`internal_error`), so both routers' 500s land in one
@@ -581,6 +584,7 @@ export function buildWorkflowsFile(
         durable,
         databaseOf,
         noticed,
+        settles,
         tenantMember,
       ),
     );
@@ -628,7 +632,7 @@ export function buildWorkflowsFile(
     tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),
     tsDeclSlot(schemas, [""]),
     ...body,
-    tsDeclSlot([sendOnDatabaseDecl(tables)], [""]),
+    tsDeclSlot([sendOnDatabaseDecl()], [""]),
   ];
   return dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, NODE_FILES.workflows));
 }
@@ -670,6 +674,7 @@ function emitSubscriptionHandlers(
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
+  settles = false,
   tenantMember?: string,
 ): string[] {
   const subs = ctx.eventSubscriptions;
@@ -711,7 +716,6 @@ function emitSubscriptionHandlers(
       ...(wf.eventSourced
         ? emitEventSourcedHandlerFn(
             fn,
-            tables,
             wf,
             sub.trigger,
             sub.event,
@@ -734,7 +738,6 @@ function emitSubscriptionHandlers(
           )
         : emitHandlerFn(
             fn,
-            tables,
             wf,
             sub.trigger,
             sub.event,
@@ -778,12 +781,22 @@ function emitSubscriptionHandlers(
       carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
+      settles,
     ),
   );
   if (durable.size > 0) {
     out.push("");
     out.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        settles,
+      ),
     );
   }
   return out;
@@ -842,7 +855,9 @@ function emitDispatcherFactory(
    *  own whose principal is the system principal with no tenant
    *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
+  settles = false,
 ): string[] {
+  const [settle, settled] = settlingUnit(settles);
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
   // request path dispatches AFTER the command committed, so a reactor throw
@@ -912,7 +927,7 @@ function emitDispatcherFactory(
         : systemFrame(event)
           ? `${T.runAsEventOrigin}(${T.currentEventOrigin}(), () => ${call})`
           : call;
-      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${settle}${frame}${settled});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;

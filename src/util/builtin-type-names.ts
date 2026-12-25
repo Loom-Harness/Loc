@@ -69,8 +69,9 @@ export const AUDIT_ENTRY_AGGREGATE = "AuditEntry";
 export const AUDIT_ENTRIES = "AuditEntries";
 export const AUDIT_ENTRY_RESPONSE = "AuditEntryResponse";
 export const AUDIT_KIND = "AuditKind";
-/** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one. */
-export const AUDIT_KINDS = ["change", "read", "disclosure"] as const;
+/** `AuditKind`'s values: a change to a row, a read of one, a disclosure of one,
+ *  and an entry into another tenant (`with currentTenant`). */
+export const AUDIT_KINDS = ["change", "read", "disclosure", "override"] as const;
 
 /** The access record: the built-in aggregate a switch of the operating tenant into
  *  a foreign tenant writes, its ambient repository and its read record. */

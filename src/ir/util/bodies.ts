@@ -91,6 +91,14 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
+import {
+  type LoweredAggregateIR,
+  type LoweredFieldIR,
+  type LoweredWireField,
+  loweredAggregate,
+  loweredField,
+  loweredWireField,
+} from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 
 // ---------------------------------------------------------------------------
@@ -192,6 +200,13 @@ export interface BodyOwner {
   /** Set inside an aggregate and its entity parts. */
   readonly aggregate?: AggregateIR;
   readonly workflow?: WorkflowIR;
+  /** The name of the innermost named declaration around the body (operation,
+   *  handler, derived field, …); unset where nothing below the context or
+   *  aggregate is named. */
+  readonly member?: string;
+  /** Set on an answer: the kind of the statement body it follows, both
+   *  declared by the same `decl`. */
+  readonly entry?: "command-handler" | "query-handler" | "workflow-create";
   /** The same nodes are listed again under another kind or site. */
   readonly alias: boolean;
 }
@@ -216,13 +231,17 @@ type Reaches<T, Seen> = [T] extends [Seen]
     ? false
     : T extends BodyLeaf
       ? true
-      : T extends readonly (infer E)[]
-        ? Reaches<E, Seen>
-        : T extends object
-          ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
-            ? true
-            : false
-          : false;
+      : // A wire row's mask is off the type its holders name
+        // (`types/lowered.ts`), and a holder of rows still leads to it.
+        T extends WireField
+        ? Reaches<NonNullable<LoweredWireField["maskUnless"]>, Seen>
+        : T extends readonly (infer E)[]
+          ? Reaches<E, Seen>
+          : T extends object
+            ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
+              ? true
+              : false
+            : false;
 
 /** The properties of `T` that hold or lead to a body. */
 export type BodyKeys<T> = {
@@ -251,7 +270,8 @@ function each<T>(
 ): void {
   for (const node of nodes ?? []) {
     const n = name(node);
-    visit(slots, node, n === undefined ? at : { ...at, source: `${at.source}/${n}` }, emit);
+    const inner = n === undefined ? at : { ...at, source: `${at.source}/${n}`, member: n };
+    visit(slots, node, inner, emit);
   }
 }
 
@@ -293,15 +313,15 @@ const PARAM: Slots<ParamIR> = {
 const params = (ps: readonly ParamIR[] | undefined, at: Ctx, e: Emit): void =>
   each(PARAM, ps, at, byName, e);
 
-const FIELD: Slots<FieldIR> = {
+const FIELD: Slots<LoweredFieldIR> = {
   default: (f, at, e) => exprBody(e, at, "field-default", f, "FieldIR.default", f.default),
   maskUnless: (f, at, e) => exprBody(e, at, "field-mask", f, "FieldIR.maskUnless", f.maskUnless),
 };
 
 const fields = (fs: readonly FieldIR[] | undefined, at: Ctx, e: Emit): void =>
-  each(FIELD, fs, at, byName, e);
+  each(FIELD, fs?.map(loweredField), at, byName, e);
 
-const WIRE_FIELD: Slots<WireField> = {
+const WIRE_FIELD: Slots<LoweredWireField> = {
   maskUnless: (w, at, e) => exprBody(e, at, "field-mask", w, "WireField.maskUnless", w.maskUnless),
 };
 
@@ -398,11 +418,11 @@ const PART: Slots<EntityPartIR> = {
 /** `displayDerived` / `inspectDerived` may point into `derived`. */
 const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Emit): void => {
   if (!d) return;
-  const where = { ...at, source: `${at.source}/${d.name}` };
+  const where = { ...at, source: `${at.source}/${d.name}`, member: d.name };
   exprBody(e, where, "derived", d, "DerivedIR.expr", d.expr, a.derived.includes(d));
 };
 
-const AGGREGATE: Slots<AggregateIR> = {
+const AGGREGATE: Slots<LoweredAggregateIR> = {
   fields: (a, at, e) => fields(a.fields, at, e),
   derived: (a, at, e) => deriveds(a.derived, at, e),
   displayDerived: (a, at, e) => pointedDerived(a, a.displayDerived, at, e),
@@ -484,7 +504,14 @@ const CREATE: Slots<CreateIR> = {
       stmts: c.statements,
     }),
   returnValue: (c, at, e) =>
-    exprBody(e, at, "create-answer", c, "CreateIR.returnValue", c.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "workflow-create" },
+      "create-answer",
+      c,
+      "CreateIR.returnValue",
+      c.returnValue,
+    ),
   rateLimit: (c, at, e) =>
     exprBody(e, at, "rate-limit-key", c, "CreateIR.rateLimit", c.rateLimit?.key),
 };
@@ -511,7 +538,8 @@ const WORKFLOW: Slots<WorkflowIR> = {
       true,
     ),
   stateFields: (w, at, e) => fields(w.stateFields, at, e),
-  instanceWireShape: (w, at, e) => each(WIRE_FIELD, w.instanceWireShape, at, byName, e),
+  instanceWireShape: (w, at, e) =>
+    each(WIRE_FIELD, w.instanceWireShape?.map(loweredWireField), at, byName, e),
   instanceReadGate: (w, at, e) =>
     exprBody(e, at, "workflow-read-gate", w, "WorkflowIR.instanceReadGate", w.instanceReadGate),
   functions: (w, at, e) => functions(w.functions, at, e),
@@ -564,7 +592,7 @@ const PROJECTION_ON: Slots<ProjectionOnIR> = {
 const PROJECTION: Slots<ProjectionIR> = {
   params: (p, at, e) => params(p.params, at, e),
   stateFields: (p, at, e) => fields(p.stateFields, at, e),
-  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape, at, byName, e),
+  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape?.map(loweredWireField), at, byName, e),
   query: (p, at, e) => {
     if (p.query) visit(PROJECTION_QUERY, p.query, at, e);
   },
@@ -644,7 +672,12 @@ const policy = (p: { aggregate: string }): string => `policy/${p.aggregate}`;
 const CONTEXT: Slots<BoundedContextIR> = {
   aggregates: (c, at, e) => {
     for (const a of c.aggregates) {
-      visit(AGGREGATE, a, { ...at, aggregate: a, source: `${at.source}/${a.name}` }, e);
+      visit(
+        AGGREGATE,
+        loweredAggregate(a),
+        { ...at, aggregate: a, source: `${at.source}/${a.name}` },
+        e,
+      );
     }
   },
   valueObjects: (c, at, e) => each(VALUE_OBJECT, c.valueObjects, at, byName, e),
@@ -684,7 +717,14 @@ const COMMAND_HANDLER: Slots<CommandHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "CommandHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "command-handler" },
+      "handler-answer",
+      h,
+      "CommandHandlerIR.returnValue",
+      h.returnValue,
+    ),
   rateLimit: (h, at, e) =>
     exprBody(e, at, "rate-limit-key", h, "CommandHandlerIR.rateLimit", h.rateLimit?.key),
 };
@@ -697,7 +737,14 @@ const QUERY_HANDLER: Slots<QueryHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "QueryHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "query-handler" },
+      "handler-answer",
+      h,
+      "QueryHandlerIR.returnValue",
+      h.returnValue,
+    ),
   rateLimit: (h, at, e) =>
     exprBody(e, at, "rate-limit-key", h, "QueryHandlerIR.rateLimit", h.rateLimit?.key),
 };
@@ -868,6 +915,14 @@ export function allContextBodies(ctx: BoundedContextIR, emit: Emit): void {
 /** Every body of one ui, aliases included. */
 export function allUiBodies(ui: UiIR, emit: Emit): void {
   visit(UI, ui, { source: ui.name, ui: true }, emit);
+}
+
+/** Every body of one page, component or store. */
+export function allHostBodies(host: PageIR | ComponentIR | StoreIR, emit: Emit): void {
+  const at: Ctx = { source: host.name, ui: true };
+  if ("lifetime" in host) visit(STORE, host, at, emit);
+  else if ("area" in host) visit(PAGE, host, at, emit);
+  else visit(COMPONENT, host, at, emit);
 }
 
 /** What a rule does not apply to: a body kind or a whole form, each with the

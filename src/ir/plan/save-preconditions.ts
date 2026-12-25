@@ -2,9 +2,8 @@
 // guard which write, and which `token` field (if any) a write compares against
 // its stored value.  The decision is one implementation, in
 // `src/ir/util/save-preconditions.ts` (so `ir/enrich` can reach it without
-// importing `ir/plan`); targets import it through this module, and
-// `test/system/save-precondition-plan-census.test.ts` forbids any of them from
-// reading `AggregateIR.savePreconditions` itself.
+// importing `ir/plan`); targets import it through this module, and cannot read
+// the list itself: `AggregateIR` does not name it (`src/ir/types/lowered.ts`).
 
 export {
   alwaysRefusedError,

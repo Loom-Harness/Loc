@@ -20,6 +20,8 @@ export interface FormResultArm {
   /** The variant the arm names: the operation's own record on success, an error record otherwise. */
   readonly variant: string;
   readonly isError: boolean;
+  /** The `Ok` arm: success of an operation that answers nothing. */
+  readonly ok?: true;
   readonly binding?: string;
   readonly value: ExprIR;
   /** The arm's effect; absent when the arm does something a form cannot do. */
@@ -43,6 +45,21 @@ function formEffectOf(value: ExprIR): FormResultEffect | undefined {
   return undefined;
 }
 
+/** The names `arm`'s message reads that the form cannot see.  The effect runs in
+ *  the form's own dialog, where only the arm's binding is in scope: page state,
+ *  derived values, parameters and the signed-in user are not. */
+export function formArmForeignReads(arm: Pick<FormResultArm, "effect">): string[] {
+  const out = new Set<string>();
+  if (!arm.effect) return [];
+  walkExprDeep(arm.effect.message, (e) => {
+    if (e.kind !== "ref") return;
+    if (e.refKind === "match-binding" || e.refKind === "lambda" || e.refKind === "enum-value")
+      return;
+    out.add(e.name);
+  });
+  return [...out];
+}
+
 /** The plan of an `onResult:` lambda, or undefined when it is not `r => match r { … }`. */
 export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   if (onResult.kind !== "lambda" || onResult.body?.kind !== "match") return undefined;
@@ -51,14 +68,16 @@ export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   const arms: FormResultArm[] = match.variantArms.map((arm) => {
     const effect = formEffectOf(arm.value);
     return {
-      variant: "name" in arm.varType ? String(arm.varType.name) : "",
+      variant: arm.ok ? "Ok" : "name" in arm.varType ? String(arm.varType.name) : "",
       // A page has no context in scope, so lowering leaves `isError` unset; the success variant
       // is the aggregate the operation returns, every other variant is an error record.
       isError:
-        arm.isError === true ||
-        !(arm.varType.kind === "entity" && arm.varType.declKind === "aggregate"),
+        !arm.ok &&
+        (arm.isError === true ||
+          !(arm.varType.kind === "entity" && arm.varType.declKind === "aggregate")),
       ...(arm.binding !== undefined ? { binding: arm.binding } : {}),
       value: arm.value,
+      ...(arm.ok ? { ok: true as const } : {}),
       ...(effect ? { effect } : {}),
     };
   });
@@ -82,6 +101,8 @@ export interface FormResultSite {
   readonly site: string;
   /** The form's operand names an api operation (`OperationForm { SalesApi.shipOrder, … }`). */
   readonly bareOperand: boolean;
+  /** The write that operand names. */
+  readonly write?: { readonly aggregate: string; readonly verb: string };
   readonly onResult: ExprIR;
   /** Absent when the lambda is not `r => match r { … }`. */
   readonly plan?: FormResultPlan;
@@ -104,6 +125,9 @@ export function formResultSitesOf(ui: UiIR): readonly FormResultSite[] {
           operand?.kind === "call" &&
           operand.callKind === "page-api-op" &&
           operand.pageApiOp.bare === true,
+        ...(operand?.kind === "call" && operand.callKind === "page-api-op"
+          ? { write: { aggregate: operand.pageApiOp.aggregate, verb: operand.pageApiOp.verb } }
+          : {}),
         onResult: e.args[at]!,
         ...(plan ? { plan } : {}),
       });

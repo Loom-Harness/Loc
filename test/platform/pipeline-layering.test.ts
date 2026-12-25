@@ -213,6 +213,45 @@ describe("pipeline layering — value imports point one way", () => {
     ).toEqual([]);
   });
 
+  it("only ir/ imports ir/types/lowered, types included, and nothing re-exports it", () => {
+    // `lowered.ts` is the door from a node's narrow type to the members only
+    // `src/ir/` may read.  Naming the full type, or casting to it, is enough to
+    // read one (where the member is optional, no cast is needed): a type-only
+    // import counts like any other, and a re-export would open a second door.
+    const door = path.join(srcDir, "ir", "types", "lowered");
+    const irDir = path.join(srcDir, "ir") + path.sep;
+    const reaches = (file: string, spec: string): boolean =>
+      spec.startsWith(".") && path.resolve(path.dirname(file), spec.replace(/\.js$/, "")) === door;
+    const scanned = [
+      srcDir,
+      path.join(repoRoot, "web", "src"),
+      path.join(repoRoot, "packages"),
+    ].flatMap(tsFiles);
+    let inside = 0;
+    const out: string[] = [];
+    for (const f of scanned) {
+      const text = fs.readFileSync(f, "utf-8");
+      const specs = [
+        ...importsOf(text).map((i) => i.spec),
+        // `import("…").Name`, the inline type annotation `importsOf` leaves out.
+        ...[...text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]!),
+      ].filter((spec) => reaches(f, spec));
+      if (specs.length === 0) continue;
+      const rel = path.relative(repoRoot, f);
+      if (!f.startsWith(irDir)) out.push(`${rel} imports ir/types/lowered`);
+      else inside++;
+      for (const m of text.matchAll(/export\s+(?:type\s+)?[^"';]*?\s+from\s*["']([^"']+)["']/g)) {
+        if (reaches(f, m[1]!)) out.push(`${rel} re-exports ir/types/lowered`);
+      }
+    }
+    expect(inside, "the scan reaches the importers inside ir/").toBeGreaterThan(3);
+    expect(
+      out,
+      "ask a function in src/ir/ for what the member says (`src/ir/util/mask-of.ts` for a mask), " +
+        "not ir/types/lowered",
+    ).toEqual([]);
+  });
+
   it("generator/ does not value-import from system/ (the terminal composition layer)", () => {
     expect(
       offenders(generatorFiles, ["system"]),

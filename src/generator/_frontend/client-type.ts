@@ -19,6 +19,8 @@ export interface ClientTypeContext {
   readonly floor: (what: string) => Error;
   /** The spelling of `File`'s wire object. */
   readonly file: string;
+  /** What "may be absent" adds to a type; ` | undefined` when not given. */
+  readonly absent?: string;
 }
 
 const number = (): string => "number";
@@ -46,7 +48,11 @@ const VALUE: Row = {
   valueobject: (t, cx) => {
     const declared = cx.fields(t.name);
     if (!declared) throw cx.floor(`value object '${t.name}'`);
-    const fields = declared.map((f) => `${f.name}: ${clientTypeTs(f.type, cx)}`);
+    // With `absent` given, a field that may be absent may be missing too, as in
+    // the DTO the value is read off.
+    const missing = (f: { type: TypeIR }): string =>
+      cx.absent !== undefined && f.type.kind === "optional" ? "?" : "";
+    const fields = declared.map((f) => `${f.name}${missing(f)}: ${clientTypeTs(f.type, cx)}`);
     return fields.length > 0 ? `{ ${fields.join("; ")} }` : "Record<string, never>";
   },
   record: (t, cx) => cx.entity(t.name),
@@ -56,7 +62,7 @@ const VALUE: Row = {
 const CLIENT_TYPE: PositionTable<"clientType", ClientTypeContext, string> = {
   value: VALUE,
   element: VALUE,
-  optional: (inner, cx) => `${clientTypeTs(inner, cx)} | undefined`,
+  optional: (inner, cx) => `${clientTypeTs(inner, cx)}${cx.absent ?? " | undefined"}`,
   list: (element, cx) => `${clientTypeTs(element, cx)}[]`,
 };
 

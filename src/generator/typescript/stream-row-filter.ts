@@ -17,6 +17,7 @@ import type {
 import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { documentCapabilityBody } from "./repository-document-builder.js";
 import type { FilterBypass } from "./repository-find-predicate.js";
+import { T } from "./ts-symbols.js";
 
 /** The filter over the folded aggregate bound to `varName`, or null when no
  *  restriction is left to apply. */
@@ -38,11 +39,10 @@ export function streamRowFilter(
   );
 }
 
-/** The line binding the caller a `filter` reads, or nothing. */
-export function bindCaller(filter: string | null): string[] {
-  return filter && /\bcurrentUser\./.test(filter)
-    ? ["    const currentUser = requireCurrentUser();"]
-    : [];
+/** The line binding the caller a `filter` reads, or nothing.  `caller` is that user, as
+ *  an expression. */
+export function bindCaller(filter: string | null, caller = `${T.requireCurrentUser}()`): string[] {
+  return filter && /\bcurrentUser\./.test(filter) ? [`    const currentUser = ${caller};`] : [];
 }
 
 /** What a declared `find` over the folded streams reads: the lines before its
@@ -51,13 +51,14 @@ export function streamFindRows(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   find: FindIR,
+  caller?: string,
 ): { bind: string[]; all: string } {
   const filter = streamRowFilter(agg, ctx, "x", {
     bypassAll: find.bypassAll,
     bypassCaps: find.bypassCaps,
   });
   return {
-    bind: findUsesCurrentUser(find) ? [] : bindCaller(filter),
+    bind: findUsesCurrentUser(find) ? [] : bindCaller(filter, caller),
     all: filter ? `all.filter((x) => ${filter})` : "all",
   };
 }

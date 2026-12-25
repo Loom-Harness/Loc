@@ -1,0 +1,178 @@
+{
+  "case": "rule-params-money-time",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/invoices/{id}/discount",
+      "status": 422,
+      "body": {
+        "code": "Billing.Invoice.rule.withinTotal",
+        "detail": "Within total",
+        "errors": [
+          {
+            "code": "Billing.Invoice.rule.withinTotal",
+            "message": "Within total",
+            "params": {
+              "by": "12.0000",
+              "total": "10.5000"
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/invoices/{id}/discount",
+        "params": {
+          "by": "12.0000",
+          "total": "10.5000"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/invoices/{id}/postpone",
+      "status": 422,
+      "body": {
+        "code": "Billing.Invoice.rule.later",
+        "detail": "Later",
+        "errors": [
+          {
+            "code": "Billing.Invoice.rule.later",
+            "message": "Later",
+            "params": {
+              "dueAt": "<timestamp>",
+              "to": "<timestamp>"
+            },
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/invoices/{id}/postpone",
+        "params": {
+          "dueAt": "<timestamp>",
+          "to": "<timestamp>"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "dueAt": "<timestamp>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "total": "10.5000"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "dueAt": "<timestamp>",
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "total": "9.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "PATCH",
+      "path": "/api/invoices",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/invoices",
+        "instance": "/api/invoices",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/invoices",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/invoices",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -18,7 +18,7 @@
 // A service call in any of those slots derived NO read port, so the emitted
 // handler PASSED a repository handle it never DECLARED:
 //
-//     const accounts = new AccountRepository(tx, __deferred);
+//     const accounts = new AccountRepository(ambientWork(tx, __deferred));
 //     if (!(… (await Screening.notBlocked(blocklists, holder)))) …
 //     //                                  ^^^^^^^^^^^ never bound, never imported
 //
@@ -198,7 +198,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
     `${workflowName}: '${handle}' is PASSED to the reading service but never CONSTRUCTED — ` +
       `the read port was not derived from this slot. (A plain grep for '${handle}' passes on ` +
       `the broken output; this assertion is what distinguishes a binding from a use.)`,
-  ).toContain(`const ${handle} = new ${repo}(tx, deferredEvents);`);
+  ).toContain(`const ${handle} = new ${repo}(ambientWork(tx, deferredEvents));`);
   expect(wf, `${workflowName}: '${repo}' is used but never imported`).toContain(
     `import { ${repo} } from `,
   );

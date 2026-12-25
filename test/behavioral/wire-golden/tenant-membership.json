@@ -1012,7 +1012,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
@@ -1054,7 +1054,7 @@
             "action": "rename",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
@@ -1118,7 +1118,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
@@ -1160,7 +1160,7 @@
             "action": "rename",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "unknown",
@@ -1187,7 +1187,7 @@
             "action": "MemberEraseEverywhere",
             "actor": {
               "causedBy": "tia",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
               "kind": "unknown",
@@ -1461,7 +1461,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": "acme",
+              "homeTenant": "acme",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",

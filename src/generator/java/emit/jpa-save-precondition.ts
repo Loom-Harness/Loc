@@ -100,9 +100,7 @@ function args(g: SavePreconditionSql | null): string {
 
 /** True when the repository's writes take the version the client named: some
  *  precondition compares a `token` field against the stored row. */
-export function takesExpectedVersion(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-): boolean {
+export function takesExpectedVersion(agg: AggregateIR): boolean {
   return savePreconditionTokenField(agg) !== undefined;
 }
 
