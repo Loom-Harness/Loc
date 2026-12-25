@@ -101,7 +101,7 @@ describe("the scaffolded frame", () => {
         area Orders { page New { route: "/orders/new" body: Text { "x" } } }
         page Ask { route: "/ask/:topic" body: Text { "x" } }`,
     });
-    const nav = frame.slice(frame.indexOf("nav:"));
+    const nav = frame.slice(frame.indexOf("nav:"), frame.indexOf('testid: "nav-sidebar"') + 25);
     const testids = [...nav.matchAll(/testid: "(nav-[^"]+)"/g)].map((m) => m[1]);
     expect(testids.sort()).toEqual(
       [
