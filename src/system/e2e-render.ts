@@ -5,10 +5,12 @@ import { jsIntrinsicRenderers } from "../generator/_expr/js-intrinsics.js";
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
+import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
+import { pagedReturn } from "../ir/stdlib/generics.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -1563,7 +1565,7 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
       );
     }
     if (call.method === "instances") {
-      return `await __get(\`\${base}${prefix}/workflows/${slug}/instances\`)`;
+      return listRead(`/workflows/${slug}/instances`, ctx);
     }
     if (call.args.length < 1) {
       throw new Error(`e2e: api.${call.aggregateSlug}.instance(key) requires a key argument`);
@@ -1580,6 +1582,25 @@ function renderWorkflowCall(wf: WorkflowIR, call: ApiCallShape, ctx: RenderCtx):
   );
 }
 
+/** Whether `GET <path>` is a routed handler that answers its rows a page at a
+ *  time, in place of the derived list read at the same path. */
+function answersPage(path: string, ctx: RenderCtx): boolean {
+  return ctx.apis.some((api) =>
+    api.routes.some((route) => {
+      if (route.method !== "GET" || route.path !== path) return false;
+      const routed = resolveRoute(route, ctx.contexts)?.routed;
+      return routed?.kind === "query" && pagedReturn(routed.handler.returnType) !== null;
+    }),
+  );
+}
+
+/** `api.<wf>.instances()` / `api.<proj>.list()`: every row, as a list, also
+ *  where the route at `path` answers them a page at a time. */
+function listRead(path: string, ctx: RenderCtx): string {
+  const helper = answersPage(path, ctx) ? "__getRows" : "__get";
+  return `await ${helper}(\`\${base}${ctx.apiBasePath}${path}\`)`;
+}
+
 /** Render a folded-projection read (`api.<proj>.byKey(k)` / `.list()`).  The
  *  route is `GET /projections/<snake(name)>[/{key}]` on every backend (the
  *  read-model row surface projection.md emits), so one assertion runs against
@@ -1588,8 +1609,9 @@ function renderProjectionRead(proj: ProjectionIR, call: ApiCallShape, ctx: Rende
   const slug = snake(proj.name);
   const prefix = ctx.apiBasePath;
   if (call.method === "list") {
-    const url = `\`\${base}${prefix}/projections/${slug}\``;
-    if (proj.params.length === 0) return `await __get(${url})`;
+    const path = `/projections/${slug}`;
+    const url = `\`\${base}${prefix}${path}\``;
+    if (proj.params.length === 0) return listRead(path, ctx);
     // A parameterised projection reads its DECLARED parameters off the query
     // string, positionally in declared order — the same binding a routed
     // query handler's non-path args take (`__qs`).  An `X id` param takes a
@@ -1599,7 +1621,8 @@ function renderProjectionRead(proj: ProjectionIR, call: ApiCallShape, ctx: Rende
       const expr = p.type.kind === "id" ? renderIdArg(arg, ctx) : renderE2EExpr(arg, ctx);
       return `${p.name}: ${expr}`;
     });
-    return `await __route("GET", __qs(${url}, { ${fields.join(", ")} }))`;
+    const query = `__qs(${url}, { ${fields.join(", ")} })`;
+    return answersPage(path, ctx) ? `await __getRows(${query})` : `await __route("GET", ${query})`;
   }
   // byKey(key) — the correlation column the fold routed to.
   if (call.args.length < 1) {
@@ -2571,6 +2594,18 @@ const E2E_REQUEST_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
   }
   const full = search.toString().length > 0 ? \`\${url}?\${search}\` : url;
   return __get(full);
+}`,
+  },
+  {
+    // The rows of every page of a list read.
+    name: "__getRows",
+    src: `async function __getRows(url: string): Promise<__WireBody> {
+  const first = await __get(url);
+  const rows = [...first.items];
+  for (let page = 2; page <= first.totalPages; page++) {
+    rows.push(...(await __get(\`\${url}\${url.includes("?") ? "&" : "?"}page=\${page}\`)).items);
+  }
+  return rows;
 }`,
   },
 ];

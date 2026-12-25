@@ -60,6 +60,7 @@ import {
   pagedRunSortDefault,
   pagedRunStmt,
   requirePagedRunStmt,
+  returnedListRead,
 } from "../../ir/util/paged-run.js";
 import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
@@ -356,11 +357,11 @@ function pagedRunRoute(
   // One slot per flat param or per field of a `query` record param.
   const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
-  // One row's events or trail page by `page` / `pageSize` only, oldest first;
-  // the mock keeps neither, so every such read is empty.
-  const stream = pagedRowRead(h);
+  // A read that pages in its own order takes `page` / `pageSize` only.  The mock
+  // keeps no stored records, instances or projection rows, so it reads empty.
+  const stream = pagedRowRead(h) ?? returnedListRead(h);
   const queryParams = stream ? [] : slots.filter((s) => s.source !== "path");
-  const run = stream ?? requirePagedRunStmt(h, ctx.name);
+  const run = stream ? undefined : requirePagedRunStmt(h, ctx.name);
   const paged = h.returnType ? pagedReturn(h.returnType) : null;
   const carrier =
     paged?.arg.kind === "entity" &&
@@ -413,7 +414,7 @@ function pagedRunRoute(
             '      const input: Record<string, unknown> = { ...query, ...(c.req.valid("param") as Record<string, unknown>) };',
           ]
         : ["      const input: Record<string, unknown> = query;"]),
-    stream
+    run === undefined
       ? "      return c.json(pageOf([], query), 200);"
       : `      return c.json(pageOf(filterRows(store.rows(${JSON.stringify(run.aggName)}), ${runCriteria(h, ctx) ?? "input"}), query) as never, 200);`,
     "    },",

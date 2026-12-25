@@ -207,6 +207,58 @@ export function pagedRowReadIsPure(h: Pick<QueryHandlerIR, "statements" | "retur
   return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
 }
 
+type InstanceRead = Extract<WorkflowStmtIR, { kind: "instance-let" }>;
+type ProjectionRead = Extract<WorkflowStmtIR, { kind: "projection-let" }>;
+
+/** The list read a queryHandler returns by name, bound at the TOP of its body:
+ *  a workflow's instances (`W.instances()`) or a projection's rows (`P.all()`,
+ *  `P(args).all()`).  Declared `paged`, the handler answers it a page at a
+ *  time, in the read's own order, by `page` / `pageSize` alone. */
+export function returnedListRead(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): InstanceRead | ProjectionRead | undefined {
+  const retName = h.returnValue?.kind === "ref" ? h.returnValue.name : undefined;
+  if (retName === undefined) return undefined;
+  return h.statements.find(
+    (s): s is InstanceRead | ProjectionRead =>
+      (s.kind === "instance-let" || (s.kind === "projection-let" && !s.single)) &&
+      s.read.op === "all" &&
+      s.name === retName,
+  );
+}
+
+/** True when a returned list read's body holds only what its route renders —
+ *  its `requires` gates and the read. */
+export function returnedListReadIsPure(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): boolean {
+  const read = returnedListRead(h);
+  return !!read && h.statements.every((s) => s.kind === "requires" || s === read);
+}
+
+/** Whether a paged handler's rows come in the order of the read itself, so its
+ *  route takes `page` / `pageSize` and no `sort` / `dir`. */
+export function pagesInReadOrder(h: Pick<QueryHandlerIR, "statements" | "returnValue">): boolean {
+  return (pagedRowRead(h) ?? returnedListRead(h)) !== undefined;
+}
+
+/** The workflow instance lists and projection rows a context's paged handlers
+ *  read, by the name of the workflow or projection. */
+export function pagedListReads(ctx: Pick<BoundedContextIR, "queryHandlers">): {
+  readonly workflows: ReadonlySet<string>;
+  readonly projections: ReadonlySet<string>;
+} {
+  const workflows = new Set<string>();
+  const projections = new Set<string>();
+  for (const h of ctx.queryHandlers ?? []) {
+    if (h.extern || !h.returnType || !pagedReturn(h.returnType)) continue;
+    const read = returnedListRead(h);
+    if (read?.kind === "instance-let") workflows.add(read.workflowName);
+    if (read?.kind === "projection-let") projections.add(read.projectionName);
+  }
+  return { workflows, projections };
+}
+
 /** True when the aggregate's rows live in one relational table, so a paged
  *  read orders and slices them in SQL. */
 export function pagedListIsSingleTable(agg: {

@@ -160,8 +160,8 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   });
 
   it("unfolds `handlers` to the return type the expansion wrote", async () => {
-    const paged = "GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry paged";
-    const list = "GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[]";
+    const paged = "GetOrderHistory(query: GetOrderHistory): AuditEntry paged";
+    const list = "GetOrderHistory(query: GetOrderHistory): AuditEntry[]";
     const unfolded = async (src: string) => {
       const r = await unfoldMacro(src, "handlers", "Ordering");
       if (!("edits" in r)) throw new Error(JSON.stringify(r));

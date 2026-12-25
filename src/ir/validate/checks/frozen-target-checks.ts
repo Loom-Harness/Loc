@@ -96,7 +96,7 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { pagedRowRead } from "../../util/paged-run.js";
+import { pagedRowRead, returnedListRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
@@ -886,6 +886,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx) =>
       (ctx.queryHandlers ?? [])
         .filter((h) => pagedReturn(h.returnType) && pagedRowRead(h)?.kind === "history-let")
+        .map((h) => ({
+          what: `queryHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
+  "read:pagedList@queryHandler": {
+    label:
+      "a paged instance or projection read (a `paged` queryHandler over `W.instances()` or `P.all()`)",
+    backend: (ctx) =>
+      (ctx.queryHandlers ?? [])
+        .filter((h) => pagedReturn(h.returnType) && returnedListRead(h))
         .map((h) => ({
           what: `queryHandler '${ctx.name}.${h.name}'`,
           source: `${ctx.name}/handler/${h.name}`,

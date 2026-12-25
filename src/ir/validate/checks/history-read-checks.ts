@@ -30,11 +30,13 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { backendPlatformNames } from "../../../platform/metadata.js";
 import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
   ProjectionIR,
+  QueryHandlerIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -44,6 +46,7 @@ import {
   isSingletonProjection,
 } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
+import { returnedListRead } from "../../util/paged-run.js";
 import { wholeTableAggregates } from "../../util/projection-aggregate.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -102,18 +105,54 @@ function projectionReadMisfit(
   return undefined;
 }
 
-/** `loom.history-read-unpaged`: a queryHandler that answers a whole audit trail
- *  in a context live targets alone serve.  A trail grows with every command, so
- *  it is read a page at a time; a frozen backend or ui keeps the list it was
+/** The refusal of a handler that answers a whole growing list, or undefined
+ *  when `h` answers something else. */
+function unpagedList(h: QueryHandlerIR): Pick<LoomDiagnostic, "code" | "message"> | undefined {
+  if (h.returnType?.kind !== "array") return undefined;
+  // The caller's own memberships: one row per org they belong to, which the
+  // org switch reads whole.
+  if (h.name === MEMBERSHIP_FEED_HANDLER) return undefined;
+  const element = h.returnType.element;
+  if (element.kind === "primitive" && element.name === "AuditEntry")
+    return {
+      code: "loom.history-read-unpaged",
+      message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+    };
+  const read = returnedListRead(h);
+  const row = element.kind === "entity" ? element.name : "<Row>";
+  if (read?.kind === "instance-let")
+    return {
+      code: "loom.instance-read-unpaged",
+      message: diagMessage("loom.instance-read-unpaged", {
+        handler: h.name,
+        workflow: read.workflowName,
+        row,
+      }),
+    };
+  if (read?.kind === "projection-let")
+    return {
+      code: "loom.projection-read-unpaged",
+      message: diagMessage("loom.projection-read-unpaged", {
+        handler: h.name,
+        projection: read.projectionName,
+        row,
+      }),
+    };
+  return undefined;
+}
+
+/** `loom.history-read-unpaged`, `loom.instance-read-unpaged` and
+ *  `loom.projection-read-unpaged`: a queryHandler that answers a whole audit
+ *  trail, every instance of a workflow or every row of a projection, in a context
+ *  live targets alone serve.  Each grows without bound, so it is read a page at a
+ *  time; a frozen backend or ui keeps the list it was
  *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
-export function validateUnpagedHistoryReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
-    const lists = (ctx.queryHandlers ?? []).filter(
-      (h) =>
-        h.returnType?.kind === "array" &&
-        h.returnType.element.kind === "primitive" &&
-        h.returnType.element.name === "AuditEntry",
-    );
+    const lists = (ctx.queryHandlers ?? []).flatMap((h) => {
+      const found = h.extern ? undefined : unpagedList(h);
+      return found ? [{ h, found }] : [];
+    });
     if (lists.length === 0) continue;
     const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
     const backends = hosts.filter((d) => backendPlatformNames().includes(d.platform));
@@ -131,11 +170,10 @@ export function validateUnpagedHistoryReads(sys: DeclaredSystemIR, diags: LoomDi
       ),
     });
     if (!live) continue;
-    for (const h of lists)
+    for (const { h, found } of lists)
       diags.push({
         severity: "error",
-        code: "loom.history-read-unpaged",
-        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+        ...found,
         source: `${ctx.name}/${h.name}`,
         origin: ctx.origin,
       });

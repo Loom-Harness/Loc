@@ -103,7 +103,11 @@ import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
-import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";
+import {
+  pagedRunSortColumns,
+  pagedRunSortDefault,
+  pagesInReadOrder,
+} from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
@@ -768,8 +772,8 @@ function explicitRoutes(
           schema: schemaFor(s.type, "query", doc.used),
         }));
       if (paged) {
-        // One row's events or trail page oldest first by `page` / `pageSize` only.
-        const stream = pagedRowRead(h) !== undefined;
+        // A read that pages in its own order takes `page` / `pageSize` only.
+        const ownOrder = pagesInReadOrder(h);
         const sortColumns = pagedRunSortColumns(h, ctx);
         parameters.push(
           ...pagingParameters(
@@ -779,7 +783,7 @@ function explicitRoutes(
               default: pagedRunSortDefault(h, ctx),
             },
             doc.used.live,
-          ).filter((p) => !stream || (p.name !== "sort" && p.name !== "dir")),
+          ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };

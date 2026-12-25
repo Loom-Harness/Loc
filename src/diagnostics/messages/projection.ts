@@ -438,8 +438,12 @@ export const messages = {
   // express the statement.  Before this they were bare `TODO(flutter
   // full-parity)` comments with no code and no sentinel.
   // ----------------------------------------------------------------------
+  "loom.instance-read-unpaged": (p: { handler: unknown; workflow: unknown; row: unknown }) =>
+    `queryHandler '${p.handler}' answers every instance of workflow '${p.workflow}' at once, a list that grows with every start. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
+  "loom.projection-read-unpaged": (p: { handler: unknown; projection: unknown; row: unknown }) =>
+    `queryHandler '${p.handler}' answers every row of projection '${p.projection}' at once, a list that grows with its source. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
   "loom.paged-query-handler-shape": (p: { name: unknown; hint: unknown }) =>
-    `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = <Aggregate>.all(<Criterion | Retrieval>(args)); return r\`, or \`let r = <Aggregate>.all(); return r\` for every row), so no backend can generate it. ${p.hint}`,
+    `queryHandler '${p.name}' returns a \`paged\` envelope, but its body is not a supported paged shape (\`let r = <Aggregate>.all(<Criterion | Retrieval>(args)); return r\`, \`let r = <Aggregate>.all(); return r\` for every row, or a \`<Projection>.all()\` or \`<Workflow>.instances()\` returned the same way), so no backend can generate it. ${p.hint}`,
   "loom.paged-list-unsupported": (p: { name: unknown; aggName: unknown }) =>
     `queryHandler '${p.name}' pages every '${p.aggName}' with \`<Aggregate>.all()\`, but '${p.aggName}' is not a single-table relational aggregate, so its list read is not paged in SQL. Page a criterion or a named retrieval instead.`,
   "loom.paged-query-handler-shape#sorted-retrieval-shape": (p: {

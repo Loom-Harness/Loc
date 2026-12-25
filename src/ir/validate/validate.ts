@@ -46,7 +46,7 @@ import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks
 import {
   validateHistoryReads,
   validateTrailReadable,
-  validateUnpagedHistoryReads,
+  validateUnpagedListReads,
 } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
@@ -423,7 +423,7 @@ function validateLoomModelIn(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
-    validateUnpagedHistoryReads(sys, diags);
+    validateUnpagedListReads(sys, diags);
     validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     perTenancy(sys, diags, validateColumnlessProjectionSources);
