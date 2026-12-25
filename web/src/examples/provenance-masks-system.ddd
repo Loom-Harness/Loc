@@ -123,11 +123,11 @@ system Payroll {
 
       workflow closeMonth transactional {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
-          send StartMonthDepartment { id: department }
+          send StartMonth { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
           // The caller may read pay, and `payroll` is masked like it.
-          for e in staff { send AddCostDepartment { id: department, cost: exposed(e.salary + e.bonus) } }
-          send FinishMonthDepartment { id: department }
+          for e in staff { send AddCost { id: department, cost: exposed(e.salary + e.bonus) } }
+          send FinishMonth { id: department }
         }
       }
     }

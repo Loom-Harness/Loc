@@ -16,7 +16,7 @@ system Tasks {
           precondition initialTitle.length > 0
           let normalised = initialTitle
           let t: Task id = send CreateTask { title: normalised, done: false }
-          send MarkDoneTask { id: t }
+          send MarkDone { id: t }
         }
       }
     }

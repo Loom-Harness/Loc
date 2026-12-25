@@ -54,7 +54,7 @@ system Tasks {
       workflow createAndComplete transactional {
         create() {
           let t: Task id = send CreateTask { title: "Untitled", done: false, labels: ["init"] }
-          send MarkDoneTask { id: t }
+          send MarkDone { id: t }
         }
       }
 
@@ -70,7 +70,7 @@ system Tasks {
           precondition initialTitle.length > 0
           let normalised = initialTitle
           let t: Task id = send CreateTask { title: normalised, done: false, labels: ["init"] }
-          send MarkDoneTask { id: t }
+          send MarkDone { id: t }
         }
       }
 
@@ -82,7 +82,7 @@ system Tasks {
       // local + the id param-surfacing compile under --warnings-as-errors.
       workflow completeExisting transactional {
         create(taskId: Task id) {
-          send MarkDoneTask { id: taskId }
+          send MarkDone { id: taskId }
         }
       }
 
@@ -94,7 +94,7 @@ system Tasks {
       event TaskFinished { task: Task id, at: datetime }
       workflow finishExisting transactional {
         create(taskId: Task id) {
-          send MarkDoneTask { id: taskId }
+          send MarkDone { id: taskId }
           emit TaskFinished { task: taskId, at: now() }
         }
       }
@@ -140,7 +140,7 @@ system Tasks {
         create(d: bool) {
           let xs = Task.all(DoneTasks(d), page: { offset: 0, limit: 100 })
           for x in xs {
-            send MarkDoneTask { id: x.id }
+            send MarkDone { id: x.id }
           }
         }
       }
@@ -154,7 +154,7 @@ system Tasks {
         create(d: bool) {
           let xs = Task.all(DoneTasks(d), page: { offset: 0, limit: 100 })
           for x in xs {
-            send MarkDoneTask { id: x.id }
+            send MarkDone { id: x.id }
             emit TaskFinished { task: x.id, at: now() }
           }
         }
@@ -169,7 +169,7 @@ system Tasks {
       workflow findOrCreate transactional {
         create(flag: bool) {
           if let t = Task.find(Pending(flag)) {
-            send MarkDoneTask { id: t.id }
+            send MarkDone { id: t.id }
             emit TaskFinished { task: t.id, at: now() }
           } else {
             send CreateTask { title: "fallback", done: false, labels: ["init"] }

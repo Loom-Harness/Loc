@@ -43,11 +43,17 @@ export function routedApiOperations(
       if (!action || action.aggregate.isAbstract) continue;
       const shape = shapeOf(action, ctx, statuses);
       if (!shape) continue;
-      if (operationCallName(shape) !== operation.id) continue;
+      // An operation is called by its long name, or by its own where that is
+      // unambiguous (`addLine`); the route's spelling is the one kept.
+      const own = shape.kind === "operation" && shape.operation?.name === operation.id;
+      if (operationCallName(shape) !== operation.id && !own) continue;
       if (routeSlot(shape.method, shape.path) !== routeSlot(operation.method, operation.path))
         continue;
       // An `operation all` and the list read share the token `all<Agg>`.
-      found.set(`${shape.kind} ${shape.method} ${shape.path}`, shape);
+      found.set(
+        `${shape.kind} ${shape.method} ${shape.path}`,
+        own ? { ...shape, id: operation.id, idTokens: [operation.id] } : shape,
+      );
     }
   }
   const at = (op: ApiOperationIR): readonly number[] => {

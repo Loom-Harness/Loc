@@ -29,7 +29,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -68,7 +68,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -107,7 +107,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -144,7 +144,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -192,7 +192,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -237,7 +237,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
           }
         }

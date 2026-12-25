@@ -140,7 +140,7 @@ system SalesSystem {
           precondition quantityMustBePositive: qty > 0
           let product = Product.get(productId)
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLineOrder { id: order, productId: productId, qty: qty }
+          send AddLine { id: order, productId: productId, qty: qty }
           send ConfirmOrder { id: order }
         }
       }
