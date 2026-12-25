@@ -27,7 +27,7 @@ import { build, transform } from "esbuild";
 import { execFileSync, fork } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
@@ -83,6 +83,8 @@ import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
 optInTestReset();
+// The generated `/openapi.json` answers a scrape credential only.
+process.env.SCRAPE_TOKEN ??= "behavioural-scrape";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -254,6 +256,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
+import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
@@ -323,6 +326,13 @@ export async function run() {
     ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
+  // The document the app serves, held against the reference its model renders.
+  {
+    const __served = await (await app.fetch(new Request("http://localhost:3000/openapi.json", { headers: { authorization: "Bearer " + process.env.SCRAPE_TOKEN } }))).json();
+    const __reference = JSON.parse(readFileSync(${J(join(deplDir, "..", "contracts", `${basename(deplDir)}.openapi.json`))}, "utf8"));
+    const __gaps = servedDocumentGaps(__served, __reference);
+    out.push({ tier: "probe", name: "the served document answers what the reference declares", status: __gaps.length === 0 ? "pass" : "fail", ...(__gaps.length === 0 ? {} : { error: __gaps.join("\\n") }) });
+  }
   const req = createRequire(import.meta.url);
   for (const uf of UNIT_FILES) {
     const built = await esbuildBuild({ entryPoints: [uf], bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });

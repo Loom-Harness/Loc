@@ -89,6 +89,8 @@ import { handlerBodyImports } from "./explicit-handlers/dispatch-files.js";
 import {
   declaredAnswer,
   entityPagedReturn,
+  eventStreamPagedReturn,
+  pagedSchemaDecl,
   responseEntityOwners,
   returnEntity,
 } from "./explicit-handlers/responses.js";
@@ -96,7 +98,12 @@ import { emitRouteHandler } from "./explicit-handlers/route.js";
 import type { CacheHost } from "./explicit-handlers/shared.js";
 import { answeredFieldTypes } from "./handler-answer.js";
 import { recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
-import { emitWireSchema, zodForResponse, zodForResponseInner } from "./routes-builder.js";
+import {
+  emitWireSchema,
+  RESPONSE_UUID,
+  zodForResponse,
+  zodForResponseInner,
+} from "./routes-builder.js";
 import { PROVENANCE_LINEAGE_DECL, voSchemaFields } from "./wire-schema-decls.js";
 import type { SentRecord } from "./workflow-send-builder.js";
 
@@ -235,10 +242,30 @@ export function buildExplicitRoutesFile(
           responseImports.set(o.respName, routesModule(o.agg));
         }
         bodySchemaSeeds.push(pagedOut.arg);
-        pagedDecls.push(
-          `const ${pagedOut.name} = z.object({ items: z.array(${zodForResponse(pagedOut.arg, false)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${pagedOut.name}");`,
-        );
+        pagedDecls.push(pagedSchemaDecl(pagedOut.name, zodForResponse(pagedOut.arg, false)));
       }
+    }
+    const streamOut = h.extern ? undefined : eventStreamPagedReturn(h, ctx);
+    if (streamOut && !pagedDeclared.has(streamOut.name)) {
+      pagedDeclared.add(streamOut.name);
+      for (const m of streamOut.members) {
+        if (m.shape !== "record") continue;
+        for (const f of m.fields) {
+          for (const o of responseEntityOwners(f.type, ctx)) {
+            responseImports.set(o.respName, routesModule(o.agg));
+          }
+          bodySchemaSeeds.push(f.type);
+        }
+      }
+      const arms = unionMemberObjects(
+        streamOut.members,
+        (f) => zodForResponse(f.type, f.optional),
+        zodForResponseInner,
+      );
+      pagedDecls.push(
+        `const ${streamOut.itemName} = ${discriminatedUnionZod(arms)}.openapi("${streamOut.itemName}");`,
+        pagedSchemaDecl(streamOut.name, streamOut.itemName),
+      );
     }
     if (!h.extern && !(h.returnType && pagedReturn(h.returnType))) {
       const ent = returnEntity(h, ctx);
@@ -253,7 +280,7 @@ export function buildExplicitRoutesFile(
     if (h.returnType?.kind === "union" && entryResult(h)) {
       const split = opUnionResponses(h.returnType.variants, ctx);
       const fieldZod = (f: UnionMemberField): string =>
-        f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+        f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
       // The success arms' and error arms' own field types need their value-object
       // and enum schemas declared here too.
       // The inlined arms spell `<Entity>Response` for an entity-typed field, so
@@ -293,7 +320,7 @@ export function buildExplicitRoutesFile(
     if (idOf && !unionSeen.has(`Create${idOf}Response`)) {
       unionSeen.add(`Create${idOf}Response`);
       unionDecls.push(
-        `const Create${idOf}Response = z.object({ id: z.string() }).openapi("Create${idOf}Response");`,
+        `const Create${idOf}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${idOf}Response");`,
       );
     }
     const routedStart = resolved.routed.kind === "command" ? resolved.routed.start : undefined;

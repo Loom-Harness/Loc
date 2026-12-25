@@ -57,7 +57,12 @@ import { honoWorkflowStmtTarget, renderExprWithParams, takeLine } from "../workf
 import type { SentRecord } from "../workflow-send-builder.js";
 import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
 import { pagedQueryParse, pathParamZod, sortZod } from "./request.js";
-import { entityPagedReturn, maskBind, routedProblemResponseLines } from "./responses.js";
+import {
+  entityPagedReturn,
+  eventStreamPagedReturn,
+  maskBind,
+  routedProblemResponseLines,
+} from "./responses.js";
 import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
 import { hatchBody } from "./route-hatch.js";
@@ -133,7 +138,7 @@ function emitPagedRunHandler(
   reqParts.push(`query: z.object({ ${queryFields.join(", ")} })`);
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
-  const pagedName = entityPagedReturn(h, ctx)?.name;
+  const pagedName = (entityPagedReturn(h, ctx) ?? eventStreamPagedReturn(h, ctx))?.name;
   const historyPage =
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))

@@ -3407,7 +3407,7 @@ import { z } from "@hono/zod-openapi";
  * failures both surface as typed Zod issues — invalid input becomes
  * a 400 with the field name attached, not an uncaught throw.
  */
-export const moneySchema = z.string().transform((s: string, ctx: any) => {
+export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) => {
   if (!${TS_MONEY_GRAMMAR}.test(s)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

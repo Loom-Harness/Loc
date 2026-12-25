@@ -89,7 +89,13 @@ import { rateLimitArmLines } from "./error-ladder.js";
 import { instanceAnswer, servedInstanceReads } from "./instance-answer.js";
 import { recordSchemaDecl } from "./record-body.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
-import { emitWireSchema, zodFor, zodForResponse, zodForResponseInner } from "./routes-builder.js";
+import {
+  emitWireSchema,
+  RESPONSE_UUID,
+  zodFor,
+  zodForResponse,
+  zodForResponseInner,
+} from "./routes-builder.js";
 import { voSchemaFields } from "./wire-schema-decls.js";
 import {
   emitInstanceReaders,
@@ -355,7 +361,7 @@ export function buildWorkflowsFile(
   {
     const seen = new Set<string>();
     const fieldZod = (f: UnionMemberField): string =>
-      f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+      f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
     for (const { wf } of starting) {
       const r = commandCreateResult(wf);
       if (r?.type.kind !== "union" || !commandCreateEntryResult(wf)) continue;

@@ -64,7 +64,7 @@ import {
   openProjectionStore,
   storedProjectionRow,
 } from "./projection-store-builder.js";
-import { zodForResponse } from "./routes-builder.js";
+import { responseKeyZod, zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -201,7 +201,7 @@ function emitResponseSchemas(p: ProjectionIR): string[] {
   const T = N.type(p.name);
   const out = [`const ${T}Response = z.object({`];
   for (const f of p.wireShape ?? []) {
-    if (f.source === "id") out.push(`  ${f.name}: z.string(),`);
+    if (f.source === "id") out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
     else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);
   }
   out.push(`}).openapi("${T}Response");`);

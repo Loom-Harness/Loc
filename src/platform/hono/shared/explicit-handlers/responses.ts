@@ -1,9 +1,15 @@
 // What a route declares and answers: the response schemas of a handler's result,
 // the reply table and the success answer.
 
+import {
+  type UnionMember,
+  type UnionMemberField,
+  unionMembers,
+} from "../../../../generator/_payload/union-wire.js";
 import { nullishZod } from "../../../../generator/typescript/codec-spelling.js";
 import { authModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { eventStreamUnionAggregate } from "../../../../ir/plan/event-stream.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type { EnrichedBoundedContextIR, RouteIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../../../ir/types/wire-types.js";
@@ -11,6 +17,7 @@ import {
   entityForResponse,
   normalizeHandlerReturn,
 } from "../../../../ir/util/handler-contracts.js";
+import { eventStreamReadStmt } from "../../../../ir/util/paged-run.js";
 import { type RouteReplyPlan, routedErrorStatuses } from "../../../../ir/util/routed-handler.js";
 import {
   reasonPhrase,
@@ -18,6 +25,7 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../../ir/util/wire-policy.js";
+import { EVENT_STREAM_META_FIELDS } from "../../../../util/event-stream.js";
 import { MASK_USER } from "../handler-answer.js";
 import { zodForResponse } from "../routes-builder.js";
 import { pathParamZod } from "./request.js";
@@ -192,15 +200,49 @@ export function responseEntityOwners(
 }
 
 /** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
- *  part entity: the one shape whose `<Carrier>Paged` schema the api file can
- *  name (its items are the entity's `<Entity>Response`).  An event stream
- *  keeps the loose 200 body, and a history page names the audit module's. */
+ *  part entity, whose items are the entity's `<Entity>Response`.  A history
+ *  page names the audit module's schema instead. */
 export function entityPagedReturn(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): { arg: TypeIR; name: string } | undefined {
   const paged = h.returnType ? pagedReturn(h.returnType) : null;
   return paged && responseEntityOwners(paged.arg, ctx).length > 0 ? paged : undefined;
+}
+
+/** The page an event-stream read answers: `<Aggregate>EventPaged` over the
+ *  stream's tagged union, whose every arm also carries the log row's members
+ *  (`EVENT_STREAM_META_FIELDS`), as the reference document declares them. */
+export function eventStreamPagedReturn(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { name: string; itemName: string; members: UnionMember[] } | undefined {
+  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+  if (paged?.arg.kind !== "entity" || !eventStreamReadStmt(h)) return undefined;
+  const union = paged.arg.name;
+  const variants = ctx.payloads.find((p) => p.name === union)?.variants;
+  if (!variants || eventStreamUnionAggregate(ctx, union) === undefined) return undefined;
+  const meta = EVENT_STREAM_META_FIELDS.map(
+    (m): UnionMemberField => ({
+      name: m.name,
+      type: { kind: "primitive", name: m.type },
+      optional: false,
+      isId: false,
+    }),
+  );
+  const members = unionMembers([...variants], ctx).map(
+    (m): UnionMember => ({
+      tag: m.tag,
+      shape: "record",
+      fields: [...(m.shape === "record" ? m.fields : []), ...meta],
+    }),
+  );
+  return { name: paged.name, itemName: `${union}Response`, members };
+}
+
+/** The declaration of a `<Carrier>Paged` response schema over one item's. */
+export function pagedSchemaDecl(name: string, item: string): string {
+  return `const ${name} = z.object({ items: z.array(${item}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${name}");`;
 }
 
 /** The declared non-2xx `responses:` lines of a routed route — the shared

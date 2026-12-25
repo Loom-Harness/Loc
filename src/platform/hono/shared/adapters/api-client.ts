@@ -154,7 +154,8 @@ function calleeZod(t: TypeIR, optional: boolean): string {
   while (base.kind === "array" || base.kind === "optional") {
     base = base.kind === "array" ? base.element : base.inner;
   }
-  const zod = zodForResponse(t, optional);
+  // This module reads with plain zod, which has no `.openapi`.
+  const zod = zodForResponse(t, optional).replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "");
   return base.kind === "primitive" && base.name === "datetime"
     ? zod.replace("z.string()", "z.coerce.date()")
     : zod;
