@@ -67,5 +67,21 @@
         "reason": "frozen target: an extern handler's gates render on node only"
       }
     }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the e2e reads the parcels as each tenant, and `ship` is refused in the e2e body (403) from the route and from the hand-written body.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/parcels": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parcels/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parcels": "sharedTenancyIdentity",
+    "explicitHandler POST /api/put": "requestDataGate",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/parcels": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/parcels/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/parcels/{id}/ship": "sharedTenancyIdentity",
+    "operation POST /api/parcels/{id}/ship": "sharedTenancyIdentity"
   }
 }
