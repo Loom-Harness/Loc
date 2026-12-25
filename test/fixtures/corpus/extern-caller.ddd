@@ -58,7 +58,9 @@ system ExternCaller {
     expect(PostApi.put(item: "work", how: "work")).toThrow(500)
     expect(PostApi.put(item: "permissions", how: "permissions")).toThrow(500)
     expect(PostApi.put(item: "tenant", how: "tenant")).toThrow(500)
-    expect(PostApi.listParcels().items.where(x => x.item == "role" || x.item == "work" || x.item == "permissions" || x.item == "tenant").count).toBe(0)
+    expect(PostApi.put(item: "scope", how: "scope")).toThrow(500)
+    expect(PostApi.put(item: "caller", how: "caller")).toThrow(500)
+    expect(PostApi.listParcels().items.where(x => x.item == "role" || x.item == "work" || x.item == "permissions" || x.item == "tenant" || x.item == "scope" || x.item == "caller").count).toBe(0)
     as { id: "eve", tenantId: "globex", role: "clerk", permissions: [] }
     expect(PostApi.listParcels().total).toBe(0)
   }

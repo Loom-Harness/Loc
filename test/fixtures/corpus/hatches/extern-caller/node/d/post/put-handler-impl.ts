@@ -22,9 +22,16 @@ export async function putImpl(request: PutRequest, ctx: PutCtx): Promise<PutResu
       // @ts-expect-error read-only
       ctx.currentUser!.operatingTenant = "globex";
       break;
+    // Past the compiler: neither the caller nor the work it stands on changes.
+    case "scope":
+      (ctx.work.caller as { tenant: string | null }).tenant = "globex";
+      break;
+    case "caller":
+      (ctx.work as { caller: unknown }).caller = { ...ctx.work.caller, tenant: "globex" };
+      break;
   }
   const parcel = await newParcel(ctx.work, { item: request.item });
-  if (request.how !== "make" && request.how !== "tenant") await shipParcel(ctx.work, parcel);
+  if (["ship", "role", "work", "permissions"].includes(request.how)) await shipParcel(ctx.work, parcel);
   await ctx.repositories.parcels.insert(parcel);
   return parcel.id;
 }

@@ -97,10 +97,11 @@ const unit = (
 class Handed<out Caller> {
   /** Makes the type nominal: an object with a `caller` is not one. */
   readonly #handed = true;
-  readonly caller: Caller;
+  /** Whose rows.  Assigning or defining it again throws, past a cast too. */
+  declare readonly caller: Caller;
 
-  constructor(caller: Caller) {
-    this.caller = caller;
+  constructor(caller: Caller, asked?: () => Caller) {
+    Object.defineProperty(this, "caller", { enumerable: true, ...(asked ? { get: asked } : { value: caller }) });
     void this.#handed;
   }
 }
@@ -120,8 +121,8 @@ class Work<out Caller> extends Handed<Caller> {
   readonly #unit: Unit;
   readonly #delivery: Delivery;
 
-  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit) {
-    super(caller);
+  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit, asked?: () => Caller) {
+    super(caller, asked);
     this.#connections = connections;
     this.#delivery = delivery;
     this.#unit = within;
@@ -378,14 +379,13 @@ class Unbounded<out Caller> extends Work<Caller> {
     own?: (name: string) => Db,
   ) {
     const db = connections instanceof Map ? undefined : (connections as Db);
-    super(connections, undefined as Caller, delivery, unit(undefined, db));
+    super(connections, undefined as Caller, delivery, unit(undefined, db), caller);
     this.#caller = caller;
     this.#open = (caller) => new Work(connections, caller, delivery, unit(undefined, db));
     this.#on = (name) =>
       own === undefined
         ? this.#open(caller()).on(name)
         : new Unbounded(own(name), caller, delivery, own);
-    Object.defineProperty(this, "caller", { get: caller });
   }
 
   override run<T>(body: (db: Db) => Promise<T>): Promise<T> {
