@@ -14,7 +14,7 @@ import {
   scaffoldWorkflowForm,
   scalarColumnsForAggregate,
 } from "../../src/macros/stdlib/scaffold/_body-builders.js";
-import type { SiteLinks } from "../../src/macros/stdlib/scaffold/_links.js";
+import { pageLink, type SiteLinks } from "../../src/macros/stdlib/scaffold/_links.js";
 import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { parseRawResult } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
@@ -29,11 +29,12 @@ const text = (name: string): ScaffoldColumn => ({
   serverSortable: true,
 });
 
-/** The links of a host that keeps paths: `scaffold-links.test.ts` has the typed ones. */
+/** The links of a ui with a `Home`; `scaffold-links.test.ts` has the others. */
 const links: SiteLinks = {
-  to: (_path, value) => ({ name: "to", value }),
-  home: (value) => ({ name: "to", value }),
+  to: (path, args) => ({ name: "to", value: pageLink(path, args) }),
+  home: () => ({ name: "to", value: pageLink(["Home"]) }),
 };
+const api = "SalesApi";
 
 /** Collapse the printer's wrapped argument lists back to their one-line form.
  *  These assertions are about WHAT a builder emits, not where the line happened
@@ -85,13 +86,13 @@ describe("scaffold body-builders — AST → printable source", () => {
   );
 
   it("scaffoldNewForm scaffolds the create-page body", () => {
-    const src = printExpr(scaffoldNewForm("Order", links));
+    const src = printExpr(scaffoldNewForm("Order", links, { api }));
     expect(src).toContain("Stack(");
     expect(src).toContain(
-      'Breadcrumbs(Anchor("Home", to: "/"), Anchor(plural(Order), to: "/orders"), Text("New"))',
+      'Breadcrumbs(Anchor("Home", to: Home()), Anchor(plural(Order), to: Orders.List()), Text("New"))',
     );
     expect(src).toContain('Heading("Create order", level: 2)');
-    expect(src).toContain('Card(CreateForm(of: Order, testid: "orders-new"))');
+    expect(src).toContain('Card(CreateForm(SalesApi.createOrder, testid: "orders-new"))');
     expect(src).toContain('testid: "orders-new-page"');
     expect(
       parseRawResult(withPlurals(inPage(src)))
@@ -101,17 +102,19 @@ describe("scaffold body-builders — AST → printable source", () => {
   });
 
   it("scaffoldList scaffolds a list: toolbar + QueryView over a column table", () => {
-    const src = printExpr(scaffoldList("Order", [text("reference"), text("status")], links));
+    const src = printExpr(
+      scaffoldList("Order", [text("reference"), text("status")], links, { api }),
+    );
     // breadcrumb + toolbar with a "New order" button
-    expect(src).toContain('Breadcrumbs(Anchor("Home", to: "/"), Text(plural(Order)))');
+    expect(src).toContain('Breadcrumbs(Anchor("Home", to: Home()), Text(plural(Order)))');
     expect(src).toContain("Heading(plural(Order), level: 2)");
-    expect(src).toContain('Button("New order", to: "/orders/new", testid: "orders-list-create")');
-    // QueryView over the server-paged <Agg>.all (M-T2.6): the find takes the
+    expect(src).toContain('Button("New order", to: Orders.New(), testid: "orders-list-create")');
+    // QueryView over the server-paged list operation: it takes the
     // page window + sort controls and the view carries `paged: true`. The
     // whole tree is deep enough to wrap onto indented, one-entry-per-line
     // form (print-expr.ts's `wrapArgList`/`printBuilderCall`).
     expect(src).toContain("QueryView(");
-    expect(src).toContain("of: Order.all(pageNum, 10, sortKey, sortDir),");
+    expect(src).toContain("SalesApi.listOrders(");
     expect(src).toContain("paged: true,");
     expect(src).toContain("loading: Skeleton(count: 5)");
     expect(src).toContain('error: Alert("Couldn\'t load orders")');
@@ -166,7 +169,7 @@ describe("scaffold body-builders — AST → printable source", () => {
       { name: "note", kind: { tag: "text" }, serverSortable: true },
       { name: "blob", kind: { tag: "file" } },
     ];
-    const src = printExpr(scaffoldList("Order", cols, links));
+    const src = printExpr(scaffoldList("Order", cols, links, { api }));
     expect(flat(src)).toContain("Column(label(Order.ref), row => IdLink(row.ref, of: Customer))");
     expect(flat(src)).toContain(
       'Column(label(Order.createdAt), row => DateDisplay(row.createdAt), sortable: true, field: "createdAt")',
@@ -193,16 +196,11 @@ describe("scaffold body-builders — AST → printable source", () => {
     ).toBe("");
   });
 
-  it("routes the list query through the api handle when the aggregate is served over one", () => {
-    const src = printExpr(scaffoldList("Order", [text("reference")], links, { apiHandle: "api" }));
-    expect(src).toContain("of: api.Order.all(pageNum, 10, sortKey, sortDir),");
-  });
-
   it("uses the aggregate's own pluralisation/casing", () => {
-    const src = printExpr(scaffoldNewForm("Category", links));
-    expect(src).toContain('Anchor(plural(Category), to: "/categories")');
+    const src = printExpr(scaffoldNewForm("Category", links, { api }));
+    expect(src).toContain("Anchor(plural(Category), to: Categories.List())");
     expect(src).toContain('Heading("Create category", level: 2)');
-    expect(src).toContain('CreateForm(of: Category, testid: "categories-new")');
+    expect(src).toContain('CreateForm(SalesApi.createCategory, testid: "categories-new")');
   });
 });
 
@@ -231,12 +229,16 @@ function findNode(root: unknown, type: string, name: string): any {
 
 describe("scaffoldWorkflowForm — workflow command page body", () => {
   it("scaffolds Breadcrumbs/Heading/Card(WorkflowForm)", () => {
-    const src = printExpr(scaffoldWorkflowForm("placeOrder", links));
+    const src = printExpr(
+      scaffoldWorkflowForm("placeOrder", links, { api, call: "startPlaceOrder" }),
+    );
     expect(flat(src)).toContain(
-      'Breadcrumbs(Anchor("Home", to: "/"), Anchor("Workflows", to: "/workflows"), Text(label(placeOrder)))',
+      'Breadcrumbs(Anchor("Home", to: Home()), Anchor("Workflows", to: WorkflowsIndex()), Text(label(placeOrder)))',
     );
     expect(src).toContain("Heading(label(placeOrder), level: 2)");
-    expect(src).toContain('Card(WorkflowForm(runs: placeOrder, testid: "workflow-place_order"))');
+    expect(src).toContain(
+      'Card(WorkflowForm(SalesApi.startPlaceOrder, testid: "workflow-place_order"))',
+    );
     expect(src).toContain('testid: "workflow-place_order-page"');
     expect(
       parseRawResult(withPlurals(inPage(src)))
@@ -263,8 +265,8 @@ describe("scaffoldOperations — per-operation modals", () => {
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
-    const src = printExpr(scaffoldOperations(order));
-    expect(src).toContain('OperationForm(of: Order, op: approve, testid: "orders-op-approve"),');
+    const src = printExpr(scaffoldOperations(order, "data", api));
+    expect(src).toContain('OperationForm(SalesApi.approveOrder, testid: "orders-op-approve"),');
     expect(src).toContain("title: label(Order.approve),");
     expect(src).toContain(
       'trigger: Button(label(Order.approve), emphasis: "primary", testid: "orders-op-approve")',
@@ -280,7 +282,7 @@ describe("scaffoldOperations — per-operation modals", () => {
   it("skips private operations and yields an empty Group when none are public", async () => {
     const { model } = await parseString(withPlurals(withOps("private operation recompute() { }")));
     const order = findNode(model, "Aggregate", "Order");
-    expect(printExpr(scaffoldOperations(order))).toBe("Group()");
+    expect(printExpr(scaffoldOperations(order, "data", api))).toBe("Group()");
   });
 
   // ── The soft-delete break-out ──────────────────────────────────────────────
@@ -299,8 +301,7 @@ describe("scaffoldOperations — per-operation modals", () => {
   //
   // Mutation-proved: `s.value.value === "true"` → `!== "false"` in
   // `removesRecordFromReads` makes `restore` break out too and fails the
-  // "restore keeps its modal" arm; dropping the `instanceVar &&` guard fails the
-  // "no in-scope record" arm.
+  // "restore keeps its modal" arm.
   describe("a record-removing operation leaves the page instead of opening a modal", () => {
     const softDeletable = withOps(
       "isDeleted: bool\n" +
@@ -313,15 +314,15 @@ describe("scaffoldOperations — per-operation modals", () => {
       const { model, errors } = await parseString(withPlurals(softDeletable));
       expect(errors).toEqual([]);
       const order = findNode(model, "Aggregate", "Order");
-      const src = flat(printExpr(scaffoldOperations(order, "data")));
+      const src = flat(printExpr(scaffoldOperations(order, "data", api)));
       expect(src).toContain(
         'Action(data.softDelete, then: navigate("/orders"), testid: "orders-op-softDelete")',
       );
       // It must not ALSO keep a modal — that would leave the page mounted.
       expect(src).not.toContain('testid: "orders-op-softDelete"),\n      title:');
-      expect(src).not.toMatch(/OperationForm\(data\.softDelete/);
+      expect(src).not.toMatch(/OperationForm\(SalesApi\.softDelete/);
       expect(
-        parseRawResult(withPlurals(inPage(printExpr(scaffoldOperations(order, "data")))))
+        parseRawResult(withPlurals(inPage(printExpr(scaffoldOperations(order, "data", api)))))
           .parserErrors.map((e) => e.message)
           .join("\n"),
       ).toBe("");
@@ -330,21 +331,11 @@ describe("scaffoldOperations — per-operation modals", () => {
     it("`restore` writes the same field with false, and keeps its modal", async () => {
       const { model } = await parseString(withPlurals(softDeletable));
       const order = findNode(model, "Aggregate", "Order");
-      const src = flat(printExpr(scaffoldOperations(order, "data")));
-      expect(src).toContain("OperationForm(data.restore");
+      const src = flat(printExpr(scaffoldOperations(order, "data", api)));
+      expect(src).toContain("OperationForm(SalesApi.restoreOrder");
       expect(src).not.toContain("Action(data.restore");
       // …and an ordinary operation is untouched.
-      expect(src).toContain("OperationForm(data.approve");
-    });
-
-    it("keeps the modal when there is no in-scope record to read the id off", async () => {
-      const { model } = await parseString(withPlurals(softDeletable));
-      const order = findNode(model, "Aggregate", "Order");
-      // No `instanceVar` — `Action(<instance>.<op>)` has no receiver to resolve,
-      // so the by-name modal is the only shape that works.
-      const src = flat(printExpr(scaffoldOperations(order)));
-      expect(src).toContain("OperationForm(of: Order, op: softDelete");
-      expect(src).not.toContain("Action(");
+      expect(src).toContain("OperationForm(SalesApi.approveOrder");
     });
 
     it("an operation with parameters is never treated as a record removal", async () => {
@@ -354,9 +345,9 @@ describe("scaffoldOperations — per-operation modals", () => {
         ),
       );
       const order = findNode(model, "Aggregate", "Order");
-      const src = flat(printExpr(scaffoldOperations(order, "data")));
+      const src = flat(printExpr(scaffoldOperations(order, "data", api)));
       // It needs its form — an `Action` fires with no arguments.
-      expect(src).toContain("OperationForm(data.purge");
+      expect(src).toContain("OperationForm(SalesApi.purgeOrder");
       expect(src).not.toContain("Action(data.purge");
     });
   });
@@ -401,7 +392,7 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
     const { model, errors } = await parseString(withPlurals(withAccessFields));
     expect(errors).toEqual([]);
     const widget = findNode(model, "Aggregate", "Widget");
-    const src = printExpr(scaffoldDetails(widget, links));
+    const src = printExpr(scaffoldDetails(widget, links, { api }));
     expect(src).toContain("KeyValueRow(label(Widget.name)");
     expect(flat(src)).toContain("KeyValueRow(label(Widget.deletedAt)");
     expect(src).not.toContain("tenantId");
@@ -433,7 +424,7 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     expect(task.members.some((m) => m.$type === "Property" && m.name === "rowVersion")).toBe(true);
     // …but not on the page
     expect(scalarColumnsForAggregate(task).map((c) => c.name)).toEqual(["title"]);
-    const details = printExpr(scaffoldDetails(task, links));
+    const details = printExpr(scaffoldDetails(task, links, { api }));
     expect(details).toContain("KeyValueRow(label(Task.title)");
     expect(details).not.toContain("RowVersion");
     expect(details).not.toContain("rowVersion");
@@ -444,7 +435,7 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     expect(errors).toEqual([]);
     const release = findNode(model, "Aggregate", "Release");
     expect(scalarColumnsForAggregate(release).map((c) => c.name)).toEqual(["name", "version"]);
-    expect(printExpr(scaffoldDetails(release, links))).toContain(
+    expect(printExpr(scaffoldDetails(release, links, { api }))).toContain(
       "KeyValueRow(label(Release.version)",
     );
   });
@@ -472,13 +463,13 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
-    const src = printExpr(scaffoldDetails(order, links));
+    const src = printExpr(scaffoldDetails(order, links, { api }));
     // shell: breadcrumbs / heading / by-id query
     expect(src).toContain(
-      'Breadcrumbs(Anchor("Home", to: "/"), Anchor(plural(Order), to: "/orders"), Text("Detail"))',
+      'Breadcrumbs(Anchor("Home", to: Home()), Anchor(plural(Order), to: Orders.List()), Text("Detail"))',
     );
     expect(src).toContain('Heading("Order detail", level: 2)');
-    expect(src).toContain("of: Order.byId(id),");
+    expect(src).toContain("of: SalesApi.getOrderById(id: id),");
     expect(src).toContain("single: true,");
     expect(src).toContain('Alert("No order matches that id.", color: "yellow")');
     // field card: scalar row carries a testid; value-object flattens to labelled leaves
@@ -515,7 +506,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
-    const src = printExpr(scaffoldDetails(order, links));
+    const src = printExpr(scaffoldDetails(order, links, { api }));
     // The provenanced field wraps value + a "?" disclosure in a Group.  The
     // FIGURE reads the wire carrier's `value` member (M-T6.12) — a bare
     // `data.total` would render the whole `{ value, lineage }` object.
@@ -541,13 +532,13 @@ describe("scaffold instance builders — observable workflow pages", () => {
     const { model, errors } = await parseString(withPlurals(observable));
     expect(errors).toEqual([]);
     const wf = findNode(model, "Workflow", "Fulfillment");
-    const src = printExpr(scaffoldInstanceList(wf, links));
+    const src = printExpr(scaffoldInstanceList(wf, links, api));
     expect(flat(src)).toContain(
-      'Column(label(Fulfillment.orderId), i => Anchor(i.orderId, to: "/workflows/fulfillment/instances/" + i.orderId))',
+      "Column(label(Fulfillment.orderId), i => Anchor(i.orderId, to: FulfillmentInstanceDetail(i.orderId)))",
     );
     expect(src).toContain("Column(label(Fulfillment.status), i => EnumBadge(i.status))");
     expect(src).toContain('rowTestid: row => "fulfillment-instances-row-" + row.orderId');
-    expect(src).toContain("of: Fulfillment.instances.all,");
+    expect(src).toContain("of: SalesApi.listFulfillmentInstances(),");
     expect(src).toContain('Heading("Fulfillment instances", level: 2)');
     expect(src).toContain('testid: "fulfillment-instances-list"');
     expect(
@@ -556,31 +547,9 @@ describe("scaffold instance builders — observable workflow pages", () => {
         .join("\n"),
     ).toBe("");
   });
-
-  it("scaffoldInstanceDetails: KeyValueRows over the instance shape, queried by id", async () => {
-    const { model } = await parseString(withPlurals(observable));
-    const wf = findNode(model, "Workflow", "Fulfillment");
-    const src = printExpr(scaffoldInstanceDetails(wf, links));
-    expect(src).toContain(
-      "KeyValueRow(label(Fulfillment.orderId), IdLink(data.orderId, of: Order))",
-    );
-    expect(src).toContain("KeyValueRow(label(Fulfillment.status), EnumBadge(data.status))");
-    expect(src).toContain("of: Fulfillment.instances.byId(id),");
-    expect(src).toContain("single: true,");
-    expect(src).toContain(
-      'Anchor("Fulfillment instances", to: "/workflows/fulfillment/instances")',
-    );
-    expect(src).toContain('Heading("Fulfillment instance", level: 2)');
-    expect(src).toContain('color: "yellow"');
-    expect(
-      parseRawResult(withPlurals(inPage(src)))
-        .parserErrors.map((e) => e.message)
-        .join("\n"),
-    ).toBe("");
-  });
 });
 
-describe("a page that reads through an api", () => {
+describe("built-in Money and workflow instances", () => {
   const model = withPlurals(`
     system S {
       context C {
@@ -598,36 +567,24 @@ describe("a page that reads through an api", () => {
 
   it("shows a built-in Money as one Money(…) in lists, rows and part tables", async () => {
     const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
-    const list = listShapeForAggregate(order, true).columns;
+    const list = listShapeForAggregate(order).columns;
     expect(list.map((c) => c.name)).toEqual(["total", "discount"]);
-    const src = flat(
-      printExpr(scaffoldList("Order", list, links, { api: "SalesApi", paged: false })),
-    );
+    const src = flat(printExpr(scaffoldList("Order", list, links, { api, paged: false })));
     // No header sorts by it: the row holds an amount and a currency.
     expect(src).toContain("Column(label(Order.total), row => Money(row.total))");
-    const details = flat(printExpr(scaffoldDetails(order, links, { api: "SalesApi" })));
+    const details = flat(printExpr(scaffoldDetails(order, links, { api })));
     for (const read of ["data.total", "data.discount", "data.twice", "row", "row.price"]) {
       expect(details).toContain(`Money(${read})`);
     }
     expect(details).not.toContain(".currency");
   });
 
-  it("keeps the flattened rows on a page with no api, which a frozen ui renders", async () => {
-    const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
-    expect(listShapeForAggregate(order).columns).toEqual([]);
-    const details = flat(printExpr(scaffoldDetails(order, links)));
-    expect(details).toContain("data.total.currency");
-    expect(details).not.toContain("Money(data.total)");
-  });
-
   it("shows a workflow instance through InstanceView", async () => {
     const { model: m } = await parseString(withPlurals(observable));
     const src = flat(
-      printExpr(
-        scaffoldInstanceDetails(findNode(m, "Workflow", "Fulfillment"), links, "OrdersApi"),
-      ),
+      printExpr(scaffoldInstanceDetails(findNode(m, "Workflow", "Fulfillment"), links, api)),
     );
-    expect(src).toContain("InstanceView(of: OrdersApi.getFulfillmentInstance(id: id))");
+    expect(src).toContain("InstanceView(of: SalesApi.getFulfillmentInstance(id: id))");
     expect(src).not.toContain("QueryView");
   });
 });
@@ -703,7 +660,7 @@ describe("scaffoldHome", () => {
       'Card(Heading(plural(Project), level: 4), Anchor("Open projects →", to: "/projects"))',
     );
     // The workflows index is one more sidebar entry, so one more card.
-    expect(body).toContain('Anchor("Open workflows →", to: "/workflows")');
+    expect(body).toContain('Anchor("Open workflows →", to: WorkflowsIndex())');
   });
 
   it("never speaks the metamodel's vocabulary at the user", () => {
