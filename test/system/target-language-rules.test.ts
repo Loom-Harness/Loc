@@ -1,10 +1,19 @@
-// Every rule `docs/target-language.md` states with a refusal, a warning or an
-// absence has a row in `target-language-rules.txt` that says what enforces it.
-// Once version 1 is cut, a refusal of something the reference allows is a
-// breaking change, so a rule nothing enforces has to show before then.
+// Every ruling of `docs/target-language.md` has a row in
+// `target-language-rules.txt` that says what enforces it and where the language
+// reference describes it.  A ruling is each sentence that states a refusal, a
+// warning or an absence, and the first sentence of a line that has none.  Once
+// version 1 is cut, a refusal of something the reference allows is a breaking
+// change, so a rule nothing enforces has to show before then.
 //
-// A row is `<what enforces it> <= <the sentence>`, keyed by the sentence (the
-// status cell is not part of it).  What enforces a rule is one of:
+// A row is `<what enforces it> @ <where it is described> <= <the sentence>`,
+// keyed by the sentence (the status cell is not part of it).  Where is one of:
+//
+//   NN-chapter.md#anchor   a heading under docs/language-reference/
+//   not built              the page does not say `today` for it yet
+//   none                   it changes nothing a model author sees
+//   open #N                no chapter states it: the issue that decides it
+//
+// What enforces a rule is one of:
 //
 //   loom.a loom.b          these diagnostics; `diagnostic-firing-census.test.ts`
 //                          holds each code to a model that raises it
@@ -22,12 +31,14 @@ import * as fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { githubHeadingSlug } from "../../src/diagnostics/code-docs.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { UNCOVERED } from "./diagnostic-firing-census.data.js";
 
 const at = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 const PAGE = fs.readFileSync(at("docs/target-language.md"), "utf8");
 const FILE = at("test/system/target-language-rules.txt");
+const REFERENCE = at("docs/language-reference/");
 const UPDATE =
   "run `LOOM_RULES_UPDATE=1 npx vitest run test/system/target-language-rules.test.ts`, then fill in each `todo`";
 
@@ -39,7 +50,8 @@ const STATES_A_RULE =
 function rulesOf(page: string): string[] {
   const out = new Set<string>();
   let fenced = false;
-  for (const line of page.split("\n")) {
+  const lines = page.split("\n");
+  for (const [i, line] of lines.entries()) {
     if (line.startsWith("```")) fenced = !fenced;
     if (fenced || line.startsWith("```")) continue;
     let body: string;
@@ -51,13 +63,18 @@ function rulesOf(page: string): string[] {
         .map((c) => c.trim())
         .join(" ");
     } else continue;
-    for (const s of body.split(/(?<=[.;:])\s+(?=[A-Z`(])/)) if (STATES_A_RULE.test(s)) out.add(s);
+    const sentences = body.split(/(?<=[.;:])\s+(?=[A-Z`(])/);
+    const stating = sentences.filter((s) => STATES_A_RULE.test(s));
+    // A table's header row is no ruling.
+    if (line.startsWith("| ") && lines[i + 1]?.startsWith("| -")) continue;
+    for (const s of stating.length > 0 ? stating : sentences.slice(0, 1)) if (s) out.add(s);
   }
   return [...out];
 }
 
 interface Row {
   readonly by: string;
+  readonly ref: string;
   readonly rule: string;
 }
 
@@ -67,7 +84,8 @@ function rowsOf(text: string): Row[] {
     .filter((l) => l !== "")
     .map((l) => {
       const cut = l.indexOf(" <= ");
-      return { by: l.slice(0, cut), rule: l.slice(cut + 4) };
+      const [by = "", ref = "todo"] = l.slice(0, cut).split(" @ ");
+      return { by, ref, rule: l.slice(cut + 4) };
     });
 }
 
@@ -81,7 +99,7 @@ function likeness(a: string, b: string): number {
 
 /** `rows` brought to the page's `rules`, in the page's order. */
 function updated(rules: readonly string[], rows: readonly Row[]): string {
-  const by = new Map(rows.map((r) => [r.rule, r.by]));
+  const by = new Map(rows.map((r) => [r.rule, `${r.by} @ ${r.ref}`]));
   const orphans = rows.filter((r) => !rules.includes(r.rule));
   return `${rules
     .map((rule) => {
@@ -90,9 +108,9 @@ function updated(rules: readonly string[], rows: readonly Row[]): string {
       const best = orphans
         .map((r) => ({ r, score: likeness(r.rule, rule) }))
         .sort((p, q) => q.score - p.score)[0];
-      if (!best || best.score < 0.6) return `todo <= ${rule}`;
+      if (!best || best.score < 0.6) return `todo @ todo <= ${rule}`;
       orphans.splice(orphans.indexOf(best.r), 1);
-      return `${best.r.by} <= ${rule}`;
+      return `${best.r.by} @ ${best.r.ref} <= ${rule}`;
     })
     .join("\n")}\n`;
 }
@@ -171,6 +189,32 @@ describe("the rules of docs/target-language.md", () => {
     }
   });
 
+  it("name a heading of the reference, or why there is none", () => {
+    const anchors = new Map<string, Set<string>>();
+    const headings = (file: string): Set<string> => {
+      let found = anchors.get(file);
+      if (found) return found;
+      found = new Set();
+      let fenced = false;
+      const text = fs.existsSync(REFERENCE + file) ? fs.readFileSync(REFERENCE + file, "utf8") : "";
+      for (const line of text.split("\n")) {
+        if (line.startsWith("```")) fenced = !fenced;
+        const m = fenced ? null : /^#{1,6} (.+)$/.exec(line);
+        if (m?.[1]) found.add(githubHeadingSlug(m[1]));
+      }
+      anchors.set(file, found);
+      return found;
+    };
+    const described = (ref: string): boolean => {
+      if (ref === "not built" || ref === "none" || /^open #\d+$/.test(ref)) return true;
+      const [file = "", anchor = ""] = ref.split("#");
+      return /^\d\d-[a-z0-9-]+\.md$/.test(file) && headings(file).has(anchor);
+    };
+    expect(rows.filter((r) => !described(r.ref)).map((r) => `${r.ref} <= ${r.rule}`)).toEqual([]);
+    // Most rulings have a place; a matcher that stopped reading them shows here.
+    expect(rows.filter((r) => r.ref.includes(".md#")).length).toBeGreaterThan(250);
+  });
+
   it("park a rule nothing enforces for a while only", () => {
     const today = Date.now();
     const halfYear = 183 * 24 * 3600 * 1000;
@@ -187,8 +231,8 @@ describe("the rules of docs/target-language.md", () => {
 describe("the update", () => {
   it("keeps a row, moves a reworded one, asks about a new one and drops a gone one", () => {
     const before: Row[] = [
-      { by: "loom.a", rule: "A role is written bare, and a string is an error." },
-      { by: "run time", rule: "The gone one is refused." },
+      { by: "loom.a", ref: "not built", rule: "A role is written bare, and a string is an error." },
+      { by: "run time", ref: "not built", rule: "The gone one is refused." },
     ];
     const after = updated(
       [
@@ -197,7 +241,10 @@ describe("the update", () => {
       ],
       before,
     );
-    expect(rowsOf(after).map((r) => r.by)).toEqual(["loom.a", "todo"]);
+    expect(rowsOf(after).map((r) => `${r.by} @ ${r.ref}`)).toEqual([
+      "loom.a @ not built",
+      "todo @ todo",
+    ]);
   });
 
   it("does not read the status cell", () => {

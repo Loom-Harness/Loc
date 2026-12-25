@@ -478,7 +478,7 @@ def overdue(self) -> bool:
 
 `File` is a primitive modelled on `json`: a JSONB-backed, wire-only value with no expression semantics, whose wire shape is the fixed record `FileRef = { url, key, contentType, size }`. The bytes live in an object store — a deployable hosting a `File`-bearing aggregate must bind a `kind: objectStore` dataSource (`storage blobs { type: localDisk }` or `s3`), else `loom.file-field-needs-object-storage`. Every backend then serves `POST /files` (multipart → `FileRef`) and `GET /files/{key}`; the page-side `FileUpload` / `FileLink` primitives are in [UI walker primitives](16-ui-walker-primitives.md).
 
-An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
+An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old. A row holds a file wherever it is stored, in every database of the deployable, and when one of them cannot be read nothing is deleted ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
 
 On node, a stored file downloads only for a caller who can read a row that holds it, under that row's read rules and with the `File` field visible under its `mask unless`. An upload no row holds yet downloads only for its uploader, in the same tenant. The key is therefore not a bearer secret ([Who reads an uploaded file](../resources.md#who-reads-an-uploaded-file)).
 

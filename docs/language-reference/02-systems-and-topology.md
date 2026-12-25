@@ -512,6 +512,8 @@ Each backend's connection string targets its storage's database (`…/primary`) 
 
 ## Backend platforms
 
+The reference pair is `platform: node` with the React `shadcn` pack. Every other platform, ui framework and design pack is frozen: a construct it does not render is refused with `loom.target-frozen-unsupported`, and a macro prints the same source on every host without reading the target.
+
 `platform:` admits five backend families, three frontend platforms, the `gateway` ([below](#gateway-platform--gathers)) and the contract-class `mock`. The full `Platform` rule:
 
 ```
