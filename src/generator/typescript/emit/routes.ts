@@ -7,6 +7,7 @@ import {
   type MembershipRolePlan,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -723,6 +724,7 @@ export function renderHttpIndex(
   ]);
   if (rootHasUniqueKeys) rootProblemStatuses.add(rootUniquenessStatus);
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
+  if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
@@ -781,6 +783,14 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    // The file routes call the object store from this app.
+    ...(fileUpload
+      ? [
+          `    if (err instanceof ${T.UpstreamFailed}) {`,
+          `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+          "    }",
+        ]
+      : []),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on

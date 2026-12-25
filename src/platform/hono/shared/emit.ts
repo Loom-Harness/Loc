@@ -2899,8 +2899,9 @@ export function generateTypeScriptForContexts(
   // What effect keys start with, where the request-key check or a body reads it.
   if ([...out.values()].some((text) => text.includes('/effect-keys"')))
     out.set(NODE_FILES.effectKeys, renderEffectKeys());
-  const wiresMailer = [...bySourceType.values()].flat().some((r) => r.kind === "mailer");
-  if (portFiles.size > 0 || wiresMailer || contextsCallUpstream(contexts)) {
+  // Every resource client raises the kit's failure.
+  const wiresOutside = bySourceType.size > 0 || apiClient.length > 0;
+  if (portFiles.size > 0 || wiresOutside || contextsCallUpstream(contexts)) {
     out.set(resourceFile("port-kit"), portKitSource());
   }
 

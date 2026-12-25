@@ -36,7 +36,16 @@ describe("a restApi resource whose baseUrl carries a path", () => {
       return { ok: true, json: async () => ({}) };
     };
     const exports: Record<string, (path: string, body?: unknown) => Promise<unknown>> = {};
-    new Function("exports", "fetch", "process", js)(exports, fetchStub, { env: {} });
+    // The port kit's `upstreamCall`, which the client runs each call through.
+    const require = () => ({
+      upstreamCall: (_port: string, _op: string, run: () => Promise<unknown>) => run(),
+    });
+    new Function("exports", "fetch", "process", "require", js)(
+      exports,
+      fetchStub,
+      { env: {} },
+      require,
+    );
     await exports.crm$get!("/x");
     await exports.crm$get!("x?a=1");
     await exports.crm$post!("/y", {});
