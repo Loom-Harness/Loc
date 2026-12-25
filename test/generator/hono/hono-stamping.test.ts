@@ -201,9 +201,9 @@ describe("Hono (node) generator — lifecycle stamps", () => {
       expect(src).not.toContain("_stampOnCreate");
       expect(src).not.toContain("_stampOnUpdate");
     }
-    // The handler is just create → save.
+    // The handler is just create → insert.
     expect(dispatch).toMatch(
-      /const order = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(order\);/,
+      /const order = await newOrder\(work, \{[^}]*\}\);\s*\n\s*await orders\.insert\(order\);/,
     );
   });
 

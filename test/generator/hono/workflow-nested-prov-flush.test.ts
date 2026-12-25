@@ -58,13 +58,13 @@ async function dispatchOf(record: string): Promise<string> {
 }
 
 const FLUSH =
-  "o\\.reprice\\(cmd\\.price\\);\\s*await orders\\.save\\(o\\);\\s*await openOrderHistory\\(tx\\)\\.lineage\\(o\\);";
+  "const changedO = await repriceOrder\\(work, o, cmd\\.price\\);\\s*await orders\\.save\\(changedO\\);\\s*await openOrderHistory\\(tx\\)\\.lineage\\(o\\);";
 
 describe("node command handler — provenance flush for a save inside a block", () => {
   it.each([
     ["RepriceAll", "for \\(const o of xs\\) \\{"],
     ["RepriceOne", "if \\(o !== null\\) \\{"],
   ])("%s drains the row's lineage right after its save, inside the block", async (record, open) => {
-    expect(await dispatchOf(record)).toMatch(new RegExp(`${open}[^}]*\\}\\);[\\s\\S]*?${FLUSH}`));
+    expect(await dispatchOf(record)).toMatch(new RegExp(`${open}\\s*${FLUSH}`));
   });
 });

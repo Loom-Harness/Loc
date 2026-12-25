@@ -32,8 +32,7 @@ import { gateReadsParam, type HoistedGate } from "../../../ir/plan/gate-ladder.j
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
-import { parentFirstSaves } from "../../../ir/plan/workflow-parent-saves.js";
-import { nestedSaveScopes, type SaveEntry } from "../../../ir/plan/workflow-saves.js";
+import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import type { RequiresStmtIR } from "../../../ir/util/op-gates.js";
@@ -94,33 +93,6 @@ export interface BodyActs {
   save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
 }
 
-/** Each save of a body with the statement list it stands in and those around it: what
- *  such a list did before the save has run by then. */
-function saveLists(
-  body: readonly WorkflowStmtIR[],
-  saves: readonly SaveEntry[],
-  plan: AnnouncementPlan,
-): Map<AnnouncingSave, readonly (readonly WorkflowStmtIR[])[]> {
-  const out = new Map<AnnouncingSave, readonly (readonly WorkflowStmtIR[])[]>();
-  const visit = (
-    list: readonly WorkflowStmtIR[],
-    owed: readonly SaveEntry[],
-    around: readonly (readonly WorkflowStmtIR[])[],
-  ): void => {
-    const lists = [list, ...around];
-    const { before, remaining } = parentFirstSaves(list, owed);
-    for (const at of [
-      ...[...before.values()].flat().map((e) => plan.early(e)),
-      ...remaining.map((e) => plan.atEnd(list, e.name)),
-    ])
-      if (at) out.set(at, lists);
-    for (const st of list)
-      for (const scope of nestedSaveScopes(st)) visit(scope.body, scope.saves, lists);
-  };
-  visit(body, saves, []);
-  return out;
-}
-
 /** Renders the statements an act runs between its gates and itself. */
 type Between = (st: WorkflowStmtIR, indent: string) => string[];
 
@@ -178,12 +150,12 @@ export function bodyActs(env: ActEnv): BodyActs {
    *  may not have run, so all of the save's acts share a variable declared ahead. */
   const results = new Map<Call, string>();
   const shared = new Map<AnnouncingSave, { name: string; type: string }>();
-  for (const [at, lists] of saveLists(statements, env.saves, plan)) {
+  for (const at of new Set(calls.flatMap((st) => plan.savesOf(st)))) {
     const acts = at.writes.filter((w): w is Call => w.kind === "op-call");
     const last = acts.at(-1);
     if (last === undefined) continue;
     const name = free(`changed${upperFirst(N.binding(last.target))}`);
-    if (lists.some((list) => list.includes(last))) {
+    if (at.lastRan) {
       results.set(last, name);
       continue;
     }

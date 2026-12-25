@@ -62,12 +62,12 @@ describe("create gate — non-constructible aggregates emit no create", () => {
     const ledger = wire + dispatch + (findFile(files, /ledger\.routes\.ts$/i) ?? "");
     // Product (crud) carries the create surface.
     expect(product).toMatch(/CreateProductRequest/);
-    expect(product).toMatch(/Product\.create\(/);
+    expect(product).toMatch(/newProduct\(/);
     // Ledger has no create route, DTO, response or factory call — only its
     // mutating `adjust` op surface remains.
     expect(ledger).not.toMatch(/CreateLedgerRequest/);
     expect(ledger).not.toMatch(/CreateLedgerResponse/);
-    expect(ledger).not.toMatch(/Ledger\.create\(/);
+    expect(ledger).not.toMatch(/newLedger\(/);
     expect(ledger).toMatch(/adjust/i);
   });
 
