@@ -33,9 +33,10 @@ import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js
  *
  *   ↓ Shop gains
  *
- *   queryHandler GetOrderByCode(code: string): Order {
+ *   query GetOrderByCode { code: string }
+ *   queryHandler GetOrderByCode(query: GetOrderByCode): Order {
  *     requires Clerks()
- *     if let order = Orders.find(ByCode(code)) {
+ *     if let order = Orders.find(ByCode(query.code)) {
  *       return order
  *     } else {
  *       notFound "not_found"
@@ -43,8 +44,8 @@ import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js
  *   }
  *
  *   // the key form reads the key itself — `getBy` answers the 404 on a miss:
- *   queryHandler GetOrderByCode(code: string): Order {
- *     let order = Orders.getBy(code: code)
+ *   queryHandler GetOrderByCode(query: GetOrderByCode): Order {
+ *     let order = Orders.getBy(code: query.code)
  *     return order
  *   }
  *
@@ -55,7 +56,7 @@ import { QUERY_PARAM, queryRecordName, recordLocal } from "./_handlers-shared.js
  *  `getRoute` mounts
  *  it on the URL that find had (`GET /orders/by_code?code=…`), so a client of
  *  the find keeps its URL.  The read's params (the key's columns) become the
- *  handler's params, each typed as declared.  `requires:` names a parameterless
+ *  record's fields, each typed as declared.  `requires:` names a parameterless
  *  function-form `policy`, spliced as the first body statement — the
  *  `pagedHandler(requires:)` rule. */
 export default defineMacro({

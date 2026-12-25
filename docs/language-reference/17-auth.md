@@ -739,7 +739,8 @@ policy { read Org requires !currentUser.isSystem  read Member requires currentUs
 // unfold, among the rest:
 //   operation erase() requires currentUser.isSystem || currentUser.permissions.contains(M) { … }
 //   projection MyOrg requires !currentUser.isSystem { … }
-//   queryHandler MyMemberships(): MyOrg[] requires !currentUser.isSystem { … }
+//   query MyMemberships { }
+//   queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem { … }
 //   workflow MemberEraseEverywhere requires false { … }
 //   workflow MemberFounding requires false { … }          // with `founderRole:`
 ```

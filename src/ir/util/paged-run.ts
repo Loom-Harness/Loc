@@ -145,7 +145,7 @@ type EventStreamRead = Extract<WorkflowStmtIR, { kind: "event-stream-let" }>;
 
 /** The event-stream read a paged queryHandler returns —
  *
- *    queryHandler H(id: X id): XEvent paged { let e = Xs.events(id); return e }
+ *    queryHandler H(q: H): XEvent paged { let e = Xs.events(id); return e }
  *
  *  — the returned `let`-ref bound to a TOP-LEVEL `events(id)` read.  The page
  *  window comes from the handler's route, like a paged run's.  `undefined`

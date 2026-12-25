@@ -52,10 +52,10 @@
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
-//   queryHandler MyMemberships(): My<Registry>[] — the caller's own active memberships in
+//   queryHandler MyMemberships(query: MyMemberships): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both
 //     gated to a signed-in caller; `routes`
-//     mounts it tenant-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//     mounts it tenant-less, `route GET "/me/memberships" send Ctx.MyMemberships`
 //   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
 //     the tenant names no owner, `send HInviteFounder` inside `with
 //     currentTenant = e.tenant { … }`, so the founder's invite is a row

@@ -666,7 +666,7 @@ function validateLoomModelIn(
   validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
-  // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are
+  // `route … send Context.Record` must reach one handler.  Whole-model (routes are
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
   validateApiHttpStatuses(loom, diags);

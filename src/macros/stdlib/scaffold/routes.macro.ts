@@ -65,7 +65,7 @@ function registrySearchOf(
   return { name, path: `${collectionPath(registry.name)}/search` };
 }
 
-/** Emit a `route <METHOD> <path> -> <Context>.<Handler>` for every eligible
+/** Emit a `route <METHOD> <path> send <Context>.<Record>` for every eligible
  * source of every aggregate across the named subdomain's contexts
  * (unfoldable-api-derivation.md, A3 + A3.2).  The HTTP method and path depend on
  * the source kind:

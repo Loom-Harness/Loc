@@ -79,19 +79,19 @@ import {
  *
  *   ↓ Ordering gains
  *
- *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let order = Orders.get(id)  return order }
- *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let result = Orders.byStatus(query.status)  return result }
+ *   query GetOrderById { id: Order id }  // and one record per handler below
+ *   queryHandler   GetOrderById(query: GetOrderById): OrderResponse { let order = Orders.get(query.id)  return order }
  *   commandHandler CreateOrder(cmd: CreateOrder): Order id {
  *     let order = Order.create(code: cmd.code, status: cmd.status)
  *     return order.id
  *   }
- *   commandHandler CancelOrder(id: Order id) {        // cmd omitted — cancel has no params
- *     let order = Orders.get(id)
+ *   commandHandler CancelOrder(cmd: CancelOrder) {
+ *     let order = Orders.get(cmd.id)
  *     order.cancel()
  *   }
- *   queryHandler   ListOrders(): Order paged { let result = Orders.all()  return result }
- *   queryHandler   canShipOrder(id: Order id): CanResult {   // `ship` has a `when`
- *     let order = Orders.get(id)
+ *   queryHandler   ListOrders(query: ListOrders): Order paged { let result = Orders.all()  return result }
+ *   queryHandler   canShipOrder(query: CanShipOrder): CanResult {   // `ship` has a `when`
+ *     let order = Orders.get(query.id)
  *     return CanResult { allowed: can order.ship() }
  *   }
  *
@@ -100,16 +100,14 @@ import {
  * guard none of whose gates reads a parameter; `payload CanResult { allowed: bool }`
  * is spliced once per context that serves one, unless the context declares
  * its own.
- * The list handler pages every row through the aggregate's own list read (the
- * one the derived `GET /<aggs>` runs); `routes` does not route it, since
- * that derived route still serves the list.
+ * The list handler pages every row through the aggregate's own list read, and
+ * `routes` serves it at `GET /<aggs>`.
  *
- * Each handler now consumes the `command`/`query` contract record `_contracts-
+ * Each handler consumes the `command`/`query` contract record `_contracts-
  * shared` splices alongside it (the two derive their field sets from the same
  * source, so a handler body's `cmd.<field>` / `query.<field>` always names a
- * record field).  A single record param per handler; a path-param id stays a
- * SEPARATE handler param (a route `{id}` can't live in a body record), and
- * an empty command record (op with no params, destroy) is omitted entirely.
+ * record field).  A handler takes that one record and nothing else: a path
+ * `{id}` binds the record's `id`, and a read with no input takes an empty one.
  * Read handlers (getById / find over the aggregate) declare a `<Agg>Response`
  * return — the wire is already that shape (transport projects the entity), so
  * the declaration only aligns with reality.

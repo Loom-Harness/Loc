@@ -868,8 +868,8 @@ A single-value read is spelled one of three ways, by what a miss means:
 | `T or E` | `200` + the tagged `T` arm | the error's mapped status + its declared body |
 
 ```ts
-// node — queryHandler One(id: Order id): Order
-const o = await orders.getById(id);     // absent → AggregateNotFoundError → 404
+// node — query One { id: Order id }  queryHandler One(q: One): Order
+const o = await orders.getById(q.id);     // absent → AggregateNotFoundError → 404
 return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 ```
 
