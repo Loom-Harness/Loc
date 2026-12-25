@@ -40,6 +40,8 @@ export const messages = {
   "loom.projection-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a projection's rows with '<Projection>.all()' / '<Projection>.get(key)', but a projection read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let xs = OrderBoard.all()\` then \`return xs\`.`,
+  "loom.projection-param-type": (p: { projection: unknown; param: unknown }) =>
+    `Projection '${p.projection}' takes '${p.param}', which a query string cannot carry. A parameter is a scalar, an id, an enum or a list of them: pass the fields it needs one by one.`,
   "loom.projection-read-shape": (p: { handler: unknown; projection: unknown; reason: unknown }) =>
     `queryHandler '${p.handler}' reads projection '${p.projection}', but the read does not fit it: ${p.reason}.`,
   // ----------------------------------------------------------------------

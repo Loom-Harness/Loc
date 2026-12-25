@@ -43,6 +43,7 @@ import { eachContextBody } from "../../util/bodies.js";
 import { joinReadFieldNames } from "../../util/join-read.js";
 
 import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
+import { isQueryStringType } from "../../util/query-string-type.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -131,6 +132,22 @@ export function validateProjections(
     validateJoinKeys(ctx, proj, diags, sys);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
+    validateParams(ctx, proj, diags);
+  }
+}
+
+/** A projection is read over a query string, which carries a scalar, an id, an
+ *  enum value or a list of them. */
+function validateParams(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomDiagnostic[]): void {
+  for (const p of proj.params) {
+    if (isQueryStringType(p.type)) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.projection-param-type",
+      message: diagMessage("loom.projection-param-type", { projection: proj.name, param: p.name }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
   }
 }
 
