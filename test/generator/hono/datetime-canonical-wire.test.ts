@@ -161,6 +161,7 @@ describe("node datetime wire form — raw persistence rows", () => {
         expect(proj).toContain("return orderBoardRowWire(row);");
         // The list read pages the rows through it, the by-key read answers
         // the one row through it.
+        const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
         expect(proj).toMatch(/return wirePage\(\{ items: rows, .* \}, orderBoardWire\);/);
         expect(dispatch).toContain("return orderBoardWire(result);");
