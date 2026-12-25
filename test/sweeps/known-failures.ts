@@ -52,7 +52,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7927",
     what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
     error:
-      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|RouteContext<Context<Env, "\/same")/s,
     cells: ["contexts/projection.{same,different}"],
   },
 
