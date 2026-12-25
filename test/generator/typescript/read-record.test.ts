@@ -59,7 +59,9 @@ describe("read audit on node", () => {
       for (const line of text.split("\n")) {
         if (!/\b(visit|patient)Wire\(/.test(line)) continue;
         calls++;
-        expect(line, path).toMatch(/recordingReads\((?:work|requestWork\(c\)), "\w+", async \(served\) => /);
+        expect(line, path).toMatch(
+          /recordingReads\((?:work|requestWork\(c\)), "\w+", async \(served\) => /,
+        );
       }
     }
     // By id and as a page, for each of the two aggregates.
