@@ -5,10 +5,12 @@
 // silently mounted at the type's zero instead.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const sys = (framework: string) => `
+const sys = (framework: string) =>
+  bindUiApis(`
 system InitExpr {
   subdomain S {
     context Ops has handlers {
@@ -32,7 +34,7 @@ system InitExpr {
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: web${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 async function pageSource(framework: string): Promise<string> {
   const files = await generateSystemFiles(sys(framework));

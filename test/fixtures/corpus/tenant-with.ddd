@@ -76,12 +76,12 @@ system TenantWith {
       event InvoiceQueued { number: string }
       workflow noteOpened {
         on(e: InvoiceOpened) {
-          send CreateReminderCommand { invoice: e.number, note: "opened" }
+          send CreateReminder { invoice: e.number, note: "opened" }
         }
       }
       workflow noteQueued {
         on(e: InvoiceQueued) {
-          send CreateReminderCommand { invoice: e.number, note: "queued" }
+          send CreateReminder { invoice: e.number, note: "queued" }
         }
       }
 
@@ -122,9 +122,9 @@ system TenantWith {
         return 1
       }
       workflow collect {
-        on(e: Posted) { send CreateHeardCommand { text: e.text } }
-        on(e: Filed) { send CreateHeardCommand { text: e.text } }
-        on(e: Flashed) { send CreateHeardCommand { text: e.text } }
+        on(e: Posted) { send CreateHeard { text: e.text } }
+        on(e: Filed) { send CreateHeard { text: e.text } }
+        on(e: Flashed) { send CreateHeard { text: e.text } }
       }
 
       criterion Owing of Invoice = this.amountDue > 0
@@ -135,7 +135,7 @@ system TenantWith {
           let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             with currentTenant = o.tenantId {
-              send CreateReminderCommand { invoice: o.number, note: "repriced" }
+              send CreateReminder { invoice: o.number, note: "repriced" }
             }
           }
         }

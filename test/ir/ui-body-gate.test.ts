@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 async function errorsWithCode(source: string, code: string): Promise<string[]> {
@@ -35,13 +36,12 @@ const actionSys = (op: string) => `
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Sales: SalesApi
       component OrderPanel(order: Order) {
         body: Toolbar { Action { order.confirm } }
       }
     }
     deployable api { platform: node, contexts: [Sales], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
 `;
 
@@ -67,7 +67,8 @@ describe("Action operation parameters (F1)", () => {
 // F2 — method-call against an unresolved receiver.
 // ---------------------------------------------------------------------------
 
-const methodCallSys = (body: string) => `
+const methodCallSys = (body: string) =>
+  bindUiApis(`
   system S {
     subdomain M { context C { } }
     ui WebApp {
@@ -81,7 +82,7 @@ const methodCallSys = (body: string) => `
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 describe("method-call receiver resolution (F2)", () => {
   it("rejects a method call whose receiver does not resolve to any binding", async () => {
@@ -102,14 +103,13 @@ describe("method-call receiver resolution (F2)", () => {
         }
         api SalesApi has routes(of: Sales)
         ui WebApp {
-          api Sales: SalesApi
           page X {
             route: "/x"
-            body: Button { "Go", onClick: e => { Sales.Order.findAll() } }
+            body: Button { "Go", onClick: e => { SalesApi.Order.findAll() } }
           }
         }
         deployable api { platform: node, contexts: [Sales], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp { Sales: api } }
+        deployable web { platform: web design: mantine, targets: api, port: 3001, ui: WebApp { SalesApi: api } }
       }
     `;
     // Guard against vacuous pass: the `ui:` compose-binding must be the LAST
@@ -125,21 +125,21 @@ describe("method-call receiver resolution (F2)", () => {
 
 // ---------------------------------------------------------------------------
 // F2 behind an api handle — the handle is a valid root, so the member read off
-// it has to name something.  `Q.ArchiveMatching.mutate(…)` would otherwise be
+// it has to name something.  `SalesApi.ArchiveMatching.mutate(…)` would otherwise be
 // read as an aggregate call and import a client module no generator writes.
 // ---------------------------------------------------------------------------
 
-const handleCallSys = (handler: string, action: string) => `
+const handleCallSys = (handler: string, action: string) =>
+  bindUiApis(`
   system S {
     subdomain Sales {
       context Sales has handlers {
         aggregate Order has crud { title: string }
-        workflow ArchiveMatching { create(prefix: string) { send CreateOrderCommand { title: prefix } } }
+        workflow ArchiveMatching { create(prefix: string) { send CreateOrder { title: prefix } } }
       }
     }
     api SalesApi has routes(of: Sales)
     ui WebApp {
-      api Q: SalesApi
       page X {
         route: "/x"
         ${action}
@@ -147,9 +147,9 @@ const handleCallSys = (handler: string, action: string) => `
       }
     }
     deployable api { platform: node, contexts: [Sales], serves: SalesApi, port: 3000 }
-    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { Q: api }, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
-`;
+`);
 
 describe("member read off an api handle (F2)", () => {
   const code = "loom.method-call-unresolved-receiver";
@@ -158,21 +158,21 @@ describe("member read off an api handle (F2)", () => {
     handleCallSys("go", `action go() { ${call}.mutate({ prefix: "a" }) }`);
 
   it("rejects a workflow read straight off the handle, naming the spelling", async () => {
-    for (const src of [inline("Q.ArchiveMatching"), named("Q.ArchiveMatching")]) {
+    for (const src of [inline("SalesApi.ArchiveMatching"), named("SalesApi.ArchiveMatching")]) {
       const errs = await errorsWithCode(src, code);
       expect(errs).toHaveLength(1);
-      expect(errs[0]).toContain("Q.workflows.ArchiveMatching.mutate(…)");
+      expect(errs[0]).toContain("SalesApi.workflows.ArchiveMatching.mutate(…)");
     }
   });
 
   it("rejects a member that names nothing", async () => {
-    for (const call of ["Q.Ordr", "Q.workflows.Nope"]) {
+    for (const call of ["SalesApi.Ordr", "SalesApi.workflows.Nope"]) {
       expect(await errorsWithCode(inline(call), code)).toHaveLength(1);
     }
   });
 
   it("admits the workflows namespace and an aggregate", async () => {
-    for (const call of ["Q.workflows.ArchiveMatching", "Q.Order.create"]) {
+    for (const call of ["SalesApi.workflows.ArchiveMatching", "SalesApi.Order.create"]) {
       expect(await errorsWithCode(inline(call), code)).toEqual([]);
     }
   });

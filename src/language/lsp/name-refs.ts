@@ -45,7 +45,6 @@ import {
   isSendTarget,
   isStringLit,
   isTestE2E,
-  isUiParamBinding,
   isUserBlock,
   type LanguageTerm,
   type ObjectFieldInit,
@@ -147,7 +146,11 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       if (written === name && denotes(node, written, target)) push(at(node, "name"));
     } else if (isLValue(node) && node.call && !node.thisRef) {
       const written = (node as { $sourceName?: string }).$sourceName ?? node.head;
-      if (written === name && STATIC_KINDS.has(target.$type) && denotes(node, written, target))
+      if (
+        written === name &&
+        (STATIC_KINDS.has(target.$type) || isApi(target)) &&
+        denotes(node, written, target)
+      )
         push(at(node, "head"));
       // `Pricing.quote(…)` written as a statement
       if (isDomainServiceOperation(target) && node.tail.length === 1 && node.tail[0] === name) {
@@ -211,13 +214,6 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       for (const entry of node.entries)
         if (built && entry.name === name && memberNamed(built, name) === target)
           push(at(entry, "name"));
-    } else if (isUiParamBinding(node)) {
-      if (
-        node.name === name &&
-        target.$type === "UiApiParam" &&
-        boundUi(node) === target.$container
-      )
-        push(at(node, "name"));
     } else if (isLoadPath(node)) {
       const owner =
         AstUtils.getContainerOfType(node, isRetrieval) ??
@@ -254,11 +250,6 @@ function factoryReceiver(arg: AstNode): AstNode | undefined {
     return undefined;
   const written = (chain.head as { $sourceName?: string }).$sourceName ?? chain.head.name;
   return projectDecl(chain, written, "Aggregate") ?? projectDecl(chain, written, "ValueObject");
-}
-
-/** The `ui` a deployable's `ui: <Name> { … }` binding block names. */
-function boundUi(binding: AstNode): AstNode | undefined {
-  return (binding.$container as { ref?: { ref?: AstNode } } | undefined)?.ref?.ref;
 }
 
 /** Whether the bare `written` at `node` means `target`: the binding in scope,

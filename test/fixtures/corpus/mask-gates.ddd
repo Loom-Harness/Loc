@@ -37,7 +37,7 @@ system MaskGates {
       }
       workflow Adjust {
         create(emp: Emp id, to: int) {
-          send RegradeEmpCommand { id: emp, to: to }
+          send RegradeEmp { id: emp, to: to }
         }
       }
     }

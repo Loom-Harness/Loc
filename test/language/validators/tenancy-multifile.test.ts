@@ -37,7 +37,7 @@ async function projectErrors(entryDdd: string): Promise<string[]> {
 const DOMAIN = `
 subdomain S {
   tenancy using Org
-  context C {
+  context C has handlers {
     aggregate Org is optimisticallyConcurrent, has crud {
       name: string
       derived display: string = name

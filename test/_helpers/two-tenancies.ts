@@ -1,4 +1,4 @@
-// A system with two tenancies, and the systems that declare only one of them.
+import { bindUiApis } from "./bind-ui-apis.js"; // A system with two tenancies, and the systems that declare only one of them.
 //
 // `twoTenancies(["Clinic", "Lab"])` is the whole system: a `Clinic` tenancy with
 // a membership, a `Lab` tenancy with none, and `Reference`, a subdomain of no
@@ -139,7 +139,7 @@ export function twoTenancies(
     durable && names.length === 1
       ? `\n    tenant: user.${names[0] === "Clinic" ? "clinicId" : "labId"}`
       : "";
-  const src = `
+  const src = bindUiApis(`
 system Health {
   user { id: string  email: string  emailVerified: bool  permissions: string[]  clinicId: string  labId: string }
   roles { owner }
@@ -178,6 +178,6 @@ ${all("subdomain")}
 language Health {${all("terms")}
   term Country { plural: Countries }
 }
-`;
+`);
   return web ? src.replaceAll("country: Geo.Country id unchecked", "country: string") : src;
 }

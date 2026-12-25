@@ -64,6 +64,6 @@ describe("scaffold record names census", () => {
     );
     const ctx = lowerModel(model).systems[0]!.subdomains[0]!.contexts[0]!;
     const found = ctx.aggregates.map((agg) => declaredCreateCommandFor(ctx.payloads, agg)?.name);
-    expect(found).toEqual(["CreateOrderCommand", "OpenLedgerCommand"]);
+    expect(found).toEqual(["CreateOrder", "OpenLedger"]);
   });
 });

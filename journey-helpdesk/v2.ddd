@@ -46,7 +46,7 @@ system Helpdesk {
         create(t: SlaTick) by t.sweep {
           let due = Ticket.all(OverdueTickets(t.at))
           for ticket in due {
-            send FlagBreachedTicketCommand { id: ticket.id }
+            send FlagBreachedTicket { id: ticket.id }
           }
         }
       }
@@ -56,7 +56,7 @@ system Helpdesk {
       workflow openTicket requires currentUser.role == agent {
         ticket: Ticket id
         create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.customerId == customer {
-          let t: Ticket id = send CreateTicketCommand { number: number, subject: subject, description: description, priority: priority, customer: customer }
+          let t: Ticket id = send CreateTicket { number: number, subject: subject, description: description, priority: priority, customer: customer }
           emit TicketOpened { ticket: t, priority: priority, at: now() }
         }
       }

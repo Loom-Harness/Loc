@@ -287,13 +287,6 @@ export interface DeployableIR extends Sourced {
    *  for frontend deployables and for backends that haven't yet
    *  migrated to the explicit composition syntax. */
   serves: string[];
-  /** UI api parameter bindings for frontend
-   *  deployables.  Each entry binds a UI parameter (declared as
-   *  `api <Name>: <Api>` in the ui block) to the backend
-   *  deployable that supplies it (which must `serves:` the
-   *  param's contract).  Empty for backend deployables and for
-   *  frontends whose UI declares no api parameters. */
-  uiBindings: UiParamBindingIR[];
   /** Optional favicon path — relative to the source `.ddd` file.
    *  Carried verbatim through lowering; the React generator
    *  resolves the path, copies the referenced file into
@@ -323,14 +316,4 @@ export interface GatheredPartIR {
   deployable: string;
   /** The base path it is served under (`/`, `/ops`). */
   path: string;
-}
-
-/** A single UI-parameter binding on a frontend deployable.
- *  Maps the UI parameter's local name to the backend deployable
- *  that fills it. */
-export interface UiParamBindingIR {
-  /** Local UI parameter name (matches `api <name>: <Api>` in the ui block). */
-  paramName: string;
-  /** Name of the backend deployable that supplies the param's contract. */
-  sourceDeployableName: string;
 }

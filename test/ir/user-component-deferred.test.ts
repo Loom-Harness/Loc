@@ -53,6 +53,7 @@ import {
   COMPONENT_FILTERING_FRAMEWORKS,
 } from "../../src/ir/validate/checks/ui-checks.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -68,7 +69,7 @@ const sys = (uiBody: string, frontend: string) => {
   const isPlatform = frontend === "feliz" || frontend === "flutter" || frontend === "web";
   const platform = isPlatform ? frontend : "web";
   const framework = isPlatform ? "" : `\n    framework: ${frontend}`;
-  return `
+  return bindUiApis(`
 system S {
   subdomain M { context Sales has handlers {
     aggregate Order has crud {
@@ -80,14 +81,13 @@ system S {
   } }
   api SalesApi has routes(of: M)
   ui WebApp {${framework}
-    api Sales: SalesApi
 ${uiBody}
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
-  deployable web { platform: ${platform}${designClauseFor(frontend)} targets: api ui: WebApp { Sales: api } port: 3005 }
-}`;
+  deployable web { platform: ${platform}${designClauseFor(frontend)} targets: api ui: WebApp port: 3005 }
+}`);
 };
 
 const STORE = `
@@ -166,7 +166,7 @@ const MATRIX: ReadonlyArray<{
     component P(order: Order) { body: Action { order.confirm } }
     page Home {
       route: "/"
-      body: QueryView { of: Sales.Order.all, data: rows => Stack {
+      body: QueryView { of: SalesApi.Order.all, data: rows => Stack {
         For { each: rows, o => P(order: o) }
       } }
     }`,
@@ -206,7 +206,7 @@ const MATRIX: ReadonlyArray<{
     emitter: "feliz/wire.ts `collectBodyReads` declares no Model field without a `pageCase`",
     ui: `
     component P() {
-      body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Text { o.customerId } }
+      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Text { o.customerId } }
     }
     page Detail { route: "/orders/:id" body: Stack { P() } }`,
   },
@@ -245,7 +245,7 @@ const MATRIX: ReadonlyArray<{
     emitter: "angular/components-emit.ts `renderOne` (the `readsAnInput` guard)",
     ui: `
     component P(oid: string) {
-      body: QueryView { of: Sales.Order.byId(oid), single: true, data: o => Text { o.customerId } }
+      body: QueryView { of: SalesApi.Order.byId(oid), single: true, data: o => Text { o.customerId } }
     }
     page Home { route: "/" body: Stack { P(oid: "x") } }`,
   },
@@ -281,7 +281,7 @@ const MATRIX: ReadonlyArray<{
     emitter: "flutter/component-emit.ts `needsPageShell` (`usesRouteId`)",
     ui: `
     component P() {
-      body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Text { o.customerId } }
+      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Text { o.customerId } }
     }
     page Detail { route: "/orders/:id" body: Stack { P() } }`,
   },
@@ -316,7 +316,7 @@ const MATRIX: ReadonlyArray<{
       state { n: int = 0 }
       action bump() { n := n + 1 }
       body: Stack {
-        QueryView { of: Sales.Order.all, data: rows => Text { string(rows.length) } },
+        QueryView { of: SalesApi.Order.all, data: rows => Text { string(rows.length) } },
         Button { "+", onClick: bump }
       }
     }
@@ -362,7 +362,7 @@ const SUPPORTED: ReadonlyArray<{
     shape: "an arg-less collection read",
     ui: `
     component P() {
-      body: QueryView { of: Sales.Order.all, data: rows => Text { string(rows.length) } }
+      body: QueryView { of: SalesApi.Order.all, data: rows => Text { string(rows.length) } }
     }
     page Home { route: "/" body: Stack { P() } }`,
   },
@@ -416,7 +416,7 @@ const SUPPORTED: ReadonlyArray<{
     only: ["flutter"],
     ui: `
     component P(oid: string) {
-      body: QueryView { of: Sales.Order.byId(oid), single: true, data: o => Text { o.customerId } }
+      body: QueryView { of: SalesApi.Order.byId(oid), single: true, data: o => Text { o.customerId } }
     }
     page Home { route: "/" body: Stack { P(oid: "x") } }`,
   },
@@ -425,7 +425,8 @@ const SUPPORTED: ReadonlyArray<{
 /** The `currentUser` arms need an auth-bearing system (a `user {}` block, an
  *  `auth {}` provider and an `auth: ui` frontend), so they get their own
  *  fixture rather than dragging that machinery through every other row. */
-const authSys = (uiBody: string) => `
+const authSys = (uiBody: string) =>
+  bindUiApis(`
 system Helpdesk {
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
@@ -438,11 +439,10 @@ system Helpdesk {
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: flutter
-    api Support: SupportApi
 ${uiBody}
   }
-  deployable web { platform: flutter targets: api ui: WebApp { Support: api } port: 3005 auth: ui }
-}`;
+  deployable web { platform: flutter targets: api ui: WebApp port: 3005 auth: ui }
+}`);
 
 const diagsOf = async (src: string) => {
   const { model, errors } = await parseString(src);
@@ -676,19 +676,19 @@ describe("loom.user-component-deferred-target", () => {
     component P4() { body: Text { string(cart.count) } }
     component P5() { body: Text { id } }
     component P6() {
-      body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Text { o.customerId } }
+      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Text { o.customerId } }
     }
     component P7() {
       state { n: int = 0 }
       action bump() { n := n + 1 }
       body: Stack {
-        QueryView { of: Sales.Order.all, data: rows => Text { string(rows.length) } },
+        QueryView { of: SalesApi.Order.all, data: rows => Text { string(rows.length) } },
         Button { "+", onClick: bump }
       }
     }
     component P8(label: string) { derived who: string = id  body: Text { who } }
     component P9(oid: string) {
-      body: QueryView { of: Sales.Order.byId(oid), single: true, data: o => Text { o.customerId } }
+      body: QueryView { of: SalesApi.Order.byId(oid), single: true, data: o => Text { o.customerId } }
     }
     component P10() { body: DestroyForm { of: Order } }
     page Detail {

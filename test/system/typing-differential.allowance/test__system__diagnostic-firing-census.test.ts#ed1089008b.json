@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#ed1089008b :: ir-differs": {"n": 2, "why": "re-keyed: the fixture no longer writes a removed spelling"}
-}

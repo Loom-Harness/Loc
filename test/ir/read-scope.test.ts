@@ -19,7 +19,7 @@ system Fleets {
   user { id: guid  tenantId: string }
   subdomain D {
     tenancy using Org
-    context Fleet {
+    context Fleet has handlers {
       abstract aggregate Vehicle is softDeletable, tenantOwned, optimisticallyConcurrent {
         name: string
       }
@@ -207,7 +207,7 @@ describe("readScope — default order", () => {
 const POLY = `
 system Poly {
   subdomain D {
-    context Fleet {
+    context Fleet has handlers {
       abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string }
       aggregate Car extends Vehicle is optimisticallyConcurrent { seats: int  filter this.seats > 0 }
       aggregate Truck extends Vehicle is optimisticallyConcurrent { payload: int }

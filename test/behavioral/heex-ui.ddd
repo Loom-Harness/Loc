@@ -202,7 +202,7 @@ system HeexUiSystem {
       }
       workflow Enrol {
         create(name: string, contact: ContactInput) {
-          send CreateDossierCommand { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
+          send CreateDossier { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
         }
       }
 
@@ -211,7 +211,7 @@ system HeexUiSystem {
       // form text rule before the workflow runs.
       workflow Escalate {
         create(title: string, severity: int) requires currentUser.role == adjuster {
-          send CreateClaimCommand { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
+          send CreateClaim { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
         }
       }
     }
@@ -224,7 +224,6 @@ system HeexUiSystem {
   resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
   ui Web has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
-    api C: CatalogApi
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.
     on Catalog.Triaged(e) { toast("Claim triaged") }
@@ -236,7 +235,7 @@ system HeexUiSystem {
       route: "/ledger-bumps/:id"
       title: "Bump ledger"
       body: QueryView {
-        of: C.Ledger.byId(id),
+        of: CatalogApi.Ledger.byId(id),
         single: true,
         data: ledger => Stack {
           Text { ledger.tally, testid: "ledger-tally" },
@@ -249,7 +248,7 @@ system HeexUiSystem {
       route: "/lock-desk/:id"
       title: "Lock desk"
       body: QueryView {
-        of: C.Lock.byId(id),
+        of: CatalogApi.Lock.byId(id),
         single: true,
         data: lock => Stack {
           Text { lock.label, testid: "lock-label" },
@@ -263,7 +262,7 @@ system HeexUiSystem {
       route: "/widget-bumps/:id"
       title: "Bump widget"
       body: QueryView {
-        of: C.Widget.byId(id),
+        of: CatalogApi.Widget.byId(id),
         single: true,
         data: widget => Stack {
           Text { widget.rank, testid: "bump-rank" },
@@ -283,7 +282,7 @@ system HeexUiSystem {
     contexts: [Catalog]
     dataSources: [catalogState, catalogLog]
     serves: CatalogApi
-    ui: Web { C: phoenixApp }
+    ui: Web { CatalogApi: phoenixApp }
     port: 4000
     auth: required
   }

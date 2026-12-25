@@ -54,7 +54,7 @@ system FulfillmentSys {
 
         // Continuation: routes to the started instance by order; marks shipment.
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipmentCommand { id: s.shipment }
+          send MarkTrackedShipment { id: s.shipment }
         }
       }
     }

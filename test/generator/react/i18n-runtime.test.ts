@@ -4,9 +4,11 @@
 // `src/i18n.ts` shim and `src/locales/en.json`. A string-less app is unchanged.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (body: string) => `
+const SYSTEM = (body: string) =>
+  bindUiApis(`
   system Shop {
     subdomain Sales {
       context Sales has handlers {
@@ -15,7 +17,6 @@ const SYSTEM = (body: string) => `
     }
     api SalesApi has routes(of: Sales)
     ui Web {
-      api Sales: SalesApi
       page Home { route: "/" state { status: string = "" } body: ${body} }
     }
     storage primary { type: postgres }
@@ -27,9 +28,9 @@ const SYSTEM = (body: string) => `
       serves: SalesApi
       port: 3000
     }
-    deployable web { platform: web design: mantine targets: api ui: Web { Sales: api } port: 3100 }
+    deployable web { platform: web design: mantine targets: api ui: Web port: 3100 }
   }
-`;
+`);
 
 async function pageOf(files: Map<string, string>): Promise<string> {
   const entry = [...files].find(([p]) => p.endsWith("home.tsx"));
@@ -191,8 +192,8 @@ describe("React i18n runtime", () => {
     for (const design of ["chakra", `"chakra@v3"`]) {
       const files = await generateSystemFiles(
         SYSTEM(`Divider { label: "Section break" }`).replace(
-          "design: mantine targets: api ui: Web { Sales: api } port: 3100",
-          `design: ${design} targets: api ui: Web { Sales: api } port: 3100`,
+          "design: mantine targets: api ui: Web port: 3100",
+          `design: ${design} targets: api ui: Web port: 3100`,
         ),
       );
       const home = await pageOf(files);

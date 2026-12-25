@@ -18,6 +18,7 @@ import {
   FLUTTER_UNRENDERED_PRIMITIVES,
   UNMAPPED_DEFERRED_IDS,
 } from "../../src/util/flutter-deferred-primitives.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -31,7 +32,7 @@ async function flutterPrimitiveErrors(source: string): Promise<string[]> {
 // A single page whose body renders `bodyPrimitive`, hosted on a frontend of the
 // given platform.  The aggregate carries the fields the primitives bind against.
 function sys(frontendPlatform: string, framework: string, bodyPrimitive: string): string {
-  return `
+  return bindUiApis(`
 system FlutterGate {
   subdomain S {
     context Shop has handlers {
@@ -44,7 +45,6 @@ system FlutterGate {
   api ShopApi has routes(of: S)
   ui MobileApp {
     framework: ${framework}
-    api Shop: ShopApi
     page Settings {
       route: "/settings"
       state { enabled: bool = false  qty: int = 0 }
@@ -57,9 +57,9 @@ system FlutterGate {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
-  deployable app { platform: ${frontendPlatform}${designClauseFor(framework)} targets: api1 ui: MobileApp { Shop: api1 } port: 3006 }
+  deployable app { platform: ${frontendPlatform}${designClauseFor(framework)} targets: api1 ui: MobileApp port: 3006 }
 }
-`;
+`);
 }
 
 describe("flutter primitive coverage (`loom.flutter-primitive-unsupported`)", () => {

@@ -21,7 +21,7 @@ system ApiCallSteps {
       workflow placeOrder {
         create(code: string) {
           let created = orders.createOrder({ code: code, status: "Draft" })
-          send CreateShipmentCommand { orderCode: code, status: "Placed" }
+          send CreateShipment { orderCode: code, status: "Placed" }
         }
       }
     }

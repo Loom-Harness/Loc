@@ -180,6 +180,10 @@ const SORTED = [
    *  row's audit trail, a page at a time (`pagedRowRead`,
    *  `src/ir/util/paged-run.ts`). */
   "read:pagedHistory@queryHandler",
+  /** A paged queryHandler over a workflow's instances (`W.instances()`) or a
+   *  projection's rows (`P.all()`), a page at a time (`returnedListRead`,
+   *  `src/ir/util/paged-run.ts`). */
+  "read:pagedList@queryHandler",
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */

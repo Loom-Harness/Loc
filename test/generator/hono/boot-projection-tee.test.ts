@@ -23,7 +23,7 @@ system S {
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       workflow NoteIt {
         orderId: Order id
-        create(e: OrderPlaced) by e.order { send CreateNoteCommand { text: "placed" } }
+        create(e: OrderPlaced) by e.order { send CreateNote { text: "placed" } }
       }
       projection OrderBook keyed by order {
         order: Order id

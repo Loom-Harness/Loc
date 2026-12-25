@@ -1,7 +1,7 @@
 
 system X {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Foo is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name

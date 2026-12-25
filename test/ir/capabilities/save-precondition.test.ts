@@ -45,7 +45,7 @@ const model = (
 system S {
   ${CAPABILITY}
   subdomain Shop {
-    context Sales${opts.with ? ` is ${opts.with}` : ""} {
+    context Sales${opts.with ? ` is ${opts.with},` : ""} has handlers {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
       ${opts.ctxExtra ?? ""}

@@ -4,11 +4,11 @@
 // The scaffold (`_handlers-shared.ts`) names each record after the handler
 // that serves the route, and the IR reads it back by the same name, because a
 // derived route keeps no link to the record lowering could follow:
-//   - create    → `Create<Agg>Command`; an event-sourced aggregate's is its
-//                 first `create` action, `<Verb><Agg>Command`;
-//   - operation → `<Op><Agg>Command`;
-//   - destroy   → `Destroy<Agg>Command`;
-//   - get-by-id → `Get<Agg>ByIdQuery`.
+//   - create    → `Create<Agg>`; an event-sourced aggregate's is its first
+//                 `create` action, `<Verb><Agg>`;
+//   - operation → `<Op><Agg>`;
+//   - destroy   → `Destroy<Agg>`;
+//   - get-by-id → `Get<Agg>ById`.
 // A context that declares no such record leaves the request undeclared.
 // `test/macro/scaffold-record-names-census.test.ts` holds the two spellings
 // together.
@@ -16,18 +16,22 @@
 import { upperFirst } from "../../util/naming.js";
 import type { AggregateIR, PayloadIR } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "./api-surface.js";
+import { emitsRestCreate } from "./canonical-lifecycle.js";
 
 export function declaredCreateCommandFor(
   payloads: readonly PayloadIR[],
   agg: AggregateIR,
 ): PayloadIR | undefined {
+  // Only an aggregate that serves a create has a create record: the name
+  // `Create<Agg>` alone is free for an author to use otherwise.
+  if (!emitsRestCreate(agg)) return undefined;
   const name = createCommandName(agg);
   return payloads.find((p) => p.kind === "command" && p.name === name);
 }
 
 function createCommandName(agg: AggregateIR): string {
   const es = agg.persistedAs === "eventLog" ? agg.creates[0] : undefined;
-  return `${es?.name ? upperFirst(es.name) : "Create"}${agg.name}Command`;
+  return `${es?.name ? upperFirst(es.name) : "Create"}${agg.name}`;
 }
 
 export function declaredOperationCommandFor(
@@ -35,7 +39,7 @@ export function declaredOperationCommandFor(
   agg: AggregateIR,
   opName: string,
 ): PayloadIR | undefined {
-  const name = `${upperFirst(opName)}${agg.name}Command`;
+  const name = `${upperFirst(opName)}${agg.name}`;
   return payloads.find((p) => p.kind === "command" && p.name === name);
 }
 
@@ -59,9 +63,9 @@ export function declaredRequestFor(
         ? declaredOperationCommandFor(payloads, agg, op.operation.name)
         : undefined;
     case "destroy":
-      return named("command", `Destroy${agg.name}Command`);
+      return named("command", `Destroy${agg.name}`);
     case "getById":
-      return named("query", `Get${agg.name}ByIdQuery`);
+      return named("query", `Get${agg.name}ById`);
     case "find":
     case "gateProbe":
       return undefined;

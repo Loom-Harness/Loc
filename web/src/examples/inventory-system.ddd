@@ -77,7 +77,7 @@ system InventorySystem {
         create(warehouseId: Warehouse id, sku: string, qty: int) {
           precondition quantityMustBePositive: qty > 0
           precondition skuIsRequired: sku.trim().length > 0
-          send ReserveWarehouseCommand { id: warehouseId, sku: sku, qty: qty }
+          send ReserveWarehouse { id: warehouseId, sku: sku, qty: qty }
         }
       }
 
@@ -117,7 +117,7 @@ system InventorySystem {
     dataSources: [inventoryState] port: 3000
     serves: InventoryApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp { InventoryApi: api } port: 3001 }
 }
 
 language Domain {

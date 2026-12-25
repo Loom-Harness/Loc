@@ -1,3 +1,0 @@
-{
-  "test/system/name-slot-census.rows-c.ts#e7eda0449f :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

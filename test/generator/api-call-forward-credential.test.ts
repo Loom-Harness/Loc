@@ -31,7 +31,7 @@ system S {
     event Poked { org: Orgs.Org id, at: datetime }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
-      send CreateSaleCommand { label: o.name + ":" + label } } }
+      send CreateSale { label: o.name + ":" + label } } }
     ${opts.reactor ? "workflow onPoke { org: Orgs.Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } }" : ""}
   } }
   api NetApi has routes(of: Net)

@@ -14,7 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
@@ -113,7 +113,7 @@ describe("node/Drizzle ignoring filter-bypass emission", () => {
 const PROJ_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is softDeletable, optimisticallyConcurrent { status: string }
       projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
       projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }

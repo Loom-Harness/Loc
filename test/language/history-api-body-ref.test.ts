@@ -11,7 +11,7 @@
 // one of the two spellings of the SAME call validated:
 //
 //     QueryView { of: Product.history(id), … }         // bare — accepted
-//     QueryView { of: Sales.Product.history(id), … }   // api handle — REFUSED
+//     QueryView { of: SalesApi.Product.history(id), … }   // api handle — REFUSED
 //
 // …and the refused one is the spelling `scaffoldDetails` itself emits whenever
 // the ui declares an api handle (`queryRoot()` in `_body-builders.ts`).  So a
@@ -29,6 +29,7 @@ import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
@@ -40,7 +41,8 @@ const HISTORY_OF = (readExpr: string) => `QueryView {
               data: entries => Timeline { of: entries }
             }`;
 
-const SYS = (readExpr: string, aggHeader: string) => `
+const SYS = (readExpr: string, aggHeader: string) =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -55,7 +57,6 @@ system S {
   resource st { for: Orders, kind: state, use: pg }
   ui W {
     framework: react
-    api Sales: SalesApi
     page Detail {
       route: "/products/:id"
       body: Stack {
@@ -64,8 +65,8 @@ system S {
     }
   }
   deployable back { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: back, ui: W { Sales: back }, port: 3001 }
-}`;
+  deployable web { platform: web design: mantine, targets: back, ui: W, port: 3001 }
+}`);
 
 async function errorsFor(source: string): Promise<string[]> {
   const services = createDddServices(NodeFileSystem);
@@ -99,13 +100,13 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
   });
 
   it("accepts the API-HANDLE spelling — the one the scaffold itself emits", async () => {
-    const errors = await errorsFor(SYS("Sales.Product.history(id)", AUDITED));
+    const errors = await errorsFor(SYS("SalesApi.Product.history(id)", AUDITED));
     expect(errors.filter((e) => /history/.test(e))).toEqual([]);
   });
 
   it("generates the same page from both spellings", async () => {
     const bare = await detailPageSource(SYS("Product.history(id)", AUDITED));
-    const viaApi = await detailPageSource(SYS("Sales.Product.history(id)", AUDITED));
+    const viaApi = await detailPageSource(SYS("SalesApi.Product.history(id)", AUDITED));
     expect(viaApi).toBe(bare);
     // …and it really is the history read that was rendered, not two identically
     // empty pages: the derived `useHistory<Agg>` hook has to be bound to the
@@ -118,7 +119,7 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
     // The allowlist must stay DERIVED, not blanket-permissive: a non-audited
     // aggregate synthesizes no `history` find, so the call would compile to a
     // client hook that was never emitted.
-    const errors = await errorsFor(SYS("Sales.Product.history(id)", PLAIN));
+    const errors = await errorsFor(SYS("SalesApi.Product.history(id)", PLAIN));
     expect(
       errors.some((e) => /Operation 'history' is not declared on aggregate 'Product'/.test(e)),
       `expected the non-audited aggregate to still refuse 'history'; got: ${errors.join(" | ")}`,
@@ -128,7 +129,7 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
   it("names history among the available operations when it IS served", async () => {
     // The diagnostic's "Available: …" list is how an author discovers the read,
     // so the allowlist has to carry it, not merely stop rejecting it.
-    const errors = await errorsFor(SYS("Sales.Product.nosuchop(id)", AUDITED));
+    const errors = await errorsFor(SYS("SalesApi.Product.nosuchop(id)", AUDITED));
     const offending = errors.find((e) => /Operation 'nosuchop'/.test(e));
     expect(offending, `no allowlist diagnostic raised; got: ${errors.join(" | ")}`).toBeDefined();
     expect(offending).toContain("history");
@@ -152,16 +153,16 @@ describe("the unknown-operation list names only what the aggregate has", () => {
   const inAction = (source: string) =>
     source.replace(
       "body: Stack {",
-      "action go() { let r = Sales.Product.nope() }\n      body: Stack {",
+      "action go() { let r = SalesApi.Product.nope() }\n      body: Stack {",
     );
 
   it("lists reads only for a read, matching what `of:` accepts", async () => {
-    expect(await availableFor(SYS("Sales.Product.nope()", BARE))).toEqual(["all", "byId"]);
-    expect(await availableFor(SYS("Sales.Product.nope()", CRUD))).toEqual(["all", "byId"]);
+    expect(await availableFor(SYS("SalesApi.Product.nope()", BARE))).toEqual(["all", "byId"]);
+    expect(await availableFor(SYS("SalesApi.Product.nope()", CRUD))).toEqual(["all", "byId"]);
   });
 
   it("names a paged read only once a queryHandler runs it", async () => {
-    expect(await availableFor(paged(SYS("Sales.Product.nope()", BARE)))).toEqual([
+    expect(await availableFor(paged(SYS("SalesApi.Product.nope()", BARE)))).toEqual([
       "all",
       "byId",
       "findAllByNamed",
@@ -169,19 +170,19 @@ describe("the unknown-operation list names only what the aggregate has", () => {
   });
 
   it.each([
-    "Sales.Product.all",
-    "Sales.Product.byId(id)",
+    "SalesApi.Product.all",
+    "SalesApi.Product.byId(id)",
   ])("accepts the listed `%s`", async (of) => {
     expect((await errorsFor(SYS(of, BARE))).filter((e) => /Product/.test(e))).toEqual([]);
   });
 
   it("offers create / update / delete only where the aggregate has them", async () => {
-    expect(await availableFor(inAction(SYS("Sales.Product.all", BARE)))).toEqual([
+    expect(await availableFor(inAction(SYS("SalesApi.Product.all", BARE)))).toEqual([
       "all",
       "byId",
       "rename",
     ]);
-    expect(await availableFor(inAction(SYS("Sales.Product.all", CRUD)))).toEqual([
+    expect(await availableFor(inAction(SYS("SalesApi.Product.all", CRUD)))).toEqual([
       "all",
       "byId",
       "create",

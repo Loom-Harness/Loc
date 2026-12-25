@@ -47,7 +47,7 @@ system S {
     }
     workflow Sweep { create(c: string) {
       let j = Order.find(ByCode(c)) ignoring softDeletable
-      if let k = j { send CloseOrderCommand { id: k.id } }
+      if let k = j { send CloseOrder { id: k.id } }
     } }
   }}
   api SApi has routes(of: D) {
@@ -184,7 +184,7 @@ system T {
         if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {
-        if let o = Order.find(ByCode(c)) { send CloseOrderCommand { id: o.id } }
+        if let o = Order.find(ByCode(c)) { send CloseOrder { id: o.id } }
       } }
     }
   }

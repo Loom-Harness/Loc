@@ -45,7 +45,7 @@ system FoldTenancy {
 
       workflow topUp {
         create(l: Ledger id, a: Acct id, amount: int) {
-          send DepositLedgerCommand { id: l, acct: a, amount: amount }
+          send DepositLedger { id: l, acct: a, amount: amount }
         }
       }
 

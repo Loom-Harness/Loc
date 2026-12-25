@@ -57,7 +57,7 @@ const system = (platform: string) => `
         }
         workflow ClaimHandling {
           create(c: FileClaim) {
-            send CreateClaimCommand { cargo: c.cargo, description: c.description, amount: c.amount, note: c.note }
+            send CreateClaim { cargo: c.cargo, description: c.description, amount: c.amount, note: c.note }
           }
         }
       }
@@ -172,7 +172,7 @@ const voFieldSystem = (platform: string) => `
         command FileClaim { total: Money2 }
         workflow ClaimHandling {
           create(c: FileClaim) {
-            send CreateClaimCommand { total: c.total }
+            send CreateClaim { total: c.total }
           }
         }
       }

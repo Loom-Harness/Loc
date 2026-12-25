@@ -11,10 +11,9 @@
     }
     ui WebApp {
       framework: angular
-      api Sales: SalesApi
       page OrderEdit {
         route: "/orders/:id/edit"
-        body: QueryView { of: Sales.Order.byId(id), single: true, data: o => Stack { OperationForm { o.addNote } } }
+        body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { OperationForm { o.addNote } } }
       }
     }
     storage primary { type: postgres }
@@ -30,7 +29,7 @@
       platform: web
       design: angularMaterial
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp { SalesApi: api }
       port: 3004
     }
   }

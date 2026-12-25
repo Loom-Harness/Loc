@@ -43,7 +43,7 @@ const system = (aggName: string) => `
     deployable web {
       platform: feliz
       targets: api
-      ui: W
+      ui: W { PApi: api }
       port: 3001
       design: "light"
     }
@@ -97,7 +97,7 @@ const OP_SYSTEM = `
     deployable web {
       platform: feliz
       targets: api
-      ui: W
+      ui: W { PApi: api }
       port: 3001
       design: "light"
     }

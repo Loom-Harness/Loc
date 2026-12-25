@@ -6,6 +6,7 @@
 // unaffected (the seam is opt-in and byte-identical when absent).
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SCAFFOLD = `
@@ -22,11 +23,11 @@ async function genPage(
   body: string,
   state = `state { sortKey: string = ""  sortDir: string = "asc" }`,
 ) {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       ${SCAFFOLD}
       ui WebApp {
-        api Sales: SalesApi
         page X {
           route: "/x"
           ${state}
@@ -36,16 +37,17 @@ async function genPage(
       storage loomDb { type: postgres }
       resource ordersState { for: Orders, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
+      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
-  `);
+  `),
+  );
   return files.get("web/src/pages/x.tsx")!;
 }
 
 describe("Table client-side sort (React)", () => {
   it("sortable columns emit clickable headers + a sorted rows chain", async () => {
     const content = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name, sortable: true),
         Column("Tier", o => o.tier, sortable: true),
         rows: rows, sortKey: sortKey, sortDir: sortDir) }`,
@@ -67,7 +69,7 @@ describe("Table client-side sort (React)", () => {
 
   it("a non-sortable column keeps a plain header", async () => {
     const content = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name, sortable: true),
         Column("Tier", o => o.tier),
         rows: rows, sortKey: sortKey, sortDir: sortDir) }`,
@@ -80,7 +82,7 @@ describe("Table client-side sort (React)", () => {
 
   it("an explicit field: overrides the accessor-derived sort key", async () => {
     const content = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Customer", o => o.name, sortable: true, field: "name"),
         rows: rows, sortKey: sortKey, sortDir: sortDir) }`,
     );
@@ -89,7 +91,7 @@ describe("Table client-side sort (React)", () => {
 
   it("a Table without sort args is unaffected (no sort chain, no clickable header)", async () => {
     const content = await genPage(
-      `QueryView { of: Sales.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
         Column("Name", o => o.name),
         rows: rows) }`,
       `state { }`,

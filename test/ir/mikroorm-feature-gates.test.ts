@@ -24,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -36,7 +37,8 @@ const SYS = (
   systemTail = "",
   depTail = "",
   layout = "",
-): string => `
+): string =>
+  bindUiApis(`
 system Shop {
   subdomain Orders {
     context Orders has handlers {
@@ -63,7 +65,7 @@ ${depTail}
     serves: A
     port: 3000
   }
-}`;
+}`);
 
 async function mikroDiags(
   body: string,

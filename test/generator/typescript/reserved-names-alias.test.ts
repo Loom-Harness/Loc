@@ -62,7 +62,7 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   }
   return `system Proof {
   subdomain S {
-    context C${scaffolded ? " has handlers" : ""} {
+    context C has handlers {
 ${decls.join("\n")}
     }
   }

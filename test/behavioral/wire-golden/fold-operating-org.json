@@ -59,7 +59,13 @@
       "method": "GET",
       "path": "/api/projections/plan_views",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 6,
@@ -97,12 +103,18 @@
       "method": "GET",
       "path": "/api/projections/plan_views",
       "status": 200,
-      "body": [
-        {
-          "plan": "<uuid>",
-          "times": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "plan": "<uuid>",
+            "times": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -119,12 +131,18 @@
       "method": "GET",
       "path": "/api/projections/plan_views",
       "status": 200,
-      "body": [
-        {
-          "plan": "<uuid>",
-          "times": 2
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "plan": "<uuid>",
+            "times": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,

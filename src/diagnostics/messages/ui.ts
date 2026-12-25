@@ -114,43 +114,38 @@ export const messages = {
   // (it omitted angular, feliz and python for as long as they had existed).
   "loom.ui-binding-unmountable-platform": (p: { platform: unknown; menu: unknown }) =>
     `'ui:'/'hosts:' binding is only valid on platforms that mount a UI (${p.menu}); got '${p.platform}'.`,
-  // One condition, two call sites: the ui declares NO api params at all, and
-  // the ui declares some but not this one.  Both are "you bound a parameter
-  // that does not exist", so they share a code.
-  "loom.ui-binding-unknown-param": (p: { name: unknown; param: unknown; uiName: unknown }) =>
-    `Deployable '${p.name}' binds parameter '${p.param}' on ui '${p.uiName}' but the ui declares no 'api ${p.param}: <Api>' parameter.`,
-  "loom.ui-binding-duplicate": (p: { name: unknown; param: unknown }) =>
-    `Deployable '${p.name}' binds ui parameter '${p.param}' more than once.`,
+  "loom.ui-binding-duplicate": (p: { name: unknown; api: unknown }) =>
+    `Deployable '${p.name}' binds api '${p.api}' more than once.`,
   "loom.ui-binding-unknown-source": (p: {
     name: unknown;
     uiName: unknown;
-    param: unknown;
+    api: unknown;
     sourceName: unknown;
   }) =>
-    `Deployable '${p.name}' references undeclared source deployable '${p.sourceName}' in 'ui: ${p.uiName} { ${p.param}: ${p.sourceName} }'.`,
+    `Deployable '${p.name}' references undeclared source deployable '${p.sourceName}' in 'ui: ${p.uiName} { ${p.api}: ${p.sourceName} }'.`,
+  "loom.ui-binding-missing": (p: {
+    name: unknown;
+    uiName: unknown;
+    apis: unknown;
+    clause: unknown;
+  }) =>
+    `ui '${p.uiName}' calls api ${p.apis}, which deployable '${p.name}' does not bind. Write \`${p.clause}\` on '${p.name}'.`,
+  "loom.ui-binding-unused": (p: { name: unknown; api: unknown; uiName: unknown }) =>
+    `Deployable '${p.name}' binds api '${p.api}', which ui '${p.uiName}' never names. Remove the binding.`,
+  "loom.ui-binding-source-not-target": (p: {
+    name: unknown;
+    uiName: unknown;
+    api: unknown;
+    sourceName: unknown;
+    backend: unknown;
+  }) =>
+    `Deployable '${p.name}' binds '${p.api}' to '${p.sourceName}', but its ui '${p.uiName}' is generated against '${p.backend}'. Bind every api to '${p.backend}', and serve it there.`,
   "loom.ui-binding-source-not-serving": (p: {
     sourceName: unknown;
-    requiredApi: unknown;
-    param: unknown;
+    api: unknown;
     uiName: unknown;
   }) =>
-    `Deployable '${p.sourceName}' does not 'serves: ${p.requiredApi}' — required to fill ui parameter '${p.param}: ${p.requiredApi}' on '${p.uiName}'.`,
-  // Two slugs, one code: the whole compose block is absent, or it is present
-  // and one parameter is unbound.  Same rule ("every `api X: <Api>` param needs
-  // a binding"), different remedy text.
-  "loom.ui-binding-missing#no-compose": (p: {
-    name: unknown;
-    uiName: unknown;
-    paramList: unknown;
-  }) =>
-    `Deployable '${p.name}' deploys ui '${p.uiName}' which declares api parameters; supply bindings via 'ui: ${p.uiName} { ${p.paramList} }'.`,
-  "loom.ui-binding-missing#param": (p: {
-    name: unknown;
-    param: unknown;
-    apiName: unknown;
-    uiName: unknown;
-  }) =>
-    `Deployable '${p.name}' is missing a binding for ui parameter '${p.param}: ${p.apiName}' on ui '${p.uiName}'.`,
+    `Deployable '${p.sourceName}' does not 'serves: ${p.api}', which 'ui: ${p.uiName} { ${p.api}: ${p.sourceName} }' needs.`,
 
   // src/language/validators/statements.ts
   "loom.component-prop-type": (p: {
@@ -174,13 +169,6 @@ export const messages = {
   // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
   "loom.ui-page-duplicate": (p: { name: unknown; scope: unknown }) =>
     `Duplicate page '${p.name}' in ${p.scope}. Pages within a scope (the ui top level or one area) must have unique names; an explicit override-by-name displaces a single scaffolded page, not another explicit one.`,
-  "loom.ui-api-param-duplicate": (p: { name: unknown; param: unknown }) =>
-    `ui '${p.name}' declares api parameter '${p.param}' more than once.`,
-  "loom.ui-api-unknown": (p: { name: unknown; apiName: unknown }) =>
-    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} has routes(of: <Subdomain>)'.`,
-  // The ui's api and channel parameters share ONE namespace, so this fires for
-  // a channel param colliding with either kind — hence "parameter", not
-  // "channel parameter".
   "loom.ui-function-duplicate": (p: { name: unknown; fnName: unknown }) =>
     `ui '${p.name}' declares function '${p.fnName}' more than once.`,
   "loom.ui-api-aggregate-unknown": (p: {
@@ -342,21 +330,6 @@ export const messages = {
     `(frontend '${p.fw}' generates no projection read). Projection reads ` +
     `ship on ${p.frameworks}; host this ui on one of those, or read the source ` +
     `aggregate directly.`,
-  "loom.ui-multi-backend-unsupported": (p: {
-    dName: unknown;
-    uiName: unknown;
-    pairs: unknown;
-    targetName: unknown;
-    count: unknown;
-  }) =>
-    `Frontend deployable '${p.dName}' binds ui '${p.uiName}' to ${p.count} different backends ` +
-    `(${p.pairs}), which is not supported yet. A frontend is generated against the ONE backend ` +
-    `named in 'targets:' ('${p.targetName}'): only that backend's aggregates reach the page ` +
-    `emitter, and the emitted client reads a single API_BASE_URL. A page reading any other ` +
-    `handle therefore imports an api module that is never written (the generated frontend fails ` +
-    `to typecheck), and every request it does make goes to '${p.targetName}', which does not ` +
-    `serve that contract. Point every handle at one backend, or split the ui — one frontend ` +
-    `deployable per backend — until per-handle clients land.`,
   "loom.ui-aggregate-unserved": (p: {
     uiName: unknown;
     dName: unknown;

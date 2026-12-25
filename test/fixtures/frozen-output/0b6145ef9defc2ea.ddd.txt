@@ -55,7 +55,7 @@ system PrincipalCopy {
       workflow acknowledge {
         note: Note id
         create(e: NoteFiled) by e.note {
-          send CreateReceiptCommand { note: e.body }
+          send CreateReceipt { note: e.body }
         }
       }
     }

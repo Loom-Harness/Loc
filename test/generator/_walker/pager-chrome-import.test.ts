@@ -29,6 +29,7 @@
 // path, or the set of translated slots change.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -42,7 +43,8 @@ const TARGETS = [
 
 /** A paged list + at least one authored user-visible string (so the catalog is
  *  non-empty and i18n turns on), which is exactly the shape that was broken. */
-const SYSTEM = (framework: string): string => `
+const SYSTEM = (framework: string): string =>
+  bindUiApis(`
 system Shop {
   subdomain S {
     context Sales has handlers {
@@ -54,7 +56,6 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
     framework: ${framework}
-    api Sales: SalesApi
     // The authored string lives on a DIFFERENT page.  i18n is a ui-wide
     // decision (a non-empty catalog turns it on), so this is what turns the
     // runtime on WITHOUT giving the paged page below a translated slot of its
@@ -67,16 +68,17 @@ system Shop {
     }
     page Orders {
       route: "/orders"
-      body: QueryView { of: Sales.Order.all, data: rows => Table {
-        Column { "Code", o => o.code },
-        rows: rows
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: QueryView { of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+        Column { "Code", o => o.code, sortable: true, field: "code" },
+        rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
       } }
     }
   }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web { Sales: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
 }
-`;
+`);
 
 /** Every `t(`-calling page file that does NOT also bind `t`.  Returns the
  *  offending paths so a failure names them. */

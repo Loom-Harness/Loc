@@ -1,3 +1,0 @@
-{
-  "test/generator/flutter/object-array.test.ts#1207db4622 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

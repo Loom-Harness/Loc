@@ -52,90 +52,120 @@
       "method": "GET",
       "path": "/api/projections/sales_by_status",
       "status": 200,
-      "body": [
-        {
-          "avgLines": 3,
-          "orders": 2,
-          "revenue": "40.0000",
-          "status": "Confirmed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "avgLines": 3,
+            "orders": 2,
+            "revenue": "40.0000",
+            "status": "Confirmed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
       "method": "GET",
       "path": "/api/projections/orders_by_status",
       "status": 200,
-      "body": [
-        {
-          "orders": 2,
-          "status": "Confirmed"
-        },
-        {
-          "orders": 1,
-          "status": "Draft"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "orders": 2,
+            "status": "Confirmed"
+          },
+          {
+            "orders": 1,
+            "status": "Draft"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
       "method": "GET",
       "path": "/api/projections/revenue_by_day",
       "status": 200,
-      "body": [
-        {
-          "day": "<timestamp>",
-          "orders": 2,
-          "revenue": "40.0000"
-        },
-        {
-          "day": "<timestamp>",
-          "orders": 1,
-          "revenue": "5.0000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "day": "<timestamp>",
+            "orders": 2,
+            "revenue": "40.0000"
+          },
+          {
+            "day": "<timestamp>",
+            "orders": 1,
+            "revenue": "5.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
       "method": "GET",
       "path": "/api/projections/volume_by_customer_and_status",
       "status": 200,
-      "body": [
-        {
-          "biggest": "30.0000",
-          "customerId": "<volatile:key>",
-          "orders": 2,
-          "smallest": "10.0000",
-          "status": "Confirmed"
-        },
-        {
-          "biggest": "5.0000",
-          "customerId": "<volatile:key>",
-          "orders": 1,
-          "smallest": "5.0000",
-          "status": "Draft"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "biggest": "30.0000",
+            "customerId": "<volatile:key>",
+            "orders": 2,
+            "smallest": "10.0000",
+            "status": "Confirmed"
+          },
+          {
+            "biggest": "5.0000",
+            "customerId": "<volatile:key>",
+            "orders": 1,
+            "smallest": "5.0000",
+            "status": "Draft"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
       "method": "GET",
       "path": "/api/projections/orders_by_total",
       "status": 200,
-      "body": [
-        {
-          "orders": 1,
-          "total": "5.0000"
-        },
-        {
-          "orders": 1,
-          "total": "10.0000"
-        },
-        {
-          "orders": 1,
-          "total": "30.0000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "orders": 1,
+            "total": "5.0000"
+          },
+          {
+            "orders": 1,
+            "total": "10.0000"
+          },
+          {
+            "orders": 1,
+            "total": "30.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -149,48 +179,66 @@
       "method": "GET",
       "path": "/api/projections/sales_by_status",
       "status": 200,
-      "body": [
-        {
-          "avgLines": 2.3333333333333335,
-          "orders": 3,
-          "revenue": "45.0000",
-          "status": "Confirmed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "avgLines": 2.3333333333333335,
+            "orders": 3,
+            "revenue": "45.0000",
+            "status": "Confirmed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
       "method": "GET",
       "path": "/api/projections/orders_by_status",
       "status": 200,
-      "body": [
-        {
-          "orders": 3,
-          "status": "Confirmed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "orders": 3,
+            "status": "Confirmed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 13,
       "method": "GET",
       "path": "/api/projections/volume_by_customer_and_status",
       "status": 200,
-      "body": [
-        {
-          "biggest": "30.0000",
-          "customerId": "<volatile:key>",
-          "orders": 2,
-          "smallest": "10.0000",
-          "status": "Confirmed"
-        },
-        {
-          "biggest": "5.0000",
-          "customerId": "<volatile:key>",
-          "orders": 1,
-          "smallest": "5.0000",
-          "status": "Confirmed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "biggest": "30.0000",
+            "customerId": "<volatile:key>",
+            "orders": 2,
+            "smallest": "10.0000",
+            "status": "Confirmed"
+          },
+          {
+            "biggest": "5.0000",
+            "customerId": "<volatile:key>",
+            "orders": 1,
+            "smallest": "5.0000",
+            "status": "Confirmed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,
@@ -328,13 +376,19 @@
       "method": "GET",
       "path": "/api/projections/revenue_by_day",
       "status": 200,
-      "body": [
-        {
-          "day": "<timestamp>",
-          "orders": 1,
-          "revenue": "5.0000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "day": "<timestamp>",
+            "orders": 1,
+            "revenue": "5.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
@@ -365,7 +419,13 @@
       "method": "GET",
       "path": "/api/projections/sales_by_status",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 26,

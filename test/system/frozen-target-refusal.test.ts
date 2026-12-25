@@ -11,6 +11,7 @@ import {
   POST_FREEZE_CONSTRUCTS,
   POST_FREEZE_PRIMITIVES,
 } from "../../src/util/post-freeze-constructs.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseValid } from "../_helpers/index.js";
 import { systemsOf } from "../_helpers/system-view.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
@@ -40,28 +41,28 @@ const domain = `
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }`;
 
-const backendSystem = (platform: string): string => `
+const backendSystem = (platform: string): string =>
+  bindUiApis(`
 system W {${domain}
   deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-}`;
+}`);
 
 const uiSystem = (framework: string, design: string | undefined, uiMember = ""): string => {
   const designClause = design ? `, design: ${design}` : "";
   const deployables =
     framework === "phoenixLiveView"
-      ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000 }`
+      ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { SalesApi: app }, port: 4000 }`
       : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
-  deployable web { platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"}${design ? "" : designClauseFor(framework)}, targets: api, port: 3001${designClause}, ui: WebApp { Sales: api } }`;
-  return `
+  deployable web { platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"}${design ? "" : designClauseFor(framework)}, targets: api, port: 3001${designClause}, ui: WebApp { SalesApi: api } }`;
+  return bindUiApis(`
 system W {${domain}
   ui WebApp {
     framework: ${framework}
-    api Sales: SalesApi
     ${uiMember}
     page X { route: "/x"  title: "X"  body: Text { "x" } }
   }
   ${deployables}
-}`;
+}`);
 };
 
 async function frameDiags(src: string): Promise<LoomDiagnostic[]> {
@@ -146,7 +147,8 @@ describe("loom.target-frozen-unsupported", () => {
 });
 
 describe("loom.target-frozen-unsupported — a nested returned match", () => {
-  const NESTED = (platform: string) => `
+  const NESTED = (platform: string) =>
+    bindUiApis(`
 system S {
   subdomain D { context C has handlers {
     payload Held { reason: string }
@@ -164,7 +166,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4000 ${platform === "elixir" ? "design: coreComponents" : ""} }
-}`;
+}`);
 
   const diagsFor = async (platform: string): Promise<LoomDiagnostic[]> => {
     const loom = enrichLoomModel(lowerModel(await parseValid(NESTED(platform))));

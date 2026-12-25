@@ -4656,27 +4656,27 @@ export function isUi(item: unknown): item is Ui {
     return reflection.isInstance(item, Ui.$type);
 }
 
-export interface UiApiParam extends langium.AstNode {
-    readonly $container: Ui;
-    readonly $type: 'UiApiParam';
-    apiRef: langium.Reference<Api>;
-    name: string;
+export interface UiApiBinding extends langium.AstNode {
+    readonly $container: UiComposeBinding;
+    readonly $type: 'UiApiBinding';
+    api: langium.Reference<Api>;
+    source: langium.Reference<Deployable>;
 }
 
-export const UiApiParam = {
-    $type: 'UiApiParam',
-    apiRef: 'apiRef',
-    name: 'name'
+export const UiApiBinding = {
+    $type: 'UiApiBinding',
+    api: 'api',
+    source: 'source'
 } as const;
 
-export function isUiApiParam(item: unknown): item is UiApiParam {
-    return reflection.isInstance(item, UiApiParam.$type);
+export function isUiApiBinding(item: unknown): item is UiApiBinding {
+    return reflection.isInstance(item, UiApiBinding.$type);
 }
 
 export interface UiComposeBinding extends langium.AstNode {
     readonly $container: Deployable;
     readonly $type: 'UiComposeBinding';
-    bindings: Array<UiParamBinding>;
+    bindings: Array<UiApiBinding>;
     ref: langium.Reference<Ui>;
 }
 
@@ -4711,7 +4711,7 @@ export function isUiFunction(item: unknown): item is UiFunction {
     return reflection.isInstance(item, UiFunction.$type);
 }
 
-export type UiMember = Area | Component | FrameClause | Page | Store | SubframeClause | UiApiParam | UiFunction | UiNotification | UiReadModelUpdate;
+export type UiMember = Area | Component | FrameClause | Page | Store | SubframeClause | UiFunction | UiNotification | UiReadModelUpdate;
 
 export const UiMember = {
     $type: 'UiMember'
@@ -4746,23 +4746,6 @@ export const UiNotification = {
 
 export function isUiNotification(item: unknown): item is UiNotification {
     return reflection.isInstance(item, UiNotification.$type);
-}
-
-export interface UiParamBinding extends langium.AstNode {
-    readonly $container: UiComposeBinding;
-    readonly $type: 'UiParamBinding';
-    name: LooseName;
-    source: langium.Reference<Deployable>;
-}
-
-export const UiParamBinding = {
-    $type: 'UiParamBinding',
-    name: 'name',
-    source: 'source'
-} as const;
-
-export function isUiParamBinding(item: unknown): item is UiParamBinding {
-    return reflection.isInstance(item, UiParamBinding.$type);
 }
 
 export interface UiReadModelUpdate extends langium.AstNode {
@@ -5292,12 +5275,11 @@ export type DddAstType = {
     TypeAtom: TypeAtom
     TypeRef: TypeRef
     Ui: Ui
-    UiApiParam: UiApiParam
+    UiApiBinding: UiApiBinding
     UiComposeBinding: UiComposeBinding
     UiFunction: UiFunction
     UiMember: UiMember
     UiNotification: UiNotification
-    UiParamBinding: UiParamBinding
     UiReadModelUpdate: UiReadModelUpdate
     UiSugarBinding: UiSugarBinding
     UnaryExpr: UnaryExpr
@@ -9135,18 +9117,19 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
-        UiApiParam: {
-            name: UiApiParam.$type,
+        UiApiBinding: {
+            name: UiApiBinding.$type,
             properties: {
-                apiRef: {
-                    name: UiApiParam.apiRef,
+                api: {
+                    name: UiApiBinding.api,
                     referenceType: Api.$type
                 },
-                name: {
-                    name: UiApiParam.name
+                source: {
+                    name: UiApiBinding.source,
+                    referenceType: Deployable.$type
                 }
             },
-            superTypes: [UiMember.$type]
+            superTypes: []
         },
         UiComposeBinding: {
             name: UiComposeBinding.$type,
@@ -9210,19 +9193,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [UiMember.$type]
-        },
-        UiParamBinding: {
-            name: UiParamBinding.$type,
-            properties: {
-                name: {
-                    name: UiParamBinding.name
-                },
-                source: {
-                    name: UiParamBinding.source,
-                    referenceType: Deployable.$type
-                }
-            },
-            superTypes: []
         },
         UiReadModelUpdate: {
             name: UiReadModelUpdate.$type,

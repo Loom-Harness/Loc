@@ -60,16 +60,16 @@ describe("examples/acme.ddd — explicit architecture migration", () => {
     expect(sys.storages.map((s) => `${s.name}:${s.type}`)).toEqual(["primarySql:postgres"]);
   });
 
-  it("WebApp declares all three UI api parameters", async () => {
+  it("WebApp names all three apis", async () => {
     const { doc } = await build();
     const sys = lowerModel(doc.parseResult.value as Model).systems[0]!;
     const ui = sys.uis.find((u) => u.name === "WebApp")!;
     expect(ui).toBeDefined();
     const params = ui.apiParams.map((p) => `${p.name}->${p.apiName}`).sort();
     expect(params).toEqual([
-      "Catalog->CatalogApi",
-      "CustomerMgmt->CustomerMgmtApi",
-      "Sales->SalesApi",
+      "CatalogApi->CatalogApi",
+      "CustomerMgmtApi->CustomerMgmtApi",
+      "SalesApi->SalesApi",
     ]);
   });
 
@@ -86,16 +86,5 @@ describe("examples/acme.ddd — explicit architecture migration", () => {
     const stateBindings = dataSources.filter((d) => d.kind === "state");
     expect(stateBindings.length).toBeGreaterThan(0);
     for (const ds of stateBindings) expect(ds.storageName).toBe("primarySql");
-  });
-
-  it("frontend `webApp` deployable binds every UI param to the api backend", async () => {
-    const { doc } = await build();
-    const sys = lowerModel(doc.parseResult.value as Model).systems[0]!;
-    const webApp = sys.deployables.find((d) => d.name === "webApp")!;
-    expect(webApp).toBeDefined();
-    const bindings = webApp.uiBindings
-      .map((b) => `${b.paramName}->${b.sourceDeployableName}`)
-      .sort();
-    expect(bindings).toEqual(["Catalog->api", "CustomerMgmt->api", "Sales->api"]);
   });
 });

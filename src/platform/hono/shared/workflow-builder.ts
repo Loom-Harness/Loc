@@ -59,6 +59,7 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { durableEventTypes } from "../../../ir/util/channels.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import {
@@ -304,9 +305,13 @@ export function buildWorkflowsFile(
 
   // The instance readers — module scope, so the instance routes below and a
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
+  const pagedInstances = pagedListReads(ctx).workflows;
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
-    body.push(...emitInstanceReaders(wf, usingMikro, tenantMember), "");
+    body.push(
+      ...emitInstanceReaders(wf, usingMikro, tenantMember, pagedInstances.has(wf.name)),
+      "",
+    );
   }
 
   // A derived workflow route is mounted only where the deployable serves it

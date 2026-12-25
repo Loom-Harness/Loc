@@ -998,6 +998,20 @@
               {
                 "$type": "BoundedContext",
                 "name": "C",
+                "header": {
+                  "$type": "DeclHeader",
+                  "items": [
+                    {
+                      "$type": "HeaderItem",
+                      "word": "has",
+                      "call": {
+                        "$type": "MacroCall",
+                        "name": "handlers",
+                        "args": []
+                      }
+                    }
+                  ]
+                },
                 "members": [
                   {
                     "$type": "Aggregate",
@@ -4119,6 +4133,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -4263,13 +4291,6 @@
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -4356,6 +4377,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -4500,13 +4535,6 @@
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -4593,6 +4621,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -4737,13 +4779,6 @@
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",
@@ -4830,6 +4865,20 @@
       {
         "$type": "BoundedContext",
         "name": "C",
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
+            {
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "handlers",
+                "args": []
+              }
+            }
+          ]
+        },
         "members": [
           {
             "$type": "Aggregate",
@@ -4974,13 +5023,6 @@
             "$type": "Ui",
             "name": "Web",
             "members": [
-              {
-                "$type": "UiApiParam",
-                "name": "Orders",
-                "apiRef": {
-                  "$ref": "OrdApi"
-                }
-              },
               {
                 "$type": "Page",
                 "name": "Home",

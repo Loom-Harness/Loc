@@ -159,7 +159,7 @@ type RowScope = ReadonlyMap<string, AggregateIR>;
 export interface MoneySlotCtx {
   /** Every declared aggregate, by name — the `of:` receiver resolves into it. */
   aggByName: ReadonlyMap<string, AggregateIR>;
-  /** The ui's `api X: Y` handle names, so `Catalog.Item.all` resolves like
+  /** The apis the ui names, so `CatalogApi.Item.all` resolves like
    *  `Item.all` does (the walker's api-hook patterns A and D). */
   apiParamNames: ReadonlySet<string>;
 }

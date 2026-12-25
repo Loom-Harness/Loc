@@ -14,7 +14,7 @@ import { parseString } from "../_helpers/parse.js";
 const CRUDISH = `
 system Cargo {
   subdomain Core {
-    context Ships {
+    context Ships has handlers {
       aggregate Ship is optimisticallyConcurrent, has crud {
         name: string
         st: string
@@ -30,7 +30,7 @@ system Cargo {
 
 const WORKFLOW = `
 system Sys {
-  subdomain Sales { context Sales {
+  subdomain Sales { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent { name: string }
     workflow Archive { create(salesFiles: string) {
       let blob = salesFiles.length
@@ -86,7 +86,7 @@ describe("an inner name shadows a resource handle", () => {
   it("a field of the enclosing record shadows it, in a guard, a criterion and a workflow", async () => {
     const m = await enriched(`
 system S {
-  subdomain D { context C {
+  subdomain D { context C has handlers {
     enum Phase { Waiting, Done }
     event Began { job: Job id }
     aggregate Job {

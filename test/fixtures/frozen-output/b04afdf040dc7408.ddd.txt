@@ -49,7 +49,7 @@ system WorkflowSend {
       workflow Noter {
         a: Account id
         create(e: Credited) by e.acct {
-          send CreateEntryCommand { n: e.n }
+          send CreateEntry { n: e.n }
         }
       }
 
@@ -101,7 +101,7 @@ system WorkflowSend {
         create(acct: Account id) {
           send Credit { acct: acct, n: 100 }
           send Credit { acct: acct, n: 1 }
-          send CreditAccountCommand { id: acct, n: -1 }
+          send CreditAccount { id: acct, n: -1 }
         }
       }
 
@@ -129,7 +129,7 @@ system WorkflowSend {
       workflow Doubled {
         create(acct: Account id, n: int) {
           let r = send Quote { n: n }
-          send CreditAccountCommand { id: acct, n: r }
+          send CreditAccount { id: acct, n: r }
         }
       }
 

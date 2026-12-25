@@ -1,4 +1,0 @@
-{
-  "test/playground/system-builder/lossless-edits.test.ts#00204344cb :: nobody-knows": {"n": 1, "why": "re-keyed: the fixture lost its removed `repository` declaration"},
-  "test/playground/system-builder/lossless-edits.test.ts#00204344cb :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed: the fixture lost its removed `repository` declaration"}
-}
