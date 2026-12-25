@@ -11,7 +11,8 @@ import { isStdlibError, STRUCTURAL_CONFLICT_ERRORS } from "../../../util/error-d
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
-import { foldedEventNames } from "../../plan/index.js";
+import { formResultSitesOf } from "../../plan/form-result.js";
+import { awaitsNothing, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -774,10 +775,32 @@ export function validateExprIntegrity(loom: EnrichedLoomModel, diags: LoomDiagno
 // subject-not-simple); these are the type-grounded ones.
 // ---------------------------------------------------------------------------
 export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  // An `onResult:` arm set over a write that answers nothing matches its
+  // outcome, not a union: gated here as that, and skipped by the generic walk.
+  const onResultOfNothing = new Set<ExprIR>();
+  for (const sys of loom.systems) {
+    for (const ui of sys.uis) {
+      for (const f of formResultSitesOf(ui)) {
+        const match = f.onResult.kind === "lambda" ? f.onResult.body : undefined;
+        if (match?.kind !== "match" || !f.write) continue;
+        if (!writeAnswersNothing(sys, f.write.aggregate, f.write.verb)) continue;
+        onResultOfNothing.add(match);
+        checkVariantMatchShape(
+          {
+            arms: match.variantArms,
+            hasElse: match.otherwise !== undefined,
+            answersNothing: true,
+          },
+          `${ui.name}/${f.site}`,
+          diags,
+        );
+      }
+    }
+  }
   const visit =
     (source: string) =>
     (e: ExprIR): void => {
-      if (e.kind !== "match" || !e.subject) return;
+      if (e.kind !== "match" || !e.subject || onResultOfNothing.has(e)) return;
       // The four gates live in `variant-match-shape.ts` so the STATEMENT form
       // gets exactly the same ones — see that module's header for the reach
       // gap this closes (audit finding F56).
@@ -860,9 +883,17 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
           const source = `${ui.name}/${host.where} action '${action.name}'`;
           for (const top of action.body) {
             walkStmtsDeep(top, (s) => {
-              if (s.kind !== "variant-match" || s.subjectType?.kind !== "union") return;
+              if (s.kind !== "variant-match") return;
+              const answersNothing = awaitsNothing(sys, s.subject);
+              const hasOk = s.arms.some((a) => a.ok);
+              if (!answersNothing && !hasOk && s.subjectType?.kind !== "union") return;
               checkVariantMatchShape(
-                { subjectType: s.subjectType, arms: s.arms, hasElse: s.elseBody !== undefined },
+                {
+                  subjectType: s.subjectType,
+                  arms: s.arms,
+                  hasElse: s.elseBody !== undefined,
+                  answersNothing,
+                },
                 source,
                 diags,
               );
@@ -1127,6 +1158,9 @@ export function validateCurrentUserScope(ctx: BoundedContextIR, diags: LoomDiagn
     for (const inv of vo.invariants) flag(`${vo.name}.invariant`, inv.guard);
     for (const d of vo.derived) flag(`${vo.name}.derived[${d.name}]`, d.expr);
     for (const fn of vo.functions) flagFunctionBody(`${vo.name}.function[${fn.name}]`, fn, flag);
+  }
+  for (const wf of ctx.workflows) {
+    for (const fn of wf.functions) flagFunctionBody(`${wf.name}.function[${fn.name}]`, fn, flag);
   }
   // Repository find filters DO get to use currentUser
   // (row-level visibility); the renderer threads the user through as a

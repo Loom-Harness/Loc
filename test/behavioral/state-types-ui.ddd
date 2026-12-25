@@ -1,0 +1,120 @@
+// Page, component and store cells of every type that has fields, on the built app.
+//
+// The app's own build type-checks each cell against what the page does with it;
+// `state-types-ui.mjs` then opens the page while the cells are still empty,
+// fills them and reads them back.  The scaffolded Order form also shows a
+// reference field as a picker.  React with the `shadcn` pack only: a frozen
+// target keeps the types and labels it had.
+//
+// The page also reaches the store every way a control can: an action called with
+// its argument (`onClick: Desk.hold(r)`), one named in a table's row click, and
+// two page actions that share a store action's name.
+system StateTypesUi {
+  subdomain Sales {
+    context Orders has handlers {
+      valueObject Address { city: string  zip: string? }
+      aggregate Customer has crud {
+        name: string
+        derived display: string = name
+      }
+      aggregate PurchaseOrder has crud {
+        code: string
+        total: money
+        shipTo: Address
+        customerId: Customer id
+        derived display: string = code
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+
+  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    store Desk {
+      state {
+        held: PurchaseOrder?
+        scan: File
+        raw: json
+        ship: Address
+        kept: PurchaseOrder[]
+      }
+      action hold(x: PurchaseOrder) { held := x }
+      action file(x: File) { scan := x }
+      action keep(x: json) { raw := x }
+      action clear() { held := null }
+      action send(x: Address) { ship := x }
+    }
+    component Picked(first: PurchaseOrder, chosen: PurchaseOrder?, to: Address) {
+      state { mine: PurchaseOrder?  scan: File }
+      action take(x: PurchaseOrder) { mine := x }
+      body: Stack {
+        Text { `component file [{scan.key}]`, testid: "component-file" },
+        Text { mine != null ? mine.code : "component empty", testid: "component-order" },
+        Text { chosen != null ? chosen.code : "none chosen", testid: "component-chosen" },
+        Text { to.city, testid: "component-city" },
+        Button { "Take", onClick: take(first), testid: "component-take" }
+      }
+    }
+    page Cells {
+      route: "/cells"
+      title: "Cells"
+      state {
+        order: PurchaseOrder?
+        address: Address
+        scan: File
+        scans: File[]
+        raw: json
+        raws: json[]
+        orders: PurchaseOrder[]
+      }
+      action pick(x: PurchaseOrder) { order := x }
+      action move(x: Address) { address := x }
+      action hold() { Desk.clear() }
+      action send(x: Address) { Desk.send(x) }
+      action fileIt() { Desk.file(scan) }
+      action keepRaw() { Desk.keep(raw) }
+      body: Stack {
+        Text { `page file [{scan.key}]`, testid: "page-file" },
+        Text { address.city, testid: "page-address" },
+        Text { order != null ? order.code : "page empty", testid: "page-order" },
+        Text { Desk.held != null ? Desk.held.code : "store empty", testid: "store-order" },
+        Text { Desk.ship.city, testid: "store-address" },
+        Text { `store file [{Desk.scan.key}]`, testid: "store-file" },
+        For { each: scans, f => Text { f.key } },
+        For { each: orders, o => Text { o.code } },
+        For { each: Desk.kept, o => Text { o.code } },
+        FileUpload { bind: scan },
+        Button { "File it", onClick: fileIt },
+        Button { "Keep raw", onClick: keepRaw },
+        Button { "Clear", onClick: hold, testid: "clear" },
+        QueryView {
+          of: SalesApi.listPurchaseOrders(page: 1),
+          paged: true,
+          data: rows => For { each: rows.items, r => Stack {
+            Button { "Pick", onClick: pick(r), testid: "pick" },
+            Button { "Move", onClick: move(r.shipTo), testid: "move" },
+            Button { "Hold", onClick: Desk.hold(r), testid: "hold" },
+            Button { "Send", onClick: send(r.shipTo), testid: "send" },
+            Table { rows: rows.items, onRowClick: Desk.hold, Column { "Code", o => o.code }, testid: "rows" },
+            Picked { first: r, chosen: order, to: r.shipTo }
+          } }
+        }
+      }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    port: 3000
+  }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web  port: 3001 }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+  term PurchaseOrder { plural: PurchaseOrders }
+}

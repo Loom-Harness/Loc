@@ -133,6 +133,7 @@ async function load(): Promise<Store> {
     "../work/doc.repository": { DocRepository },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
     "../platform/obs/als": { requestContext },
+    "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },
     "../platform/auth/middleware": { requireCurrentUser: () => current },
     "./ids": { DocId: (id: string) => id },
