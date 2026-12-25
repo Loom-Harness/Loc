@@ -106,6 +106,8 @@ system RowLists {
     let after = A.getChosenById(id: c.id)
     expect(after.extra.join("|")).toBe("a|swapped|swapped")
     expect(after.labels.join("|")).toBe("a|swapped|swapped|picked")
+    expect(A.listAllChosen().total).toBe(1)
+    A.destroyChosen(id: c.id)
   }
 
   test e2e "so it is in an embedded and in a document row" against d {
