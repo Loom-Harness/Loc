@@ -389,7 +389,7 @@ class Sweep {
       // that role, so neither is a claim to choose.
       if (members && (f.name === "role" || f.name === "permissions")) return [];
       const lits = [...new Set(literals.get(f.name) ?? [])];
-      const values: unknown[] =
+      const present: unknown[] =
         f.kind === "list"
           ? [lits, []]
           : f.kind === "bool"
@@ -399,6 +399,8 @@ class Sweep {
               : f.kind === "guid"
                 ? [this.uuid()]
                 : [...lits, "sweep-nobody"];
+      // An optional claim is also one the token does not carry.
+      const values = f.optional ? [...present, null] : present;
       return [{ field: f.name, values }];
     });
     let combos: Json[] = members
