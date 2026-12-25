@@ -88,7 +88,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
+import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
@@ -356,6 +356,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: ui.name,
         origin: undefined,
       })),
+  },
+  "call:bareRemoteApi@workflow": {
+    label:
+      "a call on an in-system api written as a statement (bind it with `let <name> = …` instead)",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            // The statement's own call: a remote call among a resource verb's
+            // arguments is an expression, which every backend renders.
+            if (st.kind !== "resource-call") return;
+            const op = "remoteApiOp" in st.call ? st.call.remoteApiOp : undefined;
+            if (op)
+              uses.push({ what: `'${op.resourceName}.${op.operationId}(…)'`, source: body.source });
+          });
+        }
+      });
+      return uses;
+    },
   },
   "call:createAction@eventLog": {
     label: "`X.create(…)` on an event-sourced aggregate whose create action takes parameters",
@@ -691,6 +712,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "match:okArm@ui": {
+    label: "an `Ok => …` arm on an operation that returns nothing",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "variant-match" && s.arms.some((a) => a.ok)) {
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: undefined });
+            }
+          });
+        }
+      });
+      return uses;
+    },
   },
   "member:hiddenField@row": {
     label: "an `internal` or `secret` field of an event, a projection or a workflow's state",

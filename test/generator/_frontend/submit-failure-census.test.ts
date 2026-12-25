@@ -29,6 +29,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   FALLBACK_PROBLEM_CODE,
+  LIVE_STATUS_PROBLEM_CODE,
   STATUS_PROBLEM_CODE,
 } from "../../../src/generator/_frontend/submit-failure.js";
 import { forReferencePair } from "../../_helpers/api-reads.js";
@@ -136,7 +137,7 @@ describe("submit failure census", () => {
       const runtime = files.get(`web_app/${spec.runtime}`);
       expect(runtime, `${c.name}: ${spec.runtime} is not emitted`).toBeDefined();
       expect(runtime).toContain(
-        `const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(STATUS_PROBLEM_CODE)};`,
+        `const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = ${JSON.stringify(c.framework === "react" ? LIVE_STATUS_PROBLEM_CODE : STATUS_PROBLEM_CODE)};`,
       );
       expect(runtime).toContain(
         `const FALLBACK_PROBLEM_CODE = ${JSON.stringify(FALLBACK_PROBLEM_CODE)};`,

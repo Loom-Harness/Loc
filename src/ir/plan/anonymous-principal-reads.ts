@@ -1,0 +1,337 @@
+// What the routes answered without sign-in read off the principal.
+//
+// On an `auth: required` deployable the middleware lets the plan's anonymous
+// routes (`anonymousRoutes`, `entry-surface.ts`) through without verifying any
+// token, so no caller is ever bound there, signed in or not.  Whatever such a
+// route runs that reads the principal fails: the handler or operation body, an
+// operation or handler it calls, an `observe` block, a server-evaluated
+// default, a row filter on a read, a projection's query, and a claim stamped
+// into a required id.  This follows each route to the places it runs.
+//
+// What the reference backend serves without a principal is not listed: a
+// `mask unless` read redacts the field, a bare `currentUser` stamp takes the
+// system actor, an update stamp keeps the stored value, and a claim stamped
+// into any other field leaves it at its create default.
+
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  OperationIR,
+  ProjectionIR,
+  StmtIR,
+  SystemIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
+import { aggregateArg, exprUsesCurrentUser } from "../types/loom-ir.js";
+import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { classifyTenantStance } from "../util/tenant-stance.js";
+import {
+  walkStmtExprsDeep,
+  walkStmtsDeep,
+  walkWorkflowStmtChildren,
+  walkWorkflowStmtOwnExprsDeep,
+} from "../util/walk.js";
+import { handlerFor } from "./command-bus.js";
+import { anonymousRoutes, type Entry, entrySurface, requiresSignIn } from "./entry-surface.js";
+import { type ReadBypass, rowScopeRestrictions } from "./row-scope.js";
+import { serverDefaultedFields } from "./server-default.js";
+import { workflowBodyReads } from "./tenant-scope.js";
+
+const readsUser = (e: ExprIR | undefined): boolean => e !== undefined && exprUsesCurrentUser(e);
+
+/** Everything one route runs that reads the principal, as named places. */
+class RouteReads {
+  readonly sites = new Set<string>();
+  private readonly seen = new Set<object>();
+
+  constructor(
+    private readonly ctx: BoundedContextIR,
+    private readonly sys: SystemIR,
+  ) {}
+
+  private note(site: string): void {
+    this.sites.add(site);
+  }
+
+  private once(node: object): boolean {
+    if (this.seen.has(node)) return false;
+    this.seen.add(node);
+    return true;
+  }
+
+  private aggregate(name: string): AggregateIR | undefined {
+    return this.ctx.aggregates.find((a) => a.name === name);
+  }
+
+  /** The row filters one read of `name` applies.  A tenant-owned aggregate is
+   *  `loom.anonymous-route-tenant-data`'s. */
+  rowFilters(name: string, ignoring?: ReadBypass): void {
+    const agg = this.aggregate(name);
+    if (!agg || (this.sys.tenancy && classifyTenantStance(agg, this.sys) === "tenantOwned")) return;
+    const scope = rowScopeRestrictions(agg, this.ctx.aggregates, { ignoring });
+    const own = [...scope.restrictions, ...scope.subtypeRestrictions.map((g) => g.restriction)];
+    for (const r of own) {
+      if (readsUser(r.predicate)) this.note(`the row filter on '${name}'`);
+    }
+  }
+
+  private statement(site: string, s: StmtIR, agg: AggregateIR | undefined): void {
+    walkStmtExprsDeep(s, (e) => {
+      if (e.kind === "ref" && e.refKind === "current-user") this.note(site);
+      if (e.kind === "call" && e.callKind === "private-operation") this.operationNamed(agg, e.name);
+    });
+    walkStmtsDeep(s, (inner) => {
+      if (inner.kind === "call" && inner.target === "private-operation") {
+        this.operationNamed(agg, inner.name);
+      }
+    });
+  }
+
+  private operationNamed(agg: AggregateIR | undefined, name: string): void {
+    const op = agg?.operations.find((o) => o.name === name);
+    if (agg && op) this.operation(agg, op);
+  }
+
+  operation(agg: AggregateIR, op: OperationIR): void {
+    if (!this.once(op)) return;
+    const site = `operation '${agg.name}.${op.name}'`;
+    if (readsUser(op.when)) this.note(site);
+    for (const s of op.statements) this.statement(site, s, agg);
+    this.observers(agg, "update");
+  }
+
+  private observers(agg: AggregateIR, event: "create" | "update" | "delete"): void {
+    for (const o of agg.observers ?? []) {
+      if (!o.events.includes(event) || !this.once(o)) continue;
+      const site = `the observe block of '${agg.name}'`;
+      if (readsUser(o.guard)) this.note(site);
+      for (const s of o.body) this.statement(site, s, agg);
+    }
+  }
+
+  create(agg: AggregateIR): void {
+    const create = canonicalCreate(agg);
+    for (const s of create?.statements ?? []) {
+      this.statement(`the create of '${agg.name}'`, s, agg);
+    }
+    this.observers(agg, "create");
+    for (const stamp of agg.contextStamps ?? []) {
+      if (stamp.event !== "create") continue;
+      for (const a of stamp.assignments) {
+        // A bare `currentUser` takes the system actor; a claim is left out of
+        // the row, which an id column cannot hold.
+        if (a.value.kind === "ref" || !readsUser(a.value)) continue;
+        const field = agg.fields.find((f) => f.name === a.field);
+        if (!field || field.optional || !isIdType(field.type)) continue;
+        this.note(`the onCreate stamp of '${agg.name}.${a.field}'`);
+      }
+    }
+  }
+
+  /** The `currentUser` defaults a create request leaves to the server. */
+  defaults(owner: string, fields: readonly { name: string; default?: ExprIR }[]): void {
+    for (const f of serverDefaultedFields(fields)) {
+      if (readsUser(f.default)) this.note(`the default of '${owner}.${f.name}'`);
+    }
+  }
+
+  private destroy(agg: AggregateIR): void {
+    for (const s of canonicalDestroy(agg)?.statements ?? []) {
+      this.statement(`the destroy of '${agg.name}'`, s, agg);
+    }
+    this.observers(agg, "delete");
+  }
+
+  projection(p: ProjectionIR): void {
+    const q = p.query;
+    if (!q) return;
+    const exprs = [
+      q.filter,
+      ...(q.groupBy ?? []),
+      ...q.joins.map((j) => j.idRef),
+      ...(q.selects ?? []).flatMap((s) => [s.expr, aggregateArg(s.aggregate)]),
+    ];
+    if (exprs.some(readsUser)) this.note(`projection '${p.name}'`);
+  }
+
+  /** A workflow or handler body.  Statements under `with currentUser = …` run
+   *  with a principal bound and are not read. */
+  body(site: string, statements: readonly WorkflowStmtIR[], returnValue?: ExprIR): void {
+    if (readsUser(returnValue)) this.note(site);
+    for (const read of workflowBodyReads(statements, this.ctx, [returnValue])) {
+      this.rowFilters(read.aggName, read.ignoring);
+    }
+    for (const s of statements) this.bodyStatement(site, s);
+  }
+
+  private bodyStatement(site: string, s: WorkflowStmtIR): void {
+    if (s.kind === "with-user") return;
+    walkWorkflowStmtOwnExprsDeep(s, (e) => {
+      if (e.kind === "ref" && e.refKind === "current-user") this.note(site);
+    });
+    switch (s.kind) {
+      case "repo-let":
+      case "repo-run":
+      case "if-let": {
+        const retrieval = this.ctx.retrievals.find((r) => r.name === s.retrievalName);
+        if (readsUser(retrieval?.where)) this.note(`the criterion read of '${s.aggName}'`);
+        break;
+      }
+      case "op-call": {
+        const agg = this.aggregate(s.aggName);
+        this.operationNamed(agg, s.op);
+        break;
+      }
+      case "repo-delete": {
+        const agg = this.aggregate(s.aggName);
+        if (agg) this.destroy(agg);
+        break;
+      }
+      case "factory-let": {
+        const agg = this.aggregate(s.aggName);
+        if (agg) this.create(agg);
+        break;
+      }
+      case "projection-let": {
+        const p = this.ctx.projections?.find((x) => x.name === s.projectionName);
+        if (p) this.projection(p);
+        break;
+      }
+      case "send": {
+        const target = handlerFor(this.ctx, s.record)?.handler;
+        if (target?.form === "workflow-create") this.commandCreates(target.workflow);
+        else if (target) {
+          const h = this.handlerNamed(target.name);
+          if (h && this.once(h)) {
+            this.body(`handler '${h.name}'`, h.statements, h.returnValue);
+          }
+        }
+        break;
+      }
+      // No body or load of their own beyond the expressions read above.
+      case "precondition":
+      case "requires":
+      case "emit":
+      case "expr-let":
+      case "history-let":
+      case "event-stream-let":
+      case "instance-let":
+      case "resource-call":
+      case "domain-service-call":
+      case "assign":
+      case "for-each":
+      case "if":
+      case "not-found":
+      case "fail":
+      case "with-tenant":
+      case "variant-match":
+        break;
+      default: {
+        const never: never = s;
+        void never;
+      }
+    }
+    walkWorkflowStmtChildren(s, { workflowStmt: (c) => this.bodyStatement(site, c) });
+  }
+
+  private handlerNamed(name: string) {
+    return [...(this.ctx.commandHandlers ?? []), ...(this.ctx.queryHandlers ?? [])].find(
+      (h) => h.name === name,
+    );
+  }
+
+  private commandCreates(workflow: string): void {
+    const wf = this.ctx.workflows.find((w) => w.name === workflow);
+    for (const c of wf?.creates ?? []) {
+      if (c.triggerKind === "command" && this.once(c)) {
+        this.body(`workflow '${workflow}'`, c.statements);
+      }
+    }
+  }
+
+  /** What the route `e` runs. */
+  entry(e: Entry): void {
+    const { aggregate, operation, workflow, projection, handler } = e.owner;
+    const agg = aggregate ? this.aggregate(aggregate) : undefined;
+    // A permission probe answers the operation's gate, so it is read off the
+    // operation rather than off a handler that restates it.
+    const routed = handler && e.kind !== "gateProbe" ? this.handlerNamed(handler) : undefined;
+    if (routed) {
+      this.body(`handler '${routed.name}'`, routed.statements, routed.returnValue);
+      // The door fills the record's omitted server defaults before dispatch.
+      for (const p of routed.params) {
+        const type = p.type;
+        if (type.kind !== "entity" && type.kind !== "valueobject") continue;
+        const record = this.ctx.payloads.find((x) => x.name === type.name);
+        if (!record) continue;
+        this.defaults(e.kind === "create" && agg ? agg.name : record.name, record.fields);
+      }
+    } else if (agg) {
+      // A command route loads the row before it writes it; a create does not.
+      if (e.kind !== "create") this.rowFilters(agg.name);
+      if (e.kind === "create") {
+        this.create(agg);
+        this.defaults(agg.name, agg.fields);
+      }
+      if (e.kind === "destroy") this.destroy(agg);
+      const op = agg.operations.find((o) => o.name === operation);
+      if (op && e.kind === "operation") this.operation(agg, op);
+      if (op && e.kind === "gateProbe" && readsUser(op.when)) {
+        this.note(`operation '${agg.name}.${op.name}'`);
+      }
+    }
+    if (workflow && e.kind === "workflowStart") this.commandCreates(workflow);
+    if (projection) {
+      const p = this.ctx.projections?.find((x) => x.name === projection);
+      if (p) {
+        this.projection(p);
+        for (const t of e.rowScopes) {
+          if ("aggregate" in t) this.rowFilters(t.aggregate, p.query);
+        }
+      }
+    }
+  }
+}
+
+function isIdType(t: AggregateIR["fields"][number]["type"]): boolean {
+  return t.kind === "id" || (t.kind === "primitive" && t.name === "guid");
+}
+
+/** One place that reads the principal, and every anonymous route reaching it. */
+export interface AnonymousPrincipalRead {
+  readonly site: string;
+  readonly context: BoundedContextIR;
+  readonly routes: ReadonlySet<string>;
+}
+
+export function anonymousPrincipalReads(sys: SystemIR): AnonymousPrincipalRead[] {
+  const ctxByName = new Map<string, BoundedContextIR>();
+  for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
+  // One report per place read, naming every anonymous route that reaches it.
+  const found = new Map<string, { site: string; context: BoundedContextIR; routes: Set<string> }>();
+  for (const d of sys.deployables) {
+    if (!requiresSignIn(d, sys)) continue;
+    const contexts = d.contextNames.flatMap((n) => ctxByName.get(n) ?? []);
+    if (contexts.length === 0) continue;
+    const surface = entrySurface({ deployable: d, contexts, sys });
+    // The middleware matches on method and path, so every entry behind an open
+    // route runs unsigned.
+    const open = new Set(anonymousRoutes(surface));
+    for (const e of surface.entries) {
+      if (e.role !== "api" || e.trigger.via !== "http" || !e.owner.context) continue;
+      const route = `${e.trigger.method.toUpperCase()} ${e.trigger.path}`;
+      const context = ctxByName.get(e.owner.context);
+      if (!open.has(route) || !context) continue;
+      const reads = new RouteReads(context, sys);
+      reads.entry(e);
+      for (const site of reads.sites) {
+        const key = `${context.name}/${site}`;
+        const hit = found.get(key) ?? { site, context, routes: new Set<string>() };
+        hit.routes.add(route);
+        found.set(key, hit);
+      }
+    }
+  }
+  return [...found.values()];
+}

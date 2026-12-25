@@ -16,7 +16,11 @@ import { isMacroEmitted, type OriginRef, type SourceRef } from "../ir/types/orig
 import { gatewayAppMessages } from "../ir/util/gateway.js";
 import { factsFor } from "../platform/metadata.js";
 import { frameworkFacts, frameworkFactsForPackFormat } from "../platform/target-facts.js";
-import { packFormatForBuiltin } from "../util/builtin-formats.js";
+import {
+  PACK_FAMILY_FACTS,
+  packFormatForBuiltin,
+  parseBuiltinDesignRef,
+} from "../util/builtin-formats.js";
 import { isModelTextKey, SYSTEM_TEXT_NS } from "../util/model-text-key.js";
 
 // ---------------------------------------------------------------------------
@@ -142,6 +146,21 @@ function implicitModelTextFormats(sys: EnrichedDeclaredSystemIR, ui: UiIR): Set<
   return out;
 }
 
+/** Which of the frontends rendering `ui` label a picker without the "Id": a
+ *  React app on a live design pack does, a frozen target keeps the field's own
+ *  text. */
+function pickerLabelsFor(sys: EnrichedDeclaredSystemIR, ui: UiIR): "all" | "some" | undefined {
+  const live = sys.deployables
+    .filter((dep) => dep.uiName === ui.name || (dep.hostedUiNames ?? []).includes(ui.name))
+    .filter((dep) => deployableUiFormat(dep) !== undefined)
+    .map((dep) => {
+      const family = dep.design && parseBuiltinDesignRef(dep.design)?.family;
+      return deployableUiFormat(dep) === "tsx" && !(family && PACK_FAMILY_FACTS[family].frozen);
+    });
+  if (!live.includes(true)) return undefined;
+  return live.includes(false) ? "some" : "all";
+}
+
 /** The deployables rendering `ui` that draw a generated session gate: each
  *  opts in with `auth: ui`, its target backend enforces auth, and the system
  *  declares a `user { }` claim shape — the conjunction every frontend
@@ -215,11 +234,13 @@ export function buildMessageCatalog(sys: EnrichedDeclaredSystemIR): Record<strin
         // The HEEx create form renders optional inputs too (it has no update
         // flow to defer them to), so their labels are catalogued.
         optionalCreateInputs: formats.has("heex"),
+        pickerLabels: pickerLabelsFor(sys, ui),
         flashOnCustomSubmit: formats.has("heex"),
         authGate: uiDrawsAuthGate(sys, ui),
         sessionView: uiDrawsSessionView(sys, ui),
         signInNotice: authUiDeployables(sys, ui).some((d) => deployableUiFormat(d) === "tsx"),
         crashPanel: uiDrawsCrashPanel(sys, ui),
+        liveProblems: formats.has("tsx"),
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")

@@ -12,7 +12,7 @@ const system = (page: string, design = "shadcn") => `
 system Shop {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is changeAudited has crud {
         status: string
         operation confirm() { status := "confirmed" }
       }

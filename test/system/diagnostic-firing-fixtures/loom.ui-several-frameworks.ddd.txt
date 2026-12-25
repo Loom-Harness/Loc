@@ -1,0 +1,10 @@
+system S {
+  subdomain D { context C has handlers { aggregate Task has crud { title: string } } }
+  api A has routes(of: D)
+  ui W { page Home { route: "/" body: Text { "Hi" } } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable one { platform: web design: shadcn targets: api ui: W port: 3001 }
+  deployable two { platform: feliz design: corporate targets: api ui: W port: 3002 }
+}

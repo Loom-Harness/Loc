@@ -151,7 +151,7 @@ describe("api binding validator", () => {
         errors.some((e) => /Operation 'allll' is not declared on aggregate 'Customer'/.test(e)),
       ).toBe(true);
       // Suggestion lists the available ops.
-      expect(errors.some((e) => /all, byId, create/.test(e))).toBe(true);
+      expect(errors.some((e) => /Available: all, byId\./.test(e))).toBe(true);
     });
 
     it("accepts standard CRUD operations: all, byId, create", async () => {

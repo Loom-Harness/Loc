@@ -1,3 +1,0 @@
-{
-  "test/macro/tenant-membership.test.ts#86466348db :: ir-differs": {"n": 4, "why": "bare `null` literals the membership entry writes (the erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder; and the founding create's `owner == null ||` test (with the invite's `email == null ||` test where a membership is declared): bare `null` literals the macros write", "issue": "#8478"}
-}

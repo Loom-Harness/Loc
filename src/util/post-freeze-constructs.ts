@@ -33,6 +33,10 @@ const SORTED = [
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   "call:apiOperation@page",
+  /** A call to an operation of an in-system api written as a statement in a
+   *  workflow or handler body (`orders.shipOrder(id)`), its answer discarded:
+   *  the typed call lowered into a `resource-call` statement. */
+  "call:bareRemoteApi@workflow",
   /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
@@ -112,6 +116,9 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** An `Ok => …` match arm in a page: the success arm of an operation that
+   *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
+  "match:okArm@ui",
   /** An `internal` or `secret` field of an event, a folded projection or a
    *  workflow's state (`isNeverRead`, `src/ir/util/wire-access.ts`): the reads
    *  of the reference leave it out. */

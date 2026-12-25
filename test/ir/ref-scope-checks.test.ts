@@ -95,7 +95,7 @@ describe("a reference into another context the deployable reaches is checked on 
       ["error", "B/aggregate Claim.region"],
     ]);
     expect(diags[1]!.message).toContain(
-      "Host 'A' in 'api' beside 'B', move the reference into 'A' beside 'Region'",
+      "Host 'A' and 'B' in one deployable, move the reference into 'A' beside 'Region'",
     );
   });
 

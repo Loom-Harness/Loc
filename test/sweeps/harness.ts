@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
 import {
   harvestNames,
+  isMemberSlot,
   isTypeSlot,
   LANDINGS,
   LOWERED,
@@ -144,7 +145,13 @@ export async function sweep(
 
 /** Packages that declare ambient names.  `TypeChecker` refuses a program where
  *  only some projects import one, so those projects get a program of their own. */
-const AMBIENT_PACKAGES = ["@mikro-orm/", "@aws-sdk/client-s3", "@aws-sdk/client-ses", "vitest"];
+const AMBIENT_PACKAGES = [
+  "@mikro-orm/",
+  "@aws-sdk/client-s3",
+  "@aws-sdk/client-ses",
+  "vitest",
+  "intl-messageformat",
+];
 
 const worldOf = (p: Project): string => {
   const sources = [...p.files].flatMap(([f, text]) => (/(?<!\.config)\.ts$/.test(f) ? [text] : []));
@@ -307,9 +314,12 @@ export async function sweepNames(
   return sweepSlots(
     Object.entries(NAME_SLOTS).map(([slot, { unit }]) => ({
       prefix: `name/${slot}.`,
-      names: (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
-        slotTakes(slot, n),
-      ),
+      names: (isTypeSlot(slot)
+        ? harvested.types
+        : isMemberSlot(slot)
+          ? harvested.members
+          : harvested.values
+      ).filter((n) => slotTakes(slot, n)),
       model: (names) => nameModel(slot, names),
       ownUnit: (n) => unit !== undefined && n.toLowerCase().includes(`${unit}0`.toLowerCase()),
     })),

@@ -10,12 +10,16 @@ import {
   type LangiumCoreServices,
   type LangiumDocument,
   type LangiumDocuments,
+  MultiMapScope,
   type ReferenceInfo,
   type Scope,
   type Stream,
+  stream,
+  WorkspaceCache,
 } from "langium";
 import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
+import { composedFor, projectNodes } from "./composed-roots.js";
 import {
   type Aggregate,
   type Api,
@@ -48,6 +52,7 @@ import {
   type UiApiParam,
   type UiNotification,
 } from "./generated/ast.js";
+import { localDeclarations } from "./local-decl.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 
 /** An index manager that counts the changes to the symbols it holds. */
@@ -66,33 +71,64 @@ export interface VersionedIndex {
 export class DddScopeProvider extends DefaultScopeProvider {
   private readonly documents: LangiumDocuments;
   private readonly locator: AstNodeLocator;
+  private readonly projectScopes: WorkspaceCache<string, Scope>;
+  private indexVersion = -1;
 
   constructor(services: LangiumCoreServices) {
     super(services);
     this.documents = services.shared.workspace.LangiumDocuments;
     this.locator = services.workspace.AstNodeLocator;
+    this.projectScopes = new WorkspaceCache(services.shared);
   }
 
-  private indexVersion = -1;
-
-  /** Langium caches the global scope until the next update.  An update removes a
-   *  document's symbols and re-indexes it a build phase later, so a scope asked
-   *  for in between would be cached without them and linked against.  The cache
-   *  therefore lives only as long as the index it was read from. */
+  /** The workspace's exported declarations, nearest first: the referring
+   *  document's, then its import closure's, then every other file's.  A
+   *  workspace can hold a second declaration of a name (a copy of the model,
+   *  another project), and linking into it leaves one project holding two
+   *  declarations of one name.
+   *
+   *  A cached scope lives only as long as the index it was read from: an
+   *  update removes a document's symbols and re-indexes it a build phase
+   *  later, so a scope asked for in between is cached without them, and
+   *  nothing else clears the cache before something links against it. */
   protected override getGlobalScope(referenceType: string, context: ReferenceInfo): Scope {
     const version = (this.indexManager as Partial<VersionedIndex>).contentVersion ?? 0;
     if (version !== this.indexVersion) {
       this.globalScopeCache.clear();
+      this.projectScopes.clear();
       this.indexVersion = version;
     }
-    return super.getGlobalScope(referenceType, context);
+    const root = AstUtils.findRootNode(context.container) as Model;
+    const own = root.$document?.uri.toString();
+    if (own === undefined) return super.getGlobalScope(referenceType, context);
+    return this.projectScopes.get(`${own} ${referenceType}`, () => {
+      const imported = new Set(
+        composedFor(root).map((r) => AstUtils.getDocument(r).uri.toString()),
+      );
+      const distance = (d: AstNodeDescription): number => {
+        const uri = d.documentUri.toString();
+        return uri === own ? 0 : imported.has(uri) ? 1 : 2;
+      };
+      const all = stream(this.indexManager.allElements(referenceType)).toArray();
+      return new MultiMapScope(all.sort((a, b) => distance(a) - distance(b)));
+    });
   }
 
   override getScope(context: ReferenceInfo): Scope {
-    const scope = this.qualifiable(context)
-      ? new ContextQualifiedScope(this.scopeOf(context), (d) => this.nodeOf(d))
-      : this.scopeOf(context);
-    return scope;
+    if (!this.qualifiable(context)) return this.scopeOf(context);
+    // `X id` takes an identity, so only a local aggregate or part claims the
+    // name there.  A local declaration of another kind leaves the slot to find
+    // the foreign aggregate, which is refused as `loom.foreign-name-unqualified`
+    // with the spelling to write.
+    const identityOnly = context.container.$type === "IdType";
+    return new ContextQualifiedScope(
+      this.scopeOf(context),
+      (name) => {
+        const local = localDeclarations(context.container, name);
+        return identityOnly ? local.filter((n) => isAggregate(n) || isEntityPart(n)) : local;
+      },
+      (d) => this.nodeOf(d),
+    );
   }
 
   /** The slots a declaration of another context is named in as
@@ -200,17 +236,15 @@ export class DddScopeProvider extends DefaultScopeProvider {
       if (!ctx) return EMPTY_SCOPE;
       return this.createScopeForNodes(ctx.members.filter(isEventDecl));
     }
-    // `on OrderBoard.updated(k) { … }` — a projection of any context of the ui's
-    // system, by name.
+    // `on OrderBoard.updated(k) { … }` — a projection of any context of the
+    // project, by name.
     if (context.container.$type === "UiReadModelUpdate" && context.property === "source") {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return EMPTY_SCOPE;
-      return this.createScopeForNodes([
-        ...AstUtils.streamAllContents(system).filter((n) => isProjection(n) || isWorkflow(n)),
-      ]);
+      return this.createScopeForNodes(
+        projectNodes(context.container).filter((n) => isProjection(n) || isWorkflow(n)),
+      );
     }
-    // `tenancy using <Registry>` — the claim resolves against the
-    // enclosing system's `user { … }` block fields, and ONLY in that position
+    // `tenancy using <Registry>` — the claim resolves against the project's
+    // `user { … }` block fields, and ONLY in that position
     // (the same targeted-scoping trick that keeps EventDecl/PayloadDecl visible
     // only in workflow create params): user fields are not globally
     // exported, so without this arm the cross-ref could never link — and with
@@ -221,50 +255,34 @@ export class DddScopeProvider extends DefaultScopeProvider {
       (context.container.$type === "TenancyDecl" || context.container.$type === "TenantSource") &&
       context.property === "claim"
     ) {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      const userBlock = system?.members.find(isUserBlock);
+      const userBlock = projectNodes(context.container).filter(isUserBlock).head();
       if (!userBlock) return EMPTY_SCOPE;
       return this.createScopeForNodes(userBlock.fields);
     }
     // `channelSource cs { for: Lifecycle, … }` — the `for:` channel resolves to
-    // a channel of any context in the workspace.  Channels are context members
+    // a channel of any context of the project.  Channels are context members
     // and never exported globally, and a channelSource is system-scope
     // infrastructure that may bind a channel of any context — including one
-    // declared in another file of the same system.
+    // declared in another file.
     if (context.container.$type === "ChannelSource" && context.property === "channel") {
-      const channels = Array.from(this.indexManager.allElements("BoundedContext")).flatMap((d) => {
-        const ctx = this.nodeOf(d);
-        return ctx && isBoundedContext(ctx) ? ctx.members.filter(isChannel) : [];
-      });
-      return this.createScopeForNodes(channels);
+      return this.createScopeForNodes(projectNodes(context.container).filter(isChannel));
     }
-    // `timerSource sweep { for: SweepTick, … }` — the `for:` event resolves to
-    // any event declared anywhere in the enclosing system.  Events are not
-    // globally exported (the same reason the tenancy/workflow arms above exist),
-    // so without this arm a system-scope timerSource could never link to a
-    // context-nested tick event.  System-wide, because a timerSource is
-    // infrastructure that may fire an event from any context it hosts.
-    if (context.container.$type === "TimerSource" && context.property === "event") {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return EMPTY_SCOPE;
-      return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isEventDecl));
-    }
-    // Reactor / projection-fold event subscriptions — `on(e: OrderPlaced)` in a
-    // workflow or projection resolves system-wide, not context-local (M-T4.4
-    // channels.md cross-context choreography: a Shipping reactor
-    // consumes Orders' OrderPlaced).  Same targeted-scope shape as the
-    // timerSource arm above: events stay unexported globally, so the widening
-    // applies ONLY in these two subscription positions.  Within one deployable
-    // the in-process dispatcher already merges hosted contexts' channels ∪
-    // workflows (`deriveEventSubscriptions`); across deployables delivery
-    // needs a broker binding — gated by `loom.channel-consumer-unwired`.
+    // An event subscription — `on(e: OrderPlaced)` in a workflow or a
+    // projection fold, and `timerSource sweep { for: SweepTick }` — resolves to
+    // an event of any context of the project: a Shipping reactor consumes
+    // Orders' OrderPlaced, and a timerSource may fire an event of any context it
+    // hosts.  Events are not globally exported, so the widening applies ONLY in
+    // these positions.  Within one deployable the in-process dispatcher merges
+    // hosted contexts' channels and workflows (`deriveEventSubscriptions`);
+    // across deployables delivery needs a broker binding, gated by
+    // `loom.channel-consumer-unwired`.
     if (
-      (context.container.$type === "OnDecl" || context.container.$type === "ProjectionOn") &&
+      (context.container.$type === "TimerSource" ||
+        context.container.$type === "OnDecl" ||
+        context.container.$type === "ProjectionOn") &&
       context.property === "event"
     ) {
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return super.getScope(context); // context-local fallback outside a system
-      return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isEventDecl));
+      return this.createScopeForNodes(projectNodes(context.container).filter(isEventDecl));
     }
     // `menu { link Orders.List }` (the refused legacy block) — a page link resolves within the enclosing
     // ui, by BOTH the page's bare name (`Home`, a unique top-level page) AND its
@@ -322,21 +340,17 @@ export class DddScopeProvider extends DefaultScopeProvider {
         )
       : super.getScope(context);
     // Event-triggered `create(e: X)` is a subscription position like `on(e: X)`
-    // — its event resolves system-wide (M-T4.4 cross-deployable choreography:
-    // a Shipping starter reacts to Orders' event received over a wired broker
-    // channel).  Events aren't globally exported, so widen here with the same
-    // targeted-arm shape as the OnDecl/ProjectionOn/timerSource arms; the
-    // local (same-document) declaration still wins via the default scope.
-    // Payloads (command params) and union variants deliberately stay
-    // context-local — the widening gates on the create-param position
-    // itself, not the broader `allowTransport`.
-    const systemEventDescs = (): AstNodeDescription[] => {
+    // — its event may be any context's.  Events aren't globally exported, so
+    // widen here as the subscription arm in `ownScope` does.  Payloads (command
+    // params) and union variants deliberately stay context-local — the widening
+    // gates on the create-param position itself, not the broader
+    // `allowTransport`.
+    const projectEventDescs = (): AstNodeDescription[] => {
       if (!inWorkflowCreateParam(context.container)) return [];
-      const system = AstUtils.getContainerOfType(context.container, isSystem);
-      if (!system) return [];
-      return [...AstUtils.streamAllContents(system).filter(isEventDecl)].map((e) =>
-        this.descriptions.createDescription(e, e.name),
-      );
+      return projectNodes(context.container)
+        .filter(isEventDecl)
+        .map((e) => this.descriptions.createDescription(e, e.name))
+        .toArray();
     };
     if (!aggregate) {
       // Outside an aggregate (operation-param-on-page, event field, workflow
@@ -353,10 +367,12 @@ export class DddScopeProvider extends DefaultScopeProvider {
           (d.type === "Projection" && allowProjection),
         allowTransport ? undefined : (d) => isTransportType(d.type),
       );
-      // Only names the filtered scope can't already resolve — a same-document
-      // event stays the winner; the widening adds the foreign ones.
-      const extra = systemEventDescs().filter((d) => !filtered.getElement(d.name));
-      return extra.length > 0 ? this.createScope(extra, filtered) : filtered;
+      // Behind the filtered scope, so what it already offers stays the winner
+      // for a bare name; `Context.Event` picks among all of them.
+      const extra = projectEventDescs();
+      return extra.length > 0
+        ? this.createScope(Array.from(filtered.getAllElements()), this.createScope(extra))
+        : filtered;
     }
     // Inside an aggregate: filter out entity-parts owned by *other*
     // aggregates.  Same-aggregate parts and all enums/VOs/aggregates pass.
@@ -415,30 +431,44 @@ const QUALIFIABLE_SLOTS = new Set([
   "Adapter.port",
 ]);
 
-/** A slot's scope, widened with `Context.Name`: a qualified name resolves to
- *  the declaration of that name the slot's own scope offers whose enclosing
- *  context is `Context`.  A bare name resolves exactly as the slot's scope
- *  does. */
+/** A slot's scope with the two name rules of a declaration reference.  A bare
+ *  name means the enclosing context's declaration when it has one, whatever
+ *  else the slot's scope offers under that name (`local-decl.ts`); it resolves
+ *  to nothing when the slot does not offer the local one.  `Context.Name`
+ *  resolves to the declaration of that name in that context. */
 class ContextQualifiedScope implements Scope {
   constructor(
     private readonly inner: Scope,
+    private readonly localTo: (name: string) => AstNode[],
     private readonly nodeOf: (d: AstNodeDescription) => AstNode | undefined,
   ) {}
 
   getElement(name: string): AstNodeDescription | undefined {
     const dot = name.indexOf(".");
-    if (dot < 0) return this.inner.getElement(name);
-    return this.qualified(name.slice(0, dot), name.slice(dot + 1)).head();
+    if (dot >= 0) return this.qualified(name.slice(0, dot), name.slice(dot + 1)).head();
+    const local = this.localTo(name);
+    return local.length === 0 ? this.inner.getElement(name) : this.among(local, name).head();
   }
 
   getElements(name: string): Stream<AstNodeDescription> {
     const dot = name.indexOf(".");
-    if (dot < 0) return this.inner.getElements(name);
-    return this.qualified(name.slice(0, dot), name.slice(dot + 1));
+    if (dot >= 0) return this.qualified(name.slice(0, dot), name.slice(dot + 1));
+    const local = this.localTo(name);
+    return local.length === 0 ? this.inner.getElements(name) : this.among(local, name);
   }
 
   getAllElements(): Stream<AstNodeDescription> {
     return this.inner.getAllElements();
+  }
+
+  private among(nodes: readonly AstNode[], name: string): Stream<AstNodeDescription> {
+    return this.inner
+      .getAllElements()
+      .filter((d) => d.name === name)
+      .filter((d) => {
+        const node = this.nodeOf(d);
+        return !!node && nodes.includes(node);
+      });
   }
 
   private qualified(context: string, name: string): Stream<AstNodeDescription> {
@@ -625,9 +655,8 @@ function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
     if (api) apis.push(api);
   }
   // A page that names an api directly (`SalesApi.shipOrder`, `onResult: r => match r { … }`)
-  // reaches every api of its system.
-  const system = AstUtils.getContainerOfType(ui, isSystem);
-  for (const m of system?.members ?? []) if (isApi(m) && !apis.includes(m)) apis.push(m);
+  // reaches every api of the project.
+  for (const m of projectNodes(ui).filter(isApi)) if (!apis.includes(m)) apis.push(m);
   for (const api of apis) {
     const subdomain = apiCoveredSubdomain(api);
     if (!subdomain) continue;

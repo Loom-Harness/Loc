@@ -76,8 +76,9 @@ QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, o
 ### The scaffolded frame
 
 On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
-it with the pages. The menu lists each aggregate's list, the workflows, then every page you wrote that
-has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
+workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
+that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
 the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
 `SessionMenu` component that signs out.
 
@@ -95,7 +96,7 @@ component SessionMenu() {
 frame: Frame {
   banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
   nav: Nav {
-    NavSection { "Aggregates", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
+    NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
     NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
     testid: "nav-sidebar"
   }
@@ -105,7 +106,7 @@ frame: Frame {
 ```tsx
 // src/App.tsx
 <Frame hasBanner={ true } bannerEnd={<><LocaleSwitcher /><SessionMenu /></>} nav={<><nav data-testid="nav-sidebar" …>
-  <NavSection label={<>Aggregates</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
+  <NavSection label={<>Ordering</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
   …
 ```
 
@@ -793,6 +794,22 @@ Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
 create/delete lifecycle, e.g. `has crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
+
+`crud`'s `update` takes every writable field, containments included, and no
+public operation can take an entity part (`loom.entity-part-param-unsupported`).
+On an aggregate with parts, declare `update` yourself over the other fields:
+a declared member replaces the macro's one of the same name, and `crud` still
+adds `create` and `destroy`.
+
+```ddd
+aggregate Order is optimisticallyConcurrent, has crud {
+  ref: string
+  lines: Line[]
+  entity Line { sku: string  qty: int }
+  operation update(ref: string) { this.ref := ref }
+  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+}
+```
 
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 

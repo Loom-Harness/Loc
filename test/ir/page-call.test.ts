@@ -294,6 +294,17 @@ language Domain { term Order { plural: Orders } }
     ).toEqual([]);
   });
 
+  it("refuses a toast that reads a page state", async () => {
+    // The arm runs inside the form's dialog, a component of its own.
+    const src = form(
+      "SalesApi.shipOrder, onResult: r => match r { Order o => toast(who), Rejected e => toast(e.reason) }",
+    ).replace('route: "/board/:id"', 'route: "/board/:id"\n      state { who: string = "me" }');
+    const found = validateLoomModel(await lowered(src))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(found.join("\n")).toMatch(/cannot read 'who'/);
+  });
+
   it("refuses an arm that is not a form effect", async () => {
     const found = await problems(
       "SalesApi.shipOrder, onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",
@@ -368,7 +379,7 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses a route no call names", async () => {
     expect(
-      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2) }"),
+      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2).count }"),
     ).toContain("loom.api-call-argument");
   });
 
@@ -406,12 +417,18 @@ system S {
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${frontend}
+    store Desk {
+      state { last: string = "" }
+      action hold(id: string) { last := id }
+      action clear() { last := "" }
+    }
+    component Tile(onPick: action(Order)) { body: Text { "tile" } }
     page Board {
       route: "/board"
       state { note: string = "" }
       action ship(id: Order id) {
         match await SalesApi.shipOrder(id: id, carrier: "dhl") {
-          Order o => { note := "ok" }
+          Ok => { note := "ok" }
           else => { note := "no" }
         }
       }
@@ -432,9 +449,30 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("refuses the wrong number of arguments", async () => {
-    expect(await problems('Button { "Ship", onClick: ship("a", "b") }')).toEqual([
-      "loom.action-payload-mismatch",
+    const { errors } = await parseString(page('Button { "Ship", onClick: ship("a", "b") }'));
+    expect(errors).toEqual([expect.stringContaining("Action 'ship' expects 1 argument, got 2")]);
+  });
+
+  it("treats a store's action like the page's own", async () => {
+    expect(await problems('Button { "Hold", onClick: Desk.hold("o-1") }')).toEqual([]);
+    expect(await problems('Button { "Clear", onClick: Desk.clear }')).toEqual([]);
+    // What the store declares, but not as an action.
+    expect(await problems('Button { "Hold", onClick: Desk.last }')).toEqual([
+      "loom.unresolved-action-ref",
     ]);
+    // What it does not declare is no member of it.
+    for (const call of ["Desk.nope", 'Desk.nope("a")']) {
+      const { errors } = await parseString(page(`Button { "Hold", onClick: ${call} }`));
+      expect(errors, call).toEqual([expect.stringContaining("'nope' is not a member of 'Desk'")]);
+    }
+  });
+
+  it("refuses arguments in a component's callback slot", async () => {
+    for (const call of ['ship("a")', 'Desk.hold("a")']) {
+      expect(await problems(`Tile { onPick: ${call} }`), call).toEqual([
+        "loom.action-payload-mismatch",
+      ]);
+    }
   });
 
   it("refuses arguments in any slot but a button's onClick", async () => {

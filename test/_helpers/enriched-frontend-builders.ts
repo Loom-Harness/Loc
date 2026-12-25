@@ -1,3 +1,8 @@
+import {
+  createWireInvariants,
+  operationWireInvariants,
+  wordChoices,
+} from "../../src/ir/plan/wire-invariants.js";
 // The enriched-IR derivations of the facts a frontend reads off the Frontend
 // Contract: the aggregate model, the page names and the workflow page-object
 // inputs, each built from the enriched contexts instead.
@@ -113,6 +118,7 @@ export function frontendAggregateOf(
     scope: ctx,
     restCreate: emitsRestCreate(agg),
     createFields: createRequestFields(ctx.payloads, agg).map(field),
+    createChoices: wordChoices(createWireInvariants(ctx.payloads, agg)),
     operations: agg.operations
       .filter((o) => o.visibility === "public")
       .map((o) => {
@@ -124,6 +130,7 @@ export function frontendAggregateOf(
           ...(u ? { union: u.variants } : {}),
           paramCount: o.params.length,
           formParams: operationFormParams(o).map((p) => ({ name: p.name, type: p.type })),
+          choices: wordChoices(operationWireInvariants(agg, o)),
         };
       }),
     collections: agg.contains

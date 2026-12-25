@@ -133,7 +133,6 @@ system FindBypass {
       queryHandler GetUnfilteredNote(b: string): Note {
         if let x = Note.find(NoteBody(b)) ignoring * { return x } else { notFound "not_found" }
       }
-      criterion NoteBody(b: string) of Note = this.body == b
       // The same two bypasses over the document shape.
       queryHandler GetNoteByAnyTenant(b: string): Note {
         if let x = Note.find(NoteBody(b)) ignoring tenantOwned {

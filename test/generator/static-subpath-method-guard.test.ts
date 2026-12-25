@@ -53,11 +53,11 @@
 import { describe, expect, it } from "vitest";
 import {
   contextStaticSubpathRoutes,
-  deriveContextOperations,
   explicitStaticSubpaths,
   staticSubpathMethods,
   staticSubpathRoutes,
 } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";

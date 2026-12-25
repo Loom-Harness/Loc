@@ -1575,7 +1575,7 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /where-clause is not queryable/.test(d.message) &&
+          /condition is not queryable/.test(d.message) &&
           /collection projection '\.count'/.test(d.message),
       ),
       JSON.stringify(diags),
@@ -1598,7 +1598,7 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
 `);
     const diags = validateLoomModel(loom);
     expect(
-      diags.some((d) => d.severity === "error" && /where-clause is not queryable/.test(d.message)),
+      diags.some((d) => d.severity === "error" && /condition is not queryable/.test(d.message)),
       JSON.stringify(diags),
     ).toBe(true);
   });
@@ -1729,7 +1729,7 @@ language Domain { term Order { plural: Orders } }
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /'extern' bodies may only contain 'requires' and 'precondition' statements \(found 'assign'\)/.test(
+          /an 'extern' body may only contain 'precondition' statements \(found 'assign'\)/.test(
             d.message,
           ),
       ),
@@ -1760,7 +1760,9 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /references Customer id, but 'Customer' is not mounted/.test(d.message),
+          /references Customer id, but 'Customer' is in no context this deployable reads/.test(
+            d.message,
+          ),
       ),
       JSON.stringify(diags),
     ).toBe(true);
@@ -2159,7 +2161,9 @@ language Domain { term Customer { plural: Customers } }
       diags.some(
         (d) =>
           d.severity === "error" &&
-          /returns an array; a 'let' over a repository read binds a single row/.test(d.message),
+          /reads the whole table, and a workflow reads a list only through a criterion/.test(
+            d.message,
+          ),
       ),
       JSON.stringify(diags),
     ).toBe(true);

@@ -1,0 +1,75 @@
+// A deployable that only listens, in a system whose requests name their tenant
+// by a header (`listener-only.mjs`).  `keeper` serves no api, so it declares no
+// `tenant:`: its listener runs in the tenant of the event it reacts to, and what
+// it writes belongs to that tenant.
+system ListenerOnly {
+  roles { support }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Desk {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy {
+        allow on Org when currentUser.role == support
+        write Org requires currentUser.role == support
+        read AccessRecord requires currentUser.role == support
+      }
+    }
+    context Notes has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud {
+        text: string
+        operation file() { emit NoteFiled { note: id, text: text } }
+      }
+      published event NoteFiled { note: Note id  text: string }
+      channel Filed { carries: [NoteFiled]  retention: log }
+    }
+    context Archive has handlers, multitenancy {
+      aggregate Copy is optimisticallyConcurrent { text: string  create(text: string) { text := text } }
+      command KeepCopy { text: string }
+      commandHandler KeepTheCopy(cmd: KeepCopy): Copy id requires currentUser.isSystem {
+        let c = Copy.create(text: cmd.text)
+        return c.id
+      }
+      workflow Keep {
+        note: Notes.Note id
+        create(e: Notes.NoteFiled) by e.note { send KeepCopy { text: e.text } }
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Desk)
+  storage primary { type: postgres }
+  storage bus { type: kafka }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource notesState { for: Notes, kind: state, use: primary }
+  resource archiveState { for: Archive, kind: state, use: primary }
+  channelSource filed { for: Filed, use: bus }
+
+  deployable desk {
+    platform: node
+    contexts: [Directory, Notes]
+    dataSources: [directoryState, notesState]
+    channels: [filed]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+  deployable keeper {
+    platform: node
+    contexts: [Archive]
+    dataSources: [archiveState]
+    channels: [filed]
+    serves: none
+    port: 4001
+    auth: required
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Copy { plural: Copies }
+  term Keep { plural: Keeps }
+}

@@ -56,7 +56,6 @@ import { directParentName } from "../../../ir/util/containment-parent.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
 import { resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
-import { FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
 
 export interface FilesStoreOptions {
@@ -251,7 +250,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       `  await ${put}(key, bytes, contentType);`,
-      `  return { url: ${JSON.stringify(`${FILES_PATH}/`)} + key, key, contentType, size: bytes.byteLength };`,
+      `  return { url: ${T.fileAddress}(key), key, contentType, size: bytes.byteLength };`,
       "}",
       "",
       "interface FileRef { url: string; key: string; contentType: string; size: number }",
