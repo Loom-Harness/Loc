@@ -11,6 +11,8 @@
 //             it runs when it is sent again                → `src/ir/plan/refused-commit.ts`
 //   refused   a `serializable` handler that loses answers the same
 //   effects   one that may have changed a stored file before that says so
+//   forms     two rows are written together however the aggregate is stored: as a row,
+//             with its parts embedded, as a document, as its events
 //   databases with two databases, two rows of either are written together
 //   apart     a refused workflow whose command to the other database has already
 //             committed says so, and does not say that it can be sent again (drizzle)
@@ -99,6 +101,59 @@ const checkSaves = (databaseUrl, persistence) =>
     );
   });
 
+const FORMS = ["Row", "Emb", "Doc", "Evt"];
+const moves = (name) => `
+      command Move${name} { a: ${name} id, b: ${name} id }
+      commandHandler Move${name}(cmd: Move${name}) {
+        let x = ${name}.get(cmd.a)
+        let y = ${name}.get(cmd.b)
+        x.put(0 - 1)
+        y.put(1)
+      }`;
+const STORED = `
+system SaveOrderForms {
+  subdomain Bank {
+    context Ledger has handlers {${["Row", "Emb", "Doc"].map((name) => `
+      aggregate ${name} is optimisticallyConcurrent, has crud {
+        bal: int
+        operation put(n: int) { bal := bal + n }
+      }`).join("")}
+      event Opened { evt: Evt id }
+      event Put { evt: Evt id, n: int }
+      aggregate Evt persistedAs: eventLog {
+        bal: int
+        create(bal: int) { emit Opened { evt: id } }
+        operation put(n: int) { emit Put { evt: id, n: n } }
+        apply(e: Opened) { bal := 0 }
+        apply(e: Put) { bal := bal + e.n }
+      }${FORMS.map(moves).join("")}
+    }
+  }
+  api BankApi has routes(of: Bank) {
+    ${FORMS.map((name) => `route POST "/move-${name.toLowerCase()}" send Ledger.Move${name}`).join("\n    ")}
+  }
+  storage primary { type: postgres }
+  resource state { for: Ledger, kind: state, use: primary, shape: { Emb: embedded, Doc: document } }
+  resource log { for: Ledger, kind: eventLog, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Ledger] dataSources: [state, log] serves: BankApi port: 4000 }
+}
+language Domain { ${FORMS.map((name) => `term ${name} { plural: ${name}s }`).join(" ")} }
+`;
+
+const checkForms = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, STORED, { dir: "d", name: "save_order_forms" }, async ({ post, send, check, log }) => {
+    const moved = {};
+    for (const name of FORMS.map((n) => n.toLowerCase())) {
+      const row = async () => idOf(await post(`/${name}s`, { bal: 0 }));
+      // Ids grow with time, so the body names the higher one first.
+      const [low, high] = [await row(), await row()];
+      const { status } = await post(`/move-${name}`, { a: high, b: low });
+      const bal = async (id) => JSON.parse((await send("GET", `/${name}s/${id}`)).body).bal;
+      moved[name] = [status, await bal(high), await bal(low)].join();
+    }
+    check("forms: two rows are written together however they are stored", Object.values(moved).every((m) => m === "204,-1,1"), { moved, log: log() });
+  });
+
 /** The context `name` with two rows to change at once, on a deployable with two databases. */
 const accounts = (name, more = "") => `
     context ${name} has handlers {
@@ -132,12 +187,21 @@ system SaveOrderTwo {
           send PutMain { row: a }
           send PutMain { row: b }
         }
+      }
+      command PayBill { bill: Side.SideRow id, a: MainRow id, b: MainRow id }
+      workflow Paid {
+        create(cmd: PayBill) {
+          send Side.PutSide { row: cmd.bill }
+          send PutMain { row: cmd.a }
+          send PutMain { row: cmd.b }
+        }
       }`,
   )}${accounts("Side")}
   }
   api BankApi has routes(of: Bank) {
     route POST "/move-main" send Main.MoveMain
-    route POST "/move-side" send Side.MoveSide
+    route POST "/move-side" send Side.MoveSide${persistence === "mikroorm" ? "" : `
+    route POST "/pay-bill" send Main.PayBill`}
   }
   storage primary { type: postgres }
   storage ledger { type: postgres }
@@ -145,7 +209,7 @@ system SaveOrderTwo {
   resource sideState { for: Side, kind: state, use: ledger }
   deployable d { platform: __PLATFORM__ contexts: [Main, Side] dataSources: [mainState, sideState] serves: BankApi port: 4000 }
 }
-language Domain { term MainRow { plural: MainRows } term SideRow { plural: SideRows }${persistence === "mikroorm" ? "" : " term Pay { plural: Pays }"} }
+language Domain { term MainRow { plural: MainRows } term SideRow { plural: SideRows }${persistence === "mikroorm" ? "" : " term Pay { plural: Pays } term Paid { plural: Paids }"} }
 `;
 
 const checkTwoDatabases = (databaseUrl, persistence) =>
@@ -162,24 +226,27 @@ const checkTwoDatabases = (databaseUrl, persistence) =>
     if (persistence === "mikroorm") return;
 
     const balance = async (id) => (await query(env.DATABASE_URL_LEDGER, `select bal from side.side_rows where id = '${id}'`))[0].bal;
-    const before = await balance(side[0]);
     await query(url, `create function main.hold() returns trigger language plpgsql as $f$ begin
         perform pg_sleep(0.5); return new; end $f$;
       create trigger hold after update on main.main_rows for each row execute function main.hold()`);
     // Each its own row of the other database, so that only the last two sends contend.
     const [a, b] = main;
-    const paid = await Promise.all([
-      post("/workflows/pay", { bill: side[0], a, b }),
-      post("/workflows/pay", { bill: side[1], a: b, b: a }),
-    ]);
-    const lost = paid.find((r) => r.status === 409);
-    const { code, detail } = lost ? JSON.parse(lost.body) : {};
-    check(
-      "apart: a refused workflow names the change another database has stored",
-      paid.some((r) => r.status === 204) && code === "problem.concurrent-write" &&
-        detail.endsWith("this may have happened: a change in another database was stored.") && (await balance(side[0])) === before + 1,
-      { paid, log: log() },
-    );
+    // The workflow's own route, and one that starts a workflow by its command.
+    for (const path of ["/workflows/pay", "/pay-bill"]) {
+      const before = await balance(side[0]);
+      const paid = await Promise.all([
+        post(path, { bill: side[0], a, b }),
+        post(path, { bill: side[1], a: b, b: a }),
+      ]);
+      const lost = paid.find((r) => r.status === 409);
+      const { code, detail } = lost ? JSON.parse(lost.body) : {};
+      check(
+        `apart: a workflow refused on ${path} names the change another database has stored`,
+        paid.some((r) => r.status === 204) && code === "problem.concurrent-write" &&
+          detail.endsWith("this may have happened: a change in another database was stored.") && (await balance(side[0])) === before + 1,
+        { paid, log: log() },
+      );
+    }
   });
 
 /** Print the checks for both adapters; returns how many failed. */
@@ -187,7 +254,7 @@ export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }
