@@ -78,8 +78,6 @@ describe("a fix-it suggestion is spelled in the language it suggests", () => {
         if (!/^[a-z][A-Za-z0-9_]*$/.test(lead)) continue;
         blockSpans++;
         if (keywords.has(lead)) continue;
-        // `loom.removed-*` quotes the dropped spelling it refuses.
-        if (key.startsWith("loom.removed-")) continue;
         offenders.push(`${key}: \`${span.slice(0, 90)}\` — '${lead}' is not a grammar keyword`);
       }
     }

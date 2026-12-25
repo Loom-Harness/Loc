@@ -60,6 +60,7 @@ import {
   hasUpdateOnlyStamps,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
   stampUpdateCall,
   stampUpsertCall,
 } from "./audit-stamp.js";
@@ -491,7 +492,7 @@ export function renderMikroEmbeddedRepository(
       usesRaw && `import { raw } from "@mikro-orm/core";`,
       tsImportSlot(barrel("entities")),
       maskUserImport(agg, repo),
-      audited && stampImportLine(agg, { update: versioned || guarded }),
+      audited && stampImportLine(agg, { update: versioned || guarded || stampsOnUpdate(agg) }),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,

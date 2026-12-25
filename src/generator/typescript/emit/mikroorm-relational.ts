@@ -80,6 +80,7 @@ import {
   insertStampEntries,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
   stampUpdateCall,
   stampUpsertCall,
   updateStampEntries,
@@ -1166,7 +1167,7 @@ export function renderMikroRepository(
       // Persist-time audit stamping helper — pulled in only when this
       // aggregate's `save()` stamps (audited).  Stamps the audit columns from
       // the ambient request principal at the upsert (db/audit-stamp.ts).
-      audited && stampImportLine(agg, { update: versioned || guarded }),
+      audited && stampImportLine(agg, { update: versioned || guarded || stampsOnUpdate(agg) }),
       // The aggregate root + its contained entity parts (same domain module).
       `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
       voImportLine,

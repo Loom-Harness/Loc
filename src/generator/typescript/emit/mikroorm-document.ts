@@ -52,10 +52,10 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
-  documentUpdateStamps,
   stampDocumentUpdateData,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
 } from "./audit-stamp.js";
 import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
@@ -225,9 +225,7 @@ export function renderMikroDocumentRepository(
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
   const docData = docAudited ? `data: ${stampInsertCall(agg, "data")}` : "data";
-  const updateData = documentUpdateStamps(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data")}`
-    : "data";
+  const updateData = stampsOnUpdate(agg) ? `data: ${stampDocumentUpdateData(agg, "data")}` : "data";
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -375,7 +373,7 @@ export function renderMikroDocumentRepository(
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
       `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-      docAudited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
+      docAudited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

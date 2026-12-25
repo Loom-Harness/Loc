@@ -1,0 +1,49 @@
+{
+  "title": "`allow own` and `allow local … when` / `where` on data with no tenant: reads, writes, counts, `ignoring *`, references and a listener, on a table and a document",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a level rule on data with no tenant is a post-freeze construct (`policy:levelWithoutTenant@context`)",
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/memos/{id}": "destroy",
+      "route:DELETE /api/refunds/{id}": "destroy",
+      "route:GET /api/refunds": "autoFindAll",
+      "route:GET /api/refunds/{id}": "getById",
+      "route:GET /api/workflows/settle/instances": "autoFindAll",
+      "route:GET /api/workflows/settle/instances/{id}": "getById",
+      "route:POST /api/refunds/{id}/update": "crudishUpdate"
+    }
+  },
+  "authzGate": {
+    "//": "Each role's rows are asserted by the fixture's own `test e2e`, with callers it names.",
+    "create POST /api/memos": "levelRuleByFixture",
+    "create POST /api/orders": "levelRuleByFixture",
+    "destroy DELETE /api/memos/{id}": "levelRuleByFixture",
+    "destroy DELETE /api/orders/{id}": "levelRuleByFixture",
+    "explicitHandler DELETE /api/memos/{id}": "levelRuleByFixture",
+    "explicitHandler DELETE /api/orders/{id}": "levelRuleByFixture",
+    "explicitHandler GET /api/memos": "levelRuleByFixture",
+    "explicitHandler GET /api/memos/{id}": "levelRuleByFixture",
+    "explicitHandler GET /api/orders": "levelRuleByFixture",
+    "explicitHandler GET /api/orders/unfiltered": "levelRuleByFixture",
+    "explicitHandler GET /api/orders/{id}": "levelRuleByFixture",
+    "explicitHandler POST /api/memos/{id}/update": "levelRuleByFixture",
+    "explicitHandler POST /api/orders/{id}/settle": "levelRuleByFixture",
+    "explicitHandler POST /api/orders/{id}/update": "levelRuleByFixture",
+    "find GET /api/memos": "levelRuleByFixture",
+    "find GET /api/orders": "levelRuleByFixture",
+    "getById GET /api/memos/{id}": "levelRuleByFixture",
+    "getById GET /api/orders/{id}": "levelRuleByFixture",
+    "operation POST /api/memos/{id}/update": "levelRuleByFixture",
+    "operation POST /api/orders/{id}/settle": "levelRuleByFixture",
+    "operation POST /api/orders/{id}/update": "levelRuleByFixture"
+  }
+}
