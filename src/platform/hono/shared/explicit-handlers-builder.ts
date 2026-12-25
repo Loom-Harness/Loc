@@ -7,7 +7,7 @@
 // `route <METHOD> "<path>" -> <Ctx>.<Handler>` api bindings and emits one
 // per-served-api router file:
 //
-//   commandHandler / queryHandler + route <M> <p> → an `app.openapi(createRoute
+//   commandHandler / queryHandler + route <M> <p> → an `serve(app, createRoute
 //     ({ method, path, ... }), async (__c) => { ... })` route whose body
 //     runs the handler's workflow-statement body directly.
 //
@@ -17,7 +17,7 @@
 // own router shell, so the shipped workflow emitter stays byte-identical.  Hono
 // has no mediator seam, so — unlike .NET, which emits `ICommand`/`IQuery`
 // records + handler classes — each handler's logic is emitted DIRECTLY as an
-// `app.openapi` route: bind the wire-coerced params to locals, construct repos
+// `serve(app, …)` route: bind the wire-coerced params to locals, construct repos
 // inline, render the body statements, save at exit, then return the value.
 //
 // Param binding (M-T5.10 handler-param rewrite): a handler takes either a plain

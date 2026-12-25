@@ -232,6 +232,7 @@ import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-table
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
+import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -297,7 +298,6 @@ import {
   apisServedBy,
   RAW_BODY_TOO_LARGE,
   RAW_BODY_TOO_LARGE_CODE,
-  REDIRECT_NOT_ALLOWED_CODE,
   routeTakesRawBody,
 } from "../../../ir/util/routed-handler.js";
 import { hasValueObjectInvariants } from "../../../ir/util/value-object-invariants.js";
@@ -375,6 +375,7 @@ import {
   renderSendResultPurge,
   renderSendResultStore,
 } from "./send-result-store-builder.js";
+import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
@@ -681,8 +682,6 @@ export function problemDetailsTs(
   routeTypes: readonly (readonly [string, string])[] = [],
   /** A served `send` route binds a field to the raw body (`readRawBody`). */
   rawBody = false,
-  /** A served route has a `reply { … }` block (`replyWith`). */
-  reply = false,
   /** The app limits request bodies (`limitBody`). */
   limits = rawBody,
 ): string {
@@ -965,12 +964,6 @@ export function frameworkProblemFields(status: number, detail: string): { title:
   return { title, detail: said, code: frameworkCode(status, detail) };
 }
 
-/** The same refusal as a body, for a middleware that has no route to answer on. */
-export function frameworkProblemBody(status: number, detail: string, instance: string): string {
-  const { title, detail: said, code } = frameworkProblemFields(status, detail);
-  return JSON.stringify({ type: "about:blank", title, status, detail: said, instance, code });
-}
-
 /** The aggregate each \`/api/<segment>\` route serves: a refusal answered for one
  *  carries its identity key as \`params.type\`. */
 const AGGREGATE_TYPES: ReadonlyMap<string, string> = new Map<string, string>([${routeTypes.map(([seg, type]) => `\n  [${JSON.stringify(seg)}, ${JSON.stringify(type)}],`).join("")}${routeTypes.length > 0 ? "\n" : ""}]);
@@ -1026,7 +1019,7 @@ const JSON_MEDIA_TYPE = /^application\\/([a-z-.]+\\+)?json(;\\s*[a-zA-Z0-9\\-]+=
  *  contract covers it.  Thrown rather than returned so the router's existing
  *  \`HTTPException\` arm renders it as the same \`application/problem+json\` body
  *  every other framework fault uses. */
-export function requireJsonContentType(c: Context): void {
+export function requireJsonContentType(c: Pick<Context, "req">): void {
   const contentType = c.req.header("Content-Type");
   if (contentType && JSON_MEDIA_TYPE.test(contentType)) return;
   throw new HTTPException(${wireStatus("unsupported-media-type")}, { message: ${JSON.stringify(wireFixedDetail("unsupported-media-type"))} });
@@ -1073,71 +1066,8 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
-${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
+${limits ? LIMIT_BODY_TS : ""}${rawBody ? RAW_BODY_TS : ""}`;
 }
-
-/** The answer of a route with a \`reply { … }\` block: the result record laid on
- *  the response by its reply plan (\`routeReplyPlan\`).  A header-bound field
- *  absent from the record sends no header.  The attachment's file name is
- *  quoted with the characters a quoted string cannot carry replaced, and also
- *  sent percent-encoded (RFC 6266). */
-const REPLY_TS = `
-/** A same-origin path, or an absolute URL on the request's origin or a
- *  declared one.  A scheme-relative \`//host\` is another origin. */
-function redirectAllowed(c: Context, target: string, origins: string[]): boolean {
-  if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\")) return true;
-  let url: URL;
-  try {
-    url = new URL(target);
-  } catch {
-    return false;
-  }
-  return url.origin === new URL(c.req.url).origin || origins.includes(url.origin);
-}
-
-export function replyWith(
-  c: Context,
-  answer: ${refType(tsNamed(NODE_MODULES.wire, "Wire"))}<object>,
-  status: number,
-  spec: {
-    raw?: { field: string; mediaType: string; bytes: boolean };
-    headers: [field: string, header: string][];
-    attachment?: string;
-    /** A redirect: the origins its Location may name beyond the request's own. */
-    redirect?: { origins: string[] };
-  },
-): Response {
-  const value = answer as unknown as Record<string, unknown>;
-  const headers: Record<string, string> = {};
-  const rest: Record<string, unknown> = { ...value };
-  for (const [field, header] of spec.headers) {
-    const v = value[field];
-    if (v != null) headers[header] = String(v);
-    delete rest[field];
-  }
-  if (spec.attachment) {
-    const name = String(value[spec.attachment] ?? "");
-    headers["content-disposition"] = \`attachment; filename="\${name.replace(/["\\\\\\r\\n]/g, "_")}"; filename*=UTF-8''\${encodeURIComponent(name)}\`;
-    delete rest[spec.attachment];
-  }
-  if (spec.redirect) {
-    // A Location outside the allowed origins is an open redirect: refused.
-    if (!redirectAllowed(c, headers["location"] ?? "", spec.redirect.origins)) {
-      c.get("log")?.error({ event: "redirect_not_allowed", status: ${wireStatus("internal")} });
-      return ${ref(tsNamed(NODE_MODULES.wire, "answerProblem"))}(c, ${wireStatus("internal")}, { title: ${JSON.stringify(wireTitle("internal"))}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} });
-    }
-    return c.body(null, status as never, headers);
-  }
-  if (spec.raw) {
-    const body = value[spec.raw.field];
-    headers["content-type"] = spec.raw.bytes ? spec.raw.mediaType : \`\${spec.raw.mediaType}; charset=utf-8\`;
-    const bytes =
-      body instanceof Uint8Array ? body : spec.raw.bytes ? Uint8Array.from(Buffer.from(String(body ?? ""), "base64")) : String(body ?? "");
-    return c.body(bytes as never, status as never, headers);
-  }
-  return c.json(rest, status as never, headers);
-}
-`;
 
 /** The ceiling every request body stands under (`src/ir/plan/body-limit.ts`). */
 const LIMIT_BODY_TS = `
@@ -1186,7 +1116,7 @@ const emptiedBodies = new WeakSet<Request>();
 
 /** The raw request body, read up to \`max\` bytes; one byte more answers
  *  ${RAW_BODY_TOO_LARGE} without reading the rest. */
-export async function readRawBody(c: Context, max: number): Promise<Uint8Array> {
+export async function readRawBody(c: Pick<Context, "req">, max: number): Promise<Uint8Array> {
   const raw = c.req.raw;
   if (raw.body === null || emptiedBodies.has(raw)) return new Uint8Array(0);
   const tooLarge = (): HTTPException =>
@@ -1250,13 +1180,6 @@ export interface ProvLineage {
   computedValue: unknown;
 }
 `;
-
-/** Does a route this deployable serves have a `reply { … }` block? */
-function servesReply(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
-  return apisServedBy(system.deployable, system.sys.apis).some((api) =>
-    api.routes.some((r) => r.binding.kind === "send" && r.binding.reply.length > 0),
-  );
-}
 
 /** Does a route this deployable serves read bytes off the body (a raw body or
  *  a multipart part)? */
@@ -1521,7 +1444,6 @@ export function generateTypeScriptForContexts(
       emitDomainFloorCodes,
       aggregateRouteTypes(contexts),
       servesRawBody(system),
-      servesReply(system),
       true,
     ),
   );
@@ -2016,6 +1938,7 @@ export function generateTypeScriptForContexts(
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
+  const uploadCleanup = fileUpload !== undefined && recordsUploads(system.deployable, system.sys);
   if (fileUpload && system) {
     const tenantMember = tenantMemberOf(system.sys, system.deployable);
     writeStore(
@@ -2029,9 +1952,22 @@ export function generateTypeScriptForContexts(
         authRequired,
         ...(authRequired && tenantMember ? { tenantMember } : {}),
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+        ...(uploadCleanup
+          ? {
+              uploads: {
+                tables: systemTables,
+                ...(databases ? { databases: databases.map((d) => d.name) } : {}),
+                outbox: durableEvents,
+              },
+            }
+          : {}),
       }),
     );
     out.set(NODE_FILES.filesWire, buildFilesWire());
+    if (uploadCleanup) {
+      writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
+      out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
+    }
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
@@ -2948,10 +2884,12 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
   }
 
-  // The write-only marks ship where a schema has such a member.
-  const writeOnlyModule = `/${NODE_FILES.writeOnly.replace(/\.ts$/, "")}"`;
-  if ([...out.values()].some((text) => text.includes(writeOnlyModule))) {
-    out.set(NODE_FILES.writeOnly, kitFile("node", NODE_FILES.writeOnly));
+  // The write-only marks ship where a schema has such a member, the reply writer
+  // where a route has a `reply { … }` block, and `serve()` where there is a route.
+  for (const file of [NODE_FILES.writeOnly, NODE_FILES.reply, NODE_FILES.route]) {
+    const module = `/${file.replace(/\.ts$/, "")}"`;
+    if ([...out.values()].some((text) => text.includes(module)))
+      out.set(file, kitFile("node", file));
   }
 
   // The test clock ships as kit source, only for a model whose tests move time.
@@ -3106,6 +3044,8 @@ export function generateTypeScriptForContexts(
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
+    // The deletion of uploads no row holds.
+    uploadCleanup,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some(
@@ -3716,6 +3656,7 @@ interface ProjectEntryConfig {
   readonly inboxPurge: boolean;
   /** Some body sends to another database (`keepsSendResults`). */
   readonly sendResultPurge: boolean;
+  readonly uploadCleanup: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3771,6 +3712,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     outboxRelay,
     inboxPurge,
     sendResultPurge,
+    uploadCleanup,
     hasRealtime,
     oidc,
     hasTimers,
@@ -4068,6 +4010,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
     sendResultPurge ? "stopSendResultPurge();" : null,
+    uploadCleanup ? "stopUploadCleanup();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -4124,7 +4067,8 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     }),
   );
   const purge = purges ? `${purges}\n` : "";
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
+  const cleanup = uploadCleanup ? `const stopUploadCleanup = ${T.startUploadCleanup}(db);\n` : "";
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${cleanup}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";

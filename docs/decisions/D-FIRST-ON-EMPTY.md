@@ -1,5 +1,7 @@
 # D-FIRST-ON-EMPTY — `first` is partial and fails on an empty collection; `firstOrNull` is the total form
 
+**Reference:** [ch 05 § Collection operators](../language-reference/05-expressions.md#collection-operators)
+
 **Status:** PINNED — APPLIED (wave C2 packet 2n).  RS-36 is minted in
 [`conformance-semantics.md`](../conformance-semantics.md); ledger row `F2-EXPR-7`
 is `done`.

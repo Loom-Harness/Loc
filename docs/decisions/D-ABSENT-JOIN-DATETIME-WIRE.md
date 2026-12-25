@@ -1,5 +1,7 @@
 # D-ABSENT-JOIN-DATETIME-WIRE — an absent join value is wire `null` on every target; sub-second datetimes ship as milliseconds
 
+**Reference:** [ch 10 § Query-time projection](../language-reference/10-repositories-and-queries.md#query-time--from--select-), [ch 04 § `datetime` on the wire](../language-reference/04-type-system.md#datetime-on-the-wire)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** Two wire-form questions the `G2667-D3` row left open: what does a

@@ -1,2 +1,3 @@
 d GET /api/boxes (failed)
 d GET /api/boxes/{id} (failed)
+d GET /api/visits/{visit}/was-admitted (no row)

@@ -32,6 +32,7 @@ import type { BodyGatePlan, HoistedGate } from "../../../../ir/plan/gate-ladder.
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, lookupOp } from "../../../../ir/plan/index.js";
 import { recordsOverrides } from "../../../../ir/plan/override-record.js";
+import { projectionQueryParams } from "../../../../ir/plan/projection-params.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
 import {
   mergePatchArgs,
@@ -668,7 +669,7 @@ export function honoWorkflowStmtTarget(
           tsNamed(NODE_MODULES.queryProjections, queryProjectionReaderName(queryTime)),
         );
         const entries = (st.args ?? []).map(
-          (a, i) => `${queryTime.params[i]!.name}: ${renderArg(a)}`,
+          (a, i) => `${projectionQueryParams(queryTime, ctx)[i]!.name}: ${renderArg(a)}`,
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
         return boundRead(

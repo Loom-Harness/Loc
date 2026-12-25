@@ -74,6 +74,8 @@ const JS_CONTAINER_GLOBALS = [
   "WeakMap",
   "WeakSet",
 ] as const;
+/** The JavaScript class a model type named `Error` shadows. */
+const ERROR_CLASS = "Error";
 export type JsContainerGlobal = (typeof JS_CONTAINER_GLOBALS)[number];
 
 /** The pseudo-module a JavaScript global is referenced "from": it is never
@@ -86,11 +88,11 @@ const GLOBAL_MODULE = "globalThis";
  *  module that binds a model type of that name.  A generic position
  *  (`Map<…>`, `new Set<string>()`) needs no marker: model types are never
  *  generic, so the finalizer qualifies it from the text. */
-export function jsGlobal(name: JsContainerGlobal): string {
+export function jsGlobal(name: JsContainerGlobal | typeof ERROR_CLASS): string {
   return ref({ lang: "ts", module: GLOBAL_MODULE, name });
 }
 
-/** The container globals `text` shadows: each name a project module's import or
+/** The container globals and `Error` that `text` shadows: each name a project module's import or
  *  a top-level declaration binds. */
 function shadowedGlobals(text: string, markers: readonly ImportSymbol[]): ReadonlySet<string> {
   const bound = topLevelDeclarations(text);
@@ -98,7 +100,7 @@ function shadowedGlobals(text: string, markers: readonly ImportSymbol[]): Readon
     if ([...specs].some((spec) => spec.startsWith(".") || spec.startsWith("~"))) bound.add(local);
   }
   for (const s of markers) if (s.module.startsWith("~/")) bound.add(spelling(s));
-  return new Set(JS_CONTAINER_GLOBALS.filter((g) => bound.has(g)));
+  return new Set([...JS_CONTAINER_GLOBALS, ERROR_CLASS].filter((g) => bound.has(g)));
 }
 
 /** String literals and comments (left as they are), or a shadowed global in a
@@ -109,13 +111,28 @@ const qualifyRe = (names: ReadonlySet<string>): RegExp =>
     "g",
   );
 
-/** `text` with every generic use of a shadowed global spelled `globalThis.X`. */
+/** `text` with every generic use of a shadowed global, and every use of a
+ *  shadowed `Error` as the JavaScript class, spelled `globalThis.X`. */
 function qualifyShadowedGlobals(text: string, names: ReadonlySet<string>): string {
   if (names.size === 0) return text;
-  return text.replace(qualifyRe(names), (whole, literal: string | undefined, name: string) =>
-    literal !== undefined ? whole : `${GLOBAL_MODULE}.${name}`,
+  const qualified = text.replace(
+    qualifyRe(names),
+    (whole, literal: string | undefined, name: string) =>
+      literal !== undefined ? whole : `${GLOBAL_MODULE}.${name}`,
   );
+  return names.has(ERROR_CLASS)
+    ? qualified.replace(ERROR_CLASS_USE, (whole, literal: string | undefined, before: string) =>
+        literal !== undefined ? whole : `${before}${GLOBAL_MODULE}.${ERROR_CLASS}`,
+      )
+    : qualified;
 }
+
+/** String literals and comments (left as they are), or `Error` where only the
+ *  JavaScript class can stand: nothing tests, extends, throws or tags a
+ *  model type.
+ *  Any other construction may be a value object's, so it is `jsGlobal`'s. */
+const ERROR_CLASS_USE =
+  /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(\b(?:instanceof|extends|(?:throw\s+|__rollback\s*=\s*|Object\.assign\()new)\s+)Error\b/g;
 
 /** A reference to `sym` in a type position (an annotation, `implements`, a
  *  type argument): it needs the binding only at compile time. */

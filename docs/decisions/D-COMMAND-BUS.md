@@ -1,5 +1,7 @@
 # D-COMMAND-BUS — a command or query record has one handler, decided once
 
+**Reference:** [ch 13 § `send`](../language-reference/13-workflows.md#send)
+
 **Status:** decided by the owner, 2026-11-16 (rulings 130, 153, 264–281 on the
 transaction-scoping design).
 

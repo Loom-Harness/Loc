@@ -42,8 +42,8 @@ system AnswerRecords {
       queryHandler AllNotes(t: string): NoteResponse[] { let r = Note.all(Named(t))  return r }
       queryHandler OneNote(id: Note id): NoteResponse { let n = Note.get(id)  return n }
       queryHandler LinesOf(id: Note id): LineResponse[] { let n = Note.get(id)  return n.lines }
-      queryHandler Runs(): RunInstance[] { let r = Run.instances()  return r }
-      queryHandler AnyRun(): RunInstance? { let r = Run.instances()  return r.firstOrNull }
+      queryHandler Runs(): RunInstance paged { let r = Run.instances()  return r }
+      queryHandler BegunRun(id: Note id): RunInstance? { let r = Run.instance(id)  return r.steps > 0 ? r : null }
       queryHandler RunOf(id: Note id): RunInstance { let r = Run.instance(id)  return r }
     }
   }
@@ -54,7 +54,7 @@ system AnswerRecords {
     route GET "/notes/{id}" -> Desk.OneNote
     route GET "/notes/{id}/lines" -> Desk.LinesOf
     route GET "/runs" -> Desk.Runs
-    route GET "/runs/any" -> Desk.AnyRun
+    route GET "/runs/{id}/begun" -> Desk.BegunRun
     route GET "/runs/{id}" -> Desk.RunOf
   }
   storage pg { type: postgres }
