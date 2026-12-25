@@ -43,17 +43,17 @@ describe("the history store", () => {
   it.each([false, true])("opens each aggregate that keeps history, by its row (mikro: %s)", (m) => {
     expect(openers(ctx, m)).toEqual({
       AccountHistory: [
-        "lineage(row: ReadOnlyAccount",
-        "trail(row: Account",
-        "trailPage(row: Account",
+        "lineage(row: LoadedAccount",
+        "trail(row: LoadedAccount",
+        "trailPage(row: LoadedAccount",
       ],
-      TariffHistory: ["trail(row: Tariff", "trailPage(row: Tariff"],
+      TariffHistory: ["trail(row: LoadedTariff", "trailPage(row: LoadedTariff"],
     });
   });
 
   it("reads a page of the trail only where a handler answers one", async () => {
     const unread = await context(FIXTURE.replace("context People has handlers", "context People"));
-    expect(openers(unread, false).TariffHistory).toEqual(["trail(row: Tariff"]);
+    expect(openers(unread, false).TariffHistory).toEqual(["trail(row: LoadedTariff"]);
   });
 
   it("is absent from a context that keeps none", async () => {
