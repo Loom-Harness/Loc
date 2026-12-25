@@ -123,7 +123,6 @@ import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
-import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
 import { tenancyFacts } from "./tenancy-facts.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -282,10 +281,6 @@ interface Inventory {
   userIdType?: TypeRef;
   /** The `user { … }` block's field names, when the workspace declares one. */
   userFields?: Set<string>;
-  /** The contexts a deployable's `contexts: [...]` serves directly — each
-   *  such context gets the scaffold's contract records spliced (see
-   *  `spliceImplicitApiContracts`). */
-  servedContexts: Set<string>;
   /** The hosts this pass has already expanded.  A sibling a macro emits is
    *  expanded when it is spliced, and the first sweep's live AST stream then
    *  reaches it again; expanding it twice would apply its capabilities twice. */
@@ -307,7 +302,6 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Role: new Map(),
     Api: new Map(),
     Capability: new Map(),
-    servedContexts: new Set(),
     expanded: new WeakSet(),
     tenancies: [],
   };
@@ -335,9 +329,6 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   // What a project states about itself (who it serves, its tenancy, its user).
   const scanFacts = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
-      if (isDeployable(node)) {
-        for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
-      }
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
@@ -453,7 +444,6 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
     // A recovered AST (the document has a syntax error) can lack a member's
     // type, so no contract is derived from it; the syntax error is reported.
     if (kind === "context" && !hasSyntaxErrors(doc)) {
-      spliceImplicitApiContracts(node as BoundedContext, inv);
       const unions = eventStreamUnions(node as BoundedContext);
       if (unions.length > 0) spliceIntoTarget(node, unions);
       const stats = queueStatsRecords(node as BoundedContext);
@@ -480,27 +470,6 @@ function spliceAggregateRepositories(model: Model): void {
     const repos = aggregateRepositories(ctx);
     if (repos.length > 0) spliceIntoTarget(ctx, repos);
   }
-}
-
-/** A deployable's `contexts: [...]` exposes every aggregate of every context it
- *  hosts directly, so each such context carries the same contract
- *  records `has handlers` splices: `<Agg>Response` (+ `<Part>Response`)
- *  and one `command`/`query` record per handler target.  The records are the
- *  declared API contract as real AST, printable as `.ddd` like any source
- *  record.  Its routes and handlers stay derived, so emission is identical with or
- *  without them.
- *
- *  Driven from the CONTEXT side so the splice stays host-local: the api may
- *  live in another file, but the context's own document does the splicing.  A
- *  context already `has handlers` has its records; a hand-declared
- *  record of the same name wins by name in the splice. */
-function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
-  const exposed = inv.servedContexts.has(ctx.name);
-  if (!exposed) return;
-  if (headerCalls(ctx.header).some((c) => c.name === "handlers")) return;
-  const records = contractRecords(ctx);
-  if (records.length === 0) return;
-  spliceIntoTarget(ctx, records);
 }
 
 function hasSyntaxErrors(doc: LangiumDocument): boolean {

@@ -10,6 +10,14 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["hosted"] as const;
 
 export const messages = {
+  // src/language/validators/hosted-records.ts
+  "loom.hosted-context-without-records": (p: {
+    deployable: unknown;
+    context: unknown;
+    records: unknown;
+  }) =>
+    `deployable '${p.deployable}' hosts context '${p.context}', which declares no response record ${p.records}. ` +
+    `Write \`context ${p.context} has handlers\`, which writes the request and response records and the handlers that take them, or declare the records by hand.`,
   "loom.hosted-type-name-collision": (p: {
     kind: unknown;
     name: unknown;

@@ -78,6 +78,7 @@ import {
   checkFrames,
   checkGenericCarriers,
   checkHandlerBodies,
+  checkHostedRecords,
   checkHostedSubscriptionNameClashes,
   checkI18nBlock,
   checkIconOnlyButtonName,
@@ -526,6 +527,8 @@ export class DddValidator {
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
     // `let x: T = e` — the value against the declared type.
     guard("let-annotations", model, () => checkLetAnnotations(model, accept));
+    // Every hosted aggregate has its response record written down.
+    guard("hosted-records", model, () => checkHostedRecords(model, accept));
     guard("page-links", model, () => checkPageLinks(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));

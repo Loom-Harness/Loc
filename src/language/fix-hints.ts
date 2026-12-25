@@ -35,6 +35,7 @@ import type { JsonFixHint } from "../diagnostics/contract.js";
 import {
   type Aggregate,
   isAggregate,
+  isBoundedContext,
   isDeployable,
   isMacroArgRefList,
   isMacroCall,
@@ -449,6 +450,24 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // block is addressable, so neither the offending builder entry NOR any
   // enclosing node (page, component, ui) can be a patch target.  It becomes
   // provideable when the address space grows a page/ui arm — not before.
+
+  // A hosted context with no response records → `has handlers` on its header,
+  // which writes them.
+  "loom.hosted-context-without-records": (_d, _doc, node) => {
+    const cst = node.$cstNode;
+    if (!isBoundedContext(node) || !cst) return undefined;
+    const items = node.header?.items ?? [];
+    const last = items[items.length - 1];
+    const word = last && [...items].reverse().find((i) => i.word)?.word;
+    const end = node.header?.$cstNode?.end;
+    const at =
+      end !== undefined
+        ? end - cst.offset
+        : cst.text.slice(0, cst.text.indexOf("{")).trimEnd().length;
+    const clause = !last ? " has handlers" : word === "has" ? ", handlers" : ", has handlers";
+    const source = cst.text.slice(0, at) + clause + cst.text.slice(at);
+    return replaceNode(node, source, "Write the records and their handlers: `has handlers`.");
+  },
 
   // `Field { value: draft }` → `Field { bind: draft }`.  A bindable input binds
   // to page state through `bind:`; `value:` is the React habit, and the walker
