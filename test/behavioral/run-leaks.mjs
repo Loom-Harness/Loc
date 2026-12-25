@@ -132,7 +132,7 @@ async function sweepCase(c) {
       writeFileSync(entry, entrySource(dir, t.facts, databases?.urls));
       await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "error", plugins: [NO_CRON] });
       fakes.backendStarting();
-      reports.push(await inWorker(bundle, { ...fakes.env, ...databases?.env, SCRAPE_TOKEN, LOG_LEVEL: "silent", SECURE_TRANSPORT: "false", OIDC_ISSUER: "http://127.0.0.1:1", OIDC_CLIENT_ID: "sweep" }));
+      reports.push(await inWorker(bundle, { ...fakes.env, ...databases?.env, SCRAPE_TOKEN, LOG_LEVEL: "silent", SECURE_TRANSPORT: "false", OIDC_ISSUER: "http://127.0.0.1:1", OIDC_CLIENT_ID: "sweep", OIDC_AUDIENCE: "sweep" }));
     } finally {
       await databases?.drop();
       await fakes.stop();
