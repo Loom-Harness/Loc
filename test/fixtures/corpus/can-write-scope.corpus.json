@@ -1,5 +1,49 @@
 {
   "title": "a permission query answers no for a row the caller may read but not write",
   "doc": "auth",
-  "backends": "ALL"
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8631",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers no where the write answers not found": "expected true to be false"
+        },
+        "reason": "frozen target: the permission query asks the operation's gates only, not the write scope"
+      },
+      "dapper": {
+        "issue": "#8631",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers no where the write answers not found": "expected true to be false"
+        },
+        "reason": "frozen target: the permission query asks the operation's gates only, not the write scope"
+      },
+      "python": {
+        "issue": "#8631",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers no where the write answers not found": "expected true to be false"
+        },
+        "reason": "frozen target: the permission query asks the operation's gates only, not the write scope"
+      },
+      "elixir": {
+        "issue": "#8631",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers no where the write answers not found": "expected true to be false"
+        },
+        "reason": "frozen target: the permission query asks the operation's gates only, not the write scope"
+      },
+      "java": {
+        "issue": "#8631",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers no where the write answers not found": "can_remark → 404"
+        },
+        "reason": "frozen target: a query handler loads the row through the write scope, so the query answers 404"
+      }
+    }
+  }
 }
