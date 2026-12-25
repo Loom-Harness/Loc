@@ -19,7 +19,7 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 // `ConsumerWidget` whose `build` receives the `WidgetRef` and hoists
 // `ref.watch(<var>Provider…)` through the same `renderDataBindings` seam.
 // `collectFlutterReads` scans component bodies too, so the provider it watches
-// is in `reads.dart`.
+// is in `providers.dart`.
 // ---------------------------------------------------------------------------
 const READS = `
 system S {
@@ -63,18 +63,18 @@ describe("flutter read-bearing user components", () => {
     // The data wiring: the hoisted watch, plus the two imports it needs.
     expect(src).toContain("ref.watch(orderAllProvider");
     expect(src).toContain("import 'package:flutter_riverpod/flutter_riverpod.dart';");
-    expect(src).toContain("import 'reads.dart';");
+    expect(src).toContain("import 'providers.dart';");
     // Declared props still ride constructor fields.
     expect(src).toContain("final String title;");
   });
 
-  it("the provider the component watches is emitted in reads.dart", async () => {
+  it("the provider the component watches is emitted in providers.dart", async () => {
     const files = await generateSystemFilesUnchecked(
       READS,
       "the READS ui deliberately pairs a SUPPORTED read component with the route-id-bearing `OneOrder`, which loom.user-component-deferred-target now reports; emitting from it is how these tests prove the deferral is PER COMPONENT, not per ui",
     );
-    const reads = [...files.entries()].find(([k]) => k.endsWith("lib/reads.dart"));
-    expect(reads, "no reads.dart for a component-only read").toBeDefined();
+    const reads = [...files.entries()].find(([k]) => k.endsWith("lib/providers.dart"));
+    expect(reads, "no providers.dart for a component-only read").toBeDefined();
     expect(reads![1]).toContain("orderAllProvider");
   });
 

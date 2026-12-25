@@ -16,7 +16,7 @@ namespace Api.Products.Infrastructure.Migrations
     // (CS0234); global:: sidesteps the ambiguity for every namespace.
     [DbContext(typeof(global::Api.Products.Infrastructure.Migrations.ProductsContextMigrations))]
     [Migration("20260101000000_Products_Initial")]
-    public partial class M20260101000000_Products_Initial : Migration
+    public partial class InitialProducts : Migration
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {

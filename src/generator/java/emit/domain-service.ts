@@ -56,6 +56,7 @@
 // ---------------------------------------------------------------------------
 
 import { domainServiceReadRepos, serviceOpReadRepos } from "../../../ir/plan/index.js";
+import { queryMethodName } from "../../../ir/plan/query-method.js";
 import type {
   DomainServiceIR,
   DomainServiceOperationIR,
@@ -347,6 +348,7 @@ function renderReadingOperation(
   const renderCtx: JavaRenderContext = {
     thisName: "this",
     serviceReading: (service, calledOp) => serviceOpReadRepos(ctx, service, calledOp).length > 0,
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
     ...(spec ? { returnUnion: unionRenderCtx(spec) } : {}),
     paramExpr: (n) => movedLocalOrUndefined(paramLocals, n),
     letExpr: (n) => movedLocalOrUndefined(letLocals, n),

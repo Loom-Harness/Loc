@@ -34,9 +34,9 @@ const PLATFORM_DB = new Set([
   "steps",
 ]);
 const HOST_ROUTES = new Set([
-  "workflows_routes",
-  "projections_routes",
-  "query_projections_routes",
+  "workflow_routes",
+  "projection_routes",
+  "query_projection_routes",
   "files_routes",
 ]);
 
@@ -316,9 +316,9 @@ const FIXED_LEGACY = [
     "problem",
     "security_headers",
     "wire_models",
-    "workflows_routes",
-    "projections_routes",
-    "query_projections_routes",
+    "workflow_routes",
+    "projection_routes",
+    "query_projection_routes",
     "files_routes",
   ].map((s) => `app/http/${s}.py`),
   ...["dispatch", "channels", "realtime", "scheduling", "by_id_cache", "settings"].map(

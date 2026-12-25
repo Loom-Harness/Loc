@@ -35,7 +35,8 @@ import { tsProjectionFind, tsProjectionPageFind } from "../_symbols/plan.js";
 /** The synthesised repository finds for every query-time projection in `ctx`
  *  sourced from the aggregate named `aggName`, in declaration order.  A
  *  projection a paged handler reads also gets `<proj>Page`, the paged find over
- *  the same rows. */
+ *  the same rows; an abstract base has none, its page being cut from the merged
+ *  reads of its concretes. */
 export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContextIR): FindIR[] {
   const bases = new Set<string | undefined>(
     ctx.aggregates
@@ -45,6 +46,7 @@ export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContex
       .map((base) => base.name),
   );
   const paged = pagedListReads(ctx).projections;
+  const isBase = ctx.aggregates.some((a) => a.name === aggName && a.isAbstract);
   return (ctx.projections ?? [])
     .filter(
       (p) =>
@@ -66,7 +68,7 @@ export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContex
       };
       // A whole-table or grouped aggregation reads its table, not the repository.
       const rowsRead = !wholeTableAggregates(p) && !groupedAggregates(p);
-      return paged.has(p.name) && rowsRead && p.query?.source === aggName
+      return paged.has(p.name) && rowsRead && p.query?.source === aggName && !isBase
         ? [
             whole,
             {

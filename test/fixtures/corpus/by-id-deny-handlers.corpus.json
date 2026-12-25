@@ -129,5 +129,21 @@
       "unauthorized": 403,
       "authorized": 200
     }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8442",
+        "expect": "error",
+        "match": "FetchSecretHandler\\.cs.*error CS0162: Unreachable code detected",
+        "reason": "a read handler the policy denies outright keeps its body after the refusal, and the build treats the unreachable code as an error"
+      },
+      "dapper": {
+        "issue": "#8442",
+        "expect": "error",
+        "match": "FetchSecretHandler\\.cs.*error CS0162: Unreachable code detected",
+        "reason": "a read handler the policy denies outright keeps its body after the refusal, and the build treats the unreachable code as an error"
+      }
+    }
   }
 }

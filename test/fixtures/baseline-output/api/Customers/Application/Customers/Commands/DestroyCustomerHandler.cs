@@ -12,19 +12,19 @@ namespace Api.Customers.Application.Customers.Commands;
 
 public sealed class DestroyCustomerHandler : ICommandHandler<DestroyCustomerCommand, Unit>
 {
-    private readonly ICustomerRepository _repo;
-    public DestroyCustomerHandler(ICustomerRepository repo)
+    private readonly ICustomerRepository _customers;
+    public DestroyCustomerHandler(ICustomerRepository customers)
     {
-        _repo = repo;
+        _customers = customers;
     }
 
     public async ValueTask<Unit> Handle(DestroyCustomerCommand command, CancellationToken cancellationToken)
     {
-        var aggregate = await _repo.GetByIdAsync(command.Id, cancellationToken)
+        var customer = await _customers.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Customer {command.Id} not found");
-        if (RequestContext.Current?.ExpectedVersion is int __ifMatch && __ifMatch != aggregate.RowVersion)
-            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Customer {aggregate.Id.Value} was modified by another request");
-        await _repo.DeleteAsync(aggregate, cancellationToken);
+        if (RequestContext.Current?.ExpectedVersion is int expectedVersion && expectedVersion != customer.RowVersion)
+            throw new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException($"Customer {customer.Id.Value} was modified by another request");
+        await _customers.DeleteAsync(customer, cancellationToken);
         return Unit.Value;
     }
 }

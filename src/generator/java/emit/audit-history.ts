@@ -193,9 +193,9 @@ export function renderJavaHistoryMapper(
     const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
     out.push(
       `        for (var key : List.of(${keys})) {`,
-      `            var __b = AuditHistory.snapshotValue(row.before(), key);`,
-      `            var __a = AuditHistory.snapshotValue(row.after(), key);`,
-      `            if (AuditHistory.valueChanged(__b, __a)) changes.add(new AuditFieldChange(key, __b, __a));`,
+      `            var __before = AuditHistory.snapshotValue(row.before(), key);`,
+      `            var __after = AuditHistory.snapshotValue(row.after(), key);`,
+      `            if (AuditHistory.valueChanged(__before, __after)) changes.add(new AuditFieldChange(key, __before, __after));`,
       `        }`,
     );
   }
@@ -203,7 +203,7 @@ export function renderJavaHistoryMapper(
     // The ambient principal, read off the STATIC accessor (a static mapper
     // injects no bean) — an unauthenticated request yields null and every
     // masked entry drops.  The same fail-closed binding `fromMasked` uses.
-    out.push(`        User __maskUser = CurrentUserAccessor.currentOrNull();`);
+    out.push(`        User __viewer = CurrentUserAccessor.currentOrNull();`);
   }
   for (const f of masked) {
     // The SAME `mask unless` predicate the entity read applies via
@@ -211,17 +211,17 @@ export function renderJavaHistoryMapper(
     // have hidden.
     const pred = renderJavaExpr(f.seenWhen, {
       thisName: "row",
-      currentUserExpr: "__maskUser",
+      currentUserExpr: "__viewer",
     });
     const key = JSON.stringify(f.name);
     out.push(
       `        // \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,
       `        // A redacted-but-present entry would still disclose that it changed, when,`,
       `        // and by whom, which is the disclosure the mask exists to prevent.`,
-      `        if (__maskUser != null && (${pred})) {`,
-      `            var __b = AuditHistory.snapshotValue(row.before(), ${key});`,
-      `            var __a = AuditHistory.snapshotValue(row.after(), ${key});`,
-      `            if (AuditHistory.valueChanged(__b, __a)) changes.add(new AuditFieldChange(${key}, __b, __a));`,
+      `        if (__viewer != null && (${pred})) {`,
+      `            var __before = AuditHistory.snapshotValue(row.before(), ${key});`,
+      `            var __after = AuditHistory.snapshotValue(row.after(), ${key});`,
+      `            if (AuditHistory.valueChanged(__before, __after)) changes.add(new AuditFieldChange(${key}, __before, __after));`,
       `        }`,
     );
   }

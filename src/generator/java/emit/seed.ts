@@ -5,7 +5,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { lowerFirst, plural, upperFirst } from "../../../util/naming.js";
+import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { RUNTIME_TABLES } from "../../../util/runtime-tables.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { javaRef } from "../../_imports/java.js";
@@ -95,7 +95,7 @@ export function renderJavaSeedRunner(ctx: EnrichedBoundedContextIR, sctx: SeedCt
     projectTypesImport(sctx.basePkg),
     projectTypesImport(sctx.basePkg),
     projectTypesImport(sctx.basePkg),
-    `import ${configPkg(sctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(sctx.basePkg)}.StructuredLog;`,
     ``,
     `/** First-boot seed data (database-seeding.md).  Ship-once per dataset`,
     ` *  via the ${RUNTIME_TABLES.seed} marker; re-runs are no-ops.`,
@@ -161,7 +161,7 @@ function renderDatasetFn(
     `        if (alreadySeeded(${JSON.stringify(marker)})) return;`,
     ...rowLines,
     `        markSeeded(${JSON.stringify(marker)});`,
-    `        CatalogLog.event(${javaLogEvent("seedApplied")}, "dataset", ${JSON.stringify(dataset)});`,
+    `        StructuredLog.event(${javaLogEvent("seedApplied")}, "dataset", ${JSON.stringify(dataset)});`,
     `    }`,
     ``,
   ];
@@ -204,5 +204,5 @@ function renderSeedValue(value: ExprIR, fieldType: TypeIR): string {
 }
 
 function repoField(agg: string): string {
-  return `${lowerFirst(plural(agg))}Repository`;
+  return `${lowerFirst(agg)}Repository`;
 }
