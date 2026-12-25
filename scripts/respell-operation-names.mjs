@@ -16,7 +16,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 const check = process.argv.includes("--check");
 const files = execFileSync(
   "git",
-  ["ls-files", "*.ddd", "*.ddd.txt", "test/**/*.ts", "test/**/*.mjs", "docs/**/*.md", "web/src/**/*.ts"],
+  [
+    "ls-files",
+    "*.ddd",
+    "*.ddd.txt",
+    "test/**/*.ts",
+    "test/**/*.mjs",
+    "docs/**/*.md",
+    "web/src/**/*.ts",
+  ],
   { encoding: "utf8", maxBuffer: 1 << 26 },
 )
   .split("\n")
