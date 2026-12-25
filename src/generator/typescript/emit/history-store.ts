@@ -171,8 +171,12 @@ function openerLines(
   usingMikro: boolean,
   actors: HistoryActorHosts | undefined,
 ): string[] {
-  // Every member takes the row as a body holds it: loaded, changed or new.
-  const row = refType(tsNamed(aggregateGatesModule(agg.name), gateNames(agg, ctx).readOnly));
+  // Every member takes the row as a body holds it.  Only a repository or a gated function
+  // marks one, so nobody can make up a row to read the history of.
+  const names = gateNames(agg, ctx);
+  const row = [names.loaded, names.changed, names.fresh]
+    .map((name) => refType(tsNamed(aggregateGatesModule(agg.name), name)))
+    .join(" | ");
   const instance = refType(tsNamed(aggregateModule(agg.name), agg.name));
   const type = JSON.stringify(agg.name);
   const insert = (pad: string, members: readonly string[]) => [
