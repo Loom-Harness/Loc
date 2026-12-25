@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { validate } from "../../_helpers/versioned.js";
 
 // A call statement (`<head>.<member>(…)` on a line of its own) is an `LValue`,
 // not an expression.  The matrix below is every statement position against every

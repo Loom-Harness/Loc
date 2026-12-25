@@ -1,5 +1,4 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type {
@@ -8,6 +7,7 @@ import type {
   Model,
   ValueObject,
 } from "../../../src/language/generated/ast.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 async function parse(src: string): Promise<{ model: Model; errors: string[] }> {
   const services = createDddServices(NodeFileSystem);

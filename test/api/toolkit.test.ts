@@ -2,7 +2,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { applyPatches, diff, generate, snapshot, validate } from "../../src/api/index.js";
+import { applyPatches, diff, snapshot } from "../../src/api/index.js";
+import { generate, validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The transport-neutral toolkit API (src/api/) — the one core every surface

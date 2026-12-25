@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type ToolkitOptions, validate } from "../../src/api/index.js";
+import type { ToolkitOptions } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
@@ -12,6 +12,7 @@ import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-p
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js";
 

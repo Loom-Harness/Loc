@@ -3,7 +3,7 @@
 // as a service principal DOES is the `service-principal` corpus fixture's
 // `test e2e`; this file covers the refusals no booted tier reaches.
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 function model(principals: string, withValue = "Janitor"): string {
   return `system S {

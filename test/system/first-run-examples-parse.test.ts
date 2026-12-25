@@ -181,7 +181,7 @@ describe("the examples a new user copies actually parse", () => {
         // The doc names a diagnostic.  Failing for some OTHER reason (a parse
         // error, say) means the example no longer demonstrates what the prose
         // says it does — which is how this entry came to exist.
-        const { validate } = await import("../../src/api/index.js");
+        const { validate } = await import("../_helpers/versioned.js");
         const codes = (await validate(asSystem(b))).diagnostics.map((d) => d.code);
         expect(codes, `${key} must raise the code its prose documents`).toContain(expectedCode);
       });

@@ -4,8 +4,8 @@
 // list a frozen context keeps, and how a generated test reads each.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const SRC = (handlers = "", platform = "node") => `
 system S {

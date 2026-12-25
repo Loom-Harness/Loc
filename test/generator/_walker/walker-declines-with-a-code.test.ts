@@ -42,12 +42,12 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { DIAGNOSTIC_MESSAGES } from "../../../src/diagnostics/messages.js";
 import { GIVE_UP_RE, GIVE_UP_SENTINEL } from "../../../src/generator/_walker/give-up.js";
 import { WALKER_PRIMITIVES } from "../../../src/generator/_walker/registry.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { validate } from "../../_helpers/versioned.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The catalogued codes a give-up may name. */

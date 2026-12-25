@@ -26,12 +26,12 @@
 // permissive (a non-audited aggregate still refuses `history`).
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 /** `of:` subject of the page's `QueryView`, with the api-handle root — when
  *  present — stripped, so the two spellings are compared on what they actually

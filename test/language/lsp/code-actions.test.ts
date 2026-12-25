@@ -10,10 +10,10 @@
 // ---------------------------------------------------------------------------
 
 import { NodeFileSystem } from "langium/node";
-import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Diagnostic, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { validationHelper } from "../../_helpers/versioned.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);

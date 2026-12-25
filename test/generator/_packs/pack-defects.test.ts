@@ -20,12 +20,12 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import {
   fsDesignPackInspector,
   inspectPackDir,
   loadPack,
 } from "../../../src/generator/_packs/loader-fs.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const cli = path.join(repoRoot, "bin", "cli.js");

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { validate } from "../_helpers/versioned.js";
 
 // `settle`, `expect(settle).toPark()` and `fail send` in a test body: where
 // they are refused, and that a model which never writes them carries no hook.

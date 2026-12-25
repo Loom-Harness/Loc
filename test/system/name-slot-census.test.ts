@@ -36,13 +36,13 @@ import { join } from "node:path";
 import { AstUtils, GrammarAST, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { DddGrammar } from "../../src/language/generated/grammar.js";
 import { loadProject } from "../../src/language/project-loader.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
+import { validate } from "../_helpers/versioned.js";
 import { ARG_ROWS, ARG_UNIVERSE, SLOT_ROWS } from "./name-slot-census.registry.js";
 import type { Fixture, SlotRow } from "./name-slot-census.rows.js";
 

@@ -8,8 +8,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { generate, validate } from "../../src/api/index.js";
 import type { GenerateReport, ValidateReport } from "../../src/diagnostics/contract.js";
+import { generate, validate } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");

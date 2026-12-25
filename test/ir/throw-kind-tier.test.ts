@@ -1,5 +1,4 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -7,6 +6,7 @@ import { irDiagnosticSourceRef } from "../../src/ir/validate/checks/diagnostic.j
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // `toThrow(<kind>)` at the IR tier.

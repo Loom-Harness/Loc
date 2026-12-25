@@ -26,7 +26,6 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import {
   escapePythonIdent,
   pythonIdent,
@@ -38,6 +37,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
+import { validate } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));

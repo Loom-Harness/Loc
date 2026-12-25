@@ -150,7 +150,7 @@ describe("validate-expr-integrity — un-expanded sentinel rejection", () => {
 
 // A4 — collection transformation-op correctness + UI-position gates.
 async function irErrorCodes(source: string): Promise<string[]> {
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../_helpers/versioned.js");
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper<Model>(services.Ddd);
   const doc = await helper(source, { validation: false });
