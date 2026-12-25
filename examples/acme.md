@@ -230,11 +230,11 @@ One `docker-compose.yml` wires the four projects to a shared Postgres
 
 ```ddd
 test e2e "create then confirm an order with one line" against api {
-    let prod = api.products.create({ sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } })
-    let ord = api.orders.create({ customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3 })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
+    let prod = CatalogApi.createProduct(sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" })
+    let ord = SalesApi.createOrder(customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe("Confirmed")
     expect(read.lines.length).toBe(1)
 }

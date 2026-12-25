@@ -1,0 +1,14 @@
+// `qty` is misspelled.
+system S {
+  subdomain D { context C has handlers {
+    aggregate Widget has crud { code: string  qty: int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4103 }
+  test e2e "t" against d {
+    let w = A.createWidget(code: "a", qyt: 1)
+  }
+}
+language Domain { term Widget { plural: Widgets } }

@@ -7,11 +7,7 @@
   ],
   "note": "the frozen backends have their own emitters for these shapes",
   "apiCaller": {
-    "//": "The command workflows the fixture runs (the not-lifted workflow-route class). The reactor-written rows are read through their lists; their ids are never held by the test.",
-    "unattributed": [
-      "api.fetch.run (no such aggregate)",
-      "api.tally.run (no such aggregate)"
-    ],
+    "//": "The reactor-written rows are read through their lists; their ids are never held by the test.",
     "uncalled": {
       "route:GET /api/seens/{id}": "getById",
       "route:GET /api/seconds/{id}": "getById"

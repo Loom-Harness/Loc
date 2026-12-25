@@ -11,12 +11,6 @@
     "python",
     "vanilla"
   ],
-  "apiCaller": {
-    "//": "The workflow route the fixture runs; not-lifted workflow-route class.",
-    "unattributed": [
-      "api.stock.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "The masked `cost` redacts inside a 200 and refuses nothing.",
     "find GET /api/products": "maskIsNotAStatus",

@@ -3,14 +3,5 @@
   "title": "every workflow block is one transaction without `transactional`, and `isolation(<level>)` on a command handler",
   "doc": "workflow",
   "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "apiCaller": {
-    "unattributed": [
-      "api.open.run (no such aggregate)",
-      "api.pair.run (no such aggregate)",
-      "api.quote.run (no such aggregate)",
-      "api.settle.run (no such aggregate)",
-      "api.transfer.run (no such aggregate)"
-    ]
-  }
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
 }

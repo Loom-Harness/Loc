@@ -67,9 +67,7 @@ describe("delivery statements: where they are written", () => {
 describe("delivery statements: what a model carries", () => {
   // Absence and verbatim shipping: nothing a booted tier can observe.
   it("emits the hooks only when a test writes them, the switch byte for byte", async () => {
-    const still = await generateSystemFiles(
-      sys({ e2e: block('let n = api.notes.create({ text: "a" })') }),
-    );
+    const still = await generateSystemFiles(sys({ e2e: block('let n = A.createNote(text: "a")') }));
     const all = [...still.values()].join("\n");
     expect(all).not.toContain("/__test/settle");
     expect(all).not.toContain("/__test/fail-send");

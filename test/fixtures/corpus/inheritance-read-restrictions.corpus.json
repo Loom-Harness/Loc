@@ -7,7 +7,8 @@
   "apiCaller": {
     "//": "`handler-triad`'s whole api is explicit `route \u2026 -> Sales.<Handler>` bindings, and all five are now driven (`api.sales.echo(\u2026)` &c) along with the aggregate's two collection reads.  These two are what is left: `Order` declares no `crud` and no author-declared create, so there is no `POST /api/orders` and no row to address.  See `R.noCreateRoute`. The #3954 fixture's tenant registry exists only so `tenancy \u2026 of Organization` resolves; it declares no create, so its collection read is driven (empty) and the id-taking read has no row to address.",
     "uncalled": {
-      "route:GET /api/organizations/{id}": "getById"
+      "route:GET /api/organizations/{id}": "getById",
+      "route:GET /api/crews/{id}": "unwritten"
     }
   },
   "authzGate": {

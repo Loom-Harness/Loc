@@ -79,7 +79,7 @@ async function diagsOf(src: string): Promise<{ code: string; message: string }[]
 describe("e2e routed handlers — the request", () => {
   it("takes the METHOD from the route, not from the verb name", async () => {
     const e2e = await e2eOf(SYS);
-    expect(e2e).toContain("await post(`${base}/api/echo/");
+    expect(e2e).toContain('await route("POST", `${base}/api/echo/');
     expect(e2e).toContain("await get(`${base}/api/sum/");
   });
 
@@ -109,8 +109,10 @@ describe("e2e routed handlers — the request", () => {
       }
     }
     const emitted = new Set<string>();
-    for (const m of (await e2eOf(SYS)).matchAll(/await (get|post)\(`\$\{base\}([^`]*)`/g)) {
-      emitted.add(`${m[1]!.toUpperCase()} ${(m[2] as string).replace(/\$\{[^}]*\}/g, "{}")}`);
+    for (const m of (await e2eOf(SYS)).matchAll(
+      /await (?:route\("(\w+)", |(get|post)\()`\$\{base\}([^`]*)`/g,
+    )) {
+      emitted.add(`${(m[1] ?? m[2]!).toUpperCase()} ${m[3]!.replace(/\$\{[^}]*\}/g, "{}")}`);
     }
     expect(emitted.size).toBe(3);
     for (const e of emitted) {

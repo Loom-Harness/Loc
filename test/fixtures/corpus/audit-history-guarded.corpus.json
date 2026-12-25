@@ -3,11 +3,6 @@
   "doc": "audit",
   "backends": "ALL",
   "note": "split from `audit-history` (auth-less, so it can pose none of these) rather than widening it, so that golden stays the reviewed answer key it is; the refused side of every gate is AUTHZ_LADDERS[\"audit-history-guarded\"]",
-  "apiCaller": {
-    "unattributed": [
-      "api.promoteIfPresent.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; its history takes the gate of `read AuditEntry`.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
     "find GET /api/employees": "maskIsNotAStatus",

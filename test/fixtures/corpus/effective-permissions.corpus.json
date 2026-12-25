@@ -75,7 +75,8 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:DELETE /api/orders/{id}": "destroy",
       "route:POST /api/members/{id}/change_role": "domainOp",
-      "route:POST /api/members/{id}/revoke": "domainOp"
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "typing": {

@@ -30,21 +30,21 @@ system H {
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
 
   test e2e "an admin agent reads the note" against d as { role: "agent", roles: ["admin"] } {
-    let t = api.tickets.create({ title: "printer", note: "pw", status: "open" })
-    let r = api.tickets.getById(t)
+    let t = A.createTicket(title: "printer", note: "pw", status: "open")
+    let r = A.getTicketById(id: t.id)
     expect(r.note).toBe("pw")
   }
 
   test e2e "a viewer sees the note redacted and cannot close" against d as { role: "agent", roles: ["admin"] } {
-    let t = api.tickets.create({ title: "printer", note: "pw", status: "open" })
+    let t = A.createTicket(title: "printer", note: "pw", status: "open")
     as { role: "viewer", roles: [] }
-    let r = api.tickets.getById(t)
+    let r = A.getTicketById(id: t.id)
     expect(r.note).toBeNull()
-    expect(api.tickets.close(t)).toThrow(403)
+    expect(A.closeTicket(id: t.id)).toThrow(403)
   }
 
   test e2e "the env principal" against d {
-    let t = api.tickets.create({ title: "printer", note: "pw", status: "open" })
+    let t = A.createTicket(title: "printer", note: "pw", status: "open")
   }
 }
 language Domain { term Ticket { plural: Tickets } }

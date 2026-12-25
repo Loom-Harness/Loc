@@ -2,14 +2,5 @@
   "//": "Gate for row 756 (#6908): a workflow body's reads return the rows it has already changed (ownCopyAggregates).",
   "title": "a workflow body reads the rows it has already changed: a re-read is the same copy, a created row is found, a deleted row is absent",
   "doc": "workflow",
-  "backends": "ALL",
-  "apiCaller": {
-    "//": "The workflows the fixture runs; same not-lifted workflow-route class.",
-    "unattributed": [
-      "api.createThenRead.run (no such aggregate)",
-      "api.readNoteTwice.run (no such aggregate)",
-      "api.readTwice.run (no such aggregate)",
-      "api.touchThenList.run (no such aggregate)"
-    ]
-  }
+  "backends": "ALL"
 }

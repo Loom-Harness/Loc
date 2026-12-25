@@ -2,9 +2,8 @@
 // and the operations they may name.
 //
 // An operation is a route of an api the tested deployable serves, named by its
-// operation id, as a page names it.  It also covers the two routes no handler
-// answers: a workflow's own command route, and an abstract base's polymorphic
-// read, which the api of the base's context serves.  The checks and the test
+// operation id, as a page names it.  A workflow's own command route is one too,
+// though it reaches no handler.  The checks and the test
 // renderer both read this list, so a call that validates is a call that sends
 // the request the route parses.
 
@@ -12,7 +11,6 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
 import type {
-  AggregateIR,
   ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
@@ -24,7 +22,6 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
-import { operationCallName } from "../util/api-surface.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
   apisServedBy,
@@ -35,10 +32,8 @@ import {
 } from "../util/routed-handler.js";
 import { walkTestStmtExprsDeep } from "../util/walk.js";
 import { commandCreateResult } from "../util/workflow-command-route.js";
-import { polymorphicReadOperations } from "./repo-polymorphic.js";
 import { handlerPatchedTypes } from "./request-slot.js";
 import { routeConcurrency } from "./route-concurrency.js";
-import { routeContext } from "./route-handler.js";
 import { type RouteBodyShape, routeSuccess } from "./route-success.js";
 import { workflowRequestParams } from "./workflow-request.js";
 
@@ -110,15 +105,14 @@ export interface E2eOperation {
   readonly path: string;
   readonly params: readonly E2eParam[];
   readonly context: BoundedContextIR;
-  /** The route and the handler that answers it; absent on a base read. */
+  /** The route and the handler that answers it; absent on a workflow's own
+   *  command route, which reaches none. */
   readonly routed?: {
     readonly route: RouteIR;
     readonly handler: CommandHandlerIR | QueryHandlerIR;
   };
   /** The workflow the route starts. */
   readonly starts?: WorkflowIR;
-  /** The abstract base whose polymorphic read this is. */
-  readonly base?: AggregateIR;
   /** The route checks an `If-Match` header against the row's version. */
   readonly readsIfMatch: boolean;
   /** The route sends a declared record, so a request with no body field still
@@ -161,7 +155,7 @@ const pagingParams = (): E2eParam[] =>
   }));
 
 /** The operations `d` answers, over the apis it serves: per api its routes in
- *  written order, its workflow starts, then its base reads. */
+ *  written order, then its workflow starts. */
 export function e2eOperations(
   d: Pick<DeployableIR, "serves">,
   apis: readonly ApiIR[],
@@ -212,33 +206,6 @@ export function e2eOperations(
         readsIfMatch: false,
         answer: commandAnswer(s.workflow),
       });
-    }
-    const covered = new Set(api.routes.map(routeContext));
-    for (const context of contexts.filter((c) => covered.has(c.name))) {
-      for (const base of context.aggregates.filter((a) => a.isAbstract)) {
-        for (const o of polymorphicReadOperations(base, context)) {
-          add({
-            api: api.name,
-            id: operationCallName(o),
-            method: o.method.toUpperCase(),
-            path: o.path,
-            params: o.params
-              .filter((p) => p.location === "path")
-              .map((p) => ({
-                name: p.name,
-                type: p.type,
-                source: "path",
-                wire: p.name,
-                required: true,
-              })),
-            context,
-            base,
-            sendsRecord: false,
-            readsIfMatch: false,
-            answer: { status: 200, body: "value" },
-          });
-        }
-      }
     }
     return out;
   });

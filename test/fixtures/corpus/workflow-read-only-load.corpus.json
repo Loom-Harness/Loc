@@ -47,11 +47,5 @@
         "reason": "The 404 of a sent command does not name the row."
       }
     }
-  },
-  "apiCaller": {
-    "unattributed": [
-      "api.copyName.run (no such aggregate)",
-      "api.relabel.run (no such aggregate)"
-    ]
   }
 }

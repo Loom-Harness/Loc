@@ -38,10 +38,10 @@ system KwE2e {
   }
 
   test e2e "reserved let names" against d {
-    let class = api.tickets.create({ title: "Ship it" })
-    let default = api.tickets.getById(class)
+    let class = TrackingApi.createTicket(title: "Ship it")
+    let default = TrackingApi.getTicketById(id: class.id)
     expect(default.title).toBe("Ship it")
-    let new = api.tickets.all()
+    let new = TrackingApi.listTickets()
     expect(new.items.length).toBe(1)
   }
 

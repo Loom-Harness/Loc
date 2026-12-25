@@ -2,14 +2,6 @@
   "//": "elixir's document create demands the defaulted `isDeleted` (#4224); its leg boots the case as a tracked expected failure until that lands.",
   "title": "repository `find \u2026 ignoring <Cap>` / `ignoring *` \u2014 the capability-filter bypass on the ROW-shaped read path, crossed with a principal (`tenantOwned`) and a non-principal (`softDeletable`) filter, on a relational AND a `shape: document` aggregate",
   "doc": "tenancy",
-  "apiCaller": {
-    "//": "The two query-time projections the bypass case reads (`ignoring softDeletable` and its unfiltered twin) are projection reads, a not-yet-lifted route class (`apiSurfaceCoverage.notLifted`), so they map to no derived operation.",
-    "unattributed": [
-      "api.liveOrderCodes.list (no such aggregate)",
-      "api.orderCodesIncludingDeleted.list (no such aggregate)"
-    ],
-    "uncalled": {}
-  },
   "backends": [
     "node",
     "dotnet",

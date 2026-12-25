@@ -124,6 +124,11 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 /** Why an operation is pinned.  Grouped by CLASS — see the header. */
 export const R = {
   /**
+   * UN-AUTHORED — the test body can call the operation by its name, and does
+   * not.  Adding the call rebaselines the case's wire golden on every leg.
+   */
+  unwritten: "un-authored: callable by name; no `test e2e` calls it yet",
+  /**
    * UN-AUTHORED — the auto-`findAll` (`GET /api/<aggs>`, the bare collection
    * root; the paged envelope, or a bare array where `all` is typed `T[]` —
    * event-sourced / document / subtype).  Reachable since #2429 as
@@ -473,6 +478,9 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
   // Pins for a non-corpus case (`systems/…`, `broad/…`) go here; a corpus
   // fixture's go in its sidecar.
   "systems/ledger": { "route:GET /api/accounts/{id}/events": R.eventStream },
+  "broad/sales-system": {
+    "route:POST /api/workflows/place_order": R.unwritten,
+  },
   "broad/paged-principal": {
     "route:GET /api/requests/{id}": R.getById,
     "route:POST /api/requests/{id}/update": R.crudishUpdate,
@@ -536,29 +544,6 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
           return [op, R[cls as keyof typeof R]];
         }),
       ),
-    ]),
-  ),
-};
-
-/**
- * `api.<slug>.<method>` calls that map to NO derived operation, per case.
- *
- * Such a call credits no coverage, so it must be an explicit, reviewed entry
- * rather than something the census silently drops: a projection read or a
- * workflow run (`apiSurfaceCoverage.notLifted` — the derivation does not cover
- * those route classes yet) is legitimate; anything else means the attribution
- * is broken and an operation is about to look uncovered for the wrong reason.
- */
-export const UNATTRIBUTED_CALLS: Record<string, readonly string[]> = {
-  // Calls for a non-corpus case go here; a corpus fixture's go in its sidecar.
-  // A workflow run: the derivation does not cover that route class.
-  "broad/policy-read-through-service": ["api.openNote.run (no such aggregate)"],
-  "broad/storefront-system": ["api.checkout.run (no such aggregate)"],
-  "broad/names-as-written": ["api.restock.run (no such aggregate)"],
-  ...Object.fromEntries(
-    CORPUS.filter((f) => f.apiCaller?.unattributed).map((f) => [
-      `corpus/${f.id}`,
-      f.apiCaller?.unattributed ?? [],
     ]),
   ),
 };

@@ -37,7 +37,7 @@ const BANK = `
       }
     }
     subdomain Marketing {
-      context Promo {
+      context Promo has handlers {
         aggregate Campaign is optimisticallyConcurrent, has crud {
           name: string
           derived display: string = name
@@ -45,25 +45,26 @@ const BANK = `
       }
     }
     api AccountsApi has routes(of: Accounts)
+    api MarketingApi has routes(of: Marketing)
     deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: AccountsApi
 }
     resource bankingState { for: Banking, kind: state, use: loomDb }
     storage loomDb { type: postgres }
     resource promoState { for: Promo, kind: state, use: loomDb }
-    deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010, serves: none
+    deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010, serves: MarketingApi
 }
     ui WebUi has scaffold(subdomains: [Accounts]) { }
     deployable webApp { platform: web design: mantine, targets: honoApi, ui: WebUi, port: 8080 }
 
     test e2e "create an account" against honoApi {
-      let a = api.accounts.create({ balance: 0 })
-      let read = api.accounts.getById(a)
+      let a = AccountsApi.createAccount(balance: 0)
+      let read = AccountsApi.getAccountById(id: a.id)
       expect(read.balance).toBe(0)
     }
 
     test e2e "create a campaign" against marketingApi {
-      let c = api.campaigns.create({ name: "Spring" })
-      let read = api.campaigns.getById(c)
+      let c = MarketingApi.createCampaign(name: "Spring")
+      let read = MarketingApi.getCampaignById(id: c.id)
       expect(read.name).toBe("Spring")
     }
   }
@@ -156,13 +157,13 @@ const TO_THROW = `
 }
 
     test e2e "negative balance is rejected" against honoApi {
-      expect(api.accounts.create({ balance: -1 })).toThrow(400)
+      expect(AccountsApi.createAccount(balance: -1)).toThrow(400)
     }
     test e2e "missing account is 404" against honoApi {
-      expect(api.accounts.getById("00000000-0000-0000-0000-000000000000")).toThrow(404)
+      expect(AccountsApi.getAccountById(id: "00000000-0000-0000-0000-000000000000")).toThrow(404)
     }
     test e2e "bare toThrow keeps an unconstrained throw" against honoApi {
-      expect(api.accounts.create({ balance: -1 })).toThrow()
+      expect(AccountsApi.createAccount(balance: -1)).toThrow()
     }
   }
 
@@ -247,8 +248,8 @@ const SAME_INSTANT = `
 }
 
     test e2e "instant round-trips regardless of wire format" against honoApi {
-      let e = api.entries.create({ at: "2024-01-01T00:00:00Z" })
-      let read = api.entries.getById(e)
+      let e = SApi.createEntry(at: "2024-01-01T00:00:00Z")
+      let read = SApi.getEntryById(id: e.id)
       expect(read.at).toBeSameInstant("2024-01-01T00:00:00Z")
       expect(read.at).not.toBeSameInstant("2025-01-01T00:00:00Z")
     }

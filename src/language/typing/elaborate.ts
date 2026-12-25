@@ -1533,15 +1533,6 @@ export class Elaborator {
         ? Ty.record({ of: "created", ref: t.target })
         : this.e2eResult(this.responseRow(t));
     }
-    // An abstract base's polymorphic reads, which reach no handler.
-    for (const ctx of this.apiContexts(api)) {
-      for (const base of ctx.members) {
-        if (!isAggregate(base) || !base.isAbstract) continue;
-        const row = Ty.record({ of: "aggregate", ref: base });
-        if (operation === this.index.listCall(base.name)) return wireOf(Ty.array(row));
-        if (operation === camelId(opGetById(base.name))) return wireOf(row);
-      }
-    }
     return undefined;
   }
 

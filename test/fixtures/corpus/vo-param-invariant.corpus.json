@@ -3,11 +3,6 @@
   "doc": "payloads",
   "backends": "ALL",
   "note": "#5369 / #5333: elixir's value-object constructor judged only single-field rules, and a workflow value-object param was cast but never judged — a reversed range ran the body and persisted.  Both rules are named so the refusal's text and code are the same on every backend.",
-  "apiCaller": {
-    "unattributed": [
-      "api.openLot.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {

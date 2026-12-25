@@ -14,10 +14,7 @@
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
       "route:GET /api/orgs": "autoFindAll"
-    },
-    "unattributed": [
-      "api.relabel.run (no such aggregate)"
-    ]
+    }
   },
   "authzGate": {
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",

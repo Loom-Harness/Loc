@@ -121,7 +121,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
           context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               code: string
-              create(newCode: string) { code := newCode }
+              create(code: string) { code := code }
               destroy archive { }
             }
           }
@@ -142,7 +142,7 @@ language Domain { term Order { plural: Orders } }
     expect([...(await writtenRoutes(named))].filter((r) => r.startsWith("delete "))).toEqual([]);
     const { model } = await parseString(named, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
-    expect(diags.filter((d) => d.severity === "error").map((d) => d.code)).toEqual([
+    expect(diags.filter((d) => d.code?.startsWith("loom.e2e-")).map((d) => d.code)).toEqual([
       "loom.e2e-unknown-operation",
     ]);
   });
@@ -172,7 +172,9 @@ describe("e2e `all` — the auto-findAll at the bare collection root", () => {
       'OrdersApi.listOrders(page: 1, pageSize: 25, sortKey: "code")\n',
     );
     const e2e = await e2eOf(paged);
-    expect(e2e).toContain("await getQuery(`${base}/api/orders`, { page: 1, pageSize: 25, sort: "code" })");
+    expect(e2e).toContain(
+      'await getQuery(`${base}/api/orders`, { page: 1, pageSize: 25, sort: "code" })',
+    );
   });
 
   it("the emitted root GET is a route the api writes", async () => {

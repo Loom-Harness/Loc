@@ -28,12 +28,12 @@ system H {
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 
   test e2e "a clerk" against d as { role: "clerk" } {
-    let t = api.tickets.create({ title: "a" })
+    let t = A.createTicket(title: "a")
     as { role: "agent", roles: ["x", "y"] }
-    let r = api.tickets.getById(t)
+    let r = A.getTicketById(id: t.id)
   }
   test e2e "a clerk again" against d as { role: "clerk" } {
-    let t = api.tickets.create({ title: "b" })
+    let t = A.createTicket(title: "b")
   }
 }`;
 

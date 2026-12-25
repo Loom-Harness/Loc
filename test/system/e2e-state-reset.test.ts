@@ -64,14 +64,14 @@ language Domain { term Order { plural: Orders } }
 
 const WITH_E2E = SYS(`
     test e2e "an exact count sees only its own rows" against d {
-      api.orders.create({ code: "A" })
-      api.orders.create({ code: "B" })
-      expect(api.orders.all().total).toBe(2)
+      OrdersApi.createOrder(code: "A")
+      OrdersApi.createOrder(code: "B")
+      expect(OrdersApi.listOrders().total).toBe(2)
     }
 
     test e2e "a second block is not coupled to the first" against d {
-      api.orders.create({ code: "C" })
-      expect(api.orders.all().total).toBe(1)
+      OrdersApi.createOrder(code: "C")
+      expect(OrdersApi.listOrders().total).toBe(1)
     }
 `);
 
@@ -460,8 +460,8 @@ describe("the backend only registers the reset route when told to", () => {
           auth: required
         }
         test e2e "counts only its own rows" against d {
-          api.orders.create({ code: "A" })
-          expect(api.orders.all().total).toBe(1)
+          OrdersApi.createOrder(code: "A")
+          expect(OrdersApi.listOrders().total).toBe(1)
         }
       }
     
@@ -628,8 +628,8 @@ describe("the reset re-applies seed data", () => {
         port: 4000
       }
       test e2e "counts only its own rows" against d {
-        api.orders.create({ code: "A" })
-        expect(api.orders.all().total).toBe(2)
+        OrdersApi.createOrder(code: "A")
+        expect(OrdersApi.listOrders().total).toBe(2)
       }
     }
   

@@ -3,12 +3,6 @@
   "title": "a workflow `create` / handler answering `T or E`, rolled back whole on the error",
   "doc": "workflow",
   "backends": "ALL",
-  "apiCaller": {
-    "unattributed": [
-      "api.hold.run (no such aggregate)",
-      "api.pay.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "mikroorm": {

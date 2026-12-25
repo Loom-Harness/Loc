@@ -35,7 +35,8 @@
       "route:GET /api/orders": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll"
+      "route:GET /api/me/memberships": "autoFindAll",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {
