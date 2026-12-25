@@ -132,6 +132,8 @@ system PagedLists {
     // The reads `has handlers` writes answer the same page.
     expect(api.selling.listShippingInstances().total).toBe(4)
     expect(api.selling.listOrdersByCode().total).toBe(3)
+    expect(api.selling.listOrdersUnder({ max: 20 }).total).toBe(1)
+    expect(api.selling.listShopOrders().total).toBe(4)
     expect(api.selling.listOrders().total).toBe(4)
     expect(api.selling.listShops().total).toBe(1)
 
