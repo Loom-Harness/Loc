@@ -1,4 +1,5 @@
 import type {
+  BoundedContextIR,
   ExprIR,
   MessageIR,
   PathIR,
@@ -14,6 +15,7 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
+import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { aggregateModule, authModule, obsModule } from "./layout.js";
@@ -59,7 +61,7 @@ export interface TraceCtx {
    *  named `precondition` then throws its `<Ctx>.<Owner>.rule.<name>` code and pointer
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
-  domainFloorCodes?: boolean;
+  domainFloorCodes?: BoundedContextIR;
   /** The local an `emit` lands in, for a body with no aggregate to hold its
    *  events: a read observer's. */
   raised?: string;
@@ -448,7 +450,9 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
+  const params = code
+    ? tsRuleParams({ expr }, rx, traceCtx.owner, traceCtx.domainFloorCodes!)
+    : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
@@ -515,7 +519,7 @@ function withTrace(
     // `noImplicitAny` refuses to type from the literal alone.
     snapshot: `${INDENT}const ${tmp}${inputs === "" ? ': ProvLineage["inputs"]' : ""} = [${inputs}];`,
     lineage: `${INDENT}const ${lin}: ProvLineage = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
-    colocated: `${INDENT}this._${tsProvSibling(field)} = ${lin};`,
+    colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
 }
@@ -523,7 +527,7 @@ function withTrace(
 function renderPath(p: PathIR): string {
   if (p.segments.length === 0) return "this";
   const [head, ...tail] = p.segments;
-  return `this._${head}${tail.map((t) => `.${t}`).join("")}`;
+  return `this.${tsBackingSlot(head)}${tail.map((t) => `.${t}`).join("")}`;
 }
 
 function camelize(name: string): string {

@@ -2,8 +2,8 @@
 // caller") and the stamps of a save with no user behind it.
 //
 // An audit row's `actor` is one fixed shape on every path:
-// `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`.  It
-// carries the declared `role` and `permissions`, the token's tenant (`homeOrg`)
+// `{ id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }`.  It
+// carries the declared `role` and `permissions`, the token's tenant (`homeTenant`)
 // and the tenant the request operated in (`operatingTenant`) — and no other claim:
 // `email` and `nickname` are custom claims, so neither reaches the record.
 //

@@ -7,7 +7,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ref } from "../../../src/generator/_imports/symbol.js";
 import { tsNamed } from "../../../src/generator/_imports/ts.js";
-import { MAKES_ITS_CALLER, UNCONVERTED } from "../../../src/generator/typescript/store-imports.js";
+import {
+  MAKES_ITS_CALLER,
+  ON_THE_BRIDGE,
+  UNCONVERTED,
+} from "../../../src/generator/typescript/store-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -111,6 +115,50 @@ describe("the shrinking list of modules that make their user's caller", async ()
       making.some((file) => m.file.test(file)),
       `no app needs it: delete the entry for ${m.caller}`,
     ).toBe(true);
+  });
+});
+
+// The bridge stays for as long as this list has an entry, so nothing joins it without
+// a reviewer seeing the number go up.
+describe("the shrinking list of modules on the bridge", async () => {
+  // Between them these apps need every entry.
+  const apps = await Promise.all(
+    [
+      "audit-history-guarded",
+      "read-audit",
+      "tenant-with",
+      "file-download",
+      "foreign-id-two-databases",
+      "tenancy-registry-document",
+      "seeding",
+      "projection-join",
+      "workflow-save-once-effects",
+    ].map((name) => generateSystemFiles(corpus(name))),
+  );
+  const opening = apps.flatMap((files) =>
+    [...files]
+      .filter(([, text]) => /\bambientWork\(/.test(text))
+      .map(([file]) => file.split("/").slice(1).join("/")),
+  );
+
+  it("is this long, and only gets shorter", () => {
+    expect(ON_THE_BRIDGE).toHaveLength(12);
+  });
+
+  it.each(
+    ON_THE_BRIDGE.map((m) => [String(m.file), m] as const),
+  )("%s still opens on it", (_, m) => {
+    expect(
+      opening.some((file) => m.file.test(file)),
+      `no app needs it: delete the entry for ${m.opens}`,
+    ).toBe(true);
+  });
+
+  it("holds every module that does", () => {
+    const line = `const x = ${ref(tsNamed("~/platform/ambient-work", "ambientWork"))};`;
+    expect(write("sales/dispatch.ts", line)).not.toThrow();
+    for (const file of ["sales/order.repository.ts", "sales/order.hatch.ts", "host/scheduler.ts"])
+      expect(write(file, line), file).toThrow(/takes the `work` of its entry/);
   });
 });
 

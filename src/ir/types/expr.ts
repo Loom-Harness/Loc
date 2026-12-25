@@ -13,13 +13,10 @@ import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 export type LiteralKind = "string" | "int" | "long" | "decimal" | "money" | "bool" | "null" | "now";
 
 /**
- * Per-primitive style escape hatch — pack-neutral CSS entries.
- * Lowered from `style: { background: "...", padding: "..." }` named args
- * on walker-primitive calls.  Entries use an ordered list (not a
- * Record<string, ExprIR>) so source order survives the IR pipeline and
- * downstream emitters can produce deterministic output.  Keys are CSS
- * property names (kebab- or camel-cased as in source); values are any
- * `ExprIR` so refs/interpolation compose naturally.
+ * Per-primitive style entries, lowered from `style: { padding: "…" }` on a
+ * walker-primitive call.  An ordered list (not a record), so source order
+ * survives to the emitters; keys are CSS property names as written, values any
+ * `ExprIR`.
  */
 export type StyleIR = { entries: Array<{ key: string; value: ExprIR }> };
 
@@ -505,6 +502,9 @@ export interface VariantArmBinding {
    *  (the generators have no context to re-derive it).  Absent on an arm
    *  lowering could not classify (a non-union subject). */
   isError?: boolean;
+  /** The `Ok => …` arm: success of an operation that answers nothing.  It names
+   *  no type (`varType` is `none`) and binds no value. */
+  ok?: true;
 }
 
 /** The fields the two call arms (`method-call`, `call`) share. */

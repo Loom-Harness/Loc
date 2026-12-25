@@ -26,6 +26,7 @@ import {
   historyActorTenant,
   resolvesHistoryActors,
 } from "../../../ir/plan/history-actor.js";
+import { OVERRIDE_KIND } from "../../../ir/plan/override-record.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -33,12 +34,22 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { pagesHistoryOf } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { aggregateModule, NODE_MODULES } from "../layout.js";
+import {
+  aggregateModule,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+} from "../layout.js";
+import { openRepository } from "../open-repository.js";
+import { ownHandle } from "../own-handle.js";
 import { T, TT } from "../ts-symbols.js";
 import { type HistoryPageSpelling, historyCountExpr, historyRowsExpr } from "./audit-history.js";
 import { historyTableOf } from "./history-tables.js";
@@ -57,6 +68,61 @@ function holds(ctx: BoundedContextIR, agg: AggregateIR): Holds {
   };
 }
 
+/** What the `override` entries of a context are written with. */
+export interface OverrideWrite {
+  /** The tenancy registry: an entry names the tenant entered as a row of it. */
+  readonly registry: string;
+  /** The context's database, on a deployable with several. */
+  readonly database: string | undefined;
+}
+
+/** The function that records an entry into another tenant. */
+export const RECORD_OVERRIDE = "recordOverride";
+
+/** `recordOverride()`: called first inside a `with currentTenant` block, in the
+ *  frame of the tenant entered, which it reads.  The entry is built there and
+ *  written once the outermost transaction has settled
+ *  (`src/ir/plan/override-record.ts`). */
+function overrideLines(
+  ctx: BoundedContextIR,
+  { registry, database }: OverrideWrite,
+  usingMikro: boolean,
+): string[] {
+  const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
+  const entry = ref(tsNamed(aggregateModule(AUDIT_ENTRY_AGGREGATE), AUDIT_ENTRY_AGGREGATE));
+  const repository = ref(
+    tsNamed(repositoryModule(AUDIT_ENTRY_AGGREGATE), `${AUDIT_ENTRY_AGGREGATE}Repository`),
+  );
+  const handle = usingMikro
+    ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
+    : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
+  const held = ctx.aggregates.some(
+    (a) => a.name === AUDIT_ENTRY_AGGREGATE && a.fields.some((f) => f.name === "tenantId"),
+  );
+  return [
+    "/** Record that the running command entered the tenant of the current frame.  The",
+    " *  entry is kept when the command rolls back. */",
+    `export function ${RECORD_OVERRIDE}(): void {`,
+    `  const tenant = ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "";`,
+    `  const { name, id } = ${command("currentCommand")}();`,
+    `  const entry = ${entry}.create({`,
+    `    ...${command("auditFrame")}(),`,
+    `    kind: ${ref(tsNamed(barrel("value-objects"), "AuditKind"))}.${OVERRIDE_KIND},`,
+    `    targetType: ${JSON.stringify(registry)},`,
+    "    targetId: tenant,",
+    "    action: name,",
+    "    commandId: id,",
+    "    operatingTenant: tenant,",
+    `    actor: ${command("currentPrincipalCopy")}(),`,
+    "    at: new Date(),",
+    `  })${held ? "._heldBy(tenant)" : ""};`,
+    `  ${ref(tsNamed(NODE_MODULES.settledWrites, "afterSettled"))}((db) =>`,
+    `    ${openRepository(repository, ownHandle(database, handle), T.NoopDomainEventDispatcher)}.save(entry),`,
+    "  );",
+    "}",
+  ];
+}
+
 /** The function that opens `agg`'s history. */
 export function historyStoreName(agg: { name: string }): string {
   return `open${DOMAIN_NAMES.ts.type(agg.name)}History`;
@@ -71,21 +137,28 @@ export function renderHistoryStore(
   ctx: BoundedContextIR,
   usingMikro: boolean,
   actors: HistoryActorHosts | undefined,
+  /** Given when the context records the tenants its bodies enter. */
+  overrides?: OverrideWrite,
 ): string | undefined {
   const kept = ctx.aggregates
     .map((agg) => ({ agg, does: holds(ctx, agg) }))
     .filter(({ does }) => does.lineage || does.trail);
-  if (kept.length === 0) return undefined;
+  if (kept.length === 0 && !overrides) return undefined;
   return `${lines(
     "// Auto-generated.  Do not edit by hand.",
     "//",
-    `// The history rows of ${ctx.name}.  Every member takes the row itself: only`,
-    "// a caller whose repository read answered it has one, so a trail is as visible",
-    "// as its row.",
+    `// The history rows of ${ctx.name}.`,
+    ...(kept.length > 0
+      ? [
+          "// An opened history takes the row itself: only a caller whose repository",
+          "// read answered it has one, so a trail is as visible as its row.",
+        ]
+      : []),
     ...kept.flatMap(({ agg, does }) => [
       "",
       ...openerLines(ctx, agg as EnrichedAggregateIR, does, usingMikro, actors),
     ]),
+    ...(overrides ? ["", ...overrideLines(ctx, overrides, usingMikro)] : []),
   )}\n`;
 }
 

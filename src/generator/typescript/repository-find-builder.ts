@@ -26,6 +26,7 @@ import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
+  ExprIR,
   FindIR,
   RetrievalIR,
 } from "../../ir/types/loom-ir.js";
@@ -38,6 +39,8 @@ import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { storedRowType } from "./marked-rows.js";
+import { CONN, inWork, OWN_CALLER, onWork, WORK_USER } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
@@ -63,7 +66,7 @@ import {
   renderCriterionArg,
   repoTableName,
 } from "./repository-find-predicate.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -86,7 +89,7 @@ export function readFilterPred(
   bypass: FilterBypass | undefined,
 ): string | null {
   if (!hasIgnoring(bypass)) return filterPred;
-  return contextFilterPredicate(agg, ctx, bypass);
+  return contextFilterPredicate(agg, ctx, bypass, OWN_CALLER);
 }
 
 // Re-export the leaf modules' externally-consumed surface so the sibling
@@ -120,27 +123,42 @@ export { criterionFnName, reifiableCriterion, renderCriterionArg };
 /** `const <name>Criterion = (params) => <drizzle predicate>;` — the criterion's
  *  own body (its parameters in scope), lowered against the candidate table.
  *
- *  The fn is module-level, so a `currentUser.<field>` reference (a tenancy
- *  criterion used by a find/retrieval) has no `currentUser` in scope — binding
- *  it to the bare name emits an unbound reference that fails `tsc`. Resolve it
- *  through the ambient `requireCurrentUser()` accessor instead — the same one
- *  the capability-`filter` query-face uses — so the backend has one principal
- *  source and the fn compiles (the Drizzle analogue of the .NET reified spec
- *  reading `RequestContext.Current!.CurrentUser!`). */
+ *  The fn is module-level, so a body that reads the user, itself or through the read
+ *  scope of an `exists`, takes the caller as a last parameter. */
 export function renderCriterionFn(
   c: CriterionIR,
   tableName: string,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  const lowered =
-    lowerToDrizzle(
-      c.body,
-      tableName,
-      ctx,
-      exprUsesCurrentUser(c.body) ? { principalAccessor: "requireCurrentUser()" } : undefined,
-    ) ?? refuseOutOfVocabulary("drizzle-predicate", `body of criterion '${c.name}'`);
-  const params = c.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`).join(", ");
-  return `const ${criterionFnName(c.name)} = (${params}) => ${lowered.expr};`;
+  const { expr, asksCaller } = criterionPredicate(c, tableName, ctx);
+  const params = [
+    ...c.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`),
+    ...(asksCaller ? [`__caller: Parameters<typeof ${T.userOf}>[0]`] : []),
+  ].join(", ");
+  return `const ${criterionFnName(c.name)} = (${params}) => ${expr};`;
+}
+
+function criterionPredicate(
+  c: CriterionIR,
+  tableName: string,
+  ctx: EnrichedBoundedContextIR,
+): { expr: string; asksCaller: boolean } {
+  const user = `${T.userOf}(__caller)`;
+  const { expr } =
+    lowerToDrizzle(c.body, tableName, ctx, { principalAccessor: user, scopeUser: user }) ??
+    refuseOutOfVocabulary("drizzle-predicate", `body of criterion '${c.name}'`);
+  return { expr, asksCaller: expr.includes(user) };
+}
+
+/** The call of `c`'s predicate function from a method of the repository. */
+function criterionCall(
+  c: CriterionIR,
+  args: readonly ExprIR[],
+  tableName: string,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  const own = criterionPredicate(c, tableName, ctx).asksCaller ? [OWN_CALLER] : [];
+  return `${criterionFnName(c.name)}(${[...args.map(renderCriterionArg), ...own].join(", ")})`;
 }
 
 /** A `kind` discriminator predicate scoping a query to this concrete's rows in
@@ -172,7 +190,7 @@ function eagerContainsOf(agg: EnrichedAggregateIR): { c: ContainmentIR; part: En
 
 /** Bulk-load every containment (collection + singular) into a per-parent
  *  `Map` keyed off the already-loaded `rootIds`, emitted at 4-space
- *  indent against `this.db`.  Shared verbatim by the two array-returning
+ *  indent against its `conn`.  Shared verbatim by the two array-returning
  *  read paths (`findManyByIds` and the array-returning `find`); a
  *  collection accumulates into a `T[]` list, a singular is first-row-wins
  *  into a single `T`. */
@@ -184,11 +202,11 @@ function bulkLoadContainmentLines(
 ): string[] {
   return eagerContains.flatMap(({ c, part }) => {
     const childTable = tsTableConst(part.name);
-    const head = `    const ${c.name}Rows = await this.db.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
+    const head = `    const ${c.name}Rows = await ${CONN}.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
     // Load this part's OWN nested containments first (keyed by its row ids) so
     // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
     // leaf part → byte-identical single-level output.
-    const nested = nestedContainLoads(part, `${c.name}Rows`, "this.db", "    ", agg, ctx);
+    const nested = nestedContainLoads(part, `${c.name}Rows`, CONN, "    ", agg, ctx);
     if (c.collection) {
       return [
         head,
@@ -220,7 +238,7 @@ function bulkLoadContainmentLines(
  *  value-object collections (per-part-row maps), then — recursively — its
  *  nested containments into per-direct-parent `<name>ByParent` maps (keyed by
  *  the child row's id).  `rowsVar` is the part's already-loaded rows local;
- *  `dbExpr` the db handle (`tx` for findById, `this.db` for the array paths).
+ *  `dbExpr` the db handle (`tx` for findById, `conn` for the array paths).
  *  Empty for a leaf part with no value-object collection. */
 function nestedContainLoads(
   part: EntityPartIR,
@@ -311,7 +329,7 @@ function bulkLoadValueCollectionLines(
   ids = "rootIds",
 ): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
-    `    const ${vc.fieldName}Rows = await this.db.select().from(schema.${vc.tableConst}).where(inArray(schema.${vc.tableConst}.parentId, ${ids})).orderBy(schema.${vc.tableConst}.ordinal);`,
+    `    const ${vc.fieldName}Rows = await ${CONN}.select().from(schema.${vc.tableConst}).where(inArray(schema.${vc.tableConst}.parentId, ${ids})).orderBy(schema.${vc.tableConst}.ordinal);`,
     `    const ${vc.fieldName}ByParent = new Map<string, ${vc.voName}[]>();`,
     `    for (const r of ${vc.fieldName}Rows) {`,
     `      const list = ${vc.fieldName}ByParent.get(r.parentId) ?? [];`,
@@ -346,17 +364,20 @@ export function findManyByIdsMethod(
     eagerContains.length > 0 ||
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
-  return lines(
-    `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${agg.name}[]> {`,
-    `    if (ids.length === 0) return [];`,
-    `    const rootRows = ${rootRowsOf(`this.db.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, "this.db", actorTenant)};`,
-    `    if (rootRows.length === 0) return [];`,
-    needsIdsLocal && `    const rootIds = rootRows.map((r) => r.id);`,
-    ...bulkLoadContainmentLines(eagerContains, agg, ctx),
-    associationMapLines(agg, "this.db", "    "),
-    ...bulkLoadValueCollectionLines(agg, ctx),
-    `    return rootRows.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
-    `  }`,
+  return onWork(
+    lines(
+      `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRowType(agg, ctx)}[]> {`,
+      `    if (ids.length === 0) return [];`,
+      `    const rootRows = ${rootRowsOf(`${CONN}.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, CONN, actorTenant)};`,
+      `    if (rootRows.length === 0) return [];`,
+      needsIdsLocal && `    const rootIds = rootRows.map((r) => r.id);`,
+      ...bulkLoadContainmentLines(eagerContains, agg, ctx),
+      associationMapLines(agg, CONN, "    "),
+      ...bulkLoadValueCollectionLines(agg, ctx),
+      `    return rootRows.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+      `  }`,
+    ),
+    DB,
   );
 }
 
@@ -373,7 +394,7 @@ export function findByIdMethod(
   // without duplicating the body across both variants.
   const body = txCallbackBody(agg, ctx, filterPred, actorTenant);
   return lines(
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
+    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     emitTrace
       ? [
           // Trace-on: wrap the existing call in try/catch + the three
@@ -381,9 +402,7 @@ export function findByIdMethod(
           // wrapper.
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: id as string`)}`,
           `    try {`,
-          `      const result = await this.db.transaction(async (tx) => {`,
-          ...indent(2, body),
-          `      });`,
+          ...inWork(DB, "      ", "const result = ", indent(4, body)),
           `      ${renderHonoStoreLogCall("txCommit", `aggregate: "${agg.name}", id: id as string`)}`,
           `      return result;`,
           `    } catch (txErr) {`,
@@ -391,7 +410,7 @@ export function findByIdMethod(
           `      throw txErr;`,
           `    }`,
         ]
-      : [`    return await this.db.transaction(async (tx) => {`, ...body, `    });`],
+      : inWork(DB, "    ", "return ", indent(2, body)),
     `  }`,
   );
 }
@@ -500,7 +519,7 @@ export function findQueryMethod(
     const pagedAll = (usesUser ? [...pagedParams, `currentUser: ${TT.User}`] : pagedParams).join(
       ", ",
     );
-    const ret = `{ items: ${agg.name}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+    const ret = `{ items: ${storedRowType(agg, ctx)}[]; page: number; pageSize: number; total: number; totalPages: number }`;
     // Server-side sort (M-T2.6): a whitelist maps each accepted `sort` key to
     // its root-table column; an unknown key falls back to `id` (the stable
     // default order).  The route's zod enum rejects out-of-whitelist keys at
@@ -531,44 +550,47 @@ export function findQueryMethod(
       ] as const,
       findParamBindings(find.params),
     );
-    return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${ret}> {`,
-      `    const ${L.offset} = (page - 1) * pageSize;`,
-      `    const ${L.sortColumns}: ${sortCols.type} = { ${sortCols.entries} };`,
-      // `Object.hasOwn`, never a bare index: `sort` is CALLER-supplied, and a
-      // plain lookup reaches `Object.prototype` — `?sort=constructor` resolved
-      // to a Function (bound as an ORDER BY parameter, silently destroying the
-      // ordering) and `?sort=__proto__` threw inside drizzle at query-build
-      // time, a 500 from a spec-conformant query string.  `??` does not help:
-      // it only guards null/undefined, and an inherited member is neither.
-      // The route's zod enum is the outer boundary; this is the one that holds
-      // for every OTHER caller of the repository.
-      ...(declaredOrder
-        ? [
-            // An unwhitelisted `sort` (the route's `""` default) takes the
-            // read's declared order (`defaultSortOrder`).
-            `    const ${L.orderBy} = Object.hasOwn(${L.sortColumns}, sort) ? [dir === "desc" ? desc(${L.sortColumns}[sort]!) : asc(${L.sortColumns}[sort]!), ${drizzleClientSortTieBreak(tableName)}] : [${declaredOrder}];`,
-          ]
-        : [
-            `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : schema.${tableName}.id;`,
-            `    const ${L.orderBy} = dir === "desc" ? desc(${L.sortColumn}) : asc(${L.sortColumn});`,
-          ]),
-      `    const ${L.countRows} = await this.db.select({ value: count() }).from(schema.${tableName})${whereClause};`,
-      `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
-      `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-      `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, "this.db", actorTenant)};`,
-      `    if (${L.rootRows}.length === 0) {`,
-      `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
-      `      return ${pagedEnvelopeLiteral({ ...L, items: "[]" })};`,
-      `    }`,
-      needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-      ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
-      associationMapLines(agg, "this.db", "    ", L.rootIds),
-      ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-      `    const ${L.items} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
-      `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.items}.length`)}`,
-      `    return ${pagedEnvelopeLiteral(L)};`,
-      `  }`,
+    return onWork(
+      lines(
+        `  async ${find.name}(${pagedAll}): Promise<${ret}> {`,
+        `    const ${L.offset} = (page - 1) * pageSize;`,
+        `    const ${L.sortColumns}: ${sortCols.type} = { ${sortCols.entries} };`,
+        // `Object.hasOwn`, never a bare index: `sort` is CALLER-supplied, and a
+        // plain lookup reaches `Object.prototype` — `?sort=constructor` resolved
+        // to a Function (bound as an ORDER BY parameter, silently destroying the
+        // ordering) and `?sort=__proto__` threw inside drizzle at query-build
+        // time, a 500 from a spec-conformant query string.  `??` does not help:
+        // it only guards null/undefined, and an inherited member is neither.
+        // The route's zod enum is the outer boundary; this is the one that holds
+        // for every OTHER caller of the repository.
+        ...(declaredOrder
+          ? [
+              // An unwhitelisted `sort` (the route's `""` default) takes the
+              // read's declared order (`defaultSortOrder`).
+              `    const ${L.orderBy} = Object.hasOwn(${L.sortColumns}, sort) ? [dir === "desc" ? desc(${L.sortColumns}[sort]!) : asc(${L.sortColumns}[sort]!), ${drizzleClientSortTieBreak(tableName)}] : [${declaredOrder}];`,
+            ]
+          : [
+              `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : schema.${tableName}.id;`,
+              `    const ${L.orderBy} = dir === "desc" ? desc(${L.sortColumn}) : asc(${L.sortColumn});`,
+            ]),
+        `    const ${L.countRows} = await ${CONN}.select({ value: count() }).from(schema.${tableName})${whereClause};`,
+        `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
+        `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
+        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(schema.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, CONN, actorTenant)};`,
+        `    if (${L.rootRows}.length === 0) {`,
+        `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
+        `      return ${pagedEnvelopeLiteral({ ...L, items: "[]" })};`,
+        `    }`,
+        needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
+        ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+        associationMapLines(agg, CONN, "    ", L.rootIds),
+        ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
+        `    const ${L.items} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+        `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.items}.length`)}`,
+        `    return ${pagedEnvelopeLiteral(L)};`,
+        `  }`,
+      ),
+      DB,
     );
   }
 
@@ -590,21 +612,24 @@ export function findQueryMethod(
       ["rootRows", "rootIds", "result"] as const,
       findParamBindings(find.params),
     );
-    return lines(
-      `  async ${find.name}(${params}): Promise<${agg.name}[]> {`,
-      `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, "this.db", actorTenant)};`,
-      `    if (${L.rootRows}.length === 0) {`,
-      `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
-      `      return [];`,
-      `    }`,
-      needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-      ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
-      associationMapLines(agg, "this.db", "    ", L.rootIds),
-      ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-      `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
-      `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.result}.length`)}`,
-      `    return ${L.result};`,
-      `  }`,
+    return onWork(
+      lines(
+        `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
+        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, CONN, actorTenant)};`,
+        `    if (${L.rootRows}.length === 0) {`,
+        `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
+        `      return [];`,
+        `    }`,
+        needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
+        ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+        associationMapLines(agg, CONN, "    ", L.rootIds),
+        ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
+        `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+        `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.result}.length`)}`,
+        `    return ${L.result};`,
+        `  }`,
+      ),
+      DB,
     );
   }
 
@@ -628,44 +653,47 @@ export function findQueryMethod(
     ["rootRows", "rootIds", "result"] as const,
     findParamBindings(find.params),
   );
-  return lines(
-    optional
-      ? `  async ${find.name}(${params}): Promise<${agg.name} | null> {`
-      : `  async ${find.name}(${params}): Promise<${agg.name}> {`,
-    `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, "this.db", actorTenant)};`,
-    optional
-      ? [
-          `    if (${L.rootRows}.length === 0) {`,
-          `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
-          `      return null;`,
-          `    }`,
-        ]
-      : // Throws → no `find_executed` log on this branch.  The thrown
-        // AggregateNotFoundError is logged at the route's onError seam
-        // (`not_found` warn) so we don't double-log the same fact.
-        //
-        // The `detail` is the canonical `"not_found"` TOKEN — the spelling
-        // RS-27 scopes a DECLARED-FIND miss to (as against the by-id
-        // sentence `"<Agg> <id> not found"`, which this arm is not).  It
-        // used to read `"not found"` with a SPACE, which was wrong twice
-        // over: dotnet/python/java/elixir all answer the token on this arm,
-        // and node itself already answered the token on its OWN sibling
-        // arms — a `T?` / `T option` find misses in the ROUTE
-        // (`routes-builder.ts`, `AggregateNotFoundError("not_found")`),
-        // leaving one service spelling one 404 class two ways depending on
-        // which carrier the `find` was declared with.  That intra-backend
-        // split is the exact defect shape `not-found-by-id-detail-parity`
-        // and `absent-read-envelope-parity` exist to catch; the sibling
-        // gate for THIS class is `find-miss-detail-parity.test.ts`.
-        `    if (${L.rootRows}.length === 0) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
-    needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-    ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
-    associationMapLines(agg, "this.db", "    ", L.rootIds),
-    ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-    `    const ${L.result} = ${hydrateRootForFindAllExpr(agg, `${L.rootRows}[0]!`, ctx)};`,
-    `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 1`)}`,
-    `    return ${L.result};`,
-    `  }`,
+  return onWork(
+    lines(
+      optional
+        ? `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)} | null> {`
+        : `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}> {`,
+      `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, CONN, actorTenant)};`,
+      optional
+        ? [
+            `    if (${L.rootRows}.length === 0) {`,
+            `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
+            `      return null;`,
+            `    }`,
+          ]
+        : // Throws → no `find_executed` log on this branch.  The thrown
+          // AggregateNotFoundError is logged at the route's onError seam
+          // (`not_found` warn) so we don't double-log the same fact.
+          //
+          // The `detail` is the canonical `"not_found"` TOKEN — the spelling
+          // RS-27 scopes a DECLARED-FIND miss to (as against the by-id
+          // sentence `"<Agg> <id> not found"`, which this arm is not).  It
+          // used to read `"not found"` with a SPACE, which was wrong twice
+          // over: dotnet/python/java/elixir all answer the token on this arm,
+          // and node itself already answered the token on its OWN sibling
+          // arms — a `T?` / `T option` find misses in the ROUTE
+          // (`routes-builder.ts`, `AggregateNotFoundError("not_found")`),
+          // leaving one service spelling one 404 class two ways depending on
+          // which carrier the `find` was declared with.  That intra-backend
+          // split is the exact defect shape `not-found-by-id-detail-parity`
+          // and `absent-read-envelope-parity` exist to catch; the sibling
+          // gate for THIS class is `find-miss-detail-parity.test.ts`.
+          `    if (${L.rootRows}.length === 0) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,
+      needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
+      ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+      associationMapLines(agg, CONN, "    ", L.rootIds),
+      ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
+      `    const ${L.result} = ${hydrateRootForFindAllExpr(agg, `${L.rootRows}[0]!`, ctx)};`,
+      `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 1`)}`,
+      `    return ${L.result};`,
+      `  }`,
+    ),
+    DB,
   );
 }
 
@@ -718,7 +746,7 @@ export function runMethod(
   // `where` → Drizzle predicate, AND-ed with the aggregate's read scope (the
   // TPH `kind` scope and every filter).
   const lowered =
-    lowerToDrizzle(retrieval.where, tableName, ctx) ??
+    lowerToDrizzle(retrieval.where, tableName, ctx, { scopeUser: WORK_USER }) ??
     refuseOutOfVocabulary(
       "drizzle-predicate",
       `where-clause for retrieval '${retrieval.name}' on '${agg.name}'`,
@@ -728,9 +756,7 @@ export function runMethod(
   // module-level by repository-builder).
   const reified = reifiableCriterion(retrieval.criterionRef, ctx, tableName);
   const whereInner = reified
-    ? `${criterionFnName(reified.name)}(${(retrieval.criterionRef?.args ?? [])
-        .map(renderCriterionArg)
-        .join(", ")})`
+    ? criterionCall(reified, retrieval.criterionRef?.args ?? [], tableName, ctx)
     : lowered.expr;
   // A capability `filter` is always-on for every root read — including
   // criterion retrievals.  AND it into the retrieval's own `where` exactly as
@@ -752,51 +778,38 @@ export function runMethod(
     eagerContains.length > 0 ||
     associationsOf(agg).length > 0 ||
     valueCollectionsFor(agg).length > 0;
-  // An AUTHOR-WRITTEN `currentUser` predicate in the retrieval's own `where`
-  // (`where: this.technicianUserId == currentUser.id`) renders a bare
-  // `currentUser` into the Drizzle expression — but `run<Name>` is a plain
-  // method with no principal in scope, so the emitted project failed `tsc`
-  // with `TS2304: Cannot find name 'currentUser'`.  The FIND path threads a
-  // trailing `currentUser: User` parameter (`findUsesCurrentUser` above); the
-  // retrieval path cannot, because its own trailing `page?` is optional and
-  // TypeScript forbids a required parameter after an optional one.  So it
-  // binds the AMBIENT accessor instead, exactly as the criterion and
-  // document read paths already do (`repository-document-builder.ts`, and the
-  // `principalAccessor: "requireCurrentUser()"` criterion arm above).  The
-  // import rides the body scan in `repository-builder.ts`, which greps the
-  // emitted text for `requireCurrentUser(`.
-  //
-  // The DERIVED tenancy filter reaches this method through `filterPred` and
-  // was already correct — which is why the gap stayed invisible: an aggregate
-  // carrying a tenancy capability got the accessor bound for the derived half
-  // and the author's half rode along.  This fixture deliberately declares no
-  // tenancy capability, so nothing masks it.
+  // A `where` that names `currentUser` (`this.technicianUserId == currentUser.id`)
+  // renders it bare.  A find takes the user as a trailing parameter; a retrieval's own
+  // trailing `page?` is optional, so it binds the user of the repository's caller.
   const bindsPrincipal = exprUsesCurrentUser(retrieval.where);
   const claim = claimsReadRows(agg) ? `.for("update", { skipLocked: true })` : "";
-  return lines(
-    `  async ${methodName}(${params}): Promise<${agg.name}[]> {`,
-    bindsPrincipal && `    const ${L.currentUser} = requireCurrentUser();`,
-    // `page` is optional — apply limit / offset only when supplied.
-    `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
-    `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
-    `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
-    `    const ${L.rootRows} = ${rootRowsOf(L.query, "this.db", actorTenant)};`,
-    `    if (${L.rootRows}.length === 0) {`,
-    `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${methodName}", rows: 0`)}`,
-    `      return [];`,
-    `    }`,
-    ...(mapRow
-      ? [`    const ${L.result} = ${L.rootRows}.map(${mapRow});`]
-      : [
-          needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
-          ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
-          associationMapLines(agg, "this.db", "    ", L.rootIds),
-          ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
-          `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
-        ]),
-    `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${methodName}", rows: ${L.result}.length`)}`,
-    `    return ${L.result};`,
-    `  }`,
+  return onWork(
+    lines(
+      `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
+      bindsPrincipal && `    const ${L.currentUser} = ${T.userOf}(${OWN_CALLER});`,
+      // `page` is optional — apply limit / offset only when supplied.
+      `    let ${L.query} = ${CONN}.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
+      `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
+      `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
+      `    const ${L.rootRows} = ${rootRowsOf(L.query, CONN, actorTenant)};`,
+      `    if (${L.rootRows}.length === 0) {`,
+      `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${methodName}", rows: 0`)}`,
+      `      return [];`,
+      `    }`,
+      ...(mapRow
+        ? [`    const ${L.result} = ${L.rootRows}.map(${mapRow});`]
+        : [
+            needsIdsLocal && `    const ${L.rootIds} = ${L.rootRows}.map((r) => r.id);`,
+            ...bulkLoadContainmentLines(eagerContains, agg, ctx, L.rootIds),
+            associationMapLines(agg, CONN, "    ", L.rootIds),
+            ...bulkLoadValueCollectionLines(agg, ctx, L.rootIds),
+            `    const ${L.result} = ${L.rootRows}.map((root) => ${hydrateRootForFindAllExpr(agg, "root", ctx)});`,
+          ]),
+      `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${methodName}", rows: ${L.result}.length`)}`,
+      `    return ${L.result};`,
+      `  }`,
+    ),
+    DB,
   );
 }
 
@@ -815,7 +828,7 @@ export function buildFindWhereClause(
     // lowering always succeeds.  See validateLoomModel +
     // firstNonQueryableNode in src/ir/validate/validate.ts.
     const lowered =
-      lowerToDrizzle(find.filter, tableName, ctx) ??
+      lowerToDrizzle(find.filter, tableName, ctx, { scopeUser: WORK_USER }) ??
       refuseOutOfVocabulary(
         "drizzle-predicate",
         `where-clause for find '${find.name}' on '${agg.name}'`,
@@ -825,9 +838,7 @@ export function buildFindWhereClause(
     // — behaviour-identical, matching the retrieval path.
     const reified = reifiableCriterion(find.criterionRef, ctx, tableName);
     const whereInner = reified
-      ? `${criterionFnName(reified.name)}(${(find.criterionRef?.args ?? [])
-          .map(renderCriterionArg)
-          .join(", ")})`
+      ? criterionCall(reified, find.criterionRef?.args ?? [], tableName, ctx)
       : lowered.expr;
     return `.where(${combinePredicate(whereInner, filterPred)})`;
   }

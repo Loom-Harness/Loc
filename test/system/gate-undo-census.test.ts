@@ -136,10 +136,10 @@ const GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
 function converted(files: ReadonlyMap<string, string>): Files {
   const on = (act: string, edits: readonly Omit<Edit, "file" | "after">[]): Edit[] =>
     edits.map((e) => ({ file: DISPATCH, after: inBody(act), ...e }));
-  // The entry makes the caller and hands it over; a body may not make one.
+  // The entry makes the works and hands them over; a body may not make one.
   const acting = {
     from: "(db: ",
-    to: "(acting: PrincipalScope<User>, nobody: AnonymousScope, db: ",
+    to: "(acting: HandedWork<PrincipalScope<User>>, nobody: HandedWork<AnonymousScope>, db: ",
   };
   const act = (name: string, call: string) => ({
     from: new RegExp(`order\\.${name}\\(.*\\);\\n *await orders\\.save\\(order\\);`),
@@ -151,6 +151,7 @@ function converted(files: ReadonlyMap<string, string>): Files {
       from: 'import { Order } from "./order";',
       to:
         'import type { AnonymousScope, PrincipalScope } from "../platform/store";\n' +
+        'import type { HandedWork } from "../platform/work";\n' +
         'import type { User } from "../platform/auth/user-types";\n' +
         "import { destroyOrder, mayDestroyOrder, mayShipOrder, newOrder, reopenOrder, settleOrder, shipOrder } " +
         'from "./order.gates";',
@@ -158,30 +159,22 @@ function converted(files: ReadonlyMap<string, string>): Files {
     ...on("Create", [
       acting,
       { from: GUARD, to: "" },
-      { from: "Order.create({", to: "await newOrder(acting, tx, {" },
+      { from: "Order.create({", to: "await newOrder(acting, {" },
       { from: "orders.save(order)", to: "orders.insert(order)" },
     ]),
     ...on("Ship", [
       acting,
-      { from: GUARD, to: "\n    await mayShipOrder(acting, tx);" },
-      act("ship", "shipOrder(acting, tx, order, cmd.carrier)"),
+      { from: GUARD, to: "\n    await mayShipOrder(acting);" },
+      act("ship", "shipOrder(acting, order, cmd.carrier)"),
     ]),
-    ...on("Reopen", [
-      acting,
-      { from: GUARD, to: "" },
-      act("reopen", "reopenOrder(acting, tx, order)"),
-    ]),
-    ...on("Settle", [
-      acting,
-      { from: GUARD, to: "" },
-      act("settle", "settleOrder(nobody, tx, order)"),
-    ]),
+    ...on("Reopen", [acting, { from: GUARD, to: "" }, act("reopen", "reopenOrder(acting, order)")]),
+    ...on("Settle", [acting, { from: GUARD, to: "" }, act("settle", "settleOrder(nobody, order)")]),
     ...on("Destroy", [
       acting,
-      { from: GUARD, to: "\n    await mayDestroyOrder(acting, tx);" },
+      { from: GUARD, to: "\n    await mayDestroyOrder(acting);" },
       {
         from: "orders.delete(order.id, order.rowVersion)",
-        to: "orders.remove(await destroyOrder(acting, tx, order), order.rowVersion)",
+        to: "orders.remove(await destroyOrder(acting, order), order.rowVersion)",
       },
     ]),
     // The writes that take a marked row, beside the ones they replace.
@@ -205,7 +198,7 @@ function converted(files: ReadonlyMap<string, string>): Files {
 const CLOSED_REPOSITORY = `import type * as Ids from "./ids";
 import type { ChangedOrder, LoadedOrder, NewOrder, RemovedOrder } from "./order.gates";
 export declare class OrderRepository {
-  constructor(db: unknown, events: unknown);
+  constructor(work: unknown);
   findById(id: Ids.OrderId): Promise<LoadedOrder | null>;
   getById(id: Ids.OrderId): Promise<LoadedOrder>;
   save(row: ChangedOrder, expectedVersion?: number): Promise<void>;
@@ -315,7 +308,7 @@ const ROWS: readonly Row[] = [
     undo: "create: the class's factory, saved",
     on: "node",
     edits: [
-      body("Create", "await newOrder(acting, tx, {", "Order.create({"),
+      body("Create", "await newOrder(acting, {", "Order.create({"),
       {
         file: DISPATCH,
         from: "import type * as Ids",
@@ -331,7 +324,7 @@ const ROWS: readonly Row[] = [
     edits: [
       body(
         "Ship",
-        "await orders.save(await shipOrder(acting, tx, order, cmd.carrier));",
+        "await orders.save(await shipOrder(acting, order, cmd.carrier));",
         "order.ship(cmd.carrier);\n    await orders.save(order);",
       ),
     ],
@@ -348,7 +341,7 @@ const ROWS: readonly Row[] = [
       },
       body(
         "Reopen",
-        "await orders.save(await reopenOrder(acting, tx, order));",
+        "await orders.save(await reopenOrder(acting, order));",
         "(order as unknown as Order).reopen();\n    await orders.save(order as never);",
       ),
     ],
@@ -357,7 +350,7 @@ const ROWS: readonly Row[] = [
   {
     undo: "operation: only the early check, the loaded row saved",
     on: "node",
-    edits: [body("Ship", "await shipOrder(acting, tx, order, cmd.carrier)", "order")],
+    edits: [body("Ship", "await shipOrder(acting, order, cmd.carrier)", "order")],
     refusedBy: ["tsc", "census"],
   },
   {
@@ -366,8 +359,8 @@ const ROWS: readonly Row[] = [
     edits: [
       body(
         "Settle",
-        "await orders.save(await settleOrder(nobody, tx, order));",
-        "settleOrder(nobody, tx, order);\n    await orders.save(order);",
+        "await orders.save(await settleOrder(nobody, order));",
+        "settleOrder(nobody, order);\n    await orders.save(order);",
       ),
     ],
     refusedBy: ["tsc", "census"],
@@ -375,29 +368,29 @@ const ROWS: readonly Row[] = [
   {
     undo: "operation: left out, with its save",
     on: "node",
-    edits: [body("Reopen", "await orders.save(await reopenOrder(acting, tx, order));", "")],
+    edits: [body("Reopen", "await orders.save(await reopenOrder(acting, order));", "")],
     refusedBy: ["census"],
   },
   {
     undo: "destroy: the loaded row removed",
     on: "node",
-    edits: [body("Destroy", "await destroyOrder(acting, tx, order)", "order")],
+    edits: [body("Destroy", "await destroyOrder(acting, order)", "order")],
     refusedBy: ["tsc", "census"],
   },
   {
     undo: "destroy: deleted by id",
     on: "node",
-    edits: [body("Destroy", "remove(await destroyOrder(acting, tx, order)", "delete(order.id")],
+    edits: [body("Destroy", "remove(await destroyOrder(acting, order)", "delete(order.id")],
     refusedBy: ["tsc", "census"],
   },
   {
-    undo: "the caller left out",
+    undo: "the work left out",
     on: "node",
-    edits: [body("Ship", "shipOrder(acting, tx, ", "shipOrder(")],
+    edits: [body("Ship", "shipOrder(acting, ", "shipOrder(")],
     refusedBy: ["tsc"],
   },
   {
-    undo: "a caller who is nobody",
+    undo: "the work of a caller who is nobody",
     on: "node",
     edits: [body("Reopen", "reopenOrder(acting,", "reopenOrder(nobody,")],
     refusedBy: ["tsc"],
@@ -406,7 +399,11 @@ const ROWS: readonly Row[] = [
     undo: "a request's body calls itself a reaction, whose creates run no gate",
     on: "node",
     edits: [
-      body("Create", "newOrder(acting,", 'newOrder(reactionScope(currentUser, null, "x"),'),
+      body(
+        "Create",
+        "newOrder(acting,",
+        'newOrder({ caller: reactionScope(currentUser, null, "x") } as never,',
+      ),
       imports('import { reactionScope } from "../platform/store";'),
     ],
     refusedBy: ["generator"],
@@ -434,7 +431,7 @@ const ROWS: readonly Row[] = [
       gates(
         "function reopenOrder",
         "writable(order).reopen();",
-        'writable(order).reopen();\n    if (!(caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
+        'writable(order).reopen();\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
       ),
     ],
     refusedBy: ["census"],
@@ -502,7 +499,14 @@ const ROWS: readonly Row[] = [
   {
     undo: "a by-id load without the row scope",
     on: "node",
-    edits: [{ file: REPOSITORY, after: "async findById(", from: ", orderScope()", to: "" }],
+    edits: [
+      {
+        file: REPOSITORY,
+        after: "async findById(",
+        from: ", orderScope({ by: this.work.caller })",
+        to: "",
+      },
+    ],
     refusedBy: ["census"],
   },
   {

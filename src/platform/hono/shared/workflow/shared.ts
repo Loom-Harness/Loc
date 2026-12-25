@@ -30,6 +30,7 @@ import {
   type ExprIR,
   exprUsesCurrentUser,
   type IsolationLevel,
+  type SystemIR,
   type WorkflowIR,
   type WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
@@ -340,4 +341,24 @@ function mikroIsolationLevel(level: IsolationLevel): string {
     case "serializable":
       return "SERIALIZABLE";
   }
+}
+
+/** What wraps an expression that runs as one unit of work over `db`: nothing in a
+ *  deployable that queues no write for after it. */
+export function settlingUnit(settles: boolean): readonly [string, string] {
+  return settles
+    ? [`${ref(tsNamed(NODE_MODULES.settledWrites, "settling"))}(db, () => `, ")"]
+    : ["", ""];
+}
+
+/** The context declaring `wf`, of the hosted ones `ctx` pools. */
+export function homeOf(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  sys: Pick<SystemIR, "subdomains"> | undefined,
+): BoundedContextIR {
+  const declaring = (sys?.subdomains ?? [])
+    .flatMap((sd) => sd.contexts)
+    .find((c) => c.workflows.some((w) => w.name === wf.name));
+  return declaring ?? ctx;
 }

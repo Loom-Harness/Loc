@@ -10,7 +10,8 @@
 
 import { assertNoMarkers } from "../../generator/_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../../generator/_imports/ts.js";
-import { NODE_MODULES } from "../../generator/typescript/layout.js";
+import { kitFile } from "../../generator/_kit/kit.js";
+import { NODE_FILES, NODE_MODULES } from "../../generator/typescript/layout.js";
 import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import type { DeployableIR, EnrichedBoundedContextIR, SystemIR } from "../../ir/types/loom-ir.js";
 import { mergeContexts } from "../../ir/util/merge-contexts.js";
@@ -46,7 +47,8 @@ export { MOCK_HEALTH_PATH, MOCK_LISTEN_PORT } from "./project.js";
 const mockModules = (text: string): string =>
   text
     .replaceAll(NODE_MODULES.problemDetails, "~/http/problem-details")
-    .replaceAll(NODE_MODULES.libSchemas, "~/lib/schemas");
+    .replaceAll(NODE_MODULES.libSchemas, "~/lib/schemas")
+    .replaceAll(NODE_MODULES.wire, "~/http/wire");
 
 /** The Hono builders reference library and runtime names through `ref()`
  *  markers; the finalizer spells each one and imports what no hand-written
@@ -128,6 +130,9 @@ export function generateMockProject(args: {
       true,
     ),
   );
+  out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
+  // Beside `problem-details.ts`, so that module imports it as node's does.
+  out.set("http/wire.ts", kitFile("node", NODE_FILES.wire));
   out.set("http/mock-runtime.ts", mockRuntimeTs());
   out.set("http/index.ts", renderHttpIndex({ models, routers, auth }));
   finalizeModules(out);

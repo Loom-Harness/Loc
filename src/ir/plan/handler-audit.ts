@@ -17,6 +17,7 @@
 
 import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { commandAudited } from "../util/command-audited.js";
 import { opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { announcementPlan } from "./after-save.js";
@@ -52,7 +53,7 @@ const createWrite: Write<"factory-let"> = (st, ctx) => {
   const agg = aggregateOf(ctx, st.aggName);
   const create =
     agg?.persistedAs === "eventLog" ? (agg.creates?.[0] ?? null) : canonicalCreate(agg);
-  return create?.audited
+  return commandAudited(create)
     ? {
         action: "create",
         aggregate: st.aggName,
@@ -65,7 +66,7 @@ const createWrite: Write<"factory-let"> = (st, ctx) => {
 
 const operationWrite: Write<"op-call"> = (st, ctx) => {
   const op = lookupOp(ctx, st.aggName, st.op);
-  return op?.audited && !op.extern
+  return op && commandAudited(op) && !op.extern
     ? {
         action: st.op,
         aggregate: st.aggName,
@@ -77,7 +78,7 @@ const operationWrite: Write<"op-call"> = (st, ctx) => {
 };
 
 const destroyWrite: Write<"repo-delete"> = (st, ctx) =>
-  st.entity.kind === "ref" && canonicalDestroy(aggregateOf(ctx, st.aggName))?.audited
+  st.entity.kind === "ref" && commandAudited(canonicalDestroy(aggregateOf(ctx, st.aggName)))
     ? {
         action: "destroy",
         aggregate: st.aggName,

@@ -1844,6 +1844,30 @@ event continues it. An event that would have continued it is dropped, or starts
 a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
 matter before upgrading.
 
+## Renamed fields of the stored caller copy
+
+The [copy of the caller](auth.md#the-copy-of-the-caller--principalcopy) is
+stored as JSON, so renaming one of its fields is a data step of the chain. For
+the stores the compiler owns (the audit log's `actor`, and the origin in an
+outbox row and its payload), `ddd migrate add` records the step once per chain
+and keeps every value (`src/system/caller-copy-renames.ts`).
+
+**Upgrade note: `homeOrg` is now `homeTenant`.** A model that stores
+`currentUser.copy` in a `json` field of its own renames the key there itself:
+the compiler does not search a model's own columns.
+
+```ddd
+aggregate Trail { action: string  actor: json }
+// …
+migration "trail-home-tenant" {
+  sql "UPDATE sales.trails SET actor = (actor - 'homeOrg') || jsonb_build_object('homeTenant', actor->'homeOrg') WHERE jsonb_exists(actor, 'homeOrg')"
+}
+```
+
+A query, report or log filter outside the model that reads `homeOrg` from these
+columns or from the `audit_recorded` log line has to read `homeTenant` too.
+<!-- gate: `test/system/caller-copy-renames.test.ts` -->
+
 ## The Postgres SQL renderer
 
 `renderPgStep(step)` ([`src/generator/sql-pg.ts`](../src/generator/sql-pg.ts))

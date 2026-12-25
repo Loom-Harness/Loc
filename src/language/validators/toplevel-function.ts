@@ -2,11 +2,14 @@
 //
 // A top-level function — declared at file root or inside a `system { }`,
 // visible workspace-wide — INLINES its expression body at every call site
-// during lowering (`inlineTopLevelFn`).  Two gates follow from that:
+// during lowering (`inlineTopLevelFn`).  The gates:
 //
 //   loom.function-toplevel-block — only the expression form (`= <expr>`) is
 //       inlinable; a block-form (`{ … }`) top-level function has no emission
 //       home yet (deferred), so it is rejected.
+//   loom.currentuser-not-in-request-scope — a function is a pure calculation
+//       over its parameters, so its body reads no `currentUser`, even though
+//       the call sites it would be inlined at may.
 //   loom.function-recursive — inlining must terminate, so a top-level
 //       function must not call itself directly or through a mutual cycle.
 //
@@ -56,6 +59,16 @@ export function checkTopLevelFunctions(model: Model, accept: ValidationAcceptor)
         code: "loom.function-toplevel-block",
       });
       continue;
+    }
+    const user = [fn.body, ...AstUtils.streamAllContents(fn.body)].find(
+      (n) => isNameRef(n) && n.name === "currentUser",
+    );
+    if (user) {
+      accept(
+        "error",
+        diagMessage("loom.currentuser-not-in-request-scope#function", { name: fn.name }),
+        { node: user, code: "loom.currentuser-not-in-request-scope" },
+      );
     }
     const declared = resolveTypeRef(fn.returnType);
     const bad =

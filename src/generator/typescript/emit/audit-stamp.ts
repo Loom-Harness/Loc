@@ -44,6 +44,7 @@ import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
 import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsBackingSlot } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
 import type { TsRenderContext } from "../render-expr.js";
 import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
@@ -186,12 +187,12 @@ function instanceArg(agg: EnrichedAggregateIR, branch: StampBranch): string {
   return stampReadsAggregate(agg, branch) ? `, ${INSTANCE}` : "";
 }
 
-function rawInsertCall(agg: EnrichedAggregateIR, row: string): string {
-  return `${stampInsertFn(agg)}(${row}${instanceArg(agg, "insert")})`;
+function rawInsertCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
+  return `${stampInsertFn(agg)}(${row}${instanceArg(agg, "insert")}${by ? `, ${by}` : ""})`;
 }
 
-function rawUpdateCall(agg: EnrichedAggregateIR, row: string): string {
-  return `${stampUpdateFn(agg)}(${row}${instanceArg(agg, "update")})`;
+function rawUpdateCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
+  return `${stampUpdateFn(agg)}(${row}${instanceArg(agg, "update")}${by ? `, ${by}` : ""})`;
 }
 
 /** The method on the aggregate that copies a branch's stamped columns of the
@@ -205,15 +206,17 @@ function reflected(entries: readonly StampEntry[], branch: StampBranch, call: st
   return entries.length === 0 ? call : `${INSTANCE}.${APPLY_METHOD[branch]}(${call})`;
 }
 
-/** The save-site call stamping a row about to be INSERTed for `agg`. */
-export function stampInsertCall(agg: EnrichedAggregateIR, row: string): string {
-  return reflected(insertStampEntries(agg), "insert", rawInsertCall(agg, row));
+/** The save-site call stamping a row about to be INSERTed for `agg`.  `by` says who
+ *  writes, as an expression (`stampedBy(work.caller)`); without one it is the ambient
+ *  frame. */
+export function stampInsertCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
+  return reflected(insertStampEntries(agg), "insert", rawInsertCall(agg, row, by));
 }
 
 /** The instance slot naming the columns a `create … ignoring` supplied —
  *  clear of every `_<field>` backing slot. */
 export function suppliedStampsSlot(fields: readonly { name: string }[]): string {
-  const taken = new Set(fields.map((f) => `_${f.name}`));
+  const taken = new Set(fields.map((f) => tsBackingSlot(f.name)));
   let slot = "_supplied";
   while (taken.has(slot)) slot += "_";
   return slot;
@@ -245,13 +248,13 @@ export function stampReflectLines(
     const sets = entries.map(({ field }) => {
       const f = agg.fields.find((x) => x.name === field);
       const type = f ? renderModuleType(f.type) : "unknown";
-      const stamped = `this._${field} = row.${field} as ${type};`;
+      const stamped = `this.${tsBackingSlot(field)} = row.${field} as ${type};`;
       if (branch !== "insert" || !importable.includes(field)) {
         return `    if ("${field}" in row) ${stamped}`;
       }
       return [
         `    if ("${field}" in row) {`,
-        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this._${field};`,
+        `      if (this.${supplied}.includes("${field}")) (row as Record<string, unknown>).${field} = this.${tsBackingSlot(field)};`,
         `      else ${stamped}`,
         "    }",
       ].join("\n");
@@ -279,16 +282,21 @@ export function hasUpdateOnlyStamps(agg: EnrichedAggregateIR): boolean {
 
 /** The `em.upsert` payload of an audited aggregate: the insert-stamped row,
  *  overlaid with the update stamps when `existedVar` says the row exists. */
-export function stampUpsertCall(agg: EnrichedAggregateIR, row: string, existedVar: string): string {
-  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row);
+export function stampUpsertCall(
+  agg: EnrichedAggregateIR,
+  row: string,
+  existedVar: string,
+  by?: string,
+): string {
+  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row, by);
   // The `existed` arm evaluates the insert stamps only to keep the row's
   // shape, so neither of its calls writes back to the instance.
-  return `${existedVar} ? { ...${rawInsertCall(agg, row)}, ...${rawUpdateCall(agg, row)} } : ${stampInsertCall(agg, row)}`;
+  return `${existedVar} ? { ...${rawInsertCall(agg, row, by)}, ...${rawUpdateCall(agg, row, by)} } : ${stampInsertCall(agg, row, by)}`;
 }
 
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */
-export function stampUpdateCall(agg: EnrichedAggregateIR, row: string): string {
-  return reflected(updateStampEntries(agg), "update", rawUpdateCall(agg, row));
+export function stampUpdateCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
+  return reflected(updateStampEntries(agg), "update", rawUpdateCall(agg, row, by));
 }
 
 /** The whole-blob write of a document aggregate's UPDATE: the `data` payload
@@ -296,9 +304,13 @@ export function stampUpdateCall(agg: EnrichedAggregateIR, row: string): string {
  *  create-only fields from its result, so spreading it over `data` leaves them
  *  on their stored values; an aggregate with no update stamp writes `data`
  *  unchanged (`data` bare, the property shorthand). */
-export function stampDocumentUpdateData(agg: EnrichedAggregateIR, row: string): string {
+export function stampDocumentUpdateData(
+  agg: EnrichedAggregateIR,
+  row: string,
+  by?: string,
+): string {
   return updateStampEntries(agg).length > 0
-    ? `{ ...${row}, ...${stampUpdateCall(agg, row)} }`
+    ? `{ ...${row}, ...${stampUpdateCall(agg, row, by)} }`
     : row;
 }
 
@@ -323,6 +335,8 @@ export function renderAuditStampHelper(
   stamped: EnrichedAggregateIR[],
   /** The system id as a TS literal of the principal id type. */
   systemId: string,
+  /** The repositories use a `work` and say who writes (`stampedBy`). */
+  byCaller = false,
 ): string {
   return lines(
     "// Auto-generated.  Do not edit by hand.",
@@ -330,7 +344,7 @@ export function renderAuditStampHelper(
     tsImportSlot(authModule("user-types")),
     tsImportSlot(NODE_MODULES.errors),
     ...stamped.map((a) => tsImportSlot(aggregateModule(a.name))),
-    ...stamped.flatMap((a) => ["", ...renderAggregateStamps(a, systemId)]),
+    ...stamped.flatMap((a) => ["", ...renderAggregateStamps(a, systemId, byCaller)]),
     "",
   );
 }
@@ -339,7 +353,14 @@ export function renderAuditStampHelper(
 const TENANTLESS_WRITE_MESSAGE =
   "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with currentTenant = o.tenantId { … }`.";
 
-function renderAggregateStamps(agg: EnrichedAggregateIR, systemId: string): string[] {
+function renderAggregateStamps(
+  agg: EnrichedAggregateIR,
+  systemId: string,
+  byCaller: boolean,
+): string[] {
+  // Without one, a store that is not converted still stamps for the ambient frame.
+  const by = byCaller ? `, by?: ${refType(tsNamed(authModule("callers"), "StampedBy"))}` : "";
+  const ctxLine = `  const ctx = ${byCaller ? "by ?? " : ""}${T.requestContext}();`;
   const insert = insertStampEntries(agg);
   const update = updateStampEntries(agg);
   const updateFields = new Set(update.map((e) => e.field));
@@ -407,9 +428,9 @@ function renderAggregateStamps(agg: EnrichedAggregateIR, systemId: string): stri
   return [
     `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal;`,
     "// a save with no user behind it is stamped by `causedBy`, else the system id.",
-    `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}): T {`,
+    `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}${by}): T {`,
     ...(tenantlessGuard.length > 0 || actorBinding(insert).length > 0 || insertNeedsPrincipal
-      ? [`  const ctx = ${T.requestContext}();`]
+      ? [ctxLine]
       : []),
     ...tenantlessGuard,
     ...actorBinding(insert),
@@ -420,10 +441,8 @@ function renderAggregateStamps(agg: EnrichedAggregateIR, systemId: string): stri
     "",
     `// Stamp an updated ${agg.name} row's mutable columns; the create-only columns`,
     "// are dropped from the result so the upsert's `set` leaves them immutable.",
-    `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}): Partial<T> {`,
-    ...(actorBinding(update).length > 0 || updateNeedsPrincipal
-      ? [`  const ctx = ${T.requestContext}();`]
-      : []),
+    `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}${by}): Partial<T> {`,
+    ...(actorBinding(update).length > 0 || updateNeedsPrincipal ? [ctxLine] : []),
     ...actorBinding(update),
     `  ${stripBinding}`,
     ...(updateNeedsPrincipal ? principalBinding(update, "rest", " as unknown as Partial<T>") : []),

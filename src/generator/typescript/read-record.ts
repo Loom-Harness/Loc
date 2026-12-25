@@ -78,7 +78,7 @@ import { ownHandle } from "./own-handle.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
 import { maskPasses } from "./repository-wire-builder.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.recordingReads, name));
@@ -745,7 +745,9 @@ export function appendAllMethodLines(row: string, table: string): string[] {
     `  /** Every entry in one INSERT.  An entry is written once, so none is looked up. */`,
     `  async appendAll(entries: readonly ${AUDIT_ENTRY_AGGREGATE}[]): Promise<void> {`,
     "    if (entries.length === 0) return;",
-    `    await this.db.insert(${table}).values(entries.map((entry) => (${row})));`,
+    "    await this.work.run(async (handle) => {",
+    `      await ${T.sqlOf}<${DB}>(handle).insert(${table}).values(entries.map((entry) => (${row})));`,
+    "    });",
     "  }",
     "",
   ];

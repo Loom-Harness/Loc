@@ -51,6 +51,7 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
+import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
@@ -58,8 +59,8 @@ import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
-import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
+import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
@@ -73,6 +74,7 @@ import { runEffectKeyOwnerChecks } from "./effect-key-owners.mjs";
 import { runTwoTenancyChecks } from "./two-tenancies.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
 import { runFileAccessChecks } from "./file-access.mjs";
+import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
@@ -807,6 +809,18 @@ if (runsCheck("history-store")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The rename of a field of the caller's copy, on stored rows
+// (caller-copy-rename.mjs).
+if (runsCheck("caller-copy-rename")) {
+  process.stdout.write("\n▶ caller-copy-rename\n");
+  const checks = await runCallerCopyRenameChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // Who may read a row's history (history-read-gate.mjs): `policy { read AuditEntry … }`.
 if (runsCheck("history-read-gate")) {
   process.stdout.write("\n▶ history-read-gate\n");
@@ -965,6 +979,18 @@ if (runsCheck("file-access")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The file-link checks (file-link.mjs): a stored file's address opens it with the
+// sign-in alone, however the deployable's request names its tenant.
+if (runsCheck("file-link")) {
+  process.stdout.write("\n▶ file-link\n");
+  const checks = await runFileLinkChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The browser-backplane checks (browser-backplane.mjs): two replicas over one
 // broker, a browser on each, which a single-app \`test e2e\` block cannot boot.
 if (runsCheck("browser-backplane")) {
@@ -977,11 +1003,11 @@ if (runsCheck("browser-backplane")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
-// saves a row it loaded before the delete, which a `test e2e` block cannot.
-if (runsCheck("save-after-delete")) {
-  process.stdout.write("\n▶ save-after-delete\n");
-  const checks = await runSaveAfterDeleteChecks();
+// Folds of one row that run at once are each kept (fold-concurrency.mjs): the
+// case calls the folds together, which a `test e2e` block cannot.
+if (runsCheck("fold-concurrency")) {
+  process.stdout.write("\n▶ fold-concurrency\n");
+  const checks = await runFoldConcurrencyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -989,11 +1015,11 @@ if (runsCheck("save-after-delete")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// Folds of one row that run at once are each kept (fold-concurrency.mjs): the
-// case calls the folds together, which a `test e2e` block cannot.
-if (runsCheck("fold-concurrency")) {
-  process.stdout.write("\n▶ fold-concurrency\n");
-  const checks = await runFoldConcurrencyChecks();
+// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
+// saves a row it loaded before the delete, which a `test e2e` block cannot.
+if (runsCheck("save-after-delete")) {
+  process.stdout.write("\n▶ save-after-delete\n");
+  const checks = await runSaveAfterDeleteChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

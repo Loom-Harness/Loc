@@ -31,11 +31,12 @@ import type {
   AggregateIR,
   BoundedContextIR,
   ExprIR,
-  OperationIR,
+  StmtIR,
   SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody, entryName, type Body as ListedBody } from "../../util/bodies.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -56,25 +57,37 @@ export function validateWithOrg(sys: SystemIR, diags: LoomDiagnostic[]): void {
       const orgless = new Set(
         tenantlessBodies(ctx, sys).map((b) => b.workflow.name + "|" + b.label),
       );
-      for (const body of bodiesOf(ctx, orgless)) checkBody(body, ctx, sys, diags);
-      for (const agg of ctx.aggregates) {
-        for (const op of agg.operations) checkOperation(agg, op, ctx, sys, diags);
-      }
+      eachContextBody(
+        ctx,
+        {
+          expr: "a `with` block is a statement",
+          test: "a test enters a tenant with its own `with` form, not this statement",
+        },
+        (b) => {
+          if (b.form === "workflow") checkBody(workflowBody(b, orgless), ctx, sys, diags);
+          else if (b.form === "stmts" && b.aggregate) {
+            checkOperation(b.aggregate, b, b.stmts, ctx, sys, diags);
+          }
+        },
+      );
     }
   }
 }
 
-/** An aggregate operation's `with` blocks, each the emits sharing one `inOrg`
+/** An aggregate body's `with` blocks, each the emits sharing one `inOrg`
  *  (the lowering hands every emit of a block the block's one tenant node). */
 function checkOperation(
   agg: AggregateIR,
-  op: OperationIR,
+  b: ListedBody,
+  statements: readonly StmtIR[],
   ctx: BoundedContextIR,
   sys: SystemIR,
   diags: LoomDiagnostic[],
 ): void {
+  const name = b.member;
+  const declOrigin = (b.decl as { origin?: AggregateIR["origin"] }).origin;
   const blocks = new Map<ExprIR, DomainEmit[]>();
-  for (const root of op.statements) {
+  for (const root of statements) {
     walkStmtsDeep(root, (s) => {
       if (s.kind !== "emit" || s.inOrg === undefined) return;
       const block = blocks.get(s.inOrg) ?? [];
@@ -83,11 +96,11 @@ function checkOperation(
     });
   }
   if (blocks.size === 0) return;
-  const label = `operation '${agg.name}.${op.name}'`;
-  const source = `${ctx.name}/${agg.name}.${op.name}`;
-  const crossing = operationCrossOrgEmits(sys, op.statements);
+  const label = `${b.kind} '${agg.name}.${name}'`;
+  const source = `${ctx.name}/${agg.name}.${name}`;
+  const crossing = operationCrossOrgEmits(sys, statements);
   for (const [org, emits] of blocks) {
-    const origin = emits[0]!.origin ?? op.origin ?? agg.origin;
+    const origin = emits[0]!.origin ?? declOrigin ?? agg.origin;
     const at = { source, origin };
     if (!sys.tenancy) {
       diags.push({
@@ -120,13 +133,13 @@ function checkOperation(
   const at = {
     severity: "error" as const,
     source,
-    origin: [...crossing][0]!.origin ?? op.origin ?? agg.origin,
+    origin: [...crossing][0]!.origin ?? declOrigin ?? agg.origin,
   };
   if (aggregateIsEventSourced(agg)) {
     diags.push({
       ...at,
       code: "loom.with-operation",
-      message: diagMessage("loom.with-operation#event-log", { aggregate: agg.name, op: op.name }),
+      message: diagMessage("loom.with-operation#event-log", { aggregate: agg.name, op: name }),
     });
     return;
   }
@@ -142,40 +155,43 @@ function checkOperation(
       code: "loom.with-operation",
       message: diagMessage("loom.with-operation#persistence", {
         aggregate: agg.name,
-        op: op.name,
+        op: name,
         why,
       }),
     });
   }
 }
 
-function bodiesOf(ctx: BoundedContextIR, orgless: ReadonlySet<string>): Body[] {
-  const out: Body[] = [];
-  for (const wf of ctx.workflows ?? []) {
-    const isOrgless = (label: string) => orgless.has(`${wf.name}|${label}`);
-    for (const c of wf.creates) {
-      const label = `${wf.name}.create(${c.eventBinding ?? "e"}: ${c.eventRef})`;
-      out.push({
-        label: c.triggerKind === "event" ? label : `workflow '${wf.name}'`,
-        statements: c.statements,
-        origin: wf.origin,
-        orgless: c.triggerKind === "event" && isOrgless(label),
-      });
-    }
-    for (const on of wf.subscriptions ?? []) {
-      const label = `${wf.name}.on(${on.param}: ${on.event})`;
-      out.push({ label, statements: on.statements, origin: wf.origin, orgless: isOrgless(label) });
-    }
+/** A workflow or handler body with the name `loom.with-tenant-override` cites. */
+function workflowBody(b: ListedBody & { form: "workflow" }, orgless: ReadonlySet<string>): Body {
+  const wf = b.workflow;
+  if (b.kind === "workflow-create" && wf) {
+    const c = b.decl;
+    const label = `${wf.name}.create(${c.eventBinding ?? "e"}: ${c.eventRef})`;
+    const event = c.triggerKind === "event";
+    return {
+      label: event ? label : `workflow '${wf.name}'`,
+      statements: b.stmts,
+      origin: wf.origin,
+      orgless: event && orgless.has(`${wf.name}|${label}`),
+    };
   }
-  for (const h of ctx.commandHandlers ?? []) {
-    out.push({
-      label: `commandHandler '${h.name}'`,
-      statements: h.statements,
-      origin: undefined,
-      orgless: false,
-    });
+  if (b.kind === "workflow-reactor" && wf) {
+    const label = `${wf.name}.on(${b.decl.param}: ${b.decl.event})`;
+    return {
+      label,
+      statements: b.stmts,
+      origin: wf.origin,
+      orgless: orgless.has(`${wf.name}|${label}`),
+    };
   }
-  return out;
+  const owner = b.kind === "query-handler" ? "queryHandler" : "commandHandler";
+  return {
+    label: `${owner} '${entryName(b)}'`,
+    statements: b.stmts,
+    origin: undefined,
+    orgless: false,
+  };
 }
 
 function checkBody(

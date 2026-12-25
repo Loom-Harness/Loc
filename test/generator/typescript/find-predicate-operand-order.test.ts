@@ -75,7 +75,7 @@ function readLine(src: string, crit: string): string {
   const line = lines
     .slice(idx + 1, idx + 6)
     .find(
-      (l) => l.includes("this.db.select()") || l.includes("em.find(") || l.includes("em.findOne("),
+      (l) => l.includes("conn.select()") || l.includes("em.find(") || l.includes("em.findOne("),
     );
   expect(line, `no read emitted for ${crit}`).toBeDefined();
   const reified = /\.where\((\w+Criterion)\(\)\)/.exec(line!);

@@ -32,6 +32,7 @@ import type {
 } from "../../src/ir/types/loom-ir.js";
 import { declaredResponseFor } from "../../src/ir/util/declared-response.js";
 import { exposedContexts } from "../../src/ir/util/exposed-contexts.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 
 interface Surface {
   /** Response record → field → masked. */
@@ -169,7 +170,7 @@ export function exposedSurface(model: EnrichedLoomModel, sys: EnrichedSystemIR):
           ent.name,
           new Map([
             ["id", false],
-            ...r.fields.map((f) => [f.name, f.maskUnless !== undefined] as const),
+            ...r.fields.map((f) => [f.name, fieldMask(f) !== undefined] as const),
           ]),
         );
       }

@@ -121,6 +121,8 @@ The server never translates a response. Every refusal carries the RFC 7807 exten
                "code": "Projects.Project.rule.withinBudget", "params": { "total": 250000 } }] }
 ```
 
+On node a value in `params` is spelled as every other answer spells its type: `money` is a four-decimal string (`"10.5000"`), a `datetime` is canonical (no fraction on a whole second, at most three digits), and a value object takes its response form, without its `secret` fields. A `json` value is left out. The type of `params` (`ProblemParams`) admits plain wire values only, so the generated project does not compile a `Decimal`, a `Date` or a domain object there. The frozen backends are not held to these spellings.
+
 ```ts
 // React — src/lib/apply-server-errors.ts
 setError(target, { type: "server", message: localizeProblem(code ?? "field.rule", message, params) }); // t(e.code, e.message, e.params)

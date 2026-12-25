@@ -50,6 +50,7 @@ const { sweepFacts, hasSomethingToProtect } = await OUT("conformance/sweep-facts
 const { findingKey } = await OUT("conformance/sweep.js");
 const { serviceSlug } = await OUT("util/service-slug.js");
 const { deployableView } = await OUT("ir/util/tenancy-view.js");
+const { viewForEmission } = await OUT("system/deployable-view.js");
 
 const CLI = process.env.LOOM_SWEEP_CLI ? resolve(process.env.LOOM_SWEEP_CLI) : undefined;
 const PERSISTENCE = process.env.LOOM_SWEEP_PERSISTENCE ?? "drizzle";
@@ -108,7 +109,7 @@ async function sweepCase(c) {
     sys.deployables
       .filter((d) => d.platform === "node" || d.platform.startsWith("node@"))
       .map((d) => {
-        const view = deployableView(sys, d);
+        const view = viewForEmission(deployableView(sys, d), d);
         const contexts = view.subdomains.flatMap((s) => s.contexts).filter((x) => d.contextNames.includes(x.name));
         return { deployable: d, facts: sweepFacts(view, d, contexts) };
       }),
@@ -216,7 +217,8 @@ function inWorker(bundle, env) {
     });
     let err = "";
     child.stderr.on("data", (b) => { err = (err + b).slice(-2000); });
-    const timer = setTimeout(() => { child.kill("SIGKILL"); fail(new Error("timed out after 180 s")); }, 180_000);
+    // The slowest app (tenant-with) takes about 100 s on four cores.
+    const timer = setTimeout(() => { child.kill("SIGKILL"); fail(new Error("timed out after 300 s")); }, 300_000);
     // The reply may arrive after the exit event, so an exit alone only fails
     // the case once the channel is closed too.
     let exit;

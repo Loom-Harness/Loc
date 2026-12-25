@@ -23,6 +23,7 @@ import {
   type EnrichedLoomModel,
   type FieldIR,
 } from "../../src/ir/types/loom-ir.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { responseMaskPlan, type WireMaskPlan } from "../../src/ir/util/response-wire.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { expectReach } from "../_helpers/census-reach.js";
@@ -79,7 +80,7 @@ const offenders = (what: RegExp, allowed: readonly string[], files: readonly [st
  *  follows. */
 function tagMasked(loom: EnrichedLoomModel): void {
   const tag = (fields: readonly FieldIR[] | undefined): void => {
-    for (const f of fields ?? []) if (f.maskUnless) f.sensitivity = ["masked"];
+    for (const f of fields ?? []) if (fieldMask(f)) f.sensitivity = ["masked"];
   };
   for (const ctx of allContexts(loom)) {
     for (const a of ctx.aggregates) {

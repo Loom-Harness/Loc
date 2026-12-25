@@ -23,16 +23,12 @@ const EXPECTED_LOCAL = "expected";
 
 /** The `, expectedVersion?: number` parameter suffix of a guarded write, empty
  *  when no precondition reads a token. */
-export function expectedParam(agg: Pick<AggregateIR, "fields" | "savePreconditions">): string {
+export function expectedParam(agg: AggregateIR): string {
   return savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}?: number` : "";
 }
 
 /** `const expected = expectedVersion ?? <writer>.<token>;`, or none. */
-export function expectedLocalLine(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-  writer: string,
-  indent: string,
-): string[] {
+export function expectedLocalLine(agg: AggregateIR, writer: string, indent: string): string[] {
   const token = savePreconditionTokenField(agg);
   if (!token) return [];
   return [

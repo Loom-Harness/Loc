@@ -2379,7 +2379,6 @@
  "test/system/row-scope-census.test.ts": 0.9,
  "test/system/runtime-table-name-census.test.ts": 0.6,
  "test/system/runtime-wire-name-census.test.ts": 5.2,
- "test/system/save-precondition-plan-census.test.ts": 2.6,
  "test/system/scaffold-dashboard-generates.test.ts": 0.1,
  "test/system/schemathesis-core-parse.test.ts": 0.1,
  "test/system/schemathesis-leg-ratchet.test.ts": 0.1,

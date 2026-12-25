@@ -10,10 +10,12 @@
 // the author wrote.  An aggregate's id needs no question: it is always
 // published.
 //
-// `test/system/published-part-census.test.ts` keeps every other module from
-// reading the `declaredPublished` flag itself.
+// Outside `src/ir/` the `declaredPublished` flag is not on the types, and
+// `test/system/published-part-census.test.ts` keeps the rest of `src/ir/` from
+// reading it.
 
 import type { EnumIR, EventIR, PayloadIR, ValueObjectIR } from "../types/loom-ir.js";
+import { loweredPublishable } from "../types/lowered.js";
 
 /** A declaration `published` can open: an event, or a type an event carries. */
 export type PublishableDeclIR = EventIR | EnumIR | ValueObjectIR | PayloadIR;
@@ -22,5 +24,5 @@ export type PublishableDeclIR = EventIR | EnumIR | ValueObjectIR | PayloadIR;
  *  root-level declaration is the shared kernel, visible everywhere; callers
  *  place it in the kernel before asking. */
 export function isPublishedDecl(decl: PublishableDeclIR): boolean {
-  return decl.declaredPublished === true;
+  return loweredPublishable(decl).declaredPublished === true;
 }

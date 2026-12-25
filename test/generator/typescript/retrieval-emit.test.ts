@@ -29,7 +29,7 @@ describe("typescript generator — retrieval", () => {
 
     // Method signature: retrieval params + optional page arg, returns array.
     expect(repo).toMatch(
-      /async findActiveInRegion\(region: string, page\?: \{ offset\?: number; limit\?: number \}\): Promise<Customer\[\]>/,
+      /async findActiveInRegion\(region: string, page\?: \{ offset\?: number; limit\?: number \}\): Promise<StoredCustomer\[\]>/,
     );
     // where → the composed criteria, same Drizzle shape as a find filter.
     expect(repo).toMatch(
@@ -77,7 +77,7 @@ describe("typescript generator — retrieval", () => {
     ).get("sales/customer.repository.ts")!;
     expect(repo).toMatch(/async findAllActive\(page\?: /);
     expect(repo).toMatch(
-      /findAllActive[^\n]*\n[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
+      /findAllActive[^\n]*\n(?:[^\n]*\n){2}[^\n]*\.orderBy\(asc\(schema\.customers\.id\)\)\.\$dynamic\(\)/,
     );
   });
 });

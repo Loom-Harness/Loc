@@ -9,9 +9,12 @@
 // different replicas do.  Each counter then reads what a one-by-one delivery gives:
 //
 //   claiming    one of the events rides a durable channel, so listeners take
-//               their event ids to the inbox; each event is also delivered to
-//               the projection twice and counts once
+//               their event ids to the inbox; each event is also delivered twice
+//               at once, over both connections, and counts once
 //   plain       no event is durable, so nothing claims
+//
+// A workflow's request starts are called over HTTP, two at once beside a reaction
+// of the same instance.
 //
 //   node fold-concurrency.mjs              drizzle, on PGlite: one session, so it
 //                                          shows only that each is one transaction
@@ -85,6 +88,7 @@ import Decimal from "decimal.js";
 import { randomUUID } from "node:crypto";
 import * as P from ${J(join(dir, "host/projections.ts"))};
 import * as W from ${J(join(dir, "host/workflows.ts"))};
+import { createApp } from ${J(join(dir, "host/app.ts"))};
 
 export async function run() {
   ${open}
@@ -108,7 +112,9 @@ export async function run() {
     const events = { dispatch: async () => {} };
     const failed = [];
     const together = async (order, handlers) => {
-      const runs = handlers.map((handle, i) => handle(replicas[i % 2], events, { order, price: new Decimal(1)${claiming ? ", __eventId: randomUUID()" : ""} }));
+      const made = handlers.map(() => ({ order, price: new Decimal(1)${claiming ? ", __eventId: randomUUID()" : ""} }));
+      const deliver = (shift) => handlers.map((handle, i) => handle(replicas[(i + shift) % 2], events, made[i]));
+      const runs = [...deliver(0)${claiming ? ", ...deliver(1)" : ""}];
       for (const r of await Promise.allSettled(runs)) if (r.status === "rejected") failed.push(String(r.reason?.cause ?? r.reason).slice(0, 200));
     };
     for (const order of orders) {
@@ -117,8 +123,26 @@ export async function run() {
       await together(order, [...starts, W.tallyOnPaid, W.tallyOnSent, W.ledgerOnPaid]);
     }
     const [tallies] = await q("select sum(kept)::int as kept, sum(packed)::int as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.tallies");
+    // Two requests and a reaction of one instance at once, after a first request.
+    const apps = replicas.map((db) => createApp(db));
+    const codes = {};
+    const logged = {};
+    const start = async (i, workflow, body, answers) => {
+      const { status } = await apps[i].fetch(new Request("http://x/api/workflows/" + workflow, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+      answers[status] = (answers[status] ?? 0) + 1;
+    };
+    const visit = (i, orderId) => start(i, "visit", { orderId, n: 1 }, codes);
+    for (const order of orders) {
+      await visit(0, order);
+      await Promise.all([visit(0, order), visit(1, order), together(order, [W.visitOnPaid])]);
+    }
+    // Two requests that start one stream at once, then two that continue it.
+    for (const orderId of orders)
+      for (let round = 0; round < 2; round++) await Promise.all([0, 1].map((i) => start(i, "log", { orderId }, logged)));
+    const [calls] = await q("select count(*)::int as calls from shop.shop_events where stream_type = 'Log'");
+    const [visited] = await q("select sum(visits)::int as visits, sum(paid)::int as paid from shop.visits");
     const [ledger] = await q("select count(*)::int as counted from shop.shop_events where stream_type = 'Ledger'");
-    return { folds: sums, state: tallies, stream: { ...ledger, failed: failed.length, first: failed[0] } };
+    return { folds: sums, state: tallies, requests: { ...visited, codes }, streamRequests: { ...calls, codes: logged }, stream: { ...ledger, failed: failed.length, first: failed[0] } };
   } finally {
     await close();
   }
@@ -135,11 +159,15 @@ async function check(database) {
   const want = {
     folds: { rows: ORDERS, kept: 2 * ORDERS, packed: 2.5 * ORDERS, paid: 2 * ORDERS, sent: 2 * ORDERS },
     state: { kept: 2 * ORDERS, packed: 2 * ORDERS, paid: ORDERS, sent: ORDERS },
+    requests: { visits: 3 * ORDERS, paid: ORDERS, codes: { 204: 3 * ORDERS } },
+    streamRequests: { calls: 4 * ORDERS, codes: { 204: 4 * ORDERS } },
     stream: { counted: 5 * ORDERS, failed: 0 },
   };
   const said = {
     folds: "folds of one projection row",
     state: "reactions of one workflow instance",
+    requests: "requests and a reaction of one workflow instance",
+    streamRequests: "requests of one event-sourced instance",
     stream: "reactions of one event-sourced instance",
   };
   for (const claiming of [true, false]) {

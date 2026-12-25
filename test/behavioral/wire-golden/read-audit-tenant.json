@@ -26,10 +26,10 @@
       "body": {
         "items": [
           {
-            "action": "OrderOfHandler",
+            "action": "PeekAsJanitor",
             "actor": {
               "causedBy": null,
-              "homeOrg": "<uuid>",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "<uuid>",
@@ -97,7 +97,7 @@
       "body": {
         "items": [
           {
-            "action": "OrderOfHandler",
+            "action": "PeekIntoOrg",
             "actor": {
               "id": null,
               "kind": "pseudonym",
@@ -160,7 +160,7 @@
       "body": {
         "items": [
           {
-            "action": "OrderOfHandler",
+            "action": "PeekIntoOrg",
             "actor": {
               "id": null,
               "kind": "pseudonym",
@@ -305,7 +305,7 @@
             "action": "GetShipmentInstance",
             "actor": {
               "causedBy": null,
-              "homeOrg": "<uuid>",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "<uuid>",
