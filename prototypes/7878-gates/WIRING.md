@@ -4,8 +4,11 @@ Line numbers: `main` b0076219 and later may shift them; the function names are w
 
 ## Where it stands
 
-**Writes are not gated yet.** W1b and W1c only give rows their types. Until W4 a body
-can still call an operation on the row and save it, so the gated functions are optional.
+**W4 is with the train** (`claude/7878-w4-gated-bodies` @ 07f996a996). Generated bodies
+hold a repository as `Handed<Agg>Repository`, which answers read-only rows and stores only
+what a gated function returned. The class still takes and answers the instance, for the
+code W7 and W6 convert. Left over from W4: `insert`/`save` below, #8615 (due before W8)
+and #8627 (due with W6).
 Three interim forms remain, and each has the slice that closes it:
 
 | Interim | Why it is there | Closed by |
